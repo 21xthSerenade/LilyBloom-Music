@@ -130,23 +130,7 @@ import kotlin.math.roundToInt
 /** Hoisted so the default is one stable lambda rather than a new one per call. */
 private val DefaultTabBarContentModifier: @Composable () -> Modifier = { Modifier }
 
-/**
- * A floating tab bar that can transition between inline and expanded states.
- *
- * @param isInline controls the FloatingTabBar's inline state
- * @param selectedTabKey the key of the currently selected tab
- * @param modifier the modifier to be applied to the tab bar
- * @param colors the colors used by the tab bar components
- * @param shapes the shapes used by the tab bar components
- * @param sizes the sizes and spacing used by the tab bar components
- * @param elevations the elevation values used by the tab bar components
- * @param tabBarContentModifier modifier applied to the tab bar sections containing the grouped tabs and standalone tab.
- * It is applied after the default styling (background, shadow, clip) but before any content padding.
- * @param inlineAccessory the accessory composable that appears in inline state (e.g., compact media player)
- * @param expandedAccessory the accessory composable that appears in expanded state (e.g., full media player)
- * @param contentKey optional key that when changed retriggers the content lambda
- * @param content the content defining the tabs
- */
+/** A floating tab bar that can transition between inline and expanded states. */
 @Composable
 fun FloatingTabBar(
     isInline: Boolean,
@@ -187,25 +171,7 @@ fun FloatingTabBar(
     )
 }
 
-/**
- * A floating tab bar that transitions between inline and expanded states based on scroll behavior.
- *
- * @param selectedTabKey the key of the currently selected tab
- * @param scrollConnection the scroll connection that handles state transitions
- * @param modifier the modifier to be applied to the tab bar
- * @param colors the colors used by the tab bar components
- * @param shapes the shapes used by the tab bar components
- * @param sizes the sizes and spacing used by the tab bar components
- * @param elevations the elevation values used by the tab bar components
- * @param tabBarContentModifier modifier applied to the tab bar sections containing the grouped tabs and standalone tab.
- * It is applied after the default styling (background, shadow, clip) but before any content padding.
- * @param inlineAccessory the accessory composable that appears in inline state (e.g., compact media player)
- * @param expandedAccessory the accessory composable that appears in expanded state (e.g., full media player)
- * @param contentKey optional key that when changed retriggers the content lambda
- * @param mergeStandaloneWhenExpanded draw the standalone tab as the last tab of the
- * expanded pill instead of a circle beside it. The inline state is unaffected.
- * @param content the content defining the tabs
- */
+/** A floating tab bar that transitions between inline and expanded states based on scroll behavior. */
 @Composable
 fun FloatingTabBar(
     selectedTabKey: Any?,
@@ -265,13 +231,8 @@ fun FloatingTabBar(
     }
 }
 
-/**
- * A [NestedScrollConnection] that handles scroll events to transition between inline and expanded states.
- *
- * @param initialIsInline Initial state of the tab bar (inline or expanded).
- * @param scrollThresholdPx The minimum scroll distance in pixels required to trigger a state change.
- * @param inlineBehavior Defines when the tab bar should transition to inline state.
- */
+/** A [NestedScrollConnection] that handles scroll events to transition between inline and expanded
+ * states. */
 class FloatingTabBarScrollConnection(
     initialIsInline: Boolean = false,
     private val scrollThresholdPx: Float,
@@ -344,14 +305,7 @@ class FloatingTabBarScrollConnection(
     }
 }
 
-/**
- * Creates and remembers a [FloatingTabBarScrollConnection] instance.
- *
- * @param initialIsInline Initial state of the tab bar (inline or expanded). Default is false.
- * @param scrollThreshold The minimum scroll distance required to trigger a state change. Default is 50.dp.
- * @param inlineBehavior Defines when the tab bar should transition to inline state. Default is [FloatingTabBarInlineBehavior.OnScrollDown].
- * @return A remembered [FloatingTabBarScrollConnection] instance.
- */
+/** Creates and remembers a [FloatingTabBarScrollConnection] instance. */
 @Composable
 fun rememberFloatingTabBarScrollConnection(
     initialIsInline: Boolean = false,
@@ -379,15 +333,7 @@ enum class FloatingTabBarInlineBehavior {
 }
 
 interface FloatingTabBarScope {
-    /**
-     * Adds a regular tab to the floating tab bar.
-     *
-     * @param key Unique identifier for the tab
-     * @param title Composable content for the tab title
-     * @param icon Composable content for the tab icon
-     * @param onClick Callback invoked when the tab is clicked
-     * @param indication Optional indication provider for touch feedback, defaults to LocalIndication.current
-     */
+    /** Adds a regular tab to the floating tab bar. */
     fun tab(
         key: Any,
         title: @Composable () -> Unit,
@@ -396,17 +342,8 @@ interface FloatingTabBarScope {
         indication: (@Composable () -> Indication)? = { LocalIndication.current }
     )
 
-    /**
-     * Adds a standalone tab to the floating tab bar.
-     *
-     * Note: Calling this method more than once will override the previous standalone tab value.
-     *
-     * @param key Unique identifier for the standalone tab
-     * @param icon Composable content for the tab icon
-     * @param onClick Callback invoked when the tab is clicked
-     * @param indication Optional indication provider for touch feedback, defaults to LocalIndication.current
-     * @param title Shown only when the tab is merged into the expanded pill
-     */
+    /** Adds a standalone tab to the floating tab bar. Note: Calling this method more than once will
+     * override the previous standalone tab value. */
     fun standaloneTab(
         key: Any,
         icon: @Composable () -> Unit,
@@ -667,11 +604,9 @@ private fun SharedTransitionScope.ExpandedBar(
             )
         }
 
-        // Full width, and the tab pill takes whatever the standalone tab leaves,
-        // so the expanded bar measures the same as the app's plain nav bar
-        // instead of shrinking to a narrow centred cluster. It also removes the
-        // overflow this row used to be able to hit: the pill is now given a
-        // width to divide rather than growing past the screen to fit its labels.
+        // Full width, and the tab pill takes whatever the standalone tab leaves, so the expanded
+        // bar measures the same as the app's plain nav bar instead of shrinking to a narrow
+        // centred cluster.
         Row(
             horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
             verticalAlignment = Alignment.CenterVertically,
@@ -895,13 +830,9 @@ private fun SharedTransitionScope.ExpandedTabs(
                         .onSizeChanged { rowSize = it }
                         .layerBackdrop(tabRow)
                         .pointerInput(Unit) {
-                            // Press, hold and drag by finger position: the
-                            // bubble lifts wherever the finger lands, not
-                            // only on the selected tab, follows it across
-                            // the row, and release settles on the tab
-                            // under it. Nothing is consumed until the
-                            // finger travels sideways, so taps still reach
-                            // the tab's click and a vertical pull cancels.
+                            // Press, hold and drag by finger position: the bubble lifts wherever
+                            // the finger lands, not only on the selected tab, follows it across
+                            // the row, and release settles on the tab under it.
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 val step = currentTabStepPx
@@ -1172,12 +1103,9 @@ private fun Modifier.animateEnterExitTab(
             }
         }
 
-        // 12dp, down from the library's 50. A tab glyph is 28dp across, so a 50dp
-        // radius is twice the thing it is blurring — everything past about half
-        // the element's width has already dissolved it to nothing and is spent
-        // on a wider and wider sample of empty space. 12 reaches the same nothing
-        // over a quarter of the area, and there are six of these running at once
-        // in the middle of the fold, over glass that is sampling the screen.
+        // 12dp, down from the library's 50. A tab glyph is 28dp across, so a 50dp radius is twice
+        // the thing it is blurring — everything past about half the element's width has already
+        // dissolved it to nothing and is spent on a wider and wider sample of empty.
         val blurRadius = with(LocalDensity.current) { 12.dp.toPx() }
         val animatedBlur by transition.animateFloat(
             transitionSpec = {
@@ -1198,12 +1126,9 @@ private fun Modifier.animateEnterExitTab(
 
         graphicsLayer {
             alpha = animatedAlpha
-            // Null at rest, rather than a zero-radius BlurEffect. A layer holding
-            // any render effect at all is composited offscreen for as long as it
-            // holds one, so the library's unconditional BlurEffect(0, 0) bought
-            // every tab glyph and every tab label a permanent offscreen buffer to
-            // pay for a blur of nothing — on a bar that is on screen the whole
-            // time the app is.
+            // Null at rest, rather than a zero-radius BlurEffect. A layer holding any render
+            // effect at all is composited offscreen for as long as it holds one, so the library's
+            // unconditional BlurEffect.
             renderEffect =
                 if (animatedBlur > 0f) BlurEffect(animatedBlur, animatedBlur) else null
         }
@@ -1321,13 +1246,8 @@ data class FloatingTabBarSizes(
  * Contains the default values used by [FloatingTabBar].
  */
 object FloatingTabBarDefaults {
-    /**
-     * Creates a [FloatingTabBarColors] that represents the default colors used in a [FloatingTabBar].
-     *
-     * @param backgroundColor the color used for the tab bar background
-     * @param accessoryBackgroundColor the color used for the accessory background
-     * @param indicatorColor the color used behind the selected tab in expanded state
-     */
+    /** Creates a [FloatingTabBarColors] that represents the default colors used in a
+     * [FloatingTabBar]. */
     @Composable
     fun colors(
         backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1339,14 +1259,8 @@ object FloatingTabBarDefaults {
         indicatorColor = indicatorColor,
     )
 
-    /**
-     * Creates a [FloatingTabBarShapes] that represents the default shapes used in a [FloatingTabBar].
-     *
-     * @param tabBarShape the shape used to clip the tab bar
-     * @param tabShape the shape used to clip individual tabs. Can be useful for example to control the click ripple effect shape
-     * @param standaloneTabShape the shape used to clip the standalone tab
-     * @param accessoryShape the shape used to clip the accessory container
-     */
+    /** Creates a [FloatingTabBarShapes] that represents the default shapes used in a
+     * [FloatingTabBar]. */
     @Composable
     fun shapes(
         tabBarShape: Shape = RoundedCornerShape(100),
@@ -1360,17 +1274,8 @@ object FloatingTabBarDefaults {
         accessoryShape = accessoryShape,
     )
 
-    /**
-     * Creates a [FloatingTabBarSizes] that represents the default sizes used in a [FloatingTabBar].
-     *
-     * @param tabBarContentPadding the padding applied to the tab bar content. This also applies to the standalone tab content.
-     * @param tabInlineContentPadding the padding applied to tabs in inline state
-     * @param tabExpandedContentPadding the padding applied to tabs in expanded state
-     * @param componentSpacing the spacing between components
-     * @param tabSpacing the spacing between tabs in expanded state
-     * @param inlineComponentSpacing the spacing between components in inline state
-     * @param inlineBarPadding padding around the whole bar in inline state, inside the bar's own
-     */
+    /** Creates a [FloatingTabBarSizes] that represents the default sizes used in a
+     * [FloatingTabBar]. */
     @Composable
     fun sizes(
         tabBarContentPadding: PaddingValues = PaddingValues(vertical = 4.dp, horizontal = 4.dp),
@@ -1390,12 +1295,8 @@ object FloatingTabBarDefaults {
         inlineBarPadding = inlineBarPadding,
     )
 
-    /**
-     * Creates a [FloatingTabBarElevations] that represents the default elevations used in a [FloatingTabBar].
-     *
-     * @param inlineElevation the elevation used for tabs in inline state
-     * @param expandedElevation the elevation used for tabs in expanded state
-     */
+    /** Creates a [FloatingTabBarElevations] that represents the default elevations used in a
+     * [FloatingTabBar]. */
     @Composable
     fun elevations(
         inlineElevation: Dp = 6.dp,

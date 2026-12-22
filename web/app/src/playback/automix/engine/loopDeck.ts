@@ -20,12 +20,9 @@ export interface LoopChange {
   loop: [number, number] | null;
 }
 
-/**
- * The worklet keeps only one pending future change (each schedule() prunes
- * everything after "now"), so changes wait here and go out just before
- * their time, as in AutoMix's Deck. Beats are at least 0.33 s apart at
- * 180 BPM; this is comfortably under that.
- */
+/** The worklet keeps only one pending future change (each schedule() prunes everything after
+ * "now"), so changes wait here and go out just before their time, as in AutoMix's Deck. Beats are
+ * at least 0.33 s apart at 180 BPM; this is comfortably under that. */
 const POST_AHEAD_SEC = 0.25;
 const DISPATCH_MS = 20;
 

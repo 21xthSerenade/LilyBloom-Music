@@ -25,24 +25,13 @@ enum class FloatingBackground {
     CUSTOM,
 }
 
-/**
- * Everything about how the floating lyrics look and behave, in one value
- * the Settings sub-page edits and the
- * overlay engine reads live. Positions are fractions of the usable
- * screen (0 at the left or top edge, 1 at the right or bottom), so a
- * place chosen in portrait still means the same corner after a rotation
- * or on a different display. The bubble and the popup remember their
- * places separately: expanding never moves the bubble, and folding
- * never moves the popup.
- */
+/** Everything about how the floating lyrics look and behave, in one value the Settings sub-page
+ * edits and the overlay engine reads live. */
 data class FloatingStyle(
     /** Popup width in dp; the widen toggle in settings flips the ends. */
     val widthDp: Int = DEFAULT_WIDTH_DP,
-    /**
-     * Popup height in dp, set by dragging the corner handle. Zero
-     * keeps the resting behaviour: the card wraps its content, so a
-     * listener who never resizes sees exactly the shipped card.
-     */
+    /** Popup height in dp, set by dragging the corner handle. Zero keeps the resting behaviour: the
+     * card wraps its content, so a listener who never resizes sees exactly the shipped card. */
     val heightDp: Int = 0,
     val background: FloatingBackground = FloatingBackground.AMOLED,
     /** The chosen preset's colour, when [background] is PRESET. */
@@ -53,11 +42,8 @@ data class FloatingStyle(
     val opacityPercent: Int = 100,
     /** Artwork blur strength, percent, for ARTWORK_BLUR. */
     val blurPercent: Int = 60,
-    /**
-     * Touches pass straight through the open popup to the app beneath.
-     * The bubble stays touchable, so the way back is always in reach:
-     * tap it to fold, or long-press it to unlock in place.
-     */
+    /** Touches pass straight through the open popup to the app beneath. The bubble stays touchable,
+     * so the way back is always in reach: tap it to fold, or long-press it to unlock in place. */
     val lockTouchThrough: Boolean = false,
     /** The bubble and popup step aside while playback is paused. */
     val hideWhenPaused: Boolean = false,
@@ -87,13 +73,9 @@ data class FloatingStyle(
         const val MIN_WIDTH_DP = 260
         const val MAX_WIDTH_DP = 440
         const val DEFAULT_WIDTH_DP = 340
-        // The smallest explicit card that holds the resting
-        // three lines whole at the shipped type sizes, sung line
-        // 24sp in its 64dp row and context 18sp in 26dp rows,
-        // conversion row included: chrome about 197, the sung
-        // row 64, two context rows 52 and the conversion pair 36
-        // come to 349, rounded up. Below this the rows the card
-        // promises would be clipped by its own foot.
+        // The smallest explicit card that holds the resting three lines whole at the shipped type
+        // sizes, sung line 24sp in its 64dp row and context 18sp in 26dp rows, conversion row
+        // included: chrome about 197, the sung row 64.
         const val MIN_HEIGHT_DP = 372
         const val MAX_HEIGHT_DP = 760
         const val MIN_OPACITY_PERCENT = 35
@@ -119,21 +101,8 @@ data class FloatingStyle(
     }
 }
 
-/**
- * The floating lyrics switch and style, in their own preferences file
- * the way the Dynamic Island and Ambient keep theirs. Off by default:
- * the bubble only ever appears when the listener asks for it, and
- * switching it off, from Settings, the player menu, the island card, a
- * widget or the drag-to-dismiss target, only removes the overlay.
- * Playback, the island, ambient and the widgets are untouched either
- * way; nothing in the app is gated on this or on the draw-over-apps
- * permission it needs.
- *
- * The lyric conversion choice is deliberately not kept here: floating
- * lyrics share the ambient player's persisted mode
- * ([com.lilybloom.music.lockscreen.AmbientPreferences.lyricMode]), so
- * translate and romanization lit in one place are lit in the other.
- */
+/** The floating lyrics switch and style, in their own preferences file the way the Dynamic Island
+ * and Ambient keep theirs. */
 object FloatingLyricsPreferences {
 
     private const val PREFS_NAME = "lilybloom_floating_lyrics"

@@ -11,17 +11,9 @@ import kotlinx.serialization.json.Json
 import com.lilybloom.music.data.model.SearchHistoryEntity
 import com.lilybloom.music.data.model.withCorrectedType
 
-/**
- * What's been searched for lately, kept on this device only.
- *
- * YouTube Music has an account-level search history, but reading it back needs
- * a separate signed-in call on every keystroke's worth of empty query — and it
- * would be wrong for a signed-out user. A local list is instant, works either
- * way, and is what Spotify and Apple Music show in the same spot.
- *
- * Stored as JSON rather than a delimited string: a query can contain any
- * character, separators included.
- */
+/** What's been searched for lately, kept on this device only. YouTube Music has an account-level
+ * search history, but reading it back needs a separate signed-in call on every keystroke's worth
+ * of empty query — and it would be wrong for a signed-out user. */
 object SearchHistory {
 
     /** Deep enough to be useful, shallow enough that the list stays scannable. */
@@ -39,11 +31,8 @@ object SearchHistory {
 
     private val _addonRecent = MutableStateFlow<List<String>>(emptyList())
 
-    /**
-     * What was typed into the Addons search, most recent first. Text only: an
-     * addon search has no entity worth remembering, and re-running the words
-     * is what a tap on it should do.
-     */
+    /** What was typed into the Addons search, most recent first. Text only: an addon search has no
+     * entity worth remembering, and re-running the words is what a tap on it should do. */
     val addonRecent: StateFlow<List<String>> = _addonRecent.asStateFlow()
 
     fun recordAddonQuery(query: String) {
@@ -66,13 +55,9 @@ object SearchHistory {
         reload()
     }
 
-    /**
-     * Re-reads the list off disk.
-     *
-     * This shares its preference file with [AppSettings], so an import replaces
-     * what is stored here without ever calling [record] — and the flow above
-     * would otherwise go on serving the list the old device had.
-     */
+    /** Re-reads the list off disk. This shares its preference file with [AppSettings], so an import
+     * replaces what is stored here without ever calling [record] — and the flow above would
+     * otherwise go on serving the list the old device had. */
     fun reload() {
         if (!this::prefs.isInitialized) return
         _recent.value = runCatching {

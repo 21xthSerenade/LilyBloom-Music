@@ -89,25 +89,7 @@ import com.lilybloom.music.ui.screens.SettingsSubRow
 import com.lilybloom.music.ui.screens.SliderRow
 import kotlin.math.roundToInt
 
-/**
- * The Dynamic Island's corner of Settings, on the Appearance page.
- *
- * The host is detected first: a phone with a built-in island system runs
- * the island in the plain system overlay (draw-over-other-apps only, no
- * accessibility service), everything else takes the accessibility overlay,
- * and the listener can override either way from the host popup. Each
- * permission is asked for politely and only from here; refusing leaves the
- * choice saved, a quiet "permission needed" row, and the rest of the app
- * exactly as usable as before. Nothing nags from anywhere else.
- *
- * The mini pill and the expanded card are styled separately and in full:
- * each has its own group below with its own live preview, colour presets
- * plus a custom picker, size, radius, position offsets, opacity, liquid
- * glass, shape, artwork, waveform, one lyric line with its own font and
- * size, title, artist, transport, progress, and spring. Automatic
- * calibration from the cutout and status bar stays the base every size
- * and offset adjusts.
- */
+/** The Dynamic Island's corner of Settings, on the Appearance page. */
 @Composable
 internal fun DynamicIslandSettingsSection() {
     val context = LocalContext.current
@@ -240,11 +222,9 @@ internal fun DynamicIslandSettingsSection() {
                     } else {
                         DynamicIslandController.accessibilitySettingsIntent()
                     }
-                    // Normally the composition context is the activity
-                    // and this opens in its task, so Back returns here
-                    // and ON_RESUME starts the engine. If a wrapped or
-                    // non-activity context ever refuses that, retry in
-                    // a new task rather than silently doing nothing.
+                    // Normally the composition context is the activity and this opens in its task,
+                    // so Back returns here and ON_RESUME starts the engine. If a wrapped or
+                    // non-activity context ever refuses that, retry in a new task rather than
                     val launched = runCatching {
                         context.startActivity(intent)
                     }.isSuccess
@@ -479,11 +459,8 @@ internal fun DynamicIslandSettingsSection() {
     }
 }
 
-/**
- * One island state's complete style group: the mini pill and the expanded
- * card each get this, bound to their own persisted style, with a live
- * preview of exactly that state at the top.
- */
+/** One island state's complete style group: the mini pill and the expanded card each get this,
+ * bound to their own persisted style, with a live preview of exactly that state at the top. */
 @Composable
 private fun IslandStateStyleGroup(
     title: String,
@@ -655,11 +632,8 @@ private fun IslandStateStyleGroup(
             onCheckedChange = { onStyle(style.copy(liquidGlass = it)) },
         )
         if (!isMini) {
-            // Gradient is expanded-card only; the mini pill stays solid
-            // AMOLED with no gradient at all. The source is named in
-            // words, not left to unlabelled swatches: Automatic
-            // (artwork) is the default and follows each track, the
-            // named presets and custom colours are explicit choices.
+            // Gradient is expanded-card only; the mini pill stays solid AMOLED with no gradient at
+            // all.
             SettingsRow(
                 icon = SfIcons.Gradient,
                 title = stringResource(R.string.island_gradient_source),
@@ -1048,13 +1022,9 @@ private fun ExpandedPreview(style: IslandStateStyle) {
     }
 }
 
-/**
- * One preview surface, matching the island itself: solid tint by
- * default, and with liquid glass the same fake glass the overlay draws
- * (tint and opacity floors, diagonal specular gradient, bright rim,
- * inner refraction edge), so the preview never promises a transparency
- * the island does not have.
- */
+/** One preview surface, matching the island itself: solid tint by default, and with liquid glass
+ * the same fake glass the overlay draws (tint and opacity floors, diagonal specular gradient,
+ * bright rim, inner refraction edge). */
 @Composable
 private fun Modifier.islandSurface(
     style: IslandStateStyle,
@@ -1356,14 +1326,8 @@ private fun ColorSwatches(
     }
 }
 
-/**
- * The expanded card's gradient source, named in words: Automatic
- * (artwork) first and selected by default, then the fixed presets,
- * custom colours, and no gradient. Each option carries its swatch and
- * the selected one its check, in neutral white rather than an accent
- * colour, so the choice reads at a glance. The mini pill is not part
- * of this choice; it stays solid AMOLED either way.
- */
+/** The expanded card's gradient source, named in words: Automatic (artwork) first and selected by
+ * default, then the fixed presets, custom colours, and no gradient. */
 @Composable
 private fun GradientSourcePopup(
     style: IslandStateStyle,
@@ -1683,14 +1647,8 @@ private fun ColorSlider(
     }
 }
 
-/**
- * The lyric font dropdown for one island state: searchable, with system
- * fonts, the app's bundled fonts and the imported TTF/OTF in one elegant
- * popup. Importing writes the shared imported-fonts store
- * (filesDir/imported_fonts, "selected_font_path"), so the same font is
- * the global fallback everywhere; deleting clears that selection. Every
- * row previews the sample lyric in its own face.
- */
+/** The lyric font dropdown for one island state: searchable, with system fonts, the app's bundled
+ * fonts and the imported TTF/OTF in one elegant popup. */
 @Composable
 private fun LyricFontPopup(
     selected: IslandLyricFont,

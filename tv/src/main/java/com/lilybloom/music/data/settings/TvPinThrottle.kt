@@ -4,12 +4,7 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Progressive delay throttle for 4-digit PIN verification to mitigate brute-force attempts.
- *
- * Imposes escalating delay between attempts without permanent lockout, ensuring legitimate users
- * can always recover after a cooldown while preventing fast automated enumeration of all 10,000 PINs.
- */
+/** Progressive delay throttle for 4-digit PIN verification to mitigate brute-force attempts. */
 object TvPinThrottle {
     private var prefs: SharedPreferences? = null
     private val memoryAttempts = ConcurrentHashMap<String, Int>()
@@ -33,16 +28,8 @@ object TvPinThrottle {
         prefs = preferences
     }
 
-    /**
-     * Calculates delay in milliseconds based on consecutive failed attempts.
-     * First 4 attempts have no lockout delay (0s).
-     * Starting at 5 failed attempts:
-     * - 5 attempts: 10 seconds
-     * - 6 attempts: 30 seconds
-     * - 7 attempts: 1 minute
-     * - 8 attempts: 2 minutes
-     * - 9+ attempts: 3 minutes (cap, no permanent lockout)
-     */
+    /** Calculates delay in milliseconds based on consecutive failed attempts. First 4 attempts have
+     * no lockout delay (0s). */
     fun calculateDelayMs(failedCount: Int): Long {
         return when {
             failedCount < 5 -> 0L

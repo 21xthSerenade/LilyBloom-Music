@@ -58,11 +58,9 @@ function beatSide(g: ModelGrid): BeatSide {
   return { beats: g.beats, downbeats: g.downbeats, bpm: g.bpm, confidence: g.confidence };
 }
 
-/**
- * LilyBloom Music: a model grid as AutoMix's constant grid. The model's confidence
- * (0.35-0.95, the phone's scale, beatmatch from 0.55) maps onto AutoMix's
- * (0.2 gate) so 0.55 lands at 0.33 and 0.95 at 1.
- */
+/** LilyBloom Music: a model grid as AutoMix's constant grid. The model's confidence (0.35-0.95, the
+ * phone's scale, beatmatch from 0.55) maps onto AutoMix's (0.2 gate) so 0.55 lands at 0.33 and
+ * 0.95 at 1. */
 function localGrid(side: BeatSide): LocalGrid {
   // the phase-coherence fit over the model's beats: a median gap of 50 Hz frames drifts over a song
   const fit = fitGrid(side.beats);

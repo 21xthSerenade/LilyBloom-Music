@@ -15,13 +15,9 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * Comprehensive verification of the Float32 DSP processors:
- * - EqualizerProcessor (FloatAudioProcessor)
- * - SpatialAudioProcessor (FloatAudioProcessor)
- * - TransitionFilterProcessor (FloatAudioProcessor)
- * - DspChain composite pipeline
- */
+/** Comprehensive verification of the Float32 DSP processors: - EqualizerProcessor
+ * (FloatAudioProcessor) - SpatialAudioProcessor (FloatAudioProcessor) - TransitionFilterProcessor
+ * (FloatAudioProcessor) - DspChain composite pipeline */
 class FloatDspChainTest {
 
     private val sampleRate = 44100
@@ -367,11 +363,8 @@ class FloatDspChainTest {
         assertTrue("Sub-LSB Float32 signal must survive entire DSP chain", hasNonZero)
     }
 
-    /**
-     * The equaliser hands its overs on rather than clamping them: a stage after
-     * it may turn the signal back down, and an over squared off here would stay
-     * squared off.
-     */
+    /** The equaliser hands its overs on rather than clamping them: a stage after it may turn the
+     * signal back down, and an over squared off here would stay squared off. */
     @Test
     fun `eq stage preserves headroom without clipping above 1_0`() {
         val chain = DspChain()
@@ -456,11 +449,8 @@ class FloatDspChainTest {
         assertTrue("The limiter should preserve the widened signal without muting (got $peak)", peak > 0.8f)
     }
 
-    /**
-     * Holding the limiter on for the equaliser must not outlive it: once the
-     * curve has glided flat, the chain has to be bit-exact again, loud source
-     * peaks and all.
-     */
+    /** Holding the limiter on for the equaliser must not outlive it: once the curve has glided
+     * flat, the chain has to be bit-exact again, loud source peaks and all. */
     @Test
     fun `dsp chain is bit exact again once the equaliser is switched off`() {
         val chain = DspChain()

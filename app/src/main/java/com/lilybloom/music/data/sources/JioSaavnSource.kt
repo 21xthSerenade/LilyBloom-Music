@@ -73,12 +73,8 @@ class JioSaavnSource(
             TrackLog.w(TAG, "  ✗ JioSaavn had no stream URL for $trackId")
             return null
         }
-        // A rendition this thin is worse than the YouTube stream it would be
-        // replacing — see [SourceKind.YOUTUBE], which lands around 160kbps
-        // Opus. Refused here rather than handed up and left to
-        // [SourceResolver.worthSwapping], because a miss lets the resolver step
-        // over this source to the next one, whereas a stream returned and then
-        // rejected is simply the track not being upgraded at all.
+        // A rendition this thin is worse than the YouTube stream it would be replacing — see
+        // [SourceKind.YOUTUBE], which lands around 160kbps Opus.
         if (stream.kbps != null && stream.kbps <= MIN_USABLE_KBPS) {
             TrackLog.w(
                 TAG,
@@ -97,13 +93,9 @@ class JioSaavnSource(
     }
 
     private companion object {
-        /**
-         * The lowest rendition worth taking over YouTube.
-         *
-         * JioSaavn files a track at 48, 96, 160 or 320. The first two are below
-         * what YouTube already serves, so taking one is a downgrade dressed as
-         * an upgrade.
-         */
+        /** The lowest rendition worth taking over YouTube. JioSaavn files a track at 48, 96, 160 or
+         * 320. The first two are below what YouTube already serves, so taking one is a downgrade
+         * dressed as an upgrade. */
         const val MIN_USABLE_KBPS = 96
     }
 }

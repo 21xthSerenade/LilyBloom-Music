@@ -76,32 +76,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/**
- * Long-press menu for a track, in the shape music apps normally use.
- *
- * The account actions lead — rating, playlists, library — because they are
- * what the menu is opened for; the queue and navigation rows below it were
- * always the fallback for "I meant to do something with this song".
- *
- * Everything that writes to the account is hidden outright when [signedIn] is
- * false rather than shown and refused. A track playing from a local file or a
- * finished download (`song.localUri != null`) carries no YouTube identity to
- * rate, fetch again or share, so it gets the offline player's rows instead:
- * Like and Add to playlist against the device's own playlists (see
- * [com.lilybloom.music.data.OfflinePlaylists]), signed in or not.
- *
- * [showSleepTimer] and [onShare] are the player's extras: a sleep timer isn't a
- * property of some row in a list, so it only appears where it means something.
- *
- * [onDownload] is only the *start* of a download — cancelling one and deleting
- * a saved file are answered here, because neither needs anything the caller
- * has. Starting one might: below API 29 it needs a storage permission that only
- * an Activity can ask for.
- *
- * Only the rows, in the iOS panel's own colours: the frame is the host's —
- * [IosMenuPopover] hung off the ⋮ or the player's ⋯ that opened it, or
- * [HeldContextMenu] under the row a hold lifted.
- */
+/** Long-press menu for a track, in the shape music apps normally use. */
 @Composable
 fun SongActionsMenu(
     song: Song,
@@ -111,22 +86,15 @@ fun SongActionsMenu(
     onAddToQueue: () -> Unit,
     onStartRadio: () -> Unit,
     onDownload: () -> Unit,
-    /**
-     * Copies this track to the WebDAV server. Null hides the row — the caller
-     * passes one only for a readable device file while a server is
-     * configured. Uploading while another upload of the same track runs just
-     * re-runs it; the conflict dialog keeps that idempotent.
-     */
+    /** Copies this track to the WebDAV server. Null hides the row — the caller passes one only for
+     * a readable device file while a server is configured. */
     onUploadToWebDav: (() -> Unit)? = null,
     onToggleLike: () -> Unit,
     onToggleDislike: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onOpenAlbum: (String) -> Unit,
-    /**
-     * Every credited artist whose own page can be opened, in byline order —
-     * see [openableArtists]. The host decides whether one artist opens
-     * straight away or a collaboration gets a picker.
-     */
+    /** Every credited artist whose own page can be opened, in byline order — see [openableArtists].
+     * The host decides whether one artist opens straight away or a collaboration gets a picker. */
     onOpenArtist: (List<ArtistRef>) -> Unit,
     modifier: Modifier = Modifier,
     onRemoveFromPlaylist: (() -> Unit)? = null,
@@ -141,28 +109,19 @@ fun SongActionsMenu(
      */
     onRemoveFromHistory: (() -> Unit)? = null,
     showSleepTimer: Boolean = false,
-    /**
-     * Sends the playing track back to YouTube's own upload, and keeps it there.
-     * Offered for any player item that has one behind it — a substituted copy
-     * can be the wrong recording from the first second, not only after a
-     * visible upgrade. See
-     * [com.lilybloom.music.playback.hasYouTubeOriginal].
-     */
+    /** Sends the playing track back to YouTube's own upload, and keeps it there. Offered for any
+     * player item that has one behind it — a substituted copy can be the wrong recording from the
+     * first second, not only after a visible upgrade. */
     onRollbackToOriginal: (() -> Unit)? = null,
-    /**
-     * The way back from a revert: available only for a player item the listener
-     * has pinned to YouTube's own upload, where nothing will go looking for a
-     * better copy again until they ask.
-     * See [com.lilybloom.music.playback.OriginalVersion].
-     */
+    /** The way back from a revert: available only for a player item the listener has pinned to
+     * YouTube's own upload, where nothing will go looking for a better copy again until they ask.
+     * See [com.lilybloom.music.playback.OriginalVersion]. */
     onUpgradeQuality: (() -> Unit)? = null,
     /** Keeps the upgrade row visible but untappable while its lookup is running. */
     upgradeQualityInProgress: Boolean = false,
-    /**
-     * Switches the playing track between its video and audio-only cuts. Null
-     * hides the row — offered for the playing track only. See
-     * [com.lilybloom.music.playback.PlaybackService.smoothSwapCurrentTrackVersion].
-     */
+    /** Switches the playing track between its video and audio-only cuts. Null hides the row —
+     * offered for the playing track only. See
+     * [com.lilybloom.music.playback.PlaybackService.smoothSwapCurrentTrackVersion]. */
     onToggleAudioVersion: (() -> Unit)? = null,
     /** Which cut is playing now, so the row can offer the other one. */
     isAudioVersion: Boolean = false,
@@ -179,11 +138,8 @@ fun SongActionsMenu(
     onCopyLog: (() -> Unit)? = null,
     /** Opens the timing control offered only by the main player's menu. */
     onLyricsOffset: (() -> Unit)? = null,
-    /**
-     * Opens the equaliser screen. Null hides the row — only the player's
-     * menu passes one, so the equaliser is one tap from the track it is
-     * shaping instead of buried in Settings.
-     */
+    /** Opens the equaliser screen. Null hides the row — only the player's menu passes one, so the
+     * equaliser is one tap from the track it is shaping instead of buried in Settings. */
     onOpenEqualizer: (() -> Unit)? = null,
     /**
      * Opens the song poster editor seeded with this song. Null hides the
@@ -200,29 +156,18 @@ fun SongActionsMenu(
      * the player passes one only while Automix is on.
      */
     onAutomixOverview: (() -> Unit)? = null,
-    /**
-     * The ambient lock-screen player's switch, as a tile in the top
-     * quick-actions row beside Like and Share. Null hides it; only
-     * the player's menu passes one, and the menu stays up after a
-     * tap so the tile shows its new state in place.
-     */
+    /** The ambient lock-screen player's switch, as a tile in the top quick-actions row beside Like
+     * and Share. Null hides it; only the player's menu passes one, and the menu stays up after a
+     * tap so the tile shows its new state in place. */
     ambientEnabled: Boolean? = null,
     onToggleAmbient: (() -> Unit)? = null,
-    /**
-     * The floating lyrics switch, as a tile in the same top
-     * quick-actions row. Null hides it; only the player's menu passes
-     * one, and the menu stays up after a tap so the tile shows its new
-     * state in place, exactly as the ambient tile does.
-     */
+    /** The floating lyrics switch, as a tile in the same top quick-actions row. Null hides it; only
+     * the player's menu passes one, and the menu stays up after a tap so the tile shows its new
+     * state in place, exactly as the ambient tile does. */
     floatingEnabled: Boolean? = null,
     onToggleFloating: (() -> Unit)? = null,
-    /**
-     * True while a lookup for this track's album/artist ids is still in
-     * flight, so it isn't yet known whether "Open album" and "Open artist"
-     * belong on this menu at all. Only the player ever opens a menu before
-     * it knows; everywhere else this is simply false, and the two rows behave
-     * as before — present when the id is there, absent when it never was.
-     */
+    /** True while a lookup for this track's album/artist ids is still in flight, so it isn't yet
+     * known whether "Open album" and "Open artist" belong on this menu at all. */
     resolvingLinks: Boolean = false,
     /** Queue rows already belong to the queue, so hide its insertion actions. */
     fromQueue: Boolean = false,
@@ -311,15 +256,9 @@ fun SongActionsMenu(
             )
         }
 
-        // Leads the list whenever it's available: which recording is playing
-        // is the one question that has to be answered before any of the rows
-        // below mean anything — there is no point rating, queueing or
-        // downloading the wrong version of a song.
-        //
-        // The two are never both present — one is offered for a track playing
-        // a substituted copy, the other for a track held on YouTube's own —
-        // and between them they are the whole of the choice, which is why they
-        // sit in the same group.
+        // Leads the list whenever it's available: which recording is playing is the one question
+        // that has to be answered before any of the rows below mean anything — there is no point
+        // rating, queueing or downloading the wrong version of a song.
         if (onRollbackToOriginal != null || onUpgradeQuality != null || onToggleAudioVersion != null) {
             if (startsGroup()) IosMenuSeparator()
             (onRollbackToOriginal ?: onUpgradeQuality)?.let {
@@ -358,12 +297,9 @@ fun SongActionsMenu(
             }
         }
 
-        // The account's rows, or for a local file or download the offline
-        // player's own pair: a heart that files the track under this device's
-        // Liked playlist, and the device's playlists. [likeStatus] is that
-        // playlist's answer there, not YouTube's, and neither needs an account.
-        // Remove stands without an account too: a playlist imported onto
-        // this device is the user's to edit while signed out.
+        // The account's rows, or for a local file or download the offline player's own pair: a
+        // heart that files the track under this device's Liked playlist, and the device's
+        // playlists.
         if (canRate || onRemoveFromPlaylist != null) {
             if (startsGroup()) IosMenuSeparator()
             if (canRate) {
@@ -534,11 +470,9 @@ internal enum class ActionRowStyle { Sheet, Menu }
 
 internal val LocalActionRowStyle = staticCompositionLocalOf { ActionRowStyle.Sheet }
 
-/**
- * The popup's colours: the iOS menu panel's own, so the menu reads the same in
- * light and dark whatever the artwork is. Shaped as an [ArtworkPalette] so every
- * row below takes it exactly as it takes a sleeve's.
- */
+/** The popup's colours: the iOS menu panel's own, so the menu reads the same in light and dark
+ * whatever the artwork is. Shaped as an [ArtworkPalette] so every row below takes it exactly as it
+ * takes a sleeve's. */
 @Composable
 private fun neutralMenuPalette(): ArtworkPalette {
     val accent = MaterialTheme.colorScheme.primary
@@ -556,21 +490,8 @@ private fun neutralMenuPalette(): ArtworkPalette {
     }
 }
 
-/**
- * One row carrying the whole life of a download: start it, watch it, cancel it,
- * and delete what it produced.
- *
- * A row rather than a screen because that is the size of the decision. The
- * files land in the device's own Music folder, which already has a manager
- * — the Files app — and building a second one inside this app would be
- * duplicating it in a worse place. What this app uniquely knows is which *song*
- * a file belongs to, and that is exactly what this row says.
- *
- * The state comes straight from [Downloads] rather than through the caller: it
- * changes while the menu is open, and threading a flow through the menu's
- * signature would buy nothing over reading it where it's drawn — the same
- * arrangement the sleep timer row already uses.
- */
+/** One row carrying the whole life of a download: start it, watch it, cancel it, and delete what it
+ * produced. */
 @Composable
 private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean, onDownload: () -> Unit) {
     val context = LocalContext.current
@@ -578,15 +499,8 @@ private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean,
     val active by Downloads.active.collectAsStateWithLifecycle()
     val saved by Downloads.saved.collectAsStateWithLifecycle()
 
-    // The record is a claim about a folder the user manages themselves, so it
-    // is checked against the disk rather than trusted — re-checked whenever the
-    // record for this track changes, which is what makes the row settle onto
-    // "Saved" the moment a download finishes.
-    //
-    // Seeded with the record rather than with null so that moment isn't a
-    // flicker: a finished download clears the running state and writes the
-    // record in the same breath, and starting pessimistic would show "Download"
-    // again for as long as the check off the main thread takes.
+    // The record is a claim about a folder the user manages themselves, so it is checked against
+    // the disk rather than trusted — re-checked whenever the record for this track changes.
     val recorded = saved[song.videoId]
     val file by produceState(recorded?.let(Uri::parse), song.videoId, recorded) {
         value = Downloads.savedUri(context, song.videoId)
@@ -646,15 +560,9 @@ private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean,
     }
 }
 
-/**
- * Sends a device file to the WebDAV server. Sits beside the download row
- * because it is the same idea in the other direction — and like that row it
- * reads its state where it is drawn rather than threading it through the
- * menu's signature.
- *
- * Shown only for readable local files. A track already on the server, or a
- * stream with no bytes on this device, has nothing to send up.
- */
+/** Sends a device file to the WebDAV server. Sits beside the download row because it is the same
+ * idea in the other direction — and like that row it reads its state where it is drawn rather than
+ * threading it through the menu's signature. */
 @Composable
 private fun WebDavUploadRow(
     song: Song,
@@ -777,11 +685,8 @@ private fun SleepTimerPicker(palette: ArtworkPalette, onBack: () -> Unit) {
     }
 }
 
-/**
- * Back arrow, title and a line under it — the top of both sleep timer pages.
- * The title at the size of a menu row's label, as the heading of a menu's own
- * sub-page, not a page's.
- */
+/** Back arrow, title and a line under it — the top of both sleep timer pages. The title at the size
+ * of a menu row's label, as the heading of a menu's own sub-page, not a page's. */
 @Composable
 private fun SleepTimerHeader(title: String, subtitle: String, onBack: () -> Unit) {
     val colors = iosMenuColors()
@@ -819,12 +724,8 @@ private fun SleepTimerHeader(title: String, subtitle: String, onBack: () -> Unit
     }
 }
 
-/**
- * Any length up to twelve hours, set the way the player's lyrics offset is:
- * a large readout over the player's own thin slider, with − and + for a
- * single step either way. A page of this menu rather than an alert on top
- * of it, so it stays on the panel like the presets it sits with.
- */
+/** Any length up to twelve hours, set the way the player's lyrics offset is: a large readout over
+ * the player's own thin slider, with − and + for a single step either way. */
 @Composable
 private fun CustomSleepTimerPage(
     palette: ArtworkPalette,
@@ -956,17 +857,9 @@ private fun sleepTimerCountdown(): String? {
     }
 }
 
-/**
- * One line of an actions list: an iOS menu row on a menu panel, a full-width
- * row on the playlist picker's sheet — so the two read as the same control
- * rather than as two lists that happen to look alike.
- *
- * [tint] is for rows whose icon carries state — a filled heart on a liked
- * track — and is otherwise the ordinary foreground. [accent] colours the
- * trailing [value], and defaults to the app's own red; a surface with an
- * accent of its own passes that instead, so the row belongs to what it is
- * drawn on.
- */
+/** One line of an actions list: an iOS menu row on a menu panel, a full-width row on the playlist
+ * picker's sheet — so the two read as the same control rather than as two lists that happen to
+ * look alike. */
 @Composable
 internal fun ActionRow(
     icon: ImageVector,
@@ -1026,12 +919,8 @@ internal fun ActionRow(
     }
 }
 
-/**
- * Stands in for [ActionRow] while whether it belongs on the menu at all is
- * still unknown — "Open album" or "Open artist" before the lookup for their
- * ids has come back. A spinner rather than the row simply being missing, so
- * it doesn't read as decided against until it actually is.
- */
+/** Stands in for [ActionRow] while whether it belongs on the menu at all is still unknown — "Open
+ * album" or "Open artist" before the lookup for their ids has come back. */
 @Composable
 private fun LoadingActionRow(icon: ImageVector, label: String, palette: ArtworkPalette) {
     IosMenuRow(label = label, icon = icon, onClick = null, enabled = false) {
@@ -1043,15 +932,8 @@ private fun LoadingActionRow(icon: ImageVector, label: String, palette: ArtworkP
     }
 }
 
-/**
- * The track the playlist picker is adding, drawn at its head — the same track
- * the menu it was opened from was about.
- *
- * [title] is set when that track's artwork and artist preview an album instead.
- *
- * [subtitleColor] is for ground other than the flat theme background, where
- * the usual dim grey may not hold.
- */
+/** The track the playlist picker is adding, drawn at its head — the same track the menu it was
+ * opened from was about. */
 @Composable
 internal fun SheetTrackHeader(
     song: Song,

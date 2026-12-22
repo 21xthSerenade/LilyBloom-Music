@@ -1,18 +1,8 @@
 import type { YtAccount, YtAuthState, YtChannel } from '@lilybloom/shared/bridge';
 import { installExtensionFetchRule } from './rules';
 
-/**
- * YouTube Music sign-in (prompt §5.3): the user's own browser session, used
- * from here and nowhere else. The cookies stay in the browser's jar (requests
- * go out with `credentials: 'include'`), the SAPISIDHASH is computed here, and
- * the page only ever learns names and pictures.
- *
- * The scheme is the one Innertube.kt and DesktopYouTubeAuth.kt use: the
- * signature over SAPISID, `X-Goog-AuthUser` to pick the login in the jar, and
- * `X-Goog-PageId` for a brand channel. Logins and channels are listed the way
- * the desktop app lists them: `account/account_menu` for each login, then
- * `account/accounts_list` for that login's channels.
- */
+/** YouTube Music sign-in (prompt §5.3): the user's own browser session, used from here and nowhere
+ * else. */
 
 export const MUSIC_ORIGIN = 'https://music.youtube.com';
 
@@ -23,11 +13,9 @@ const SESSION_COOKIES = new Set([...SIGNING_COOKIES, 'SID', '__Secure-1PSID', '_
 
 /** Any recent WEB_REMIX version is accepted for the account endpoints (Innertube.kt keeps a fallback the same way). */
 const WEB_REMIX_VERSION = '1.20251006.03.00';
-/**
- * How many `X-Goog-AuthUser` indices are tried. Google allows ten logins per
- * browser, and the live ones needn't be contiguous: the user's jar had 1, 2
- * and 4 signed in, with 0 and 3 expired (account_menu answers 403 for those).
- */
+/** How many `X-Goog-AuthUser` indices are tried. Google allows ten logins per browser, and the live
+ * ones needn't be contiguous: the user's jar had 1, 2 and 4 signed in, with 0 and 3 expired
+ * (account_menu answers 403 for those). */
 const MAX_LOGINS = 10;
 /** Accounts rarely change; a cookie change clears this at once anyway. */
 const ACCOUNTS_TTL_MS = 10 * 60_000;
@@ -81,12 +69,9 @@ export class SignedOutError extends Error {
 
 let ruleReady: Promise<void> | null = null;
 
-/**
- * A request made as [identity], signed for [signAs] when that isn't the URL's
- * own origin. The browser attaches the cookies; the
- * extension's session rule gives it the YouTube Origin the signature was
- * computed for (rules.ts, installExtensionFetchRule).
- */
+/** A request made as [identity], signed for [signAs] when that isn't the URL's own origin. The
+ * browser attaches the cookies; the extension's session rule gives it the YouTube Origin the
+ * signature was computed for (rules.ts, installExtensionFetchRule). */
 export async function signedFetch(
   url: string,
   init: { method?: string; headers?: Record<string, string>; body?: BodyInit | null },
@@ -230,12 +215,9 @@ function describeEmpty(endpoint: string, body: unknown): string {
   return `${endpoint}: no account in the answer (${keys})`;
 }
 
-/**
- * One login, or null with the reason when that index isn't signed in.
- * Only `account_menu` decides: `accounts_list` answers even for an expired
- * index (with another login's channels), which once made a dead login look
- * like the active one.
- */
+/** One login, or null with the reason when that index isn't signed in. Only `account_menu` decides:
+ * `accounts_list` answers even for an expired index (with another login's channels), which once
+ * made a dead login look like the active one. */
 async function readLogin(authUser: string): Promise<{ account: StoredAccount | null; why: string | null }> {
   const identity = { authUser, pageId: null };
   let header: Json | undefined;
@@ -265,11 +247,8 @@ async function readLogin(authUser: string): Promise<{ account: StoredAccount | n
   return { account: { authUser, name, email, avatarUrl, channels }, why: null };
 }
 
-/**
- * The login YouTube Music itself is using in this browser: its page's
- * `SESSION_INDEX` (ytcfg). That's the right default rather than index 0,
- * which may be a login that has expired.
- */
+/** The login YouTube Music itself is using in this browser: its page's `SESSION_INDEX` (ytcfg).
+ * That's the right default rather than index 0, which may be a login that has expired. */
 async function webSessionIndex(): Promise<string | null> {
   try {
     const response = await signedFetch(`${MUSIC_ORIGIN}/`, { headers: { Accept: 'text/html' } }, { authUser: '0', pageId: null });

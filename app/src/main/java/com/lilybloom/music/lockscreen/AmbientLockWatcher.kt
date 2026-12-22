@@ -14,41 +14,9 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
 import com.lilybloom.music.widget.MediaWidgetSnapshot
 
-/**
- * The primary way the ambient player reaches a locked phone: the
- * accessibility service the Dynamic Island already uses, watching for
- * the keyguard while music plays and opening [AmbientActivity]
- * directly.
- *
- * The full-screen intent in [AmbientFullScreen] is the platform's
- * documented door, but on some phones (Motorola in particular) it
- * never launches even with every allowance granted: the lock screen
- * keeps the ordinary media card and nothing else happens. A service
- * bound by the system is exempt from background-activity-launch
- * restrictions, and [AmbientActivity] is `showWhenLocked` and
- * `turnScreenOn`, so a direct launch from the accessibility service
- * lands over the keyguard where the notification could not. The
- * full-screen intent stays as the fallback for phones where the
- * accessibility service is not enabled; the activity is singleTop,
- * so both paths firing is one screen, not two.
- *
- * The watcher reads no screen content. Its signals are the screen
- * and unlock broadcasts, window-state accessibility events (type and
- * package only, like the island), the keyguard state, and the same
- * playback snapshot the widgets read. It launches only while all of
- * these hold: ambient is on, a track is playing, the screen is on,
- * and the keyguard is up. Screen off is deliberately not a launch
- * moment here, so pressing the power button is never fought; waking
- * to the keyguard is. Headset play with the screen off is the
- * full-screen intent's moment.
- *
- * De-duplication is once per track per wake. Dismissing ambient back
- * to the keyguard is respected for that track; the next track, the
- * next wake after screen off, the next press of play after a pause,
- * or unlocking and locking again may open it once more. A cooldown
- * between attempts keeps a burst of window events from becoming a
- * launch loop if the system silently refuses one.
- */
+/** The primary way the ambient player reaches a locked phone: the accessibility service the Dynamic
+ * Island already uses, watching for the keyguard while music plays and opening [AmbientActivity]
+ * directly. */
 class AmbientLockWatcher(private val context: Context) {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -138,11 +106,8 @@ class AmbientLockWatcher(private val context: Context) {
         firedForTrack = null
     }
 
-    /**
-     * A window changed somewhere. The keyguard coming up, the shade
-     * opening over it, and ambient itself appearing all arrive this
-     * way; only the event type is read, never its content.
-     */
+    /** A window changed somewhere. The keyguard coming up, the shade opening over it, and ambient
+     * itself appearing all arrive this way; only the event type is read, never its content. */
     fun onAccessibilitySignal(eventType: Int) {
         if (!started) return
         if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
@@ -196,12 +161,9 @@ class AmbientLockWatcher(private val context: Context) {
     }
 
     companion object {
-        /**
-         * Whether the shared accessibility service is enabled, which
-         * is what makes this direct-launch path available at all.
-         * Read from the system's enabled-services setting, the same
-         * way the island reads it.
-         */
+        /** Whether the shared accessibility service is enabled, which is what makes this
+         * direct-launch path available at all. Read from the system's enabled-services setting,
+         * the same way the island reads it. */
         fun isServiceEnabled(context: Context): Boolean {
             val expected = ComponentName(
                 context.packageName,

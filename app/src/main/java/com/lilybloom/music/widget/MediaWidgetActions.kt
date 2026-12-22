@@ -22,20 +22,8 @@ import com.lilybloom.music.floating.FloatingLyricsController
 import com.lilybloom.music.floating.FloatingToggleResult
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * The widget's transport buttons.
- *
- * Playback is reached by **binding** the session, never by starting it. That is
- * the whole reason this is possible at all: `startService` and
- * `startForegroundService` are refused from the background on API 26+ and 31+,
- * and a tap on a home-screen widget is the background — but `bindService` is not
- * restricted, and a `MediaController` binds. Same handshake the app itself uses,
- * from [rememberMediaController][com.lilybloom.music.playback.rememberMediaController].
- *
- * Binding also creates [PlaybackService] when needed; its bounded persisted
- * queue is restored before the controller connects, so widget playback works
- * after process death without serializing the full live queue on progress ticks.
- */
+/** The widget's transport buttons. Playback is reached by binding the session, never by starting
+ * it. */
 class MediaWidgetActions : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -65,14 +53,9 @@ class MediaWidgetActions : BroadcastReceiver() {
             return
         }
 
-        // The glyph flips now, before the controller has even
-        // connected. Binding the session and waiting for the
-        // service to publish the new state left a window in which
-        // every render repainted the pre-tap glyph, and the icon
-        // ended up one press behind the music. The optimistic state
-        // stands in the snapshot (see
-        // MediaWidgetSnapshot.loadForWidget) until the session
-        // confirms it below or it expires unconfirmed.
+        // The glyph flips now, before the controller has even connected. Binding the session and
+        // waiting for the service to publish the new state left a window in which every render
+        // repainted the pre-tap glyph, and the icon ended up one press behind the music.
         val optimisticMediaId = if (action == ACTION_TOGGLE) {
             val snapshot = MediaWidgetSnapshot.loadForWidget(app)
             snapshot.mediaId?.also { mediaId ->
@@ -117,19 +100,9 @@ class MediaWidgetActions : BroadcastReceiver() {
                 } else {
                     val ran = runCatching { controller.execute(action) }.getOrDefault(false)
                     if (ran) {
-                        // Authoritative refresh, read from the session
-                        // after the command ran — not from the snapshot
-                        // the tap started from, and not synchronously:
-                        // a MediaController's own state only moves when
-                        // the session reports back, so reading it in
-                        // this same breath would confirm the pre-tap
-                        // state and repaint the old glyph. The listener
-                        // confirms the moment the session answers; the
-                        // delayed reads cover commands that change no
-                        // play state (next while playing) and a session
-                        // that refused or redirected the command (a
-                        // locked party, the queue's end), where the
-                        // reported state overwrites the optimistic flip.
+                        // Authoritative refresh, read from the session after the command ran — not
+                        // from the snapshot the tap started from, and not synchronously: a
+                        // MediaController's own state only moves when the session reports back.
                         fun confirm() {
                             val playing = runCatching { controller.playWhenReady }
                                 .getOrDefault(MediaWidgetSnapshot.loadForWidget(app).isPlaying)
@@ -141,13 +114,9 @@ class MediaWidgetActions : BroadcastReceiver() {
                                 MediaWidgetProgress.sync(app)
                                 MediaWidget.refresh(app)
                             } else if (action != ACTION_TOGGLE) {
-                                // The glyph read was stale against a
-                                // just-tapped toggle's override, but
-                                // this command's own news (a new
-                                // track's title and lyric) still
-                                // wants its refresh; the render
-                                // reads the override, so the glyph
-                                // it draws stays the tapped one.
+                                // The glyph read was stale against a just-tapped toggle's
+                                // override, but this command's own news (a new track's title and
+                                // lyric) still wants its refresh; the render reads the override,
                                 MediaWidget.refresh(app)
                             }
                             // A stale toggle read repaints nothing:
@@ -169,11 +138,9 @@ class MediaWidgetActions : BroadcastReceiver() {
                         // so a track change's title, lyric and like
                         // land even if that publish raced this one.
                         handler.postDelayed(::confirm, CONFIRM_REFRESH_MS)
-                        // And once past the override window, where a
-                        // still-disagreeing session is a refused
-                        // command rather than a stale read, so the
-                        // glyph settles back instead of standing
-                        // optimistic until expiry.
+                        // And once past the override window, where a still-disagreeing session is
+                        // a refused command rather than a stale read, so the glyph settles back
+                        // instead of standing optimistic until expiry.
                         handler.postDelayed(
                             ::confirm,
                             MediaWidgetSnapshot.OVERRIDE_SETTLE_MS + CONFIRM_SETTLE_MARGIN_MS,
@@ -187,11 +154,8 @@ class MediaWidgetActions : BroadcastReceiver() {
                         MediaWidget.refresh(app)
                     }
                 }
-                // Not released on the spot. The command has been sent, but the
-                // service still has a stream to resolve before it goes foreground
-                // and can hold itself up; dropping the last binding inside that
-                // window is how a tap on play ends with a service that shut down
-                // instead of one that started playing.
+                // Not released on the spot. The command has been sent, but the service still has a
+                // stream to resolve before it goes foreground and can hold itself up.
                 handler.postDelayed(::release, SETTLE_MS)
             },
             ContextCompat.getMainExecutor(app),
@@ -278,14 +242,9 @@ class MediaWidgetActions : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-        /**
-         * The floating button's tap. With the draw-over-apps
-         * permission granted it is a broadcast that toggles the
-         * bubble in place; without it, an activity intent that opens
-         * the app on the permission guide, since a widget tap is one
-         * of the launches Android exempts from the background
-         * restrictions and the guide is an in-app popup.
-         */
+        /** The floating button's tap. With the draw-over-apps permission granted it is a broadcast
+         * that toggles the bubble in place; without it, an activity intent that opens the app on
+         * the permission guide. */
         fun floatingPendingIntent(context: Context): PendingIntent =
             if (FloatingLyricsController.canDrawOverlays(context)) {
                 pendingIntent(context, ACTION_FLOATING)

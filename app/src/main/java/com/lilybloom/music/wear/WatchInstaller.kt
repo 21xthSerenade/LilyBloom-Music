@@ -42,23 +42,8 @@ import java.util.Date
 import java.util.concurrent.TimeUnit
 import com.lilybloom.music.wear.WearProtocol as P
 
-/**
- * Settings → "LilyBloom Music for Wear OS": which watches have LilyBloom Music, whether it is
- * this phone's build, and putting it there without a computer.
- *
- * The phone APK carries the watch APK of the same flavor and signing key
- * (`assets/wear/`, see app/build.gradle.kts), so what it installs always pairs
- * with it and is always the matching version.
- *
- *  - **Updates** go over the Wearable channel to the watch app already there,
- *    which hands them to its own package installer — see the watch's
- *    SelfUpdate. Play services carries the bytes, not this process.
- *  - **The first install** has nothing on the watch to receive it, and outside
- *    the Play Store only ADB can install there. So this phone *is* the ADB
- *    client — libadb-android, over the watch's Wireless debugging on the same
- *    Wi-Fi: the wearer turns that on once and types the six-digit pairing code
- *    in here. Same as `adb pair` + `adb install`, with no computer.
- */
+/** Settings → "LilyBloom Music for Wear OS": which watches have LilyBloom Music, whether it is this
+ * phone's build, and putting it there without a computer. */
 object WatchInstaller {
 
     private const val TAG = "LilyBloomWear"
@@ -210,11 +195,9 @@ object WatchInstaller {
         }
     }
 
-    /**
-     * Brings LilyBloom Music to the front on the watch, which is where Android's
-     * install prompt can be shown: a background app may not open it itself,
-     * and a Galaxy Watch gives the notification it falls back to no alert.
-     */
+    /** Brings LilyBloom Music to the front on the watch, which is where Android's install prompt
+     * can be shown: a background app may not open it itself, and a Galaxy Watch gives the
+     * notification it falls back to no alert. */
     private fun openOnWatch(app: Context, nodeId: String) {
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW)
             .addCategory(android.content.Intent.CATEGORY_BROWSABLE)

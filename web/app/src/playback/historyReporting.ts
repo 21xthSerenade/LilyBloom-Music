@@ -14,22 +14,9 @@ export const useHistorySettings = create<{ share: boolean; setShare: (on: boolea
   persist((set) => ({ share: true, setShare: (share) => set({ share }) }), { name: 'lilybloom:history', version: 1 }),
 );
 
-/**
- * Registers plays in the signed-in account's YouTube Music history, as the
- * phone does (PlaybackTracker.kt), so Recently Played and the
- * recommendations follow what's played here too. One play is three pings,
- * all with one client-playback-nonce:
- *
- *  - `videostatsPlaybackUrl` once the track is audible: this makes the entry;
- *  - `atrUrl` a few seconds in: the play happened, it didn't only start;
- *  - `videostatsWatchtimeUrl` every 30 s of new audio and once at the end:
- *    an entry with no watchtime reads as a skip.
- *
- * The URLs come from a signed-in WEB_REMIX /player call, which only includes
- * them when it quotes the current player's signatureTimestamp. The calls and
- * the pings go through the extension, which signs them as the account; the
- * page never sees the cookies. Best effort: nothing here touches playback.
- */
+/** Registers plays in the signed-in account's YouTube Music history, as the phone does
+ * (PlaybackTracker.kt), so Recently Played and the recommendations follow what's played here too.
+ * One play is three pings, all with one client-playback-nonce. */
 
 const REPORT_INTERVAL_SEC = 30;
 const DEFAULT_ATR_SEC = 5;

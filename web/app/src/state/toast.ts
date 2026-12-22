@@ -1,10 +1,8 @@
 import { create } from 'zustand';
 
-/**
- * Short confirmations ("Link copied", "Removed from playlist"), the phone's
- * Toast: one at a time, bottom centre, gone after a few seconds. An action
- * ("Show") rides along when there's somewhere to go.
- */
+/** Short confirmations ("Link copied", "Removed from playlist"), the phone's Toast: one at a time,
+ * bottom centre, gone after a few seconds. An action ("Show") rides along when there's somewhere
+ * to go. */
 export interface Toast {
   id: number;
   message: string;

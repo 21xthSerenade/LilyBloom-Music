@@ -30,12 +30,9 @@ export interface FetchAudioOptions {
 const CHUNK_BYTES = 1024 * 1024;
 const MAX_BYTES = 40 * 1024 * 1024;
 
-/**
- * The whole audio file of [videoId], for analysis: the same direct URL Shaka
- * plays (VISIONOS), fetched in ranges. Opus in WebM when there is one (every
- * browser that runs the app decodes it in decodeAudioData), else AAC.
- * Throws when the track only streams over SABR, which has no file to fetch.
- */
+/** The whole audio file of [videoId], for analysis: the same direct URL Shaka plays (VISIONOS),
+ * fetched in ranges. Opus in WebM when there is one (every browser that runs the app decodes it in
+ * decodeAudioData), else AAC. */
 export async function fetchTrackAudio(
   videoId: string,
   signal?: AbortSignal,
@@ -103,12 +100,9 @@ async function resolveAudioUrl(
   return { url, total: format.content_length ?? 0, itag: format.itag, musicVideo, mime: format.mime_type };
 }
 
-/**
- * The player's own walk (YouTubeEngine.load): anonymously first, and when
- * YouTube calls that an age gate (which is also how its "sign in to confirm
- * you're not a bot" reads), again as the signed-in user. Without the second
- * step a song that plays fine could never be analysed.
- */
+/** The player's own walk (YouTubeEngine.load): anonymously first, and when YouTube calls that an
+ * age gate (which is also how its "sign in to confirm you're not a bot" reads), again as the
+ * signed-in user. */
 async function resolveAsPlayerWould(videoId: string, premium = false) {
   if (premium && ytAuthSnapshot().signedIn) {
     try {

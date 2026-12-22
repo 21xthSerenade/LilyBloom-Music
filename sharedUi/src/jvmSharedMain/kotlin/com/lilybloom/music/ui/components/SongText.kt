@@ -46,16 +46,8 @@ fun Modifier.thumbnailBorder(shape: Shape): Modifier = composed {
     )
 }
 
-/**
- * A song title with the catalogue-standard explicit badge before it, so the
- * mark sits in the same place on every row however long the title runs.
- *
- * The badge is drawn in the secondary line's colour — the artist's — rather
- * than the title's, as Apple Music draws it; [badgeColor] is that colour. With
- * [fadeOverflow] a title too long for its line fades out at its end, as Apple's
- * players let it, rather than ending in an ellipsis, as its lists do. Either
- * way the badge keeps its place ahead of whatever of the title is shown.
- */
+/** A song title with the catalogue-standard explicit badge before it, so the mark sits in the same
+ * place on every row however long the title runs. */
 @Composable
 fun ExplicitSongTitle(
     song: Song,
@@ -106,16 +98,8 @@ fun FadingLine(text: String, style: TextStyle, color: Color, modifier: Modifier 
     )
 }
 
-/**
- * Text over at most [maxLines] lines that, where it is too long for them, fades
- * out at the end of its last line rather than ending in an ellipsis.
- *
- * A clipped paragraph would wrap its last line short at a word, leaving it
- * nowhere near the edge it fades at. So the lines before the last are set as
- * the paragraph sets them and the rest runs on unbroken as a [FadingLine].
- * Give [style] a line height trimmed of nothing (`LineHeightStyle.Trim.None`)
- * so the lines set apart sit the same distance apart as lines set together.
- */
+/** Text over at most [maxLines] lines that, where it is too long for them, fades out at the end of
+ * its last line rather than ending in an ellipsis. */
 @Composable
 fun FadingText(text: String, style: TextStyle, color: Color, maxLines: Int, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
@@ -144,16 +128,9 @@ val LINE_FADE = 36.dp
 
 private val FullFade = { 1f }
 
-/**
- * The explicit mark, as Apple Music draws it: a filled tile with the E cut
- * out of it, so whatever sits behind — a list row, the player's artwork —
- * shows through the letter. Used everywhere a track is marked explicit.
- *
- * A square tile with the capital centred in it, as Apple's is. The cut-out is
- * a real hole rather than the letter painted in a background colour, which is
- * why it draws into its own offscreen layer: DstOut can then only erase the
- * tile, never what's under it.
- */
+/** The explicit mark, as Apple Music draws it: a filled tile with the E cut out of it, so whatever
+ * sits behind — a list row, the player's artwork — shows through the letter. Used everywhere a
+ * track is marked explicit. */
 @Composable
 fun ExplicitBadge(color: Color, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
@@ -188,11 +165,9 @@ fun ExplicitBadge(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * The badge's letter, and how much of the tile's height its capital takes —
- * 0.52, measured off Apple Music's — which with SF Pro's capital height, 0.705
- * of the size, makes the tile about the 13dp it has always been.
- */
+/** The badge's letter, and how much of the tile's height its capital takes — 0.52, measured off
+ * Apple Music's — which with SF Pro's capital height, 0.705 of the size, makes the tile about the
+ * 13dp it has always been. */
 private val BADGE_LETTER_SIZE = 9.5.sp
 private const val BADGE_CAP_SHARE = 0.52f
 private const val CAP_HEIGHT = 0.705f

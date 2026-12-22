@@ -36,19 +36,11 @@ type AmLyricsElement = HTMLElement & {
   updateComplete?: Promise<unknown>;
 };
 
-/**
- * am-lyrics' own footer offers to fetch from its own providers; ours decide
- * (prompt §10.2). It stays in the layout, only unseen: am-lyrics measures its
- * scroll range to the footer, and `display: none` collapsed that range to zero,
- * so the lyrics never scrolled.
- */
+/** am-lyrics' own footer offers to fetch from its own providers; ours decide (prompt §10.2). */
 const HIDE_FOOTER = '.lyrics-footer { visibility: hidden !important; pointer-events: none !important; }';
 
-/**
- * The side panel and the full-screen player carry the pronounce and translate
- * controls in their own footer, so am-lyrics' header (and its download menu)
- * is hidden there.
- */
+/** The side panel and the full-screen player carry the pronounce and translate controls in their
+ * own footer, so am-lyrics' header (and its download menu) is hidden there. */
 const HIDE_HEADER =
   '.lyrics-header { visibility: hidden !important; pointer-events: none !important; }';
 
@@ -70,12 +62,9 @@ function getLyricSheet(): CSSStyleSheet {
   return sharedLyricSheet;
 }
 
-/**
- * Both weights, fetched once. am-lyrics measures its lines for the scroll and
- * the wipe, so it's only built once the face is in: built earlier, it laid
- * out in the fallback and then jumped when the font arrived. A slow network
- * gives up after 1.5 s and lets the fallback show.
- */
+/** Both weights, fetched once. am-lyrics measures its lines for the scroll and the wipe, so it's
+ * only built once the face is in: built earlier, it laid out in the fallback and then jumped when
+ * the font arrived. */
 export function preloadLyricFont(): Promise<void> {
   lyricFont ??= Promise.race([
     Promise.all([document.fonts.load(`700 28px ${LYRIC_FONT}`), document.fonts.load(`400 28px ${LYRIC_FONT}`)]),
@@ -96,13 +85,9 @@ function useLyricFont(): boolean {
   return ready;
 }
 
-/**
- * am-lyrics fades the four lines either side of the current one (0.7, 0.58,
- * 0.46) and leaves every line past them at its base 0.8, so the fifth line on
- * came back brighter. Those stay at the farthest step. Gaps keep their own
- * opacity, and the library's !important rules (scrolling by hand, unsynced
- * lyrics) still win.
- */
+/** am-lyrics fades the four lines either side of the current one (0.7, 0.58, 0.46) and leaves every
+ * line past them at its base 0.8, so the fifth line on came back brighter. Those stay at the
+ * farthest step. */
 const FAR_LINES =
   ':host(:not([data-light])) .lyrics-line:not(.active):not(.pre-active):not(.lyrics-activest):not(.post-active-line):not(.next-active-line)' +
   ':not(.prev-2):not(.prev-3):not(.next-2):not(.next-3):not(.lyrics-gap) { opacity: 0.46; }';
@@ -154,24 +139,15 @@ const LIGHT_THEME = `
   }
 `;
 
-/**
- * The full-screen player's sizing (report §7): its line size, set on the host
- * by breakpoint, replaces all three of am-lyrics' container tiers, and the
- * current line sits a third of the way down. Scoped to `data-full`, so the
- * side panel keeps the library's own sizes.
- */
+/** The full-screen player's sizing (report §7): its line size, set on the host by breakpoint,
+ * replaces all three of am-lyrics' container tiers, and the current line sits a third of the way
+ * down. */
 const FULL_SIZE =
   ':host([data-full]) .lyrics-container { --lyplus-font-size-base: var(--lilybloom-lyric-size, 34px);' +
   ' --am-lyrics-line-height: 1.2; --am-lyrics-line-spacing: calc(var(--lilybloom-lyric-size, 34px) * 0.7);' +
   ' --lyrics-scroll-padding-top: 30%; --am-lyrics-inline-padding: 0px; }';
 
-/**
- * am-lyrics, exactly as it is, fed our TTML and a steered clock (prompt §10.2).
- * The clock reads the media time each frame, stamps the reading with when it
- * was taken, and is told about every seek and track change: the "lyric clock
- * dates readings by sample time" lesson. No React state per frame: the time is
- * written straight onto the element.
- */
+/** am-lyrics, exactly as it is, fed our TTML and a steered clock (prompt §10.2). */
 function LyricsView({
   ttml,
   full,
@@ -204,13 +180,9 @@ function LyricsView({
   // Keep light dark-text styling on the light frosted glass panel (`!isDarkTheme`) unless Canvas/fullscreen provides dark backing.
   const isLightPanel = !full && !hasCanvas && !darkSurface && !isDarkTheme;
 
-  // Created by hand, with its TTML set before it's attached: am-lyrics starts
-  // loading the moment it connects, and through React the properties arrive
-  // a beat later, so its first load went to its own providers with no title
-  // and finished after ours, wiping it.
-  //
-  // Importantly, do not mutate `currentTime` in the same Lit update batch as `ttml`:
-  // am-lyrics skips `fetchLyrics()` inside `updated()` whenever `currentTime` also changed.
+  // Created by hand, with its TTML set before it's attached: am-lyrics starts loading the moment
+  // it connects, and through React the properties arrive a beat later, so its first load went to
+  // its own providers with no title and finished after ours.
   useEffect(() => {
     const el = document.createElement('am-lyrics') as AmLyricsElement;
     const initialTtml = ttml;
@@ -580,15 +552,8 @@ function PermissionNotice({ origins }: { origins: string[] }) {
   );
 }
 
-/**
- * The track's Spotify Canvas behind the lyrics, dimmed so they stay legible.
- * Muted and looping, it fades in once it can play and pauses with the music.
- *
- * The blur runs on a quarter-size video that is then scaled up 4×: a 3px blur
- * there reads as about 12px on screen for a sixteenth of the pixels, which is
- * what keeps a blurred, playing video cheap. The 5% overscan on each side
- * keeps the soft edges out of view.
- */
+/** The track's Spotify Canvas behind the lyrics, dimmed so they stay legible. Muted and looping, it
+ * fades in once it can play and pauses with the music. */
 function CanvasBackdrop({ url }: { url: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [ready, setReady] = useState(false);
@@ -629,11 +594,9 @@ type CommittedLyrics = {
   picked: LyricsSourceId | undefined;
 };
 
-/**
- * The lyrics, with their provider picker and empty states: the side panel
- * (report §7), and the right-hand column of the full-screen player, where the
- * lines are larger and the player's mesh stands in for the Canvas.
- */
+/** The lyrics, with their provider picker and empty states: the side panel (report §7), and the
+ * right-hand column of the full-screen player, where the lines are larger and the player's mesh
+ * stands in for the Canvas. */
 export function LyricsPanel({
   variant = 'panel',
   deferMs = 0,

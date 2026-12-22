@@ -49,21 +49,9 @@ internal object UsbDirectNative {
     }.toIntArray()
 }
 
-/**
- * The direct USB driver: Android grants permission and opens the device, and
- * a native worker drives its isochronous endpoint with libusb, detaching
- * Android's own USB audio driver for as long as the stream is open.
- *
- * Volume is the DAC's Feature Unit, never the samples. Before the first
- * transfer every controlled channel is brought down to at most -40 dB, and a
- * level the listener chose earlier on the same DAC is put back only as far as
- * the DAC's own knob now allows. On release the DAC is returned to the level
- * it had before the stream opened. A DAC with no usable volume control plays
- * only if the listener has explicitly allowed fixed-volume output.
- *
- * A failure never redirects to the phone speaker from here: the transport
- * stops, and the sink's owner decides what plays next.
- */
+/** The direct USB driver: Android grants permission and opens the device, and a native worker
+ * drives its isochronous endpoint with libusb, detaching Android's own USB audio driver for as
+ * long as the stream is open. */
 internal class UsbDirectTransport private constructor(
     private val connection: UsbDeviceConnection,
     private var handle: Long,
@@ -186,11 +174,9 @@ internal class UsbDirectTransport private constructor(
                     ?.let { feature -> runCatching { UsbVolume.Volume.open(control, feature) }.getOrNull() }
                 if (volume == null && !allowFixedVolume) throw BitPerfectTransportException("volume_unavailable")
                 if (volume != null && rememberedDb != null) {
-                    // A remembered level is now persisted across sessions, so it
-                    // can predate a firmware or range change. Lift it into the
-                    // DAC's range first: below-range is a refusal [set] throws on,
-                    // and it would otherwise fail every open of this DAC. The
-                    // restore ceiling still wins, so this never raises the level.
+                    // A remembered level is now persisted across sessions, so it can predate a
+                    // firmware or range change. Lift it into the DAC's range first: below-range is
+                    // a refusal [set] throws on, and it would otherwise fail every open of this
                     val snapshot = volume.snapshot
                     val target = minOf(maxOf(rememberedDb, snapshot.minDb), snapshot.restoreLimitDb)
                     try {

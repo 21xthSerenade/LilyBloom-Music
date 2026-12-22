@@ -19,18 +19,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import com.lilybloom.music.wear.WearProtocol as P
 
-/**
- * This watch as the phone's speaker.
- *
- * Not a player with a mind of its own: it holds only the track the phone is on
- * and the next couple, plays what [P.PATH_SPEAKER] messages tell it, and reports
- * back. The phone keeps the queue and decides everything — the same deal a
- * Cast receiver gets — so the watch UI keeps showing the phone's state and
- * every control on it still goes to the phone. Audio comes through the phone
- * too: see [PhoneStreamDataSource].
- *
- * Main thread throughout; the listener service posts here.
- */
+/** This watch as the phone's speaker. Not a player with a mind of its own: it holds only the track
+ * the phone is on and the next couple, plays what [P.PATH_SPEAKER] messages tell it, and reports
+ * back. */
 object Speaker {
 
     private val main = Handler(Looper.getMainLooper())
@@ -122,13 +113,7 @@ object Speaker {
         }
     }
 
-    /**
-     * Makes what follows the playing track match [wanted], keeping the part
-     * that already does. Never a blanket remove-and-add: the next track is
-     * usually buffered already — read into, even, for a gapless change — and
-     * removing it throws that away and flushes the audio sink, which is a
-     * stall at every change of song.
-     */
+    /** Makes what follows the playing track match [wanted], keeping the part that already does. */
     private fun reconcileAhead(p: ExoPlayer, wanted: List<MediaItem>) {
         val after = p.currentMediaItemIndex + 1
         val held = (after until p.mediaItemCount).map { p.getMediaItemAt(it).mediaId }

@@ -1,29 +1,9 @@
 import type { SpotifyAuthState, SpotifyPage, SpotifyPlaylist, SpotifyTrack } from '@lilybloom/shared/bridge';
 import { installSpotifyFetchRule } from './rules';
 
-/**
- * Spotify (prompt §7.1), with the user's own open.spotify.com session: the
- * `sp_dc` cookie stays in the browser's jar and the tokens minted from it stay
- * here. The page only gets playlists, tracks and canvas URLs.
- *
- * Ports, with what changed:
- * - Tokens: DesktopSpotifyToken (desktop): the web player's `/api/token` with
- *   `sp_dc` sent as a header,
- *   signed with the TOTP it derives from a secret in its own bundle. The
- *   desktop keeps the secret in a table, which had fallen behind (v12; the
- *   live one was v61 on 2026-10-16), so this reads the current secrets the way
- *   SpotifyCanvasQuery.QueryHashes reads query hashes: out of the web player's
- *   scripts, with the table as the fallback. Android mints in a WebView
- *   because a forged token was refused downstream there; from a real browser
- *   the self-minted token reads the library and canvases (measured 2026-10-16).
- * - Queries: SpotifyLibrary.kt (library, playlist, liked songs, cover) and
- *   SpotifyCanvasQuery.kt (canvas). Their hashes are read live as well, with
- *   the Kotlin constants as fallbacks, and looked up again once on
- *   "PersistedQueryNotFound".
- * - Search: api.spotify.com/v1/search (what DesktopSpotifyCanvas used) answers
- *   the web player's token with 429, signed in or not; this asks the web
- *   player's own `searchTracks` query instead.
- */
+/** Spotify (prompt §7.1), with the user's own open.spotify.com session: the `sp_dc` cookie stays in
+ * the browser's jar and the tokens minted from it stay here. The page only gets playlists, tracks
+ * and canvas URLs. */
 
 const WEB_PLAYER = 'https://open.spotify.com';
 const CDN = 'https://open.spotifycdn.com/cdn/build/web-player/';

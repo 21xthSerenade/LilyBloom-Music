@@ -23,14 +23,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * Rigorous telemetry correctness test suite:
- * Verifies that all statistics reported across the Audio Pipeline
- * represent authentic source/runtime facts with strict provenance,
- * without conflating encoded stream bitrate with PCM data throughput,
- * without inventing fallbacks for unknown runtime states, and cleanly
- * resetting metadata across track and route boundaries.
- */
+/** Rigorous telemetry correctness test suite: Verifies that all statistics reported across the
+ * Audio Pipeline represent authentic source/runtime facts with strict provenance, without
+ * conflating encoded stream bitrate with PCM data throughput. */
 class AudioPipelineTelemetryTest {
 
     @Before

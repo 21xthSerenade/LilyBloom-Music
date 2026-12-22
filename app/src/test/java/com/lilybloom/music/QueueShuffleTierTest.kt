@@ -741,12 +741,8 @@ class QueueShuffleTierTest {
 
     @Test
     fun `property check set of entry IDs after shuffle and restore is preserved without loss or duplicates`() {
-        // Queue with mixed tiers:
-        // 4 context items (history + current)
-        // 2 user queue items
-        // 8 context items
-        // 2 user queue items
-        // 3 autoplay items
+        // Queue with mixed tiers: 4 context items (history + current) 2 user queue items 8 context
+        // items 2 user queue items 3 autoplay items
         val contextSongs = (0..11).map { testSong("ctx-$it", QueueTier.CONTEXT, "id-ctx-$it") }
         val userSongs = (0..3).map { testSong("usr-$it", QueueTier.USER_QUEUE, "id-usr-$it") }
         val autoSongs = (0..2).map { testSong("auto-$it", QueueTier.AUTOPLAY, "id-auto-$it") }

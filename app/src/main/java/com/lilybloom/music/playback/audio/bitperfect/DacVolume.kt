@@ -14,25 +14,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * The DAC's hardware volume as one 0..1 level, for everything that is not a
- * settings slider in dB: the player's volume bar, the volume keys, the
- * system's remote-volume panel and the volume HUD.
- *
- * While direct USB output is open this *is* the app's volume: Android's
- * music stream no longer reaches the DAC, and nothing upstream may scale a
- * sample. [level] is null whenever there is no such DAC, and every caller
- * falls back to the system volume then.
- *
- * Mornye maps its slider linearly across the DAC's whole dB range. Many DACs
- * reach -127 dB, which leaves the bottom half of that travel inaudible, so
- * here the travel starts at [FLOOR_DB] and only its very bottom is the DAC's
- * minimum. dB is already logarithmic, so the rest stays linear in dB.
- *
- * The level moves the moment it is asked to, and is corrected to what the
- * DAC actually settled on (it rounds down to its own steps) once the control
- * transfer has been read back.
- */
+/** The DAC's hardware volume as one 0..1 level, for everything that is not a settings slider in dB:
+ * the player's volume bar, the volume keys, the system's remote-volume panel and the volume HUD. */
 internal object DacVolume {
 
     /** Key presses from silent to full, as on iOS. */

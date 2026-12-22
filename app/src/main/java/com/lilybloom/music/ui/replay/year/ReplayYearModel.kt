@@ -16,24 +16,14 @@ import java.time.LocalDate
 import java.time.Month
 import java.util.Locale
 
-/**
- * The cards of the Replay year story, in the order they are told.
- *
- * Built like a reveal rather than a report: the small numbers first, then the
- * artist, then the song, then the year laid out month by month, and the
- * summary last because it is the one people send.
- */
+/** The cards of the Replay year story, in the order they are told. */
 enum class YearSlide {
     OPENER, MINUTES, BUSIEST_DAY, CLOCK, GENRES, ARTIST_REVEAL, TOP_ARTISTS,
     SONG_REVEAL, TOP_SONGS, ALBUMS, MONTHS, DISCOVERY, SUMMARY;
 
-    /**
-     * How far into the card its big moment lands, in ms.
-     *
-     * The clip is started early by this much less the moment the chorus's
-     * first word is sung, so the reveal and the hook arrive together. The
-     * two countdown cards hold their reveal back for the suspense.
-     */
+    /** How far into the card its big moment lands, in ms. The clip is started early by this much
+     * less the moment the chorus's first word is sung, so the reveal and the hook arrive together.
+     * The two countdown cards hold their reveal back for the suspense. */
     val revealAtMs: Long
         get() = when (this) {
             ARTIST_REVEAL -> 3_400L
@@ -55,13 +45,7 @@ enum class YearSlide {
 /** What the clock dial says about when someone listens. */
 enum class ListeningPersonality { NIGHT_OWL, EARLY_BIRD, GOLDEN_HOUR, DAYTIME, ALL_DAY }
 
-/**
- * Everything the year story draws, worked out once when it opens.
- *
- * Each card's song is chosen here rather than by the card so the whole run can
- * be planned together: the number-one song is kept back for its own reveal,
- * and the cards on either side of each other aren't scored by the same track.
- */
+/** Everything the year story draws, worked out once when it opens. */
 class ReplayYear(val data: ReplayYearData) {
     val year: Int get() = data.year
     private val summary get() = data.summary
@@ -86,13 +70,9 @@ class ReplayYear(val data: ReplayYearData) {
         else -> true
     }
 
-    /**
-     * The top five songs belong to the cards about them: the number one to its
-     * own reveal and the closing summary, the two artist cards to those
-     * artists' best songs, and the top-songs card to the rest of the five.
-     * Every other card plays something from further down the year, each a
-     * different song, so the run doesn't keep coming back to the same few.
-     */
+    /** The top five songs belong to the cards about them: the number one to its own reveal and the
+     * closing summary, the two artist cards to those artists' best songs, and the top-songs card
+     * to the rest of the five. */
     private fun planClips(): Map<YearSlide, Song?> {
         val songs = summary.songs
         val first = songs.firstOrNull()?.song
@@ -151,13 +131,9 @@ class ReplayYear(val data: ReplayYearData) {
         fun yearShown(today: LocalDate): Int? =
             if (today.month == Month.DECEMBER) today.year else null
 
-        /**
-         * The song most played by [artist], other than any in [avoid].
-         *
-         * Matched on the lead name of each song's credit, the same way the
-         * artist chart counts, so a feature counts for the lead and not for
-         * the guest.
-         */
+        /** The song most played by [artist], other than any in [avoid]. Matched on the lead name of
+         * each song's credit, the same way the artist chart counts, so a feature counts for the
+         * lead and not for the guest. */
         fun topSongBy(songs: List<RankedSong>, artist: String, avoid: Set<String>): Song? {
             val want = artist.trim().lowercase(Locale.ROOT)
             return songs.firstOrNull { ranked ->
@@ -167,13 +143,9 @@ class ReplayYear(val data: ReplayYearData) {
             }?.song
         }
 
-        /**
-         * What a day's listening says about someone, from milliseconds per hour.
-         *
-         * A label only when a stretch of the day clearly leads: a third of the
-         * listening after ten at night, or before ten in the morning, and so
-         * on. Anything more even than that is all day. Null with nothing heard.
-         */
+        /** What a day's listening says about someone, from milliseconds per hour. A label only when
+         * a stretch of the day clearly leads: a third of the listening after ten at night, or
+         * before ten in the morning, and so on. Anything more even than that is all day. */
         fun personalityOf(hours: List<Long>): ListeningPersonality? {
             val total = hours.sum().toDouble()
             if (total <= 0) return null
@@ -193,14 +165,9 @@ class ReplayYear(val data: ReplayYearData) {
     }
 }
 
-/**
- * The year the button on Home offers, or null while there is none.
- *
- * Read a moment after Home appears rather than with it: Home's first frame is
- * the app opening, and a dozen month files are not worth a dropped frame of it.
- * Re-read whenever [active] comes back, so a year that grew while the app was
- * in the background is the year that opens.
- */
+/** The year the button on Home offers, or null while there is none. Read a moment after Home
+ * appears rather than with it: Home's first frame is the app opening, and a dozen month files are
+ * not worth a dropped frame of it. */
 @Composable
 fun rememberReplayYear(active: Boolean): ReplayYear? {
     var year by remember { mutableStateOf<ReplayYear?>(null) }

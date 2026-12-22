@@ -1,13 +1,5 @@
-// Captures real responses into web/fixtures/ so parsers are written against
-// what the services actually send (build prompt §0: probe before parsing).
-//
-//   node web/scripts/capture-fixtures.mjs            # everything
-//   node web/scripts/capture-fixtures.mjs innertube  # one group
-//
-// Every request is anonymous: no cookies, no account. Each capture also
-// records the status and the Access-Control-Allow-Origin a browser page at
-// http://localhost:5173 would see, which decides whether the web app fetches
-// a host directly or through the extension (prompt §10.1).
+// Captures real responses into web/fixtures/ so parsers are written against what the services
+// actually send (build prompt §0: probe before parsing).
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

@@ -12,13 +12,9 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * All three taggers touch raw bytes of a file a user will actually try to play,
- * so these check the two things that matter most: a container the taggers
- * don't recognise comes back byte-for-byte unchanged, and one they do comes
- * back with every existing byte preserved (just shifted, for MP4) plus the
- * new metadata recoverable at the position it should be.
- */
+/** All three taggers touch raw bytes of a file a user will actually try to play, so these check the
+ * two things that matter most: a container the taggers don't recognise comes back byte-for-byte
+ * unchanged. */
 class MediaTaggerTest {
 
     private fun box(type: String, payload: ByteArray): ByteArray {
@@ -120,14 +116,8 @@ class MediaTaggerTest {
         assertSame(original, tagged)
     }
 
-    /**
-     * Lyrics on their own have to be enough to trigger a rewrite. [MediaTagger]
-     * decides whether to touch the file by comparing references, so a tagger
-     * that treated lyrics as an afterthought — added to the atom list but not
-     * counted when deciding whether there is anything to write — would return
-     * the input for a track that has lyrics and nothing else, and the field
-     * would silently never appear.
-     */
+    /** Lyrics on their own have to be enough to trigger a rewrite. [MediaTagger] decides whether to
+     * touch the file by comparing references, so a tagger that treated lyrics as an afterthought. */
     @Test
     fun `mp4 tagging writes lyrics into a lyr atom on their own`() {
         val (original, _, _) = buildFakeMp4(ByteArray(4))
@@ -231,15 +221,7 @@ class MediaTaggerTest {
             payload.size.toByte(),
         ) + payload
 
-    /**
-     * The metadata chain of [bytes] as (type, payload), and where the audio
-     * frames begin.
-     *
-     * Walking to the last-block flag rather than to a known count is the point:
-     * a flag left set on a block that is no longer last stops the walk early and
-     * every assertion made off the result then fails, which is exactly the bug
-     * worth catching.
-     */
+    /** The metadata chain of [bytes] as (type, payload), and where the audio frames begin. */
     private fun flacChain(bytes: ByteArray): Pair<List<Pair<Int, ByteArray>>, Int> {
         assertArrayEquals(flacMagic, bytes.copyOfRange(0, 4))
         val blocks = mutableListOf<Pair<Int, ByteArray>>()
@@ -358,15 +340,7 @@ class MediaTaggerTest {
         assertEquals(-1, tagged.indexOfBytes("stale".toByteArray(Charsets.UTF_8)))
     }
 
-    /**
-     * The streaming rewrite has to produce the same file as the in-memory one.
-     *
-     * [MediaTagger] tags a FLAC without ever loading it — it reads the front of
-     * the file, asks [FlacTagger.header] for the replacement metadata region and
-     * where the frames start, then copies the frames straight through. That is a
-     * second implementation of the same output, so this pins the two together:
-     * anything that changes the block chain has to change both or fail here.
-     */
+    /** The streaming rewrite has to produce the same file as the in-memory one. */
     @Test
     fun `flac header plus a stream copy of the frames is the whole tagged file`() {
         val streamInfo = ByteArray(34) { it.toByte() }
@@ -427,14 +401,7 @@ class MediaTaggerTest {
         assertSame(original, FlacTagger.tag(original, "   ", "", null, null, null, "image/jpeg"))
     }
 
-    /**
-     * As for the other two: lyrics alone have to produce a `VORBIS_COMMENT`.
-     *
-     * Also checks the field survives its own newlines, which is the one thing
-     * about a multi-line value worth asserting — a Vorbis field is length-
-     * prefixed, so nothing needs escaping, and the failure mode of getting that
-     * wrong is a comment block truncated at the first line break.
-     */
+    /** As for the other two: lyrics alone have to produce a `VORBIS_COMMENT`. */
     @Test
     fun `flac tagging writes multi-line lyrics into a LYRICS field on their own`() {
         val frames = ByteArray(16) { 7 }

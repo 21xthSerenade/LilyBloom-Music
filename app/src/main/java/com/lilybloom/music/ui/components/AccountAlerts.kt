@@ -57,11 +57,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 
-/**
- * Same UIAlertController shape as [UpdateAvailableDialog] — frosted card,
- * hairline rules, full-width stacked actions — but with a text field for the
- * one bit of input this alert needs.
- */
+/** Same UIAlertController shape as [UpdateAvailableDialog] — frosted card, hairline rules,
+ * full-width stacked actions — but with a text field for the one bit of input this alert needs. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ListenBrainzTokenAlert(
@@ -106,15 +103,7 @@ fun ListenBrainzTokenAlert(
     }
 }
 
-/**
- * Resonance credentials: the server address, username and per-account API key.
- *
- * All three are typed in by the listener — there is no default server and no
- * bundled key, so a fresh install has three empty fields and scrobbles
- * nowhere until each one is filled in. [error] carries back what the
- * verification attempt said, because a mistyped server, username or key is
- * indistinguishable from a working triple until the server is asked.
- */
+/** Resonance credentials: the server address, username and per-account API key. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ResonanceLoginAlert(
@@ -194,11 +183,8 @@ fun ResonanceLoginAlert(
     }
 }
 
-/**
- * Self-contained Resonance sign-in: keeps the credential fields, the
- * verification round trip and its loading/error state in one small composable
- * so callers only branch on whether it is open.
- */
+/** Self-contained Resonance sign-in: keeps the credential fields, the verification round trip and
+ * its loading/error state in one small composable so callers only branch on whether it is open. */
 @Composable
 fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -256,14 +242,8 @@ fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
     )
 }
 
-/**
- * Last.fm sign-in through Last.fm's own page.
- *
- * [onSignIn] opens that page in the browser; while [waiting], the caller is
- * asking Last.fm whether it has been approved, and this says so. The button
- * stays live in that state so a page closed by accident can be opened again.
- * No username or password passes through the app.
- */
+/** Last.fm sign-in through Last.fm's own page. [onSignIn] opens that page in the browser; while
+ * [waiting], the caller is asking Last.fm whether it has been approved, and this says so. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun LastfmLoginAlert(
@@ -311,14 +291,8 @@ fun LastfmLoginAlert(
     }
 }
 
-/**
- * Manual token entry, for when the in-app login can't run — a WebView an OEM
- * has broken, or a token lifted from a desktop client.
- *
- * [error] carries back what the verification attempt said, because a token that
- * was mistyped or has expired is indistinguishable from one that works until
- * Discord is asked about it.
- */
+/** Manual token entry, for when the in-app login can't run — a WebView an OEM has broken, or a
+ * token lifted from a desktop client. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun DiscordTokenAlert(
@@ -377,12 +351,9 @@ fun DiscordTokenAlert(
     }
 }
 
-/**
- * One free-text presence field — an activity name, a button label.
- *
- * [message] is where the caller explains the field, including which `{...}`
- * variables it accepts, since that is the only place a user would find out.
- */
+/** One free-text presence field — an activity name, a button label. [message] is where the caller
+ * explains the field, including which `{...}` variables it accepts, since that is the only place a
+ * user would find out. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TextValueAlert(
@@ -443,12 +414,9 @@ fun TextValueAlert(
     }
 }
 
-/**
- * One field of a server editor: the value, its change handler, the hint, and
- * how the keyboard behaves on it. The last field always gets Done-to-save
- * while the rest advance with Next, which is what every editor below already
- * did by hand.
- */
+/** One field of a server editor: the value, its change handler, the hint, and how the keyboard
+ * behaves on it. The last field always gets Done-to-save while the rest advance with Next, which
+ * is what every editor below already did by hand. */
 data class EditorField(
     val value: String,
     val onChange: (String) -> Unit,
@@ -457,12 +425,8 @@ data class EditorField(
     val isPassword: Boolean = false,
 )
 
-/**
- * The shape every server editor in this app shares: a centered title, the
- * last test result in place of the description, the fields, then Test above
- * Save above Cancel — plus an optional destructive row between Save and
- * Cancel for an entry that can also be removed.
- */
+/** The shape every server editor in this app shares: a centered title, the last test result in
+ * place of the description, the fields, then Test above Save above Cancel. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ServerEditorAlert(
@@ -573,17 +537,8 @@ data class FieldConfig(
     val isPassword: Boolean = false,
 )
 
-/**
- * A server editor that owns its own state: field values, the last test
- * result and the testing flag. The caller hands over fixed field configs
- * plus what test and save mean for those values, and gets back the same
- * frosted card as [ServerEditorAlert] — without the dozen remembered states
- * each host otherwise repeats.
- *
- * The configs are fixed per call site, so remembering once per opening is
- * sound; the host leaves composition on dismiss, which is when the next
- * opening starts over from the saved values.
- */
+/** A server editor that owns its own state: field values, the last test result and the testing
+ * flag. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ServerEditorHost(
@@ -646,27 +601,8 @@ fun ServerEditorHost(
     )
 }
 
-/**
- * Add or edit a source that has an address — the addon editor.
- *
- * The same frosted card every other alert in this app uses, rather than the
- * Material `AlertDialog` this replaced. That one put a filled `OutlinedTextField`
- * and a row of cramped text buttons in the middle of a screen where nothing
- * else looks like that, and it read as a stock widget dropped into somebody
- * else's design.
- *
- * One field and up to four stacked actions. There is deliberately no name
- * field: an addon states its own name in its manifest, so asking the user to
- * invent one is asking for information the addon is about to supply anyway —
- * and a blank field would leave the row showing a bare hostname next to a
- * perfectly good published name.
- *
- * [status] is the one thing here that no other alert in the file needs:
- * testing an address has *three* outcomes rather than the usual two, and "it
- * answered, but not with something this app can use" is the one worth reading
- * — so a result replaces the description in place, coloured by [statusIsGood],
- * the way [LastfmLoginAlert] surfaces a failed sign-in.
- */
+/** Add or edit a source that has an address — the addon editor. The same frosted card every other
+ * alert in this app uses, rather than the Material `AlertDialog` this replaced. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AddonEditorAlert(
@@ -686,13 +622,7 @@ fun AddonEditorAlert(
     onSave: () -> Unit,
     /** Offered only for a source already stored — there is nothing to remove otherwise. */
     onRemove: (() -> Unit)?,
-    /**
-     * What [onRemove] is called, for the callers that are not removing a source.
-     *
-     * The party server's address wears this same card — one field, an address
-     * to test, four stacked actions — and "Remove source" would be the one line
-     * on it still talking about addons.
-     */
+    /** What [onRemove] is called, for the callers that are not removing a source. */
     removeLabel: String? = null,
     onDismiss: () -> Unit,
 ) {
@@ -720,15 +650,7 @@ fun AddonEditorAlert(
     )
 }
 
-/**
- * A name clash mid-upload: the server already holds a file under the name a
- * track would land as.
- *
- * Three stacked outcomes rather than a yes/no — overwriting destroys the
- * server copy, so the non-destructive answer leads as the emphasised action.
- * [showApplyToAll] is only true mid-batch, where one answer can carry every
- * clash still queued behind this one.
- */
+/** A name clash mid-upload: the server already holds a file under the name a track would land as. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun WebDavConflictAlert(
@@ -793,11 +715,9 @@ fun WebDavConflictAlert(
     }
 }
 
-/**
- * A two-action confirmation using the same frosted UIAlertController shell as
- * the addon editor. Kept here so warnings opened from settings do not fall back
- * to a visually unrelated Material dialog.
- */
+/** A two-action confirmation using the same frosted UIAlertController shell as the addon editor.
+ * Kept here so warnings opened from settings do not fall back to a visually unrelated Material
+ * dialog. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ConfirmationAlert(
@@ -836,12 +756,9 @@ fun ConfirmationAlert(
     }
 }
 
-/**
- * [ConfirmationAlert] with nothing to confirm: a title, an explanation and
- * one OK. For telling the listener why something didn't happen, in the same
- * frosted shell as the rest, rather than in a system dialog that looks like
- * it belongs to another app.
- */
+/** [ConfirmationAlert] with nothing to confirm: a title, an explanation and one OK. For telling the
+ * listener why something didn't happen, in the same frosted shell as the rest, rather than in a
+ * system dialog that looks like it belongs to another app. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun InfoAlert(
@@ -849,14 +766,7 @@ fun InfoAlert(
     title: String,
     description: String,
     onDismiss: () -> Unit,
-    /**
-     * Opens the alert in a window of its own, above every other window.
-     *
-     * Needed whenever what prompted it can be on screen in another window: the
-     * full player and the track menu are both bottom-sheet dialogs, and an
-     * alert drawn in the activity's window opens *behind* them — found only
-     * once the player was closed, long after the tap it was answering.
-     */
+    /** Opens the alert in a window of its own, above every other window. */
     inOwnWindow: Boolean = false,
 ) {
     if (inOwnWindow) {
@@ -908,14 +818,9 @@ private fun InfoAlertFrame(
     }
 }
 
-/**
- * Single-select list, ticked like [LyricsSourcesDialog] rather than with radio
- * buttons — same reasoning: a column of Material radios would be the one
- * Material thing left on an otherwise Apple-shaped alert.
- *
- * Picking commits immediately and closes, so there is no Save action to reach
- * for; Cancel is the only one, and it's the dismiss.
- */
+/** Single-select list, ticked like [LyricsSourcesDialog] rather than with radio buttons — same
+ * reasoning: a column of Material radios would be the one Material thing left on an otherwise
+ * Apple-shaped alert. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun <T> ChoiceAlert(
@@ -1023,11 +928,9 @@ private fun ChoiceRow(
 internal fun AlertScaffold(
     hazeState: HazeState,
     onDismiss: () -> Unit,
-    /**
-     * False for an alert in a window of its own, where [hazeState] has nothing
-     * to blur — Haze reads only its own window. The card is then the plain
-     * surface the reduced-blur setting uses; see [InfoAlert]'s `inOwnWindow`.
-     */
+    /** False for an alert in a window of its own, where [hazeState] has nothing to blur — Haze
+     * reads only its own window. The card is then the plain surface the reduced-blur setting uses;
+     * see [InfoAlert]'s `inOwnWindow`. */
     frosted: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {

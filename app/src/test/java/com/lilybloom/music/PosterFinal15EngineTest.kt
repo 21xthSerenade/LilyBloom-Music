@@ -13,13 +13,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The final15 poster export rules: a motion photo's hard budget must
- * not kill the encoder, so the encode ladder changes the mode, the
- * rate and the frame in that order instead of carrying one rejected
- * configuration down every frame rate, and the GIF's palette is cut
- * from the frame with dithering instead of a fixed 3-3-2 cube.
- */
+/** The final15 poster export rules: a motion photo's hard budget must not kill the encoder, so the
+ * encode ladder changes the mode, the rate and the frame in that order instead of carrying one
+ * rejected configuration down every frame rate. */
 class PosterFinal15EngineTest {
 
     @Test

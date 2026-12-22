@@ -213,11 +213,9 @@ function Header() {
   );
 }
 
-/**
- * Album and playlist track lists (report §3, §14): hairline-divided rows,
- * hover fill, the number (or artwork) turning into a play button. Long lists
- * are virtualized against the page's scroll container (prompt §3).
- */
+/** Album and playlist track lists (report §3, §14): hairline-divided rows, hover fill, the number
+ * (or artwork) turning into a play button. Long lists are virtualized against the page's scroll
+ * container (prompt §3). */
 export function TrackList({ tracks, variant, fallbackArtwork, fallbackArtists, onNearEnd, source }: TrackListProps) {
   const playRow = (i: number) => {
     // Rows from another catalogue that found no YouTube Music song stay out of the queue.

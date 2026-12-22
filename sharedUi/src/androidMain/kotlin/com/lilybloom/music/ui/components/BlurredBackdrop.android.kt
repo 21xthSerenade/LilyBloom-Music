@@ -23,15 +23,8 @@ actual fun rememberBlurredBackdrop(url: String?): Any? {
     }
 }
 
-/**
- * The lower part of a cover, shrunk and blurred: what Apple Music lays under a
- * release card's caption, where the cover seems to run on, out of focus.
- *
- * Shrinking first is what makes this cheap — the blur runs over a bitmap
- * [WIDTH] pixels wide, three passes of a box blur (close to a Gaussian), a
- * millisecond or so — and a picture that soft loses nothing when the card
- * stretches it back up.
- */
+/** The lower part of a cover, shrunk and blurred: what Apple Music lays under a release card's
+ * caption, where the cover seems to run on, out of focus. */
 private object BackdropBlur : Transformation() {
 
     /** The share of the cover, from the bottom, that the backdrop continues. */

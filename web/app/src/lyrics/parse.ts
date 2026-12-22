@@ -11,11 +11,8 @@ import {
   type TimedRun,
 } from './model';
 
-/**
- * Every wire format the providers use, read into the lyric model: ports of
- * TtmlLyrics.kt, EnhancedLrc.kt, LrcLib.parseLrc, KaraokeLrc and
- * ProviderLyrics.kt.
- */
+/** Every wire format the providers use, read into the lyric model: ports of TtmlLyrics.kt,
+ * EnhancedLrc.kt, LrcLib.parseLrc, KaraokeLrc and ProviderLyrics.kt. */
 
 // ---- EnhancedLrc.decodeEntities -------------------------------------------------------------
 

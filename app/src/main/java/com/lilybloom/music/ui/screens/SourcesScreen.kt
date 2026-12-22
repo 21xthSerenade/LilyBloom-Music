@@ -87,41 +87,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/**
- * Where the app is allowed to get audio from.
- *
- * The order is fixed rather than something to argue with: the addons a user
- * added are tried first, because they are the sources chosen on purpose, and
- * YouTube Music is tried last, since it needs no setup and has the full
- * catalogue behind it. Nothing on this screen downloads code, and nothing on
- * it can teach the app a new way to behave after it has shipped — an addon
- * answers questions with JSON, and this app is the only thing here running
- * anything.
- */
+/** Where the app is allowed to get audio from. The order is fixed rather than something to argue
+ * with: the addons a user added are tried first, because they are the sources chosen on purpose,
+ * and YouTube Music is tried last. */
 @Composable
 fun SourcesScreen(
     contentPadding: PaddingValues,
-    /**
-     * Asks the activity to open the editor for a source — or for a new one,
-     * when handed a config the registry does not have yet.
-     *
-     * Raised rather than drawn here, and not as a style preference: this screen
-     * sits inside the subtree carrying `hazeSource`, so a frosted card drawn
-     * from within it is part of the very layer it samples and comes out with no
-     * background at all. Hosting it at the activity — where every other alert
-     * in this app already lives — is also what lets the scrim cover the tab bar
-     * and the mini player.
-     */
+    /** Asks the activity to open the editor for a source — or for a new one, when handed a config
+     * the registry does not have yet. */
     onEditSource: (SourceConfig) -> Unit,
     /** Asks the activity to open an addon's quality list — raised for the same reason as [onEditSource]. */
     onChooseSourceQuality: (SourceConfig) -> Unit,
     /** Asks the activity to open one addon's proxy editor. */
     onEditSourceProxy: (SourceConfig) -> Unit,
-    /**
-     * Asks the activity to open the WebDAV editor — raised for the same
-     * reason as [onEditSource]: the frosted alert cannot be drawn from inside
-     * this subtree.
-     */
+    /** Asks the activity to open the WebDAV editor — raised for the same reason as [onEditSource]:
+     * the frosted alert cannot be drawn from inside this subtree. */
     onEditWebDav: () -> Unit,
     /** As [onEditWebDav], for the SMB share editor. */
     onEditSmb: () -> Unit,
@@ -147,11 +127,9 @@ fun SourcesScreen(
     val health = remember { mutableStateMapOf<String, SourceHealth>() }
     val losslessOutput by LosslessOutput.state.collectAsStateWithLifecycle()
 
-    // Every source that has a server to reach is probed, so an addon gets a
-    // reachability line — which is the only feedback that a URL just pasted in
-    // was any good, and the only place a manifest that fails validation gets to
-    // say why. Except an addon waiting on a lossless output: it is not to be
-    // contacted at all until one is connected, and connecting one re-runs this.
+    // Every source that has a server to reach is probed, so an addon gets a reachability line —
+    // which is the only feedback that a URL just pasted in was any good, and the only place a
+    // manifest that fails validation gets to say why.
     val probeKey = configs.filter { it.kind.needsServer }
         .joinToString {
             "${it.id}@${it.baseUrl}@${it.checkValidLossless}@" +
@@ -165,16 +143,8 @@ fun SourcesScreen(
                 runCatching { source.health() }
                     .getOrElse { SourceHealth.Unreachable(it.message ?: "Failed") }
             }
-            // An addon names itself, so the row takes that name rather than a
-            // hostname — and rather than a field asking the user to make one up.
-            //
-            // Written here, off the probe that has just fetched the manifest
-            // anyway, because this is the one place that both talks to every
-            // configured source and is allowed to change what is stored. It
-            // settles after one pass: the next probe finds the label already
-            // equal and writes nothing, so there is no loop between this and
-            // the [configs] it is reading. A rename on the addon's side is
-            // picked up the next time this screen is opened.
+            // An addon names itself, so the row takes that name rather than a hostname — and
+            // rather than a field asking the user to make one up.
             if (source is AddonSource) {
                 val named = withContext(Dispatchers.IO) { runCatching { source.manifestName() }.getOrNull() }
                 if (named != null && named != config.label) {
@@ -187,12 +157,9 @@ fun SourcesScreen(
         }
     }
 
-    // The ceiling in force *right now*, which is the only one this screen can
-    // speak for: the rows below are switches the user set once, and whether a
-    // given source is reached also depends on which connection is up. Reading
-    // it here rather than baking it into the switches is deliberate — the
-    // preset write that used to do that is what made a mobile-data rung follow
-    // the user onto Wi-Fi. See [AudioQuality.permits].
+    // The ceiling in force *right now*, which is the only one this screen can speak for: the rows
+    // below are switches the user set once, and whether a given source is reached also depends on
+    // which connection is up.
     val ceiling = if (metered == true) cellularQuality else wifiQuality
 
     /** Whether the ceiling in force right now would cap a lossless stream anyway. */
@@ -223,17 +190,8 @@ fun SourcesScreen(
                 }
             },
         ) {
-            // The addons are split out from the rest because they are the only
-            // rows whose order is the *user's*. Everything else ranks by kind,
-            // which is fixed in [SourceKind] and not something a drag should be
-            // able to argue with — a gesture that let JioSaavn be dragged above
-            // an addon would be offering a choice the resolver does not
-            // actually honour.
-            //
-            // They are still one continuously numbered list. The numbers say
-            // what order the sources are tried in, and restarting the count
-            // under a second heading would break the one thing this screen is
-            // for.
+            // The addons are split out from the rest because they are the only rows whose order is
+            // the *user's*.
             val addons = configs.filter { it.kind.isUserAdded }
             val fixed = configs.filterNot { it.kind.isUserAdded }
                 .sortedBy { it.kind.rank }
@@ -244,11 +202,9 @@ fun SourcesScreen(
                         position = position,
                         config = config,
                         health = health[config.id],
-                        // Switched on, but not reached on this connection. Said
-                        // on the row rather than by moving the switch, so the
-                        // switch keeps meaning "I want this source" and the
-                        // connection keeps meaning "…and here is what it costs
-                        // today".
+                        // Switched on, but not reached on this connection. Said on the row rather
+                        // than by moving the switch, so the switch keeps meaning "I want this
+                        // source" and the connection keeps meaning "…and here is what it costs
                         skippedByQuality = config.enabled && !ceiling.permits(config.kind),
                         awaitingOutput = if (config.enabled && config.awaitsLosslessOutput) losslessOutput else null,
                         onMetered = metered == true,
@@ -398,13 +354,8 @@ fun SourcesScreen(
 }
 
 
-/**
- * A personal library section: the server row, plus test and disconnect rows
- * once something is configured. Shared by WebDAV and SMB, which differ only
- * in what "configured" means and which repository answers the test — the
- * test state lives here rather than in the screen, so each section tracks
- * its own result.
- */
+/** A personal library section: the server row, plus test and disconnect rows once something is
+ * configured. */
 @Composable
 private fun RemoteLibrarySection(
     icon: ImageVector,
@@ -467,28 +418,7 @@ private fun RemoteLibrarySection(
         }
     }
 }
-/**
- * The addon rows, draggable by their handles to set which is asked first.
- *
- * The mechanics are [LyricsSourcesDialog][com.lilybloom.music.ui.components.LyricsSourcesDialog]'s,
- * because that list solved the same problem first and its notes are worth
- * reading: the gesture keeps only how far the finger has travelled and which
- * slot it started on, and both where the row is drawn and which slot it
- * occupies are derived from those two numbers, so they cannot drift apart
- * however many swaps happen along the way.
- *
- * Two things differ here. The list is on a vertically scrolling screen rather
- * than in a dialog, which is why the drag lives on the handle alone —
- * [detectDragGestures] there consumes the vertical drag before the scroll
- * container sees it, while a drag anywhere on the row would make the list
- * impossible to scroll past. And the order is only written back when the
- * gesture ends: [SourceRegistry.reorderAddons] persists to encrypted prefs and
- * rebuilds the source instances, which is not work to do on every frame of a
- * drag.
- *
- * No handle is drawn for a single addon. There is nothing to reorder, and a
- * grip that cannot move anything is a control that lies.
- */
+/** The addon rows, draggable by their handles to set which is asked first. */
 @Composable
 private fun ReorderableAddons(
     addons: List<SourceConfig>,
@@ -513,12 +443,8 @@ private fun ReorderableAddons(
     /** Which slot of [liveOrder] it began on. */
     var startIndex by remember { mutableIntStateOf(0) }
 
-    // Each row's height — the row plus its trailing hairline, measured off the
-    // wrapper holding both — by addon id. Per row rather than one shared pitch,
-    // because a row's status line wraps to as many lines as its message needs,
-    // so an addon with an error stands taller than its neighbours. Frozen for
-    // the duration of a gesture so a relayout mid-drag cannot move the
-    // boundaries the drag is being measured against underneath it.
+    // Each row's height — the row plus its trailing hairline, measured off the wrapper holding
+    // both — by addon id.
     val heights = remember { mutableStateMapOf<String, Float>() }
     var lockedHeights by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
 
@@ -526,11 +452,8 @@ private fun ReorderableAddons(
     var slotShift by remember { mutableFloatStateOf(0f) }
 
     liveOrder.forEachIndexed { index, config ->
-        // Keyed on the config's id so this composable — gesture and all —
-        // follows that addon from slot to slot. Matched by position instead,
-        // the first swap would change the key under the finger, restart the
-        // `pointerInput` coroutine mid-gesture, and stall the drag one swap
-        // after it started.
+        // Keyed on the config's id so this composable — gesture and all — follows that addon from
+        // slot to slot.
         key(config.id) {
             val isDragging = config.id == dragged
             Column(
@@ -539,12 +462,8 @@ private fun ReorderableAddons(
                     .zIndex(if (isDragging) 1f else 0f)
                     .onSizeChanged { heights[config.id] = it.height.toFloat() }
                     .graphicsLayer {
-                        // Read in the draw phase, so a drag moves the row
-                        // without recomposing the list at all. The row sits
-                        // wherever the finger has carried it from where it was
-                        // picked up, less whatever the swaps have already moved
-                        // its slot — so a swap relocates the slot and shortens
-                        // this by exactly as much, and the row does not budge.
+                        // Read in the draw phase, so a drag moves the row without recomposing the
+                        // list at all.
                         translationY = if (isDragging) totalDrag - slotShift else 0f
                     },
             ) {
@@ -573,27 +492,18 @@ private fun ReorderableAddons(
                                         var at = liveOrder.indexOfFirst { it.id == config.id }
                                         if (at < 0 || lockedHeights.isEmpty()) return@detectDragGestures
 
-                                        // Held past either end the row stops
-                                        // there under the finger, rather than
-                                        // running off the list and having to be
-                                        // dragged all the way back. The ends are
-                                        // the rows above and below the slot it
-                                        // started in, taken from the current
-                                        // order with the swaps undone.
+                                        // Held past either end the row stops there under the
+                                        // finger, rather than running off the list and having to
+                                        // be dragged all the way back. The ends are the rows above
                                         val others = liveOrder.filterNot { it.id == config.id }
                                         totalDrag = (totalDrag + delta.y).coerceIn(
                                             -others.take(startIndex).sumOf { height(it.id).toDouble() }.toFloat(),
                                             others.drop(startIndex).sumOf { height(it.id).toDouble() }.toFloat(),
                                         )
 
-                                        // A loop, not an `if`: one pointer event
-                                        // can cover several rows when the finger
-                                        // is quick, and settling one row per
+                                        // A loop, not an `if`: one pointer event can cover several
+                                        // rows when the finger is quick, and settling one row per
                                         // event would leave the list trailing.
-                                        // A swap with a neighbour moves the slot
-                                        // by that neighbour's height, so the
-                                        // threshold is a share of the row being
-                                        // passed, whatever height either row is.
                                         while (true) {
                                             val offset = totalDrag - slotShift
                                             val below = liveOrder.getOrNull(at + 1)?.let { height(it.id) }
@@ -639,27 +549,11 @@ private fun ReorderableAddons(
     }
 }
 
-/**
- * How far past a neighbour the finger has to carry a row before the two trade
- * places, as a share of the height of the row being passed.
- *
- * Deliberately more than half, for the reason spelled out in
- * [LyricsSourcesDialog][com.lilybloom.music.ui.components.LyricsSourcesDialog]:
- * at exactly half, a row that has just swapped lands precisely on the boundary
- * of swapping back, so the shake in any real finger flips it back and forth for
- * as long as it is held near a crossing.
- */
+/** How far past a neighbour the finger has to carry a row before the two trade places, as a share
+ * of the height of the row being passed. */
 private const val SWAP_THRESHOLD = 0.6f
 
-/**
- * The one row on this screen that adds something rather than describing
- * something.
- *
- * Deliberately at the bottom of the same group as the sources rather than off
- * in a section of its own: what it adds goes to the *top* of that list, and a
- * row sitting under the numbered ones is the clearest way to say "and you can
- * put another one in here".
- */
+/** The one row on this screen that adds something rather than describing something. */
 @Composable
 private fun AddSourceRow(onClick: () -> Unit) {
     Row(
@@ -696,12 +590,8 @@ private fun AddSourceRow(onClick: () -> Unit) {
     }
 }
 
-/**
- * Asks for Nearby devices so the Bluetooth codec can be read — the only way an
- * LDAC, LHDC or SSC UHQ headset qualifies for an addon's `checkValidLossless`. Draws
- * nothing where the permission does not exist (before Android 12) or is
- * already granted, since asking again would do nothing.
- */
+/** Asks for Nearby devices so the Bluetooth codec can be read — the only way an LDAC, LHDC or SSC
+ * UHQ headset qualifies for an addon's `checkValidLossless`. */
 @Composable
 private fun BluetoothCodecPermissionRow() {
     val context = LocalContext.current
@@ -775,12 +665,9 @@ private fun BluetoothCodecPermissionRow() {
     }
 }
 
-/**
- * "Switch to LDAC": the headphones offer a codec that passes the lossless
- * gate, but the phone is on another. Opens Developer options, where
- * Bluetooth audio codec is the only switch for it — or About phone, to turn
- * Developer options on first.
- */
+/** "Switch to LDAC": the headphones offer a codec that passes the lossless gate, but the phone is
+ * on another. Opens Developer options, where Bluetooth audio codec is the only switch for it — or
+ * About phone, to turn Developer options on first. */
 @Composable
 private fun BluetoothCodecUpgradeRow(current: String, better: String) {
     val context = LocalContext.current
@@ -841,12 +728,9 @@ private fun SourceRow(
     /** Which of the two ceilings [ceiling] is, so the row can name it. */
     onMetered: Boolean = false,
     ceiling: AudioQuality = AudioQuality.LOSSLESS,
-    /**
-     * The drag grip, for a row whose position is the user's to set. Passed in
-     * rather than drawn here because the gesture belongs to the list that knows
-     * the other rows — see [ReorderableAddons] — and null for every row whose
-     * rank is fixed by its kind.
-     */
+    /** The drag grip, for a row whose position is the user's to set. Passed in rather than drawn
+     * here because the gesture belongs to the list that knows the other rows — see
+     * [ReorderableAddons] — and null for every row whose rank is fixed by its kind. */
     handle: (@Composable () -> Unit)? = null,
 ) {
     // Dimmed for the same reason an off source is: it is not in the walk. The
@@ -968,11 +852,9 @@ private fun SourceRow(
                     // A warning, not a fault: the addon is fine, the output is
                     // what has to change — but it is something to act on.
                     awaitingOutput != null -> MaterialTheme.colorScheme.error
-                    // Only a rejection is coloured, and only when it is what
-                    // the line actually says. A server that is merely down
-                    // will be up again without anyone doing anything, and
-                    // painting that red trains people to ignore the colour by
-                    // the time it means something.
+                    // Only a rejection is coloured, and only when it is what the line actually
+                    // says. A server that is merely down will be up again without anyone doing
+                    // anything, and painting that red trains people to ignore the colour by the
                     skippedByQuality -> MaterialTheme.colorScheme.onSurfaceVariant
                     health is SourceHealth.Rejected -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -981,11 +863,9 @@ private fun SourceRow(
                 // row grows to fit it. [ReorderableAddons] measures each row's
                 // own height, so a tall row still drags correctly.
             )
-            // The addon's own `allowDownloads`, on a line of its own and both
-            // ways round, so whether downloads come from it is answered here
-            // rather than found out from where a downloaded file came from.
-            // Read off the stored manifest, so it holds while the server is
-            // down too.
+            // The addon's own `allowDownloads`, on a line of its own and both ways round, so
+            // whether downloads come from it is answered here rather than found out from where a
+            // downloaded file came from.
             if (config.kind == SourceKind.ADDON && config.isComplete) {
                 Row(
                     modifier = Modifier.padding(top = 2.dp),
@@ -1112,16 +992,9 @@ private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
     else -> kind.labels.take(3).joinToString(" · ")
 }
 
-/**
- * Add or edit a source that has an address.
- *
- * Test is offered rather than required: a server that happens to be asleep is
- * still worth saving, and refusing to store it until it answers would make
- * setting one up from a coffee shop impossible. What Test does buy is the
- * difference between "not answering" and "answering, but not with something
- * this app can use" — a manifest missing the `stream` resource is a mistake
- * worth hearing about before the first track rather than after it.
- */
+/** Add or edit a source that has an address. Test is offered rather than required: a server that
+ * happens to be asleep is still worth saving, and refusing to store it until it answers would make
+ * setting one up from a coffee shop impossible. */
 @Composable
 internal fun SourceEditorAlert(
     hazeState: HazeState,
@@ -1141,14 +1014,8 @@ internal fun SourceEditorAlert(
     val unreadable = stringResource(R.string.source_unrecognised)
     val alreadyAdded = stringResource(R.string.source_already_added)
 
-    /**
-     * Identify what is at the URL, then say so.
-     *
-     * Both buttons run this — the only difference is whether a success is then
-     * stored. Testing and saving asking the *same* question is the point: a
-     * Save that skipped identification could store a config whose kind was
-     * guessed, and the guess is exactly what this screen no longer makes.
-     */
+    /** Identify what is at the URL, then say so. Both buttons run this — the only difference is
+     * whether a success is then stored. */
     fun run(thenSave: Boolean) {
         busy = true
         status = null
@@ -1165,13 +1032,9 @@ internal fun SourceEditorAlert(
                 return@launch
             }
 
-            // Already here? Checked against the *identified* base rather than
-            // the typed text, so an addon's root and its manifest.json are
-            // recognised as the one source they are — which is the whole reason
-            // this runs after identification and not before it. Reported on
-            // Test as well as Save: finding out by pressing Test beats finding
-            // out by ending up with the same catalogue searched twice on every
-            // track.
+            // Already here? Checked against the *identified* base rather than the typed text, so
+            // an addon's root and its manifest.json are recognised as the one source they are —
+            // which is the whole reason this runs after identification and not before it.
             SourceRegistry.duplicateOf(found.baseUrl, exceptId = config.id.takeUnless { isNew })
                 ?.let { existing ->
                     statusIsGood = false

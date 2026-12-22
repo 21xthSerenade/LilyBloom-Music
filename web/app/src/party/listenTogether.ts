@@ -20,21 +20,8 @@ import {
   type PartyTrack,
 } from './models';
 
-/**
- * Listen Together, the client half (ListenTogether.kt): membership, the
- * socket, the clock, and the controls any member may send. It doesn't touch
- * the player. What it publishes is [partyPositionMs], where this device ought
- * to be right now; partySync.ts binds that to the player.
- *
- * Nothing acts on "play now". The server holds a position and the server time
- * it was true at; [clock] measures this device's offset; the playhead is
- * arithmetic. Sequence numbers drop stale states, the server re-states the
- * truth every few seconds, and the socket loop assumes the socket will die.
- *
- * Unlike the phone, a reload doesn't end the party: the code and token are
- * kept for the tab's session (sessionStorage), and the reconnect lands inside
- * the server's 45 s grace, so a refresh is invisible to everyone else.
- */
+/** Listen Together, the client half (ListenTogether.kt): membership, the socket, the clock, and the
+ * controls any member may send. It doesn't touch the player. */
 
 /** Empty only in a dev build run without VITE_PARTY_SERVER_URL; parties then need a custom server. */
 export const DEFAULT_SERVER = sanitizeServerUrl(config.partyServerUrl) ?? '';
@@ -149,11 +136,9 @@ async function sha256(value: string): Promise<string> {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/**
- * Who this device jams as: the YouTube Music account it's signed in with
- * (prompt §8; the phone requires a signed-in account too). The id is a hash of
- * the login and channel, never either of them.
- */
+/** Who this device jams as: the YouTube Music account it's signed in with (prompt §8; the phone
+ * requires a signed-in account too). The id is a hash of the login and channel, never either of
+ * them. */
 async function identity(): Promise<Omit<JoinRequest, 'maxMembers' | 'autoplayEnabled'>> {
   const auth = ytAuthSnapshot();
   const active = auth.signedIn ? auth.active : null;
@@ -224,11 +209,8 @@ export async function createParty(options: { maxMembers?: number; autoplayEnable
   }
 }
 
-/**
- * Joins [code], on [serverUrl] when an invite named one. Target first, as
- * switchPartyWithRecovery does: the party this device is already in is only
- * given up once the new one has said yes.
- */
+/** Joins [code], on [serverUrl] when an invite named one. Target first, as switchPartyWithRecovery
+ * does: the party this device is already in is only given up once the new one has said yes. */
 export async function joinParty(rawCode: string, serverUrl?: string | null): Promise<string> {
   const code = cleanCode(rawCode);
   if (!code) throw new PartyError('bad_code', `A party code is ${CODE_LENGTH} letters or digits.`);
@@ -360,11 +342,9 @@ export const party = {
 
 // ---- The playhead ------------------------------------------------------------------
 
-/**
- * Where this device should be in the current track, right now, in ms; null
- * without a track. Before the first pong it's the server's own reading at send
- * time: a starting point, not a thing to seek to (wait for clockSynced).
- */
+/** Where this device should be in the current track, right now, in ms; null without a track. Before
+ * the first pong it's the server's own reading at send time: a starting point, not a thing to seek
+ * to (wait for clockSynced). */
 export function partyPositionMs(): number | null {
   const { playback } = useParty.getState();
   const track = playback.track;
@@ -448,11 +428,9 @@ function connect(): void {
   open();
 }
 
-/**
- * A browser can't read why a handshake failed, so after a few failed opens
- * the server is asked whether this membership still exists. A party the
- * server has forgotten (a restart, a sweep) is left rather than redialled forever.
- */
+/** A browser can't read why a handshake failed, so after a few failed opens the server is asked
+ * whether this membership still exists. A party the server has forgotten (a restart, a sweep) is
+ * left rather than redialled forever. */
 async function checkMembership(): Promise<void> {
   const { code } = useParty.getState();
   if (!code || !token || !server) return;

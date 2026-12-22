@@ -88,11 +88,9 @@ export function resetNavigationMemory(): void {
   savedScrollByKey.clear();
 }
 
-/**
- * Syncs route memory (`lastNonSettingsHref`, `lastSearchHref`) and preserves/restores
- * scroll position for `#scrollable-page` across route switches without letting short pages
- * like Settings clamp another page's saved offset.
- */
+/** Syncs route memory (`lastNonSettingsHref`, `lastSearchHref`) and preserves/restores scroll
+ * position for `#scrollable-page` across route switches without letting short pages like Settings
+ * clamp another page's saved offset. */
 export function useRouteMemoryAndScroll(
   scrollRef: RefObject<HTMLElement | null>,
   contentRef: RefObject<HTMLElement | null>,

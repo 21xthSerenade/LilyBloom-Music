@@ -2,30 +2,8 @@ package com.lilybloom.music.download
 
 import com.lilybloom.music.data.lyrics.WORD_LYRICS_FIELD
 
-/**
- * Appends Matroska `Tags` and `Attachments` elements — title, artist, album,
- * lyrics, cover — to an already-downloaded WebM file, in place.
- *
- * The insertion is always a plain append at the end of the file, never a
- * splice in the middle, which is what makes this simpler than [Mp4Tagger]:
- * a downloaded track is one `EBML` header followed by one `Segment`, and
- * `Tags`/`Attachments` are ordinary children of that `Segment` with nothing
- * else addressing them by absolute offset (unlike MP4's `stco`/`co64`, an
- * optional `SeekHead` records where things are, but it is advisory — a
- * player without an entry for `Tags` in it still finds the element by
- * reading on, which is exactly what appending at the end relies on).
- *
- * The one field that can need touching is `Segment`'s own size, if it
- * declared one — a WebM served as a live remux typically declares it
- * "unknown" (an all-ones size, meaning "read to the end"), in which case
- * appending needs no further change at all. A declared size is only ever
- * widened in place, keeping its original byte width, because growing that
- * width would shift the size field itself and everything after it — the
- * same offset cascade [Mp4Tagger] exists to handle, which nothing here
- * reaches for. If the value doesn't fit the existing width, or the file
- * doesn't match the single-header/single-segment shape this assumes, the
- * input comes back unchanged rather than guessed at.
- */
+/** Appends Matroska `Tags` and `Attachments` elements — title, artist, album, lyrics, cover — to an
+ * already-downloaded WebM file, in place. */
 object WebmTagger {
 
     private val EBML_HEADER_ID = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
@@ -148,12 +126,8 @@ object WebmTagger {
 
     private class Size(val value: Long, val width: Int, val isUnknown: Boolean)
 
-    /**
-     * An EBML variable-length integer: the position of the highest set bit in
-     * the first byte gives the width (1-8 bytes), and the remaining bits
-     * across all of them are the value. A value using every one of those bits
-     * (all ones) is the reserved "unknown length" marker.
-     */
+    /** An EBML variable-length integer: the position of the highest set bit in the first byte gives
+     * the width (1-8 bytes), and the remaining bits across all of them are the value. */
     private fun readSize(bytes: ByteArray, offset: Int): Size? {
         if (offset >= bytes.size) return null
         val first = bytes[offset].toInt() and 0xFF

@@ -24,11 +24,9 @@ interface Download {
   updateSteps: string[];
 }
 
-/**
- * The two builds, as published (extension.json): the zip and the folder in it
- * carry the version, "lilybloom-extension-chrome (0.4.3)". Before that file
- * has loaded, the configured URLs and the unversioned names stand in.
- */
+/** The two builds, as published (extension.json): the zip and the folder in it carry the version,
+ * "lilybloom-extension-chrome (0.4.3)". Before that file has loaded, the configured URLs and the
+ * unversioned names stand in. */
 function downloadsFor(published: PublishedExtension | null): Download[] {
   const folder = (browser: Browser) => `lilybloom-extension-${browser}${published ? ` (${published.version})` : ''}`;
   return [

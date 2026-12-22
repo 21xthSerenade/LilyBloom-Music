@@ -12,13 +12,9 @@ import androidx.compose.ui.graphics.vector.group
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-/**
- * Thick-stroke, round-capped icons in the spirit of Telegram's modern icon set.
- * Drawn as strokes so the 2.2px weight + round joins read as a single polished
- * family. Tint is applied by [androidx.compose.material3.Icon].
- *
- * [Home] is the exception and says why it is one.
- */
+/** Thick-stroke, round-capped icons in the spirit of Telegram's modern icon set. Drawn as strokes
+ * so the 2.2px weight + round joins read as a single polished family. Tint is applied by
+ * [androidx.compose.material3.Icon]. */
 object LilyBloomIcons {
 
     private const val STROKE = 2.2f
@@ -140,22 +136,9 @@ object LilyBloomIcons {
         }.build()
     }
 
-    /**
-     * The one solid icon in the set, and the tab bar is why.
-     *
-     * Selection here is carried by tint alone — see `GlassNavBar`, where the
-     * unselected tabs are the same glyph at 65% — so the home tab is the anchor
-     * of the bar rather than a state of it, and a filled silhouette reads as
-     * that anchor at 24dp where a four-stroke outline reads as detail.
-     *
-     * Filled *and* stroked, with the same path. The outline of a house is all
-     * corners — an apex, two shoulders, two door jambs — and stroking the fill
-     * with a round-joined pen is what rounds every one of them at once, for a
-     * geometry that stays nine straight lines. The numbers below are therefore
-     * inset by half the stroke: the pen puts back what they give up, and the
-     * door notch is drawn oversized for the same reason, since the pen closes
-     * in on it from both jambs.
-     */
+    /** The one solid icon in the set, and the tab bar is why. Selection here is carried by tint
+     * alone — see `GlassNavBar`, where the unselected tabs are the same glyph at 65% — so the home
+     * tab is the anchor of the bar rather than a state of it. */
     val Home: ImageVector by lazy {
         ImageVector.Builder(
             name = "bc_home",
@@ -189,18 +172,8 @@ object LilyBloomIcons {
         }.build()
     }
 
-    /**
-     * The phone tab bar's Explore, Library and Search glyphs: solid-weight
-     * iOS shapes rather than this file's stroked family, taken from the
-     * outlines of Flutter's cupertino_icons font (MIT) — square_grid_2x2
-     * with its four counters dropped so the squares fill solid,
-     * square_stack_fill and search.
-     *
-     * Each is the glyph laid out the way the font sets it: the 512-unit em
-     * box is the viewport, the baseline sits at the font's ascent share of
-     * it, and the advance is centred. So they keep the font's own optical
-     * size and weight against one another at any icon size.
-     */
+    /** The phone tab bar's Explore, Library and Search glyphs: solid-weight iOS shapes rather than
+     * this file's stroked family, taken from the outlines of Flutter's cupertino_icons font (MIT). */
     val TabExplore: ImageVector by lazy {
         fontGlyph(
             "bc_tab_explore",
@@ -363,11 +336,9 @@ object LilyBloomIcons {
             }
         }.build()
 
-    /**
-     * Two straight runs joined by semicircles, with the arrow heads lying flat
-     * at the ends of the straights. Putting them on the curves instead — as a
-     * first pass did — makes the glyph read as a refresh/sync symbol.
-     */
+    /** Two straight runs joined by semicircles, with the arrow heads lying flat at the ends of the
+     * straights. Putting them on the curves instead — as a first pass did — makes the glyph read
+     * as a refresh/sync symbol. */
     private fun repeatLoop(name: String): ImageVector =
         ImageVector.Builder(
             name = name,
@@ -471,11 +442,8 @@ object LilyBloomIcons {
         }.build()
     }
 
-    /**
-     * Two beamed notes, filled, sitting level — what the lyrics show through an
-     * instrumental section. Apart from [MusicNote], which stays the artwork
-     * placeholder elsewhere.
-     */
+    /** Two beamed notes, filled, sitting level — what the lyrics show through an instrumental
+     * section. Apart from [MusicNote], which stays the artwork placeholder elsewhere. */
     val Instrumental: ImageVector by lazy {
         ImageVector.Builder(
             name = "bc_instrumental",
@@ -545,13 +513,9 @@ object LilyBloomIcons {
         }.build()
     }
 
-    /**
-     * The player's like control, in two weights.
-     *
-     * Filled rather than merely tinted when set: the player draws every glyph
-     * white on artwork, where a colour change alone is the one signal the
-     * backdrop can swallow. A shape change survives any album cover.
-     */
+    /** The player's like control, in two weights. Filled rather than merely tinted when set: the
+     * player draws every glyph white on artwork, where a colour change alone is the one signal the
+     * backdrop can swallow. A shape change survives any album cover. */
     val Heart: ImageVector by lazy { heart("bc_heart", filled = false) }
 
     val HeartFilled: ImageVector by lazy { heart("bc_heart_filled", filled = true) }
@@ -579,11 +543,8 @@ object LilyBloomIcons {
             }
         }.build()
 
-    /**
-     * Favorite, the way Apple Music draws it: a five-point star whose tips
-     * are softened by the round stroke join rather than cut to a point.
-     * Filled when set, for the reason [Heart] gives.
-     */
+    /** Favorite, the way Apple Music draws it: a five-point star whose tips are softened by the
+     * round stroke join rather than cut to a point. Filled when set, for the reason [Heart] gives. */
     val Star: ImageVector by lazy { star("bc_star", filled = false) }
 
     val StarFilled: ImageVector by lazy { star("bc_star_filled", filled = true) }
@@ -636,11 +597,9 @@ object LilyBloomIcons {
         }.build()
     }
 
-    /**
-     * A tick — the other half of [Plus]. Saving something to the library swaps
-     * one for the other in place, so the two are drawn on the same 14-unit span
-     * and at the same weight; a tick sized to its own bounding box would jump.
-     */
+    /** A tick — the other half of [Plus]. Saving something to the library swaps one for the other
+     * in place, so the two are drawn on the same 14-unit span and at the same weight; a tick sized
+     * to its own bounding box would jump. */
     val Check: ImageVector by lazy {
         ImageVector.Builder(
             name = "bc_check",
@@ -681,15 +640,9 @@ object LilyBloomIcons {
         }.build()
     }
 
-    /**
-     * Clock face with two hands — a download asked for but not yet on disk.
-     *
-     * The dial is the same 8.6 radius as [Explore]'s, so the two sit at the same
-     * optical weight when they appear in the same row of header buttons. The
-     * hands are one polyline through the centre rather than two strokes: the
-     * round join is then the pivot, which is what stops the middle reading as a
-     * pair of lines that happen to cross.
-     */
+    /** Clock face with two hands — a download asked for but not yet on disk. The dial is the same
+     * 8.6 radius as [Explore]'s, so the two sit at the same optical weight when they appear in the
+     * same row of header buttons. */
     val Clock: ImageVector by lazy {
         ImageVector.Builder(
             name = "bc_clock",
@@ -712,12 +665,8 @@ object LilyBloomIcons {
         }.build()
     }
 
-    /**
-     * A pushpin, not a map marker: a round head with a straight needle
-     * kicked out to one side, the way it sits once it's stuck into something.
-     * A teardrop reads as "location" the moment it's this small — the two
-     * disjoint strokes here are what keep it read as "pinned" instead.
-     */
+    /** A pushpin, not a map marker: a round head with a straight needle kicked out to one side, the
+     * way it sits once it's stuck into something. */
     val Pin: ImageVector by lazy {
         ImageVector.Builder(
             name = "bc_pin",
@@ -900,12 +849,8 @@ object LilyBloomIcons {
             }
         }.build()
     }
-    /**
-     * AirPlay: three open rings over a solid triangle, the mark for sending the
-     * sound somewhere else. Apple's outlines, a touch heavier to sit with the
-     * Material glyphs beside it: each ring is stroked over its own fill, and
-     * the triangle's stroke rounds its corners.
-     */
+    /** AirPlay: three open rings over a solid triangle, the mark for sending the sound somewhere
+     * else. */
     val AirPlay: ImageVector by lazy {
         ImageVector.Builder(
             name = "bc_airplay",

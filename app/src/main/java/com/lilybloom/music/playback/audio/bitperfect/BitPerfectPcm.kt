@@ -16,21 +16,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.round
 
-/**
- * Lossless PCM representation changes only: no gain, dithering or resampling.
- *
- * Mornye decodes FLAC and WAV itself, so its integer samples arrive here
- * untouched. Ours come out of Media3's decoders, and those hand a 24-bit FLAC
- * over as float — `c2.android.flac.decoder` and the FFmpeg renderer emit only
- * 16-bit or float, and float is the one that carries 24 bits. Float input is
- * therefore taken back to the integer it was made from. Two scalings reach
- * this point: the decoders' exact `x / 2^23`, and Media3's own
- * `ToFloatPcmAudioProcessor`, which multiplies by `1 / 0x7FFFFFFF`. Both
- * leave the original 24-bit value within a quarter of one step of the
- * reconstruction below, so rounding recovers it, and [convert] confirms that
- * by re-deriving the float both ways. A float that matches neither came from
- * a lossy decoder or from processing, and is reported as not exact.
- */
+/** Lossless PCM representation changes only: no gain, dithering or resampling. Mornye decodes FLAC
+ * and WAV itself, so its integer samples arrive here untouched. */
 @OptIn(UnstableApi::class)
 internal object BitPerfectPcm {
 
@@ -50,13 +37,7 @@ internal object BitPerfectPcm {
     fun dacBits(sourceBits: Int, supported: Collection<Int>): Int? =
         outputBits(sourceBits, supported) ?: supported.filter { it in INTEGER_BITS }.maxOrNull()
 
-    /**
-     * The rates to try for a track of [source] Hz, best first, out of those
-     * [offered]. Its own rate; then a multiple of it, which keeps everything;
-     * then the highest below it in the same family, whose ratio is the
-     * simplest to convert; then the other family, nearest above before highest
-     * below, since going up loses nothing.
-     */
+    /** The rates to try for a track of [source] Hz, best first, out of those [offered]. */
     fun rankRates(source: Int, offered: Collection<Int>): List<Int> {
         fun family(rate: Int) = rate % 11025 == 0
         return offered.distinct()
@@ -74,11 +55,9 @@ internal object BitPerfectPcm {
             )
     }
 
-    /**
-     * How many bits an output needs to carry [encoding] without loss, or null
-     * when no integer output can. Float is taken as 24-bit: that is what every
-     * lossless float this app produces holds, and [convert] checks it.
-     */
+    /** How many bits an output needs to carry [encoding] without loss, or null when no integer
+     * output can. Float is taken as 24-bit: that is what every lossless float this app produces
+     * holds, and [convert] checks it. */
     fun sourceBits(encoding: Int): Int? = when (encoding) {
         C.ENCODING_PCM_16BIT, C.ENCODING_PCM_16BIT_BIG_ENDIAN -> 16
         C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN, C.ENCODING_PCM_FLOAT -> 24
@@ -93,13 +72,8 @@ internal object BitPerfectPcm {
         else -> 0
     }
 
-    /**
-     * Writes as many whole frames of [input] as fit in [output], as
-     * little-endian integer PCM of [outputBits]. Both buffers advance by what
-     * was converted. Returns false when any converted sample could not be
-     * carried exactly; it is then rounded and clamped instead of rejected, so
-     * playback continues and the caller can say so.
-     */
+    /** Writes as many whole frames of [input] as fit in [output], as little-endian integer PCM of
+     * [outputBits]. Both buffers advance by what was converted. */
     fun convert(
         input: ByteBuffer,
         encoding: Int,

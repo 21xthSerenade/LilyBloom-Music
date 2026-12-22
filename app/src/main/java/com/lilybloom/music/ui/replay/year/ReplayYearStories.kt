@@ -88,21 +88,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
-/**
- * The Replay year story: the year told as a run of loud, animated cards, each
- * scored with the best part of a song that belongs to it.
- *
- * It keeps everything the ordinary Replay story taught (see
- * [com.lilybloom.music.ui.replay.ReplayStories]): the fixed 9:16 frame, the
- * artwork mesh rotated to a new colour per card, tap right for on and left for
- * back, hold to stop the clock, swipe, the share button on every card. What it
- * adds is motion and sound: the cards don't slide past, they arrive, and each
- * card's big moment is timed to land with its clip's chorus.
- *
- * The one clock per card ([SlideClock]) drives every animation on it and the
- * progress bar both, so holding the card freezes the scene and the audio
- * together.
- */
+/** The Replay year story: the year told as a run of loud, animated cards, each scored with the best
+ * part of a song that belongs to it. */
 @Composable
 fun ReplayYearStories(
     year: ReplayYear,
@@ -318,11 +305,8 @@ fun ReplayYearStories(
     }
 }
 
-/**
- * How a card arrives. Not one slide for all of them: the run alternates between
- * zooming through, rising up and sweeping across, so turning a card feels like
- * a cut rather than a page.
- */
+/** How a card arrives. Not one slide for all of them: the run alternates between zooming through,
+ * rising up and sweeping across, so turning a card feels like a cut rather than a page. */
 private fun transitionInto(slide: YearSlide, forward: Boolean, reduceMotion: Boolean): ContentTransform {
     if (reduceMotion) return fadeIn(tween(220)) togetherWith fadeOut(tween(180))
     val enterMs = 420
@@ -337,11 +321,9 @@ private fun transitionInto(slide: YearSlide, forward: Boolean, reduceMotion: Boo
     }
 }
 
-/**
- * The clip for [slide], started early enough that the chorus's first word lands
- * on the card's reveal. Its best part is whatever is known by now; a song still
- * being looked up starts at the fallback.
- */
+/** The clip for [slide], started early enough that the chorus's first word lands on the card's
+ * reveal. Its best part is whatever is known by now; a song still being looked up starts at the
+ * fallback. */
 private fun clipOf(
     player: YearClipPlayer,
     song: Song?,
@@ -395,11 +377,8 @@ private fun YearChrome(
     muted: Boolean,
     onMute: () -> Unit,
     onClose: () -> Unit,
-    /**
-     * For the shared picture: only the name, where it sits on the story. The
-     * buttons and segments keep their room, invisible, so the card below them
-     * is laid out exactly as it was seen.
-     */
+    /** For the shared picture: only the name, where it sits on the story. The buttons and segments
+     * keep their room, invisible, so the card below them is laid out exactly as it was seen. */
     still: Boolean = false,
 ) {
     val controls = if (still) Modifier.alpha(0f) else Modifier
@@ -484,11 +463,9 @@ private fun paletteFor(year: ReplayYear, slide: YearSlide): com.lilybloom.music.
     return rememberArtworkColors(artwork).rotated(slide.hue)
 }
 
-/**
- * [slide] as it stands when its time on the story is up, everything landed:
- * the backdrop, the card and the name above it, without the buttons, the
- * progress or the share button. What the shared picture is made from.
- */
+/** [slide] as it stands when its time on the story is up, everything landed: the backdrop, the card
+ * and the name above it, without the buttons, the progress or the share button. What the shared
+ * picture is made from. */
 @Composable
 internal fun YearCardStill(year: ReplayYear, slide: YearSlide, modifier: Modifier = Modifier) {
     val palette = paletteFor(year, slide)

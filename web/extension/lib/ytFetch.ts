@@ -6,11 +6,9 @@ import { activeIdentity, signedFetch, SignedOutError } from './ytAuth';
 const ALLOWED = [/^https:\/\/www\.youtube\.com\/api\/jnn\//];
 /** Where a signed one may go: InnerTube only, never an account or settings page. */
 const ALLOWED_SIGNED = [/^https:\/\/(music|www)\.youtube\.com\/youtubei\/v1\//];
-/**
- * The play-reporting pings a player response nominates (playbackTracking):
- * playback, watchtime and atr, GET only. They're what puts a play in the
- * account's YouTube Music history (PlaybackTracker.kt on the phone).
- */
+/** The play-reporting pings a player response nominates (playbackTracking): playback, watchtime and
+ * atr, GET only. They're what puts a play in the account's YouTube Music history
+ * (PlaybackTracker.kt on the phone). */
 const STATS = /^https:\/\/(s|music|www)\.youtube\.com\/api\/stats\/(playback|watchtime|atr)(\?|$)/;
 const MUSIC_ORIGIN = 'https://music.youtube.com';
 /** Identity is the extension's to set; the page's copies of these are dropped. */
@@ -33,15 +31,8 @@ function forbidden(url: string): Error {
   return Object.assign(new Error(`yt.fetch doesn't serve ${origin}${pathname}`), { code: 'forbidden' });
 }
 
-/**
- * A request to YouTube from the extension, with YouTube's Origin and Referer
- * (rules.ts, installExtensionFetchRule).
- *
- * - Anonymous by default: no cookies.
- * - With `auth`, made as the chosen channel (ytAuth.ts). The page gets the
- *   response, as it would from YouTube's own site, but never the cookies or
- *   the signature that produced it.
- */
+/** A request to YouTube from the extension, with YouTube's Origin and Referer (rules.ts,
+ * installExtensionFetchRule). */
 export async function ytFetch(request: YtFetchParams): Promise<HttpResponse> {
   if (request.auth) return signedYtFetch(request);
   if (!ALLOWED.some((pattern) => pattern.test(request.url))) throw forbidden(request.url);

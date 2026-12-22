@@ -20,32 +20,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * The year story's soundtrack: one short clip per card, each from its song's
- * best part, faded across from one card to the next.
- *
- * ## Why not the app's own player
- *
- * The clips must leave no trace. Through the main player they would land in the
- * queue and the history, count towards next year's Replay, scrobble, start
- * Automix analysing them and put each one in the notification. So the clips are
- * read straight off the same cache the lyrics share video cuts its audio from
- * ([AudioCache.opusShareSource]) into two players of their own that nothing else
- * knows about.
- *
- * ## Why two players
- *
- * So the next card's clip is already loaded and sitting at its start point
- * while this one plays. A single player would have to fetch and seek after the
- * card turned, and the reveal the clip is timed to would land in silence.
- * The two take turns: one is heard, the other waits.
- *
- * Audio focus is not asked for. The story pauses the app's own music itself
- * when it opens, and asking would make the system pause the app's session and
- * leave it waiting to be told to resume.
- *
- * Main thread only, like ExoPlayer.
- */
+/** The year story's soundtrack: one short clip per card, each from its song's best part, faded
+ * across from one card to the next. */
 @OptIn(UnstableApi::class)
 class YearClipPlayer(private val context: Context, private val scope: CoroutineScope) {
 
@@ -83,11 +59,9 @@ class YearClipPlayer(private val context: Context, private val scope: CoroutineS
         volume = 0f
     }
 
-    /**
-     * [song]'s audio from [startMs], or null when there is none to read: a row
-     * from an addon has no YouTube recording to cut from, and the cache can't
-     * open anything before the player service has set it up.
-     */
+    /** [song]'s audio from [startMs], or null when there is none to read: a row from an addon has
+     * no YouTube recording to cut from, and the cache can't open anything before the player
+     * service has set it up. */
     fun clipFor(song: Song, startMs: Long): Clip? {
         val id = song.videoId
         val key = "$id@$startMs"
@@ -146,14 +120,9 @@ class YearClipPlayer(private val context: Context, private val scope: CoroutineS
         if (holding) deck.player.pause() else deck.player.play()
     }
 
-    /**
-     * Fades out and lets go of both players.
-     *
-     * On a scope of its own, not [scope]: this runs as the story leaves the
-     * screen, which is exactly when the story's scope is cancelled, and a fade
-     * launched there would be cancelled with it, leaving a player that is
-     * never released and still playing.
-     */
+    /** Fades out and lets go of both players. On a scope of its own, not [scope]: this runs as the
+     * story leaves the screen, which is exactly when the story's scope is cancelled, and a fade
+     * launched there would be cancelled with it. */
     fun release() {
         val after = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         decks.forEach { deck ->

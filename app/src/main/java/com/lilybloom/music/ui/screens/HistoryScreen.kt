@@ -23,17 +23,9 @@ import com.lilybloom.music.ui.components.ROW_DIVIDER_INSET
 import com.lilybloom.music.ui.components.SongRow
 import com.lilybloom.music.ui.components.songListSkeleton
 
-/**
- * What the account has been listening to, most recent first.
- *
- * A plain list rather than a page with a header: no single cover stands for a
- * history, and borrowing one — the newest track's, say — would claim the page
- * belonged to it.
- *
- * Tapping a row plays it with the rest of the history behind it, so the list
- * doubles as a queue that has already been approved once. That is the useful
- * reading of a history: not a receipt, but everything worth playing again.
- */
+/** What the account has been listening to, most recent first. A plain list rather than a page with
+ * a header: no single cover stands for a history, and borrowing one — the newest track's, say —
+ * would claim the page belonged to it. */
 @Composable
 fun HistoryScreen(
     state: UiState<List<Song>>,

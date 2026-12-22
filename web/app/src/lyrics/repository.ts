@@ -6,20 +6,7 @@ import { enabledSources, useLyricsSettings } from './settings';
 import { artistForLyricsSearch, forLyricsSearch, sourceById, type LyricsSourceId } from './sources';
 import { writeTtml } from './ttml';
 
-/**
- * Where the player gets its lyrics: a port of LyricsRepository.kt.
- *
- * - Every enabled source is asked at the same time, but their answers are
- *   taken in priority order: a lower source finishing first never preempts a
- *   higher one still pending.
- * - A word-timed answer wins outright. Otherwise the highest-priority timed
- *   answer is taken, unless "prefer syllable timing" is on, in which case
- *   the search carries on for a word-timed one and the line-timed answer is
- *   kept as a fallback.
- * - Before anyone is asked, BiniLyrics names the recording (an ISRC, in at
- *   most 2.5 s), so lrc.red and LyricsPlus can ask by recording, not name.
- * - Genius (a scraper) is only asked once every source above it has missed.
- */
+/** Where the player gets its lyrics: a port of LyricsRepository.kt. */
 
 export interface LyricsTrack {
   videoId: string;

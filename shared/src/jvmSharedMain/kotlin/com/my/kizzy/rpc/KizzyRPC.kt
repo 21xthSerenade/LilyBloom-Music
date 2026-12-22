@@ -57,26 +57,14 @@ open class KizzyRPC(
         return discordWebSocket.isWebSocketConnected()
     }
 
-    /**
-     * Tells the gateway that conditions have changed and it is worth trying
-     * again now — a network coming back, typically.
-     *
-     * Connects if nothing is connected, and cuts short a reconnect backoff that
-     * has climbed while there was no network to reconnect over.
-     */
+    /** Tells the gateway that conditions have changed and it is worth trying again now — a network
+     * coming back, typically. */
     fun wakeUp() {
         discordWebSocket.connect()
         discordWebSocket.retryNow()
     }
 
-    /**
-     * Clears the card by publishing a presence with no activities.
-     *
-     * Routed through the socket's own clear rather than sent as a plain presence
-     * so that it becomes the payload a later reconnect replays: otherwise the
-     * last *song* stays queued, and a socket that dropped while paused comes
-     * back advertising a track that stopped minutes ago.
-     */
+    /** Clears the card by publishing a presence with no activities. */
     open suspend fun close() {
         discordWebSocket.clearActivity()
     }

@@ -84,11 +84,8 @@ private enum class EqTab(val label: String) {
     PRESETS("Presets"),
 }
 
-/**
- * The equalizer as a tvOS sheet: on/off at the top, then either seven band
- * faders (left and right pick a band, up and down set its gain, select resets
- * it) or the list of presets.
- */
+/** The equalizer as a tvOS sheet: on/off at the top, then either seven band faders (left and right
+ * pick a band, up and down set its gain, select resets it) or the list of presets. */
 @Composable
 fun TvEqualizerDialog(
     onDismiss: () -> Unit,

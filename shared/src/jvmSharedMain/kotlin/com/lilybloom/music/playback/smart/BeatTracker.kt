@@ -32,29 +32,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Beat and downbeat tracking with the Beat This! model (CPJKU, ISMIR 2024).
- *
- * Why a model at all: tempo and *meter* are different problems. Autocorrelation reads tempo well,
- * but nothing in an autocorrelation says which of four beats is beat one, and a mix that enters on
- * beat three sounds wrong even when every beat lines up.
- *
- * Beat This! is the one that can be shipped: both its code and its trained weights are MIT. Most
- * published MIR weights, Essentia's included, are CC BY-NC-SA.
- *
- * Everything here is optional. A missing model, an unreadable graph, a rate mismatch, too few
- * peaks, all resolve to null, and the caller keeps whatever it had. A missing beat tracker
- * degrades transitions; a throwing one would break playback.
- */
+/** Beat and downbeat tracking with the Beat This! model (CPJKU, ISMIR 2024). Why a model at all:
+ * tempo and *meter* are different problems. */
 class BeatTracker(
-    /**
-     * Where the model lives, resolved lazily.
-     *
-     * A path rather than a [Context]: this is the only thing the tracker ever
-     * wanted the platform for, and each application already knows how to put
-     * its own copy of the weights somewhere readable — downloaded on first use on
-     * Android, from the jar's resources on the desktop.
-     */
+    /** Where the model lives, resolved lazily. A path rather than a [Context]: this is the only
+     * thing the tracker ever wanted the platform for, and each application already knows how to
+     * put its own copy of the weights somewhere readable. */
     private val modelPath: () -> String,
     /** How many threads inference may use; the beat and downbeat pass is the expensive one. */
     private val inferenceThreads: () -> Int,
@@ -107,23 +90,18 @@ class BeatTracker(
         val options = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(threads)
             setOptimizationLevel(level)
-            // ORT's arena allocator keeps every block it has ever needed, which for this
-            // graph is tens of megabytes of native heap retained for the life of the
-            // session, far past the model's own size, on a process that also has to
-            // survive in the background. Analysis runs a handful of times per track, so
-            // allocating per run is the right trade.
+            // ORT's arena allocator keeps every block it has ever needed, which for this graph is
+            // tens of megabytes of native heap retained for the life of the session, far past the
+            // model's own size, on a process that also has to survive in the background.
             setCPUArenaAllocator(false)
             setMemoryPatternOptimization(false)
         }
         return OrtEnvironment.getEnvironment().createSession(path, options)
     }
 
-    /**
-     * Tracks [pcm], which must already be mono at [MelSpectrogram.sampleRate].
-     *
-     * [offsetSeconds] is added to every returned time, so a grid tracked on a decoded region maps
-     * back onto the full track's timeline rather than starting at zero.
-     */
+    /** Tracks [pcm], which must already be mono at [MelSpectrogram.sampleRate]. [offsetSeconds] is
+     * added to every returned time, so a grid tracked on a decoded region maps back onto the full
+     * track's timeline rather than starting at zero. */
     fun track(pcm: FloatArray, offsetSeconds: Double = 0.0): Grid? {
         val melStarted = System.currentTimeMillis()
         val spectrogram = MelSpectrogram.compute(pcm) ?: return null
@@ -169,13 +147,9 @@ class BeatTracker(
         )
     }
 
-    /**
-     * Runs the model over the spectrogram in chunks, writing logits into the output arrays.
-     *
-     * The model reads 1500-frame chunks and has no context at their edges, so [BORDER_FRAMES] are
-     * discarded from each side and chunks advance by the difference. The first and last chunk keep
-     * their outer border, since there is no neighbouring chunk to supply it.
-     */
+    /** Runs the model over the spectrogram in chunks, writing logits into the output arrays. The
+     * model reads 1500-frame chunks and has no context at their edges, so [BORDER_FRAMES] are
+     * discarded from each side and chunks advance by the difference. */
     @Suppress("UNCHECKED_CAST")
     private fun infer(
         session: OrtSession,
@@ -229,14 +203,9 @@ class BeatTracker(
 
     companion object {
         private const val TAG = "LilyBloomBeatTracker"
-        /**
-         * The weights this tracker needs, named once for every build that ships them.
-         *
-         * The official final0 checkpoint with only its MatMuls quantized (int8, per channel); the
-         * convolutions stay float. The earlier `beat_this_int8.onnx` quantized the convolutions
-         * too and found no beats at all. A new name rather than the old one because the app
-         * keeps a model under its file name and would keep serving the stale copy.
-         */
+        /** The weights this tracker needs, named once for every build that ships them. The official
+         * final0 checkpoint with only its MatMuls quantized (int8, per channel); the convolutions
+         * stay float. */
         const val MODEL_ASSET = "beat_this_final0_q8.onnx"
 
         /** The broken earlier export, whose unpacked copy is deleted on first use of the new one. */
@@ -265,15 +234,8 @@ class BeatTracker(
             return sorted[sorted.size / 2]
         }
 
-        /**
-         * Frame indices that are local maxima over [PEAK_WINDOW] and positive, with runs of
-         * adjacent peaks collapsed to their mean, then refined to sub-frame resolution.
-         *
-         * The refinement is not upstream's. The model's frame rate is 50 Hz, so an integer peak
-         * quantizes every beat to 20 ms, fine for drawing a grid, but a large share of the flam
-         * budget when beat-matching two tracks. Fitting a parabola through the peak and its
-         * neighbours recovers where the maximum actually sits.
-         */
+        /** Frame indices that are local maxima over [PEAK_WINDOW] and positive, with runs of
+         * adjacent peaks collapsed to their mean, then refined to sub-frame resolution. */
         fun pickPeaks(logits: FloatArray): List<Double> {
             val half = PEAK_WINDOW / 2
             val peaks = ArrayList<Int>()
@@ -332,11 +294,9 @@ class BeatTracker(
             return if (bpm in MIN_TEMPO..MAX_TEMPO) bpm else 0.0
         }
 
-        /**
-         * How far the grid can be trusted, 0..1: regularity of the spacing and decisiveness of
-         * the peaks. This is the number the whole transition policy gates on, so it is deliberately
-         * capped below 1: a model is evidence, not proof.
-         */
+        /** How far the grid can be trusted, 0..1: regularity of the spacing and decisiveness of the
+         * peaks. This is the number the whole transition policy gates on, so it is deliberately
+         * capped below 1: a model is evidence, not proof. */
         fun gridConfidence(beats: List<Double>, peakLogits: List<Double>): Double {
             if (beats.size < MIN_BEATS) return 0.0
             val gaps = beats.zipWithNext { left, right -> right - left }

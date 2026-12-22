@@ -4,17 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 
-/**
- * The home-screen icon choices. Each is an `<activity-alias>` in the manifest
- * carrying the launcher intent filter and the default LilyBloom Music label;
- * exactly one is enabled at a time, and [Lily1] is the one the manifest ships
- * enabled, so a fresh install always has a launcher entry.
- *
- * An alias label and icon are static manifest resources: a free-form name or
- * a picked image cannot be written onto the enabled alias at runtime. Those
- * live on the pinned home-screen shortcut instead (see [AppIdentity]); the
- * alias chosen here is never disabled to make room for it.
- */
+/** The home-screen icon choices. Each is an `<activity-alias>` in the manifest carrying the
+ * launcher intent filter and the default LilyBloom Music label; exactly one is enabled at a time,
+ * and [Lily1] is the one the manifest ships enabled. */
 enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val previewRes: Int? = null) {
     Lily1("LauncherLily1", R.mipmap.ic_lily_1, R.string.app_icon_lily_1),
     Lily2("LauncherLily2", R.mipmap.ic_lily_2, R.string.app_icon_lily_2),
@@ -54,13 +46,8 @@ enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val p
             } ?: Lily1
         }
 
-        /**
-         * Enables [icon] before disabling the rest, so there is never a
-         * moment with no launcher entry and exactly one alias ends active.
-         * [PackageManager.DONT_KILL_APP] keeps the running app alive
-         * through the switch; some launchers still take a moment to
-         * redraw the entry afterwards.
-         */
+        /** Enables [icon] before disabling the rest, so there is never a moment with no launcher
+         * entry and exactly one alias ends active. */
         fun apply(context: Context, icon: AppIcon) {
             val pm = context.packageManager
             pm.setComponentEnabledSetting(

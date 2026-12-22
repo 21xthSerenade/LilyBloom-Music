@@ -45,23 +45,9 @@ enum class BackupFrequency(val days: Long) {
     MONTHLY(30),
 }
 
-/**
- * Settings → Backup and Restore → Google Drive backup: this phone's listening and
- * settings kept in the listener's Drive under a device of its own, and every
- * other device's listening brought back down to add into the Replay. See
- * [ReplaySync] for how that merges without counting anything twice.
- *
- * Its own preference file rather than AppSettings', for two reasons. A restore
- * replaces AppSettings wholesale, and must not also sign this phone out of
- * Drive, change which device it is, or reset its schedule. And the grant and
- * the identity belong to this install: Auto Backup leaves the file out (see
- * backup_rules.xml), so a reinstall asks which device it is rather than
- * silently writing as one another phone may still be using.
- *
- * Runs started from the screen go on this object's own scope, so they begin
- * the moment the button is pressed and survive leaving the page; the schedule
- * goes through [DriveBackupWorker]. One [Mutex] keeps them from overlapping.
- */
+/** Settings → Backup and Restore → Google Drive backup: this phone's listening and settings kept in
+ * the listener's Drive under a device of its own, and every other device's listening brought back
+ * down to add into the Replay. */
 object DriveBackup {
 
     data class Settings(
@@ -146,12 +132,8 @@ object DriveBackup {
     private val _result = MutableStateFlow<Result?>(null)
     val result: StateFlow<Result?> = _result.asStateFlow()
 
-    /**
-     * Reads the settings and keeps the schedule in step with them. Off — no
-     * account, no device, or no frequency — this never touches WorkManager on
-     * launch. Also pulls other devices' listening when the app comes to the
-     * front and it is more than half a day old.
-     */
+    /** Reads the settings and keeps the schedule in step with them. Off — no account, no device, or
+     * no frequency — this never touches WorkManager on launch. */
     fun init(app: Application) {
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _settings.value = read()
@@ -222,11 +204,8 @@ object DriveBackup {
         }
     }
 
-    /**
-     * Records whose Drive [token] is for and looks up the devices in it. With
-     * none there yet, this phone simply becomes the first; otherwise the
-     * screen asks which it is.
-     */
+    /** Records whose Drive [token] is for and looks up the devices in it. With none there yet, this
+     * phone simply becomes the first; otherwise the screen asks which it is. */
     suspend fun signedIn(context: Context, token: String) {
         val profile = DriveApi.profile(token)
         val email = profile.email ?: error("Couldn't tell which Google account that was")
@@ -334,15 +313,7 @@ object DriveBackup {
         }
     }
 
-    /**
-     * Deletes [device]'s backup from Drive: its listening leaves the Replay on
-     * every other phone.
-     *
-     * This phone's own backup can go too. Its Replay keeps everything — only
-     * the copy in Drive is deleted — and auto sync is switched off, or the
-     * next run would simply upload it all again. Syncing by hand starts a
-     * fresh backup under the same device.
-     */
+    /** Deletes [device]'s backup from Drive: its listening leaves the Replay on every other phone. */
     fun remove(context: Context, device: RemoteDevice) {
         val app = context.applicationContext
         val mine = device.deviceId == _settings.value.identity.deviceId
@@ -450,11 +421,9 @@ object DriveBackup {
 
     // ---- Plumbing -----------------------------------------------------------
 
-    /**
-     * Runs [block] with a token for the connected account, minting a second
-     * one if Drive refuses the first — tokens last an hour, and Play services
-     * will hand back a cached one that has just run out.
-     */
+    /** Runs [block] with a token for the connected account, minting a second one if Drive refuses
+     * the first — tokens last an hour, and Play services will hand back a cached one that has just
+     * run out. */
     private suspend fun <T> withToken(context: Context, block: suspend (String) -> T): T {
         val first = token(context)
         return try {

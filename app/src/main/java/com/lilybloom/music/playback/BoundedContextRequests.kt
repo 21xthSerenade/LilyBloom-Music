@@ -6,15 +6,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
-/**
- * Process-local handoff for a bounded-context startup request.
- *
- * Media-session command arguments cross Binder, so only the token is sent in
- * the command. The complete request stays in this process and is consumed by
- * the service through [take]. A single pending request is intentional: if a
- * newer tap wins before the service handles an older command, the older
- * command must not start playback after it.
- */
+/** Process-local handoff for a bounded-context startup request. Media-session command arguments
+ * cross Binder, so only the token is sent in the command. The complete request stays in this
+ * process and is consumed by the service through [take]. */
 object BoundedContextRequests {
     data class Request(
         val songs: List<Song>,
@@ -26,14 +20,8 @@ object BoundedContextRequests {
         val handoffToken: String? = null,
     )
 
-    /**
-     * The latest canonical context known by the process.
-     *
-     * The service owns continuation loading after [take]. Publishing its
-     * registry snapshot here lets the UI keep showing the same page as that
-     * context grows, and gives a later tap the newest list and token without
-     * sending the whole list through Binder again.
-     */
+    /** The latest canonical context known by the process. The service owns continuation loading
+     * after [take]. */
     data class Snapshot(
         val request: Request,
         val songs: List<Song>,
@@ -88,11 +76,9 @@ object BoundedContextRequests {
         return current.request
     }
 
-    /**
-     * Replaces the active context's canonical list after the service accepts a
-     * continuation page. [request] is the value returned by [take], so a late
-     * service completion cannot overwrite a newer tap.
-     */
+    /** Replaces the active context's canonical list after the service accepts a continuation page.
+     * [request] is the value returned by [take], so a late service completion cannot overwrite a
+     * newer tap. */
     @Synchronized
     fun publish(
         request: Request,
@@ -120,11 +106,9 @@ object BoundedContextRequests {
         return true
     }
 
-    /**
-     * The service gave up on the active context's continuation (repeated load
-     * failures). Republished without service ownership so the detail page picks
-     * the walk back up from the newest token instead of stopping short.
-     */
+    /** The service gave up on the active context's continuation (repeated load failures).
+     * Republished without service ownership so the detail page picks the walk back up from the
+     * newest token instead of stopping short. */
     @Synchronized
     fun release(handoffToken: String) {
         val current = active ?: return
@@ -138,12 +122,9 @@ object BoundedContextRequests {
     fun publish(request: Request, snapshot: ContextSnapshot): Boolean =
         publish(request, snapshot.songs, snapshot.continuationToken)
 
-    /**
-     * Rehydrates the process-local UI handoff after a service restart.  There
-     * is no pending Binder command in this case, but keeping an active snapshot
-     * lets the detail page observe continuation growth just as it did before
-     * process death.
-     */
+    /** Rehydrates the process-local UI handoff after a service restart. There is no pending Binder
+     * command in this case, but keeping an active snapshot lets the detail page observe
+     * continuation growth just as it did before process death. */
     @Synchronized
     fun restore(request: Request): Request {
         val stored = request.copy(

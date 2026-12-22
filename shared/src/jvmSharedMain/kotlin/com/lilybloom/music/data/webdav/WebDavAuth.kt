@@ -1,12 +1,8 @@
 package com.lilybloom.music.data.webdav
 
-/**
- * In-memory credentials for [com.lilybloom.music.data.Http]'s interceptor.
- *
- * Held outside SharedPreferences so the network layer never touches prefs:
- * [com.lilybloom.music.data.settings.AppSettings] publishes here on init and
- * on every WebDAV edit.
- */
+/** In-memory credentials for [com.lilybloom.music.data.Http]'s interceptor. Held outside
+ * SharedPreferences so the network layer never touches prefs:
+ * [com.lilybloom.music.data.settings.AppSettings] publishes here on init and on every WebDAV edit. */
 object WebDavAuth {
     @Volatile var host: String? = null
     @Volatile var authHeader: String? = null

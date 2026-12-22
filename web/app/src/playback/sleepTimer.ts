@@ -2,12 +2,8 @@ import { create } from 'zustand';
 import { getPlayhead, pauseForSleep, setSleepGain, setStopAfterTrack, usePlayer } from '@/state/player';
 import { trackLog } from '@/playback/trackLog';
 
-/**
- * The phone's sleep timer (SleepTimer.kt): pause after so many minutes, or at
- * the end of the playing song, optionally fading the last 30 seconds out.
- * The fade rides on the player's volume (setSleepGain), so the volume slider
- * stays where the listener left it and comes back once playback has paused.
- */
+/** The phone's sleep timer (SleepTimer.kt): pause after so many minutes, or at the end of the
+ * playing song, optionally fading the last 30 seconds out. */
 
 /** SleepTimer.FADE_OUT_DURATION_MS. */
 export const SLEEP_FADE_MS = 30_000;

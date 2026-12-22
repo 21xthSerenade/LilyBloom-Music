@@ -85,11 +85,8 @@ onGranted(() => void queryClient.invalidateQueries({ queryKey: ['apple', 'artist
 
 export const APPLE_ORIGINS = ['https://music.apple.com', 'https://amp-api.music.apple.com'];
 
-/**
- * The Apple hosts the extension refused (ungrantedOrigins, filled by
- * lyricsGet): the artist page offers to allow them. Empty until a lookup
- * has actually been refused.
- */
+/** The Apple hosts the extension refused (ungrantedOrigins, filled by lyricsGet): the artist page
+ * offers to allow them. Empty until a lookup has actually been refused. */
 export function useUngrantedAppleOrigins(): string[] {
   return useSyncExternalStore(
     onUngrantedChange,

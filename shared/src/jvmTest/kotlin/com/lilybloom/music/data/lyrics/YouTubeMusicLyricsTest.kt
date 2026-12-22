@@ -8,11 +8,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The lyrics tab answers two different payloads depending on the client it is
- * asked as: the web client gets a plain description shelf, the phone gets
- * `timedLyricsModel`. Both shapes below are captured from the real endpoint.
- */
+/** The lyrics tab answers two different payloads depending on the client it is asked as: the web
+ * client gets a plain description shelf, the phone gets `timedLyricsModel`. Both shapes below are
+ * captured from the real endpoint. */
 class YouTubeMusicLyricsTest {
 
     private fun page(json: String) = Json.parseToJsonElement(json).jsonObject

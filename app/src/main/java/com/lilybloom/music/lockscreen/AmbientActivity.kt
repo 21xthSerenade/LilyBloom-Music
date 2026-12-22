@@ -77,68 +77,8 @@ import java.util.Locale
 /** Which small line, if any, hangs under the ambient window's sung line. */
 enum class AmbientLyricMode { ORIGINAL, ROMANIZED, TRANSLATED }
 
-/**
- * The ambient lock screen: the whole display becomes a compact music
- * player over the artwork, full-bleed.
- *
- * Not floating lyrics, and not a takeover of the phone's real
- * always-on display — that surface belongs to the system and the OEM,
- * and the media card there is LilyBloom's presence on it. This is the
- * player a listener opens from a widget's ambient button and leaves
- * over the lock screen ([android.R.attr.showWhenLocked] in the
- * manifest): clock and date at the top the way a lock screen carries
- * them, a window of lyric lines in the centre with the line being
- * sung always in the middle slot and lit, title and artist, progress
- * with times, and one transport row in the player's order: translate
- * and favourite on the left, previous, play-pause and next in the
- * centre, shuffle and the romanization globe on the right. Translate
- * and the globe work the way the player's do: the original words
- * always stay, and the translation or romanization (romaji, pinyin,
- * hangul romanization and the rest) hangs under the sung line in
- * small type, from the same engine the player uses; lighting one
- * puts the other out, since only one small line hangs there at a
- * time. Where the provider timed the words, the centre line lights
- * word by word in a karaoke sweep and the small line sweeps with
- * it, its light projected proportionally from the original's own
- * timing; a line-synced provider falls back to the plain window
- * with the sung line lit whole and the small line lit with it.
- * How all of it looks — lyric face and size, how many lines, karaoke, artwork full or blurred,
- * clock and date, which side buttons show, text and accent colours —
- * is the listener's, in [AmbientStyle], read live so a settings
- * change lands on the screen already up. At the very foot sits the row
- * of notification icons — other apps' live notifications as their
- * app icons, when the optional notification access is granted
- * ([AmbientNotifications]). Without that access the row is simply
- * absent and everything else works the same; it is an extra, never a
- * gate.
- *
- * A track change swaps as one piece: artwork, title, artist and
- * lyrics appear together, never the new title over the old cover.
- * The incoming cover is read from the player's own memory-cache slot
- * (the one neighbour prefetch warms) and the incoming lyrics from the
- * shared repository cache; while either is still loading the old
- * track stays drawn whole, and a short timeout swaps the words in
- * anyway so a dead network cannot pin a finished song on screen.
- *
- * Leaving is deliberate: a double tap anywhere that is not a button
- * returns to the keyguard, a single tap does nothing, and unlocking
- * closes ambient cleanly — its own task is removed, so the listener
- * lands back where they were before locking instead of being thrown
- * at the app's home or the launcher by a stacked ambient task.
- *
- * The artwork is the background, drawn at the player's own rung and
- * dimmed by a gradient scrim rather than shrunk to a thumbnail on
- * black. The window still runs dim and the screen is kept on only
- * while something is playing; paused, it lets go after
- * [PAUSED_TIMEOUT_MS] and the phone sleeps as usual.
- *
- * State comes from [MediaWidgetSnapshot], the same file the widgets
- * read, watched for changes — the playback service already publishes
- * every track change, lyric line and play/pause there, so this screen
- * needs no media controller of its own to stay current. Transport taps
- * go through [MediaWidgetActions]' PendingIntents, the same
- * bind-the-session path the widget buttons use.
- */
+/** The ambient lock screen: the whole display becomes a compact music player over the artwork,
+ * full-bleed. */
 class AmbientActivity : Activity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -187,11 +127,8 @@ class AmbientActivity : Activity() {
     /** The live snapshot: transport state always follows this one. */
     private var snapshot: MediaWidgetSnapshot = MediaWidgetSnapshot.EMPTY
 
-    /**
-     * The track actually drawn — title, artist, artwork, lyrics and
-     * progress all belong to it, and they only move to the next track
-     * together (see [maybeSwapTrack]).
-     */
+    /** The track actually drawn — title, artist, artwork, lyrics and progress all belong to it, and
+     * they only move to the next track together (see [maybeSwapTrack]). */
     private var displayed: MediaWidgetSnapshot = MediaWidgetSnapshot.EMPTY
     private var displayedMediaId: String? = null
     private var hasDisplayedTrack = false
@@ -218,11 +155,8 @@ class AmbientActivity : Activity() {
     private var lyricMode: AmbientLyricMode = AmbientLyricMode.ORIGINAL
     private var modeLoading = false
     private var lyricWindowKey: String? = null
-    // The line change itself, as on the floating card: the last
-    // sung line painted, so a natural step rolls the window up
-    // into place, and a timer that wakes the window at the next
-    // line's own timestamp instead of the tick's next landing
-    // (half a second late off the karaoke pace).
+    // The line change itself, as on the floating card: the last sung line painted, so a natural
+    // step rolls the window up into place.
     private var lyricLineAnimator: ValueAnimator? = null
     private var lastSungMediaId: String? = null
     private var lastSungIndex = -1
@@ -240,12 +174,9 @@ class AmbientActivity : Activity() {
         handler.post { if (!isFinishing && !isDestroyed) refresh() }
     }
 
-    // Unlocking ends ambient: it is a lock-screen surface, and the
-    // listener who just unlocked means to use the phone, not land in
-    // a dim player over their home screen. Turning ambient off while
-    // it is up ends it the same way. Both close cleanly: the ambient
-    // task is removed outright, revealing whatever was in front
-    // before the phone locked.
+    // Unlocking ends ambient: it is a lock-screen surface, and the listener who just unlocked
+    // means to use the phone, not land in a dim player over their home screen. Turning ambient off
+    // while it is up ends it the same way.
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_USER_PRESENT) closeCleanly()
@@ -289,11 +220,8 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /**
-     * Double tap returns to the keyguard; a single tap is nothing.
-     * Buttons consume their own touches before this ever sees them,
-     * so transport taps cannot double as an exit.
-     */
+    /** Double tap returns to the keyguard; a single tap is nothing. Buttons consume their own
+     * touches before this ever sees them, so transport taps cannot double as an exit. */
     private val doubleTapDetector by lazy {
         GestureDetector(
             this,
@@ -316,18 +244,13 @@ class AmbientActivity : Activity() {
         }
         lyricMode = AmbientPreferences.lyricMode(this)
         style = AmbientPreferences.style(this)
-        // Dimmer than the room, brighter than invisible. A window
-        // attribute, not the system setting: leaving restores whatever
-        // the listener had. Full-bleed artwork wants more light than
-        // the old glyphs-on-black screen did, and 4% read as the screen
-        // not having opened at all.
+        // Dimmer than the room, brighter than invisible. A window attribute, not the system
+        // setting: leaving restores whatever the listener had.
         window.attributes = window.attributes.apply { screenBrightness = BRIGHTNESS }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Over the lock screen, and waking the panel when opened from a
-        // widget tap on a sleeping phone. The manifest carries
-        // showWhenLocked; these are the same ask made at runtime, which
-        // some OEM lock screens honour where the attribute alone does
-        // not. No keyguard dismissal: leaving returns to the lock.
+        // Over the lock screen, and waking the panel when opened from a widget tap on a sleeping
+        // phone. The manifest carries showWhenLocked; these are the same ask made at runtime,
+        // which some OEM lock screens honour where the attribute alone does not.
         if (android.os.Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -386,14 +309,9 @@ class AmbientActivity : Activity() {
         super.onPause()
     }
 
-    /**
-     * The manifest carries the full configChanges set (uiMode,
-     * density, font scale, locale and friends), so a dark-mode
-     * flip, a fold, or a font-size change while ambient is up
-     * neither recreates the screen nor drops it back to the lock
-     * screen. The layout is programmatic and the clock re-reads
-     * its format every tick; a refresh is all a change needs.
-     */
+    /** The manifest carries the full configChanges set (uiMode, density, font scale, locale and
+     * friends), so a dark-mode flip, a fold, or a font-size change while ambient is up neither
+     * recreates the screen nor drops it back to the lock screen. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!isFinishing && !isDestroyed) {
@@ -416,14 +334,9 @@ class AmbientActivity : Activity() {
         super.onDestroy()
     }
 
-    /**
-     * Leaves without a trace: the alert is cancelled and the whole
-     * ambient task removed, so neither the keyguard nor an unlock
-     * reveals a stacked player, and the listener is never thrown at
-     * the app's home screen by a finish() landing on MainActivity.
-     * The manifest gives ambient its own empty task affinity, which
-     * is what makes removing the task remove only ambient.
-     */
+    /** Leaves without a trace: the alert is cancelled and the whole ambient task removed, so
+     * neither the keyguard nor an unlock reveals a stacked player, and the listener is never
+     * thrown at the app's home screen by a finish() landing on MainActivity. */
     private fun closeCleanly() {
         AmbientFullScreen.isShowing = false
         AmbientFullScreen.cancel(this)
@@ -478,13 +391,8 @@ class AmbientActivity : Activity() {
             includeFontPadding = false
             setShadowLayer(8f, 0f, 1f, 0x66000000)
         }
-        // The lyric window owns the centre of the screen: fixed
-        // slots, the line being sung always in the middle one, lit
-        // and larger, its neighbours dimming with distance. Fixed
-        // slot heights are what keep the highlight centred — a line
-        // wrapping to two rows grows inside its own slot instead of
-        // pushing the window around. How many slots there are is the
-        // listener's line count; applyStyle rebuilds them.
+        // The lyric window owns the centre of the screen: fixed slots, the line being sung always
+        // in the middle one, lit and larger, its neighbours dimming with distance.
         lyricViews = emptyList()
         lyricWindow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -535,11 +443,9 @@ class AmbientActivity : Activity() {
             addView(duration, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
-        // One row, in the player's own order: translate and
-        // favourite grouped on the left, previous, play-pause and
-        // next centred, shuffle and the romanization globe grouped
-        // on the right. The weighted spaces keep the transport
-        // centred whatever side buttons the listener has hidden.
+        // One row, in the player's own order: translate and favourite grouped on the left,
+        // previous, play-pause and next centred, shuffle and the romanization globe grouped on the
+        // right.
         translate = ImageButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             setImageResource(R.drawable.ic_widget_translate)
@@ -633,11 +539,9 @@ class AmbientActivity : Activity() {
                 ),
             )
             addView(close)
-            // Double tap leaves, single tap does nothing. The column
-            // gets the listener too: it covers the frame, and on some
-            // OEM builds its children swallow the touch before the
-            // frame ever sees it. Buttons consume their own touches,
-            // so only empty screen reaches the detector.
+            // Double tap leaves, single tap does nothing. The column gets the listener too: it
+            // covers the frame, and on some OEM builds its children swallow the touch before the
+            // frame ever sees it.
             val doubleTap = View.OnTouchListener { _, event ->
                 doubleTapDetector.onTouchEvent(event)
                 true
@@ -732,16 +636,8 @@ class AmbientActivity : Activity() {
         artist.visibility = if (displayed.artist.isBlank()) View.GONE else View.VISIBLE
     }
 
-    /**
-     * Holds the incoming track back while its artwork and lyrics are
-     * fetched — from the caches first. The cover request names the
-     * player's own memory-cache slot, the one neighbour prefetch
-     * warms while the previous track plays, and asking
-     * [ArtworkPrefetch] for it here covers a skip the prefetch had
-     * not reached. The lyrics come from the shared repository, whose
-     * cache neighbour prefetch also warms, so a prefetched skip
-     * usually swaps in the same frame it is asked for.
-     */
+    /** Holds the incoming track back while its artwork and lyrics are fetched — from the caches
+     * first. */
     private fun startPendingTrack(incoming: MediaWidgetSnapshot) {
         pendingMediaId = incoming.mediaId
         pendingSinceMs = SystemClock.elapsedRealtime()
@@ -765,13 +661,8 @@ class AmbientActivity : Activity() {
         maybeSwapTrack()
     }
 
-    /**
-     * The one moment the drawn track changes: artwork, title, artist
-     * and lyrics land in the same frame. Waits for the cover and the
-     * lyrics to settle, but never longer than [SWAP_TIMEOUT_MS] — a
-     * slow fetch then joins the already-swapped words when it lands
-     * instead of pinning the previous song on screen.
-     */
+    /** The one moment the drawn track changes: artwork, title, artist and lyrics land in the same
+     * frame. */
     private fun maybeSwapTrack() {
         val pending = pendingMediaId ?: return
         if (snapshot.mediaId != pending) return
@@ -796,14 +687,8 @@ class AmbientActivity : Activity() {
         ensureModeLines()
     }
 
-    /**
-     * The incoming cover at the player's rung. A memory-cache hit —
-     * the prefetched neighbour — settles synchronously, so the swap
-     * needs no frame of waiting at all. Ambient is one of the three
-     * surfaces allowed the sharp treatment (with the poster and the
-     * lyric video): the full rung, and an unsharp pass when the
-     * source itself is smaller than the screen.
-     */
+    /** The incoming cover at the player's rung. A memory-cache hit — the prefetched neighbour —
+     * settles synchronously, so the swap needs no frame of waiting at all. */
     private fun loadPendingArtwork(incoming: MediaWidgetSnapshot, sizedUrl: String) {
         val id = incoming.mediaId
         val loader = SingletonImageLoader.get(this)
@@ -859,12 +744,9 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /**
-     * The shared cache's settled answer for this track, taken
-     * synchronously where a neighbour prefetch, the player or the
-     * island already found the words. True where timed lines are in
-     * hand for the track, from here or from before.
-     */
+    /** The shared cache's settled answer for this track, taken synchronously where a neighbour
+     * prefetch, the player or the island already found the words. True where timed lines are in
+     * hand for the track, from here or from before. */
     private fun primeCachedLyrics(forSnapshot: MediaWidgetSnapshot): Boolean {
         val id = forSnapshot.mediaId ?: return false
         if (!AppSettings.syncedLyrics.value) return false
@@ -896,24 +778,9 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /**
-     * The drawn (or incoming) track's synced lines, asked exactly
-     * as the player asks: the file's own embedded words first, then
-     * the shared repository with the whole song — title, artist,
-     * album, and the catalogue length until the player reports its
-     * own, so the race starts at the track change rather than
-     * whenever a duration lands. Asking with less was a different
-     * question: no album matched a recording by title alone, no
-     * file meant local tracks waited on the network for words they
-     * already carried, and a zero duration was never asked at all.
-     *
-     * A miss is not settled for the screen's lifetime. It is kept
-     * against the length it was asked under and re-asked when that
-     * length changes, when the screen returns, or when a lyric
-     * button is tapped — and every refresh first re-reads the
-     * shared cache, so words the player lands meanwhile join in the
-     * frame they are noticed.
-     */
+    /** The drawn (or incoming) track's synced lines, asked exactly as the player asks: the file's
+     * own embedded words first, then the shared repository with the whole song — title, artist,
+     * album, and the catalogue length until the player reports its own. */
     private fun fetchLyricsIfNeeded(
         forSnapshot: MediaWidgetSnapshot,
         forceRetry: Boolean = false,
@@ -1007,15 +874,9 @@ class AmbientActivity : Activity() {
 
     // ---- style ----
 
-    /**
-     * Draws the listener's [style] onto the screen already built:
-     * clock and date shown or not, at their sizes; the lyric window
-     * rebuilt at its line count, face and size; artwork full or
-     * blurred; side buttons shown or hidden; text and accent colours
-     * through the type, the sweep and the progress bar. Called once
-     * after the layout and again on every settings edit, so nothing
-     * here may assume a fresh screen.
-     */
+    /** Draws the listener's [style] onto the screen already built: clock and date shown or not, at
+     * their sizes; the lyric window rebuilt at its line count, face and size; artwork full or
+     * blurred; side buttons shown or hidden. */
     private fun applyStyle() {
         if (!::clock.isInitialized) return
         val text = style.textColorArgb
@@ -1048,13 +909,8 @@ class AmbientActivity : Activity() {
         updateLyricButtons()
     }
 
-    /**
-     * The lyric slots at the style's line count, face and size. The
-     * centre slot is the sung line: larger, medium weight, full
-     * colour (or the karaoke sweep's canvas). Neighbours step down
-     * in size and alpha with distance, the way the five-line window
-     * always read, whatever count the listener chose.
-     */
+    /** The lyric slots at the style's line count, face and size. The centre slot is the sung line:
+     * larger, medium weight, full colour (or the karaoke sweep's canvas). */
     private fun rebuildLyricSlots() {
         val count = style.lineCount
         val centre = count / 2
@@ -1102,12 +958,8 @@ class AmbientActivity : Activity() {
                 )
             }
         }
-        // Each slot is its own column so the centre one can carry the
-        // small translated or romanized line under the sung line,
-        // the way the player hangs it under the original. The small
-        // line starts hidden and its room unreserved; showing it
-        // grows the centre slot by exactly that room (see
-        // setSubLyric), and the window's spacers absorb the growth.
+        // Each slot is its own column so the centre one can carry the small translated or
+        // romanized line under the sung line, the way the player hangs it under the original.
         centreSlotBaseHeightPx =
             (lyricViews[centre].layoutParams as LinearLayout.LayoutParams).height
         centreSubHeightPx = dp((42 * scale).toInt().coerceAtLeast(28))
@@ -1144,12 +996,9 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /**
-     * The chosen lyric face at [weight]: the imported TTF/OTF when
-     * that is the choice, a built-in or system family otherwise, the
-     * platform sans where a file has gone missing. The same shared
-     * store and faces the player's font picker offers.
-     */
+    /** The chosen lyric face at [weight]: the imported TTF/OTF when that is the choice, a built-in
+     * or system family otherwise, the platform sans where a file has gone missing. The same shared
+     * store and faces the player's font picker offers. */
     private fun lyricTypeface(weight: Int): Pair<Typeface, Boolean> {
         if (style.fontChoice == ImportedFonts.CHOICE_IMPORTED) {
             ImportedFonts.typefaceFor(style.fontImportedPath, weight)?.let { return it }
@@ -1162,14 +1011,8 @@ class AmbientActivity : Activity() {
         return builtInTypeface(this, font, weight)
     }
 
-    /**
-     * The cover on screen, full or blurred as the style asks. The
-     * blur is precomputed once per cover and blur setting — a small
-     * copy stretched back over the screen — rather than a
-     * full-screen RenderEffect the compositor re-ran over every
-     * karaoke frame for a picture that never changes. The sharp
-     * bitmap is kept either way, so switching back costs no refetch.
-     */
+    /** The cover on screen, full or blurred as the style asks. The blur is precomputed once per
+     * cover and blur setting — a small copy stretched back over the screen. */
     private fun setArtwork(bitmap: Bitmap?) {
         artworkBitmap = bitmap
         if (!::background.isInitialized) return
@@ -1213,23 +1056,15 @@ class AmbientActivity : Activity() {
 
     // ---- lyric window, translate and the globe ----
 
-    /**
-     * The displayed track's original lines. These are what the
-     * window always draws, whatever the lyric buttons say — the
-     * translation or romanization is a second, smaller line under
-     * the sung one, never a replacement for the words themselves,
-     * exactly as the player keeps the original and hangs the
-     * conversion underneath.
-     */
+    /** The displayed track's original lines. These are what the window always draws, whatever the
+     * lyric buttons say — the translation or romanization is a second, smaller line under the sung
+     * one, never a replacement for the words themselves. */
     private fun originalLines(): List<LyricLine>? =
         displayedMediaId?.let { linesByTrack[it] }
 
-    /**
-     * The converted lines for the chosen mode, index-aligned with
-     * [originalLines] by the conversion engine, or null while the
-     * conversion is still loading, has failed, or no mode is lit —
-     * in every one of those cases the original simply stands alone.
-     */
+    /** The converted lines for the chosen mode, index-aligned with [originalLines] by the
+     * conversion engine, or null while the conversion is still loading, has failed, or no mode is
+     * lit — in every one of those cases the original simply stands alone. */
     private fun subLines(): List<LyricLine>? {
         val id = displayedMediaId ?: return null
         return when (lyricMode) {
@@ -1239,23 +1074,9 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /**
-     * Fills the slots around the line being sung. The sung line is
-     * always the centre slot — before the first line the first line
-     * sits there lit, and past the last line the last one does — so
-     * the eye never has to hunt for the highlight. Without synced
-     * lines the snapshot's own current line takes the centre alone.
-     *
-     * Where the centre line carries word timing and karaoke is on,
-     * it lights word by word as it is sung ([karaokeText]), and the
-     * small line under it sweeps in proportion — the converted line
-     * carries the original as its timing source, so its revealed
-     * character count is the original's sweep projected onto the
-     * conversion's own length. A provider that only timed the line
-     * leaves the plain window, the sung line and its small line lit
-     * whole, which is the fallback rather than a lesser mode the
-     * listener has to ask for.
-     */
+    /** Fills the slots around the line being sung. The sung line is always the centre slot — before
+     * the first line the first line sits there lit, and past the last line the last one does — so
+     * the eye never has to hunt for the highlight. */
     private fun updateLyricWindow() {
         if (!::lyricViews.isInitialized || lyricViews.isEmpty()) return
         val centre = lyricViews.size / 2
@@ -1305,12 +1126,9 @@ class AmbientActivity : Activity() {
         val sweep = style.karaoke &&
             (sung.isWordSynced || sung.timingSource?.isWordSynced == true)
         karaokeActive = sweep && snapshot.isPlaying
-        // The sweep moves every tick, so its key carries how far
-        // through the line the singing has got, bucketed to the
-        // character it has reached; the plain window keys on the
-        // line alone and redraws only when the line changes. The
-        // small line's own revealed count rides in the key too, so
-        // its proportional sweep redraws on the same ticks.
+        // The sweep moves every tick, so its key carries how far through the line the singing has
+        // got, bucketed to the character it has reached; the plain window keys on the line alone
+        // and redraws only when the line changes.
         val sweepAtMs = lyricSweepPositionMs(
             positionMs, sung.timeMs,
             sung.words.lastOrNull()?.endMs ?: sung.endMs,
@@ -1359,14 +1177,9 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /**
-     * Wakes the lyric window at the next line's own timestamp.
-     * The tick alone quantises a line change to its interval,
-     * half a second off the karaoke pace, so the words landed
-     * late against the player. The tick stays the fallback for
-     * seeks and pauses; this only asks sooner, at the exact
-     * boundary, never before it.
-     */
+    /** Wakes the lyric window at the next line's own timestamp. The tick alone quantises a line
+     * change to its interval, half a second off the karaoke pace, so the words landed late against
+     * the player. */
     private fun scheduleLyricBoundary(
         lines: List<IndexedValue<LyricLine>>,
         current: Int,
@@ -1410,39 +1223,7 @@ class AmbientActivity : Activity() {
         lyricBoundaryKey = null
     }
 
-    /**
-     * The line change as one continuous roll, precise rather than
-     * approximate. The old block roll shifted the whole window by
-     * a fixed 26dp, but the slots are not one pitch apart — the
-     * centre slot is taller than its neighbours — so every line
-     * jumped to a new row and then slid as a rigid block, centre
-     * fading from an arbitrary 0.4. Here each slot starts exactly
-     * where its line was drawn in the previous frame: the slot
-     * above the centre starts at the centre's own position, the
-     * centre starts where the incoming line sat below it, and so
-     * on up the window, measured from the laid-out slot geometry
-     * rather than a guessed shift. Scale and alpha start from the
-     * size and strength the line already had in its old slot, so
-     * the incoming line grows from neighbour size to sung size
-     * instead of swapping sizes in one frame, and the outgoing
-     * line shrinks back the same way. The entering line at the
-     * foot starts one pitch below its slot, transparent.
-     *
-     * All of it rides the player's own lyric curve
-     * (CubicBezier 0.41, 0, 0.12, 0.99 over a 400ms settle), so
-     * ambient hands a line over with the same movement as the
-     * player, and rows fan out from the centre by a short stagger
-     * the way the player's rows do — spacing opens as the window
-     * leaves and closes as it arrives, instead of a rigid block.
-     * A short gap to the next line shortens the settle, so fast
-     * lines never trail into their successor; and a step that
-     * lands mid-roll captures the rows where they actually are,
-     * translation, scale and alpha, and rolls on from there with
-     * no snap back. Layout never moves, only transforms, and the
-     * resting rows are exactly as they were once it lands. The
-     * new line is already painted at its own timestamp; the roll
-     * starts from that frame and never holds the words back.
-     */
+    /** The line change as one continuous roll, precise rather than approximate. */
     private fun animateLyricLineChange(nextGapMs: Long?) {
         if (!::lyricWindow.isInitialized || lyricViews.isEmpty()) return
         val containers = (0 until lyricWindow.childCount)
@@ -1613,15 +1394,9 @@ class AmbientActivity : Activity() {
         resetLyricSlotTransforms()
     }
 
-    /**
-     * The small line under the sung one: shown only while a
-     * conversion for the sung line is in hand, swept in proportion
-     * where the original carries word timing and lit whole where
-     * it does not. Showing or hiding it grows or shrinks the centre
-     * slot by exactly its room and tucks the sung line down against
-     * it, so the pair reads as one line in two scripts rather than
-     * two rows with a gap pooled between them.
-     */
+    /** The small line under the sung one: shown only while a conversion for the sung line is in
+     * hand, swept in proportion where the original carries word timing and lit whole where it does
+     * not. */
     private fun setSubLyric(sub: LyricLine?, sweep: Boolean, revealed: Float) {
         if (!::subLyricView.isInitialized || !::centreLyricSlot.isInitialized) return
         val shown = sub != null
@@ -1645,16 +1420,9 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /**
-     * A line mid-sweep — the sung line, or the small converted line
-     * under it at its proportional count: the words already sung in the
-     * accent colour at full strength, the words still to come in
-     * the text colour held back, and the character being sung right
-     * now between the two, so the light travels through the line
-     * instead of jumping word to word. [revealed] is how many of
-     * the line's characters have been sung, from the provider's own
-     * word and syllable timing.
-     */
+    /** A line mid-sweep — the sung line, or the small converted line under it at its proportional
+     * count: the words already sung in the accent colour at full strength, the words still to come
+     * in the text colour held back. */
     private fun karaokeText(line: LyricLine, revealed: Float): CharSequence {
         val text = line.text
         val sung = revealed.coerceIn(0f, text.length.toFloat())
@@ -1704,14 +1472,7 @@ class AmbientActivity : Activity() {
         )
     }
 
-    /**
-     * One of the two lyric buttons tapped: translate or the
-     * romanization globe. Each toggles its own small line the way
-     * the player's buttons do — on lights it and puts the other
-     * out, since one small line hangs under the sung line at a
-     * time; tapping the lit one takes the small line away and
-     * leaves the original words standing alone.
-     */
+    /** One of the two lyric buttons tapped: translate or the romanization globe. */
     private fun toggleLyricMode(mode: AmbientLyricMode) {
         lyricMode = if (lyricMode == mode) AmbientLyricMode.ORIGINAL else mode
         AmbientPreferences.setLyricMode(this, lyricMode)
@@ -1724,18 +1485,9 @@ class AmbientActivity : Activity() {
         updateLyricButtons()
     }
 
-    /**
-     * Romanized or translated lines for the displayed track, from
-     * the same engine and caches the player uses — romaji, pinyin
-     * and hangul romanization are the romanizer's own work, and the
-     * translation target is the listener's chosen language. A lyric
-     * already in Latin script, one already in the target language,
-     * or a failed fetch leaves the original words standing alone
-     * and puts the button out, rather than leaving it lit over a
-     * small line that never arrives or lighting the other button
-     * unasked. The chosen mode is kept across tracks, so the next
-     * song's lines are prepared the same way without another tap.
-     */
+    /** Romanized or translated lines for the displayed track, from the same engine and caches the
+     * player uses — romaji, pinyin and hangul romanization are the romanizer's own work, and the
+     * translation target is the listener's chosen language. */
     private fun ensureModeLines() {
         if (lyricMode == AmbientLyricMode.ORIGINAL) {
             modeLoading = false
@@ -1862,12 +1614,9 @@ class AmbientActivity : Activity() {
         )
     }
 
-    /**
-     * The notification icons at the foot of the screen: each live
-     * notification's app icon in a frosted circle, the way a lock
-     * screen stacks them. No access, no notifications, or an app that
-     * has since gone — the row is just shorter, never an error.
-     */
+    /** The notification icons at the foot of the screen: each live notification's app icon in a
+     * frosted circle, the way a lock screen stacks them. No access, no notifications, or an app
+     * that has since gone — the row is just shorter, never an error. */
     private fun refreshNotifications() {
         if (!::notificationRow.isInitialized) return
         val packages = if (AmbientNotifications.isAccessEnabled(this)) {
@@ -1936,11 +1685,8 @@ class AmbientActivity : Activity() {
     }
 
     private companion object {
-        /**
-         * Window brightness while ambient is up. Full-bleed artwork at
-         * the old 4% was a black screen; a fifth is a dim lock screen
-         * that still reads as ambient beside a bed.
-         */
+        /** Window brightness while ambient is up. Full-bleed artwork at the old 4% was a black
+         * screen; a fifth is a dim lock screen that still reads as ambient beside a bed. */
         const val BRIGHTNESS = 0.20f
 
         const val TICK_MS = 500L

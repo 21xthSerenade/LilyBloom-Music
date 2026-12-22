@@ -11,24 +11,7 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 
-/**
- * A pill cut as a fully rounded squircle, the way Liquid Glass draws its capsules.
- *
- * Fully rounded like a capsule — each end spans the whole height and reaches in
- * half of it, with no straight run — but each quarter of an end is a
- * superellipse, `|x|ⁿ + |y|ⁿ = 1`, rather than a circle. Past `n = 2` the
- * shoulders sit fuller than a semicircle's and the curve meets the straight
- * edges with no jump in curvature, which is what makes it a squircle; well past
- * it the ends square off into a rounded rectangle. [exponent] is that `n`.
- *
- * Neither way of getting there from [ContinuousCornerShape] worked: at half the
- * height its ramps only soften the shoulders, just inside the semicircle, so it
- * read as a plain capsule; and a radius small enough for the ramps to fit the
- * ends squared them off.
- *
- * A [CornerBasedShape] of half the height, so the backdrop's lens, which reads
- * corner radii off one, takes it for the capsule it nearly is.
- */
+/** A pill cut as a fully rounded squircle, the way Liquid Glass draws its capsules. */
 class SquirclePillShape(val exponent: Float = SQUIRCLE_PILL_EXPONENT) :
     CornerBasedShape(CornerSize(50), CornerSize(50), CornerSize(50), CornerSize(50)) {
 
@@ -67,11 +50,9 @@ class SquirclePillShape(val exponent: Float = SQUIRCLE_PILL_EXPONENT) :
         return Outline.Generic(path)
     }
 
-    /**
-     * One quarter of the superellipse round ([cx], [cy]), from the point on its
-     * vertical through the centre to the one on its horizontal, or the reverse
-     * when [towardEdge] — toward the top or bottom edge.
-     */
+    /** One quarter of the superellipse round ([cx], [cy]), from the point on its vertical through
+     * the centre to the one on its horizontal, or the reverse when [towardEdge] — toward the top
+     * or bottom edge. */
     private fun Path.quarter(cx: Float, cy: Float, sx: Float, sy: Float, r: Float, towardEdge: Boolean) {
         val power = 2f / exponent
         for (i in 1..QUARTER_STEPS) {

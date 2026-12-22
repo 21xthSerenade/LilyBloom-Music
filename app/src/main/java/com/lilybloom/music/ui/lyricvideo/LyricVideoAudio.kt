@@ -19,20 +19,8 @@ import com.lilybloom.music.ui.player.lyricSongAudioFor
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/**
- * The song segment under the lyric video preview, on a player of its
- * own so the preview leaves no trace in the queue, the history or the
- * notification. It plays exactly the stretches the export cuts — the
- * timeline's segments, from the same source the exporter reads — laid
- * back to back, so changing the picked lines re-cuts what is heard and
- * the words light on the audio's own clock rather than a silent guess
- * at it. No picked lines, no timeline, no audio: the studio stops this
- * the moment the selection empties.
- *
- * Positions are spoken in output time — milliseconds into the video —
- * and translated to a segment and an offset inside it here, which is
- * what lets the seek slider seek the song and the timer read the video.
- */
+/** The song segment under the lyric video preview, on a player of its own so the preview leaves no
+ * trace in the queue, the history or the notification. */
 @UnstableApi
 internal class LyricVideoAudio(private val context: Context) {
 
@@ -51,14 +39,8 @@ internal class LyricVideoAudio(private val context: Context) {
     private var totalMs = 0L
     private var ready = false
 
-    /**
-     * The edge fades, as a volume ramp read off the player's own
-     * position — the same ramps the exporter bakes in, so the preview
-     * sounds like the file. Polled while playing rather than timed,
-     * so buffering holds the ramp with the audio instead of spending
-     * it in silence, and every stop, pause and seek settles the volume
-     * for where the segment actually stands.
-     */
+    /** The edge fades, as a volume ramp read off the player's own position — the same ramps the
+     * exporter bakes in, so the preview sounds like the file. */
     private val fadeHandler = Handler(Looper.getMainLooper())
     private val fadeTick = object : Runnable {
         override fun run() {
@@ -105,13 +87,9 @@ internal class LyricVideoAudio(private val context: Context) {
     }
     private val player: ExoPlayer by playerDelegate
 
-    /**
-     * Load [song]'s segment for [timeline] and start it at [fromOutputMs]
-     * when [play] is set. False when the song's audio cannot be had at
-     * all; the studio then runs its silent clock and says so. Loading a
-     * new timeline replaces the old segment whole, which is the re-sync
-     * a changed selection asks for.
-     */
+    /** Load [song]'s segment for [timeline] and start it at [fromOutputMs] when [play] is set.
+     * False when the song's audio cannot be had at all; the studio then runs its silent clock and
+     * says so. */
     suspend fun load(
         song: Song,
         timeline: ShareTimeline,
@@ -172,12 +150,8 @@ internal class LyricVideoAudio(private val context: Context) {
     /** Whether a segment is loaded and playable. */
     val isReady: Boolean get() = ready && playerDelegate.isInitialized()
 
-    /**
-     * Whether the segment is actually sounding right now, as opposed to
-     * loading or buffering with play requested. The preview clock holds
-     * its extrapolated position while this is false, so a stall freezes
-     * the words with the audio instead of running ahead of it.
-     */
+    /** Whether the segment is actually sounding right now, as opposed to loading or buffering with
+     * play requested. */
     val isPlaying: Boolean
         get() = playerDelegate.isInitialized() && player.isPlaying
 
@@ -242,11 +216,8 @@ internal class LyricVideoAudio(private val context: Context) {
             player.seekTo(segments.lastIndex, (segments.last().second - segments.last().first - 1L)
                 .coerceAtLeast(0L))
         }
-        // The volume for where the seek lands, settled now rather than
-        // at the next poll: a seek back to the start ramps in again,
-        // a seek to the middle is full level at once. The player's
-        // reported position still names the old spot until the seek
-        // lands, so the gain is read off the target.
+        // The volume for where the seek lands, settled now rather than at the next poll: a seek
+        // back to the start ramps in again, a seek to the middle is full level at once.
         if (totalMs > 0L) player.volume = fadeGainAt(outputMs)
     }
 

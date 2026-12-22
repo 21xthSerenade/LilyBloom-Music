@@ -10,11 +10,9 @@ export interface TimelinePoint {
   active: boolean;
 }
 
-/**
- * Mirror of the schedule() calls sent to a stretch node, so we can convert
- * trackTime <-> AudioContext time exactly. Mirrors signalsmith semantics:
- * adding a point removes any scheduled points at or after its output time.
- */
+/** Mirror of the schedule() calls sent to a stretch node, so we can convert trackTime <->
+ * AudioContext time exactly. Mirrors signalsmith semantics: adding a point removes any scheduled
+ * points at or after its output time. */
 export class Timeline {
   private points: TimelinePoint[] = [];
 

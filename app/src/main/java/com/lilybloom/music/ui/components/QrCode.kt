@@ -33,27 +33,8 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * A party invite as a square somebody else can point a camera at.
- *
- * Drawn rather than decoded into a bitmap. ZXing hands back a bit matrix and
- * this paints it, which costs nothing extra — the matrix is the expensive part
- * — and buys the two things a stock QR bitmap cannot give: the modules are
- * rounded to match every other shape in the app, and the colours come from the
- * theme instead of being baked black on white.
- *
- * Painted once, off the main thread, into an [ImageBitmap]. Both halves of the
- * work are too heavy to sit in a frame: encoding walks the matrix several times
- * over, and a version-7 code is two thousand rounded rectangles, which is two
- * thousand draw calls on *every* frame of the sheet sliding up if the painting
- * happens in a [androidx.compose.foundation.Canvas]. Once it is a bitmap the
- * sheet's animation is blitting one image, and the encode has already happened
- * on [Dispatchers.Default] while the drawer was opening.
- *
- * [ErrorCorrectionLevel.M] rather than the default L: this gets photographed
- * off a phone screen at an angle, often a cracked one, and M tolerates about
- * 15% of the code being unreadable for a matrix only slightly denser.
- */
+/** A party invite as a square somebody else can point a camera at. Drawn rather than decoded into a
+ * bitmap. */
 @Composable
 fun QrCode(
     content: String,
@@ -93,13 +74,9 @@ fun QrCode(
     }
 }
 
-/**
- * Encodes and paints [content], entirely off the main thread.
- *
- * Safe to call from a background dispatcher: [ImageBitmap] here is a software
- * bitmap, and [CanvasDrawScope] holds no state from the composition it came
- * from — only the [Density] it is handed.
- */
+/** Encodes and paints [content], entirely off the main thread. Safe to call from a background
+ * dispatcher: [ImageBitmap] here is a software bitmap, and [CanvasDrawScope] holds no state from
+ * the composition it came from — only the [Density] it is handed. */
 private fun renderQr(
     content: String,
     sidePx: Int,
@@ -151,11 +128,6 @@ private fun renderQr(
     return image
 }
 
-/**
- * The requested matrix size handed to ZXing.
- *
- * Not the drawn size: the encoder rounds up to whatever QR version actually
- * fits the content, so this is only a floor. Asking for something near the
- * final pixel size keeps that rounding from inflating the version.
- */
+/** The requested matrix size handed to ZXing. Not the drawn size: the encoder rounds up to whatever
+ * QR version actually fits the content, so this is only a floor. */
 private const val QR_MATRIX_SIZE = 256

@@ -10,17 +10,8 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Imported type for the poster: a TTF or OTF the user picks, copied into
- * the app's own storage and applied by the renderer to preview and export
- * alike.
- *
- * The storage is a shared convention, not this studio's private corner:
- * files live in filesDir/imported_fonts and the chosen one is named by
- * the 'selected_font_path' key of the 'imported_fonts' preferences, so a
- * font imported here is the selected imported font everywhere the app
- * offers one, and one selected elsewhere is offered here.
- */
+/** Imported type for the poster: a TTF or OTF the user picks, copied into the app's own storage and
+ * applied by the renderer to preview and export alike. */
 
 internal const val IMPORTED_FONTS_DIR = "imported_fonts"
 internal const val IMPORTED_FONTS_PREFS = "imported_fonts"
@@ -60,26 +51,15 @@ internal fun selectImportedFont(context: Context, file: File?) {
         .apply()
 }
 
-/**
- * The typeface for an imported file, or null when the file cannot be read
- * as a font. A file the platform silently answers with the default face
- * counts as unreadable, so a broken import is refused instead of quietly
- * typesetting the poster in the wrong face.
- */
+/** The typeface for an imported file, or null when the file cannot be read as a font. */
 internal fun importedTypeface(file: File): Typeface? {
     if (!file.isFile || file.length() == 0L) return null
     val face = runCatching { Typeface.createFromFile(file) }.getOrNull() ?: return null
     return face.takeIf { it != Typeface.DEFAULT }
 }
 
-/**
- * Validates the picked document as a TTF or OTF and copies it into
- * imported storage, returning the held file. Validation is threefold and
- * all of it must pass: the name carries a .ttf or .otf extension, the
- * opening bytes carry a TrueType or OpenType signature, and the platform
- * can build a real typeface from the copy. A refused pick leaves nothing
- * behind in storage.
- */
+/** Validates the picked document as a TTF or OTF and copies it into imported storage, returning the
+ * held file. */
 internal suspend fun importPosterFont(context: Context, uri: Uri): File? =
     withContext(Dispatchers.IO) {
         runCatching {
@@ -167,14 +147,9 @@ private fun isTrueTypeSignature(signature: ByteArray, tag: String): Boolean =
         signature[2].toInt() == 0 && signature[3].toInt() == 0) ||
         tag == "true" || tag == "typ1"
 
-/**
- * The typeface for a built-in or imported choice, for the renderer's card
- * type and the font popup's sample lines alike, so the sample a choice is
- * picked by is set in the very face the poster will carry. Null only when
- * the face cannot be read at all — an imported file gone or broken — and
- * the caller falls back to the app face, never to a silent substitute
- * wearing the chosen name.
- */
+/** The typeface for a built-in or imported choice, for the renderer's card type and the font
+ * popup's sample lines alike, so the sample a choice is picked by is set in the very face the
+ * poster will carry. */
 internal fun posterTypeface(
     context: Context,
     font: PosterFont,

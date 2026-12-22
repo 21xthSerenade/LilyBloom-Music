@@ -1,17 +1,7 @@
 import { create } from 'zustand';
 import { ytAuthSnapshot } from '@/extension/useYtAuth';
 
-/**
- * AppSettings.youtubePremiumAudio: the listener's word that their YouTube
- * account has Premium. Only a signed-in session is offered Premium's ~256 kbps
- * Opus (itag 774); the anonymous clients top out at itag 251 (~160 kbps), so
- * with this on YouTube playback asks as the signed-in user first, and the
- * player's own rule (highest-bitrate Opus) then picks 774 when it's there.
- *
- * Off by default and asked rather than detected, as on the phone: nothing
- * YouTube returns confirms the entitlement, and claiming it for an account
- * without Premium only costs the faster anonymous route.
- */
+/** AppSettings.youtubePremiumAudio: the listener's word that their YouTube account has Premium. */
 const KEY = 'lilybloom:youtube-premium-audio';
 
 interface PremiumState {

@@ -1,11 +1,6 @@
 import { create } from 'zustand';
 
-/**
- * A music video's picture (playback/youtube/videoDeck.ts plays it). One muted
- * <video> element follows the audio; the surfaces that show it (the mini
- * player's preview, the full-screen player) take turns holding it, the one
- * mounted last in front, as only one can be on screen at a time.
- */
+/** A music video's picture (playback/youtube/videoDeck.ts plays it). */
 /**
  * What the listener picked in the full-screen player's quality switcher: a
  * height to hold, or 'auto' to let the stream adapt to the connection.

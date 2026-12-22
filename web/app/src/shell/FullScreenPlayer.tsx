@@ -37,11 +37,9 @@ import { useScrubber } from './useScrubber';
 import { VideoQuality } from './VideoQuality';
 import { VOLUME_LEAVE_GRACE_MS, VolumeControl } from './VolumeControl';
 
-/**
- * Full screen, backed by the OS window when running in the desktop app (so it
- * remembers and restores the exact windowed bounds) and by the browser
- * otherwise. Returns the current state and a toggle.
- */
+/** Full screen, backed by the OS window when running in the desktop app (so it remembers and
+ * restores the exact windowed bounds) and by the browser otherwise. Returns the current state and
+ * a toggle. */
 function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: boolean; toggle: () => void } {
   const [maximized, setMaximized] = useState(false);
   const [fullscreen, setFullscreen] = useState(() =>
@@ -315,17 +313,9 @@ function DeferredMotionArtwork({
   );
 }
 
-/**
- * The full-screen player (report ┬º7): the artwork on the left with the
- * track's names, the seek line and the transport under it; the lyrics, the
- * same am-lyrics panel as the side panel's, on the right; all over a mesh
- * gradient of the artwork's colours. With the lyrics closed, the artwork
- * column sits in the middle on its own, as Apple's does.
- *
- * A music video plays as Apple's do: on its own, it fills the window with
- * the names and transport over its foot, fading out while the pointer rests;
- * beside the lyrics or Up Next, it takes the artwork's place at 16:9.
- */
+/** The full-screen player (report ┬º7): the artwork on the left with the track's names, the seek
+ * line and the transport under it; the lyrics, the same am-lyrics panel as the side panel's, on
+ * the right; all over a mesh gradient of the artwork's colours. */
 export function FullScreenPlayer() {
   const nowPlaying = usePlayer((s) => s.nowPlaying);
   // The queue's row for what's playing: it carries the album and each artist's channel.

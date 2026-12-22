@@ -87,12 +87,8 @@ private fun DrawScope.lily(
     }
 }
 
-/**
- * The streak stage mark, drawn clean at any size: coloured, soft light
- * behind it, one flower family growing from seed to galaxy. A golden
- * seed, green sprout, pink bud, bright bloom, white and gold lily,
- * emerald garden, purple meadow, orange sunrise, violet galaxy lily.
- */
+/** The streak stage mark, drawn clean at any size: coloured, soft light behind it, one flower
+ * family growing from seed to galaxy. */
 @Composable
 internal fun StreakTierIcon(
     stage: Int,

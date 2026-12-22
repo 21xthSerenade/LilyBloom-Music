@@ -24,14 +24,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The final16 GIF rules: a hard size budget scaled by duration, a
- * plan chosen from the poster's measured motion inside that budget,
- * one global palette for the whole stretch, ordered dithering that
- * stands still, diff frames that repaint only what moved, and a
- * guard that holds frames rather than letting the file grow past
- * the budget. Ten seconds used to land at eighteen megabytes.
- */
+/** The final16 GIF rules: a hard size budget scaled by duration, a plan chosen from the poster's
+ * measured motion inside that budget, one global palette for the whole stretch, ordered dithering
+ * that stands still, diff frames that repaint only what moved. */
 class PosterFinal16GifTest {
 
     @Test

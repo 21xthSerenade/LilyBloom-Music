@@ -28,27 +28,17 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
-/**
- * The 4×1 widget: a capsule with the cover in a circle, the track, and Like /
- * previous / play / next / Shuffle.
- *
- * Its own provider rather than a third size of [MediaWidget]: a different
- * shape with a different picture. It reads the same [MediaWidgetSnapshot],
- * shares the same [MediaWidgetActions], and draws two bitmaps through
- * [MediaWidgetArt] — the round cover, and the capsule's body, which is the cover
- * blurred to colour at the capsule's exact size.
- */
+/** The 4×1 widget: a capsule with the cover in a circle, the track, and Like / previous / play /
+ * next / Shuffle. */
 class MediaWidgetPill : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         renderAsync(context, ids)
     }
 
-    /**
-     * A resize changes the capsule's width (and, on launchers that
-     * allow it, its row height), and its body is drawn to size. The
-     * announced bundle travels with the render, as in [MediaWidget].
-     */
+    /** A resize changes the capsule's width (and, on launchers that allow it, its row height), and
+     * its body is drawn to size. The announced bundle travels with the render, as in
+     * [MediaWidget]. */
     override fun onAppWidgetOptionsChanged(
         context: Context,
         manager: AppWidgetManager,
@@ -103,12 +93,8 @@ class MediaWidgetPill : AppWidgetProvider() {
             }
         }
 
-        /**
-         * Pushes the controls at once when either picture still has to be drawn,
-         * for the same reason [MediaWidget] does: a tap should be answered in a
-         * frame, not after a cover fetch. The disc is one size and shared; the
-         * body is per instance, because each can be a different width.
-         */
+        /** Pushes the controls at once when either picture still has to be drawn, for the same
+         * reason [MediaWidget] does: a tap should be answered in a frame, not after a cover fetch. */
         private suspend fun render(
             context: Context,
             ids: IntArray,
@@ -164,11 +150,9 @@ class MediaWidgetPill : AppWidgetProvider() {
                 if ((cachedDisc == null || cachedBody == null) &&
                     generation == renderGeneration.get()
                 ) {
-                    // With what this widget last drew, not with nothing: a
-                    // RemoteViews replaces the whole tree. See MediaWidget.render.
-                    // And read fresh for the push, early one included: a
-                    // glyph pushed from the render-start copy is the one
-                    // that then sits stuck on play.
+                    // With what this widget last drew, not with nothing: a RemoteViews replaces
+                    // the whole tree. See MediaWidget.render. And read fresh for the push, early
+                    // one included: a glyph pushed from the render-start copy is the one that then
                     val early = MediaWidgetSnapshot.loadForWidget(context)
                     if (sameShape && lastBody[id] != null) {
                         runCatching {
@@ -220,11 +204,9 @@ class MediaWidgetPill : AppWidgetProvider() {
                         fresh.mediaId, fresh.title, fresh.artist, fresh.artworkUrl,
                         fresh.isPlaying, fresh.hasPrevious, fresh.hasNext, fresh.isLiked,
                         fresh.canLike, fresh.shuffleEnabled, fresh.lyricLine,
-                        // No raw playhead: the capsule draws neither
-                        // progress nor elapsed, and every publish
-                        // re-anchors the position, so keying on it
-                        // repainted the capsule for confirms that
-                        // changed nothing it shows.
+                        // No raw playhead: the capsule draws neither progress nor elapsed, and
+                        // every publish re-anchors the position, so keying on it repainted the
+                        // capsule for confirms that changed nothing it shows.
                         fresh.durationMs, config, darkMode, size.sizeKey,
                         System.identityHashCode(disc), System.identityHashCode(body),
                     ).joinToString("|")
@@ -275,16 +257,8 @@ class MediaWidgetPill : AppWidgetProvider() {
             val sizeKey: String = "${widthPx}|capsule$capsuleDp|btn$buttonDp"
         }
 
-        /**
-         * The capsule's size, as [MediaWidget.measure] reads it: the
-         * host's range read for the orientation in force. Height is
-         * the row the launcher actually gave — a one-row cell runs
-         * from about 56dp to over 100dp — and the capsule shrinks
-         * to it (cover and buttons with it, title dropped at the
-         * shortest) rather than clipping its transport. Width
-         * buckets drop Like, then Shuffle, then the ambient door,
-         * so previous / play / next always fit.
-         */
+        /** The capsule's size, as [MediaWidget.measure] reads it: the host's range read for the
+         * orientation in force. */
         private fun measure(
             context: Context,
             manager: AppWidgetManager,
@@ -349,11 +323,9 @@ class MediaWidgetPill : AppWidgetProvider() {
             partial: Boolean = false,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_media_pill)
-            // The bucket's geometry on every push, as in
-            // MediaWidget.views: capsule, cover and buttons fit the
-            // cell the host gave. API 31+ only; below that the
-            // layout's shipped sizes stand and the button-hiding
-            // below still keeps the transport reachable.
+            // The bucket's geometry on every push, as in MediaWidget.views: capsule, cover and
+            // buttons fit the cell the host gave. API 31+ only; below that the layout's shipped
+            // sizes stand and the button-hiding below still keeps the transport reachable.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 views.setViewLayoutHeight(
                     R.id.widget_pill, size.capsuleDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,

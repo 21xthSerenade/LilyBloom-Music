@@ -19,25 +19,16 @@ import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/**
- * Who this install is, as far as sync is concerned.
- *
- * [deviceId] names the *partition* this phone writes — the only listening it
- * ever uploads — and is null until the listener has chosen to back up as a new
- * device or restore as an existing one. [installId] names this install, and is
- * what a device's manifest records as its owner: when someone restores *as*
- * this device on another phone, the owner changes, and this install finds out
- * on its next sync (see [ReplaySync.sync]).
- */
+/** Who this install is, as far as sync is concerned. [deviceId] names the *partition* this phone
+ * writes — the only listening it ever uploads — and is null until the listener has chosen to back
+ * up as a new device or restore as an existing one. */
 data class DeviceIdentity(
     val installId: String,
     val deviceId: String? = null,
     val deviceName: String = "",
-    /**
-     * The manifest's Drive timestamp when this install adopted [deviceId], or
-     * null for one it created. A manifest owned by another install and stamped
-     * differently means another phone has written it since.
-     */
+    /** The manifest's Drive timestamp when this install adopted [deviceId], or null for one it
+     * created. A manifest owned by another install and stamped differently means another phone has
+     * written it since. */
     val adoptedManifestAt: String? = null,
 )
 
@@ -92,11 +83,8 @@ internal object SyncPlanner {
 
     data class Pull(val download: List<String>, val drop: List<String>)
 
-    /**
-     * One other device's months to fetch — listed in its manifest, present in
-     * Drive, and changed since the copy held — and to drop, held here but no
-     * longer listed.
-     */
+    /** One other device's months to fetch — listed in its manifest, present in Drive, and changed
+     * since the copy held — and to drop, held here but no longer listed. */
     fun pull(listed: Set<String>, remoteMd5: Map<String, String?>, held: Map<String, String>): Pull {
         val available = listed.filter { it in remoteMd5 }.toSet()
         return Pull(
@@ -113,15 +101,7 @@ internal object SyncPlanner {
             manifestAt != identity.adoptedManifestAt
 }
 
-/**
- * Keeps this account's devices' listening in step through Google Drive.
- *
- * Each device writes only its own partition — `replay-<deviceId>-<month>` plus
- * `device-<deviceId>` — and downloads everybody else's into [PeerListening],
- * which the Replay adds in when it is read. Because nothing is ever folded
- * into anyone else's partition, every play is in exactly one place, and a
- * sync can run any number of times in any order without changing the totals.
- */
+/** Keeps this account's devices' listening in step through Google Drive. */
 object ReplaySync {
 
     private const val KIND = "kind"
@@ -334,16 +314,8 @@ object ReplaySync {
 
     // ---- Restore as ---------------------------------------------------------
 
-    /**
-     * Makes this phone [device]: its months and settings replace this phone's,
-     * and this install becomes the one that writes them.
-     *
-     * With [keepLocal] — a phone that has never synced, whose listening is in
-     * no partition yet — this phone's own months are *added* to the adopted
-     * ones rather than lost. Otherwise they already live in Drive under the
-     * device this phone was until now, which stays there as a device of its
-     * own, and would be counted twice if they were kept here too.
-     */
+    /** Makes this phone [device]: its months and settings replace this phone's, and this install
+     * becomes the one that writes them. */
     suspend fun restoreAs(
         context: Context,
         token: String,
@@ -370,12 +342,7 @@ object ReplaySync {
             val a = remote[month]
             val b = local[month]
             when {
-                // Counter by counter, the larger of the two rather than their
-                // sum. A phone that has never synced can still hold an older
-                // copy of this very device — Android's own backup brings the
-                // listening folder back on a reinstall — and summing would
-                // count all of that twice. What this phone played on its own
-                // is still kept: it is whatever it has beyond the download.
+                // Counter by counter, the larger of the two rather than their sum.
                 a != null && b != null -> BucketMath.plus(a, BucketMath.minus(b, a))
                 else -> a ?: b!!
             }

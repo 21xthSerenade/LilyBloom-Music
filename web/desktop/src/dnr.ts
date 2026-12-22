@@ -1,15 +1,8 @@
 import type { OnBeforeSendHeadersListenerDetails, OnHeadersReceivedListenerDetails, Session } from 'electron';
 
-/**
- * The slice of declarativeNetRequest the extension's rules use (lib/rules.ts,
- * lib/lyricsFetch.ts, lib/spotify.ts, lib/discord.ts), applied through
- * Electron's webRequest: `modifyHeaders` rules matched by `urlFilter`,
- * `initiatorDomains`, `tabIds` and `resourceTypes`.
- *
- * "Tabs" here: the app's own requests come from its window; `tabIds: [-1]`
- * (the extension's own fetches) are the main process's, which carry
- * OWN_REQUEST_HEADER (browserShim.ts's fetch) and nothing else does.
- */
+/** The slice of declarativeNetRequest the extension's rules use (lib/rules.ts, lib/lyricsFetch.ts,
+ * lib/spotify.ts, lib/discord.ts), applied through Electron's webRequest: `modifyHeaders` rules
+ * matched by `urlFilter`, `initiatorDomains`. */
 
 type Rule = Browser.declarativeNetRequest.Rule;
 type HeaderInfo = Browser.declarativeNetRequest.ModifyHeaderInfo;

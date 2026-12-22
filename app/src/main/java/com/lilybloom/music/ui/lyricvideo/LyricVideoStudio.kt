@@ -124,72 +124,36 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * The studio's pill entries, in the order they are worked through. The
- * first four are editing tabs; [EXPORT] is the finishing action, opening
- * the export bottom sheet instead of switching the setup below, so the
- * editing tab underneath stays where it was when the sheet closes.
- */
+/** The studio's pill entries, in the order they are worked through. */
 private enum class LyricVideoTab { LYRICS, CARD_STYLE, BACKGROUND, EFFECTS, EXPORT }
 
-/**
- * The chosen state: white with near-black type in both themes, outlined so
- * it still reads on a light surface — the poster studio's own convention,
- * kept so the two studios read as one place.
- */
+/** The chosen state: white with near-black type in both themes, outlined so it still reads on a
+ * light surface — the poster studio's own convention, kept so the two studios read as one place. */
 private val StudioSelectedBackground = Color.White
 private val StudioSelectedForeground = Color(0xFF111114)
 
-/**
- * The lyric video studio itself: the picked lines, staged four ways,
- * rendered as a short video of the song segment with the words lighting
- * word by word. A full-screen page in the poster studio's shape — the live
- * preview stays put at the top with its top edge level with the back
- * button, the ratio sits under it, and the choices are tabbed below
- * (lyrics, card style, background, effects). Export is the fifth pill
- * in the bottom bar; it opens a bottom sheet carrying the quality,
- * duration and frame rate with Save and Share. There is no check at
- * the top right: that corner is the shell's own, and a second icon
- * there sat over the profile and the preview's corner.
- *
- * Rendering reuses the share video's exporter, audio cut and all, at
- * whatever quality was picked; there is no device or plan gate on any of
- * it. Progress is the encoder's own number, and if the song's audio could
- * not be cut the studio says the video is silent rather than letting that
- * be discovered in the gallery.
- *
- * [onFirstFrameReady] fires once the first preview frame can be drawn (or
- * honestly cannot), which is what dismisses the loading popup the route
- * opened with; later option changes repaint in place without it.
- */
+/** The lyric video studio itself: the picked lines, staged four ways, rendered as a short video of
+ * the song segment with the words lighting word by word. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LyricVideoStudio(
     request: LyricsShareRequest,
     modifier: Modifier = Modifier,
-    /**
-     * Which of the request's lines start picked, by index. Null picks them
-     * all, as the share flow's already-chosen passage wants; the player's
-     * menu hands over the whole song and preselects only the passage being
-     * sung, leaving the rest listed for the listener to add.
-     */
+    /** Which of the request's lines start picked, by index. Null picks them all, as the share
+     * flow's already-chosen passage wants; the player's menu hands over the whole song and
+     * preselects only the passage being sung. */
     initialSelected: Set<Int>? = null,
     /** The sleeve, where the caller already loaded it behind the popup. */
     initialCover: Bitmap? = null,
-    /**
-     * Whether the preview's song segment starts on its own. The route
-     * pauses the playing track for the visit, so it does; the sheet over
-     * the player leaves the first play to the listener, whose track is
-     * still sounding underneath.
-     */
+    /** Whether the preview's song segment starts on its own. The route pauses the playing track for
+     * the visit, so it does; the sheet over the player leaves the first play to the listener,
+     * whose track is still sounding underneath. */
     autoPlayAudio: Boolean = true,
     coverPreloaded: Boolean = false,
     onFirstFrameReady: () -> Unit = {},
-    /**
-     * The shell's padding on the full-screen route, so the preview can
-     * lift level with the back button the way the poster studio's does.
-     * Zero in the player sheet, whose own title row already sits above.
-     */
+    /** The shell's padding on the full-screen route, so the preview can lift level with the back
+     * button the way the poster studio's does. Zero in the player sheet, whose own title row
+     * already sits above. */
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val context = LocalContext.current
@@ -210,22 +174,17 @@ internal fun LyricVideoStudio(
     val chosenLines = remember(sungLines, selected) {
         sungLines.filterIndexed { index, _ -> index in selected }
     }
-    // The studio opens in the global lyric font; its own dropdown can
-    // then override it for this video without rewriting the global one.
-    // The watermark position opens at the one preference the poster
-    // studio shares, bottom centre until picked otherwise; the mark
-    // itself is mandatory and has no switch anywhere.
+    // The studio opens in the global lyric font; its own dropdown can then override it for this
+    // video without rewriting the global one.
     var options by remember(request) {
         mutableStateOf(
             LyricVideoOptions(
                 font = lyricVideoFontForCatalogId(ImportedFonts.refreshChoice(context)),
                 importedFontPath = ImportedFonts.refreshSelected(context),
                 watermarkPosition = WatermarkPreference.read(context),
-                // Every visit starts clean: the Default lyric style
-                // and every studio slider at 0%, never carried over
-                // from the player, the floating lyrics or the last
-                // visit. The choices made here stay in this studio
-                // and are not written back to the shared settings.
+                // Every visit starts clean: the Default lyric style and every studio slider at 0%,
+                // never carried over from the player, the floating lyrics or the last visit. The
+                // choices made here stay in this studio and are not written back to the shared
                 motionStyle = LyricMotionStyle.KaraokeSweep,
                 codeTiltPercent = 0,
                 codeDepthPercent = 0,
@@ -262,16 +221,9 @@ internal fun LyricVideoStudio(
         coverLoaded = true
     }
 
-    // Preview at 720p whatever the export quality: the same painter, fewer
-    // pixels to redraw sixty times a second on the studio's clock. Built
-    // on a background dispatcher, so entering the studio and changing an
-    // option never block the interface. Only the options the preview
-    // frame actually shows rebuild it: the effect slider, duration,
-    // frame rate and export quality used to rebuild the whole painter
-    // (base picture, palette, wrapped rows) on every slider tick,
-    // which was the studio's worst jank. Those now update the live
-    // painter in place, and [previewTick] — read only in the canvas's
-    // draw phase — asks for the repaint.
+    // Preview at 720p whatever the export quality: the same painter, fewer pixels to redraw sixty
+    // times a second on the studio's clock. Built on a background dispatcher, so entering the
+    // studio and changing an option never block the interface.
     val previewOptions = remember(options) {
         options.copy(
             quality = LyricVideoQuality.P720,
@@ -290,14 +242,9 @@ internal fun LyricVideoStudio(
     val codeTiltNow by rememberUpdatedState(options.codeTiltPercent)
     val codeDepthNow by rememberUpdatedState(options.codeDepthPercent)
     var painter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
-    // The Code staging's still painter: the same preview frame with the
-    // export's full treatment (render scale 1.0, full neighbours layer,
-    // baked blur, reflection), built beside the lite playing painter.
-    // Playing keeps the lite painter's 0.8 frame and 0.35 neighbours at
-    // 30fps; pause, scrub and rest swap to this one, so the frame being
-    // judged is sharp instead of a permanently softened preview. Only
-    // Code pays for a second painter; the other stagings already render
-    // their preview frame full size.
+    // The Code staging's still painter: the same preview frame with the export's full treatment
+    // (render scale 1.0, full neighbours layer, baked blur, reflection), built beside the lite
+    // playing painter.
     var sharpPainter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
     var painterFailed by remember(request) { mutableStateOf(false) }
     var painterAttempt by remember(request) { mutableIntStateOf(0) }
@@ -434,17 +381,8 @@ internal fun LyricVideoStudio(
         }
     }
 
-    // The setup scrolls under a preview that starts large and normal at
-    // the top, aligned under the back button, and settles into a mini
-    // preview stuck to the top as the choices move, so the frame being
-    // changed never leaves sight and the setup gets the room the frame
-    // gives up. The shrink is one-to-one with the scroll, the poster
-    // studio's own pattern; the size is set outright in both dimensions
-    // from the ratio, never left to aspect constraints that could squash
-    // a wide frame into the tall one's box. The scroll value is read
-    // inside [StickyPreviewFrame] alone: reading it here recomposed
-    // the whole studio — every lyric row included — on every scrolled
-    // pixel, which is what made scrolling the setup stutter.
+    // The setup scrolls under a preview that starts large and normal at the top, aligned under the
+    // back button, and settles into a mini preview stuck to the top as the choices move.
     val setupScroll = rememberScrollState()
     val configuration = LocalConfiguration.current
 
@@ -706,12 +644,8 @@ internal fun LyricVideoStudio(
                             },
                         )
                     }
-                    // The dropdown under the stagings: the card style
-                    // for every staging but Code, whose panel is an
-                    // editor and takes a language instead. Only Code
-                    // changes this dropdown; the other stagings keep
-                    // the card-style picker exactly as it was, and the
-                    // picked card style waits untouched underneath.
+                    // The dropdown under the stagings: the card style for every staging but Code,
+                    // whose panel is an editor and takes a language instead.
                     if (options.style == LyricVideoStyle.CODE_EDITOR) {
                         val languageTitle = stringResource(
                             R.string.lyric_video_style_code,
@@ -789,13 +723,8 @@ internal fun LyricVideoStudio(
                             },
                         )
                     }
-                    // The lyric motion style, under that dropdown:
-                    // how the sung line travels in this video. The
-                    // Code staging has no such choice — its typed
-                    // syntax is the staging — so the dropdown stands
-                    // only for the other stagings, and picking one
-                    // here never rewrites the player's or the
-                    // floating lyrics' shared setting.
+                    // The lyric motion style, under that dropdown: how the sung line travels in
+                    // this video.
                     if (options.style != LyricVideoStyle.CODE_EDITOR) {
                         SectionLabel(stringResource(R.string.lyric_motion_style))
                         MotionStyleDropdown(
@@ -919,11 +848,9 @@ internal fun LyricVideoStudio(
                             label = stringResource(R.string.poster_effect_intensity),
                             value = options.effectIntensity,
                             valueRange = 0f..2f,
-                            // Live on the painter while dragging, so the
-                            // preview answers the finger; committed to
-                            // the options (and the export) on release,
-                            // so a drag does not recompose the studio
-                            // or rebuild anything per tick.
+                            // Live on the painter while dragging, so the preview answers the
+                            // finger; committed to the options (and the export) on release, so a
+                            // drag does not recompose the studio or rebuild anything per tick.
                             onValueChange = {
                                 painter?.effectIntensity = it
                                 sharpPainter?.effectIntensity = it
@@ -959,18 +886,8 @@ internal fun LyricVideoStudio(
         }
 
     }
-        // The tabs as a floating pill, in the Home pill's shape and the
-        // poster studio's: Lirik, Kartu, Latar, Efek, Ekspor. The first
-        // four switch the setup; Ekspor opens the export bottom sheet
-        // with Save and Share inside it, and the editing tab stays
-        // selected underneath. No icon floats at the top right any
-        // more, so nothing overlaps the shell's profile or the
-        // preview's corner. The pill rides the same inset as the Home
-        // bar — the navigation bars, floored at a gesture bar's height
-        // when the hint is switched off — plus its own 10dp lift, so
-        // it never crowds the gesture bar at any size; the shell
-        // reserves no bottom room for this studio, unlike the poster
-        // studio's, so the inset is the pill's own to carry.
+        // The tabs as a floating pill, in the Home pill's shape and the poster studio's: Lirik,
+        // Kartu, Latar, Efek, Ekspor.
         StudioPillTabs(
             tabs = listOf(
                 StudioPillTab(
@@ -1260,15 +1177,8 @@ internal fun LyricVideoStudio(
     }
 }
 
-/**
- * The sticky preview's frame: large at the top of the setup scroll,
- * settling into a mini preview stuck to the top as the choices move.
- * This is the one place the scroll value is read, so scrolling
- * recomposes this frame and the preview inside it — never the tabs,
- * the lyric rows or the rest of the studio. The height is quantized
- * to whole dp so a slow scroll does not relayout and repaint the
- * frame for sub-pixel steps.
- */
+/** The sticky preview's frame: large at the top of the setup scroll, settling into a mini preview
+ * stuck to the top as the choices move. */
 @Composable
 private fun StickyPreviewFrame(
     scrollState: ScrollState,
@@ -1307,27 +1217,8 @@ private fun StickyPreviewFrame(
     }
 }
 
-/**
- * The preview loop, on the song's own clock: the segment the export
- * will cut plays under the frame, the seek slider and timer follow it,
- * and dragging the slider seeks the song itself, the frame showing the
- * dragged moment at once and playback carrying on from there. Changing
- * the picked lines hands this a new timeline and the segment is re-cut
- * from its new start; an empty pick never reaches here, so no selection
- * is no song audio. At the end the finished verse rests a beat, then
- * the segment starts again.
- *
- * Where the song's audio cannot be had, the same loop runs on a silent
- * clock and says so under the timer, rather than pretending. Unsynced
- * lines have no segment to play: a still frame, no slider.
- *
- * The clock's position lives in a state holder read only in the
- * canvas's draw phase and, quantized, in the transport below it, so a
- * frame of playback redraws the sung line and nothing else. It used
- * to be read in this composable's body, which recomposed the canvas,
- * the slider, the timer and both rows sixty times a second — the
- * preview's lag, and the highlight stuttering behind it.
- */
+/** The preview loop, on the song's own clock: the segment the export will cut plays under the
+ * frame, the seek slider and timer follow it, and dragging the slider seeks the song itself. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun LyricVideoPreview(
@@ -1396,20 +1287,8 @@ private fun LyricVideoPreview(
         audioReady = loaded
         audioUnavailableState.value = !loaded
     }
-    // The clock. The audio's reported position is the authority, but
-    // it arrives in whole milliseconds and, on many devices, in steps:
-    // the same value for several frames, then a jump. Painting the
-    // words straight off it made the karaoke sweep stutter and lag
-    // behind the vocal. So the displayed position is extrapolated at
-    // the frame's own pace between samples and pulled gently toward
-    // each sample — never backwards, and snapped only on a real jump
-    // (a seek, a segment change, a stall the sample has left behind).
-    // While the audio buffers, the words hold with it instead of
-    // running ahead. Where the audio could not be had, the same
-    // extrapolation runs on a silent clock and says so under the
-    // timer. The rest at the end holds the finished verse at the
-    // total, then loops to the start. Paused, it sleeps instead of
-    // asking for frames nobody needs.
+    // The clock. The audio's reported position is the authority, but it arrives in whole
+    // milliseconds and, on many devices, in steps: the same value for several frames, then a jump.
     LaunchedEffect(timeline) {
         var displayedMs = 0f
         var lastFrame = 0L
@@ -1512,11 +1391,9 @@ private fun LyricVideoPreview(
                                 }
                             }
                             anchorStale -> {
-                                // Resuming: never step the words back
-                                // to a sample the extrapolation had
-                                // already passed; hold and let the
-                                // audio catch up. A sample far away
-                                // is a seek the clock did not write.
+                                // Resuming: never step the words back to a sample the
+                                // extrapolation had already passed; hold and let the audio catch
+                                // up. A sample far away is a seek the clock did not write.
                                 val error = sample - displayedMs
                                 displayedMs = if (error in -240f..240f) {
                                     maxOf(displayedMs, sample.toFloat())
@@ -1526,14 +1403,9 @@ private fun LyricVideoPreview(
                                 anchorStale = false
                             }
                             audio.isPlaying -> {
-                                // Extrapolate at the frame's pace
-                                // and pull toward the sample: the
-                                // sample arrives stepped, and
-                                // painting it raw held the words
-                                // then jumped them. A sample far
-                                // ahead is a jump; a sample far
-                                // behind holds the frame until the
-                                // audio catches up, never backwards.
+                                // Extrapolate at the frame's pace and pull toward the sample: the
+                                // sample arrives stepped, and painting it raw held the words then
+                                // jumped them. A sample far ahead is a jump; a sample far behind
                                 val predicted = displayedMs + dtMs
                                 val error = sample - predicted
                                 displayedMs = when {
@@ -1686,13 +1558,9 @@ private fun LyricVideoPreview(
     }
 }
 
-/**
- * The preview's play button, seek slider and timers. The position is
- * read here quantized to a tenth of a second, so this row recomposes
- * ten times a second while the sung line above it still moves every
- * frame; its parameters are stable holders and remembered callbacks,
- * so the sticky frame's scroll recomposition skips it entirely.
- */
+/** The preview's play button, seek slider and timers. The position is read here quantized to a
+ * tenth of a second, so this row recomposes ten times a second while the sung line above it still
+ * moves every frame. */
 @Composable
 private fun PreviewTransport(
     positionState: State<Long>,
@@ -1796,13 +1664,9 @@ private fun PreviewTransport(
     }
 }
 
-/**
- * This mode's font dropdown: the current face named on a row, opening
- * the shared elegant popup — search, built-in and system faces with a
- * lyric preview in each, imported files, and import right in the popup.
- * The pick is this video's own; the global Settings font is untouched,
- * except that an imported file joins the shared store for every mode.
- */
+/** This mode's font dropdown: the current face named on a row, opening the shared elegant popup —
+ * search, built-in and system faces with a lyric preview in each, imported files, and import right
+ * in the popup. */
 @Composable
 private fun FontPickerRow(
     options: LyricVideoOptions,
@@ -1879,12 +1743,8 @@ private fun formatClockMs(ms: Long): String {
     }
 }
 
-/**
- * One non-time slider with its signed percent beside the label: the
- * middle of the track is 0%, the left end -100% and the right end +100%,
- * so left always reads minus and right always reads plus. The preview's
- * time slider above keeps its mm:ss timer instead.
- */
+/** One non-time slider with its signed percent beside the label: the middle of the track is 0%, the
+ * left end -100% and the right end +100%, so left always reads minus and right always reads plus. */
 @Composable
 private fun SignedPercentSliderRow(
     label: String,
@@ -1940,13 +1800,7 @@ private fun SignedPercentSliderRow(
     }
 }
 
-/**
- * Whether the Appearance Liquid Glass setting is on and this device can
- * draw it. The studio's control surfaces read it to thin their fills and
- * wear the glass rim (see [liquidGlassRim]); the selected white state is
- * untouched either way, and nothing here samples the backdrop, so the
- * preview's frame budget is spent on the preview.
- */
+/** Whether the Appearance Liquid Glass setting is on and this device can draw it. */
 @Composable
 private fun lyricGlassOn(): Boolean =
     LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -1973,12 +1827,8 @@ private fun Note(text: String) {
     )
 }
 
-/**
- * The card styles on offer, in the order the picker lists them: the
- * glass family first, then the neutrals. Labels without a string
- * resource yet are marked for the strings pass; the rest reuse the
- * lyric video and poster strings that already say the same thing.
- */
+/** The card styles on offer, in the order the picker lists them: the glass family first, then the
+ * neutrals. */
 @Composable
 private fun cardStyleChoices(): List<Pair<LyricVideoCardStyle, String>> = listOf(
     LyricVideoCardStyle.GLASS to stringResource(R.string.lyric_video_card_glass),
@@ -2047,12 +1897,9 @@ private fun motionStyleChoices(): List<Pair<LyricMotionStyle, String>> = listOf(
     LyricMotionStyle.CodeEditor to stringResource(R.string.lyric_motion_code_editor),
 )
 
-/**
- * The shared lyric motion style as a dropdown, the one picker both
- * the Kartu and Efek tabs show. It only reports the pick; the caller
- * writes it to the options and the shared setting, so the two tabs
- * can never disagree about what was chosen.
- */
+/** The shared lyric motion style as a dropdown, the one picker both the Kartu and Efek tabs show.
+ * It only reports the pick; the caller writes it to the options and the shared setting, so the two
+ * tabs can never disagree about what was chosen. */
 @Composable
 private fun MotionStyleDropdown(
     selected: LyricMotionStyle,
@@ -2067,15 +1914,8 @@ private fun MotionStyleDropdown(
     )
 }
 
-/**
- * One staging axis of the code screen as a signed percent: the
- * middle of the track is 0 (upright for the lean, flat for the
- * depth), the ends stage it fully either way. Both open as
- * persisted, and only the code screen moves; the header pill and
- * watermark stay upright. Dragging previews on the live painter;
- * releasing commits to the options, the export and the persisted
- * value, so preview and export stage by the same percent.
- */
+/** One staging axis of the code screen as a signed percent: the middle of the track is 0 (upright
+ * for the lean, flat for the depth), the ends stage it fully either way. */
 @Composable
 private fun CodePercentSliderRow(
     label: String,
@@ -2092,22 +1932,15 @@ private fun CodePercentSliderRow(
     )
 }
 
-/**
- * The watermark template positions on offer, in the shared order both
- * studios list them: bottom centre first, the default. Every option
- * still draws the mandatory mark; there is no off choice.
- */
+/** The watermark template positions on offer, in the shared order both studios list them: bottom
+ * centre first, the default. Every option still draws the mandatory mark; there is no off choice. */
 @Composable
 private fun watermarkChoices(): List<Pair<WatermarkPosition, String>> =
     WatermarkPosition.entries.map { it to stringResource(it.labelRes) }
 
-/**
- * One style choice as a row that opens the app's elegant popup — the
- * updater alert's card, wide like the poster studio's song picker —
- * with every variation listed and the chosen one in white with its
- * check. A dozen backgrounds as chips would wrap into a wall; the popup
- * keeps the tab calm and the preview in sight behind it.
- */
+/** One style choice as a row that opens the app's elegant popup — the updater alert's card, wide
+ * like the poster studio's song picker — with every variation listed and the chosen one in white
+ * with its check. */
 @Composable
 private fun <T> StylePickerRow(
     title: String,
@@ -2233,13 +2066,7 @@ private fun <T> StylePickerRow(
     }
 }
 
-/**
- * The five stagings on one row that never wraps, Code beside Card.
- * The row is shared out by label length (Player card is the long name
- * and takes the wider share) at a smaller label size, so all five
- * stand visible on a phone instead of the last one dropping to a
- * second row under Focus.
- */
+/** The five stagings on one row that never wraps, Code beside Card. */
 @Composable
 private fun StyleChipRow(
     labels: List<String>,

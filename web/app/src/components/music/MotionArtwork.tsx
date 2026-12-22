@@ -27,15 +27,9 @@ function applyQualityPlan(
   }
 }
 
-/**
- * Apple Music's motion artwork over a static cover (CanvasArtworkPlayer on
- * the phone): a muted, looping HLS clip straight from Apple's CDN, which
- * allows any origin, played by hls.js (loaded the first time a clip is
- * shown), or by the browser itself where there's no MediaSource (iOS). It fades in once it's actually playing, so
- * the cover under it is all that shows until then, or if it never plays; the
- * second rendition is tried once when the first won't. [playing] false holds
- * it on its frame, as the music is paused; so does being scrolled out of view.
- */
+/** Apple Music's motion artwork over a static cover (CanvasArtworkPlayer on the phone): a muted,
+ * looping HLS clip straight from Apple's CDN, which allows any origin, played by hls.js (loaded
+ * the first time a clip is shown). */
 export function MotionArtwork({
   motion,
   className,

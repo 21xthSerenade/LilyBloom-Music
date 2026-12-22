@@ -4,13 +4,8 @@ import { getVideoElement, qualityLabel, setVideoQuality, useVideo, type VideoQua
 import { trackLog } from '../trackLog';
 import type { YouTubeEngine } from './engine';
 
-/**
- * A music video's picture, as Apple Music plays one: a second Shaka player,
- * video only and muted, on the shared <video> element (state/video.ts),
- * held to the audio element of the deck in front. The audio stays the clock;
- * the picture follows it, nudging its rate for small drift and seeking for
- * large. It streams only while a surface shows it, and drops to 144p in miniplayer.
- */
+/** A music video's picture, as Apple Music plays one: a second Shaka player, video only and muted,
+ * on the shared <video> element (state/video.ts), held to the audio element of the deck in front. */
 
 /** Past this the picture jumps to the audio; under it, its rate is nudged. */
 const SEEK_DRIFT_SEC = 0.35;

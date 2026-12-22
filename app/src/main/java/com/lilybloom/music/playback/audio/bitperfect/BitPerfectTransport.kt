@@ -11,18 +11,9 @@ package com.lilybloom.music.playback.audio.bitperfect
 
 import java.nio.ByteBuffer
 
-/**
- * One exclusive, mixer-free output opened at a track's own rate and channel
- * count, or at the closest the DAC offers when it cannot take the track's own;
- * [sampleRate] and [validBits] say which. [BitPerfectAudioSink] owns exactly
- * one at a time and drives it from the playback thread; nothing here
- * resamples, mixes or applies gain.
- *
- * Every call except [release] may throw [BitPerfectTransportException] once
- * the route is lost. The sink turns that into a recoverable Media3 error, so
- * the player rebuilds its output rather than carrying on into a device that
- * is no longer the one this stream was verified against.
- */
+/** One exclusive, mixer-free output opened at a track's own rate and channel count, or at the
+ * closest the DAC offers when it cannot take the track's own; [sampleRate] and [validBits] say
+ * which. */
 internal interface BitPerfectTransport {
     /** Which of the three output paths this is, for status and logs. */
     val driver: BitPerfectDriver
@@ -58,23 +49,18 @@ internal interface BitPerfectTransport {
     fun release()
 }
 
-/**
- * [releasesWhenIdle]: whether a long pause should hand the device back. The
- * mixer path is an AudioTrack, which Android puts into standby by itself; the
- * other two hold the DAC, and the USB one a worker thread, for as long as they
- * stay open.
- */
+/** [releasesWhenIdle]: whether a long pause should hand the device back. The mixer path is an
+ * AudioTrack, which Android puts into standby by itself; the other two hold the DAC, and the USB
+ * one a worker thread, for as long as they stay open. */
 internal enum class BitPerfectDriver(val label: String, val releasesWhenIdle: Boolean) {
     ANDROID_MIXER("Android bit-perfect mixer", releasesWhenIdle = false),
     USB_DIRECT("Direct USB", releasesWhenIdle = true),
     AAUDIO_EXCLUSIVE("AAudio exclusive", releasesWhenIdle = true),
 }
 
-/**
- * Direct USB and AAudio read back the granted format/rate/sharing mode.
- * Android's mixer path cannot be queried for the actual mixer thread through
- * the public SDK, so its bit-perfect status must remain unverified.
- */
+/** Direct USB and AAudio read back the granted format/rate/sharing mode. Android's mixer path
+ * cannot be queried for the actual mixer thread through the public SDK, so its bit-perfect status
+ * must remain unverified. */
 internal fun driverIsIndependentlyVerified(driver: BitPerfectDriver): Boolean =
     driver == BitPerfectDriver.USB_DIRECT || driver == BitPerfectDriver.AAUDIO_EXCLUSIVE
 

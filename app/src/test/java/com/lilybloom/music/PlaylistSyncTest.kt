@@ -12,11 +12,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * What decides which tracks a playlist check fetches. All of it fails quietly: a
- * listing cut short is a song that never arrives, and a wrong answer to "is this
- * new" brings back a song the listener deleted.
- */
+/** What decides which tracks a playlist check fetches. All of it fails quietly: a listing cut short
+ * is a song that never arrives, and a wrong answer to "is this new" brings back a song the
+ * listener deleted. */
 class PlaylistSyncTest {
 
     private fun song(id: String) = Song(videoId = id, title = id, artist = "Artist", thumbnailUrl = null)

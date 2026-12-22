@@ -15,16 +15,9 @@ import com.composables.sfsymbols.SfSymbols
 import com.composables.sfsymbols.monochrome.SFHeart
 import com.composables.sfsymbols.monochrome.SFHeartFill
 
-/**
- * A broken heart, for Dislike: SF Symbols has a heart with a slash through it
- * but no broken one, so this is the SF heart split down the middle along a
- * zigzag crack, the two halves pulled a hair apart. Drawn a little lighter
- * than the menus' other symbols: two halves and a crack are more line than
- * one heart, and at Bold they read as a blot.
- *
- * The outline draws the crack's edges as well, so each half reads as a closed
- * piece rather than a ring with two nicks taken out of it.
- */
+/** A broken heart, for Dislike: SF Symbols has a heart with a slash through it but no broken one,
+ * so this is the SF heart split down the middle along a zigzag crack, the two halves pulled a hair
+ * apart. */
 object BrokenHeart {
     val Outline: ImageVector by lazy { broken(SfSymbols.Monochrome.SFHeart, "bc_broken_heart", outline = true) }
     val Fill: ImageVector by lazy { broken(SfSymbols.Monochrome.SFHeartFill, "bc_broken_heart_fill", outline = false) }

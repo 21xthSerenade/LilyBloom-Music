@@ -35,12 +35,9 @@ internal object NowPlayingCanvasDecoders {
         var released = false
             private set
 
-        /**
-         * stop() hands the codec back on the player's own thread, so the slot is free
-         * straight away. release() blocks the main thread until that thread quits, which
-         * landed on the reveal's final frames (outgoing promotion) or mid-reveal (a
-         * sealed-out standby), so it runs later, off the transition.
-         */
+        /** stop() hands the codec back on the player's own thread, so the slot is free straight
+         * away. release() blocks the main thread until that thread quits, which landed on the
+         * reveal's final frames (outgoing promotion) or mid-reveal (a sealed-out standby). */
         fun close(afterRelease: () -> Unit = {}) {
             if (closed) return
             closed = true

@@ -5,12 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * NetEase matching and parsing, against the response shapes its web
- * endpoints actually returned on 2026-12-20: a cloudsearch hit for back
- * number's クリスマスソング and the LRC document filed under it, trimmed to
- * the fields and lines that matter.
- */
+/** NetEase matching and parsing, against the response shapes its web endpoints actually returned on
+ * 2026-12-20: a cloudsearch hit for back number's クリスマスソング and the LRC document filed under it,
+ * trimmed to the fields and lines that matter. */
 class NetEaseTest {
 
     private val search = """

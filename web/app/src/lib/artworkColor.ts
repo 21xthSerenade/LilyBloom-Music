@@ -10,11 +10,8 @@ export interface ArtworkColor {
 
 const cache = new Map<string, ArtworkColor>();
 
-/**
- * The artwork's average colour, drawn from a tiny copy of it on a canvas.
- * YouTube's image hosts send `Access-Control-Allow-Origin: *`, so the canvas
- * stays readable without the extension.
- */
+/** The artwork's average colour, drawn from a tiny copy of it on a canvas. YouTube's image hosts
+ * send `Access-Control-Allow-Origin: *`, so the canvas stays readable without the extension. */
 async function measure(url: string): Promise<ArtworkColor> {
   const image = new Image();
   image.crossOrigin = 'anonymous';

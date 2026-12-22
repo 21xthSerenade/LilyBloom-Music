@@ -6,20 +6,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 
-/**
- * Karaoke's mixer: sets drums, bass, other and vocals to their own levels in a stream of
- * interleaved PCM, frame by frame, from each stem's share of every bin ([StemSeparator]).
- * Each bin keeps `Σ level · share / Σ share` of itself, so at every level 1 it keeps all of
- * itself, and a stem at 0 takes away the part of each bin the model gave it.
- *
- * A periodic Hann of [FFT] samples every [HOP], frame `f` centred on sample `f * HOP`, the
- * grid the shares are on. Resynthesis windows again and overlap-adds; four Hann² a
- * quarter-frame apart sum to exactly 1.5, which is divided out.
- *
- * Output is the input [LATENCY] samples later. Wherever the last four frames were all left
- * untouched (no shares yet, or every level at 1) the output is that delayed input itself
- * rather than its resynthesis, so Karaoke at 100% is the original audio bit for bit.
- */
+/** Karaoke's mixer: sets drums, bass, other and vocals to their own levels in a stream of
+ * interleaved PCM, frame by frame, from each stem's share of every bin ([StemSeparator]). */
 class StemCut(private val channels: Int = 2) {
     /** The sliders, in [StemSeparator]'s stem order: 1 as recorded, 0 gone. */
     val levels = FloatArray(STEMS) { 1f }
@@ -50,11 +38,7 @@ class StemCut(private val channels: Int = 2) {
         }
     }
 
-    /**
-     * Processes [frames] interleaved frames from [input] into [output]. [sharesAt] fills one
-     * channel's shares, [STEMS] runs of [BINS] each in 0..1, for the frame centred on a track
-     * sample, or returns false when it has none for it yet; that frame then passes untouched.
-     */
+    /** Processes [frames] interleaved frames from [input] into [output]. */
     fun process(
         input: FloatArray,
         frames: Int,

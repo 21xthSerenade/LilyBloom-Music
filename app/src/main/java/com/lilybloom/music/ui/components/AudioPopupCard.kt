@@ -38,20 +38,9 @@ private val POPUP_SCRIM_COLOR = Color.Black.copy(alpha = 0.4f)
 private val POPUP_WIDTH = 320.dp
 private val POPUP_CONTENT_MAX_HEIGHT = 420.dp
 
-/**
- * The frosted card the output drawer's popups open into — the one
- * [AudioPipelineDialog] was drawn in, lifted out so the Cast picker is the same
- * object rather than a second one made to look like it.
- *
- * A scrim that dismisses, a card that swallows the tap so touching it does not,
- * a centred title and subtitle, a scrolling body, and a full-width closing
- * action. Fixed to the player's own dark palette rather than the theme-adaptive
- * one the settings dialogs use, since everything on the player is white alphas
- * whatever the app's light/dark theme is.
- *
- * [content] is the scrolling body, handed a [BoxScope] so a body can lay
- * something behind its rows — the pipeline draws its signal line there.
- */
+/** The frosted card the output drawer's popups open into — the one [AudioPipelineDialog] was drawn
+ * in, lifted out so the Cast picker is the same object rather than a second one made to look like
+ * it. */
 @Composable
 internal fun AudioPopupCard(
     hazeState: HazeState,

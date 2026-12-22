@@ -68,11 +68,9 @@ import kotlinx.coroutines.withContext
 
 private val cardColorCache = androidx.collection.LruCache<String, Color>(300)
 
-/**
- * A deep, saturated colour taken from the artwork — the footer of a Top Picks
- * card and the tint of the canvas behind everything. Decodes a 24px copy through
- * the app's shared loader, so the disk cache already holding the cover serves it.
- */
+/** A deep, saturated colour taken from the artwork — the footer of a Top Picks card and the tint of
+ * the canvas behind everything. Decodes a 24px copy through the app's shared loader, so the disk
+ * cache already holding the cover serves it. */
 @Composable
 fun rememberDominantCardColor(artworkUrl: String?, defaultColor: Color = Color(0xFF2C2D31)): Color {
     val context = LocalContext.current
@@ -252,11 +250,8 @@ fun TvCard(
 // Buttons
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * The tvOS button: a translucent rounded platter that turns white and lifts on
- * focus. [isPrimary] only brightens the resting fill — on tvOS focus, not colour,
- * is what tells the buttons apart.
- */
+/** The tvOS button: a translucent rounded platter that turns white and lifts on focus. [isPrimary]
+ * only brightens the resting fill — on tvOS focus, not colour, is what tells the buttons apart. */
 @Composable
 fun TvButton(
     text: String,
@@ -370,11 +365,8 @@ fun TvEmptyState(
 // Alerts
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * The tvOS alert: the app dims away and the alert's content floats centred
- * over it — title, an optional message, then its controls. No card, no border.
- * Back dismisses it.
- */
+/** The tvOS alert: the app dims away and the alert's content floats centred over it — title, an
+ * optional message, then its controls. No card, no border. Back dismisses it. */
 @Composable
 fun TvDialog(
     onDismissRequest: () -> Unit,

@@ -61,52 +61,15 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/**
- * The artwork's own colours, upside down and reduced to a mesh, for the player
- * to stand on.
- *
- * [MeshGradientBackground] answers a different question: it asks the quantiser
- * what colours a sleeve is *about* and paints four blobs of them. That is why a
- * cover that is nine-tenths black with a red stripe came out as a red screen —
- * the quantiser reports red because red is the interesting answer, and nothing
- * downstream knows how little of the picture it was. It also has no idea *where*
- * in the frame that red was.
- *
- * This is the other approach: no quantiser at all. The sleeve is averaged into a
- * [MESH_GRID] square of means; the row against the seam is kept in place, and
- * everything below it is flipped and then rotated sideways — see
- * [rotatedBelowSeam]. What the backdrop holds is the cover's own colours,
- * roughly in the cover's own proportions (nine-tenths black stays nine-tenths
- * black) and with each cell's neighbours exactly what they were in the source,
- * but not lined up in the cover's own *position*: a flip on its own reads as a
- * reflection on any cover with real structure to it — a face, a horizon, a
- * logo — however coarse the grid, because the layout still lines up column for
- * column with what's on screen above it. The rotation is what actually breaks
- * that column-for-column match; the coarseness just keeps any one cell from
- * being recognisable on its own.
- *
- * Held as a tiny bitmap rather than a list of colours because that is exactly
- * what the hardware wants: one [DrawScope.drawImage] with bilinear filtering
- * interpolates the whole mesh in the sampler. The alternative — a blob per cell,
- * as the old backdrop draws — would be thirty-six full-screen radial gradients.
- */
+/** The artwork's own colours, upside down and reduced to a mesh, for the player to stand on.
+ * [MeshGradientBackground] answers a different question: it asks the quantiser what colours a
+ * sleeve is *about* and paints four blobs of them. */
 @Immutable
 class ArtworkMesh internal constructor(internal val image: ImageBitmap)
 
-/**
- * One pre-blurred bitmap for the full-cover player backdrop.
- *
- * This deliberately does not use Compose's full-screen `Modifier.blur`: that is
- * a live RenderEffect and the first frame which makes it visible can pay for a
- * screen-sized blur while the player is already animating. Instead a 128px copy
- * is decoded from Coil's existing artwork request, blurred once on a worker
- * thread, and cached by URL. Drawing it thereafter is one bilinear image sample.
- * The small decode and CPU pass are staggered by the caller after a song change,
- * so they never land on the track hand-off itself.
- *
- * Hold the last blur until the selected cover is ready. Clear it on failure
- * or when there is no selected cover, rather than retaining a stale bitmap.
- */
+/** One pre-blurred bitmap for the full-cover player backdrop. This deliberately does not use
+ * Compose's full-screen `Modifier.blur`: that is a live RenderEffect and the first frame which
+ * makes it visible can pay for a screen-sized blur while the player is. */
 @Composable
 fun rememberFullArtworkBlurImage(
     imageUrl: String?,
@@ -210,20 +173,9 @@ suspend fun prefetchAutoMixArtwork(
     if (cover is SuccessResult && wantsCover()) AutoMixPreparedCover.retain(generation, cover)
 }
 
-/**
- * The player's backdrop wherever there is no sleeve to hang a mesh off: the
- * lyrics, the queue and a tablet — and the main player too under
- * [PlayerTheme.SIMPLE][com.lilybloom.music.data.settings.PlayerTheme.SIMPLE]. One
- * copy of the cover cropped across the complete bounds and blurred in place,
- * with any artwork above feathering its own bottom edge into it.
- *
- * The blur is baked into [image] (see [rememberFullArtworkBlurImage]), so this
- * is a plain image draw: nothing here re-blurs while the player moves or a
- * clip plays over it. A new cover crossfades in over the last one.
- *
- * It looks the same in all three states and reads nothing that moves, so moving
- * between them never redraws it: only what sits on top of it changes.
- */
+/** The player's backdrop wherever there is no sleeve to hang a mesh off: the lyrics, the queue and
+ * a tablet — and the main player too under
+ * [PlayerTheme.SIMPLE][com.lilybloom.music.data.settings.PlayerTheme.SIMPLE]. */
 @Composable
 fun FullArtworkBlurBackdrop(
     image: ImageBitmap?,
@@ -304,26 +256,12 @@ private fun FullBlurImage(bitmap: ImageBitmap, modifier: Modifier) {
     Image(painter = painter, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
 }
 
-/**
- * The mesh for the artwork at [imageUrl], or null until one has been read.
- *
- * [canvasFrame] — a frame grabbed off a playing motion cover — takes over when
- * one arrives, for the reason [rememberArtworkColors] describes: a clip is
- * frequently graded nothing like the still sleeve it replaces. A caller that
- * keeps sending fresh ones gets a backdrop that follows the clip; see
- * [CanvasArtworkPlayer]'s `frameCapturePx` for what one of them costs.
- */
+/** The mesh for the artwork at [imageUrl], or null until one has been read. */
 @Composable
 fun rememberArtworkMesh(
     imageUrl: String?,
     canvasFrame: ImageBitmap? = null,
-    /**
-     * The artwork size to read, which should be the one the caller already has
-     * on screen. Nothing here survives being averaged into thirty-six cells, so
-     * resolution buys nothing and a shared disk-cache entry buys everything —
-     * ask for a size no one is showing and the backdrop sits flat until a
-     * second copy of the same cover comes over the wire.
-     */
+    /** The artwork size to read, which should be the one the caller already has on screen. */
     artPx: Int = CARD_ART_PX,
 ): ArtworkMesh? = rememberArtworkMesh(imageUrl, canvasFrame, artPx, seed = null)
 
@@ -342,12 +280,9 @@ internal fun rememberArtworkMesh(
     LaunchedEffect(imageUrl, artPx, clipKey) {
         if (imageUrl == null || mesh != null) return@LaunchedEffect
         val request = artworkPixelsRequest(context, imageUrl, artPx, MESH_PX)
-        // Tried more than once, because this effect is keyed on the artwork and
-        // nothing else: a read that fails is not retried by Coil and cannot be
-        // re-triggered from here, so one dropped connection used to leave the
-        // backdrop flat — no colour behind the player at all — until the track
-        // changed. The cover on top of it has the same guard for the same
-        // reason; see [NowPlayingScreen]'s artAttempt.
+        // Tried more than once, because this effect is keyed on the artwork and nothing else: a
+        // read that fails is not retried by Coil and cannot be re-triggered from here, so one
+        // dropped connection used to leave the backdrop flat.
         repeat(MESH_ATTEMPTS) { attempt ->
             if (attempt > 0) delay(MESH_RETRY_DELAY_MS)
             val result = SingletonImageLoader.get(context).execute(request)
@@ -377,38 +312,15 @@ internal fun rememberArtworkMesh(
     return mesh
 }
 
-/**
- * The player's backdrop: [mesh] hung from where the artwork stops, and stretched
- * over everything below it.
- *
- * The mesh is anchored rather than centred. Its first row is the sleeve's own
- * bottom edge and it is drawn starting at [seam], so the colour immediately
- * under the artwork is the colour the artwork ended on and there is no join to
- * hide. Above [seam] that first row is simply held — that stretch is behind the
- * artwork, and holding it means the backdrop is continuous everywhere rather
- * than only below the sleeve.
- *
- * ### What this costs
- *
- * One bilinear draw of a 32-texel texture, stretched by the sampler, and no
- * `RenderEffect`. The softness a full-screen blur used to supply is baked into
- * that texture off the main thread when it is read — see [MESH_BLUR_RADIUS] — so
- * nothing here has to be re-blurred as it changes, whatever it is sitting under.
- * A skip or a clip's new colours cost one fade of two such draws, and between
- * them the backdrop is only composited, however the player above it moves.
- *
- * The old backdrop paid a 60Hz blur permanently, for blobs orbiting behind a
- * screen nobody was looking at; see [MeshGradientBackground]'s note.
- */
+/** The player's backdrop: [mesh] hung from where the artwork stops, and stretched over everything
+ * below it. */
 @Composable
 fun ArtworkMeshBackdrop(
     mesh: ArtworkMesh?,
     modifier: Modifier = Modifier,
-    /**
-     * How far down the surface the artwork's bottom edge sits. Zero for a
-     * surface with no artwork over it, which puts the whole mesh on screen. Read
-     * in the draw, so a seam that moves costs no composition.
-     */
+    /** How far down the surface the artwork's bottom edge sits. Zero for a surface with no artwork
+     * over it, which puts the whole mesh on screen. Read in the draw, so a seam that moves costs
+     * no composition. */
     seam: () -> Dp = { 0.dp },
     /** What the surface is before any artwork has been read. */
     fallback: Color = FallbackBackdrop,
@@ -524,11 +436,8 @@ private data class DrawnMesh(
     var alpha: Float = 0f,
 )
 
-/**
- * Paints [mesh] over the whole surface: the grid from [seamY] down, and its
- * first row held from there up. Two draws of one small texture, both stretched
- * by the sampler.
- */
+/** Paints [mesh] over the whole surface: the grid from [seamY] down, and its first row held from
+ * there up. Two draws of one small texture, both stretched by the sampler. */
 private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
     if (alpha <= 0.001f) return
     val image = mesh.image
@@ -639,15 +548,8 @@ private fun boxBlurPass(
     }
 }
 
-/**
- * Meshes already read, keyed by artwork URL — the artwork at a URL cannot
- * change, so reading it twice buys a decode and a downsample for the same
- * answer. Composition, [rememberArtworkMesh]'s effect and AutoMix prefetch
- * all access it on the main thread, so it needs no lock.
- *
- * Clip frames never land here: the next one for the same URL is a different
- * picture, and there would be a new entry several times a second.
- */
+/** Meshes already read, keyed by artwork URL — the artwork at a URL cannot change, so reading it
+ * twice buys a decode and a downsample for the same answer. */
 private val meshCache = object : LinkedHashMap<String, ArtworkMesh>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, ArtworkMesh>) = size > MESH_CACHE_ENTRIES
 }
@@ -670,95 +572,41 @@ private fun clipMeshFor(key: Any?): ArtworkMesh? =
 /** A session's worth of covers, at four kilobytes of texture each. */
 private const val MESH_CACHE_ENTRIES = 64
 
-/**
- * What a still sleeve is decoded at before it is averaged down. A whole
- * multiple of [MESH_GRID], so every cell is an equal number of source pixels
- * and no column comes out weighted differently from its neighbour.
- */
+/** What a still sleeve is decoded at before it is averaged down. A whole multiple of [MESH_GRID],
+ * so every cell is an equal number of source pixels and no column comes out weighted differently
+ * from its neighbour. */
 private const val MESH_PX = 120
 
-/**
- * How many goes the backdrop's read gets before it is given up on, and how long
- * it waits between them.
- *
- * Matched to the cover's own retry in [NowPlayingScreen] rather than chosen
- * separately: the two read the same URL out of the same cache, so a run of
- * attempts that gave up at a different point from the cover's would be a way for
- * the backdrop and the artwork on top of it to disagree about whether this track
- * has a picture.
- */
+/** How many goes the backdrop's read gets before it is given up on, and how long it waits between
+ * them. */
 private const val MESH_ATTEMPTS = 4
 
 /** @see MESH_ATTEMPTS */
 private const val MESH_RETRY_DELAY_MS = 1_500L
 
-/**
- * How many cells across the mesh is.
- *
- * Coarse deliberately — see [ArtworkMesh]. Enough that a cover's layout
- * survives (where the bright part was, how much of the frame it took) and few
- * enough that nothing recognisable does.
- */
+/** How many cells across the mesh is. Coarse deliberately — see [ArtworkMesh]. Enough that a
+ * cover's layout survives (where the bright part was, how much of the frame it took) and few
+ * enough that nothing recognisable does. */
 private const val MESH_GRID = 6
 
-/**
- * How far the grid is interpolated on the CPU before the GPU stretches it.
- *
- * Bilinear filtering straight off a 6x6 texture is smooth but not *soft*: it is
- * piecewise-linear, and the eye finds the crease at every cell boundary when
- * they are a hundred and eighty pixels apart. Resampling to this first, with a
- * curve that flattens at each control point, leaves creases too small to see
- * before they are magnified. It costs about a thousand lerps, off the main
- * thread, and the control points come through untouched, so the artwork's
- * proportions are exactly what they were.
- */
+/** How far the grid is interpolated on the CPU before the GPU stretches it. */
 private const val MESH_TEX = 32
 
-/**
- * The mesh's blur, baked in rather than left to a `RenderEffect`: a full-screen
- * one is paid again on every frame the backdrop changes, and keeps a layer the
- * size of the screen the rest of the time. Three box passes of this radius make
- * a Gaussian of about 1.4 texels, the same softness on a phone as the 32dp live
- * blur this replaces, for the same clamped edges and so the same opaque ones.
- */
+/** The mesh's blur, baked in rather than left to a `RenderEffect`: a full-screen one is paid again
+ * on every frame the backdrop changes, and keeps a layer the size of the screen the rest of the
+ * time. */
 private const val MESH_BLUR_RADIUS = 1
 private const val MESH_BLUR_PASSES = 3
 
-/**
- * How long the backdrop takes to change colour, whether that is a track skip or
- * the next frame of a clip playing over the sleeve.
- *
- * Long enough to read as the screen changing colour rather than cutting, and
- * comfortably inside the interval a clip's frames arrive on — see
- * `MESH_REFRESH_MS` in `NowPlayingScreen`. It has to finish before the next one
- * lands, or every fade is cut off partway and the backdrop never settles where
- * a frame actually put it.
- */
+/** How long the backdrop takes to change colour, whether that is a track skip or the next frame of
+ * a clip playing over the sleeve. */
 private const val MESH_FADE_MS = 900
 
-/**
- * The most rows and columns of [source] that are actually looked at.
- *
- * A still sleeve is decoded at [MESH_PX] and falls well under this, but a clip
- * frame is whatever size the caller grabbed it at, and every pixel of it would
- * be read to produce thirty-six averages. Sampling on a stride instead bounds
- * the work at a fixed cost per frame however large the frame is, which is what
- * makes it safe to do this several times a second.
- */
+/** The most rows and columns of [source] that are actually looked at. */
 private const val MESH_SAMPLE = 128
 
-/**
- * Averages [source] into the mesh texture, flipped top to bottom and then
- * rotated sideways — see [rotatedBelowSeam] for why the flip alone isn't the
- * finish line.
- *
- * Row 0 of the grid is the sleeve's own bottom edge and later rows run back up
- * into it, which is the order [ArtworkMeshBackdrop] draws down the screen.
- *
- * A mean per cell, not a quantised swatch: what should sit under the artwork is
- * what a blur of the artwork would leave there, and a blur has no opinion about
- * which colour in the frame was the interesting one.
- */
+/** Averages [source] into the mesh texture, flipped top to bottom and then rotated sideways — see
+ * [rotatedBelowSeam] for why the flip alone isn't the finish line. */
 private fun meshOf(source: ImageBitmap, seed: Int): ArtworkMesh? {
     val width = source.width
     val height = source.height
@@ -811,35 +659,9 @@ private fun meshOf(source: ImageBitmap, seed: Int): ArtworkMesh? {
     return ArtworkMesh(imageBitmapOf(texels, MESH_TEX, MESH_TEX))
 }
 
-/**
- * Every row but row 0 — the seam row [meshOf] keeps literal, for the
- * no-visible-join reason [ArtworkMeshBackdrop] documents — rotated sideways
- * by the same random amount, and mirrored left-to-right half the time.
- *
- * The flip alone reads as a mirror on a cover with any real layout to it: a
- * face, a logo, a horizon line reappears upside down in the same columns it
- * left off in, and that symmetry is what makes the backdrop look like a
- * reflection rather than a colour field. An earlier version broke that by
- * shuffling every cell below the seam independently, which also broke the
- * *mesh*: a photo's neighbouring regions are usually close in colour, and a
- * random per-cell permutation puts wildly different cells next to each other
- * far more often than the photo itself ever did, so the smooth blend between
- * them read as a patchwork of small blended islands — a mosaic — rather than
- * the two or three broad blobs a real mesh gradient has.
- *
- * A cyclic shift doesn't have that problem: every cell keeps the exact
- * neighbours it started with, just carried around the row, so whatever
- * gradient existed between them survives untouched. What moves is *where on
- * screen* that gradient sits — which is exactly enough to stop the column
- * directly under the artwork's face or logo from being the same column that
- * face or logo was in above it, without inventing a single new boundary
- * between colours that weren't adjacent in the source.
- *
- * Seeded rather than re-rolled on every call: the same artwork should land in
- * the same arrangement each time it's read, or a canvas clip refreshing this
- * once a second (see `MESH_REFRESH_MS`) would show its layout visibly turning
- * underneath its own colours instead of just changing hue.
- */
+/** Every row but row 0 — the seam row [meshOf] keeps literal, for the no-visible-join reason
+ * [ArtworkMeshBackdrop] documents — rotated sideways by the same random amount, and mirrored
+ * left-to-right half the time. */
 private fun IntArray.rotatedBelowSeam(cols: Int, rows: Int, seed: Int): IntArray {
     if (rows <= 1) return this
     val random = Random(seed)
@@ -900,16 +722,9 @@ private fun lerpArgb(from: Int, to: Int, t: Float): Int {
 private fun argb(red: Int, green: Int, blue: Int): Int =
     (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
 
-/**
- * The one liberty taken with the artwork's colours.
- *
- * Saturation is nudged because averaging a block of pixels greys it — the mean
- * of a red stripe and the black around it is a dull maroon, and this puts back
- * roughly what the averaging took, not more. Lightness is only floored, off
- * pure black, which is not so much a colour choice as somewhere for the blur to
- * find an edge. Neither touches the *proportions*, which is the whole point of
- * this backdrop: a sleeve that is mostly black stays mostly black.
- */
+/** The one liberty taken with the artwork's colours. Saturation is nudged because averaging a block
+ * of pixels greys it — the mean of a red stripe and the black around it is a dull maroon, and this
+ * puts back roughly what the averaging took, not more. */
 private fun Int.lifted(): Int {
     val hsl = FloatArray(3).also { ColorUtils.colorToHSL(this, it) }
     hsl[1] = (hsl[1] * MESH_VIBRANCE).coerceAtMost(1f)

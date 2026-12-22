@@ -5,16 +5,7 @@ import { useDiscord, useDiscordOptions } from '@/extension/useDiscord';
 import { sizedArtwork } from '@/lib/artwork';
 import { getAudio, usePlayer } from '@/state/player';
 
-/**
- * Tells the extension what's playing, for the Discord card (prompt §7.2).
- * The same moments PlaybackService pushes on:
- * - a track change, or playback resuming: a new presence;
- * - a seek: new timestamps, since Discord draws the bar from them itself;
- * - a pause: the card comes down, or Discord would count on through a stopped song;
- * - a change to the card's options.
- * A buffering stall and the gap while the next track loads are not pauses.
- * Nothing in between: the countdown is Discord's own arithmetic.
- */
+/** Tells the extension what's playing, for the Discord card (prompt §7.2). */
 
 /** Discord draws the sleeve at about 96 dp; 480 px covers it on any density (DiscordRPC.ART_PX). */
 const ART_PX = 480;

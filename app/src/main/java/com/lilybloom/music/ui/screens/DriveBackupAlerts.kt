@@ -14,12 +14,8 @@ import com.lilybloom.music.ui.components.ConfirmationAlert
 import com.lilybloom.music.ui.components.TextValueAlert
 import dev.chrisbanes.haze.HazeState
 
-/**
- * The questions Google Drive backup asks — disconnect, remove a device,
- * restore as one, rename this phone — as the one piece of state the app's
- * root holds for them. One holder rather than four `remember`s: the root
- * composable is already as large as the JVM lets a method be.
- */
+/** The questions Google Drive backup asks — disconnect, remove a device, restore as one, rename
+ * this phone — as the one piece of state the app's root holds for them. */
 @Stable
 class DriveBackupAlerts {
     var disconnect by mutableStateOf(false)
@@ -30,14 +26,9 @@ class DriveBackupAlerts {
     var renaming by mutableStateOf<String?>(null)
 }
 
-/**
- * Draws whichever of [alerts] is up (and Settings' [KaraokeAlert]), in the
- * app's frosted alert like every other confirmation — which is why it lives at the root, where [hazeState]
- * is, rather than on the pages that raise them.
- *
- * [onRestoreStarted] lets the root step back from the device chooser to the
- * backup page, where the progress bar shows the restore running.
- */
+/** Draws whichever of [alerts] is up (and Settings' [KaraokeAlert]), in the app's frosted alert
+ * like every other confirmation — which is why it lives at the root, where [hazeState] is, rather
+ * than on the pages that raise them. */
 @Composable
 fun DriveBackupAlertsHost(
     alerts: DriveBackupAlerts,

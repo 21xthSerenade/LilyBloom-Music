@@ -90,17 +90,8 @@ import com.lilybloom.music.ui.components.applyAppLanguageAndRestart
 import com.lilybloom.music.ui.theme.lilyGradientBackground
 import java.util.Locale
 
-/**
- * The two welcome pages: a name for Listen Together, then the YouTube sign-in.
- *
- * Shown once — to new installs and, because the flag it sets is new, to anyone
- * updating from a build without it. The second page is skipped for an account
- * that is already signed in; asking somebody to connect what is connected
- * reads as the app having forgotten them.
- *
- * Always drawn dark, whatever the theme, for the same reason Replay is: the
- * mesh is colour, and white type is what sits on colour.
- */
+/** The two welcome pages: a name for Listen Together, then the YouTube sign-in. Shown once — to new
+ * installs and, because the flag it sets is new, to anyone updating from a build without it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
@@ -149,12 +140,8 @@ fun OnboardingScreen(
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
     ) {
 
-        // Some devices also resize the window for the keyboard; adding the
-        // full IME inset on top of that resize counted the keyboard twice
-        // and left the form floating far above it. Compensate by however
-        // much this root has actually shrunk from its tallest (closed)
-        // height, so the form ends up just above the keyboard either way,
-        // at any density and any keyboard size.
+        // Some devices also resize the window for the keyboard; adding the full IME inset on top
+        // of that resize counted the keyboard twice and left the form floating far above it.
         var tallestRoot by remember { mutableStateOf(maxHeight) }
         if (maxHeight > tallestRoot) {
             SideEffect { tallestRoot = maxHeight }
@@ -278,12 +265,9 @@ private fun TopRoundButton(
     ) { content() }
 }
 
-/**
- * Early language picker on the welcome screen. Names are endonyms (each
- * language in itself) so the list is readable whatever is currently chosen.
- * Picking one restarts the process, which lands back on this welcome screen
- * in the chosen language.
- */
+/** Early language picker on the welcome screen. Names are endonyms (each language in itself) so the
+ * list is readable whatever is currently chosen. Picking one restarts the process, which lands
+ * back on this welcome screen in the chosen language. */
 @Composable
 private fun WelcomeLanguageDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -337,11 +321,9 @@ private fun ColumnScope.NamePage(
     onSkip: () -> Unit,
     onNext: () -> Unit,
 ) {
-    // As the keyboard rises the iconic header (icon, app name, slogan) and
-    // the explanatory text fold away in exact step with the IME insets, and
-    // they return the same way as it falls: no delay, no jump. The Welcome
-    // heading stays, with safe distance below the status bar, above the
-    // form, and the form block below sits just above the keyboard.
+    // As the keyboard rises the iconic header (icon, app name, slogan) and the explanatory text
+    // fold away in exact step with the IME insets, and they return the same way as it falls: no
+    // delay, no jump.
     val f = imeFraction
     Spacer(Modifier.height((48f - 32f * f).dp))
     if (f < 1f) {
@@ -572,11 +554,9 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
     }
 }
 
-/**
- * A full-width capsule. Primary is white on the mesh, the way Apple Music's
- * own welcome sheet does it; secondary is the same shape in frosted white, so
- * the pair reads as a choice rather than a button and an afterthought.
- */
+/** A full-width capsule. Primary is white on the mesh, the way Apple Music's own welcome sheet does
+ * it; secondary is the same shape in frosted white, so the pair reads as a choice rather than a
+ * button and an afterthought. */
 @Composable
 private fun PillButton(
     label: String,

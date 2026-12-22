@@ -56,20 +56,8 @@ import java.util.Locale
 /** How much of the screen the list may take before it scrolls inside the card. */
 private val LIST_MAX_HEIGHT = 340.dp
 
-/**
- * Which language the lyrics translate button translates into.
- *
- * The same frosted alert as [AppLanguageDialog], with two differences that a
- * hundred and thirty rows force. It scrolls, because the app's alerts are laid
- * out as a plain Column and this list is longer than any phone; and it has a
- * filter field, because scrolling to Vietnamese is not a reasonable way to pick
- * Vietnamese. Selecting a row applies it and closes, same as the app-language
- * picker — one active language, nothing to confirm.
- *
- * The first row is the default and is deliberately not a language: blank means
- * "follow the app", which is a different answer from naming today's app
- * language and having it stick when the app changes.
- */
+/** Which language the lyrics translate button translates into. The same frosted alert as
+ * [AppLanguageDialog], with two differences that a hundred and thirty rows force. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TranslationLanguageDialog(

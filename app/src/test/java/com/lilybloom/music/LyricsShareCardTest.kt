@@ -11,11 +11,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The rule that keeps a share card from being handed a verse it could only set
- * in type too small to read — the card draws everything it is given, so the
- * pick is the one place a limit can sit.
- */
+/** The rule that keeps a share card from being handed a verse it could only set in type too small
+ * to read — the card draws everything it is given, so the pick is the one place a limit can sit. */
 class LyricsShareCardTest {
     /** At the length a line of a song usually has. */
     private val shortLine = "Nie dzwoń do mnie teraz, nie przeszkadzaj mi"
@@ -91,11 +88,9 @@ class LyricsShareCardTest {
         assertFalse(isRtl(englishTranslation))
     }
 
-    /**
-     * Short lines picked across a whole song each bring a break of their own,
-     * so the character budget alone does not bound the clip: a pick spread
-     * wide enough stops at three minutes rather than exporting on and on.
-     */
+    /** Short lines picked across a whole song each bring a break of their own, so the character
+     * budget alone does not bound the clip: a pick spread wide enough stops at three minutes
+     * rather than exporting on and on. */
     @Test fun aClipSpreadAcrossTheWholeSongStopsAtThreeMinutes() {
         val lines = buildList {
             repeat(20) { i ->

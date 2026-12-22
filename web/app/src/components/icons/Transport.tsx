@@ -1,8 +1,6 @@
-// The player bar's icons, taken from Apple Music's web player (music.apple.com),
-// as the sidebar's are (NavIcons.tsx): its MusicKit player icons
-// (player-shuffle, player-next, player-repeat, player-repeat-1), the chrome's
-// play/pause, Up Next and volume glyphs, and the lyrics and favorite icons.
-// All fill with currentColor.
+// The player bar's icons, taken from Apple Music's web player (music.apple.com), as the sidebar's
+// are (NavIcons.tsx): its MusicKit player icons (player-shuffle, player-next, player-repeat,
+// player-repeat-1), the chrome's play/pause.
 
 import { useState, type SVGProps } from 'react';
 
@@ -83,12 +81,7 @@ export function PlayPauseIcon({
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/**
- * Skip Next: conveyor belt of 3 triangles when `pulse` changes. Once the belt
- * has run, the plain glyph comes back: left parked on their animated
- * transforms, the triangles stay on compositor layers that Chromium may keep
- * rasterised from a scaled-down frame, which reads as a blurred icon.
- */
+/** Skip Next: conveyor belt of 3 triangles when `pulse` changes. */
 export function ForwardIcon({ size = 24, pulse = 0, ...props }: AnimatedIconProps) {
   // The pulse whose belt has finished (or that was already counted when this mounted).
   const [settled, setSettled] = useState(pulse);

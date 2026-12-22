@@ -1,13 +1,6 @@
-// Pins the development extension's Chromium id.
-//
-// Chrome derives an unpacked extension's id from its install path unless the
-// manifest carries a `key`, so every developer would get a different id and
-// the page couldn't find the extension. This writes a public key (for the
-// manifest) and the id it yields (for the web app). The private key is
-// thrown away: unpacked loading never needs it, and the Chrome Web Store
-// assigns its own id to the published build.
-//
-//   node scripts/gen-dev-key.mjs   (only to rotate; the committed key is fine)
+// Pins the development extension's Chromium id. Chrome derives an unpacked extension's id from its
+// install path unless the manifest carries a `key`, so every developer would get a different id
+// and the page couldn't find the extension.
 
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { writeFileSync } from 'node:fs';

@@ -11,16 +11,8 @@ package com.lilybloom.music.playback.audio.bitperfect.usb
 
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectPcm
 
-/**
- * USB Audio Class descriptor parsing and format selection for the direct USB
- * driver: which alternate setting, endpoint and clock carry a stream at
- * exactly its own rate and precision.
- *
- * Only UAC1/UAC2 Type I mono or stereo output is accepted. Ambiguous clock
- * selectors, implicit feedback and multiple configurations are rejected
- * rather than guessed at — a wrong guess is a DAC playing at the wrong rate.
- * The descriptors come from the device, so every length is bounds-checked.
- */
+/** USB Audio Class descriptor parsing and format selection for the direct USB driver: which
+ * alternate setting, endpoint and clock carry a stream at exactly its own rate and precision. */
 internal object UsbDescriptors {
 
     class MalformedDescriptorException(message: String) : Exception(message)
@@ -72,11 +64,8 @@ internal object UsbDescriptors {
         val encoding: Encoding,
     )
 
-    /**
-     * Everything the native transport needs to set up one candidate: which
-     * interfaces to claim, which alternate and clock to select, and which
-     * endpoints to stream on.
-     */
+    /** Everything the native transport needs to set up one candidate: which interfaces to claim,
+     * which alternate and clock to select, and which endpoints to stream on. */
     data class Plan(val alternate: Alternate, val format: OutputFormat, val data: Endpoint, val feedback: Endpoint?)
 
     private fun u16le(b: ByteArray, at: Int) = (b[at].toInt() and 255) or ((b[at + 1].toInt() and 255) shl 8)
@@ -192,11 +181,8 @@ internal object UsbDescriptors {
         return result
     }
 
-    /**
-     * A deliberately small exact-match registry based on documented USB
-     * transport identities in Linux sound/usb/quirks.c, not a product-name
-     * heuristic.
-     */
+    /** A deliberately small exact-match registry based on documented USB transport identities in
+     * Linux sound/usb/quirks.c, not a product-name heuristic. */
     private fun nativeEncoding(device: Device, a: Alternate): Encoding? {
         if (!a.uac2 || a.subslot != 4) return null
         return when {
@@ -239,14 +225,8 @@ internal object UsbDescriptors {
         return result.sortedWith(compareBy({ if (it.second.encoding.name.startsWith("DSD")) 0 else 1 }, { it.second.subslot }))
     }
 
-    /**
-     * Everything this DAC might carry a PCM track on, best first. Without
-     * [convert], only its own rate at depths that hold it. With it: its own rate
-     * and depth when there is such a setting, then by [BitPerfectPcm.rankRates],
-     * and at each rate the depths that hold the source before the deepest of
-     * those that don't. UAC2 lists no rates here, so all of them are candidates
-     * and the native side finds out which the DAC's clock accepts.
-     */
+    /** Everything this DAC might carry a PCM track on, best first. Without [convert], only its own
+     * rate at depths that hold it. */
     fun dacFormats(
         device: Device,
         rate: Int,
@@ -263,12 +243,9 @@ internal object UsbDescriptors {
         }
     }
 
-    /**
-     * The endpoint checks that need no device speed: an isochronous OUT data
-     * endpoint, an explicit feedback endpoint when the data endpoint is
-     * asynchronous, and a UAC1 clock that is either fixed at this rate or
-     * settable. The native side checks bandwidth, which depends on speed.
-     */
+    /** The endpoint checks that need no device speed: an isochronous OUT data endpoint, an explicit
+     * feedback endpoint when the data endpoint is asynchronous, and a UAC1 clock that is either
+     * fixed at this rate or settable. */
     fun plan(alternate: Alternate, format: OutputFormat): Plan? {
         val data = alternate.endpoints.firstOrNull {
             it.address and 0x80 == 0 && it.attributes and 3 == 1 && it.attributes and 0x30 == 0

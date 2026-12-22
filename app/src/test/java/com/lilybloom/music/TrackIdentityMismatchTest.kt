@@ -9,13 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Validates playback identity preservation and duration mismatch handling.
- *
- * Specifically addresses the São Paulo (Hurry Up Tomorrow) regression where a
- * 3:29 (209s) YouTube music video was cached or substituted for a 5:02 (302s)
- * album track, and the runtime decoder duration poisoned the upgrade search target.
- */
+/** Validates playback identity preservation and duration mismatch handling. */
 class TrackIdentityMismatchTest {
 
     private fun song(

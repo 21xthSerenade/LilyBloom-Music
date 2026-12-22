@@ -22,13 +22,8 @@ import { playbackFlush, playbackGet, playbackSaveNow, playbackSet } from './play
 import { browserWindows, closeBrowserWindow, openBrowserWindow, openExternally, opensInApp } from './windows';
 
 
-/**
- * LilyBloom Music's desktop app: the web player (web/app's build) in a window, with
- * the companion extension's work done here instead of in a browser
- * extension. The page finds it as it finds the Firefox extension, through
- * window messages (preload.ts relays them over IPC), so the site's code is
- * the same.
- */
+/** LilyBloom Music's desktop app: the web player (web/app's build) in a window, with the companion
+ * extension's work done here instead of in a browser extension. */
 
 const APP_SCHEME = 'app';
 const APP_ORIGIN = `${APP_SCHEME}://lilybloom`;
@@ -50,11 +45,7 @@ protocol.registerSchemesAsPrivileged([
 // Sites see Chrome; Google's sign-in windows keep Electron's own agent (windows.ts).
 app.userAgentFallback = chromeUserAgent();
 
-// A music player works while it's behind other windows or in the tray. Left
-// to itself, Chromium treats a window that isn't in front as backgrounded and
-// runs it at a lower priority (on Windows 11, in efficiency mode): Automix's
-// analysis of a song took 172 s instead of 70 s, and its memory stayed up
-// for as long.
+// A music player works while it's behind other windows or in the tray.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -112,12 +103,9 @@ function isPartyRequest(request: RequestContext): boolean {
 
 const LYRIC_HOSTS = new Set<string>(LYRIC_ORIGINS);
 
-/**
- * The page asking a lyric provider directly. Some answer only the origins they
- * list (BetterLyrics, PaxSenix), so from app:// they'd fail CORS and fall back
- * to the bridge, with an error in the console each time; their replies get
- * `Access-Control-Allow-Origin: *` instead. The requests carry no cookies.
- */
+/** The page asking a lyric provider directly. Some answer only the origins they list (BetterLyrics,
+ * PaxSenix), so from app:// they'd fail CORS and fall back to the bridge, with an error in the
+ * console each time. */
 function isLyricRequest(request: RequestContext): boolean {
   if (request.own || request.initiator !== appHost()) return false;
   try {
@@ -249,11 +237,8 @@ function createMainWindow(): void {
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   thumbar?.attach(mainWindow);
 
-  // Tell the page when the window enters or leaves OS full screen, so the
-  // full-screen player can show or hide its own toggle accordingly.
-  // The page needs both flags: a maximized window already fills the screen (so
-  // the in-app full-screen button is redundant there), while OS full screen is
-  // the state the button itself enters and exits.
+  // Tell the page when the window enters or leaves OS full screen, so the full-screen player can
+  // show or hide its own toggle accordingly.
   const broadcastWindowState = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.webContents.send('lilybloom-desktop:window-state', {

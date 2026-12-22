@@ -25,11 +25,9 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 
-/**
- * How far below the top bar's controls the blur runs out — enough that it
- * reaches nothing with no edge the eye can find, and no further. The blur
- * belongs to the top of the screen, not to the page under it.
- */
+/** How far below the top bar's controls the blur runs out — enough that it reaches nothing with no
+ * edge the eye can find, and no further. The blur belongs to the top of the screen, not to the
+ * page under it. */
 private val FADE_RUN = 16.dp
 
 /**
@@ -56,25 +54,9 @@ private val FootFade = Brush.verticalGradient(
     },
 )
 
-/**
- * Apple's scroll edge at the top of the screen: whatever scrolls up under the
- * status bar and the floating controls is blurred, hardest along the top edge
- * and easing out to none just below the controls.
- *
- * Blur only — no tint, no scrim. What it replaces was a fade to the page's own
- * colour, which hides the content rather than frosting it, and a tint over the
- * blur would bring that wash back. Eased at both ends of the ramp, so neither
- * where it starts to give out nor where it stops shows as a line.
- *
- * [pageColor] is what shows where the blur has nothing to sample: past the top
- * of the screen. Haze lays it under the blurred content, so along the top edge
- * the frosting settles into the page's own colour rather than into black.
- *
- * Sampled at a fifth and scaled back up. At full resolution this strip was the
- * most expensive thing drawn on a feed — around 5ms of GPU time a frame against
- * an 8.3ms budget at 120Hz — and a blur is low-frequency by definition: a third
- * of the pixels carries the same picture.
- */
+/** Apple's scroll edge at the top of the screen: whatever scrolls up under the status bar and the
+ * floating controls is blurred, hardest along the top edge and easing out to none just below the
+ * controls. */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 fun TopFadeBlur(
@@ -112,18 +94,8 @@ fun TopFadeBlur(
     )
 }
 
-/**
- * The uniform glass used by ordinary top bars.
- *
- * Unlike [TopFadeBlur], this occupies only the status-bar inset and the 52dp
- * bar itself. Its material is deliberately identical to [FloatingBottomBar]'s
- * non-liquid-glass surface: the same regular Haze material, the same surface
- * colour and the same reduced-resolution sampling supplied by
- * [optimizedHazeEffect]. [FrostedTopBar] draws the hairline at its lower edge.
- *
- * Replay and artwork detail pages draw neither component and let their own
- * full-bleed background show through unchanged.
- */
+/** The uniform glass used by ordinary top bars. Unlike [TopFadeBlur], this occupies only the
+ * status-bar inset and the 52dp bar itself. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TopBarBlur(

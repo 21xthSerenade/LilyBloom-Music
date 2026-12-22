@@ -8,15 +8,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The LRC writer is what the download path embeds into a saved file's metadata,
- * so what it emits is read back by third-party players this project will never
- * see. That makes the stamp format the whole test surface: a reader that
- * doesn't recognise a stamp doesn't skip the line, it shows the markup, and a
- * stamp that parses but is *wrong* shows the right words at the wrong moment.
- *
- * Everything below uses placeholder text rather than any real lyric.
- */
+/** The LRC writer is what the download path embeds into a saved file's metadata, so what it emits
+ * is read back by third-party players this project will never see. */
 class LrcWriterTest {
 
     @Test
@@ -93,12 +86,8 @@ class LrcWriterTest {
         assertTrue("no word stamps", '<' !in written)
     }
 
-    /**
-     * The backing-vocal split is a display decision; the file gets the line
-     * the way every provider that didn't mark it structurally published it.
-     * Written as two stamps it would be two lines of the song where there is
-     * one, and the second would be timed over the top of the next one.
-     */
+    /** The backing-vocal split is a display decision; the file gets the line the way every provider
+     * that didn't mark it structurally published it. */
     @Test
     fun `an answering vocal is written back onto the end of its lead`() {
         val lines = listOf(
@@ -116,12 +105,8 @@ class LrcWriterTest {
         assertEquals("", emptyList<LyricLine>().toLrc())
     }
 
-    /**
-     * The one property that matters end to end: what this writes,
-     * [LrcLib.parseLrc] reads back to the same stamps and the same words. The
-     * gaps here are spaced past `MIN_GAP_MS` so the parser's own short-gap
-     * filtering doesn't drop them and make this a test of two behaviours.
-     */
+    /** The one property that matters end to end: what this writes, [LrcLib.parseLrc] reads back to
+     * the same stamps and the same words. */
     @Test
     fun `what it writes, the parser reads back unchanged`() {
         val lines = listOf(

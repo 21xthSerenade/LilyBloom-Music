@@ -78,12 +78,8 @@ import java.util.Locale
 
 private const val TAG = "CanvasArtworkPlayer"
 
-/**
- * How long a clip gets to paint itself onto a surface it was just handed back
- * before the still art is brought in behind it instead. Long enough to cover a
- * decoder being re-created from cold, short enough that a clip which is never
- * coming back does not sit there as a hole for the length of a glance.
- */
+/** How long a clip gets to paint itself onto a surface it was just handed back before the still art
+ * is brought in behind it instead. */
 private const val REPAINT_TIMEOUT_MS = 700L
 
 /** How long after a clip leaves the screen its player is released — see its onDispose. */
@@ -104,14 +100,8 @@ private class ResumeGate {
 private class Teardown {
     var disposed = false
 
-    /**
-     * A surface taken away while the player was closing or collapsing, kept
-     * alive rather than handed back to ExoPlayer. Told the surface is gone,
-     * ExoPlayer blocks the main thread until the decoder has stopped writing
-     * to it, which is the decoder being torn down. Left holding a surface
-     * that still exists, it can be stopped and released at leisure, or move
-     * onto the next surface it is given; this one is released after either.
-     */
+    /** A surface taken away while the player was closing or collapsing, kept alive rather than
+     * handed back to ExoPlayer. */
     var orphan: SurfaceTexture? = null
 
     fun releaseOrphan() {
@@ -120,20 +110,8 @@ private class Teardown {
     }
 }
 
-/**
- * The looping video that plays over a track's cover art, sized to fill and
- * clipped by whatever laid it out.
- *
- * A second, deliberately unassuming ExoPlayer: silent, with its audio track
- * switched off entirely so a clip's soundtrack is never even fetched, and no
- * audio attributes — taking focus here would duck the music this is decorating.
- * It follows the transport, so pausing the track stops the sleeve moving too.
- *
- * Nothing is drawn until the first frame arrives, and the fade in from there
- * means a failed or slow clip simply leaves the still art showing rather than
- * flashing a black square over it. [CanvasArtwork.fallbackUrl] gets one try if
- * the first rendition won't decode.
- */
+/** The looping video that plays over a track's cover art, sized to fill and clipped by whatever
+ * laid it out. */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun AndroidCanvasArtworkPlayer(
@@ -154,68 +132,25 @@ internal fun AndroidCanvasArtworkPlayer(
     onRenderedChanged: (Boolean) -> Unit = {},
     /** A single frame off the playing clip, for callers that want to re-tint around it. */
     onFrameCaptured: (ImageBitmap) -> Unit = {},
-    /**
-     * Keep calling [onFrameCaptured] every so many milliseconds instead of
-     * only once — for a caller re-tinting its backdrop off a playing clip,
-     * which is worth following as it plays rather than settling on whatever
-     * colours its opening frame happened to have. That holds for every
-     * source, not just
-     * [CanvasSource.SPOTIFY][com.lilybloom.music.data.canvas.CanvasSource.SPOTIFY]:
-     * a clip is a clip, and one that pans or cuts changes colour under its own
-     * still sleeve exactly the same way regardless of who published it. Null
-     * when a caller has nothing worth re-tinting off a moving colour at all —
-     * re-reading a texture off the GPU costs a frame stall, so this stays
-     * opt-in rather than always-on.
-     */
+    /** Keep calling [onFrameCaptured] every so many milliseconds instead of only once — for a
+     * caller re-tinting its backdrop off a playing clip, which is worth following as it plays
+     * rather than settling on whatever colours its opening frame happened to have. */
     refreshFrameEveryMs: Long? = null,
-    /**
-     * The longest edge of the bitmap [onFrameCaptured] is handed.
-     *
-     * This is the whole cost of following a clip. `getBitmap()` with no
-     * arguments hands back a copy at the view's own size — full-bleed, so most
-     * of a phone screen, five or six megabytes read back off the GPU and
-     * allocated afresh on every call. Nobody wants that resolution: the one
-     * caller there is averages the frame down to a handful of colours. Asking
-     * for a small copy instead makes the readback scale during the blit, which
-     * is what turns a refresh from something worth doing every few seconds into
-     * something affordable several times a second.
-     *
-     * 0 for no frames at all: even a small one is read back on the main
-     * thread, and a caller with no use for it should not pay that on every
-     * fade-in.
-     */
+    /** The longest edge of the bitmap [onFrameCaptured] is handed. This is the whole cost of
+     * following a clip. `getBitmap()` with no arguments hands back a copy at the view's own size —
+     * full-bleed, so most of a phone screen. */
     frameCapturePx: Int = FRAME_CAPTURE_PX,
-    /**
-     * How much of whatever is behind the clip it is currently hiding: 0 while
-     * nothing is drawn, ramping to 1 as the first frame fades in, and back down
-     * if it drops out again.
-     *
-     * A caller that stacks a still image under the clip needs this to take that
-     * image back out from under it, and cannot get there from
-     * [onRenderedChanged] alone — that fires when the fade *starts*. It matters
-     * most with [bottomFade]: one gradient over each of two stacked layers
-     * leaves the lower one showing through the upper one instead of the backdrop
-     * showing through both, so the still art stays half-visible over the clip
-     * for as long as it is left lit underneath.
-     */
+    /** How much of whatever is behind the clip it is currently hiding: 0 while nothing is drawn,
+     * ramping to 1 as the first frame fades in, and back down if it drops out again. */
     onCoverChanged: (Float) -> Unit = {},
-    /**
-     * Share of the clip's height, measured up from its bottom edge, over which
-     * it dissolves to nothing — 0 for a hard edge. See [createBottomFade] for why
-     * this is a parameter here rather than a mask the caller could draw.
-     */
+    /** Share of the clip's height, measured up from its bottom edge, over which it dissolves to
+     * nothing — 0 for a hard edge. See [createBottomFade] for why this is a parameter here rather
+     * than a mask the caller could draw. */
     bottomFade: Float = 0f,
     /** Optional end of the fade in view pixels; defaults to the view's bottom edge. */
     bottomFadeEndPx: Float? = null,
-    /**
-     * Halts decoding for the length of a caller-driven transition — the sleeve
-     * collapsing into the queue or lyrics panel and back — rather than only at
-     * the two ends of it. That collapse is driven by the same clock as this
-     * clip's own fade, and a decoder left running through it competes with the
-     * slide for the same frame budget; the stutter that produced this flag was
-     * the decode, not the animation. The clip keeps its last frame on screen
-     * while paused, so there is nothing to fade back in once it lifts.
-     */
+    /** Halts decoding for the length of a caller-driven transition — the sleeve collapsing into the
+     * queue or lyrics panel and back — rather than only at the two ends of it. */
     pausedForTransition: Boolean = false,
     /** See [CanvasArtworkPlayer]'s parameter of the same name. */
     resumeDelayMs: Long = 0L,
@@ -365,19 +300,8 @@ internal fun AndroidCanvasArtworkPlayer(
         }
     }
 
-    // Gated on the app being on screen as well as on the caller's own state.
-    //
-    // This is a video decoder. Left to [isPlaying] alone it goes on decoding
-    // frames into a surface nobody can see for as long as the composition is
-    // alive — which, with the phone in a pocket and music playing, is the whole
-    // album. Worse on a detail page, whose caller passes a constant `true`
-    // because "the page is only up while it's being read": true of a page being
-    // looked at, not of one left open behind a locked screen.
-    //
-    // Held inside this component rather than asked of each caller, so no call
-    // site can forget it. The player now runs continuously in the foreground
-    // regardless of playback state, so coming back from background always has
-    // a surface ready and `onRenderedFirstFrame()` fires naturally.
+    // Gated on the app being on screen as well as on the caller's own state. This is a video
+    // decoder.
     val foreground = rememberIsForeground()
     LaunchedEffect(foreground, pausedForTransition) {
         val play = foreground && !pausedForTransition
@@ -417,12 +341,9 @@ internal fun AndroidCanvasArtworkPlayer(
         report(still?.asImageBitmap(), position)
     }
 
-    // Repaint onto a surface that has just been handed back. A TextureView's
-    // SurfaceTexture does not survive every background/layout transition, and
-    // ExoPlayer's old "first frame rendered" callback says nothing about the
-    // replacement surface. Keep the still artwork visible while waiting, ask
-    // the decoder to paint at its current position, and only hand back to the
-    // clip when onSurfaceTextureUpdated confirms real pixels below.
+    // Repaint onto a surface that has just been handed back. A TextureView's SurfaceTexture does
+    // not survive every background/layout transition, and ExoPlayer's old "first frame rendered"
+    // callback says nothing about the replacement surface.
     LaunchedEffect(surfaceGeneration) {
         if (surfaceGeneration == 0) return@LaunchedEffect
         if (!nowPlaying) rendered = false
@@ -453,12 +374,8 @@ internal fun AndroidCanvasArtworkPlayer(
             ?.let { reportFrame(it.asImageBitmap()) }
     }
 
-    // The opt-in follow-up to the capture above, for a caller that asked for
-    // one — see [refreshFrameEveryMs]. A separate effect rather than a loop
-    // folded into the one above: that one is keyed on [rendered] so it fires
-    // again on every fade-in, and this one only needs to start once a fade-in
-    // has actually happened and then keep going for as long as it holds. Not
-    // while the clip holds still, whose next frame would be this one again.
+    // The opt-in follow-up to the capture above, for a caller that asked for one — see
+    // [refreshFrameEveryMs].
     LaunchedEffect(
         rendered, refreshFrameEveryMs, frameCapturePx, clipAspect, contentMode, alignPortraitTop,
         isPlaying, pausedForTransition,
@@ -515,17 +432,8 @@ internal fun AndroidCanvasArtworkPlayer(
                 isOpaque = false
                 if (nowPlaying) setLayerPaint(Paint().apply { this.alpha = 0 }) else this.alpha = 0f
                 player.setVideoTextureView(this)
-                // setVideoTextureView installs ExoPlayer's own listener, and
-                // the player has to keep it — it is how the surface reaches
-                // the video renderer at all. So wrap it rather than replace
-                // it: everything is passed straight through, and the one
-                // callback that matters here is noted on the way past.
-                //
-                // Asking the lifecycle instead would be simpler and wrong. The
-                // surface comes back on the first traversal after the activity
-                // is visible, which is *after* ON_RESUME — a repaint fired
-                // there lands on the placeholder surface and the real one
-                // arrives blank a moment later.
+                // setVideoTextureView installs ExoPlayer's own listener, and the player has to
+                // keep it — it is how the surface reaches the video renderer at all.
                 val delegate = surfaceTextureListener
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     /** Whether the next surface is a replacement for one taken away. */
@@ -612,11 +520,9 @@ internal fun AndroidCanvasArtworkPlayer(
             }
             val progress = organicReveal?.progress?.invoke() ?: 1f
             val outgoingStill = organicReveal?.outgoingStill
-            // Only when something they are made of has changed. The fade above
-            // re-runs this block on every frame of a collapse or of the player
-            // closing into the mini player, and each pass built a fresh matrix,
-            // gradient and three RenderEffects for a picture that hadn't
-            // moved — and re-setting the effect makes the node rebuild it.
+            // Only when something they are made of has changed. The fade above re-runs this block
+            // on every frame of a collapse or of the player closing into the mini player, and each
+            // pass built a fresh matrix.
             if (applied.transformDiffers(clipAspect, contentMode, alignPortraitTop, view.width, view.height)) {
                 view.applyContentTransform(clipAspect, contentMode, alignPortraitTop)
             }
@@ -651,18 +557,8 @@ internal fun AndroidCanvasArtworkPlayer(
     )
 }
 
-/**
- * A frame off the clip, no bigger than [maxPx] on its longest edge — see
- * [CanvasArtworkPlayer]'s `frameCapturePx`.
- *
- * The aspect is kept rather than squared off. Nothing downstream draws this,
- * but everything downstream *averages* it, and squashing one axis would quietly
- * reweight which part of the frame each average is mostly made of.
- *
- * Null whenever the view has no frame to give — it is laid out but not yet
- * measured, or its surface has gone. A caller that gets null should keep what
- * it already had; the next tick will have one.
- */
+/** A frame off the clip, no bigger than [maxPx] on its longest edge — see [CanvasArtworkPlayer]'s
+ * `frameCapturePx`. */
 private fun TextureView.captureAt(
     maxPx: Int,
     clipAspect: Float,
@@ -705,15 +601,8 @@ private fun TextureView.captureAt(
     }.getOrNull()
 }
 
-/**
- * The clip's current frame at the size it is shown, for a caller to draw in
- * its place — see [AndroidCanvasArtworkPlayer]'s `captureStill`.
- *
- * Copied asynchronously off the decoder's last buffer with [PixelCopy]. It comes back
- * as the picture itself: no view transform, no transparent margins, the
- * clip's own shape, for the caller to crop exactly as the view does. Where
- * that copy fails, read back off the view instead, as [captureAt] does.
- */
+/** The clip's current frame at the size it is shown, for a caller to draw in its place — see
+ * [AndroidCanvasArtworkPlayer]'s `captureStill`. */
 private suspend fun TextureView.copyStill(
     video: VideoSize,
     clipAspect: Float,
@@ -776,11 +665,9 @@ private suspend fun TextureView.copyStill(
  */
 private const val FRAME_CAPTURE_PX = 128
 
-/**
- * A TextureView stretches its content to its own bounds. Compensate with a
- * transform: cover by default, or contain for a portrait clip when the hero
- * explicitly requests it. An unknown size clears the old transform.
- */
+/** A TextureView stretches its content to its own bounds. Compensate with a transform: cover by
+ * default, or contain for a portrait clip when the hero explicitly requests it. An unknown size
+ * clears the old transform. */
 private fun TextureView.applyContentTransform(
     clipAspect: Float,
     contentMode: CanvasContentMode,
@@ -812,18 +699,7 @@ private fun TextureView.applyContentTransform(
     return true
 }
 
-/**
- * Dissolves the clip's bottom edge into whatever is behind it.
- *
- * Done here, on the view's own RenderNode, rather than with a DstIn mask in the
- * caller's draw scope: a TextureView's frames are composited from its surface
- * and a Compose blend drawn over the node simply doesn't reach them — the mask
- * lands on the layer around the video and leaves the video's own hard edge
- * exactly where it was.
- *
- * [RenderEffect] is API 31+; below that [FadingBottomFrame] does the same job
- * the older way, with a saveLayer and a Porter-Duff mask.
- */
+/** Dissolves the clip's bottom edge into whatever is behind it. */
 @RequiresApi(Build.VERSION_CODES.S)
 private fun createBottomFade(fraction: Float, bounds: IntSize, endPx: Float?): LinearGradient? {
     val endY = endPx?.coerceIn(0f, bounds.height.toFloat()) ?: bounds.height.toFloat()
@@ -843,21 +719,8 @@ private fun createBottomFade(fraction: Float, bounds: IntSize, endPx: Float?): L
     )
 }
 
-/**
- * The pre-[Build.VERSION_CODES.S] bottom fade: the same dissolve
- * [createBottomFade] gets from a [RenderEffect], done the way it was done before
- * there was one.
- *
- * Draw the child into an offscreen layer, paint a gradient over that layer with
- * [PorterDuff.Mode.DST_IN], then compose the result down. Because the layer is
- * this group's — not the TextureView's own node — the video frames are inside it
- * by the time the mask lands, which is exactly what a Compose blend over the
- * texture cannot achieve.
- *
- * It costs a full-screen offscreen buffer per frame, so it stays off entirely
- * while [fadeFraction] is zero: with no fade asked for this is a plain
- * FrameLayout and `dispatchDraw` takes the ordinary path.
- */
+/** The pre-[Build.VERSION_CODES.S] bottom fade: the same dissolve [createBottomFade] gets from a
+ * [RenderEffect], done the way it was done before there was one. */
 /**
  * What the update block last applied to the clip's view, so it re-applies a
  * transform or a fade only when one of its inputs has actually changed.
@@ -1175,11 +1038,9 @@ private fun AndroidCanvasVideoContents(spec: CanvasVideoSpec, modifier: Modifier
     )
 }
 
-/**
- * A ceiling on the frame rate canvas videos are decoded at, or null for none.
- * Left unset on the phone; the Android TV app sets it, where a looping 60 fps
- * clip behind the player costs GPU the television does not have to spare.
- */
+/** A ceiling on the frame rate canvas videos are decoded at, or null for none. Left unset on the
+ * phone; the Android TV app sets it, where a looping 60 fps clip behind the player costs GPU the
+ * television does not have to spare. */
 object CanvasPlaybackLimits {
     @Volatile
     var maxFrameRate: Int? = null

@@ -13,28 +13,14 @@ import {
   type BridgeResponse,
 } from '@lilybloom/shared/bridge';
 
-/**
- * Addons on the desktop app (AddonClient.kt and AddonAuth.kt on Android).
- *
- * The page decides what to ask an addon; the requests themselves are made
- * here, for three reasons:
- *
- * - **CORS.** Addons answer the Android app, which sends no Origin. Many don't
- *   allow cross-site requests at all, and none allows the auth headers.
- * - **Credentials stay here.** Addon auth's token and its key never reach the
- *   page, as the extension keeps cookies (bridge protocol).
- * - **Media hosts refuse an Origin.** Tidal's CDN answers 403 to any request
- *   carrying one, so audio is fetched through `lilybloom-media://`, below.
- */
+/** Addons on the desktop app (AddonClient.kt and AddonAuth.kt on Android). The page decides what to
+ * ask an addon; the requests themselves are made here, for three reasons. */
 
 // ---- Auth service ----------------------------------------------------------------
 
-/**
- * The service that issues addon tokens (lilybloomAddonAuth). Set at build time
- * from LILYBLOOM_ADDON_AUTH_URL (web/app/.env.local, or the CI secret), so the
- * address isn't in the source; the same variable at run time overrides it for
- * a staging deployment. Empty: addon auth isn't configured in this build.
- */
+/** The service that issues addon tokens (lilybloomAddonAuth). Set at build time from
+ * LILYBLOOM_ADDON_AUTH_URL (web/app/.env.local, or the CI secret), so the address isn't in the
+ * source; the same variable at run time overrides it for a staging deployment. */
 declare const __ADDON_AUTH_URL__: string;
 const AUTH_URL = (process.env.LILYBLOOM_ADDON_AUTH_URL || __ADDON_AUTH_URL__).trim().replace(/\/+$/, '');
 
@@ -244,13 +230,8 @@ async function service(path: string, init?: RequestInit): Promise<unknown> {
   );
 }
 
-/**
- * The desktop check-in (POST /v1/attest-desktop): a fresh P-256 key, the
- * service's challenge signed with it. A desktop has no hardware attestation,
- * so the service admits any desktop and marks its token `sl: "desktop"`; the
- * key binds the token to this install, and the proofs below are made with it,
- * as on the phone.
- */
+/** The desktop check-in (POST /v1/attest-desktop): a fresh P-256 key, the service's challenge
+ * signed with it. */
 async function attest(): Promise<Session> {
   const started = Date.now();
   const challenge = (await service('/v1/challenge')) as { challenge: string; serverTime: number };
@@ -296,11 +277,9 @@ function proof(s: Session, host: string): string {
   return header;
 }
 
-/**
- * The two headers for one request to [url]'s host. HTTPS only: over plain HTTP
- * anyone on the network could lift the token and a proof and replay them
- * within the proof's lifetime. Loopback is the exception, for addon developers.
- */
+/** The two headers for one request to [url]'s host. HTTPS only: over plain HTTP anyone on the
+ * network could lift the token and a proof and replay them within the proof's lifetime. Loopback
+ * is the exception, for addon developers. */
 async function authHeaders(url: URL, rejectedToken: string | null): Promise<Record<string, string>> {
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.protocol !== 'https:' && !loopback) {
@@ -329,13 +308,9 @@ function authState(): AddonAuthState {
 
 const USER_AGENT = () => `LilyBloomMusic/v${app.getVersion()} (desktop; ${process.platform})`;
 
-/**
- * One addon GET. A `401` carrying `WWW-Authenticate: LilyBloom Music` is the addon
- * asking for auth: sent again at once with credentials. `expired` or
- * `invalid_token` gets one fresh token and one more try; any other refusal is
- * final and says why. Everything else (404, 429, 5xx) goes back to the page,
- * whose client reads them (addons/client.ts).
- */
+/** One addon GET. A `401` carrying `WWW-Authenticate: LilyBloom Music` is the addon asking for
+ * auth: sent again at once with credentials. `expired` or `invalid_token` gets one fresh token and
+ * one more try; any other refusal is final and says why. */
 async function addonFetch(params: AddonFetchParams): Promise<AddonFetchResult> {
   let url: URL;
   try {

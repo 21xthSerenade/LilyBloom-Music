@@ -5,25 +5,7 @@ import { controlsLocked, msUntilStart, party, partyPositionMs, useParty, type Pa
 import type { PartyTrack } from './models';
 import { autoplaySupplierId, detectSingleMove, partyQueueIndexOf, partyUpcomingAfter } from './queueReading';
 
-/**
- * Makes the player obey the party, and the party obey this player: a port of
- * PartySync.kt.
- *
- * The two directions come through different doors (state/player.ts):
- * - outbound, [onIntent], is called by every user action in the player store,
- *   and by the queue moving on by itself;
- * - inbound, [reconcile], writes through `partyPlayer`, which reports nothing,
- *   so nothing done here can come back as an intent.
- *
- * Following in time: a resume waits for the server's scheduled start, a new
- * control is landed on exactly, and drift between controls is corrected only
- * when it's real (twice in a row past 1.2 s, then left alone for 6 s).
- *
- * Not ported: losing audio focus to another app, which a browser tab doesn't
- * have. And the audio element's output latency can't be read (there's no
- * AudioContext in the player), so it isn't subtracted; it's the same few tens
- * of milliseconds on every device of one kind.
- */
+/** Makes the player obey the party, and the party obey this player: a port of PartySync.kt. */
 
 const TICK_MS = 700;
 const DRIFT_LIMIT_MS = 1_200;
@@ -383,12 +365,9 @@ function onLeftParty(): void {
 let autoplaySeed: string | null = null;
 let topping: Promise<void> | null = null;
 
-/**
- * Tops the party up to 10 AutoPlay tracks after the playing one, from the
- * elected supplier only, counted against the server's queue (never the local
- * copy, which lags while reconcile is held off) and one batch at a time,
- * waiting for its echo: otherwise the same station went out twice.
- */
+/** Tops the party up to 10 AutoPlay tracks after the playing one, from the elected supplier only,
+ * counted against the server's queue (never the local copy, which lags while reconcile is held
+ * off) and one batch at a time. */
 function maybeTopUpAutoplay(): void {
   const state = useParty.getState();
   const playing = state.playback.track;

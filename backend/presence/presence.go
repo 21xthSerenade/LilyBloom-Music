@@ -1,9 +1,5 @@
-// Package presence counts how many app installs are open right now.
-//
-// Each open app sends a small heartbeat every few minutes. The tracker keeps one
-// fixed-size entry per install and forgets it once it has missed its window,
-// so memory grows with open installs (about 50 bytes each), not with requests.
-// Reads never take the lock: Sweep publishes the counts and Counts loads them.
+// Package presence counts how many app installs are open right now. Each open app sends a small
+// heartbeat every few minutes.
 package presence
 
 import (

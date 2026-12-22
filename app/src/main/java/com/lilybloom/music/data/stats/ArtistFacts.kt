@@ -30,55 +30,8 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/**
- * What the Replay knows about an artist beyond their name: their picture, their
- * page, and what kind of music they make.
- *
- * ## Why any of this needs looking up
- *
- * Listening is counted per *name*, because a name is the only thing every track
- * carries — see [ListeningStats]. That is enough to rank artists and nothing
- * else. Three things the artist chart wants are simply not in the listening:
- *
- *  - **A picture of the artist.** Every track carries its own sleeve, and using
- *    that gave an artist chart illustrated with album covers — the same cover as
- *    the song chart above it, which reads as the page having drawn the wrong
- *    list rather than as a deliberate choice.
- *  - **A page to open.** A browse id only rides along when the row that queued
- *    the track happened to have one, which for a home-feed card or an AutoPlay
- *    suggestion it does not.
- *  - **A genre.** Nothing this app already talks to states one. YouTube Music's
- *    browse responses carry none — an album page bills itself "Album • 2023" —
- *    and the source modules hand back audio, not taxonomy.
- *
- * ## One store, two sources, two gates
- *
- * The picture and the page come from a YouTube Music artist search, which this
- * app is already talking to constantly and which is therefore not worth a
- * setting. The genre comes from a MusicBrainz artist search, which is a
- * different service and *is* a setting ([AppSettings.replayGenres]): it sends an
- * artist's name and nothing else — no track, no time, no id, no indication that
- * anything was played — and turned off, the genre chart simply isn't drawn while
- * every other chart is unaffected.
- *
- * Both are asked once per artist and kept on this device for good, so the cost
- * is a couple of requests the first time somebody new turns up.
- *
- * It used to be Last.fm's `artist.getTopTags`, until Last.fm put everything
- * but scrobbling behind a Pro subscription on the key's owner (December 2026:
- * HTTP 403, error 33). MusicBrainz needs no key at all, asks only for an
- * honest User-Agent and at most one request a second — which the worker's
- * spacing already keeps well under.
- *
- * ## Why the tags are filtered rather than used
- *
- * Tags are folksonomy, not taxonomy: alongside "shoegaze" sit "british",
- * "seen live" and plenty more that describe something other than the music.
- * Taking the top tag verbatim produces a chart whose leading genre is a
- * country. So a tag only counts if it matches
- * [VOCABULARY] — a fixed list of things that are actually genres — and an artist
- * with no matching tag contributes nothing rather than a wrong answer.
- */
+/** What the Replay knows about an artist beyond their name: their picture, their page, and what
+ * kind of music they make. */
 object ArtistFacts {
 
     private lateinit var file: File
@@ -97,14 +50,9 @@ object ArtistFacts {
 
     private var dirty = false
 
-    /**
-     * Bumped whenever a lookup lands.
-     *
-     * The Replay reads these facts once, while it is building its charts, so a
-     * picture that arrives a second after the page opened would otherwise not
-     * appear until the page was opened again — which for a page opened a few
-     * times a year means never. Watching this lets it rebuild.
-     */
+    /** Bumped whenever a lookup lands. The Replay reads these facts once, while it is building its
+     * charts, so a picture that arrives a second after the page opened would otherwise not appear
+     * until the page was opened again. */
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
@@ -132,12 +80,9 @@ object ArtistFacts {
     val genresAvailable: Boolean
         get() = AppSettings.replayGenres.value
 
-    // ── Reading ─────────────────────────────────────────────────────────────
-    //
-    // None of these reach the network. The Replay is drawn from what is already
-    // known, and an artist that isn't yet simply keeps the track's sleeve and no
-    // genre this time round. Asking here would put a round trip per artist
-    // behind a page that opens with fifty of them on it.
+    // ── Reading ───────────────────────────────────────────────────────────── None of these reach
+    // the network. The Replay is drawn from what is already known, and an artist that isn't yet
+    // simply keeps the track's sleeve and no genre this time round.
 
     fun genresFor(artist: String): List<String> {
         if (!genresAvailable) return emptyList()
@@ -150,13 +95,9 @@ object ArtistFacts {
     /** The artist's page, so a chart row opens it without searching first. */
     fun browseIdFor(artist: String): String? = known[key(artist)]?.browseId
 
-    /**
-     * An artist was played. Looks them up if anything about them is missing.
-     *
-     * Called from the recording path rather than from the Replay page, so the
-     * answers accumulate quietly while music plays and the page has them in hand
-     * when it opens.
-     */
+    /** An artist was played. Looks them up if anything about them is missing. Called from the
+     * recording path rather than from the Replay page, so the answers accumulate quietly while
+     * music plays and the page has them in hand when it opens. */
     fun noticed(artist: String) {
         if (!ready) return
         val key = key(artist)
@@ -181,14 +122,9 @@ object ArtistFacts {
 
     // ── The lookups ─────────────────────────────────────────────────────────
 
-    /**
-     * One artist at a time, spaced out.
-     *
-     * Serial and slow on purpose: this is background enrichment for a page that
-     * may not be opened for months, and it shares [Http.client] and the Innertube
-     * session with playback. Nothing here is worth a millisecond of a stream's
-     * latency.
-     */
+    /** One artist at a time, spaced out. Serial and slow on purpose: this is background enrichment
+     * for a page that may not be opened for months, and it shares [Http.client] and the Innertube
+     * session with playback. */
     private suspend fun worker() {
         for (name in requests) {
             val existing = known[key(name)]
@@ -207,14 +143,8 @@ object ArtistFacts {
         }
     }
 
-    /**
-     * The artist's picture and page, off a YouTube Music artist search.
-     *
-     * A search rather than a browse, because a browse needs the id and the id is
-     * half of what this is for. The top artist hit for a name is the artist:
-     * that is the same lookup the app already makes to find a video's catalogue
-     * release, and the same one a person would make.
-     */
+    /** The artist's picture and page, off a YouTube Music artist search. A search rather than a
+     * browse, because a browse needs the id and the id is half of what this is for. */
     private suspend fun fetchCard(name: String) {
         val hit = YtMusicRepository.search(name, SearchFilter.ARTISTS).getOrNull()
             ?.filterIsInstance<SearchResult.Browse>()
@@ -259,15 +189,9 @@ object ArtistFacts {
     internal fun musicBrainzQuery(name: String): String =
         "artist:\"" + name.trim().replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-    /**
-     * The genres of the artist called [name] in a MusicBrainz search response.
-     *
-     * Only a result whose name *is* [name] counts — a search always returns
-     * somebody, and one artist's genres filed under another's name is a wrong
-     * chart rather than an empty one. Among several artists sharing the name
-     * the first is taken, since MusicBrainz ranks the one people mean first.
-     * Its tags are read most-voted first and kept only where they are genres.
-     */
+    /** The genres of the artist called [name] in a MusicBrainz search response. Only a result whose
+     * name *is* [name] counts — a search always returns somebody, and one artist's genres filed
+     * under another's name is a wrong chart rather than an empty one. */
     internal fun genresFromMusicBrainz(body: String, name: String): List<String> {
         val artists = runCatching {
             Json.parseToJsonElement(body).jsonObject["artists"]?.jsonArray
@@ -294,14 +218,9 @@ object ArtistFacts {
             .toList()
     }
 
-    /**
-     * A tag as a genre, or null if it isn't one.
-     *
-     * Matched against [VOCABULARY] after normalising punctuation and a handful
-     * of spellings that are the same genre — "hip-hop" and "hip hop", "r&b" and
-     * "rnb" — because splitting one genre across two rows is the same failure as
-     * admitting "seen live", just less obvious on the page.
-     */
+    /** A tag as a genre, or null if it isn't one. Matched against [VOCABULARY] after normalising
+     * punctuation and a handful of spellings that are the same genre — "hip-hop" and "hip hop",
+     * "r&b" and "rnb". */
     private fun canonical(tag: String): String? {
         val cleaned = tag.trim().lowercase(Locale.ROOT)
             .replace('-', ' ')
@@ -368,13 +287,7 @@ object ArtistFacts {
     private const val SAVE_INTERVAL_MS = 5_000L
     private const val RETRY_DAYS = 14L
 
-    /**
-     * Genres whose display name isn't just their words capitalised.
-     *
-     * Declared before [VOCABULARY] because that is where it is read: an object's
-     * properties initialise in source order, and a lookup table consulted by an
-     * earlier initialiser is still null when it runs.
-     */
+    /** Genres whose display name isn't just their words capitalised. */
     private val SPELLINGS = mapOf(
         "randb" to "R&B",
         "edm" to "EDM",
@@ -391,15 +304,8 @@ object ArtistFacts {
         "bossa nova" to "Bossa Nova",
     )
 
-    /**
-     * The genres a chart may name, mapped from their normalised form to how they
-     * are spelt on screen.
-     *
-     * A fixed list rather than a heuristic because the failure mode of a
-     * heuristic here is silent and permanent: a tag that slips through becomes a
-     * row on someone's Replay, and there is no signal anywhere that it was
-     * wrong. Adding to this list is cheap; letting it grow itself is not.
-     */
+    /** The genres a chart may name, mapped from their normalised form to how they are spelt on
+     * screen. */
     private val VOCABULARY: Map<String, String> = listOf(
         "pop", "rock", "hip hop", "rap", "randb", "soul", "funk", "jazz", "blues",
         "country", "folk", "indie", "indie pop", "indie rock", "alternative",

@@ -1,15 +1,6 @@
-// DSD -> PCM decimation for DsdBlockDecoder.
-//
-// A 1-bit DSD stream is turned into 176.4 kHz float PCM by one long FIR
-// low-pass (the taps come from Kotlin, DsdFilter) evaluated once per
-// `decimation` input bits. The input arrives as whole bytes, so each tap group
-// covers eight bits, and the sum over those eight is precomputed per nibble:
-// two 16-entry lookups per group instead of eight multiply-adds.
-//
-// History is a ring of `groups` bytes per channel. Each slot carries how many
-// of its eight bits are real (the high byte) so the very first and very last
-// bytes of a track, which are partly padding, contribute only their valid
-// bits; the fast nibble path runs only once every slot is full.
+// DSD -> PCM decimation for DsdBlockDecoder. A 1-bit DSD stream is turned into 176.4 kHz float PCM
+// by one long FIR low-pass (the taps come from Kotlin, DsdFilter) evaluated once per `decimation`
+// input bits.
 
 #include <jni.h>
 #include <algorithm>

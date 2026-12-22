@@ -7,13 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The poster export budget, hardened in final14: a motion photo's
- * whole file stays inside its hard budget however long or fast the
- * chosen stretch is, a plain video keeps its richer rate, and the
- * estimate the editor shows is built from the same numbers the
- * encoder is handed.
- */
+/** The poster export budget, hardened in final14: a motion photo's whole file stays inside its hard
+ * budget however long or fast the chosen stretch is, a plain video keeps its richer rate. */
 class PosterFinal13EngineTest {
 
     @Test

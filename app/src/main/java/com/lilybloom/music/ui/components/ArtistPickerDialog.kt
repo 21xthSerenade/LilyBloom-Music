@@ -50,20 +50,9 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.icons.SfIcons
 
-/**
- * Which of a collaboration's credited artists to open.
- *
- * The track menu's "Open artist" row has one slot but a byline can carry many
- * channels, so a song that credits more than one artist gets this card instead
- * of silently opening the lead. It is the same UIAlertController-shaped card as
- * [SongInfoDialog] — centred title, song, hairline [AlertRule]s and a full-width
- * [AlertAction] to close — rather than a bottom sheet, because it opens from the
- * same menu and in the same window.
- *
- * Each row is the artist's name and, once their page has answered, that page's
- * own header picture. The placeholder stands in while it loads and for artists
- * whose page has none.
- */
+/** Which of a collaboration's credited artists to open. The track menu's "Open artist" row has one
+ * slot but a byline can carry many channels, so a song that credits more than one artist gets this
+ * card instead of silently opening the lead. */
 @Composable
 fun ArtistPickerDialog(
     song: Song,

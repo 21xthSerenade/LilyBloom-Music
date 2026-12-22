@@ -13,35 +13,8 @@ import okhttp3.Request
 import java.io.File
 import java.io.OutputStream
 
-/**
- * A manifest's segments joined back into one ordinary file, so a lossless
- * download is a `.flac` whether it stays in the app or is exported.
- *
- * [OfflineHls] and [OfflineDash] keep a manifest as a package only LilyBloom Music can
- * play, which is why [Downloads.routeFor][Downloads] used to decline a manifest
- * outright whenever "export downloads" was on — and declining sent the track to
- * YouTube. With Tidal answering every lossless request with a manifest, that
- * meant an exporting user who heard a 24-bit FLAC in the player got a 131kbps
- * AAC file on disk, with nothing in the log between the two:
- *
- * ```
- *   15:03:44  download: 'Katiya Karun' from Unified (P kuxhagra) at FLAC · 24-bit
- *   15:03:44  downloading Hmell3OeY5A as .m4a (131kbps audio/mp4; codecs="mp4a.40.2", Lossless)
- * ```
- *
- * The segments are CMAF: one initialisation segment and a run of `moof`+`mdat`
- * fragments. How they come back together depends on what is being filed:
- *
- *  - **`.flac`** — the samples *are* FLAC frames, and the sample entry's `dfLa`
- *    holds the stream's own metadata blocks, so the file is `fLaC`, those
- *    blocks, then every frame in order. That is a native FLAC any player opens,
- *    and the one [FlacTagger] tags. STREAMINFO's sample count is rewritten from
- *    the fragments' durations: without it Media3's FLAC reader cannot seek.
- *  - **`.m4a`** — init then fragments, verbatim, as a fragmented MP4. Each
- *    segment's own `styp`/`sidx` is dropped, since a per-segment index read as
- *    the whole file's is wrong; tagging then adds one index for the lot
- *    ([Mp4Sidx]).
- */
+/** A manifest's segments joined back into one ordinary file, so a lossless download is a `.flac`
+ * whether it stays in the app or is exported. */
 internal object ManifestFile {
 
     /** The extensions this can produce; a manifest bound for anything else stays declined. */

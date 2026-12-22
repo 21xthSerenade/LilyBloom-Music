@@ -2,26 +2,14 @@ import type { ApiResponse, Innertube, YT } from 'youtubei.js/web';
 import { trackLog } from '../trackLog';
 import { botguard } from './botguard';
 
-/**
- * Which identity asks YouTube for a track, in order (prompt §5.2 step 5,
- * following StreamResolver.kt / InnerTubeXResolver.kt).
- *
- * InnerTubeX's automatic catalog leads with VISIONOS, then the TV clients,
- * then WEB_REMIX and the other web clients. Measured from a browser-shaped
- * request (text/plain, Chrome UA, 2026-10-15): VISIONOS, YTMUSIC (YouTube.js's
- * name for WEB_REMIX), WEB and MWEB all answer OK with a SABR URL; TV answers
- * "The page needs to be reloaded" and WEB_EMBEDDED "This video is unavailable",
- * so those two are left out. googlevideo's own SABR example uses VISIONOS.
- */
+/** Which identity asks YouTube for a track, in order (prompt §5.2 step 5, following
+ * StreamResolver.kt / InnerTubeXResolver.kt). */
 export const CLIENT_ORDER = ['VISIONOS', 'YTMUSIC', 'WEB', 'MWEB'] as const;
 export type PlayerClientName = (typeof CLIENT_ORDER)[number];
 
-/**
- * The BotGuard (WebPO) clients. As on Android (PoTokenGenerator /
- * InnerTubeX's WEB_BOTGUARD provider), they get two tokens: one bound to the
- * session's visitor data for the player request, and one bound to the
- * videoId for the stream. VISIONOS is not one of them.
- */
+/** The BotGuard (WebPO) clients. As on Android (PoTokenGenerator / InnerTubeX's WEB_BOTGUARD
+ * provider), they get two tokens: one bound to the session's visitor data for the player request,
+ * and one bound to the videoId for the stream. */
 const WEBPO_CLIENTS: ReadonlySet<PlayerClientName> = new Set(['YTMUSIC', 'WEB', 'MWEB']);
 
 export function usesWebPo(client: PlayerClientName): boolean {
@@ -44,12 +32,9 @@ const EXCLUDE_MS = 10 * 60_000;
 const UNPLAYABLE_TTL_MS = 10 * 60_000;
 const MAX_REMEMBERED = 64;
 
-/**
- * A track no client will play, for a reason that will read the same in ten
- * seconds: an age gate, a region block, a takedown. Its own type so callers
- * can tell it from a failure worth retrying (StreamResolver's
- * PermanentlyUnplayableException).
- */
+/** A track no client will play, for a reason that will read the same in ten seconds: an age gate, a
+ * region block, a takedown. Its own type so callers can tell it from a failure worth retrying
+ * (StreamResolver's PermanentlyUnplayableException). */
 export class UnplayableError extends Error {
   override readonly name = 'UnplayableError';
 
@@ -125,12 +110,9 @@ function clientOrder(): readonly PlayerClientName[] {
   return forced?.length ? forced : CLIENT_ORDER;
 }
 
-/**
- * Signed in, the web clients go first: they are the ones YouTube accepts the
- * SAPISIDHASH session on, and the phone plays age-restricted tracks the same
- * way (WEB_REMIX with cookies, InnerTubeX). VISIONOS follows in case the
- * session is honoured there too.
- */
+/** Signed in, the web clients go first: they are the ones YouTube accepts the SAPISIDHASH session
+ * on, and the phone plays age-restricted tracks the same way (WEB_REMIX with cookies, InnerTubeX).
+ * VISIONOS follows in case the session is honoured there too. */
 const SIGNED_ORDER: readonly PlayerClientName[] = ['YTMUSIC', 'WEB', 'VISIONOS'];
 
 export function clientsFor(videoId: string, signed = false): PlayerClientName[] {
@@ -150,16 +132,8 @@ export function onSessionChanged() {
 
 // ---- The player request ------------------------------------------------------
 
-/**
- * Asks [client] for [videoId]'s player response. The parameters follow
- * googlevideo's example; `reloadPlaybackContext` is set when the SABR server
- * asks for a fresh response mid-stream.
- *
- * No `adPlaybackContext`. Kira sends `{ pyv: true }`, and with it YouTube
- * mints streams that googlevideo cuts off after ~1.3 MB, about 70s of audio
- * (measured 2026-10-15: 4 of 4 VISIONOS URLs refused a range past that point
- * with it, 0 of 4 without; the browser saw the same wall over SABR).
- */
+/** Asks [client] for [videoId]'s player response. The parameters follow googlevideo's example;
+ * `reloadPlaybackContext` is set when the SABR server asks for a fresh response mid-stream. */
 export async function playerRequest(
   yt: Innertube,
   videoId: string,
@@ -198,14 +172,9 @@ function permanentReason(status: string | undefined, reason: string | undefined,
   return null;
 }
 
-/**
- * Walks the clients until one answers OK. Each refusal is logged; if every
- * client refuses for a reason that is about the track, the verdict is
- * remembered so retries above this layer are answered without a request.
- *
- * @param skip clients the caller has already seen fail at the streaming stage.
- * @param signed [yt] is the signed-in instance (getSignedInnertube).
- */
+/** Walks the clients until one answers OK. Each refusal is logged; if every client refuses for a
+ * reason that is about the track, the verdict is remembered so retries above this layer are
+ * answered without a request. */
 export async function resolvePlayer(
   yt: Innertube,
   videoId: string,

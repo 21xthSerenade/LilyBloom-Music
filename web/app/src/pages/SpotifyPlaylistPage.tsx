@@ -17,12 +17,8 @@ import { usePageTint } from '@/lib/usePageTint';
 import { PlaylistSkeleton } from '@/skeletons/PageSkeletons';
 import { detailFooter } from './pageStyles';
 
-/**
- * A Spotify playlist as an ordinary playlist page (MainViewModel.openSpotifyPage):
- * Spotify's rows go up at once, each swapped for its YouTube Music song as the
- * match arrives. Import keeps the result as a YouTube Music playlist
- * (SpotifyImportAlert), with the songs that found nothing left out and named.
- */
+/** A Spotify playlist as an ordinary playlist page (MainViewModel.openSpotifyPage): Spotify's rows
+ * go up at once, each swapped for its YouTube Music song as the match arrives. */
 export default function SpotifyPlaylistPage() {
   const id = decodeURIComponent(useParams().id ?? '');
   const extension = useExtension();

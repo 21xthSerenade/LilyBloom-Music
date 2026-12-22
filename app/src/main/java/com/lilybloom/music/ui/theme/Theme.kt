@@ -73,23 +73,8 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFFE5E5EA),
 )
 
-/**
- * SF Pro Display, the face Apple Music itself is set in, drawn one weight
- * lighter than it is asked for.
- *
- * Measured against Apple Music's own screens, every weight here came out a
- * cut heavier than the same text there: its titles are Semibold where these
- * asked for Bold, its metadata Medium where these asked for Semibold. The
- * shift is made once, in the family, so it reaches the type scale and every
- * weight set in place alike and keeps the steps between them: Heavy draws
- * Bold, Bold draws Semibold, Semibold draws Medium, Medium draws Regular.
- * Regular stays Regular — no lighter cut is bundled, and Apple's body text is
- * Regular too. A FontWeight in this app therefore names the step it sits at in
- * the scale, not the cut it draws.
- *
- * Compose synthesises nothing, so a weight outside these falls back to the
- * nearest one listed.
- */
+/** SF Pro Display, the face Apple Music itself is set in, drawn one weight lighter than it is asked
+ * for. */
 val SFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
     Font(R.font.sf_pro_display_regular, FontWeight.W500),
@@ -98,15 +83,8 @@ val SFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_bold, FontWeight.W800),
 )
 
-/*
- * Letter spacing measured off Apple Music's own screens: the spacing the
- * bundled Display cut needs, at the weight it draws, to set a line to the
- * width Apple sets it. Apple sets text under 20pt in SF Pro Text, which is
- * spaced looser than Display, so the small sizes open up — about +0.25 to
- * +0.4 at 12 to 14 — and the spacing closes as the size grows, to just under
- * nothing for semibold titles at 18 to 24. The large titles had nothing to
- * measure against and follow the same trend.
- */
+/* Letter spacing measured off Apple Music's own screens: the spacing the bundled Display cut
+ * needs, at the weight it draws, to set a line to the width Apple sets it. */
 private val LilyBloomTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
@@ -119,11 +97,8 @@ private val LilyBloomTypography = Typography(
     labelSmall = TextStyle(fontWeight = FontWeight.W600, fontSize = 11.sp, letterSpacing = 0.3.sp),
 ).withFamily(SFProDisplay)
 
-/**
- * SF Pro Display as the app first shipped it, before [SFProDisplay] moved every
- * weight a cut lighter: each weight draws its own cut, Heavy included. Kept for
- * [AppFont.LEGACY].
- */
+/** SF Pro Display as the app first shipped it, before [SFProDisplay] moved every weight a cut
+ * lighter: each weight draws its own cut, Heavy included. Kept for [AppFont.LEGACY]. */
 val SFProDisplayLegacy = FontFamily(
     Font(R.font.sf_pro_display_regular, FontWeight.W400),
     Font(R.font.sf_pro_display_medium, FontWeight.W500),
@@ -180,16 +155,8 @@ fun LilyBloomTheme(
     )
 }
 
-/**
- * Draws the status and navigation bar glyphs dark or light.
- *
- * `enableEdgeToEdge()` decides this from the *system* dark-mode setting, which
- * is the wrong input the moment the in-app theme disagrees with it: Light theme
- * on a phone in dark mode left white icons on a white bar, invisible. The bars
- * have to follow the content the app is actually painting. The player supplies
- * its own stable light-icon value and paints contrast behind it; every other
- * surface follows the theme. Hence a parameter rather than reading it here.
- */
+/** Draws the status and navigation bar glyphs dark or light. `enableEdgeToEdge()` decides this from
+ * the *system* dark-mode setting. */
 @Composable
 fun SystemBarIcons(dark: Boolean) {
     val view = LocalView.current
@@ -205,39 +172,14 @@ fun SystemBarIcons(dark: Boolean) {
 
 
 
-/**
- * The chrome backdrop's colours: brand teal [LilyTeal] (#39C5BB) into purple,
- * deep in dark theme and pastel in light. Shared by the animated backdrop
- * below and by the static floor the glass surfaces sample in MainActivity, so
- * the blur and the page behind it never disagree about the hue.
- */
+/** The chrome backdrop's colours: brand teal [LilyTeal] (#39C5BB) into purple, deep in dark theme
+ * and pastel in light. */
 fun lilyBackdropColors(darkTheme: Boolean): List<Color> =
     if (darkTheme) listOf(Color.Black, Color.Black) else listOf(Color.White, Color.White)
 
-/**
- * Subtle drifting gradients over a plain base: AMOLED black in dark theme,
- * white in light. Only a few soft aurora blobs near the edges move, at low
- * alpha, so most of the page stays plain and content keeps its contrast.
- *
- * This layer is drawn inside the liquid-glass backdrop recording and the
- * haze source (see MainActivity), so every invalidation of it re-records
- * the whole page and re-runs every blur sampling it. It therefore never
- * asks for a frame it does not need:
- *
- * - The drift advances on a timer, one [DRIFT_STEPS]th of its cycle at a
- *   time, instead of an infinite transition. A transition holds the frame
- *   clock open at display refresh rate for as long as the page is up,
- *   even though the blobs move a pixel or so a second; the timer wakes
- *   the draw phase a few times a second and lets the phone idle between.
- * - The song-colour crossfade is read through a quantized state, so its
- *   four seconds invalidate the draw in colour steps the eye cannot tell
- *   apart on a blob this soft, not once per frame.
- * - [animated] off (reduce-animation, the player up, the app behind
- *   another) parks the drift where it is and snaps the colours, so a
- *   track change behind the player never redraws the covered page.
- * - The static grain is four cached point batches, not 900 rectangles
- *   re-issued on every redraw of the layer.
- */
+/** Subtle drifting gradients over a plain base: AMOLED black in dark theme, white in light. Only a
+ * few soft aurora blobs near the edges move, at low alpha, so most of the page stays plain and
+ * content keeps its contrast. */
 @Composable
 fun Modifier.lilyGradientBackground(
     darkTheme: Boolean,
@@ -290,11 +232,8 @@ fun Modifier.lilyGradientBackground(
             grainBuckets[bucket].add(Offset(grain[g] * size.width, grain[g + 1] * size.height))
             g += 3
         }
-        // One cached unit radial brush per blob, keyed by its quantized
-        // colour and the theme alpha. The drift moves centres a few
-        // times a second and every move re-records the page; the brush
-        // itself only changes on a colour step, so it is built then and
-        // carried by the transform the rest of the time.
+        // One cached unit radial brush per blob, keyed by its quantized colour and the theme
+        // alpha.
         val blobBrushes = arrayOfNulls<Brush>(DRIFT_BLOBS.size / 5)
         val blobBrushKeys = arrayOfNulls<Pair<Color, Float>>(DRIFT_BLOBS.size / 5)
         onDrawBehind {
@@ -349,11 +288,9 @@ fun Modifier.lilyGradientBackground(
     }
 }
 
-/**
- * This colour with each channel rounded to a [COLOR_STEPS]th, so a slow
- * crossfade read through it changes in steps instead of every frame. On
- * a blob drawn at a quarter alpha under a blur, a step is invisible.
- */
+/** This colour with each channel rounded to a [COLOR_STEPS]th, so a slow crossfade read through it
+ * changes in steps instead of every frame. On a blob drawn at a quarter alpha under a blur, a step
+ * is invisible. */
 private fun Color.quantized(): Color {
     fun step(channel: Float) = (channel * COLOR_STEPS).toInt() / COLOR_STEPS
     return Color(red = step(red), green = step(green), blue = step(blue), alpha = alpha)
@@ -379,22 +316,14 @@ private fun grainPoints(): FloatArray {
     return points
 }
 
-/**
- * Drift steps per half cycle. The blobs travel at most a few pixels a
- * second, so a step every [DRIFT_STEP_MS] moves one by about a pixel —
- * under a gradient hundreds of pixels wide, indistinguishable from
- * continuous motion, at a fraction of the redraws. Each step re-records
- * the page into the glass backdrop, so the count is the cost.
- */
+/** Drift steps per half cycle. The blobs travel at most a few pixels a second, so a step every
+ * [DRIFT_STEP_MS] moves one by about a pixel — under a gradient hundreds of pixels wide,
+ * indistinguishable from continuous motion, at a fraction of the redraws. */
 private const val DRIFT_STEPS = 96f
 private const val DRIFT_STEP_MS = 375L
 
-/**
- * A handful of large, soft aurora blobs anchored near the edges, so only
- * their faint tails drift across the plain base. Flattened x, y, radius
- * (fractions of the smaller dimension), phase, travel; hoisted so a draw
- * allocates nothing but the gradient brushes themselves.
- */
+/** A handful of large, soft aurora blobs anchored near the edges, so only their faint tails drift
+ * across the plain base. */
 private val DRIFT_BLOBS = floatArrayOf(
     -0.08f, 0.04f, 0.62f, 0f, 0.035f,
     1.06f, 0.22f, 0.58f, 1.7f, 0.03f,

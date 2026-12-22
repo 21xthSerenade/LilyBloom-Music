@@ -5,22 +5,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/**
- * One track's stems, worked out a model segment at a time just ahead of where the sink is
- * asking, and let go of once it has passed them.
- *
- * Window `k` covers [STEP_SECONDS]` * k` for ~7.8 s (the model's fixed segment), so each
- * overlaps the next by ~0.5 s. The edges of a segment are the least trustworthy part of its
- * stems, so a frame reads the earlier window until [EDGE_SECONDS] into the overlap and the
- * later one after.
- *
- * A phone that falls behind (one heating up, or a seek) doesn't chase the playhead through
- * the window it is already in: it starts from the window the playhead will be in by the
- * time one is done, so the cut is back after one gap instead of trailing from then on.
- *
- * [step] does one unit of work (or none) and is driven by [KaraokeMasks] on its single
- * inference thread; [sharesAt] is called from the audio thread.
- */
+/** One track's stems, worked out a model segment at a time just ahead of where the sink is asking,
+ * and let go of once it has passed them. */
 class TrackMasks(private val compute: (index: Int) -> Result) : KaraokeMaskSource {
 
     class Window(val startSeconds: Double, val stems: StemSeparator.Stems) {

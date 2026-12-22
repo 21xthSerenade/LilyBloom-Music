@@ -19,71 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-/**
- * Makes the player obey the party, and the party obey this player.
- *
- * Lives in [PlaybackService] rather than in the UI on purpose: a party has to
- * survive the app being backgrounded and the screen going off, which is most of
- * what listening together actually looks like. Bound to a composable it would
- * desync the moment somebody put their phone down.
- *
- * ## Telling the two directions apart
- *
- * The hard part of this is not moving the playhead, it is knowing *who moved
- * it*. A naive binder that reacts to player events and republishes them ends up
- * echoing its own corrections around the party forever. This one never has to
- * guess, because the two directions arrive through physically different doors:
- *
- *  - **Outbound** is [onLocalIntent], called only from [PlaybackService]'s
- *    `SessionPlayer` — the [androidx.media3.common.ForwardingPlayer] every
- *    *user* action passes through, wherever it came from: the app, the
- *    notification, a headset button, Android Auto. Plus the one thing that is
- *    the user's intent without being their action, the queue moving on by
- *    itself at the end of a track.
- *  - **Inbound** is [reconcile], which writes straight to the ExoPlayer,
- *    underneath that wrapper. So nothing this class does to the player can ever
- *    come back to it as an intent.
- *
- * One deliberate consequence: a pause this app did not ask for — audio focus
- * lost to another app, a call — goes directly to the player and is *not*
- * published. One person taking a call does not stop the music for everyone else.
- *
- * ## Losing the audio to another app
- *
- * That device must then also stop *following*, which is a second thing and not
- * the same one. [reconcile] exists to put a player that is not where the party
- * is back where the party is, and a player silenced by focus loss looks exactly
- * like one that has fallen behind — so it was dutifully seeking it into place
- * and pressing play, which took the audio straight back off whatever the
- * listener had just started. The song they had left came back over the top of
- * it, every seven hundred milliseconds, for as long as they kept trying.
- *
- * So focus loss detaches this device from the party until its own user asks to
- * come back ([focusLost]), and coming back is a catch-up rather than a control
- * ([rejoining]): the gap opened by being away belongs to the device that was
- * away, and publishing it as a seek would haul four other people back to where
- * one of them took a phone call.
- *
- * ## Following in time
- *
- * [reconcile] converges on [ListenTogether.partyPositionMs], which is the
- * party's position translated into this device's own clock. Three details carry
- * most of the weight:
- *
- *  - **Resuming waits for the scheduled start.** The server anchors a resume a
- *    few hundred milliseconds into the future so every device has one instant to
- *    aim at. Calling `play()` as soon as the frame lands would start this device
- *    early by exactly that lead — and being *consistently* early is worse than
- *    being occasionally late, because it is below the drift limit and would
- *    never be corrected. So a resume waits out [ListenTogether.msUntilStart].
- *  - **Drift is corrected by seeking, and only when it is real.** A seek is
- *    audible, so [DRIFT_LIMIT_MS] is set well above the jitter of two decoders
- *    running independently and at the level of an actual desync — a buffering
- *    stall, a doze, a device that came back from a tunnel.
- *  - **Position is only trusted once the clock is.** Before the first
- *    ping/pong there is no measured offset, so track and play/pause are applied
- *    and the playhead is left alone rather than seeked to a guess.
- */
+/** Makes the player obey the party, and the party obey this player. */
 class PartySync(
     private val scope: CoroutineScope,
     /** Read fresh every time: the service swaps players at a crossfade. */
@@ -94,25 +30,13 @@ class PartySync(
     private var publishJob: Job? = null
     private var startJob: Job? = null
 
-    /**
-     * Until when [reconcile] should keep its hands off.
-     *
-     * Set when this device's user does something. Between the action and the
-     * server's echo of it, the party state still describes the world before the
-     * button was pressed — reconciling against it in that window would undo the
-     * user's own action in front of them.
-     */
+    /** Until when [reconcile] should keep its hands off. Set when this device's user does
+     * something. */
     private var reconcileQuietUntilMs = 0L
 
-    /**
-     * The party seq at which this device's own controls will have all landed.
-     *
-     * Not "the seq before I published": choosing a track publishes *two*
-     * controls, a queue and a track, and the party is in a torn state between
-     * them — new queue, old track. Clearing the quiet window on the first one
-     * let [reconcile] run against exactly that state and haul the player back
-     * off the song the user had just picked. Which is what it did.
-     */
+    /** The party seq at which this device's own controls will have all landed. Not "the seq before
+     * I published": choosing a track publishes *two* controls, a queue and a track, and the party
+     * is in a torn state between them — new queue, old track. */
     private var awaitPlaybackSeq = Long.MAX_VALUE
     private var awaitQueueSeq = Long.MAX_VALUE
 
@@ -125,60 +49,26 @@ class PartySync(
     /** Guards against re-issuing a load for a track already being loaded. */
     private var loadingVideoId: String? = null
 
-    /**
-     * The last party control this device has put itself exactly on.
-     *
-     * A control is a discontinuity — everybody is meant to land on the same
-     * instant, precisely — whereas the time between controls is a slow drift
-     * worth tolerating. So a seq not yet aligned to is matched exactly, and
-     * after that [DRIFT_LIMIT_MS] applies. Without this the device that *issued*
-     * a control keeps whatever head start issuing it gave it: below the drift
-     * limit, so never corrected, and permanent.
-     */
+    /** The last party control this device has put itself exactly on. A control is a discontinuity —
+     * everybody is meant to land on the same instant, precisely — whereas the time between
+     * controls is a slow drift worth tolerating. */
     private var alignedSeq = -1L
 
-    /**
-     * A resume this device has accepted but not yet performed.
-     *
-     * Deferring the local `play()` hides the user's intent from the player:
-     * [publish] reads `playWhenReady`, which is still false, and would report
-     * "same track, still paused" — so the one control the tap existed to send
-     * never goes out, the party stays paused, and the only thing that starts
-     * anything is the fallback, a second and a half later. This carries the
-     * intent across that gap.
-     *
-     * Stored on [ListenTogether] rather than here so the player screen can draw
-     * the wait — see [ListenTogether.awaitingStart]. One field, one writer, so
-     * there is no second copy to fall out of step with this one.
-     */
+    /** A resume this device has accepted but not yet performed. Deferring the local `play()` hides
+     * the user's intent from the player: [publish] reads `playWhenReady`, which is still false,
+     * and would report "same track, still paused". */
     private var deferredPlayPending: Boolean
         get() = ListenTogether.awaitingStart.value
         set(value) = ListenTogether.setAwaitingStart(value)
 
-    /**
-     * This device has been silenced by something its user did not ask for.
-     *
-     * Set when the player gives up audio focus permanently, which is what
-     * another app starting playback looks like from here. While it is set this
-     * class does nothing at all to the player: not a resume, not a load, not a
-     * corrective seek. The party carries on for everybody else; this device is
-     * simply no longer one of the places it is coming out of.
-     *
-     * Cleared by the user asking for the music back, and as a backstop by the
-     * player playing again through any route at all.
-     */
+    /** This device has been silenced by something its user did not ask for. Set when the player
+     * gives up audio focus permanently, which is what another app starting playback looks like
+     * from here. */
     @Volatile
     private var focusLost = false
 
-    /**
-     * The user has asked to come back after [focusLost], and this device is
-     * behind by however long it was away.
-     *
-     * That gap is this device's to close. Published as a seek — which is what
-     * an ordinary resume does, and exactly what it should do — it would drag
-     * four other people back to the moment one of them answered a phone call.
-     * So a rejoin sends nothing and lets [reconcile] do the catching up.
-     */
+    /** The user has asked to come back after [focusLost], and this device is behind by however long
+     * it was away. */
     @Volatile
     private var rejoining = false
 
@@ -222,12 +112,8 @@ class PartySync(
         jobs += scope.launch {
             while (true) {
                 delay(TICK_MS)
-                // The screen is the only thing that opens this socket otherwise,
-                // and a party outlives the screen. A process restarted by the
-                // system into a party it is still a member of has the membership
-                // but no connection, and would sit silently out of step; this is
-                // what puts it back. Idempotent — it returns immediately when a
-                // socket is already up, or when there is no party.
+                // The screen is the only thing that opens this socket otherwise, and a party
+                // outlives the screen.
                 if (ListenTogether.state.value.inParty) ListenTogether.ensureConnected()
                 reconcile()
             }
@@ -241,14 +127,8 @@ class PartySync(
         startJob?.cancel()
     }
 
-    /**
-     * The user did something to playback on this device — or the queue moved on
-     * by itself, which is the same thing as far as the party is concerned.
-     *
-     * Debounced, because one gesture is several calls: choosing a track in the
-     * app is `setMediaItems` then `prepare` then `play`, and publishing each
-     * would put three controls on the wire for one tap.
-     */
+    /** The user did something to playback on this device — or the queue moved on by itself, which
+     * is the same thing as far as the party is concerned. */
     fun onLocalIntent() {
         val party = ListenTogether.state.value
         if (!party.inParty) return
@@ -307,14 +187,9 @@ class PartySync(
         }
     }
 
-    /**
-     * The player's `playWhenReady` moved, and why.
-     *
-     * The *why* is the whole reason this exists and is only available here:
-     * [Player] has no getter for it, so a pause caused by another app taking
-     * the audio is indistinguishable, a tick later, from any other pause. It
-     * has to be caught as it happens. See [focusLost].
-     */
+    /** The player's `playWhenReady` moved, and why. The *why* is the whole reason this exists and
+     * is only available here: [Player] has no getter for it, so a pause caused by another app
+     * taking the audio is indistinguishable, a tick later. */
     fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         if (playWhenReady) {
             // Audible again by some route — a rejoin, a headset button, the
@@ -332,36 +207,11 @@ class PartySync(
         }
     }
 
-    /**
-     * A listener in a locked party has paused their own device.
-     *
-     * The party plays on without them — that is the whole point of the pause
-     * being local — which puts this device in the one state [reconcile] is
-     * built to eliminate: the party is playing and this player is not. Left
-     * alone, the very next tick would press play again, 700ms after the
-     * listener asked for quiet.
-     *
-     * So while this is set, [reconcile] still follows the party in every
-     * respect that is not audible — the track that is loaded, the queue behind
-     * it — and simply does not start the player or chase the playhead. Cleared
-     * by the listener pressing play, by the party itself pausing, by the lock
-     * being lifted, and by leaving; see [clearLocalPauseIfFreed].
-     */
+    /** A listener in a locked party has paused their own device. The party plays on without them —
+     * that is the whole point of the pause being local. */
     private var locallyPaused = false
 
-    /**
-     * Play or pause for a listener whose party is locked to its host.
-     *
-     * Returns true when it has handled it, which it has whenever the party is
-     * locked to somebody else: the press moves this device and nothing else,
-     * publishes nothing, and is never deferred to a party that is not waiting
-     * on this device for anything.
-     *
-     * Resuming rejoins wherever the party has *got to* rather than where this
-     * listener left off — the radio model, and the only thing that makes sense
-     * when the music never stopped for anybody else. That seek is the one this
-     * device performs on its own behalf while locked.
-     */
+    /** Play or pause for a listener whose party is locked to its host. */
     fun onLockedTransport(playing: Boolean): Boolean {
         val party = ListenTogether.state.value
         if (!party.controlsLocked) return false
@@ -384,79 +234,37 @@ class PartySync(
         return true
     }
 
-    /**
-     * Drops a local pause that has stopped meaning anything.
-     *
-     * Only the lock going away does that: the host handing control back, this
-     * device becoming the host, or leaving the party. In each the listener is
-     * an ordinary member again and [reconcile] resumes owning the player. The
-     * player is left exactly as it is either way — the listener asked for
-     * quiet, and only the exemption from [reconcile] is what expires.
-     *
-     * Notably *not* ended by the party pausing. Somebody who muted their own
-     * device does not expect it to come back on because the host paused and
-     * pressed play again; the pause is theirs until they lift it.
-     */
+    /** Drops a local pause that has stopped meaning anything. Only the lock going away does that:
+     * the host handing control back, this device becoming the host, or leaving the party. */
     private fun clearLocalPauseIfFreed(party: ListenTogether.State) {
         if (!locallyPaused) return
         if (!party.controlsLocked) locallyPaused = false
     }
 
-    /**
-     * Whether a `play()` from this device should be held back for the party.
-     *
-     * True means the caller must *not* start the player: this class will, at the
-     * instant the server schedules for everyone. That instant is a few hundred
-     * milliseconds out, and the difference between honouring it and not is the
-     * difference between a party and a device that is permanently ahead of one.
-     * Starting here and letting drift correction sort it out does not work —
-     * the head start a resume gives the device that issued it is smaller than
-     * any drift threshold worth having, so it would never be corrected at all.
-     *
-     * False whenever the party could not schedule anything — no party, no
-     * socket, no measured clock — in which case play behaves exactly as it does
-     * outside this feature. The press is never simply swallowed: [reconcile]
-     * starts the player on the echo, and [deferredPlayFallback] starts it anyway
-     * if that echo never comes.
-     */
+    /** Whether a `play()` from this device should be held back for the party. True means the caller
+     * must *not* start the player: this class will, at the instant the server schedules for
+     * everyone. */
     fun shouldDeferPlay(): Boolean {
         val party = ListenTogether.state.value
         if (!party.inParty || party.connection != ListenTogether.Connection.LIVE) return false
         if (!party.clockSynced) return false
-        // Already going, so there is nothing to hold back: `play()` on a player
-        // that never stopped does nothing anywhere, and swallowing it here made
-        // it do one thing — arm a wait that nothing can end. Both the things
-        // that clear that wait look for a *stopped* player, so neither ever
-        // would, and the transport sat under a spinner over music that was
-        // playing, for the rest of the party.
-        //
-        // These calls are ordinary, not a misuse: every path that replaces the
-        // current item and restores playback afterwards reads `isPlaying` to
-        // decide, and `isPlaying` is false while a player buffers — which is
-        // exactly what replacing an item makes it do. A quality upgrade landing
-        // mid-track is the common one.
+        // Already going, so there is nothing to hold back: `play()` on a player that never stopped
+        // does nothing anywhere, and swallowing it here made it do one thing — arm a wait that
+        // nothing can end.
         if (player()?.playWhenReady == true) return false
         deferredPlayPending = true
         deferredPlayFallback()
         return true
     }
 
-    /**
-     * The press must do something even if the party cannot answer.
-     *
-     * A control can be lost, and a socket can be up in name only. Left to the
-     * echo alone, that case is a play button that does nothing — far worse than
-     * being briefly out of step, and impossible for the listener to diagnose.
-     */
+    /** The press must do something even if the party cannot answer. A control can be lost, and a
+     * socket can be up in name only. */
     private fun deferredPlayFallback() {
         startJob?.cancel()
         startJob = scope.launch {
             delay(DEFERRED_PLAY_TIMEOUT_MS)
-            // Put down whatever happened, including the two outcomes that are
-            // not a failure: the player is already going, or there is no player
-            // left to start. This flag is what the transport draws as "the
-            // party is about to start" — a wait that is over by any route at
-            // all has to end here, not only the route this fallback exists for.
+            // Put down whatever happened, including the two outcomes that are not a failure: the
+            // player is already going, or there is no player left to start.
             if (!deferredPlayPending) return@launch
             deferredPlayPending = false
             val exo = player() ?: return@launch
@@ -502,11 +310,8 @@ class PartySync(
         }
         val exo = player() ?: return
 
-        // Suppressed, not stopped: a notification chime or a short clip holds
-        // the audio for a moment and hands it straight back, with `playWhenReady`
-        // never going false. The playhead is frozen meanwhile, so it reads as
-        // drift that is not there and would be "corrected" by seeking a player
-        // nobody can hear. It converges on its own the moment the audio returns.
+        // Suppressed, not stopped: a notification chime or a short clip holds the audio for a
+        // moment and hands it straight back, with `playWhenReady` never going false.
         if (exo.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) return
 
         // Playing something off this device. The party cannot follow a
@@ -547,15 +352,8 @@ class PartySync(
         }
 
         // A playing party cannot be joined *in time* without a measured clock:
-        // [PartyPlayback.positionMs] is the position at an anchor that may be
-        // minutes old, so seeking to it unsynced would land this device wherever
-        // the song was when the last control happened.
-        //
-        // What that does not justify is withholding the track. This gate used to
-        // sit above the load above, so a device joining a party that was already
-        // playing put nothing on its player at all and showed "nothing playing"
-        // until the first pong landed. Loading needs no clock; only the position
-        // does — and [load] prepares without starting for exactly that reason.
+        // [PartyPlayback.positionMs] is the position at an anchor that may be minutes old, so
+        // seeking to it unsynced would land this device wherever the song was when the last
         if (!party.clockSynced) return
 
         // Safe to read as a real position from here down: the party is playing
@@ -582,11 +380,8 @@ class PartySync(
             return
         }
 
-        // Playing, in a party that is playing: whatever start this device was
-        // waiting to be allowed to make has been made. Cleared here as well as
-        // in the branch above, because the player can reach this line already
-        // going — a resume that was never withheld in the first place — and
-        // that branch is the only other place that puts the wait down.
+        // Playing, in a party that is playing: whatever start this device was waiting to be
+        // allowed to make has been made.
         deferredPlayPending = false
 
         if (want == null) return
@@ -600,14 +395,9 @@ class PartySync(
         }
 
         val drift = exo.currentPosition - want
-        // A control this device has not yet put itself on. Everyone is meant to
-        // land on it exactly, so it is matched without regard to the drift
-        // limit — including on the device that issued it, which is otherwise
-        // left holding the head start that issuing it gave it.
-        //
-        // However, if target.seq changed without any change to the playback anchor,
-        // position, track, or playing state (e.g. queue operations or metadata updates),
-        // we must not force an audible seek flush.
+        // A control this device has not yet put itself on. Everyone is meant to land on it
+        // exactly, so it is matched without regard to the drift limit — including on the device
+        // that issued it.
         if (target.seq != alignedSeq) {
             val isPlaybackAnchorChanged = lastAnchorMs != target.anchorMs ||
                 lastPositionMs != target.positionMs ||
@@ -630,17 +420,9 @@ class PartySync(
             driftStrikes = 0
             return
         }
-        // Seeking is not free, and on a slow device it is not cheap either: the
-        // re-buffer it costs can be longer than the gap being closed, so the
-        // correction arrives already as far behind as the error it was fixing,
-        // and does it again, forever. That loop is real — it was measured here
-        // at a flat -1402ms every 1.4s, to the millisecond, for as long as it
-        // was left running.
-        //
-        // Two things keep it out. A correction has to be asked for twice in a
-        // row before it happens, so one reading taken while the pipeline was
-        // catching up cannot trigger anything; and after one, the player is left
-        // alone long enough to settle and show what it is really doing.
+        // Seeking is not free, and on a slow device it is not cheap either: the re-buffer it costs
+        // can be longer than the gap being closed, so the correction arrives already as far behind
+        // as the error it was fixing, and does it again, forever.
         val now = SystemClock.elapsedRealtime()
         if (now < driftCooldownUntilMs) return
         if (++driftStrikes < DRIFT_STRIKES) return
@@ -650,28 +432,16 @@ class PartySync(
         exo.seekTo(want)
     }
 
-    /**
-     * Puts the party's running order on this player and starts at its position.
-     *
-     * The queue comes across as well as the track so that next and previous
-     * work locally and so that the next track is prefetched — a device that had
-     * only the current song would stall at every change while it resolved a
-     * stream from cold.
-     */
+    /** Puts the party's running order on this player and starts at its position. */
     private fun load(party: ListenTogether.State) {
         val track = party.playback.track ?: return
         if (loadingVideoId == track.videoId) return
         loadingVideoId = track.videoId
 
         scope.launch {
-            // The queue is only usable if the track is actually in it. It may
-            // not be: the queue and the track are two controls, and between them
-            // the party holds a new running order with the old song still
-            // current. `indexOfFirst(...).coerceAtLeast(0)` turned that
-            // not-found into index 0 and played whatever happened to be first —
-            // a different song entirely, with nothing on screen to explain it.
-            // Falling back to the track alone is always right; falling back to
-            // position zero never is.
+            // The queue is only usable if the track is actually in it. It may not be: the queue
+            // and the track are two controls, and between them the party holds a new running order
+            // with the old song still current. `indexOfFirst(...).coerceAtLeast(0)` turned that.
             val partyQueue = party.queue.items
             val index = partyQueueIndexOf(party.queue, party.playback, track.videoId)
             val queue = if (index >= 0) partyQueue else listOf(track)
@@ -695,17 +465,9 @@ class PartySync(
             val startAt = ListenTogether.partyPositionMs() ?: party.playback.positionMs
             exo.setMediaItems(items, startIndex, startAt)
             exo.prepare()
-            // Not started here even when the party is playing: the resume may be
-            // scheduled a moment out, and [reconcile] owns that wait. Preparing
-            // now is what makes this device ready to hit that instant.
-            //
-            // Nor started on an unmeasured clock, which is the state a device
-            // joining a playing party is in: [ListenTogether.partyPositionMs]
-            // falls back to the server's reading at the moment it sent the frame
-            // and [ListenTogether.msUntilStart] answers 0, so starting here would
-            // begin at a position nobody has checked. The track is loaded and on
-            // screen either way; the pong is moments out, and the [reconcile]
-            // below starts it the instant the clock lands.
+            // Not started here even when the party is playing: the resume may be scheduled a
+            // moment out, and [reconcile] owns that wait. Preparing now is what makes this device
+            // ready to hit that instant.
             if (party.playback.isPlaying &&
                 party.clockSynced &&
                 ListenTogether.msUntilStart() <= 0L
@@ -721,11 +483,9 @@ class PartySync(
     private fun publish() {
         val party = ListenTogether.state.value
         if (!party.inParty) return
-        // Coming back from having lost the audio. This device is behind, and
-        // possibly on a track the party left minutes ago — everything it could
-        // say right now is stale, and every one of those is a control that would
-        // move four other people backwards. So it says nothing and lets
-        // [reconcile], which is no longer held off, bring it to the party.
+        // Coming back from having lost the audio. This device is behind, and possibly on a track
+        // the party left minutes ago — everything it could say right now is stale, and every one
+        // of those is a control that would move four other people backwards.
         if (rejoining) {
             rejoining = false
             reconcileQuietUntilMs = 0L
@@ -733,14 +493,9 @@ class PartySync(
         }
         val exo = player() ?: return
         val song = exo.currentMediaItem?.toSong() ?: return
-        // A file on this device is not something a party can play: it is
-        // identified by a content:// or file:// URI that means nothing anywhere
-        // else, and handing one out would have every other member fail to
-        // resolve it. So local playback simply says nothing, and [reconcile]
-        // leaves this device alone while it lasts — the party carries on with
-        // what it was doing, and normal service resumes on the next track that
-        // has a catalogue id. A *downloaded* track is not this case: it has a
-        // real id and everybody else can stream it perfectly well.
+        // A file on this device is not something a party can play: it is identified by a
+        // content:// or file:// URI that means nothing anywhere else, and handing one out would
+        // have every other member fail to resolve it.
         if (song.isDeviceFile()) return
         val track = song.toPartyTrack(exo.duration)
         val position = exo.currentPosition.coerceAtLeast(0L)
@@ -840,15 +595,8 @@ class PartySync(
                 if (wantsPlaying) ListenTogether.play(position) else ListenTogether.pause(position)
                 playbackControls++
             }
-            // Same track, same playing state — so what the user did was move
-            // the playhead. Unless it did not move far, in which case this is
-            // not a seek at all.
-            //
-            // The case that matters is two devices reaching the end of a track
-            // at the same moment: both report the advance, the second one finds
-            // the party already on the new track and would otherwise publish its
-            // own position as a seek — which drags the first device, which
-            // republishes, and so on. Nobody asked for any of it.
+            // Same track, same playing state — so what the user did was move the playhead. Unless
+            // it did not move far, in which case this is not a seek at all.
             else -> {
                 val partyPosition = ListenTogether.partyPositionMs()
                 if (partyPosition == null || abs(position - partyPosition) > SEEK_REPORT_FLOOR_MS) {
@@ -866,27 +614,9 @@ class PartySync(
         if (playbackControls == 0 && queueControls == 0) reconcileQuietUntilMs = 0L
     }
 
-    /**
-     * Hands a party with nothing in it the music this device is already playing.
-     *
-     * A party is created empty, and [publish] only ever runs off something the
-     * user did — creating a party is not one of those. So a host who was
-     * listening when they created it had a party that claimed nothing was
-     * playing until they next touched the transport, and anybody who joined in
-     * that window arrived to an empty party while the host carried on listening.
-     *
-     * Only the host, and only while the party has no track of its own. The
-     * first keeps it deterministic: several people can arrive already playing
-     * different things, and with exactly one device allowed to seed there is no
-     * race for the last write to win. The second means this stops the instant
-     * the party has music. Neither takes anything away — a listener who presses
-     * play still publishes through [onLocalIntent], exactly as before.
-     *
-     * Called from [reconcile] rather than from [onEnteredParty] so it is retried
-     * on the next tick: being in a party and having a socket to say so on are
-     * two different moments, and a control sent before the second is dropped
-     * without a word.
-     */
+    /** Hands a party with nothing in it the music this device is already playing. A party is
+     * created empty, and [publish] only ever runs off something the user did — creating a party is
+     * not one of those. */
     private fun seedEmptyParty(party: ListenTogether.State) {
         if (party.connection != ListenTogether.Connection.LIVE) return
         if (party.you?.isHost != true) return
@@ -1006,14 +736,9 @@ class PartySync(
     private fun <T> List<T>.startsWith(prefix: List<T>): Boolean =
         size >= prefix.size && prefix.indices.all { this[it] == prefix[it] }
 
-    /**
-     * The fields of the party that a reconcile actually turns on.
-     *
-     * [clockSynced] earns its place: the first pong is what lets a device that
-     * joined a playing party seek and start, and without it here that moment
-     * raises no state this collector can see — leaving the blind [TICK_MS] poll
-     * to notice, up to a tick late.
-     */
+    /** The fields of the party that a reconcile actually turns on. [clockSynced] earns its place:
+     * the first pong is what lets a device that joined a playing party seek and start, and without
+     * it here that moment raises no state this collector can see. */
     private data class ReconcileKey(
         val seq: Long,
         val queueSeq: Long,
@@ -1024,47 +749,28 @@ class PartySync(
     private companion object {
         const val TAG = "PartySync"
 
-        /**
-         * How often the playhead is checked against the party's.
-         *
-         * Frequent enough that a device coming back from a stall is corrected
-         * within about a second, and cheap: in-process field reads off the
-         * ExoPlayer, no binder call and no allocation on the quiet path.
-         */
+        /** How often the playhead is checked against the party's. Frequent enough that a device
+         * coming back from a stall is corrected within about a second, and cheap: in-process field
+         * reads off the ExoPlayer, no binder call and no allocation on the quiet path. */
         const val TICK_MS = 700L
 
-        /**
-         * How far out of step is worth an audible seek.
-         *
-         * Above the jitter of two decoders on different hardware, and at the
-         * level of a real desync. Tightening this does not make a party more
-         * synchronised — it makes it seek more often, which is what people
-         * actually hear.
-         */
+        /** How far out of step is worth an audible seek. Above the jitter of two decoders on
+         * different hardware, and at the level of a real desync. */
         const val DRIFT_LIMIT_MS = 1_200L
 
         /** Readings in a row above the limit before a correction is made. */
         const val DRIFT_STRIKES = 2
 
-        /**
-         * How long the player is left alone after a corrective seek.
-         *
-         * Long enough to cover the re-buffer a seek costs on a slow device
-         * plus room to show a settled position afterwards. This is the value
-         * that decides whether correction converges or oscillates, so it is
-         * deliberately generous: a party a second out for a few seconds is
-         * fine, a party seeking every 1.4s is not listenable.
-         */
+        /** How long the player is left alone after a corrective seek. Long enough to cover the
+         * re-buffer a seek costs on a slow device plus room to show a settled position afterwards. */
         const val DRIFT_COOLDOWN_MS = 6_000L
 
         /** While paused there is nothing to hear, so the playhead can be exact. */
         const val PAUSED_TOLERANCE_MS = 400L
 
-        /**
-         * How exactly a device lands on a control. Low enough that nobody keeps
-         * a head start worth hearing, high enough not to seek over the few tens
-         * of milliseconds between asking the player where it is and it acting.
-         */
+        /** How exactly a device lands on a control. Low enough that nobody keeps a head start worth
+         * hearing, high enough not to seek over the few tens of milliseconds between asking the
+         * player where it is and it acting. */
         const val ALIGN_TOLERANCE_MS = 120L
 
         /**
@@ -1076,20 +782,13 @@ class PartySync(
         /** How long a deferred resume waits for the party before giving up on it. */
         const val DEFERRED_PLAY_TIMEOUT_MS = 1_800L
 
-        /**
-         * Long enough to coalesce the burst one tap makes — choosing a track
-         * is `setMediaItems`, `prepare`, `play` within a few milliseconds —
-         * and no longer, because a resume is held until this has elapsed and
-         * every millisecond here is silence after the button was pressed.
-         */
+        /** Long enough to coalesce the burst one tap makes — choosing a track is `setMediaItems`,
+         * `prepare`, `play` within a few milliseconds — and no longer. */
         const val PUBLISH_DEBOUNCE_MS = 120L
 
-        /**
-         * How long a local action is protected from being reconciled away.
-         *
-         * Generous window (4500ms) to accommodate high latency (800ms-1000ms+)
-         * before server WebSocket echoes arrive. Cleared as soon as seq >= awaitPlaybackSeq && queueSeq >= awaitQueueSeq.
-         */
+        /** How long a local action is protected from being reconciled away. Generous window
+         * (4500ms) to accommodate high latency (800ms-1000ms+) before server WebSocket echoes
+         * arrive. Cleared as soon as seq >= awaitPlaybackSeq && queueSeq >= awaitQueueSeq. */
         const val INTENT_QUIET_MS = 4_500L
 
         /** Maximum upcoming tracks in a party queue excluding the currently playing one. */
@@ -1100,23 +799,8 @@ class PartySync(
     }
 }
 
-/**
- * What the party needs to know about a track: enough to name it and show it.
- *
- * Everything else about how this device is playing it — which source answered,
- * at what quality, from the network or from a download — stays here, which is
- * what lets two people in a party be on different sources and still be in the
- * same place in the same song.
- */
-/**
- * Whether this is a file on the device rather than a track from a catalogue.
- *
- * Asked of the *id*, not of where the bytes are coming from, and the difference
- * matters: a downloaded catalogue track also plays off disk, but it has a real
- * id, so every other device in the party can find and stream it. Only something
- * whose whole identity is a `content://` or `file://` URI is unshareable — that
- * URI names a row in this device's media store and nothing at all anywhere else.
- */
+/** What the party needs to know about a track: enough to name it and show it. */
+/** Whether this is a file on the device rather than a track from a catalogue. */
 private fun Song.isDeviceFile(): Boolean =
     videoId.startsWith("content://") || videoId.startsWith("file://")
 
@@ -1153,11 +837,9 @@ internal data class QueueMoveDelta(
     val videoId: String,
 )
 
-/**
- * Detects if [newList] is the result of moving exactly one item in [oldList].
- * If so, returns the from and to indices (offset by [baseOffset]) and the item's id.
- * Returns null if the lists cannot be explained by a single move.
- */
+/** Detects if [newList] is the result of moving exactly one item in [oldList]. If so, returns the
+ * from and to indices (offset by [baseOffset]) and the item's id. Returns null if the lists cannot
+ * be explained by a single move. */
 internal fun detectSingleMove(
     oldList: List<String>,
     newList: List<String>,

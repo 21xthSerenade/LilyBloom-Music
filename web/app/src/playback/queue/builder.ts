@@ -1,15 +1,7 @@
 import type { Track } from '@/data/music/types';
 
-/**
- * Builds the station that plays on after the queue runs out: a port of
- * shared/…/playback/QueueBuilder.kt.
- *
- * - YouTube's watch queues carry the same recording twice (the official audio
- *   and the music video), so tracks are matched on a normalised title plus a
- *   shared artist, not only on id.
- * - A radio mix leans on the seed's artist; per-artist caps keep a station
- *   from becoming one artist's discography.
- */
+/** Builds the station that plays on after the queue runs out: a port of
+ * shared/…/playback/QueueBuilder.kt. */
 
 /** No more than this many tracks by one artist in a single batch. */
 export const PER_ARTIST_LIMIT = 2;
@@ -64,11 +56,9 @@ export function isSameRecording(a: Track, b: Track): boolean {
   return !left.size || !right.size || [...left].some((name) => right.has(name));
 }
 
-/**
- * The candidates worth appending after [existing]: nothing already queued,
- * nothing repeated, at most [limit]. [preferVideo] when the station was seeded
- * on a music video, which keeps it on music videos.
- */
+/** The candidates worth appending after [existing]: nothing already queued, nothing repeated, at
+ * most [limit]. [preferVideo] when the station was seeded on a music video, which keeps it on
+ * music videos. */
 export function extendStation(
   existing: readonly Track[],
   candidates: readonly Candidate[],

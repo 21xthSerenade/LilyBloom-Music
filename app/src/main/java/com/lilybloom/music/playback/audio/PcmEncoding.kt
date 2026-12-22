@@ -1,11 +1,8 @@
 package com.lilybloom.music.playback.audio
 
-/**
- * Supported raw PCM sample encodings for audio stream input decoding and output formatting.
- *
- * All multi-byte formats are assumed to be Little-Endian byte order, adhering to standard
- * Android AudioTrack, Linux ALSA, and AndroidX Media3 conventions.
- */
+/** Supported raw PCM sample encodings for audio stream input decoding and output formatting. All
+ * multi-byte formats are assumed to be Little-Endian byte order, adhering to standard Android
+ * AudioTrack, Linux ALSA, and AndroidX Media3 conventions. */
 enum class PcmEncoding(
     val bytesPerSample: Int,
     val bitDepth: Int,

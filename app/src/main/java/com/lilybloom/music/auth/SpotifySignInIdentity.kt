@@ -8,22 +8,8 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
-/*
- * Since mid-November 2026 Spotify's accounts pages refuse the email step
- * ("Oops! Something went wrong", a 400 from /login/code/send) for a browser
- * that looks like an embedded WebView. Stripping `; wv` from the user agent
- * is no longer enough, because two other signals still give the WebView away:
- *
- *  - Client hints (Sec-CH-UA…), which a WebView fills with an "Android WebView"
- *    brand whatever the user agent string says.
- *  - X-Requested-With, which a WebView sets to the app's package name. Newer
- *    WebViews ignore the allowlist that should switch it off, so same-origin
- *    script requests get the value a browser's own XHR libraries send instead.
- *
- * Other apps hit the same wall at the same time (ninjin0802/spotfy#74,
- * xlollx/Trackhop#78); a phone Chrome identity plus the header was what got
- * the login through.
- */
+/* Since mid-November 2026 Spotify's accounts pages refuse the email step ("Oops! Something went
+ * wrong", a 400 from /login/code/send) for a browser that looks like an embedded WebView. */
 
 private val CHROME_VERSION = Regex("""Chrome/(\d+)((?:\.\d+)*)""")
 
@@ -41,11 +27,9 @@ internal val SPOTIFY_SIGN_IN_ORIGINS = setOf(
     "https://challenge.spotify.com",
 )
 
-/**
- * Sets `X-Requested-With: XMLHttpRequest` on the page's same-origin fetch and
- * XHR calls, unless the page set it already. Only same-origin, so no request
- * gains a header that would turn it into a CORS preflight.
- */
+/** Sets `X-Requested-With: XMLHttpRequest` on the page's same-origin fetch and XHR calls, unless
+ * the page set it already. Only same-origin, so no request gains a header that would turn it into
+ * a CORS preflight. */
 internal const val PLAIN_REQUESTED_WITH_SCRIPT = """
 (function () {
   if (window.__lilybloomXrw) return;
@@ -91,11 +75,9 @@ internal const val PLAIN_REQUESTED_WITH_SCRIPT = """
 })();
 """
 
-/**
- * Makes the login WebView present as the phone's own Chrome on every signal
- * Spotify checks. Call before the first load. Each part is skipped on a
- * WebView too old to support it, which leaves that signal as it was before.
- */
+/** Makes the login WebView present as the phone's own Chrome on every signal Spotify checks. Call
+ * before the first load. Each part is skipped on a WebView too old to support it, which leaves
+ * that signal as it was before. */
 internal fun applySpotifySignInIdentity(webView: WebView, settings: WebSettings) {
     val version = chromeVersionOf(settings.userAgentString)
 

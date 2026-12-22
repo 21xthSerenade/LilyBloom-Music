@@ -3,11 +3,9 @@ import { getBridge } from '@/extension/bridge';
 import { trackLog } from '@/playback/trackLog';
 import { parseManifest, parseSearch, parseStream, isPlayable, QUALITY_KEY, type AddonManifest, type AddonStream, type AddonTrack } from './models';
 
-/**
- * One addon server, and every question this app asks it (AddonClient.kt).
- * The requests go through the desktop app's main process (`addon.fetch`),
- * which has no CORS to answer to and adds addon auth's headers itself.
- */
+/** One addon server, and every question this app asks it (AddonClient.kt). The requests go through
+ * the desktop app's main process (`addon.fetch`), which has no CORS to answer to and adds addon
+ * auth's headers itself. */
 
 /** Something about the addon or its URL that trying again won't fix. Shown to the user as is. */
 export class AddonRejected extends Error {
@@ -44,12 +42,8 @@ const PROBE_QUERY = 'music';
 const ATMOS_KEY = 'atmos';
 const ATMOS_OFF = /^(0|false|off|no|none|never|stereo)$/i;
 
-/**
- * A base URL from whatever was pasted: the addon's root or any `.json`
- * document under it, with the document dropped. The query is kept, and goes
- * with every request: an addon URL like `…/manifest.json?sources=tidal`
- * configures the addon through it, as its path can carry a private token.
- */
+/** A base URL from whatever was pasted: the addon's root or any `.json` document under it, with the
+ * document dropped. */
 export function normalizeBase(raw: string): string {
   const trimmed = raw.trim();
   let url: URL;
@@ -187,13 +181,9 @@ export class AddonClient {
     );
   }
 
-  /**
-   * The query parameters every request carries (AddonClient.settingsFor): the
-   * addon's declared defaults first, then `quality` set to the listener's pick
-   * from the addon's own list, else its first option. Desktop always asks for
-   * the best: there is no metered connection to budget for. The manifest is
-   * read best-effort, so an addon whose manifest is briefly down still searches.
-   */
+  /** The query parameters every request carries (AddonClient.settingsFor): the addon's declared
+   * defaults first, then `quality` set to the listener's pick from the addon's own list, else its
+   * first option. */
   private async settingsFor(stereoOnly: boolean): Promise<Record<string, string>> {
     const manifest = await this.manifest().catch(() => null);
     const declared = manifest?.settings ?? [];

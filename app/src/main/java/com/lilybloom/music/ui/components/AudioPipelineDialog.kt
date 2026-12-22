@@ -80,33 +80,8 @@ import kotlin.math.min
 
 private val PIPELINE_ICON_TINT = Color.White.copy(alpha = 0.6f)
 
-/**
- * Whether decoded samples are reaching the output unaltered, and what is
- * altering them when they aren't.
- *
- * Worth stating outright rather than leaving to be inferred from the rows
- * above it, because it is the one claim in this dialog a listener might act
- * on, and because the app otherwise breaks bit-exactness whenever the
- * equaliser or spatial audio is switched on without saying so anywhere.
- *
- * There are two independent ways to lose it, and the ordering names the
- * *first* one in the signal chain, which is also the first thing someone
- * would change to get it back:
- *
- * 1. A DSP stage is running. Every one of these is a filter or a gain, and
- *    none of them can run and leave the output bit-exact.
- * 2. The output encoding cannot carry the source — a 24-bit stream on a route
- *    that will not open a float track, or 32-bit integer PCM, which no
- *    AudioTrack route can carry. [outputExact] is the sink's own verdict on
- *    that; see `PrecisionAudioSink.publishOutputExactness`.
- *
- * Exactness here stops at the app and at integer sample values: Android's
- * mixer may still resample what leaves it, and a lossy decoder that happens to
- * emit integer PCM (no encoder priming) is not detected. The exclusive output
- * ([bitPerfect], set under Settings → Bit-perfect output) is the one path where
- * the samples reach the DAC unchanged, and every DSP stage is bypassed there.
- * The verdict below therefore says "integer-exact", not "source lossless".
- */
+/** Whether decoded samples are reaching the output unaltered, and what is altering them when they
+ * aren't. */
 internal fun directStatusText(
     bitPerfectDriver: String?,
     directPlaybackActual: Boolean,
@@ -159,19 +134,8 @@ internal fun bitExactVerdict(
     else -> "No — ${outputExactDetail ?: "converted downstream"}"
 }
 
-/**
- * Full audio playback pipeline inspection surface, opened from the "Audio Pipeline"
- * row at the bottom of [com.lilybloom.music.ui.player.AudioOutputSheet].
- *
- * Displays live, authoritative details for each stage in the audio pipeline:
- * Track Info -> Decoder -> Resampler -> DSP -> Output Device.
- *
- * Same frosted card shape as [LyricsSourcesDialog] and [UpdateAvailableDialog] —
- * header with a title and subtitle, hairline-separated groups, a full-width
- * closing action — fixed to this player's own dark palette rather than the
- * theme-adaptive one those settings dialogs use, since everything else on this
- * screen is drawn in [Color.White] alphas regardless of the app's light/dark theme.
- */
+/** Full audio playback pipeline inspection surface, opened from the "Audio Pipeline" row at the
+ * bottom of [com.lilybloom.music.ui.player.AudioOutputSheet]. */
 @Composable
 fun AudioPipelineDialog(
     hazeState: HazeState,
@@ -349,11 +313,9 @@ fun AudioPipelineDialog(
                 }
             }
 
-            // 3. Resampler Stage
-            // For DSD this is the decimation DsdExtractor did: the one
-            // step that actually changes the rate, so it is described
-            // as what it is rather than as a resample, and its output
-            // side is the PCM it produced, not the DSD rate.
+            // Resampler Stage For DSD this is the decimation DsdExtractor did: the one step that
+            // actually changes the rate, so it is described as what it is rather than as a
+            // resample, and its output side is the PCM it produced, not the DSD rate.
             val inRate = dsdRateHz ?: nerdStats?.sampleRateHz
             val outRate = when {
                 dsdRateHz != null -> DsdFormat.PCM_RATE
@@ -460,11 +422,9 @@ fun AudioPipelineDialog(
                 PipelineRow(stringResource(R.string.pipeline_stereo_expand), stereoExpandText)
                 PipelineRow(stringResource(R.string.pipeline_buffers), buffersText)
                 PipelineRow(stringResource(R.string.pipeline_output_api), outputStatus.sink.ifBlank { "AAudio" })
-                // The verdict, rather than the settings. Names whichever
-                // stage is altering samples — or, when none is, whether
-                // the route can carry the decoder's own encoding —
-                // instead of leaving the reader to infer it from four
-                // rows above.
+                // The verdict, rather than the settings. Names whichever stage is altering samples
+                // — or, when none is, whether the route can carry the decoder's own encoding —
+                // instead of leaving the reader to infer it from four rows above.
                 PipelineRow(
                     stringResource(R.string.pipeline_bit_exact),
                     bitExactVerdict(
@@ -963,11 +923,8 @@ internal fun PipelineDoneAction(label: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * The headphones offer [better] but the phone chose [current] — they picked it
- * themselves when they connected. Tapping opens Developer options, the only
- * place the codec can be switched.
- */
+/** The headphones offer [better] but the phone chose [current] — they picked it themselves when
+ * they connected. Tapping opens Developer options, the only place the codec can be switched. */
 @Composable
 private fun CodecUpgradeNote(current: String, better: String) {
     val context = LocalContext.current

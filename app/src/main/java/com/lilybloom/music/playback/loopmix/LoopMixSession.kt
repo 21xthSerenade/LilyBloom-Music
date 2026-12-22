@@ -9,13 +9,8 @@ import kotlin.math.roundToLong
 /** A stretch of a song decoded for a deck: planar, at the renderer's rate, from track second [start]. */
 class LoopRegion(val left: FloatArray, val right: FloatArray, val start: Double)
 
-/**
- * One loop mix, from planning to the incoming player's takeover: the plan and
- * its clock, the renderer with both decks loaded, and the two sinks' ports.
- *
- * Every time here is mix seconds — 0 being the moment the outgoing song reaches
- * its loop start — unless it says track seconds.
- */
+/** One loop mix, from planning to the incoming player's takeover: the plan and its clock, the
+ * renderer with both decks loaded, and the two sinks' ports. */
 class LoopMixSession private constructor(
     val plan: LoopMix.Plan,
     val clock: LoopMix.Clock,
@@ -59,24 +54,16 @@ class LoopMixSession private constructor(
     fun mixSeconds(nowNanos: Long, playing: Boolean): Double? =
         outPort.presentedSeconds(nowNanos, playing)?.let { it - plan.out.loopStart }
 
-    /**
-     * Where the incoming player has to start: [STARTUP_LEAD] into the mix,
-     * silent, at the track position that would put it on the deck's own
-     * timeline. Before the song's start it starts at 0, and the silence the
-     * alignment inserts makes up the rest.
-     */
+    /** Where the incoming player has to start: [STARTUP_LEAD] into the mix, silent, at the track
+     * position that would put it on the deck's own timeline. Before the song's start it starts at
+     * 0, and the silence the alignment inserts makes up the rest. */
     fun planIncomingStart() {
         inStartAt = STARTUP_LEAD
         inStartTrack = max(0.0, handoverTrack - (clock.elementAt - inStartAt))
     }
 
-    /**
-     * How far the incoming player's audio is ahead of where the deck will be,
-     * in seconds, measured now on both sinks' clocks; null without readings.
-     * After the release the deck plays its song at rate 1 from its loop end, so
-     * at mix second m it is at handoverTrack - (elementAt - m) — before the
-     * release too, as far as the player's timeline is concerned.
-     */
+    /** How far the incoming player's audio is ahead of where the deck will be, in seconds, measured
+     * now on both sinks' clocks; null without readings. */
     fun offsetNow(nowNanos: Long): Double? {
         val m = mixSeconds(nowNanos, playing = true) ?: return null
         val player = inPort.presentedSeconds(nowNanos, playing = true) ?: return null
@@ -110,12 +97,9 @@ class LoopMixSession private constructor(
         private const val PREROLL_SECONDS = 1.0
         private const val TAIL_SECONDS = 3.0
 
-        /**
-         * Builds the renderer for [plan] at [sampleRate], decoding the two
-         * regions through [decode] (track seconds from..to, resampled to
-         * [sampleRate]); null when either won't decode. Blocking: call off the
-         * main thread. [inLevel] scales the incoming deck (loudness matching).
-         */
+        /** Builds the renderer for [plan] at [sampleRate], decoding the two regions through
+         * [decode] (track seconds from..to, resampled to [sampleRate]); null when either won't
+         * decode. Blocking: call off the main thread. */
         fun build(
             plan: LoopMix.Plan,
             outId: String,

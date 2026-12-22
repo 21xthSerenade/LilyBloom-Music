@@ -6,16 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/**
- * Telling a playlist this account made from one it merely saved.
- *
- * The distinction only exists on the playlist's own page — the library feed
- * lists the two identically — and getting it wrong is silent either way: a
- * Delete button that YouTube refuses, or a Rename that quietly vanishes from
- * the user's own playlist. So each of the three readings
- * [InnertubeParser.parsePlaylistOwned] makes is pinned to a response shaped
- * like the one it was written for.
- */
+/** Telling a playlist this account made from one it merely saved. */
 class PlaylistOwnershipTest {
 
     private fun owned(json: String): Boolean? =
@@ -88,12 +79,8 @@ class PlaylistOwnershipTest {
         assertEquals(false, owned(json))
     }
 
-    /**
-     * A track row's own menu never answers for the playlist. Every row on a
-     * playlist page carries one, and on a page of anyone's playlist a row can
-     * be removed from a queue — a page-wide walk for DELETE would call every
-     * playlist in the library the account's own.
-     */
+    /** A track row's own menu never answers for the playlist. Every row on a playlist page carries
+     * one, and on a page of anyone's playlist a row can be removed from a queue. */
     @Test
     fun `a track row's delete does not make the playlist own`() {
         val json = """

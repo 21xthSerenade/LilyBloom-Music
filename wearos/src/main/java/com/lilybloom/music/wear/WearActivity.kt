@@ -40,11 +40,9 @@ class WearActivity : ComponentActivity() {
 
     private val ambient = mutableStateOf(Ambient())
 
-    /**
-     * Always-on. The activity stays up when the screen dims instead of handing
-     * back to the watch face, and draws the ambient player until it wakes.
-     * Listening carries on through it, so a track change still shows.
-     */
+    /** Always-on. The activity stays up when the screen dims instead of handing back to the watch
+     * face, and draws the ambient player until it wakes. Listening carries on through it, so a
+     * track change still shows. */
     private val ambientObserver by lazy {
         AmbientLifecycleObserver(
             this,

@@ -21,16 +21,9 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import android.util.Log
 
-/**
- * The USB side of the direct driver that is not about streaming: which
- * attached device is a USB audio DAC, Android's permission to open it, its
- * descriptors, and the volume the listener last chose on it.
- *
- * Permission is asked for once, when the mode is on and a DAC is attached;
- * the answer arrives asynchronously, and [onChanged] tells the player to
- * re-decide its output. Descriptors are read once per attachment, because
- * the playback thread asks "could this track go direct?" for every format.
- */
+/** The USB side of the direct driver that is not about streaming: which attached device is a USB
+ * audio DAC, Android's permission to open it, its descriptors, and the volume the listener last
+ * chose on it. */
 internal object UsbDirectDevices {
 
     private const val TAG = "UsbDirectDevices"

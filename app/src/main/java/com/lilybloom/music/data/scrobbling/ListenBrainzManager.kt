@@ -9,16 +9,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import com.lilybloom.music.data.Http
 
-/**
- * ListenBrainz's submit endpoint.
- *
- * The submission methods return a Boolean, but the durable queue
- * ([ScrobbleRetry]) needs to know *why* a submission failed: a 401 is a token
- * the user must replace, while a 503 is worth retrying. [submitListen] is that
- * lower-level entry point and returns the HTTP status; the Boolean methods are
- * thin wrappers over it, so there is one request path rather than two that can
- * drift apart.
- */
+/** ListenBrainz's submit endpoint. The submission methods return a Boolean, but the durable queue
+ * ([ScrobbleRetry]) needs to know *why* a submission failed: a 401 is a token the user must
+ * replace, while a 503 is worth retrying. */
 object ListenBrainzManager {
     private const val TAG = "ListenBrainzManager"
     private const val API_URL = "https://api.listenbrainz.org/1/submit-listens"
@@ -66,12 +59,9 @@ object ListenBrainzManager {
         ) in 200..299
     }
 
-    /**
-     * Submits one finished listen and reports the HTTP status.
-     *
-     * Used both by [submitFinished] and by the retry queue, which needs the
-     * status to tell a permanent rejection from a temporary one.
-     */
+    /** Submits one finished listen and reports the HTTP status. Used both by [submitFinished] and
+     * by the retry queue, which needs the status to tell a permanent rejection from a temporary
+     * one. */
     suspend fun submitListen(
         token: String,
         artist: String,

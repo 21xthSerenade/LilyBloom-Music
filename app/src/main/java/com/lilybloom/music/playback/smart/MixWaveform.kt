@@ -23,15 +23,8 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 
-/**
- * The DJ-style three-band waveform the Automix popup draws: lows, mids and
- * highs as separate peak envelopes over a short region of one track.
- *
- * Not from the stored analysis — its energy curve is a second per point, a
- * smear at the scale of a beat — but decoded fresh from the region the blend
- * covers. Streamed and reduced as it decodes, so the PCM is never held: a
- * transition is exactly when [TrackAnalyzer] may be at the heap ceiling.
- */
+/** The DJ-style three-band waveform the Automix popup draws: lows, mids and highs as separate peak
+ * envelopes over a short region of one track. */
 object MixWaveform {
 
     /** [decodedFrom] is where the decoder really started, for telling a working seek from one that read the file from the top. */
@@ -105,14 +98,7 @@ object MixWaveform {
         return Bands(low, mid, high, decodedFrom = decoded.second)
     }
 
-    /**
-     * Reads [source] a block at a time and keeps the last few blocks.
-     *
-     * Seeking into a WebM, the extractor walks the file in a great many small
-     * reads, and each one that reaches the cache pays that path's whole
-     * overhead: a window three minutes into a song took seven seconds, nearly
-     * all of it spent getting to the window rather than decoding it.
-     */
+    /** Reads [source] a block at a time and keeps the last few blocks. */
     private class BlockBuffered(private val source: MediaDataSource) : MediaDataSource() {
         private val blocks = object : LinkedHashMap<Long, ByteArray>(BLOCKS, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, ByteArray>?) = size > BLOCKS
@@ -162,11 +148,8 @@ object MixWaveform {
         }
     }
 
-    /**
-     * Scales a band so its loud passages reach [ceiling], judged by a high
-     * percentile rather than the single biggest peak, which one transient would
-     * otherwise set for the whole picture.
-     */
+    /** Scales a band so its loud passages reach [ceiling], judged by a high percentile rather than
+     * the single biggest peak, which one transient would otherwise set for the whole picture. */
     private fun normalize(band: FloatArray, ceiling: Float) {
         val sorted = band.filter { it > 0f }.sorted()
         if (sorted.isEmpty()) return

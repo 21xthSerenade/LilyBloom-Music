@@ -16,12 +16,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The final11 poster engine's pure halves: the motion photo container
- * bytes, bulk style and effect apply with per-card overrides preserved,
- * and the subject blend feather. Drawing itself is the renderer's, on
- * the same clock for preview and every export.
- */
+/** The final11 poster engine's pure halves: the motion photo container bytes, bulk style and effect
+ * apply with per-card overrides preserved, and the subject blend feather. Drawing itself is the
+ * renderer's, on the same clock for preview and every export. */
 class PosterFinal11EngineTest {
 
     private fun fakeJpeg(): ByteArray = byteArrayOf(

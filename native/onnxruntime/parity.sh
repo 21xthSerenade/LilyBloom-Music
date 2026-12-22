@@ -1,12 +1,4 @@
-#!/usr/bin/env bash
-# Checks the reduced runtime against the official one on a connected phone.
-#
-# For each ABI the phone can run, both models go through the official AAR's
-# libonnxruntime.so and through app/libs' reduced one at ALL_OPT (what the app
-# uses), and through the reduced one at BASIC_OPT (the trackers' fallback).
-# Every output is compared with the official result. Run after build.sh, from
-# the same Linux shell; ADB may point at the Windows adb.exe under WSL, with
-# PARITY_DIR somewhere under /mnt/c.
+# !/usr/bin/env bash Checks the reduced runtime against the official one on a connected phone.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"

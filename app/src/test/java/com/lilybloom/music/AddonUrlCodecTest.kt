@@ -7,12 +7,9 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.util.Base64
 
-/**
- * Accepting `{"url":"<base>"}` as a shareable encoded string.
- *
- * The blob hides the host while it travels (chat, screenshot, QR), then
- * decodes back to the same base URL the paste of the URL itself would give.
- */
+/** Accepting `{"url":"<base>"}` as a shareable encoded string. The blob hides the host while it
+ * travels (chat, screenshot, QR), then decodes back to the same base URL the paste of the URL
+ * itself would give. */
 class AddonUrlCodecTest {
 
     @Test

@@ -13,11 +13,9 @@ import com.lilybloom.music.data.innertube.potoken.PoTokenWebView
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.sources.SourceResolver
 
-/**
- * The phone's answers to what the shared stream resolution asks of its
- * platform: the clock, logcat, the exported log's header, the quality
- * ceiling, and InnerTubeX's config store and BotGuard minter.
- */
+/** The phone's answers to what the shared stream resolution asks of its platform: the clock,
+ * logcat, the exported log's header, the quality ceiling, and InnerTubeX's config store and
+ * BotGuard minter. */
 object AndroidStreamHooks {
 
     /** Before anything logs or resolves. */

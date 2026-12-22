@@ -40,18 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/**
- * The studios' one slider: the iOS model (thick rounded track, travelled
- * part in the foreground colour, large white thumb) with a liquid touch.
- * Pressing and holding, or dragging, grows the thumb and raises a glass
- * bubble above it carrying the value, so the number being set is readable
- * exactly where the finger is instead of only beside the label. The bubble
- * settles back with the same spring the Home pill rides.
- *
- * [bubbleLabel] is what the bubble says: a signed percent for the percent
- * sliders, a clock for the time sliders. Without one it reads the plain
- * percent of the range travelled.
- */
+/** The studios' one slider: the iOS model (thick rounded track, travelled part in the foreground
+ * colour, large white thumb) with a liquid touch. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiquidBubbleSlider(
@@ -77,10 +67,6 @@ fun LiquidBubbleSlider(
     val dragged by interactionSource.collectIsDraggedAsState()
     val held = (pressed || dragged) && enabled
     // One spring for thumb and bubble, so they grow as one drop of glass.
-    // Held as a State and read only inside graphicsLayer and the track's
-    // draw phase below, so the spring's frames invalidate the layer and
-    // the canvas alone instead of recomposing the thumb, bubble and label
-    // sixty times a second while it grows.
     val growState: State<Float> = animateFloatAsState(
         targetValue = if (held) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),

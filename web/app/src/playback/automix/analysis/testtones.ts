@@ -1,11 +1,9 @@
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
 // AGPL-3.0-only: see ./LICENSE and ./NOTICE.md in playback/automix.
 
-/**
- * Synthesized test loops for beatmatch verification without real music:
- * kick on quarters, hats on offbeat 8ths, a downbeat blip on beat 1 of each
- * bar, and a sustained bass tone. Deterministic and exactly on-grid.
- */
+/** Synthesized test loops for beatmatch verification without real music: kick on quarters, hats on
+ * offbeat 8ths, a downbeat blip on beat 1 of each bar, and a sustained bass tone. Deterministic
+ * and exactly on-grid. */
 export interface TestLoopSpec {
   bpm: number;
   bars: number;

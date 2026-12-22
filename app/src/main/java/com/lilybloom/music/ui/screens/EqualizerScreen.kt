@@ -75,28 +75,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
 
-/**
- * The app's own equaliser, in the two shapes people have already been taught to
- * read one in.
- *
- * **Dynamic** is a tone pad: one puck over a dot grid, tilting the spectrum
- * left-to-right and shaping the middle of it bottom-to-top, with Broad and
- * Focused choosing how wide each move is. Two numbers and a puck, for the
- * majority of people who want it warmer or brighter and have no interest in
- * which decibel went where.
- *
- * **Manual** is the seven-band graphic equaliser, with a preset list over it.
- *
- * Both drive the same filters — see [EqLayout] — so the tab is a way of
- * describing a curve rather than a different piece of audio machinery, and
- * switching between them glides rather than clicks.
- *
- * **Tone** is the odd one out: tempo and pitch sliders over sample-rate and
- * balance knobs, no curve at all. It rides on the players' playback
- * parameters instead of the filters — see `toneFactors` — and takes the same
- * one-tab-at-a-time rule, so choosing it flattens the curve rather than
- * stacking a tempo change under one the listener cannot see from there.
- */
+/** The app's own equaliser, in the two shapes people have already been taught to read one in. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EqualizerScreen(
@@ -152,13 +131,7 @@ fun EqualizerScreen(
             )
         }
 
-        // Off, the whole apparatus below reads as unavailable rather than
-        // merely idle. Each control is told so itself rather than having its
-        // touches swallowed by a layer above: the pad and the faders all claim
-        // the gesture with `awaitFirstDown(requireUnconsumed = false)` — they
-        // have to, or the scrolling page would steal every vertical drag — so
-        // an ancestor's consumption never reaches them. Consuming on the
-        // Initial pass to force it took the page's own scrolling down too.
+        // Off, the whole apparatus below reads as unavailable rather than merely idle.
         val settingsAlpha by animateFloatAsState(
             targetValue = if (enabled) 1f else 0.38f,
             animationSpec = tween(220),
@@ -237,11 +210,9 @@ fun EqualizerScreen(
                 }
 
                 EqualizerMode.TONE -> {
-                    // Tempo and pitch as sliders up top, sample rate and
-                    // balance as knobs under them. The balance knob is the
-                    // same trim the other tabs show as a slider below, so
-                    // that group stands down while this tab is up rather
-                    // than showing one control twice.
+                    // Tempo and pitch as sliders up top, sample rate and balance as knobs under
+                    // them. The balance knob is the same trim the other tabs show as a slider
+                    // below, so that group stands down while this tab is up rather than showing
                     SettingsGroup(
                         header = stringResource(R.string.equalizer_tone),
                         footer = stringResource(R.string.equalizer_tone_footer),
@@ -313,18 +284,9 @@ fun EqualizerScreen(
                 }
             }
 
-            // A stream that never gets decoded to linear PCM — a passthrough or
-            // offload bitstream — reaches the output as the bytes it arrived
-            // as, and there is no sample for a filter to touch. Said plainly
-            // here rather than left as a dead control, because the alternative
-            // is a screen that responds to every touch and changes no sound.
-            //
-            // This tested `actualEncoding == ENCODING_PCM_FLOAT` for a long
-            // while, which was true of the old pipeline and has been wrong
-            // since the DSP chain moved upstream into [PrecisionAudioSink].
-            // Float output does not affect the equaliser at all; it only drops
-            // Media3's *own* processors, which is a claim about silence
-            // skipping and belongs on that setting, not this screen.
+            // A stream that never gets decoded to linear PCM — a passthrough or offload bitstream
+            // — reaches the output as the bytes it arrived as, and there is no sample for a filter
+            // to touch.
             if (!outputStatus.dspAvailable) {
                 SettingsGroup(footer = stringResource(R.string.equalizer_bitstream_footer)) {
                     SettingsRow(
@@ -355,19 +317,9 @@ fun EqualizerScreen(
 
 // ---- Tone pad --------------------------------------------------------------
 
-/**
- * The dot grid and its puck.
- *
- * Drawn rather than composed: eleven by eleven is 121 dots, and 121 layout
- * nodes re-measured on every frame of a drag is a stutter on the exact gesture
- * that has to feel direct. One [Canvas] redraws them for the cost of the
- * circles themselves.
- *
- * The puck snaps to whole steps as the finger moves, with a tick at each one,
- * and springs between them rather than teleporting — a control that jumps
- * between dots reads as the touch being dropped, and the spring is what says it
- * was caught.
- */
+/** The dot grid and its puck. Drawn rather than composed: eleven by eleven is 121 dots, and 121
+ * layout nodes re-measured on every frame of a drag is a stutter on the exact gesture that has to
+ * feel direct. */
 @Composable
 private fun TonePad(
     x: Int,
@@ -576,19 +528,9 @@ private fun ChoiceRow(
 
 // ---- Manual bands ----------------------------------------------------------
 
-/**
- * Seven vertical faders, drawn.
- *
- * Material's `Slider` rotated a quarter turn keeps its horizontal touch
- * geometry and its horizontal thumb, which is why every Compose equaliser built
- * that way feels wrong under the finger. These are a track, a fill and a knob
- * on a canvas, taking the gesture on first touch the way [TonePad] does.
- *
- * The fill runs from the centre rather than the bottom because the value it is
- * showing is signed: a band at −6 dB and a band at +6 dB are equal and opposite,
- * and a bar growing from the floor would draw them as a short one and a tall
- * one.
- */
+/** Seven vertical faders, drawn. Material's `Slider` rotated a quarter turn keeps its horizontal
+ * touch geometry and its horizontal thumb, which is why every Compose equaliser built that way
+ * feels wrong under the finger. */
 @Composable
 private fun BandSliders(
     bands: List<Float>,
@@ -734,13 +676,9 @@ private fun BandFader(
     }
 }
 
-/**
- * Half-decibel steps, with a wider one at zero.
- *
- * Flat is the value a band gets dragged back to far more often than any other,
- * and it is the one value a finger cannot hit reliably on a 150 dp travel — so
- * it is given a detent to fall into rather than a coordinate to find.
- */
+/** Half-decibel steps, with a wider one at zero. Flat is the value a band gets dragged back to far
+ * more often than any other, and it is the one value a finger cannot hit reliably on a 150 dp
+ * travel. */
 private fun snapGain(raw: Float, range: Float): Float {
     if (abs(raw) < ZERO_DETENT_DB) return 0f
     return ((raw * 2f).roundToInt() / 2f).coerceIn(-range, range)
@@ -780,12 +718,9 @@ private fun signedPercent(percent: Int): String = when {
 private fun percentAt(fraction: Float): Int =
     ((fraction.coerceIn(0f, 1f) * 2f - 1f) * EqLayout.TONE_PERCENT_RANGE).roundToInt()
 
-/**
- * One of the Tone tab's percent sliders: label and reading over a centre-out
- * track, in whole percent with a detent at 0 for the same reason [snapGain]
- * has one — centre is where this spends its life and the one value a drag
- * cannot land on by aim alone.
- */
+/** One of the Tone tab's percent sliders: label and reading over a centre-out track, in whole
+ * percent with a detent at 0 for the same reason [snapGain] has one — centre is where this spends
+ * its life and the one value a drag cannot land on by aim alone. */
 @Composable
 private fun PercentSliderRow(
     label: String,
@@ -899,14 +834,9 @@ private fun PercentSliderRow(
     }
 }
 
-/**
- * A rotary knob for the Tone tab's lower pair, turned by dragging vertically
- * — the gesture every software knob has settled on, because a finger
- * following the arc covers the reading it is trying to set. The arc runs
- * centre-out like the sliders above it: top is 0, and the fill says how far
- * and which way from there. Same solid puck material as the pad and faders;
- * the glass, when Appearance asks for it, is the card behind it.
- */
+/** A rotary knob for the Tone tab's lower pair, turned by dragging vertically — the gesture every
+ * software knob has settled on, because a finger following the arc covers the reading it is trying
+ * to set. */
 @Composable
 private fun KnobControl(
     label: String,
@@ -1032,11 +962,9 @@ private fun KnobControl(
 
 // ---- Balance ---------------------------------------------------------------
 
-/**
- * L and R with the trim between them, and a detent at centre for the same
- * reason [snapGain] has one: dead centre is where this spends its life, and it
- * is the one position a drag cannot land on by aim alone.
- */
+/** L and R with the trim between them, and a detent at centre for the same reason [snapGain] has
+ * one: dead centre is where this spends its life, and it is the one position a drag cannot land on
+ * by aim alone. */
 @Composable
 private fun BalanceControl(
     balance: Float,

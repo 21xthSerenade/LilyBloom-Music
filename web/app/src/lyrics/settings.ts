@@ -1,11 +1,9 @@
 import { create } from 'zustand';
 import { LYRICS_SOURCES, orderedSources, type LyricsSourceId } from './sources';
 
-/**
- * Which lyric providers are asked, and in what order (the desktop's lyric
- * settings). Kept in localStorage; a source added in a later build lands
- * where a fresh install would put it (sources.orderedSources).
- */
+/** Which lyric providers are asked, and in what order (the desktop's lyric settings). Kept in
+ * localStorage; a source added in a later build lands where a fresh install would put it
+ * (sources.orderedSources). */
 interface LyricsSettings {
   order: LyricsSourceId[];
   disabled: LyricsSourceId[];

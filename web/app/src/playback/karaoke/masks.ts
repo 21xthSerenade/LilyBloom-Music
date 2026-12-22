@@ -1,9 +1,4 @@
-/**
- * TrackMasks.kt's lookup for the web: one track's vocal masks, a model window at a time.
- * Window k covers STEP_SEC * k for ~22.3 s, so each overlaps the next by ~2.3 s; a frame
- * reads the earlier window until EDGE_SEC into the overlap (a window's padded edges are its
- * least trustworthy part). No imports beyond dsp.ts, for the worklet.
- */
+/** TrackMasks.kt's lookup for the web: one track's vocal masks, a model window at a time. */
 import { HOP } from './dsp';
 
 export const STEP_SEC = 20;

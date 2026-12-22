@@ -3,33 +3,13 @@ package com.lilybloom.music.playback.audio
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * High-performance, zero-allocation boundary layer converting raw PCM byte buffers
- * to and from canonical [AudioBlock] Float32 representations.
- *
- * All conversions assume Little-Endian byte order matching Android AudioTrack, Linux ALSA,
- * and Media3 standards.
- *
- * Normalization mappings:
- * - 16-bit: normalized by 1 / 32768.0f (range: -1.0f .. +0.9999695f)
- * - 24-bit: normalized by 1 / 8388608.0f (range: -1.0f .. +0.99999988f)
- * - 32-bit integer: normalized by 1 / 2147483648.0 (range: -1.0f .. +1.0f)
- * - 32-bit float: direct mapping with defensive sanitization for NaN / Infinity
- */
+/** High-performance, zero-allocation boundary layer converting raw PCM byte buffers to and from
+ * canonical [AudioBlock] Float32 representations. */
 object PcmBoundary {
 
-    /**
-     * Decodes PCM bytes from [inputBuffer] into [destinationBlock].
-     *
-     * Incomplete trailing bytes (less than a complete frame) are left unconsumed in
-     * [inputBuffer], allowing streaming decoders to prepend them to subsequent reads.
-     *
-     * @param inputBuffer ByteBuffer containing incoming PCM bytes (assumed Little-Endian).
-     * @param encoding Raw PCM sample format in [inputBuffer].
-     * @param destinationBlock AudioBlock receiving the normalized Float32 samples.
-     * @param maxFrames Maximum number of frames to decode in this pass.
-     * @return Number of full audio frames decoded into [destinationBlock].
-     */
+    /** Decodes PCM bytes from [inputBuffer] into [destinationBlock]. Incomplete trailing bytes
+     * (less than a complete frame) are left unconsumed in [inputBuffer], allowing streaming
+     * decoders to prepend them to subsequent reads. */
     fun decode(
         inputBuffer: ByteBuffer,
         encoding: PcmEncoding,
@@ -87,18 +67,8 @@ object PcmBoundary {
         return framesToRead
     }
 
-    /**
-     * Encodes Float32 samples from [sourceBlock] into [outputBuffer] in the target [encoding].
-     *
-     * Samples are clamped defensively to prevent integer overflow wrapping.
-     *
-     * @param sourceBlock AudioBlock providing normalized Float32 samples.
-     * @param encoding Desired target PCM encoding.
-     * @param outputBuffer ByteBuffer to receive the encoded bytes (assumed Little-Endian).
-     * @param startFrame Index of first frame in [sourceBlock] to encode.
-     * @param framesToEncode Maximum number of frames to encode from [sourceBlock].
-     * @return Number of full audio frames successfully written into [outputBuffer].
-     */
+    /** Encodes Float32 samples from [sourceBlock] into [outputBuffer] in the target [encoding].
+     * Samples are clamped defensively to prevent integer overflow wrapping. */
     fun encode(
         sourceBlock: AudioBlock,
         encoding: PcmEncoding,

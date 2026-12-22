@@ -30,16 +30,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Base64
 import com.lilybloom.music.data.web.QuietWebChromeClient
 
-/**
- * The bearer token behind Spotify's own web player, minted from the
- * listener's session cookie ([AppSettings.spotifySpdcToken]) rather than an
- * app credential — there is no public API for a track's Canvas, so this walks
- * the same door the web player itself uses to fetch one.
- *
- * Call [init] once at process start, same as [CanvasCache] and the other
- * app-scoped singletons — the WebView harvest below needs a [Context] and
- * none of the suspend call chain that reaches [accessToken] has one to hand.
- */
+/** The bearer token behind Spotify's own web player, minted from the listener's session cookie
+ * ([AppSettings.spotifySpdcToken]) rather than an app credential — there is no public API for a
+ * track's Canvas. */
 private val SPOTIFY_ORIGINS = listOf(
     "https://open.spotify.com",
     "https://accounts.spotify.com",
@@ -86,17 +79,9 @@ object SpotifyToken {
         clientTokenExpiresAtMs = 0L
     }
 
-    /**
-     * The current bearer token, or null when there is no cookie to mint one
-     * from, [init] was never called, or the harvest failed. Cached until
-     * shortly before it expires so a skip through a queue doesn't pay for
-     * this per track.
-     *
-     * Minted by loading the real web player in an offscreen WebView with the
-     * listener's cookie applied and reading the token it mints for itself —
-     * see [harvestViaWebView] for why signing the request ourselves isn't
-     * enough.
-     */
+    /** The current bearer token, or null when there is no cookie to mint one from, [init] was never
+     * called, or the harvest failed. Cached until shortly before it expires so a skip through a
+     * queue doesn't pay for this per track. */
     suspend fun accessToken(): String? {
         val cookie = AppSettings.spotifySpdcToken.value
         if (cookie.isBlank()) return null
@@ -128,20 +113,9 @@ object SpotifyToken {
         }
     }
 
-    /**
-     * Spotify retired the endpoint this used to hit directly with a signed
-     * request; its replacement (`/api/token`) checks a TOTP the web player
-     * computes from a secret buried in its own JS bundle. That part is
-     * reproducible — the secret is short-lived but published — and doing so
-     * does get a 200 back with a token. What it doesn't get back is a token
-     * anything downstream honours: api.spotify.com and spclient both turn a
-     * forged one away with a 429 that reads exactly like rate limiting, right
-     * up until it fires on the very first request of a session. So rather
-     * than sign the request ourselves, this loads open.spotify.com for real
-     * in an offscreen WebView with the cookie applied, and reads the token
-     * the page mints for itself by hooking fetch/XHR before its own bundle
-     * runs.
-     */
+    /** Spotify retired the endpoint this used to hit directly with a signed request; its
+     * replacement (`/api/token`) checks a TOTP the web player computes from a secret buried in its
+     * own JS bundle. */
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun harvestViaWebView(context: Context, cookie: String): HarvestedToken? {
         val deferred = CompletableDeferred<HarvestedToken?>()
@@ -152,12 +126,9 @@ object SpotifyToken {
             setCookie("https://accounts.spotify.com/", "sp_dc=$cookie; Domain=.spotify.com; Path=/; Secure")
             flush()
         }
-        // The player caches its token in web storage and skips a fresh
-        // /api/token request if a live one is already sitting there, leaving
-        // the hook with nothing to see — wipe storage so every harvest forces
-        // a real mint.
-        // Only Spotify's own player storage is cleared; wiping every origin
-        // would sign the user out of unrelated WebView integrations.
+        // The player caches its token in web storage and skips a fresh /api/token request if a
+        // live one is already sitting there, leaving the hook with nothing to see — wipe storage
+        // so every harvest forces a real mint.
         runCatching {
             val storage = WebStorage.getInstance()
             SPOTIFY_ORIGINS.forEach { storage.deleteOrigin(it) }
@@ -285,14 +256,9 @@ object SpotifyToken {
         })();
     """.trimIndent()
 
-    /**
-     * The second header these endpoints have started demanding alongside the
-     * bearer token — api.spotify.com and spclient both turn away a request
-     * that only carries [accessToken] with a 429. Best-effort: a caller with
-     * no client token just sends the bearer alone and takes whatever the
-     * endpoint does with that. Requires [accessToken] to have already
-     * succeeded once, since the client id it needs comes off that response.
-     */
+    /** The second header these endpoints have started demanding alongside the bearer token —
+     * api.spotify.com and spclient both turn away a request that only carries [accessToken] with a
+     * 429. */
     @Synchronized
     fun clientToken(): String? {
         val now = System.currentTimeMillis()
@@ -320,11 +286,8 @@ object SpotifyToken {
             }
         }
 
-        // The ByteArray overload, deliberately: the String overload of
-        // toRequestBody rewrites a charset-less MediaType to
-        // "application/json; charset=utf-8", and clienttoken 400s on that
-        // exact header rather than the bare "application/json" the real web
-        // player sends.
+        // The ByteArray overload, deliberately: the String overload of toRequestBody rewrites a
+        // charset-less MediaType to "application/json; charset=utf-8".
         val request = Request.Builder()
             .url("https://clienttoken.spotify.com/v1/clienttoken")
             .post(payload.toString().toByteArray(Charsets.UTF_8).toRequestBody("application/json".toMediaType()))
@@ -369,13 +332,9 @@ object SpotifyToken {
         return token
     }
 
-    /**
-     * [SessionInfo.clientVersion] and [SessionInfo.deviceId] both come off the
-     * plain, unauthenticated web player page — the client version from a JSON
-     * blob it embeds for itself, the device id from the `sp_t` cookie it hands
-     * out to every visitor. Fetched once and held for the process: neither
-     * changes inside a session.
-     */
+    /** [SessionInfo.clientVersion] and [SessionInfo.deviceId] both come off the plain,
+     * unauthenticated web player page — the client version from a JSON blob it embeds for itself,
+     * the device id from the `sp_t` cookie it hands out to every visitor. */
     private fun session(): SessionInfo? {
         cachedSession?.let { return it }
 

@@ -5,19 +5,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * A request from outside the app to open the full player.
- *
- * Tapping a widget's artwork should land on the now-playing sheet, and there is
- * nothing to hand that intent to: whether the sheet is up is `showNowPlaying`, a
- * `remember`ed boolean inside `LilyBloomApp`, which only exists once the
- * composition is running and which
- * [MainActivity][com.lilybloom.music.MainActivity] cannot reach. Because the
- * activity is `singleTask`, the intent also arrives down two different paths
- * depending on whether the app happened to be alive — `onCreate` for a cold
- * launch, `onNewIntent` for every other time — so both relay through here and
- * the composition watches this.
- */
+/** A request from outside the app to open the full player. Tapping a widget's artwork should land
+ * on the now-playing sheet, and there is nothing to hand that intent to: whether the sheet is up
+ * is `showNowPlaying`. */
 object PlayerDeepLink {
 
     /** Set on the widget's artwork intent. Nothing else sets it. */
@@ -40,15 +30,9 @@ object PlayerDeepLink {
         return true
     }
 
-    /**
-     * Called once the player has actually been opened.
-     *
-     * The flag has to be cleared by whoever acts on it, not by whoever set it:
-     * this object outlives the composition, so a request left standing would be
-     * served again by the next composition — which is to say, the sheet would
-     * spring back open the first time the activity was recreated after the user
-     * dismissed it.
-     */
+    /** Called once the player has actually been opened. The flag has to be cleared by whoever acts
+     * on it, not by whoever set it: this object outlives the composition, so a request left
+     * standing would be served again by the next composition — which is to say. */
     fun handled() {
         _pending.value = false
     }

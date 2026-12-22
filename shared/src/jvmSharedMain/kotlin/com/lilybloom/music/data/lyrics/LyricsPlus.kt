@@ -16,18 +16,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Syllable-timed lyrics from LyricsPlus, the open backend behind the YouLy+
- * extension. It aggregates Apple Music, QQ Music and Musixmatch, and its v2
- * response is the finest-grained of the providers here — Apple's own syllable
- * splits, not just word boundaries.
- *
- * The catch is hosting: it runs on volunteer mirrors, and at any given moment
- * most of them are rate-limited, out of Vercel credit or simply gone. The
- * extension's answer, copied here, is to ask all of them at once and take the
- * first real answer. The winner is remembered so the next track goes straight
- * to a host that was up a minute ago instead of paying for the race again.
- */
+/** Syllable-timed lyrics from LyricsPlus, the open backend behind the YouLy+ extension. */
 object LyricsPlus {
 
     private val MIRRORS = listOf(
@@ -142,12 +131,9 @@ object LyricsPlus {
         }.withInstrumentalGaps()
     }
 
-    /**
-     * Who sang a line. `element` is an object carrying a `singer` on the current
-     * shape of the API and a bare array of tags on the older one, so it is read
-     * as raw JSON: declared as either concrete type, a payload using the other
-     * would fail to decode and take the whole track's lyrics down with it.
-     */
+    /** Who sang a line. `element` is an object carrying a `singer` on the current shape of the API
+     * and a bare array of tags on the older one, so it is read as raw JSON: declared as either
+     * concrete type. */
     private fun singerOf(element: JsonElement?): String? =
         (element as? JsonObject)?.get("singer")?.let { it as? JsonPrimitive }?.contentOrNull
 
@@ -163,14 +149,9 @@ object LyricsPlus {
         }
     }
 
-    /**
-     * Glues syllables back into words.
-     *
-     * The API's own spacing is the word boundary — it emits `"e"` then
-     * `"nough "`, and the trailing space is the only thing saying those are
-     * one word. Splitting on the syllable instead would render "e nough".
-     * Each syllable's own timing stays on the word for the sweep to follow.
-     */
+    /** Glues syllables back into words. The API's own spacing is the word boundary — it emits `"e"`
+     * then `"nough "`, and the trailing space is the only thing saying those are one word.
+     * Splitting on the syllable instead would render "e nough". */
     private fun mergeSyllables(syllables: List<Syllable>): List<LyricWord> = wordsFromRuns(
         syllables.mapNotNull { syllable ->
             val text = syllable.text ?: return@mapNotNull null

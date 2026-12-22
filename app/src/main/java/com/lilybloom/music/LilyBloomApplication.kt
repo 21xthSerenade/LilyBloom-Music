@@ -103,12 +103,9 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
             java.util.logging.LogManager.getLogManager().reset()
             java.util.logging.Logger.getLogger("").level = java.util.logging.Level.OFF
         }
-        // Compose re-votes the window's frame rate from dispatchDraw on every
-        // frame (API 35+), and Samsung's View logs each vote together with a
-        // stack walk of its caller: measured on an S22, 8,000 lines in two
-        // minutes, two stack traces built on the main thread per frame. The app
-        // asks for its refresh rate itself (MainActivity.applyPerformanceMode),
-        // so those votes buy nothing — and they kept resetting that request.
+        // Compose re-votes the window's frame rate from dispatchDraw on every frame (API 35+), and
+        // Samsung's View logs each vote together with a stack walk of its caller: measured on an
+        // S22, 8,000 lines in two minutes.
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
         // The Spotify library and import live in the shared module; the tokens are the WebView's.
         SpotifyLibrary.auth = SpotifyLibrary.Auth {
@@ -122,21 +119,14 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
-        // Opened off the main thread, alongside everything below: none of these
-        // reads a setting or the session, and between them they are the slowest
-        // opens at startup — SourceRegistry's encrypted store most of all.
-        // Started only once [AuthStore] exists, because both encrypted stores
-        // share one keystore master key and a first launch must not have two
-        // threads racing to create it. Joined before onCreate returns, so
-        // nothing that runs after startup can see any of them half open.
+        // Opened off the main thread, alongside everything below: none of these reads a setting or
+        // the session, and between them they are the slowest opens at startup — SourceRegistry's
+        // encrypted store most of all.
         val backgroundInit = thread(name = "startup-init") {
             SourceRegistry.init(this)
             AndroidStreamHooks.initInnerTubeX(this)
-            // Its own directory: canvas clips are looping video, not audio, and
-            // belong in a cache AudioCache's own limit and eviction policy were
-            // never sized for. See CanvasCache's doc for why this one exists at
-            // all — it is the fix for canvas clips re-fetching the same few
-            // seconds of video from the network on every loop.
+            // Its own directory: canvas clips are looping video, not audio, and belong in a cache
+            // AudioCache's own limit and eviction policy were never sized for.
             CanvasCache.init(this)
         }
         // Migration-safe: an old single cookie becomes the first encrypted
@@ -147,11 +137,9 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         }
         authStore.cookie = restoredSession?.cookie
         Innertube.cookie = restoredSession?.cookie
-        // Which account that cookie actually acts as. Read here rather than on
-        // demand so the answer is usually in hand before the first request needs
-        // it: a play registered under the wrong account is indistinguishable, to
-        // the listener, from one that was never registered at all. Fire and
-        // forget — every caller works without it, just less precisely.
+        // Which account that cookie actually acts as. Read here rather than on demand so the
+        // answer is usually in hand before the first request needs it: a play registered under the
+        // wrong account is indistinguishable, to the listener.
         if (restoredSession != null) {
             // After the cookie, never before: setting the cookie clears any
             // channel the last session was acting as, so restoring the choice
@@ -186,17 +174,7 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         // by [Song.toMediaItem], so it has to be open before the restart
         // snapshot below is turned back into queue items.
         OriginalVersion.init(this)
-        // What's already saved to Downloads, and the playlist sync that reads
-        // it. Both parsed on their own thread: [Downloads.init] decodes three
-        // JSON blobs whose size follows the size of someone's download library,
-        // and doing that between process start and the first frame is a cost
-        // that only grows with use.
-        //
-        // Started here rather than in [backgroundInit] because PlaylistSync
-        // reads a setting as well as the record, so it has to follow
-        // [AppSettings.init] above; joined below, so everything after startup —
-        // including the orphan reclamation, which treats the record as its list
-        // of live files — still sees a fully loaded one.
+        // What's already saved to Downloads, and the playlist sync that reads it.
         val recordInit = thread(name = "startup-records") {
             Downloads.init(this)
         }
@@ -214,21 +192,8 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         // suspend call chain that reaches it (a track's canvas lookup) has
         // one to hand — see SpotifyToken's doc for why.
         SpotifyToken.init(this)
-        // A sideloaded update is just a new APK over the old one, so app data —
-        // including whatever the old build left in the image cache — survives
-        // it untouched, and it is left that way on purpose: wiping the artwork
-        // cache on every update made the first launch of each new build
-        // refetch every cover on screen, which on a weak connection read as
-        // the update itself being heavy. Coil versions its own disk format,
-        // and a cover's URL names its size, so a surviving entry is the same
-        // picture at the same rung, not stale bytes. Only the version marker
-        // is consumed.
-        //
-        // The song cache is deliberately *not* wiped here any more. It is the
-        // Cached songs folder and what plays offline, and clearing it on every
-        // update is what made the whole folder disappear overnight whenever a
-        // new build was installed. A build that really does change its keys or
-        // its bytes says so through AudioCache's own cache format instead.
+        // A sideloaded update is just a new APK over the old one, so app data — including whatever
+        // the old build left in the image cache — survives it untouched.
         AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
         recordInit.join()
         // Deliberately still on the main thread: init registers a lifecycle
@@ -244,13 +209,9 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         // The public "apps open right now" count; see Presence.
         com.lilybloom.music.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
-        // Offline packages no record points at are reclaimed away from the
-        // startup path: a save interrupted by process death, or a re-download
-        // whose directory moved, leaves the whole package — segments, lyrics
-        // and cover — with nothing that will ever read it. Deliberately after
-        // [Downloads.init] (the record is the reference) and off the joined
-        // thread, because deleting files is not something the first frame should
-        // wait for, and the age guard means nothing in flight can match.
+        // Offline packages no record points at are reclaimed away from the startup path: a save
+        // interrupted by process death, or a re-download whose directory moved, leaves the whole
+        // package — segments, lyrics and cover — with nothing that will ever read it.
         CoroutineScope(Dispatchers.IO).launch {
             Downloads.reclaimOrphanedPackages(this@LilyBloomApplication)
             Downloads.reclaimOrphanedArtwork(this@LilyBloomApplication)
@@ -261,29 +222,17 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         ScrobbleRetry.flushAsync()
     }
 
-    /**
-     * Coil's own transport, separate from [Http][com.lilybloom.music.data.Http]'s
-     * playback-tuned client.
-     *
-     * Wikimedia (which serves signature art) answers generic clients with
-     * HTTP 403 under its User-Agent policy, so every image request carries an
-     * identifying agent. Anything else falls through to Coil's own fetchers.
-     */
+    /** Coil's own transport, separate from [Http][com.lilybloom.music.data.Http]'s playback-tuned
+     * client. */
     private val coilHttpClient: OkHttpClient by lazy {
         // Artwork follows the same proxy route as the music it illustrates.
         // The transport client, since WebDAV covers carry their credential
         // per request (WebDavCoilAuth); and a dispatcher of its own, as
         // before, so a screen of artwork never queues audio requests.
         Http.transportClient.newBuilder()
-            // Six per host, matching the artwork gate in
-            // ArtworkGateInterceptor: nearly every cover comes from one
-            // host, and twelve downloads sharing one weak pipe each
-            // took longer, timed out more, and fed the retry budget.
-            // Six finishes the first screen sooner and leaves the
-            // connection usable for the audio. The gate is the pacing
-            // that matters (it also orders visible loads ahead of
-            // prefetches); this keeps the transport from queueing work
-            // the gate has already admitted.
+            // Six per host, matching the artwork gate in ArtworkGateInterceptor: nearly every
+            // cover comes from one host, and twelve downloads sharing one weak pipe each took
+            // longer, timed out more, and fed the retry budget.
             .dispatcher(
                 okhttp3.Dispatcher().apply {
                     maxRequests = 24
@@ -303,15 +252,7 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
             .build()
     }
 
-    /**
-     * Artwork loading, which was previously left entirely on Coil's defaults.
-     *
-     * The defaults aren't unreasonable, but the disk cache is sized at 2% of
-     * free space — which on a full phone is the 10MB floor, a few screens of
-     * covers, and covers are exactly the thing worth still having tomorrow.
-     * Naming a directory alongside it keeps that cache somewhere identifiable
-     * rather than in the process's temp dir.
-     */
+    /** Artwork loading, which was previously left entirely on Coil's defaults. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             // Covers on the WebDAV server need the credential or every one
@@ -352,49 +293,24 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    // One cover can sit on several rungs of the artwork
-                    // ladder at once (row, card, header, player), each its
-                    // own cache entry; 256MB keeps roughly a thousand
-                    // covers' worth of rungs (a row copy is single-digit
-                    // kilobytes) before the LRU starts evicting the rows
-                    // a listener scrolls back to. Aggressive on purpose:
-                    // a cover on disk is a cover a weak connection never
-                    // has to fetch again, and it survives updates (see
-                    // onCreate). It is still only a cache: the system may
-                    // clear it under storage pressure, and nothing here is
-                    // the only copy of anything.
+                    // One cover can sit on several rungs of the artwork ladder at once (row, card,
+                    // header, player), each its own cache entry; 256MB keeps roughly a thousand
+                    // covers' worth of rungs (a row copy is single-digit kilobytes) before the LRU
                     .maxSizeBytes(256L * 1024 * 1024)
                     .build()
             }
             // Covers arriving with a hard cut read as the list flickering as
             // it scrolls; a short fade reads as them developing.
             .crossfade(200)
-            // Exact decodes, pinned. Coil's default is exact today, but
-            // the whole artwork ladder rests on a surface getting the
-            // size it named: an inexact decode may return a smaller
-            // bitmap and the surface stretches it back up, which is a
-            // sharp cover drawn soft. Pinning it keeps that a decision
-            // made here, not a library default that can drift.
+            // Exact decodes, pinned. Coil's default is exact today, but the whole artwork ladder
+            // rests on a surface getting the size it named: an inexact decode may return a smaller
+            // bitmap and the surface stretches it back up, which is a sharp cover drawn soft.
             .precision(Precision.EXACT)
             .allowHardware(!emulatedGpu)
             .build()
 
-    /**
-     * Whether graphics here go through an emulator's GL translator rather than
-     * a real GPU driver — see [newImageLoader].
-     *
-     * On BlueStacks (Android 9) uploading a hardware bitmap aborts the whole
-     * process: the renderer turns a cover into a texture, the translator
-     * answers GL_INVALID_ENUM, and hwui's own error check kills the app —
-     * `glGenTextures error! GL_INVALID_ENUM`, from RenderThread, each time the
-     * app came back to the foreground with a 640px cover to decode. Covers in
-     * ordinary bitmaps never take that path.
-     *
-     * Asked of the driver on disk rather than of build properties, because
-     * emulators spoof those — BlueStacks reports itself as a Qualcomm Galaxy
-     * S22. `libEGL_emulation` is the AOSP emulator's translator, which no
-     * phone ships.
-     */
+    /** Whether graphics here go through an emulator's GL translator rather than a real GPU driver —
+     * see [newImageLoader]. */
     private val emulatedGpu: Boolean by lazy {
         listOf("/vendor/lib64", "/vendor/lib", "/system/lib64", "/system/lib")
             .any { java.io.File("$it/egl/libEGL_emulation.so").exists() }
@@ -419,16 +335,8 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         lateinit var authStore: AuthStore
             private set
 
-        /**
-         * One-time move from region-less script tags to regional ones.
-         *
-         * Early builds of the Simplified/Traditional picker stored `zh-Hant` /
-         * `zh-Hans`. Android Views resolve those (script qualifiers), but the
-         * shared Compose resources only match language + region — so Settings
-         * read Traditional while the player read Simplified. Regional tags
-         * match on both systems. Bare `zh` is left alone: it historically
-         * meant Simplified.
-         */
+        /** One-time move from region-less script tags to regional ones. Early builds of the
+         * Simplified/Traditional picker stored `zh-Hant` / `zh-Hans`. */
         private fun migrateScriptOnlyAppLocale() {
             val current = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
             val replacement = when (current) {

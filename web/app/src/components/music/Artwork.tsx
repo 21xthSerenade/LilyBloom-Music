@@ -27,11 +27,8 @@ function markArtworkLoaded(url: string) {
   loadedArtworkUrls.add(url);
 }
 
-/**
- * Fixed-aspect artwork: a neutral placeholder until the image decodes, then a
- * short fade (prompt §3). The 0.5px inner stroke is Apple's "has-borders"
- * treatment (report §1).
- */
+/** Fixed-aspect artwork: a neutral placeholder until the image decodes, then a short fade (prompt
+ * §3). The 0.5px inner stroke is Apple's "has-borders" treatment (report §1). */
 export function Artwork({ src, displayWidth, aspect = 1, radius, className, imgClassName, eager }: ArtworkProps) {
   // googleusercontent answers bursts with 429 (lib/artwork.ts). A failed load
   // is retried once after a pause, then falls back to YouTube's own URL.

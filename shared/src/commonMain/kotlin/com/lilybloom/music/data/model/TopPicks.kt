@@ -2,12 +2,8 @@ package com.lilybloom.music.data.model
 
 import kotlinx.serialization.Serializable
 
-/**
- * A YouTube Music watch queue to start: what the `next` endpoint is asked for
- * when a station card is tapped. Mixes and playlist radios need only the
- * playlist; an artist's Mix and Shuffle buttons carry a seed track and params
- * as well, and are sent back exactly as the page gave them.
- */
+/** A YouTube Music watch queue to start: what the `next` endpoint is asked for when a station card
+ * is tapped. */
 @Serializable
 data class WatchTarget(
     val playlistId: String,
@@ -43,19 +39,9 @@ enum class TopPickKind {
     DISCOVERY_STATION,
 }
 
-/**
- * The moods a Mood for You card — or a Find Your Mood tile — can be: Apple
- * Music's own set. The first seven are its "Find Your Mood" stations; the
- * rest are the activities in its Moods and Activities room. Each is played
- * from one of YouTube Music's eleven mood categories.
- *
- * [params] is the category's id on YouTube Music's Moods & moments page,
- * which is the same in every interface language — the label beside it is
- * not — so a mood is found by this alone, without fetching the category list.
- * Many of Apple's moods share a YouTube category; [shelfWords] steer each to
- * the shelves inside it that fit (Heartbreak to "Breakups & heartbreak",
- * Wellbeing to "Mindfulness & meditation" and "Yoga", …).
- */
+/** The moods a Mood for You card — or a Find Your Mood tile — can be: Apple Music's own set. The
+ * first seven are its "Find Your Mood" stations; the rest are the activities in its Moods and
+ * Activities room. */
 @Serializable
 enum class TopPickMood(val params: String, val shelfWords: List<String> = emptyList()) {
     // Find Your Mood
@@ -112,13 +98,9 @@ private const val SAD = "ggMPOg1uX0JLQ0gySWZKZVY1"
 private const val SLEEP_CATEGORY = "ggMPOg1uX1MxaFQ3Z0JMZkN4"
 private const val WORKOUT = "ggMPOg1uX09LWkhnTjRGRUJh"
 
-/**
- * One card of the Top Picks row.
- *
- * Holds only what the card shows and what a tap needs. The queue behind a
- * station is fetched when the card is tapped, never ahead of time, so the row
- * costs nothing beyond the requests that built it.
- */
+/** One card of the Top Picks row. Holds only what the card shows and what a tap needs. The queue
+ * behind a station is fetched when the card is tapped, never ahead of time, so the row costs
+ * nothing beyond the requests that built it. */
 @Serializable
 data class TopPick(
     val kind: TopPickKind,
@@ -143,12 +125,9 @@ data class TopPick(
     /** The queue a tap starts, for a station. */
     val watch: WatchTarget? = null,
     val mood: TopPickMood? = null,
-    /**
-     * For a Discovery Station with no Discover Mix behind it: track ids to
-     * leave out of the queue (what the listener has already played). The
-     * seed's [artistName] is left out as well, so a station built off an
-     * artist's Mix stays a discovery.
-     */
+    /** For a Discovery Station with no Discover Mix behind it: track ids to leave out of the queue
+     * (what the listener has already played). The seed's [artistName] is left out as well, so a
+     * station built off an artist's Mix stays a discovery. */
     val exclude: List<String> = emptyList(),
     /** Words that steer a mood station toward the listener's own scene, e.g. "bollywood". */
     val hints: List<String> = emptyList(),

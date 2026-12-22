@@ -64,21 +64,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * A music video's picture, the way the web player's videoDeck plays one: a
- * second ExoPlayer, video only and silent, held to the main player's clock.
- *
- * The audio is untouched — it stays in [com.lilybloom.music.playback.PlaybackService]
- * with everything that runs on it (the cache, the EQ, crossfade, Listen
- * Together) — and stays the clock. The picture follows it: its rate nudged a
- * few percent for small drift, a seek for a large one. It streams only while a
- * surface wants it, so a music video playing with the screen off or the player
- * shut costs no more data than the song.
- *
- * Surfaces take turns holding the one decoder, the last one mounted in front —
- * the full player over the mini player, the landscape player over either — as
- * only one of them is ever on screen at a time.
- */
+/** A music video's picture, the way the web player's videoDeck plays one: a second ExoPlayer, video
+ * only and silent, held to the main player's clock. */
 @OptIn(UnstableApi::class)
 object MusicVideoEngine {
 
@@ -117,36 +104,20 @@ object MusicVideoEngine {
     private var loadJob: Job? = null
     private var watchdogJob: Job? = null
 
-    /**
-     * Which load attempt is current, bumped by every [load] and [unload].
-     * Async work captures it and stands down when it moves: a resolve or a
-     * watchdog belonging to the previous track — or to an earlier attempt at
-     * this same video, at another cap — must not write its verdict, its
-     * stream or its failure onto the track that replaced it.
-     */
+    /** Which load attempt is current, bumped by every [load] and [unload]. */
     private var loadGeneration = 0
 
-    /**
-     * The [loadGeneration] whose media source is actually set on [player],
-     * or -1 while the current load is still resolving. The player's listener
-     * callbacks carry no identity of their own, so without this an error or
-     * a first frame left over from the previous track's source, delivered
-     * after [loadedId] already names the next video, was read as that
-     * video's own: it stepped the new video down, or gave up on it outright
-     * and left it on its vinyl sleeve.
-     */
+    /** The [loadGeneration] whose media source is actually set on [player], or -1 while the current
+     * load is still resolving. */
     private var sourceGeneration = -1
 
     /** Whether [player]'s callbacks right now belong to the current load. */
     private fun sourceIsCurrent(): Boolean =
         loadedId != null && sourceGeneration == loadGeneration
 
-    /**
-     * The video the controller last wanted a picture of, so a change of
-     * track is told apart from the same track asking again (a surface
-     * claimed, the player expanded). A new play of a video is owed a fresh
-     * ask; see [forgetVerdict].
-     */
+    /** The video the controller last wanted a picture of, so a change of track is told apart from
+     * the same track asking again (a surface claimed, the player expanded). A new play of a video
+     * is owed a fresh ask; see [forgetVerdict]. */
     private var lastWantedId: String? = null
 
     /** Videos the first-frame watchdog has already retried, by retry count. */
@@ -165,13 +136,8 @@ object MusicVideoEngine {
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
 
-    /**
-     * Tracks with no picture to show on this play of them, so the player
-     * settles on the artwork instead of asking again and again. The verdict
-     * belongs to the play, not to the video: a later play of the same video
-     * asks afresh (see [forgetVerdict]), as does a session change, which can
-     * open an age gate.
-     */
+    /** Tracks with no picture to show on this play of them, so the player settles on the artwork
+     * instead of asking again and again. */
     private val noPicture = HashSet<String>()
 
     /** Videos the age gate stopped, asked as age-restricted from the start. */
@@ -234,11 +200,9 @@ object MusicVideoEngine {
     private val triedFormats = LinkedHashSet<String>()
     private var triedForId: String? = null
 
-    /**
-     * Full failure log for a screenshot/copy verdict: app version, video,
-     * stage, error, formats/clients tried, watchdog, decoder/surface state
-     * and both video toggles. Never stream URLs, headers, tokens or cookies.
-     */
+    /** Full failure log for a screenshot/copy verdict: app version, video, stage, error,
+     * formats/clients tried, watchdog, decoder/surface state and both video toggles. Never stream
+     * URLs, headers, tokens or cookies. */
     private fun diag(videoId: String, stage: String, detail: String) {
         loadStage = stage
         if (triedForId != videoId) {
@@ -399,12 +363,8 @@ object MusicVideoEngine {
         _unavailable.value = _unavailable.value + id
     }
 
-    /**
-     * [id] is owed a fresh ask: its fallback verdict and the retry budgets
-     * spent reaching it belong to an earlier play. What was learned about
-     * the video itself — a cap it could not decode, a client googlevideo
-     * refused, an age gate — is kept, as it only helps the new ask.
-     */
+    /** [id] is owed a fresh ask: its fallback verdict and the retry budgets spent reaching it
+     * belong to an earlier play. */
     private fun forgetVerdict(id: String) {
         noPicture -= id
         watchdogRetried.remove(id)
@@ -430,11 +390,9 @@ object MusicVideoEngine {
         refresh()
     }
 
-    /**
-     * Puts the picture on [view] until the returned release is called, unless
-     * a surface of higher [priority] holds it — the full player's outranks the
-     * mini player's, whichever was mounted last. Main thread.
-     */
+    /** Puts the picture on [view] until the returned release is called, unless a surface of higher
+     * [priority] holds it — the full player's outranks the mini player's, whichever was mounted
+     * last. Main thread. */
     internal fun claim(view: TextureView, priority: Int): () -> Unit {
         releaseJob?.cancel()
         surfaces.removeAll { it.view === view }
@@ -474,13 +432,8 @@ object MusicVideoEngine {
         }
     }
 
-    /**
-     * A decoder handed a new surface mid-stream may not re-fire
-     * onRenderedFirstFrame; without this the new surface stays alpha 0
-     * behind the loading backdrop while frames land on it. Poll briefly
-     * (buffering at hand-off is normal, so one 900ms guess missed it) and
-     * mark the frame once the player is plainly ready with a sized video.
-     */
+    /** A decoder handed a new surface mid-stream may not re-fire onRenderedFirstFrame; without this
+     * the new surface stays alpha 0 behind the loading backdrop while frames land on it. */
     private fun markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
         // The load this hand-off belongs to. If the track moves on while
         // polling, the ready decoder is the old video's, and marking the new
@@ -567,12 +520,9 @@ object MusicVideoEngine {
     private fun refresh(newPlay: Boolean = false) {
         val raw = rawWanted()
         if (newPlay || raw?.videoId != lastWantedId) {
-            // A different video than the one last wanted, or a new play of
-            // the same one: neither inherits the fallback verdict an earlier
-            // play reached, so moving from one music video to the next asks
-            // for the next one's picture instead of standing on artwork.
-            // Within one play the verdict stands, so a pictureless video is
-            // not asked for over and over.
+            // A different video than the one last wanted, or a new play of the same one: neither
+            // inherits the fallback verdict an earlier play reached, so moving from one music
+            // video to the next asks for the next one's picture instead of standing on artwork.
             lastWantedId = raw?.videoId
             raw?.let { forgetVerdict(it.videoId) }
         }
@@ -592,11 +542,8 @@ object MusicVideoEngine {
         load(song.videoId)
     }
 
-    /**
-     * Holds the picture at [height] from now on, or lets it choose with null —
-     * the web player's quality box. The playing video reloads at once, at the
-     * moment the audio is at.
-     */
+    /** Holds the picture at [height] from now on, or lets it choose with null — the web player's
+     * quality box. The playing video reloads at once, at the moment the audio is at. */
     fun setQuality(height: Int?) {
         prefs?.edit()?.apply {
             if (height == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, height)
@@ -626,12 +573,9 @@ object MusicVideoEngine {
             .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
             .any { it.responseCode in REFUSAL_CODES }
 
-    /**
-     * [videoId]'s picture, asked plainly and then — when that found nothing —
-     * as age-restricted, which InnerTubeX needs told: see
-     * [InnerTubeXResolver.extractVideo]. A video that needed it is asked that
-     * way from the start next time.
-     */
+    /** [videoId]'s picture, asked plainly and then — when that found nothing — as age-restricted,
+     * which InnerTubeX needs told: see [InnerTubeXResolver.extractVideo]. A video that needed it
+     * is asked that way from the start next time. */
     private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         val skip = refused[videoId].orEmpty().toSet()
         if (videoId !in ageGated) {
@@ -770,12 +714,9 @@ object MusicVideoEngine {
         }
     }
 
-    /**
-     * First-frame watchdog: a picture that has not landed in time is asked
-     * for once more with a fresh stream (a refused or stale URL is the
-     * usual cause), then given up on so the artwork comes back instead of
-     * a black loading box for the whole song.
-     */
+    /** First-frame watchdog: a picture that has not landed in time is asked for once more with a
+     * fresh stream (a refused or stale URL is the usual cause), then given up on so the artwork
+     * comes back instead of a black loading box for the whole song. */
     private fun startWatchdog(videoId: String, generation: Int) {
         watchdogJob?.cancel()
         watchdogJob = scope.launch {
@@ -881,11 +822,9 @@ object MusicVideoEngine {
             return
         }
         exo.playWhenReady = true
-        // Before the first frame lands, never seek: each seek flushes the
-        // decoder, and on a slow phone the 1.5s cooldown re-seeked before
-        // any frame could render, so the picture stayed black until the
-        // watchdog gave up. The load already starts at the audio's
-        // position; drift correction begins once a frame is on screen.
+        // Before the first frame lands, never seek: each seek flushes the decoder, and on a slow
+        // phone the 1.5s cooldown re-seeked before any frame could render, so the picture stayed
+        // black until the watchdog gave up.
         if (_shownVideoId.value != loadedId) return
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
@@ -933,23 +872,18 @@ object MusicVideoEngine {
     /** How many refused clients a picture is worth before it's given up — the audio's three. */
     private const val MAX_REFUSED_CLIENTS = 3
 
-    /**
-     * What the plain ask fails with when the age gate is why: InnerTubeX names
-     * the gate only when no client answered at all, and otherwise reports the
-     * clients that answered without a picture as no playable stream.
-     */
+    /** What the plain ask fails with when the age gate is why: InnerTubeX names the gate only when
+     * no client answered at all, and otherwise reports the clients that answered without a picture
+     * as no playable stream. */
     private val ESCALATED_REASONS = setOf(
         StreamResolveException.Reason.AGE_RESTRICTED,
         StreamResolveException.Reason.NO_PLAYABLE_STREAM,
     )
 }
 
-/**
- * Where the playing music video shows: [videoId]'s picture, fitted into or
- * cropped to these bounds. Shows nothing until a frame of that video has
- * landed here, so a caller keeps its still artwork underneath and the picture
- * fades in over it. Holds the picture only while the app is on screen.
- */
+/** Where the playing music video shows: [videoId]'s picture, fitted into or cropped to these
+ * bounds. Shows nothing until a frame of that video has landed here, so a caller keeps its still
+ * artwork underneath and the picture fades in over it. */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun AndroidMusicVideo(

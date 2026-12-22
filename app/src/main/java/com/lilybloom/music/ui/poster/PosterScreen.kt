@@ -177,14 +177,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
-/**
- * The song poster editor: up to five songs as floating cards, the user's own
- * photo cut out in front of them (or their video playing behind), and an
- * export as image, moving photo or video with the song on it.
- *
- * Everything is processed on the device. The preview is the renderer's own
- * drawing animated, so the exported file matches what was on screen.
- */
+/** The song poster editor: up to five songs as floating cards, the user's own photo cut out in
+ * front of them (or their video playing behind), and an export as image, moving photo or video
+ * with the song on it. */
 
 private enum class PosterTab { PHOTO, CARDS, CARD_STYLE, BACKGROUND, EFFECTS }
 
@@ -192,11 +187,8 @@ private enum class SongSource { CURRENT, RECENT, LIBRARY, SEARCH }
 
 private enum class ExportAction { SAVE, INSTAGRAM, SHARE }
 
-/**
- * The poster's chosen state: white with near-black type in both themes,
- * outlined so it still reads on a light surface. Elegant and neutral,
- * never the theme's tinted container colour.
- */
+/** The poster's chosen state: white with near-black type in both themes, outlined so it still reads
+ * on a light surface. Elegant and neutral, never the theme's tinted container colour. */
 private val PosterSelectedBackground = Color.White
 private val PosterSelectedForeground = Color(0xFF111114)
 
@@ -257,12 +249,9 @@ internal fun PosterScreen(
     // (cut-out off, the picked photo whole) and cut-out (person in
     // front). It starts original and only a successful cut moves it.
     var cutoutOn by remember { mutableStateOf(false) }
-    // Split layers stand as the third resting state beside original
-    // and cut-out, never on top of either: switching it on puts the
-    // cut-out choice away, and switching it off, or asking for the
-    // cut-out again, returns to the subject standing in front. The
-    // bounds are where the subject stands in the photo, held from the
-    // separation so the subject layer can lock back into the photo.
+    // Split layers stand as the third resting state beside original and cut-out, never on top of
+    // either: switching it on puts the cut-out choice away, and switching it off, or asking for
+    // the cut-out again, returns to the subject standing in front.
     var splitLayers by remember { mutableStateOf(false) }
     var subjectBounds by remember { mutableStateOf<PosterSubjectBounds?>(null) }
     var cutting by remember { mutableStateOf(false) }
@@ -272,13 +261,9 @@ internal fun PosterScreen(
     var personSize by personSizeState
     val personShiftState = remember { mutableFloatStateOf(0f) }
     var personShift by personShiftState
-    // The split photo's own free transform, apart from the person's
-    // size and shift above: shrinking or carrying the split photo
-    // never resizes the standing cut-out, switching the split off
-    // returns to that cut-out exactly as it was left, and switching
-    // it back on finds the photo where it was carried to. The first
-    // split of a photo seeds it from the framing the photo already
-    // stands in, so enabling the split never jumps the picture.
+    // The split photo's own free transform, apart from the person's size and shift above:
+    // shrinking or carrying the split photo never resizes the standing cut-out, switching the
+    // split off returns to that cut-out exactly as it was left.
     val splitPhotoScaleState = remember { mutableFloatStateOf(1f) }
     var splitPhotoScale by splitPhotoScaleState
     val splitPhotoOffsetXState = remember { mutableFloatStateOf(0f) }
@@ -376,14 +361,9 @@ internal fun PosterScreen(
             if (entry.key !in keep) iterator.remove()
         }
     }
-    // One song's sleeve in two stages, the way the player and island
-    // fetch: the small copy the rows already cached goes up first as a
-    // blurred placeholder, so the card shows the song's own colours at
-    // once even on weak wifi, then the poster rung replaces it sharp.
-    // Both stages go through the shared image cache, disk and memory,
-    // so a sleeve any surface has seen is never fetched twice. Loads
-    // run in the screen's scope rather than the selection effect, so
-    // adding a song never cancels the sleeves still on their way.
+    // One song's sleeve in two stages, the way the player and island fetch: the small copy the
+    // rows already cached goes up first as a blurred placeholder, so the card shows the song's own
+    // colours at once even on weak wifi.
     fun prefetchArtwork(songs: List<Song>): List<Job> = songs.mapNotNull { song ->
         val held = artworkCache[song.videoId]
         if (held != null && held.first >= POSTER_ART_PX) return@mapNotNull null
@@ -411,11 +391,8 @@ internal fun PosterScreen(
             }
         }
     }
-    // The songs beside the picked ones in recent and the library: the
-    // queue neighbours a user reaches for next. Their sleeves are
-    // warmed through the shared cache after the picked songs land, at
-    // lower priority and without holding the bitmaps here, so picking
-    // one shows its sleeve with the song instead of after it.
+    // The songs beside the picked ones in recent and the library: the queue neighbours a user
+    // reaches for next.
     fun neighbourSongs(): List<Song> {
         val picked = currentSelected.map { it.videoId }.toSet()
         val neighbours = LinkedHashMap<String, Song>()
@@ -455,11 +432,8 @@ internal fun PosterScreen(
         }
     }
 
-    // Enhancement is applied to copies, so turning it off restores the
-    // original photo object exactly as picked. The enhanced copies are
-    // held against the very bitmaps they were made from: while a new
-    // photo is being enhanced the raw original shows, never the previous
-    // photo's enhanced copy left standing in its place.
+    // Enhancement is applied to copies, so turning it off restores the original photo object
+    // exactly as picked.
     val sourcePhoto = photo ?: videoInfo?.frame
     var enhancedPhoto by remember { mutableStateOf<Pair<Bitmap, Bitmap>?>(null) }
     var enhancedPerson by remember { mutableStateOf<Pair<Bitmap, Bitmap>?>(null) }
@@ -556,12 +530,9 @@ internal fun PosterScreen(
         }
     }
 
-    // The scene is built outside composition and pushed into the
-    // renderer by snapshotFlow: reading every editing value here to
-    // build it subscribed the whole studio to each one, so a card
-    // drag, a person drag or any slider tick recomposed every tab,
-    // chip and export row around the preview. Now only the control
-    // being touched and the preview canvas move.
+    // The scene is built outside composition and pushed into the renderer by snapshotFlow: reading
+    // every editing value here to build it subscribed the whole studio to each one, so a card
+    // drag, a person drag or any slider tick recomposed every tab.
     fun buildScene(): PosterScene {
         val source = photo ?: videoInfo?.frame
         val shownPhoto = if (enhance == PosterEnhance.OFF) {
@@ -608,12 +579,8 @@ internal fun PosterScreen(
             emptyMap(),
         )
     }
-    // Bumped on every scene change so the preview redraws the moment
-    // an edit lands, while its idle animation clock runs at thirty
-    // frames a second below. Without this the two were one clock at
-    // full refresh rate, and the software renderer repainted the
-    // whole poster on the main thread sixty or more times a second
-    // whether anything had changed or not.
+    // Bumped on every scene change so the preview redraws the moment an edit lands, while its idle
+    // animation clock runs at thirty frames a second below.
     val sceneVersionState = remember { mutableIntStateOf(0) }
     LaunchedEffect(renderer) {
         snapshotFlow { buildScene() to artwork }.collect { (scene, sleeves) ->
@@ -689,12 +656,9 @@ internal fun PosterScreen(
         exporting = true
         exportProgress = 0
         scope.launch {
-            // The file gets the sharp sleeve even when the preview is
-            // still showing the blurred placeholder on a slow
-            // connection: any picked sleeve below poster rung is
-            // finished first, through the same cache the prefetch
-            // warmed, and the renderer is handed the result outright
-            // rather than waiting for the next recomposition.
+            // The file gets the sharp sleeve even when the preview is still showing the blurred
+            // placeholder on a slow connection: any picked sleeve below poster rung is finished
+            // first, through the same cache the prefetch warmed.
             val unfinished = selected.filter {
                 (artworkCache[it.videoId]?.first ?: 0) < POSTER_ART_PX
             }
@@ -852,21 +816,12 @@ internal fun PosterScreen(
         }
     }
 
-    // The preview stays pinned at the top and shrinks toward a third of
-    // the screen as the controls below scroll, the way a video editor
-    // keeps the frame in sight; scrolling back to the top grows it again.
-    //
-    // The studio takes no overscroll: the app's rubber band let the
-    // controls travel past their last row and hang there, so the export
-    // buttons ended a pull beyond the end of the scroll. With the effect
-    // off every scroll in here — the controls, the chip rows, the song
-    // picker — stops and clamps exactly at its end.
+    // The preview stays pinned at the top and shrinks toward a third of the screen as the controls
+    // below scroll, the way a video editor keeps the frame in sight; scrolling back to the top
+    // grows it again.
     val controlsScroll = rememberScrollState()
-    // The preview's travel, known here so the controls can reserve the
-    // same distance at their foot: as the frame shrinks the controls'
-    // viewport grows by exactly that much, and without the reserve the
-    // scroll range would shrink under the finger and clamp the frame
-    // back tall near the end — the preview reading as stuck.
+    // The preview's travel, known here so the controls can reserve the same distance at their
+    // foot: as the frame shrinks the controls' viewport grows by exactly that much.
     val configuration = LocalConfiguration.current
     val previewHeights = posterPreviewHeights(configuration, ratio)
     val shrinkReserveDp = (previewHeights.first - previewHeights.second)
@@ -878,12 +833,9 @@ internal fun PosterScreen(
             .padding(
                 start = contentPadding.calculateLeftPadding(LocalLayoutDirection.current),
                 end = contentPadding.calculateRightPadding(LocalLayoutDirection.current),
-                // The preview's top edge stands level with the back
-                // button: the shell reserves the whole top bar above the
-                // studio, and the button itself sits centred in that bar,
-                // half its own height below the bar's top. Lifting the
-                // studio by the bar's content height puts the frame's
-                // top on the button's top, the floating chrome over it.
+                // The preview's top edge stands level with the back button: the shell reserves the
+                // whole top bar above the studio, and the button itself sits centred in that bar,
+                // half its own height below the bar's top.
                 top = (contentPadding.calculateTopPadding() - TopBarContentHeight)
                     .coerceAtLeast(0.dp),
                 bottom = contentPadding.calculateBottomPadding(),
@@ -1053,12 +1005,8 @@ internal fun PosterScreen(
                     videoInfo = null
                     cutoutFailed = false
                 },
-                // Removing the background is only ever offered from a
-                // cut-out that exists; restoring always returns to the
-                // original photo object, untouched. Asking for the
-                // cut-out while the layers are split leaves the split
-                // behind, and splitting puts the cut-out away: the
-                // three states are one choice, never stacked.
+                // Removing the background is only ever offered from a cut-out that exists;
+                // restoring always returns to the original photo object, untouched.
                 onCutoutChange = { wanted ->
                     if (wanted) splitLayers = false
                     cutoutOn = wanted && person != null
@@ -1066,15 +1014,9 @@ internal fun PosterScreen(
                 onSplitLayersChange = { wanted ->
                     splitLayers = wanted && person != null && subjectBounds != null
                     cutoutOn = !splitLayers && person != null
-                    // The first split of this photo stands where the
-                    // photo already stands: the cover framing the size
-                    // and shift gave it, with the size held at the
-                    // cover fit it was drawn at and the shift held to
-                    // the overflow it could actually travel, so
-                    // enabling the split never jumps the picture.
-                    // After that the split photo keeps its own place
-                    // across every toggle, and the person's size and
-                    // shift are never written here.
+                    // The first split of this photo stands where the photo already stands: the
+                    // cover framing the size and shift gave it, with the size held at the cover
+                    // fit it was drawn at and the shift held to the overflow it could actually
                     if (splitLayers && !splitTransformSeeded) {
                         val seededScale = personSize.coerceIn(1f, SPLIT_PHOTO_MAX_SCALE)
                         splitPhotoScale = seededScale
@@ -1256,15 +1198,8 @@ internal fun PosterScreen(
                 modifier = Modifier.size(24.dp),
             )
         }
-        // The tabs as a floating pill at the foot, in the Home pill's
-        // shape: Foto, Lagu, Kartu, Latar, Efek. The shell already pads
-        // this studio's foot by the navigation inset, so the pill's own
-        // 10dp is its lift above the gesture bar — except with the
-        // gesture hint switched off, when that inset is zero and the
-        // pill would drop to the screen's very edge. Top the lift up to
-        // the floating bars' floor in that case alone, matching the
-        // lyric video studio; with the hint, or three-button
-        // navigation, showing, nothing changes.
+        // The tabs as a floating pill at the foot, in the Home pill's shape: Foto, Lagu, Kartu,
+        // Latar, Efek.
         val pillFloorTopUp = (
             floatingBarInsets.asPaddingValues().calculateBottomPadding() -
                 contentPadding.calculateBottomPadding()
@@ -1423,13 +1358,8 @@ private fun formatClock(seconds: Float): String {
     }
 }
 
-/**
- * The frame's two heights at [ratio]: large at the top of the scroll,
- * mini once the controls have moved. The mini height is the lyric video
- * studio's preview height, so both studios settle to the same frame;
- * the large height uses the room the top-aligned frame gains. A wide
- * ratio is already mini at full width and does not travel.
- */
+/** The frame's two heights at [ratio]: large at the top of the scroll, mini once the controls have
+ * moved. */
 private fun posterPreviewHeights(
     configuration: android.content.res.Configuration,
     ratio: PosterRatio,
@@ -1442,15 +1372,8 @@ private fun posterPreviewHeights(
     return expanded to collapsed
 }
 
-/**
- * The preview pinned over the controls, the lyric video studio's shape
- * with the travel the poster needs: it stands large at the top, its top
- * edge level with the back button, and scrolling the setup below shrinks
- * it one-to-one to the mini preview stuck at the top, setup roomy under
- * it; scrolling back to the top grows it again. The size is set outright
- * rather than left to aspect-ratio constraints, which could hold the
- * frame at its tall size while the controls scrolled under it.
- */
+/** The preview pinned over the controls, the lyric video studio's shape with the travel the poster
+ * needs: it stands large at the top, its top edge level with the back button. */
 @Composable
 private fun StickyPosterPreview(
     tab: PosterTab,
@@ -1494,11 +1417,9 @@ private fun StickyPosterPreview(
         }
     }
     val previewWidth = previewHeight * ratio.widthRatio / ratio.heightRatio
-    // The preview bitmap's short side at the size the expanded frame is
-    // actually shown, capped where it always was: a low density phone
-    // no longer renders pixels its screen cannot show, and the bitmap
-    // never resizes mid-scroll, which would thrash the background
-    // cache under the finger.
+    // The preview bitmap's short side at the size the expanded frame is actually shown, capped
+    // where it always was: a low density phone no longer renders pixels its screen cannot show,
+    // and the bitmap never resizes mid-scroll.
     val expandedWidth = expandedHeight * ratio.widthRatio / ratio.heightRatio
     val bitmapShortSidePx = remember(expandedWidth, expandedHeight, density.density) {
         (minOf(expandedWidth, expandedHeight) * density.density)
@@ -1530,11 +1451,9 @@ private fun StickyPosterPreview(
             previewWidthDp = previewWidth,
             previewHeightDp = previewHeight,
             bitmapShortSidePx = bitmapShortSidePx,
-            // Strict tab locking, one thing editable at a time: the
-            // photo only on the photo tab, the cards only on the card
-            // style tab, and on every other tab — cards, background,
-            // effects — both are locked in the preview and a finger
-            // there scrolls the setup instead of moving the poster.
+            // Strict tab locking, one thing editable at a time: the photo only on the photo tab,
+            // the cards only on the card style tab, and on every other tab — cards, background,
+            // effects.
             lockPerson = tab != PosterTab.PHOTO,
             lockCards = tab != PosterTab.CARD_STYLE,
             onPreviewScroll = onPreviewScroll,
@@ -1571,19 +1490,8 @@ private fun PosterPreview(
     lockCards: Boolean,
     onPreviewScroll: (Float) -> Unit,
 ) {
-    // The preview renders on a background thread into a triple buffer
-    // and publishes finished frames; the canvas below only blits the
-    // newest one. Rendering the whole poster in software inside the
-    // draw phase put every frame on the main thread, where scroll,
-    // sliders and touches queued behind it: that was the studio's lag,
-    // however well the layers were cached. The clock is unchanged:
-    // thirty frames a second idle, the same bob, sway and effects at
-    // the same speed, and an edit wakes the loop at once instead of
-    // waiting for the next tick, so a drag still answers in the frame
-    // it lands. Edits that land mid-frame conflate to the newest
-    // scene, never a queue of stale ones. Three buffers mean the
-    // published frame is never the one being drawn into, nor the one
-    // drawn into next, so the canvas can never read a half frame.
+    // The preview renders on a background thread into a triple buffer and publishes finished
+    // frames; the canvas below only blits the newest one.
     val (previewW, previewH) = ratio.size(bitmapShortSidePx)
     val previewFrameState = remember {
         mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
@@ -1646,13 +1554,9 @@ private fun PosterPreview(
             .clip(RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(ratio) {
-                // The first finger owns the drag and the card follows it
-                // exactly. A second finger only pinches and turns around
-                // that anchor: landing or lifting it never re-anchors the
-                // gesture, so the card cannot jump to the second finger or
-                // snap back when it leaves. Only the active card carries
-                // the marker; tapping it again puts the marker away. A
-                // touch that misses card and person scrolls the controls.
+                // The first finger owns the drag and the card follows it exactly. A second finger
+                // only pinches and turns around that anchor: landing or lifting it never
+                // re-anchors the gesture, so the card cannot jump to the second finger or snap
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val scaleX = previewW / size.width.toFloat()
@@ -1672,15 +1576,8 @@ private fun PosterPreview(
                         return kotlin.math.abs(localX) <= projectedWidth / 2f &&
                             kotlin.math.abs(localY) <= frame.height / 2f
                     }
-                    // Front-layer cards first, then the person, then the
-                    // cards behind them: the finger lands on what is seen.
-                    // A locked side is passed straight through: with the
-                    // photo locked a card behind it still takes the drag,
-                    // and with the cards locked the photo takes it instead.
-                    // Read once, with the hit frames below: while the
-                    // layers are split the photo rectangle is the drag
-                    // target and the gesture writes the split photo's
-                    // own transform, never the person's.
+                    // Front-layer cards first, then the person, then the cards behind them: the
+                    // finger lands on what is seen.
                     val splitActive = currentRenderer.scene.splitActive
                     val transformsNow = cardTransforms.value
                     val hitCard = if (currentLockCards) {
@@ -1827,12 +1724,9 @@ private fun PosterPreview(
                             currentOnCardTransform(hitCard.videoId, transform)
                             }
                         } else if (splitActive) {
-                            // The whole split photo, freely: carried in
-                            // either direction over the chosen ground
-                            // and pinched below its cover size as well
-                            // as past it, subject locked inside it.
-                            // The turn a card would take is not the
-                            // photo's, exactly as the person's never was.
+                            // The whole split photo, freely: carried in either direction over the
+                            // chosen ground and pinched below its cover size as well as past it,
+                            // subject locked inside it. The turn a card would take is not the
                             splitOffsetX = (splitOffsetX + moveX).coerceIn(
                                 -SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET,
                             )
@@ -2056,15 +1950,9 @@ private fun PhotoTab(
                 enabled = cutoutAvailable && !cutting,
                 onCheckedChange = onCutoutChange,
             )
-            // The photo split into its background and subject layers,
-            // cards between them, the picture itself left whole and
-            // sharp over the background tab's ground, at whatever size
-            // and place the drag, pinch and sliders below give it. The
-            // same iOS switch row as the cut-out above it, glass and
-            // all, and only ever offered once a subject exists to
-            // separate. While it stands, the cut-out switch above
-            // rests off and the blend below rests with it; asking for
-            // either again leaves the split behind.
+            // The photo split into its background and subject layers, cards between them, the
+            // picture itself left whole and sharp over the background tab's ground, at whatever
+            // size and place the drag, pinch and sliders below give it.
             SwitchRow(
                 label = stringResource(R.string.poster_split_layers),
                 checked = splitLayers,
@@ -2146,12 +2034,9 @@ private fun PhotoTab(
             }
         }
         if (hasPhoto && splitLayers) {
-            // The split photo's own size and place, the same transform
-            // the preview drag and pinch write: below the cover size
-            // the whole photo stands over the background tab's ground,
-            // and it travels in either direction. The person's sliders
-            // rest untouched underneath, for the moment the split is
-            // switched off.
+            // The split photo's own size and place, the same transform the preview drag and pinch
+            // write: below the cover size the whole photo stands over the background tab's ground,
+            // and it travels in either direction.
             SliderRow(
                 label = stringResource(R.string.poster_size),
                 value = splitPhotoScale.value,
@@ -2197,13 +2082,8 @@ private fun PhotoTab(
     }
 }
 
-/**
- * The finishing effect. Design arrives as state and is read here, so
- * the intensity slider recomposes this tab alone. The watermark is
- * mandatory and has no switch here or anywhere else; its template
- * position is the one watermark choice, shared with the lyric video
- * studio, and every option still draws the mark.
- */
+/** The finishing effect. Design arrives as state and is read here, so the intensity slider
+ * recomposes this tab alone. */
 @Composable
 private fun EffectsTab(
     design: State<PosterDesign>,
@@ -2247,12 +2127,9 @@ private fun EffectsTab(
     }
 }
 
-/**
- * Background presets plus the user's own: a colour or gradient of their
- * choosing, a photograph picked for the background alone (never the main
- * photo, so the person is not drawn twice), and blur and brightness over
- * whichever background is showing.
- */
+/** Background presets plus the user's own: a colour or gradient of their choosing, a photograph
+ * picked for the background alone (never the main photo, so the person is not drawn twice), and
+ * blur and brightness over whichever background is showing. */
 @Composable
 private fun BackgroundTab(
     designState: State<PosterDesign>,
@@ -2397,11 +2274,8 @@ private val POSTER_CUSTOM_COLORS = listOf(
     0xFF232946.toInt(),
 )
 
-/**
- * The card style tab edits one song card at a time. The card at the top
- * names the song being edited; tapping it opens the picker, and every
- * control below then belongs to that card alone.
- */
+/** The card style tab edits one song card at a time. The card at the top names the song being
+ * edited; tapping it opens the picker, and every control below then belongs to that card alone. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CardStyleTab(
@@ -2928,11 +2802,9 @@ private fun arrangementLabelRes(preset: PosterArrangement): Int = when (preset) 
     PosterArrangement.RANDOM -> R.string.poster_arrange_random
 }
 
-/**
- * One arrangement preset as a tile: a mini preview of where the current
- * cards would stand, drawn from the very slots applying it writes, over
- * its name. The chosen tile carries the white selected surface.
- */
+/** One arrangement preset as a tile: a mini preview of where the current cards would stand, drawn
+ * from the very slots applying it writes, over its name. The chosen tile carries the white
+ * selected surface. */
 @Composable
 private fun ArrangementTile(
     preset: PosterArrangement,
@@ -3155,11 +3027,8 @@ private fun CardsTab(
     }
 }
 
-/**
- * One pickable song in the cards tab. Split out with stable parameters
- * so toggling one song recomposes that row alone, not the whole list of
- * sleeves under it.
- */
+/** One pickable song in the cards tab. Split out with stable parameters so toggling one song
+ * recomposes that row alone, not the whole list of sleeves under it. */
 @Composable
 private fun PosterSongRow(
     song: Song,
@@ -3456,11 +3325,9 @@ private fun ExportSection(
                 val songDurationSeconds = parseDurationSeconds(song?.durationText)
                 val songSeconds = (songDurationSeconds ?: 240).toFloat()
                 val maxStart = (songSeconds - durationSeconds).coerceAtLeast(0f)
-                // Best Part: the same start the player and the year story
-                // use, from YouTube's most-replayed curve and the first
-                // chorus in the synced lyrics, set straight onto the
-                // slider. While a preview is running it jumps there and
-                // plays on, so the chorus is heard, not just pointed at.
+                // Best Part: the same start the player and the year story use, from YouTube's
+                // most-replayed curve and the first chorus in the synced lyrics, set straight onto
+                // the slider.
                 var findingBestPart by remember { mutableStateOf(false) }
                 val exportScope = rememberCoroutineScope()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3508,16 +3375,9 @@ private fun ExportSection(
                         }
                     }
                 }
-                // The slider is the song's own clock, on one fixed scale
-                // the whole song long whether the preview is running or
-                // not, so the thumb never rescales under the finger: at
-                // rest it stands on the start point, while the preview
-                // plays it runs with the music and the timer counts with
-                // it. Dragging or tapping lands on a new start point a
-                // whole second at a time, across seconds or minutes as
-                // far as the finger travels, and a running preview jumps
-                // there on release. A bare track and a round thumb: no
-                // step ticks and no end-stop dot along it.
+                // The slider is the song's own clock, on one fixed scale the whole song long
+                // whether the preview is running or not, so the thumb never rescales under the
+                // finger: at rest it stands on the start point.
                 var dragSeconds by remember { mutableStateOf<Float?>(null) }
                 LaunchedEffect(previewingAudio) { dragSeconds = null }
                 val shownStart = dragSeconds ?: audioStartSeconds
@@ -3618,14 +3478,9 @@ private fun ExportSection(
             }
         }
         if (kind != PosterExportKind.IMAGE) {
-            // The size this choice lands near, from the same budget
-            // the encoder is handed, so a long or fast motion photo
-            // or GIF is a few megabytes the user can see coming
-            // rather than a surprise in the gallery. The GIF figure
-            // is the modelled size of the plan a typical poster
-            // gets, capped at the hard budget the export enforces;
-            // the export probes the real poster and re-plans from
-            // its measured motion to land near it.
+            // The size this choice lands near, from the same budget the encoder is handed, so a
+            // long or fast motion photo or GIF is a few megabytes the user can see coming rather
+            // than a surprise in the gallery.
             val estimateMb = if (kind == PosterExportKind.GIF) {
                 posterGifEstimateBytes(durationSeconds, ratio) / 1_000_000f
             } else {
@@ -3754,14 +3609,7 @@ private val POSTER_BUILTIN_FONTS = listOf(
     PosterFont.CASUAL,
 )
 
-/**
- * The card font choice: a row naming the current face, opening the font
- * popup. The choice is the poster's, shared by every card, and an
- * imported pick writes the shared selected_font_path selection, so the
- * same imported face is selected wherever the app offers one. When the
- * selected imported file is gone the row falls back to naming the app
- * face, which is what the renderer draws.
- */
+/** The card font choice: a row naming the current face, opening the font popup. */
 @Composable
 private fun PosterFontRow(
     font: PosterFont,
@@ -3975,12 +3823,9 @@ private fun PosterFontRow(
     }
 }
 
-/**
- * One face in the font popup: the sample line set in the face itself —
- * the very typeface the renderer will draw the card with — over its
- * name, the chosen row on the white selected surface with its check,
- * and a delete affordance on imported faces alone.
- */
+/** One face in the font popup: the sample line set in the face itself — the very typeface the
+ * renderer will draw the card with — over its name, the chosen row on the white selected surface
+ * with its check, and a delete affordance on imported faces alone. */
 @Composable
 private fun FontChoiceRow(
     label: String,
@@ -4075,11 +3920,9 @@ private fun FontChoiceRow(
     }
 }
 
-/**
- * The song for the exported video, from the cards on the poster, recent
- * plays, the library, or search. The same wide, centred popup shape as the
- * card picker, with the chosen song checked at the right.
- */
+/** The song for the exported video, from the cards on the poster, recent plays, the library, or
+ * search. The same wide, centred popup shape as the card picker, with the chosen song checked at
+ * the right. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AudioSongPickerDialog(
@@ -4244,13 +4087,7 @@ private fun AudioSongPickerDialog(
     }
 }
 
-/**
- * Whether the Appearance Liquid Glass setting is on and this device can
- * draw it. The studio's control surfaces read it to thin their fills and
- * wear the glass rim (see [liquidGlassRim]); the selected white state is
- * untouched either way, and nothing here samples the backdrop, so the
- * preview's frame budget is spent on the preview.
- */
+/** Whether the Appearance Liquid Glass setting is on and this device can draw it. */
 @Composable
 private fun posterGlassOn(): Boolean =
     LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -4466,14 +4303,9 @@ private fun PosterIosSlider(
     )
 }
 
-/**
- * One non-time slider with its signed percent beside the label. The
- * neutral value stands at the middle of the track and reads 0%: left of
- * it reads minus, right of it plus, down to -100% and up to +100% at the
- * ends, whatever the underlying range is. A one-way slider passes its
- * start as the neutral value and simply reads 0% to 100%. Time sliders
- * keep their mm:ss timer instead.
- */
+/** One non-time slider with its signed percent beside the label. The neutral value stands at the
+ * middle of the track and reads 0%: left of it reads minus, right of it plus, down to -100% and up
+ * to +100% at the ends, whatever the underlying range is. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SliderRow(
@@ -4541,13 +4373,8 @@ private fun SliderRow(
     }
 }
 
-/**
- * One choice among a few, picked from the app's own elegant popup, the
- * same shape as the song card picker, instead of a list running down the
- * tab. The row in the tab names the current choice; tapping it opens the
- * popup, and the chosen row there carries the white selected surface and
- * its check.
- */
+/** One choice among a few, picked from the app's own elegant popup, the same shape as the song card
+ * picker, instead of a list running down the tab. */
 @Composable
 private fun <T> ChoicePopupRow(
     title: String,
@@ -4677,13 +4504,9 @@ private fun <T> ChoicePopupRow(
     }
 }
 
-/**
- * Hears the exported video's song before exporting: the chosen stretch,
- * from the start point for the chosen length, on a player of its own so the
- * preview leaves no trace in the queue, the history or the notification.
- * Audio focus is not requested, matching the year story's clips; the main
- * player is the user's to pause.
- */
+/** Hears the exported video's song before exporting: the chosen stretch, from the start point for
+ * the chosen length, on a player of its own so the preview leaves no trace in the queue, the
+ * history or the notification. */
 @androidx.annotation.OptIn(UnstableApi::class)
 private class PosterAudioPreview(private val context: android.content.Context) {
     var onEnded: (() -> Unit)? = null
@@ -4734,11 +4557,9 @@ private class PosterAudioPreview(private val context: android.content.Context) {
         return true
     }
 
-    /**
-     * Where the preview has reached in the song, in milliseconds. The
-     * player's own position counts from the clip's start, so the clip's
-     * offset in the song is added back for the timer and the thumb.
-     */
+    /** Where the preview has reached in the song, in milliseconds. The player's own position counts
+     * from the clip's start, so the clip's offset in the song is added back for the timer and the
+     * thumb. */
     fun positionMs(): Long {
         if (!playerDelegate.isInitialized()) return clipStartMs
         return clipStartMs + player.currentPosition.coerceAtLeast(0L)

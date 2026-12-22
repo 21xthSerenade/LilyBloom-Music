@@ -17,11 +17,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * A cover that fails to download on a weak connection is asked for again
- * at the same resolution, a bounded number of times; a cover the server
- * says does not exist is not.
- */
+/** A cover that fails to download on a weak connection is asked for again at the same resolution, a
+ * bounded number of times; a cover the server says does not exist is not. */
 class ThumbnailRetryTest {
 
     private val url = "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg"

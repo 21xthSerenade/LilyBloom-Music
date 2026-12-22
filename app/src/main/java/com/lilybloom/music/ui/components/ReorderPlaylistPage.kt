@@ -61,23 +61,8 @@ import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.theme.ArtworkPalette
 
-/**
- * Rearranges one of the account's playlists: every entry with a handle to drag
- * it by, and nothing sent until Save.
- *
- * Drawn in place of the playlist page's own track list, on that page's
- * artwork colours ([palette]), rather than in a sheet over it — the page is
- * already the playlist, and a sheet's own drag-to-dismiss was one more
- * gesture competing with the rows'. Back closes it, as the X does.
- *
- * Held locally and saved as one edit, rather than sent a move at a time while
- * dragging, because a drag passes through a dozen positions on the way to the
- * one it was meant for, and each of those would otherwise be a request that
- * could land out of order with the next.
- *
- * [entries] is the playlist as YouTube has it now — loading, failed, or the
- * list to start from. [saving] holds the form while the edit is out.
- */
+/** Rearranges one of the account's playlists: every entry with a handle to drag it by, and nothing
+ * sent until Save. */
 @Composable
 fun ReorderPlaylistPage(
     playlist: UserPlaylist,
@@ -172,16 +157,8 @@ fun ReorderPlaylistPage(
     }
 }
 
-/**
- * The drag itself, over a lazy list so a playlist of hundreds of tracks
- * doesn't compose all of them at once.
- *
- * The held row keeps two numbers: which entry it is ([held], by set-video-id)
- * and how far it is drawn from its own slot ([offset]). Each time its centre
- * crosses into a neighbour the two trade places in [order], and the offset is
- * reduced by exactly the distance its slot just moved, so the row stays under
- * the finger rather than jumping with the swap.
- */
+/** The drag itself, over a lazy list so a playlist of hundreds of tracks doesn't compose all of
+ * them at once. */
 @Composable
 private fun ReorderableSongList(
     order: MutableList<Song>,

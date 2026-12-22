@@ -7,16 +7,8 @@ import androidx.core.app.NotificationCompat
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
 
-/**
- * The shade presence for uploads, shaped like the download one: an ongoing
- * progress row while bytes are moving, replaced by the batch summary when it
- * lands.
- *
- * A plain notification rather than a foreground service — uploads run in the
- * UI scope and die with it, so there is no background work to keep alive.
- * Every post is caught: without the notification permission the shade simply
- * never shows, and that must not fail the batch.
- */
+/** The shade presence for uploads, shaped like the download one: an ongoing progress row while
+ * bytes are moving, replaced by the batch summary when it lands. */
 object WebDavUploadNotifications {
 
     fun postProgress(

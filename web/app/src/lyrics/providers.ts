@@ -3,11 +3,9 @@ import { decodeEntities, parseEnhancedLrc, parseLrc, parseProvider, parseTtml, p
 import { findLyricsBrowseId, timedYoutubeLyrics } from './youtube';
 import { lyricsGet, urlWith } from './http';
 
-/**
- * Every provider, ported from shared/…/data/lyrics/<Name>.kt. Each takes the
- * cleaned query and answers with parsed lines (plus the original TTML where
- * the host sent Apple's), or null for a miss. None of them throws.
- */
+/** Every provider, ported from shared/…/data/lyrics/<Name>.kt. Each takes the cleaned query and
+ * answers with parsed lines (plus the original TTML where the host sent Apple's), or null for a
+ * miss. None of them throws. */
 
 export interface LyricsQuery {
   videoId: string;

@@ -15,27 +15,9 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/**
- * An artist's photo as Apple Music shows it — the square portrait on their
- * artist page — found from nothing but their name. Top Picks draws its
- * artists with these rather than YouTube's channel art.
- *
- * Two public, unauthenticated requests, both small:
- *  - the iTunes search API turns the name into the artist's Apple Music
- *    page, taken only when the name it gives back is the name asked for *and*
- *    that Apple artist shares a song or release title with the YouTube
- *    artist's own page ([AppleCatalogue]) — a name alone has put another
- *    "Krsna"'s face on KR$NA;
- *  - that page's `og:image`, read off the first few kilobytes of the page —
- *    the tag sits near the top of a document that runs to most of a megabyte,
- *    so the rest is never downloaded.
- *
- * The photo comes back as an `is1-ssl.mzstatic.com` template whose last path
- * segment is the size; callers ask for the size they draw at (see the UI's
- * `croppedAt`). Answers, misses included, are kept for the process and handed
- * to [seed] / [snapshot] to outlive it, so a row rebuilt on every Home open
- * looks each artist up once.
- */
+/** An artist's photo as Apple Music shows it — the square portrait on their artist page — found
+ * from nothing but their name. Top Picks draws its artists with these rather than YouTube's
+ * channel art. */
 object AppleArtistPhotos {
 
     private const val TAG = "AppleArtistPhotos"
@@ -153,13 +135,9 @@ object AppleArtistPhotos {
             null
         }
 
-    /**
-     * A portrait rather than a stand-in. Apple's artist photos live under
-     * `Features…` or `AMCArtistImages…`; an artist it has no photo of gets the
-     * cover of one of their records instead (`Music…`), which on a card billed
-     * "Featuring" reads as a film poster, not a person — so that counts as no
-     * photo.
-     */
+    /** A portrait rather than a stand-in. Apple's artist photos live under `Features…` or
+     * `AMCArtistImages…`; an artist it has no photo of gets the cover of one of their records
+     * instead (`Music…`), which on a card billed "Featuring" reads as a film poster. */
     private fun isArtistPhoto(url: String): Boolean {
         val bucket = url.substringAfter("mzstatic.com/image/thumb/", "").substringBefore('/')
         return bucket.startsWith("Features") || bucket.startsWith("AMCArtistImages")

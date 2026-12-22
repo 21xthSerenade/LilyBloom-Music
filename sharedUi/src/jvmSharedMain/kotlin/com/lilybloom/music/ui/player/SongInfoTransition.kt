@@ -185,11 +185,9 @@ internal class SongInfoTransition(private val scope: CoroutineScope) {
     }
 }
 
-/**
- * Only the info column occupies this viewport. Each block retains its own
- * leading layout: explicit blocks start at their badge, others at their title.
- * The fixed right edge is the marquee's end, before the stationary action row.
- */
+/** Only the info column occupies this viewport. Each block retains its own leading layout: explicit
+ * blocks start at their badge, others at their title. The fixed right edge is the marquee's end,
+ * before the stationary action row. */
 @Composable
 internal fun SlidingSongInfo(
     song: Song,

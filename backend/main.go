@@ -176,18 +176,8 @@ func clientIP(r *http.Request) string {
 	return r.RemoteAddr
 }
 
-// forwardedClientIP returns the address our own proxy says the request came
-// from, or "" when the header cannot be trusted.
-//
-// The list is append-only as a request passes through proxies, so the *last*
-// entry is the one written by the proxy directly in front of us, and every
-// entry before it was supplied by the client and may be anything at all. The
-// first entry is what an attacker writes to look like somebody else, and
-// trusting it made the per-IP limits evadeable by setting a header.
-//
-// The nearest entry has to parse as an address. If it does not, the header is
-// malformed and the caller falls back to the socket address rather than
-// guessing which of several unverified values was meant.
+// forwardedClientIP returns the address our own proxy says the request came from, or "" when the
+// header cannot be trusted.
 func forwardedClientIP(header string) string {
 	parts := strings.Split(header, ",")
 	for i := len(parts) - 1; i >= 0; i-- {
@@ -248,11 +238,8 @@ func parseBearerToken(r *http.Request) string {
 	return ""
 }
 
-// Browsers cannot set headers on a WebSocket handshake, so the web player
-// offers its token as a subprotocol instead: "lilybloom.v1, lilybloom.token.<hex>".
-// It still stays out of the URL, and so out of access logs, which is the reason
-// the header was chosen; the server answers with "lilybloom.v1" alone and never
-// echoes the token.
+// Browsers cannot set headers on a WebSocket handshake, so the web player offers its token as a
+// subprotocol instead: "lilybloom.v1, lilybloom.token.<hex>".
 const (
 	socketProtocol    = "lilybloom.v1"
 	socketTokenPrefix = "lilybloom.token."
@@ -353,13 +340,7 @@ func handleLiveStats(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusOK, presenceTracker.Counts())
 }
 
-// handleLiveBadge draws the README's "listening now" badge itself. Going
-// through shields.io meant its 2-5 minute cache stacked on GitHub's camo
-// proxy, so the README trailed the real count by minutes. no-cache here is
-// what camo honours, so every README view gets the current number.
-//
-// The geometry copies shields' for-the-badge render byte for byte: a fixed
-// 124.25px label, bold Verdana digits at 8.25px each, 12px padding a side.
+// handleLiveBadge draws the README's "listening now" badge itself.
 func handleLiveBadge(w http.ResponseWriter, r *http.Request) {
 	value := fmt.Sprint(presenceTracker.Counts().Online)
 	valueWidth := 8.25*float64(len(value)) + 24
@@ -481,18 +462,9 @@ func handleJoinParty(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// handlePreviewParty answers who is in a party, without a token and without
-// joining it.
-//
-// Deliberately unauthenticated: the whole point is to let somebody who has been
-// handed a code see who they would be joining before they commit a device slot
-// to it. What it discloses — display names, avatars, how full the party is — is
-// exactly what joining would disclose a second later, and anyone holding a code
-// can join. What it does not disclose is what the party is playing, its queue,
-// member or user ids, or anything that would let a caller act on the party.
-//
-// Not rate-limited beyond the service-wide limits: it takes no locks it does
-// not release, allocates a short slice, and creates nothing.
+// handlePreviewParty answers who is in a party, without a token and without joining it.
+// Deliberately unauthenticated: the whole point is to let somebody who has been handed a code see
+// who they would be joining before they commit a device slot to it.
 func handlePreviewParty(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
 	p, err := store.Get(code)
@@ -1327,11 +1299,9 @@ func startHeartbeatTicker() {
 	runHeartbeatPasses(interval, 0, heartbeatPass)
 }
 
-// runHeartbeatPasses drives [pass] from a ticker. Passes are strictly
-// sequential: one that is waiting on a stalled socket still has to return before
-// the next starts, so slow parties cannot make heartbeat passes pile up. A
-// [limit] above zero runs that many passes and returns, which is how the
-// scheduling is tested without waiting for the production interval.
+// runHeartbeatPasses drives [pass] from a ticker. Passes are strictly sequential: one that is
+// waiting on a stalled socket still has to return before the next starts, so slow parties cannot
+// make heartbeat passes pile up.
 func runHeartbeatPasses(interval time.Duration, limit int, pass func()) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -1347,13 +1317,8 @@ func runHeartbeatPasses(interval time.Duration, limit int, pass func()) {
 	}
 }
 
-// heartbeatFanOut writes one party's heartbeat per goroutine, because a single
-// broadcast waits for every target write and each of those is capped by the
-// socket write deadline: sequentially, one client that stopped reading would hold
-// the heartbeat of every party after it [SEC-13].
-//
-// A panic in one party's write is contained rather than fatal, since it now runs
-// on a goroutine of its own.
+// heartbeatFanOut writes one party's heartbeat per goroutine, because a single broadcast waits for
+// every target write and each of those is capped by the socket write deadline: sequentially.
 func heartbeatFanOut(codes []string, beat func(code string)) {
 	var wg sync.WaitGroup
 	for _, code := range codes {

@@ -50,13 +50,9 @@ private val LineShape = RoundedCornerShape(4.dp)
 private val TitleWidths = listOf(0.68f, 0.46f, 0.58f, 0.74f, 0.52f)
 private val SubtitleWidths = listOf(0.34f, 0.44f, 0.27f, 0.38f, 0.31f)
 
-/**
- * One placeholder block, with a highlight sweeping across it.
- *
- * The sweep is read inside the draw block rather than the composable body: a
- * screenful of these would otherwise recompose on every animation frame, and
- * all any of them needs per frame is a fresh gradient.
- */
+/** One placeholder block, with a highlight sweeping across it. The sweep is read inside the draw
+ * block rather than the composable body: a screenful of these would otherwise recompose on every
+ * animation frame. */
 @Composable
 fun ShimmerBox(modifier: Modifier = Modifier, shape: Shape = BlockShape) {
     val base = MaterialTheme.colorScheme.surfaceVariant
@@ -182,13 +178,9 @@ private fun RecentsHeaderSkeleton() {
     }
 }
 
-/**
- * The compact carousel of square cards.
- *
- * Built on a [LazyRow] with scrolling off rather than a plain [Row], so a card
- * running past the right edge is measured and clipped exactly as the real
- * shelf's is — which is the whole point of a skeleton.
- */
+/** The compact carousel of square cards. Built on a [LazyRow] with scrolling off rather than a
+ * plain [Row], so a card running past the right edge is measured and clipped exactly as the real
+ * shelf's is — which is the whole point of a skeleton. */
 @Composable
 fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = 12.dp) {
     Column(Modifier.padding(bottom = 26.dp)) {
@@ -226,11 +218,9 @@ fun LazyListScope.feedMoreSkeleton() {
     item(key = "skeleton:more") { ShelfSkeleton() }
 }
 
-/**
- * The Library page's row of Replay cards while the listening history is still
- * being read — two cards at the real ones' 300dp width, credit-card ratio and
- * corner, so the row lands in place rather than pushing the shelves down.
- */
+/** The Library page's row of Replay cards while the listening history is still being read — two
+ * cards at the real ones' 300dp width, credit-card ratio and corner, so the row lands in place
+ * rather than pushing the shelves down. */
 @Composable
 fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
     LazyRow(

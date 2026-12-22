@@ -5,19 +5,8 @@ import { queries, ranked } from '@/data/match/trackMatcher';
 import { ytAuthSnapshot } from '@/extension/useYtAuth';
 import { trackLog } from './trackLog';
 
-/**
- * Convert to Audio / Convert to Video (the phone's version switch): the
- * playing track swapped for its other cut, the catalogue song for its music
- * video or back, landing on the same moment.
- *
- * YouTube Music pairs the two itself, in the watch queue its own Song/Video
- * switch reads (YtMusicRepository.officialVersion), and says how they line up:
- * a `segmentMap` of the stretches both cuts share. That pairing is asked first
- * because it is an answer, not a guess. Only when it offers none (signed out,
- * or a video that isn't official) is the other cut searched for, and then the
- * switch keeps the same position, as the phone does without its measured
- * alignment.
- */
+/** Convert to Audio / Convert to Video (the phone's version switch): the playing track swapped for
+ * its other cut, the catalogue song for its music video or back, landing on the same moment. */
 
 // ── YouTube's time map (VersionTimeMap.kt) ──────────────────────────────────────────────
 
@@ -35,12 +24,7 @@ export class VersionTimeMap {
     this.segments = [...segments].sort((a, b) => a.fromStartMs - b.fromStartMs);
   }
 
-  /**
-   * Where [positionMs] in the playing cut falls in the other one. Exact inside
-   * a shared stretch; outside one (a video's spoken intro, a skit between
-   * verses) there is no matching moment, so it lands where the music picks up
-   * again, and past the last stretch at its end.
-   */
+  /** Where [positionMs] in the playing cut falls in the other one. */
   map(positionMs: number): number {
     for (const s of this.segments) {
       if (positionMs < s.fromStartMs) return s.toStartMs;
@@ -137,11 +121,9 @@ export interface VersionInfo {
   official: { track: Track; map: VersionTimeMap | null } | null;
 }
 
-/**
- * What YouTube Music says about [videoId]: song or video, and its paired cut
- * (InnertubeParser.parseVersionPair). The pair may come back either way round,
- * the asked-about track as the primary or as the counterpart.
- */
+/** What YouTube Music says about [videoId]: song or video, and its paired cut
+ * (InnertubeParser.parseVersionPair). The pair may come back either way round, the asked-about
+ * track as the primary or as the counterpart. */
 export function parseVersions(root: unknown, videoId: string): VersionInfo | null {
   for (const wrapper of collect(root, 'playlistPanelVideoWrapperRenderer')) {
     const primary = obj(obj(wrapper.primaryRenderer)?.playlistPanelVideoRenderer);
@@ -204,11 +186,9 @@ export async function versionsOf(track: Track): Promise<VersionInfo> {
 
 const artistLine = (track: Track) => track.artists.map((a) => a.name).join(', ');
 
-/**
- * The other cut of [track]: YouTube's pair, else the best search match
- * (resolveAudio / resolveVideo). Null when there is none. A searched pair has
- * no time map: the switch keeps the position.
- */
+/** The other cut of [track]: YouTube's pair, else the best search match (resolveAudio /
+ * resolveVideo). Null when there is none. A searched pair has no time map: the switch keeps the
+ * position. */
 export async function otherVersionOf(track: Track): Promise<{ track: Track; isVideo: boolean; map: VersionTimeMap | null } | null> {
   const info = await versionsOf(track);
   if (info.official) return { track: info.official.track, isVideo: !info.isVideo, map: info.official.map };

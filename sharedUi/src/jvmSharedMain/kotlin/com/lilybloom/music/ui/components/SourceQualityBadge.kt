@@ -20,14 +20,7 @@ import com.lilybloom.music.sharedui.resources.*
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * What a source row says it can be streamed at, in the player badge's terms.
- *
- * Read off [Song.sourceQuality] — the tier the addon *offered* in its search
- * answer, not anything measured — so it is a label for picking between rows,
- * and the player's own badge is still the one that confirms what played.
- * `LOW` and unlabelled rows get none, as under the seek bar.
- */
+/** What a source row says it can be streamed at, in the player badge's terms. */
 enum class SourceQuality { DOLBY_ATMOS, HI_RES_LOSSLESS, LOSSLESS, HIGH_QUALITY }
 
 fun Song.sourceQualityBadge(): SourceQuality? = when (sourceQuality?.uppercase()) {

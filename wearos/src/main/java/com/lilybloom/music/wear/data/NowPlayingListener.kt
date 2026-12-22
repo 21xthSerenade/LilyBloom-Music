@@ -20,17 +20,9 @@ import com.lilybloom.music.wear.R
 import com.lilybloom.music.wear.WearActivity
 import com.lilybloom.music.wear.WearProtocol as P
 
-/**
- * Puts LilyBloom Music's own icon on the watch face while the phone plays.
- *
- * The icon Wear OS shows by itself for phone playback belongs to the system's
- * media controller and opens that, whatever app is playing. An Ongoing Activity
- * of our own is the one entry point the watch face offers an app, so this posts
- * one — tapping it opens this app's player — and takes it down again on pause.
- *
- * Woken only for [P.PATH_NOW_PLAYING], which the phone writes on track, play
- * and pause changes, not on a timer.
- */
+/** Puts LilyBloom Music's own icon on the watch face while the phone plays. The icon Wear OS shows
+ * by itself for phone playback belongs to the system's media controller and opens that, whatever
+ * app is playing. */
 class NowPlayingListener : WearableListenerService() {
 
     /** The phone driving this watch as its speaker — see [Speaker]. */

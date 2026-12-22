@@ -18,38 +18,12 @@ import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-/**
- * Web scraper for Genius.com lyrics.
- *
- * Used strictly as a last resort fallback when none of the time-synced providers
- * (LRCLIB, Musixmatch, BetterLyrics, KuGou, etc.) have lyrics for a track.
- *
- * Genius does not offer timestamps, but carries an immense catalogue. The scraper:
- *  1. Searches Genius's open multi-search endpoint (no API key required).
- *  2. Matches the best candidate song and grabs its webpage URL.
- *  3. Fetches the page HTML and extracts lyrics from `data-lyrics-container` tags via Jsoup.
- *  4. Cleans out Genius metadata (headers, translation links, "You might also like", "Embed").
- *  5. Retains section headers (e.g. "[Verse 1]", "[Chorus]") for beautiful formatted display.
- */
+/** Web scraper for Genius.com lyrics. Used strictly as a last resort fallback when none of the
+ * time-synced providers (LRCLIB, Musixmatch, BetterLyrics, KuGou, etc.) have lyrics for a track. */
 object Genius {
 
-    /**
-     * What this says it is, which is deliberately not a browser.
-     *
-     * It used to claim Chrome 124, on the usual reasoning that a site serves a
-     * scraper better if it looks like a person. That reasoning has inverted:
-     * Genius sits behind Cloudflare, and Cloudflare now challenges a
-     * browser-claiming User-Agent whose TLS fingerprint and `sec-ch-ua`
-     * headers do not back the claim. Measured against both endpoints in
-     * September 2026, from the same host and the same second: a Chrome UA is
-     * answered `403` with a bot-challenge page, and a plain one is answered
-     * `200` with the JSON and the lyrics HTML. Claiming to be a browser was
-     * the thing getting this blocked.
-     *
-     * The cost of the 403 was invisible. [httpGet] reads any non-2xx as null,
-     * which travels up as "no lyrics for this track" — indistinguishable from
-     * a song Genius genuinely does not have.
-     */
+    /** What this says it is, which is deliberately not a browser. It used to claim Chrome 124, on
+     * the usual reasoning that a site serves a scraper better if it looks like a person. */
     private const val USER_AGENT = "LilyBloom Music"
 
     private val json by lazy { Json { ignoreUnknownKeys = true; isLenient = true } }
@@ -254,12 +228,8 @@ object Genius {
         return textToLyricLines(cleaned).takeIf { it.isNotEmpty() }
     }
 
-    /**
-     * Cleans common web scraper artifacts found on Genius:
-     * - "You might also like" insertions
-     * - Trailing "Embed" or "[0-9]+Embed"
-     * - Non-breaking or zero-width unicode spaces
-     */
+    /** Cleans common web scraper artifacts found on Genius: - "You might also like" insertions -
+     * Trailing "Embed" or "[0-9]+Embed" - Non-breaking or zero-width unicode spaces */
     fun stripArtifacts(raw: String): String {
         return raw
             // Replace non-breaking / special unicode spaces with normal space

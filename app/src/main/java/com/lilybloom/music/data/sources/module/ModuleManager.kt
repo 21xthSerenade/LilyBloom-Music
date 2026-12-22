@@ -20,32 +20,17 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.Request
 
-/**
- * A module/index URL with its host hidden, for logging.
- *
- * These URLs point at the module index the build secret supplies —
- * [SourceRegistry][com.lilybloom.music.data.sources.SourceRegistry] never
- * shows it on screen (see the sources settings screen), so debug logcat
- * shouldn't hand it out either. Only the host is sensitive; the path is kept
- * so a fetch failure or cache hit is still traceable to which endpoint it was.
- */
+/** A module/index URL with its host hidden, for logging. These URLs point at the module index the
+ * build secret supplies — [SourceRegistry][com.lilybloom.music.data.sources.SourceRegistry] never
+ * shows it on screen (see the sources settings screen). */
 internal fun redactModuleUrl(url: String): String =
     runCatching {
         val uri = java.net.URI(url)
         "${uri.scheme}://***${uri.rawPath.orEmpty()}"
     }.getOrDefault("***")
 
-/**
- * Fetches a module index, downloads and loads module JS, and calls the
- * module's exported search/stream functions.
- *
- * Ported from Convx's `ModuleManager`, adapted to use LilyBloom Music's shared
- * [Http.transportClient] OkHttp instance rather than a separate Ktor client.
- * The transport deliberately excludes the ambient WebDAV credential.
- *
- * One instance should be held per [ModuleSource] config so that loaded
- * engines survive across successive search calls.
- */
+/** Fetches a module index, downloads and loads module JS, and calls the module's exported
+ * search/stream functions. */
 class ModuleManager(private val sourceId: String) {
 
     private val json = Json {
@@ -54,13 +39,7 @@ class ModuleManager(private val sourceId: String) {
         explicitNulls = false
     }
 
-    /**
-     * JS engines, keyed by module id. Delegates to [QuickJsExecutor]'s LRU pool.
-     *
-     * Concurrent because [ModuleSource.search][com.lilybloom.music.data.sources.ModuleSource.search]
-     * loads every module in an index at the same time, and a plain HashMap
-     * resizing under two of those at once corrupts quietly rather than loudly.
-     */
+    /** JS engines, keyed by module id. Delegates to [QuickJsExecutor]'s LRU pool. */
     private val loadedModules = java.util.concurrent.ConcurrentHashMap<String, LoadedModule>()
 
     data class LoadedModule(
@@ -71,23 +50,14 @@ class ModuleManager(private val sourceId: String) {
 
     // ── Sharing one answer between every caller that wants it ──────────────
 
-    /**
-     * Where every module call this class makes is started, deliberately *not*
-     * the caller's scope, and why the losers of a race no longer cost the
-     * module's server a wasted answer. See [SharedCalls].
-     */
+    /** Where every module call this class makes is started, deliberately *not* the caller's scope,
+     * and why the losers of a race no longer cost the module's server a wasted answer. See
+     * [SharedCalls]. */
     private val calls = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /**
-     * A cache key from its parts, each one length-prefixed.
-     *
-     * Not a separator character, because there isn't a safe one: a query is
-     * arbitrary user-adjacent text and a track id is whatever the module's
-     * backend uses, so any byte picked as a delimiter is a byte one of them
-     * may legitimately contain. Length prefixes make the parts unambiguous
-     * whatever they hold. A collision here would not fail — it would serve one
-     * track's stream URL for another.
-     */
+    /** A cache key from its parts, each one length-prefixed. Not a separator character, because
+     * there isn't a safe one: a query is arbitrary user-adjacent text and a track id is whatever
+     * the module's backend uses. */
     private fun keyOf(vararg parts: String) = parts.joinToString("|") { "${it.length}:$it" }
 
     private val loads = SharedCalls<LoadedModule>(ttlMs = 0, scope = calls, log = ::logReuse)
@@ -100,31 +70,13 @@ class ModuleManager(private val sourceId: String) {
 
     private class CachedIndex(val modules: List<SpineModule>, val fetchedAtMs: Long)
 
-    /**
-     * Parsed indexes, keyed by source URL.
-     *
-     * Substituting one track asks for the index twice — once to search, once
-     * to turn the match into a stream URL — and every track after it asks
-     * again. That is two network round trips per play for a document that
-     * changes when someone publishes a module, which is to say hardly ever:
-     * measured at ~460ms of a ~2.1s substitution, or roughly a fifth of the
-     * wait before audio starts, spent re-fetching bytes already in hand.
-     *
-     * Held behind [indexLock] rather than a plain map because the search and
-     * the stream call can overlap across tracks, and two coroutines missing
-     * the cache together would each start their own fetch.
-     */
+    /** Parsed indexes, keyed by source URL. Substituting one track asks for the index twice — once
+     * to search, once to turn the match into a stream URL — and every track after it asks again. */
     private val indexCache = mutableMapOf<String, CachedIndex>()
     private val indexLock = Mutex()
 
-    /**
-     * GETs [sourceUrl], parses every `"category:*"` key, returns all modules.
-     *
-     * Served from [indexCache] while an earlier answer is still inside
-     * [INDEX_TTL_MS]. A failed fetch is never cached — a source that was
-     * briefly unreachable should be retried on the next track, not written
-     * off for the rest of the window.
-     */
+    /** GETs [sourceUrl], parses every `"category:*"` key, returns all modules. Served from
+     * [indexCache] while an earlier answer is still inside [INDEX_TTL_MS]. */
     suspend fun fetchIndex(sourceUrl: String): Result<List<SpineModule>> =
         withContext(Dispatchers.IO) {
             indexLock.withLock {
@@ -165,21 +117,9 @@ class ModuleManager(private val sourceId: String) {
 
     // ── Load ──────────────────────────────────────────────────────────────
 
-    /**
-     * Downloads a module's JS and initialises a QuickJS engine for it.
-     *
-     * [resolveBaseUrl] turns a relative `module.download` filename into an
-     * absolute base — callers pass `{ sourceUrl.substringBeforeLast("/") }`.
-     *
-     * Results are cached; a second call for the same id returns immediately.
-     *
-     * The cache is checked against the executor rather than on its own. Engines
-     * are LRU-capped over there and this map is not told when one is evicted,
-     * so a hit here could name a module whose engine had already been closed —
-     * and the caller then went straight to a `callExport` that could only fail
-     * with "not loaded". Re-initialising costs a JS evaluation, but not the
-     * download: the source is what this map is really holding.
-     */
+    /** Downloads a module's JS and initialises a QuickJS engine for it. [resolveBaseUrl] turns a
+     * relative `module.download` filename into an absolute base — callers pass `{
+     * sourceUrl.substringBeforeLast("/") }`. */
     suspend fun loadModule(
         module: SpineModule,
         resolveBaseUrl: suspend (String) -> String = { it },
@@ -190,17 +130,9 @@ class ModuleManager(private val sourceId: String) {
         loadModuleNow(module, resolveBaseUrl)
     }
 
-    /**
-     * The download and engine initialisation itself.
-     *
-     * Shared only while it is running, never by time: what it returns depends
-     * on whether [QuickJsExecutor] still holds an engine for the module, and
-     * that pool evicts on its own schedule. Caching the answer across time
-     * would hand back a [LoadedModule] whose engine had since been closed —
-     * the exact failure the `isLoaded` check below exists to catch. Sharing the
-     * *download* between two callers who miss together is the part worth
-     * having, and it is the part that reaches the network.
-     */
+    /** The download and engine initialisation itself. Shared only while it is running, never by
+     * time: what it returns depends on whether [QuickJsExecutor] still holds an engine for the
+     * module, and that pool evicts on its own schedule. */
     private suspend fun loadModuleNow(
         module: SpineModule,
         resolveBaseUrl: suspend (String) -> String,
@@ -353,36 +285,18 @@ class ModuleManager(private val sourceId: String) {
 
     // ── Failure handling ──────────────────────────────────────────────────
 
-    /**
-     * Re-throws a cancellation that [runCatching] caught.
-     *
-     * `runCatching` catches `Throwable`, which includes the
-     * `CancellationException` a coroutine is cancelled with — so a caller
-     * giving up on a lookup came back through here as a *module failure*,
-     * logged with a stack trace as though somebody's server had misbehaved.
-     * It sent debugging in the wrong direction more than once: a lookup
-     * abandoned 66ms short of its answer reads identically to one the server
-     * refused. Worse, it lets the rest of the block carry on doing work for a
-     * coroutine that is already dead.
-     */
+    /** Re-throws a cancellation that [runCatching] caught. `runCatching` catches `Throwable`, which
+     * includes the `CancellationException` a coroutine is cancelled with — so a caller giving up
+     * on a lookup came back through here as a *module failure*. */
     private fun <T> Result<T>.onCancellation(): Result<T> = also {
         (exceptionOrNull() as? CancellationException)?.let { throw it }
     }
 
     // ── Context ───────────────────────────────────────────────────────────
 
-    /**
-     * The `context` argument every export takes.
-     *
-     * A module reads a setting as `context.settings.<key>.value` — the extra
-     * `value` wrapper is there because a module's own settings schema
-     * describes each key as an object with a type, a label and a current
-     * value, and the host hands back the same shape it was given. This was
-     * previously built as `{settings:{value:{…}}}`, one level short and with
-     * the wrapper on the wrong side, so *no* module could read *any* setting
-     * out of it: every lookup landed on undefined and fell through to the
-     * module's own default. Silent, and worth exactly one misplaced brace.
-     */
+    /** The `context` argument every export takes. A module reads a setting as
+     * `context.settings.<key>.value` — the extra `value` wrapper is there because a module's own
+     * settings schema describes each key as an object with a type, a label and a current value. */
     internal fun contextArg(settings: Map<String, String>): String = settingsContextArg(settings)
 
     internal fun jsString(value: String): String = JsLiteral.encode(value)
@@ -394,15 +308,8 @@ class ModuleManager(private val sourceId: String) {
         QuickJsExecutor.unload(sourceId, moduleId)
     }
 
-    /**
-     * Everything this manager is holding, dropped.
-     *
-     * The shared answers go with the engines rather than outliving them. This
-     * is reached when a source is edited or removed — the module index, and so
-     * every answer that came out of it, is about a configuration that no longer
-     * exists, and serving one from cache afterwards would be answering a
-     * question about the old server with the new one selected.
-     */
+    /** Everything this manager is holding, dropped. The shared answers go with the engines rather
+     * than outliving them. */
     fun unloadAll() {
         loadedModules.clear()
         loads.clear()
@@ -414,45 +321,23 @@ class ModuleManager(private val sourceId: String) {
     private companion object {
         const val TAG = "LilyBloom Music"
 
-        /**
-         * How long a fetched index is trusted. Long enough that a run of
-         * tracks costs one fetch between them, short enough that a module
-         * published or pulled today is picked up without restarting the app.
-         */
+        /** How long a fetched index is trusted. Long enough that a run of tracks costs one fetch
+         * between them, short enough that a module published or pulled today is picked up without
+         * restarting the app. */
         const val INDEX_TTL_MS = 10 * 60 * 1000L
 
-        /**
-         * How long a search answer is trusted, on the same reasoning as
-         * [INDEX_TTL_MS] and for a question that changes even less often:
-         * whether a catalogue holds a given recording is not a fact that turns
-         * over minute to minute. Every query that reaches here is a
-         * [TrackMatcher][com.lilybloom.music.data.sources.TrackMatcher] one —
-         * title and artist for a track being matched, never anything a user
-         * typed — so nobody is ever looking at these results waiting for them
-         * to refresh.
-         */
+        /** How long a search answer is trusted, on the same reasoning as [INDEX_TTL_MS] and for a
+         * question that changes even less often: whether a catalogue holds a given recording is
+         * not a fact that turns over minute to minute. */
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
 
-        /**
-         * How long a stream URL is reused.
-         *
-         * Shorter than the rest, because this one has an expiry that is not
-         * ours to set: a module's URL is signed, at around five hours on the
-         * catalogues in use here. Five minutes is far enough inside that to be
-         * certain a reused URL still works, and long enough to cover what
-         * actually repeats — the two candidates one match tries in turn, and
-         * the second look arriving at the same track moments later. The same
-         * trade [StreamChoice][com.lilybloom.music.playback.StreamChoice] makes,
-         * with a wider margin because nothing here can tell whether the bytes
-         * behind the URL were ever successfully read.
-         */
+        /** How long a stream URL is reused. Shorter than the rest, because this one has an expiry
+         * that is not ours to set: a module's URL is signed, at around five hours on the
+         * catalogues in use here. */
         const val STREAM_TTL_MS = 5 * 60 * 1000L
 
-        /**
-         * How many shared answers to keep. A queue's worth of tracks at two
-         * queries and a stream call each, several times over, with room to
-         * spare — the point is a bound, not a budget.
-         */
+        /** How many shared answers to keep. A queue's worth of tracks at two queries and a stream
+         * call each, several times over, with room to spare — the point is a bound, not a budget. */
         const val MAX_SHARED = 128
     }
 }

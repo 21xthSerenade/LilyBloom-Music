@@ -5,39 +5,8 @@ import kotlin.math.abs
 import java.text.Normalizer
 import java.util.Locale
 
-/**
- * Decides whether one catalogue's track is the same recording as another's,
- * and what to ask that catalogue for in the first place.
- *
- * Split out of [SourceResolver] because it is the only part of the source
- * layer that is a judgement rather than plumbing, and because both of its
- * failure modes are silent:
- *
- *  - **Too loose** and the wrong recording plays under the right title — a
- *    cover, a remix, an hour-long loop — with nothing on screen to say so.
- *  - **Too strict** and the module the user configured is quietly never used,
- *    which is what "Paniyon Sa (From "Satyamev Jayate")" by Atif Aslam did
- *    against a catalogue holding the same audio as "Paniyon Sa" by
- *    Atif Aslam, Tulsi Kumar.
- *
- * The way out of both is to be explicit about *what part of a title carries
- * identity*. Services disagree constantly about the packaging — the film a
- * song is from, the "Official Audio" tag, which of the credited singers make
- * it into the title — and agree about the recording underneath. So the title
- * is taken apart into three pieces:
- *
- *  - [TitleParts.words], the title proper. Must agree exactly.
- *  - [TitleParts.versions], the words that mean *a different take* — remix,
- *    live, acoustic. Must agree exactly, in both directions: "Song (Live)"
- *    is not "Song", and neither is the other way round.
- *  - [TitleParts.context], everything else thrown away with the brackets.
- *    Never a veto, only a tie-break, because one service writing the film
- *    name in the title is not a disagreement about the audio.
- *
- * Artist and duration are then checked against that: a shared credit is
- * required when both sides name one, and a runtime far from the one asked for
- * rules a candidate out however well its title reads.
- */
+/** Decides whether one catalogue's track is the same recording as another's, and what to ask that
+ * catalogue for in the first place. */
 object TrackMatcher {
 
     /** The recording being looked for, as much of it as the queue knows. */
@@ -65,34 +34,16 @@ object TrackMatcher {
 
     // ── Asking ──────────────────────────────────────────────────────────────
 
-    /**
-     * What to put to a source's search box, best query first.
-     *
-     * The raw title is deliberately *not* one of them. A YouTube title carries
-     * the packaging — `Paniyon Sa (From "Satyamev Jayate")` — and handing that
-     * verbatim to a catalogue that lists the track as `Paniyon Sa` is asking it
-     * to match on words it has never stored. Most search backends score that as
-     * a poor hit or no hit at all, and the track was then written off as
-     * missing before any of the matching below ever ran.
-     *
-     * Two queries, not one: the second drops the artist, for the catalogues
-     * that credit a track to the composer or the film rather than the singer
-     * and would otherwise score every result down. A kana title gets a third,
-     * in the other script (below).
-     */
+    /** What to put to a source's search box, best query first. The raw title is deliberately *not*
+     * one of them. */
     fun queries(target: Target): List<String> {
         val title = searchableTitle(target.title, target.artist)
         if (title.isBlank()) return emptyList()
         val artist = primaryArtist(target.artist)
         val out = if (artist.isBlank()) mutableListOf(title) else mutableListOf("$title $artist", title)
-        // The other script, asked once and without the artist: a pure-katakana
-        // title ("コイコガレ") never meets its romaji-filed row ("Koi Kogare")
-        // when only one script is asked for, and neither index answers the
-        // other script of a transliterated pair ("コイコガレ - koikogare").
-        // One extra query, not a second pair: every query is a search on every
-        // source, and the download lookup budget is sized off the count.
-        // Romaji is skipped when kana leaves non-Latin behind (kanji has no
-        // reading) — a half-garbled query helps nobody.
+        // The other script, asked once and without the artist: a pure-katakana title ("コイコガレ")
+        // never meets its romaji-filed row ("Koi Kogare") when only one script is asked for, and
+        // neither index answers the other script of a transliterated pair.
         val latin = romajiOf(title).trim()
         val otherScript = latin.takeIf { it.isNotBlank() && it != title && it.all { c -> c in LATIN_QUERY_CHARS } }
             ?: scriptMates(target.title).firstOrNull { it.isNotBlank() && it != title }
@@ -120,37 +71,13 @@ object TrackMatcher {
 
     // ── Judging ─────────────────────────────────────────────────────────────
 
-    /**
-     * The best of [candidates] that is genuinely [target], or null if none is.
-     *
-     * Best, not first. A search for a track routinely answers with the single,
-     * the album cut, a sped-up edit and a karaoke version, in whatever order
-     * the backend felt like — and taking the first acceptable one means the
-     * ranking of somebody else's search engine decides which copy plays.
-     * Scoring them all and taking the top lets the runtime and the fuller
-     * artist credit break that tie instead.
-     */
+    /** The best of [candidates] that is genuinely [target], or null if none is. Best, not first. */
     fun best(candidates: List<Song>, target: Target): Song? =
         ranked(candidates, target).firstOrNull()
 
-    /**
-     * The catalogue counterpart for a music-video upload selected explicitly
-     * by the listener.
-     *
-     * A video and the song it promotes can legitimately differ by well over a
-     * minute: the video includes an intro, an outro and sometimes dialogue.
-     * The ordinary source matcher must reject that gap because it is choosing
-     * a stream without anyone watching it. The player audio switch is a
-     * different contract: it asks YouTube Music's *Songs* shelf for the
-     * official release of a known video. Here an exact recording title,
-     * identical version markers and a shared artist are enough to establish
-     * that relationship; duration only ranks equivalent releases and never
-     * vetoes one.
-     *
-     * This remains deliberately stricter than a search engine's first row.
-     * A cover, remix or karaoke version still cannot cross the switch just
-     * because it happens to share a title.
-     */
+    /** The catalogue counterpart for a music-video upload selected explicitly by the listener. A
+     * video and the song it promotes can legitimately differ by well over a minute: the video
+     * includes an intro, an outro and sometimes dialogue. */
     fun bestOfficialAudioForVideo(candidates: List<Song>, target: Target): Song? {
         val wanted = parseTitle(target.title, target.artist)
         if (wanted.core.isEmpty()) return null
@@ -170,24 +97,13 @@ object TrackMatcher {
             ?.first
     }
 
-    /**
-     * Every candidate that really is [target], most confident first.
-     *
-     * The whole list rather than the winner, because identity is not the only
-     * question worth asking of it: two catalogues can both genuinely hold a
-     * recording and offer it at different qualities, and that choice belongs
-     * to [SourceResolver], which knows what was asked for. Confidence orders
-     * what it is given; it does not get to spend it.
-     */
+    /** Every candidate that really is [target], most confident first. */
     fun ranked(candidates: List<Song>, target: Target): List<Song> =
         candidates
             .mapNotNull { candidate -> score(candidate, target)?.let { candidate to it } }
-            // A runtime-identical cover is only a last-resort explanation for
-            // catalogues crediting the same master differently. If this search
-            // also returned anything carrying the requested artist, there is
-            // no reason to keep the different-artist rows in contention. Apart
-            // from preventing covers winning ties, this avoids opening their
-            // stream URLs while a correct lossy result waits to be returned.
+            // A runtime-identical cover is only a last-resort explanation for catalogues crediting
+            // the same master differently. If this search also returned anything carrying the
+            // requested artist, there is no reason to keep the different-artist rows in
             .let { scored ->
                 val credited = scored.filter { (candidate, _) ->
                     artistScore(target.artist, candidate.artist) != null
@@ -197,25 +113,14 @@ object TrackMatcher {
             .sortedByDescending { it.second }
             .map { it.first }
 
-    /**
-     * How confident this is the same recording, or null when it is not one.
-     *
-     * Null is the common answer and the safe one: it costs a source its turn,
-     * and the next source — ultimately YouTube, which by definition has the
-     * track — still plays what the user asked for.
-     */
+    /** How confident this is the same recording, or null when it is not one. */
     fun score(candidate: Song, target: Target): Int? {
         val wanted = parseTitle(target.title, target.artist)
         val got = parseTitle(candidate.title, candidate.artist)
         if (wanted.core.isBlank() || got.core.isBlank()) return null
-        // Same word, different script: katakana vs romaji is bridged by
-        // Hepburn transliteration; kanji has no algorithmic reading and stays
-        // exact-only. Past that, a guarded containment absorbs minor
-        // punctuation and symbol differences. A bracketed translation is the
-        // same title in another script: the bracket word lives in
-        // [TitleParts.context], so a core appearing verbatim as the other
-        // side's context is accepted — but only across scripts (CJK-only vs
-        // Latin), so same-script packaging never rescues a different title.
+        // Same word, different script: katakana vs romaji is bridged by Hepburn transliteration;
+        // kanji has no algorithmic reading and stays exact-only. Past that, a guarded containment
+        // absorbs minor punctuation and symbol differences.
         val isTitleMatch = when {
             wanted.core == got.core -> true
             romajiOf(wanted.core) == romajiOf(got.core) -> true
@@ -224,20 +129,9 @@ object TrackMatcher {
             else -> wanted.core.contains(got.core) || got.core.contains(wanted.core)
         }
         if (!isTitleMatch) return null
-        // Direction matters both ways round: asking for the album cut must not
-        // land on the live take, and asking for the live take must not land on
-        // the album cut. Markers living on the release rather than the row come
-        // in two kinds. A wanted take found on the album completes the row
-        // (Tidal's "KALYANI" + "KALYANI (Remix)"), but only ever in that
-        // direction. The no-vocal takes are bidirectional instead: a row from
-        // an "INSTRUMENTAL EDITION" album *is* the instrumental even when its
-        // title says nothing, so it must neither stand in for the vocal nor be
-        // refused its own instrumental request. Anything else on an album
-        // ("Party Mix 2024", "Deluxe Version") is compilation naming and is
-        // rightly ignored in both directions.
-        // Only markers the request asked for are taken from the album: the
-        // rest of an album name ("Song (Remixes)", "MTV Unplugged") describes
-        // the release, and adding it would refuse the right row.
+        // Direction matters both ways round: asking for the album cut must not land on the live
+        // take, and asking for the live take must not land on the album cut. Markers living on the
+        // release rather than the row come in two kinds.
         val albumMarks = albumVersionMarkers(candidate.albumName)
         val effectiveVersions = got.versions + (albumMarks intersect NOVOCAL_TAKES) +
             (albumMarks intersect wanted.versions)
@@ -247,40 +141,14 @@ object TrackMatcher {
         val duration = durationScore(
             target.durationSec,
             secondsOf(candidate.durationText),
-            // A music video may carry a long visual intro or outro. That drift
-            // is credible only when the catalogue row names the same artist;
-            // duration must never make an unrelated artist into the song.
-            // YouTube does not reliably label official music videos as video
-            // rows (square release artwork is common), so the flag cannot be
-            // the only way through the wider window. Exact title/version plus
-            // a shared artist is strong enough; a different artist still gets
-            // the ordinary 30-second ceiling below.
+            // A music video may carry a long visual intro or outro. That drift is credible only
+            // when the catalogue row names the same artist; duration must never make an unrelated
+            // artist into the song.
             allowVideoDrift = creditedArtist != null,
         ) ?: return null
         val artist = creditedArtist
-        // The credits don't merely differ in spelling, they name different
-        // people — and sometimes that is because they are describing the
-        // same recording from different ends of it. Film catalogues are
-        // full of this: YouTube Music files "Jhak Maar Ke" under Pritam,
-        // who *wrote* it, while every store files it under Neeraj
-        // Shridhar, who *sang* it. Neither is wrong and nothing in either
-        // credit hints at the other, so a matcher that insists on an
-        // overlap refuses the correct track every time.
-        //
-        // What breaks the tie is length. Two recordings that share an
-        // exact title and agree on their runtime to the second are the
-        // same master; a cover, a remix or a re-recording essentially
-        // never lands there — of the four candidates for that track, the
-        // remix ran 241s and the acoustic cover 66s against the 233s being
-        // played. So an exact runtime is allowed to stand in for a shared
-        // credit, and *only* an exact one: with no runtime on either side
-        // there is nothing corroborating anything, and the strict refusal
-        // stands. The match still scores below a genuine credit match, so
-        // it never wins where a properly-credited copy exists.
-        // A music video's runtime includes visuals and therefore cannot
-        // vouch for a catalogue row credited to completely different
-        // people. This exact exception is what admitted the 3:30 Lovely
-        // track for Yo Yo Honey Singh's 3:31 "Brown Rang" video.
+        // The credits don't merely differ in spelling, they name different people — and sometimes
+        // that is because they are describing the same recording from different ends of it.
             ?: CREDITS_DISAGREE.takeIf {
                 !target.isVideo && withinSeconds(candidate, target, CREDIT_OVERRIDE_SEC)
             }
@@ -290,16 +158,8 @@ object TrackMatcher {
                 contextScore(wanted, got)
     }
 
-    /**
-     * Whether otherwise valid rows describe more than one release while the
-     * requested track gives us no release with which to choose between them.
-     *
-     * JioSaavn has catalogue collisions where title and artist are identical
-     * but the audio is not. Picking the runtime-nearest row is unsafe there:
-     * a different recording can be only a second nearer than the wanted one.
-     * The caller uses this as a conservative source miss and leaves the track
-     * on YouTube instead of guessing.
-     */
+    /** Whether otherwise valid rows describe more than one release while the requested track gives
+     * us no release with which to choose between them. */
     fun hasConflictingAlbums(candidates: List<Song>, target: Target): Boolean {
         if (!target.album.isNullOrBlank()) return false
         val comparable = if (target.durationSec != null) {
@@ -315,15 +175,8 @@ object TrackMatcher {
         return comparable.mapNotNull { albumKey(it.albumName) }.distinct().size > 1
     }
 
-    /**
-     * Resolves a JioSaavn release collision only when one candidate is plainly
-     * more specifically credited than every other close-duration candidate.
-     *
-     * A film's original release often names the complete vocal ensemble while
-     * compilation rows reduce it to the lead singer or add composer/lyricist
-     * credits. That is useful evidence, but not enough to guess on a tie: a
-     * unique, fuller credit may win; otherwise callers must keep the fallback.
-     */
+    /** Resolves a JioSaavn release collision only when one candidate is plainly more specifically
+     * credited than every other close-duration candidate. */
     fun uniquelyMostCreditedCloseMatch(candidates: List<Song>, target: Target): Song? {
         val close = candidates.filter { withinSeconds(it, target, DURATION_LIMIT_SEC) }
         if (close.size < 2) return null
@@ -336,16 +189,8 @@ object TrackMatcher {
         return winners.singleOrNull()
     }
 
-    /**
-     * Whether [candidate] states a runtime, and one within [seconds] of
-     * [target]'s.
-     *
-     * Both halves are requirements. A candidate that doesn't say how long it
-     * is fails this — for the callers that ask, an unstated runtime is not a
-     * near miss, it is a candidate that cannot be checked, and the whole
-     * reason to ask is that the check is the last thing standing between a
-     * listener and the wrong recording.
-     */
+    /** Whether [candidate] states a runtime, and one within [seconds] of [target]'s. Both halves
+     * are requirements. */
     fun withinSeconds(candidate: Song, target: Target, seconds: Int): Boolean {
         val wanted = target.durationSec ?: return false
         val got = secondsOf(candidate.durationText) ?: return false
@@ -381,13 +226,7 @@ object TrackMatcher {
         val context = mutableSetOf<String>()
         var text = normalize(raw)
 
-        // A guest credit printed in Portuguese — YouTube Music Brazil writes
-        // "O Mundo É Mal (part. Clara Lima)" — is a feat. credit, and `part`
-        // alone is a [VERSION_WORDS] marker: left to the bracket pass, the
-        // aside comes back out as the query "… part", a word no catalogue
-        // files a track under. The dot is what tells it apart from an English
-        // title ("Part of Me"), and a numeral after it is still the title
-        // ("Part. 2").
+        // A guest credit printed in Portuguese — YouTube Music Brazil writes "O Mundo É Mal.
         text = text.replace(PT_BR_FEATURING, " ")
 
         // Bracketed asides, innermost first: "(From "Satyamev Jayate")",
@@ -406,14 +245,7 @@ object TrackMatcher {
             text = text.substring(0, open)
         }
 
-        // Dash- and pipe-separated tails: "Paniyon Sa - Satyamev Jayate",
-        // "Song | Official Video". The head is normally the title, but the
-        // "Artist - Title" upload convention inverts that, so a head that is
-        // just the artist's name hands over to the tail instead of eating it.
-        // A mixed-script head with no Latin in it ("第ゼロ感 - Dai Zero Kan")
-        // is the transliteration shape: catalogues file the track under the
-        // Latin tail, so the tail becomes the identity and the head is kept
-        // as context rather than the other way round.
+        // Dash- and pipe-separated tails: "Paniyon Sa - Satyamev Jayate", "Song | Official Video".
         repeat(DASH_PASSES) {
             val dash = DASH.find(text) ?: return@repeat
             val head = text.substring(0, dash.range.first)
@@ -446,15 +278,8 @@ object TrackMatcher {
         var words = text.split(WORD_SPLIT)
             .map { it.replace(NON_ALNUM, "") }
             .filter { it.isNotEmpty() && it !in JOINING_WORDS }
-        // "Paniyon Sa Full Song", "Tum Hi Ho Audio" — an upload's trailing
-        // label, printed without brackets to hang it on. The unambiguous take
-        // markers get the same treatment ("Kizuna No Kiseki Instrumental"):
-        // they belong in versions, so the bracketed and unbracketed spellings
-        // of one take meet instead of missing each other. Only those —
-        // "Let Me Live" and "Take Cover" end in a version word that is the
-        // title, and moving it would make the live take the studio one.
-        // Never stripped down to nothing: a track really called "Song" keeps
-        // its name.
+        // "Paniyon Sa Full Song", "Tum Hi Ho Audio" — an upload's trailing label, printed without
+        // brackets to hang it on.
         while (words.size > 1) {
             val last = words.last()
             if (last in TRAILING_NOISE) words = words.dropLast(1)
@@ -478,17 +303,9 @@ object TrackMatcher {
         )
     }
 
-    /**
-     * Files one dropped segment under [versions] or [context].
-     *
-     * A segment naming a take — `Remix`, `Live at Wembley`, `Slowed + Reverb` —
-     * is identity and is kept. Everything else is packaging: the film, the
-     * label, `Official Video`, the remaster note. The phrases in
-     * [NEUTRAL_SEGMENTS] are the exceptions that read like takes and aren't:
-     * `Album Version` and `Radio Edit` describe the ordinary release, and
-     * treating them as versions would stop a module ever matching the plain
-     * listing of the same track.
-     */
+    /** Files one dropped segment under [versions] or [context]. A segment naming a take — `Remix`,
+     * `Live at Wembley`, `Slowed + Reverb` — is identity and is kept. Everything else is
+     * packaging: the film, the label, `Official Video`, the remaster note. */
     private fun classify(
         segment: String,
         versions: MutableSet<String>,
@@ -509,14 +326,8 @@ object TrackMatcher {
         context += words.filter { (it.length > 2 || containsCJKChar(it)) && it !in NOISE_WORDS }
     }
 
-    /**
-     * Whether a bracketed aside is the same title in another script rather
-     * than packaging around it.
-     *
-     * True when one core is CJK-only, the other is Latin, and the other's
-     * aside is that core in full (spaced CJK joins back to it). Same-script
-     * asides never qualify.
-     */
+    /** Whether a bracketed aside is the same title in another script rather than packaging around
+     * it. */
     internal fun isTranslationMatch(wanted: TitleParts, got: TitleParts): Boolean {
         val wantedCJK = containsCJKChar(wanted.core) && !hasFilingLatin(wanted.core)
         val gotCJK = containsCJKChar(got.core) && !hasFilingLatin(got.core)
@@ -551,13 +362,9 @@ object TrackMatcher {
         return words.all { it in credited }
     }
 
-    /**
-     * NFKC + lowercase: full-width alphanumerics fold to ASCII (`Ｄａｉ` to
-     * `dai`, `０-９` to `0-9`, ideographic spaces to spaces) and CJK brackets
-     * fold to ASCII parens so the bracket pass handles `「title」` like
-     * `(title)`. CJK letters themselves survive — stripping them is what kept
-     * every non-Latin catalogue out of matching entirely.
-     */
+    /** NFKC + lowercase: full-width alphanumerics fold to ASCII (`Ｄａｉ` to `dai`, `０-９` to `0-9`,
+     * ideographic spaces to spaces) and CJK brackets fold to ASCII parens so the bracket pass
+     * handles `「title」` like `(title)`. */
     internal fun normalize(text: String): String =
         Normalizer.normalize(text, Normalizer.Form.NFKC)
             .lowercase(Locale.ROOT)
@@ -565,16 +372,9 @@ object TrackMatcher {
             .replace(CJK_OPEN, "(")
             .replace(CJK_CLOSE, ")")
 
-    /**
-     * Latin letters without their accents, for comparing only: "Şımarık" and
-     * the "Simarik" an upload without a Turkish keyboard files it under are
-     * one title, and "Müslüm Gürses" is "Muslum Gurses". Turkish dotless ı has
-     * no decomposition, so it is mapped by hand.
-     *
-     * Latin only. Other scripts carry vowels as combining marks (Hindi's
-     * matras), and dropping those would make different words equal. Queries
-     * keep the accents; this is never sent anywhere.
-     */
+    /** Latin letters without their accents, for comparing only: "Şımarık" and the "Simarik" an
+     * upload without a Turkish keyboard files it under are one title, and "Müslüm Gürses" is
+     * "Muslum Gurses". */
     internal fun foldLatin(text: String): String = buildString(text.length) {
         text.forEach { c ->
             when {
@@ -587,11 +387,9 @@ object TrackMatcher {
         }
     }
 
-    /**
-     * Latin that actually files the track. A head holding nothing but a take
-     * marker ("絆ノ奇跡 -instrumental-") carries no filing — without this the
-     * marker alone would keep the unmatchable script as the identity.
-     */
+    /** Latin that actually files the track. A head holding nothing but a take marker ("絆ノ奇跡
+     * -instrumental-") carries no filing — without this the marker alone would keep the
+     * unmatchable script as the identity. */
     internal fun hasFilingLatin(text: String): Boolean =
         text.split(WORD_SPLIT)
             .map { it.replace(NON_ALNUM, "") }
@@ -601,12 +399,9 @@ object TrackMatcher {
                     it !in TRAILING_NOISE && it !in JOINING_WORDS
             }
 
-    /**
-     * Both spellings when a dash joins the same word in two scripts
-     * ("コイコガレ - koikogare", either order). Empty unless the two sides
-     * transliterate to each other, so a film packaging ("Paniyon Sa -
-     * Satyamev Jayate") never qualifies.
-     */
+    /** Both spellings when a dash joins the same word in two scripts ("コイコガレ - koikogare", either
+     * order). Empty unless the two sides transliterate to each other, so a film packaging
+     * ("Paniyon Sa - Satyamev Jayate") never qualifies. */
     internal fun scriptMates(raw: String): List<String> {
         val text = normalize(raw)
         val dash = DASH.find(text) ?: return emptyList()
@@ -617,12 +412,9 @@ object TrackMatcher {
         else emptyList()
     }
 
-    /**
-     * Hepburn transliteration for kana; anything else (kanji, Latin, digits)
-     * passes through untouched. Bridges コイコガレ/koikogare and
-     * アブナイキオク/abunaikioku — but deliberately not kanji (no algorithmic
-     * reading) nor English loans (ドア reads "doa", not "door").
-     */
+    /** Hepburn transliteration for kana; anything else (kanji, Latin, digits) passes through
+     * untouched. Bridges コイコガレ/koikogare and アブナイキオク/abunaikioku — but deliberately not kanji (no
+     * algorithmic reading) nor English loans (ドア reads "doa", not "door"). */
     fun romajiOf(text: String): String {
         val out = StringBuilder()
         var i = 0
@@ -689,19 +481,8 @@ object TrackMatcher {
 
     // ── Artist ──────────────────────────────────────────────────────────────
 
-    /**
-     * Points for the credit agreeing, or null when it disagrees.
-     *
-     * The disagreement that matters is a cover: same title, different singer.
-     * The agreement that has to survive is a *partial* credit, because which
-     * of a duet's singers reaches the title is a formatting choice — YouTube's
-     * "Atif Aslam" and a module's "Atif Aslam, Tulsi Kumar" are one recording
-     * with two spellings of its credit, and refusing that pairing is what kept
-     * the module out of the way of the very tracks it held.
-     *
-     * A side with no credit at all scores zero rather than failing: there is
-     * nothing to disagree with, and the title has already had to match exactly.
-     */
+    /** Points for the credit agreeing, or null when it disagrees. The disagreement that matters is
+     * a cover: same title, different singer. */
     private fun artistScore(wanted: String, got: String): Int? {
         val want = artistNames(wanted)
         val have = artistNames(got)
@@ -711,15 +492,9 @@ object TrackMatcher {
         return if (want == have) ARTIST_EXACT else ARTIST_SHARED
     }
 
-    /**
-     * The credited artists, each as its own list of words.
-     *
-     * Words rather than one run-together string, so that containment is
-     * checked on whole names: "Queen" is inside "Queensrÿche" as text and is
-     * not one of its artists, while "Atif Aslam" is genuinely one of
-     * "Atif Aslam, Tulsi Kumar". Single letters go — an initialled
-     * "A. R. Rahman" and a plain "AR Rahman" are the same person.
-     */
+    /** The credited artists, each as its own list of words. Words rather than one run-together
+     * string, so that containment is checked on whole names: "Queen" is inside "Queensrÿche" as
+     * text and is not one of its artists. */
     internal fun artistNames(value: String): Set<List<String>> = foldLatin(normalize(value))
         .split(ARTIST_SEPARATORS)
         .map { name ->
@@ -742,15 +517,8 @@ object TrackMatcher {
 
     // ── Duration ────────────────────────────────────────────────────────────
 
-    /**
-     * Points for the runtimes agreeing, or null when they are too far apart to
-     * be the same recording.
-     *
-     * The strongest signal available, and the one that catches what titles
-     * cannot: the ten-minute loop, the album-side upload, the snippet. Only
-     * consulted when both sides state a runtime — most module rows do, and a
-     * queue row usually does.
-     */
+    /** Points for the runtimes agreeing, or null when they are too far apart to be the same
+     * recording. */
     private fun durationScore(wanted: Int?, got: Int?, allowVideoDrift: Boolean = false): Int? {
         if (wanted == null || got == null) return 0
         val drift = abs(wanted - got)
@@ -764,35 +532,27 @@ object TrackMatcher {
 
     // ── Album ───────────────────────────────────────────────────
 
-    /**
-     * Exact release agreement is deliberately stronger than the difference
-     * between a tight and a loose runtime. That lets the known album beat a
-     * different release whose duration happens to be one second closer.
-     * A disagreement is not a veto: compilations and reissues can contain the
-     * same master, and title/artist/runtime still have to do their usual work.
-     */
+    /** Exact release agreement is deliberately stronger than the difference between a tight and a
+     * loose runtime. That lets the known album beat a different release whose duration happens to
+     * be one second closer. */
     private fun albumScore(wanted: String?, got: String?): Int {
         val want = albumKey(wanted) ?: return 0
         val have = albumKey(got) ?: return 0
         return if (want == have) ALBUM_EXACT else 0
     }
 
-    /**
-     * Clean and uncensored editions can be otherwise metadata-identical. When
-     * both catalogues state the flag they must agree; an unknown source is not
-     * rejected because it has made no contradictory claim.
-     */
+    /** Clean and uncensored editions can be otherwise metadata-identical. When both catalogues
+     * state the flag they must agree; an unknown source is not rejected because it has made no
+     * contradictory claim. */
     private fun explicitScore(wanted: Boolean?, got: Boolean?): Int? = when {
         wanted == null || got == null -> 0
         wanted != got -> null
         else -> EXPLICIT_EXACT
     }
 
-    /**
-     * Take markers carried by the release rather than the row ("KALYANI
-     * (Remix)" as the album of a plain-titled "KALYANI"). Read with the same
-     * parser, so the same version vocabulary applies on both sides.
-     */
+    /** Take markers carried by the release rather than the row ("KALYANI (Remix)" as the album of a
+     * plain-titled "KALYANI"). Read with the same parser, so the same version vocabulary applies
+     * on both sides. */
     internal fun albumVersionMarkers(album: String?): Set<String> =
         if (album.isNullOrBlank()) emptySet() else parseTitle(album).versions
 
@@ -827,19 +587,14 @@ object TrackMatcher {
     private const val ARTIST_EXACT = 25
     private const val ARTIST_SHARED = 10
 
-    /**
-     * Carried by a match the runtime vouched for rather than the credit. A
-     * penalty, not a pass: any candidate whose credit genuinely agrees beats
-     * it by at least 25, so this only ever decides what plays when nothing
-     * properly credited exists.
-     */
+    /** Carried by a match the runtime vouched for rather than the credit. A penalty, not a pass:
+     * any candidate whose credit genuinely agrees beats it by at least 25, so this only ever
+     * decides what plays when nothing properly credited exists. */
     private const val CREDITS_DISAGREE = -30
 
-    /**
-     * How exactly two runtimes must agree before that is allowed to stand in
-     * for a shared credit. To the second, near enough — this is the only
-     * evidence there is in that case, so it has to be the strong kind.
-     */
+    /** How exactly two runtimes must agree before that is allowed to stand in for a shared credit.
+     * To the second, near enough — this is the only evidence there is in that case, so it has to
+     * be the strong kind. */
     private const val CREDIT_OVERRIDE_SEC = 2
     private const val DURATION_TIGHT = 40
     private const val DURATION_LOOSE = 15
@@ -850,18 +605,14 @@ object TrackMatcher {
     /** Within this many seconds is the same master, allowing for trimmed silence. */
     private const val DURATION_TIGHT_SEC = 3
 
-    /**
-     * Past this, two tracks sharing a title are not sharing a recording.
-     * Wide enough for a fade or an intro a service trims differently, narrow
-     * enough to rule out an extended cut or a full-album upload.
-     */
+    /** Past this, two tracks sharing a title are not sharing a recording. Wide enough for a fade or
+     * an intro a service trims differently, narrow enough to rule out an extended cut or a
+     * full-album upload. */
     const val DURATION_LIMIT_SEC = 30
 
-    /**
-     * Whether two runtimes differ by more than [DURATION_LIMIT_SEC], meaning
-     * they cannot be the same recording. Used to detect when a cached or
-     * live stream is a different edit from the requested catalogue track.
-     */
+    /** Whether two runtimes differ by more than [DURATION_LIMIT_SEC], meaning they cannot be the
+     * same recording. Used to detect when a cached or live stream is a different edit from the
+     * requested catalogue track. */
     fun isSevereMismatch(expectedSec: Int?, actualSec: Int?): Boolean {
         if (expectedSec == null || actualSec == null) return false
         return abs(actualSec - expectedSec) > DURATION_LIMIT_SEC
@@ -883,24 +634,18 @@ object TrackMatcher {
     private val BRACKETED = Regex("""[(\[]([^()\[\]]*)[)\]]""")
     private val DASH = Regex("""\s+[-–—|]+\s+""")
     private val FEATURING = Regex("""\b(feat|ft|featuring|with)\b.*""")
-    /**
-     * The Portuguese spelling of the same credit, see [parseTitle]. Only the
-     * dotted form and an explicit `part esp.` count: an undotted `part` is
-     * English often enough ("Part of Me") to empty a real title. A numeral or
-     * roman numeral after the marker is still the title ("Part. 2", "Part II"),
-     * and `parte` is a different word.
-     */
+    /** The Portuguese spelling of the same credit, see [parseTitle]. Only the dotted form and an
+     * explicit `part esp.` count: an undotted `part` is English often enough ("Part of Me") to
+     * empty a real title. */
     private val PT_BR_FEATURING = Regex(
         """\bpart\.\s+(?!(?:\d|[ivx]+\b))[^)\]]*[)\]]?|\bpart\s+(?:esp\.?|especial)\b[^)\]]*[)\]]?""",
         RegexOption.IGNORE_CASE,
     )
     /** `~` and the wave dash `〜` join words in Japanese titles ("真夜中のドア〜stay"). */
     private val WORD_SPLIT = Regex("""[\s.·~〜]+""")
-    /**
-     * What survives into identity: any language's letters and digits.
-     * ASCII-only (`[^a-z0-9]`) is what emptied every CJK/Devanagari title to
-     * `""` — and an empty core matches nothing and asks for nothing.
-     */
+    /** What survives into identity: any language's letters and digits. ASCII-only (`[^a-z0-9]`) is
+     * what emptied every CJK/Devanagari title to `""` — and an empty core matches nothing and asks
+     * for nothing. */
     private val NON_ALNUM = Regex("""[^\p{L}\p{N}]""")
     private val LATIN = Regex("[a-z0-9]")
     private const val LATIN_QUERY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789 "
@@ -939,11 +684,8 @@ object TrackMatcher {
     private val ARTIST_SEPARATORS =
         Regex("""\s*(?:[,&/;·|、，×]|\band\b|\bx\b|\bvs\.?\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b)\s*""")
 
-    /**
-     * What makes a listing a different recording rather than a different
-     * listing of the same one. A title carrying one of these on one side only
-     * is refused outright.
-     */
+    /** What makes a listing a different recording rather than a different listing of the same one.
+     * A title carrying one of these on one side only is refused outright. */
     private val VERSION_WORDS = setOf(
         "remix", "remixes", "rmx", "refix", "flip", "bootleg", "mashup", "medley",
         "live", "concert", "unplugged", "acoustic", "instrumental", "karaoke",
@@ -963,34 +705,22 @@ object TrackMatcher {
         "커버", "라이브", "리믹스",
     )
 
-    /**
-     * The [VERSION_WORDS] that are a take even printed bare at the end of a
-     * title ("Kizuna No Kiseki Instrumental"). The rest are real title words
-     * often enough ("Let Me Live", "Take Cover", "The Final Chapter") that
-     * reading them as a take would let the live or cover recording stand in
-     * for the original.
-     */
+    /** The [VERSION_WORDS] that are a take even printed bare at the end of a title ("Kizuna No
+     * Kiseki Instrumental"). */
     private val TRAILING_TAKES = setOf(
         "instrumental", "karaoke", "acapella", "acappella", "remix", "rmx", "nightcore",
     )
 
-    /**
-     * Takes whose absence from the audio is the point: a row filed under an
-     * album declaring one of these *is* that take even when its own title
-     * says nothing ("Am I Dreaming" on "... (METROVERSE INSTRUMENTAL
-     * EDITION)"). Applied from the album in both directions, unlike the
-     * rescue above — which is what stops the 256s instrumental twin from
-     * standing in for the 256s vocal no duration check can separate.
-     */
+    /** Takes whose absence from the audio is the point: a row filed under an album declaring one of
+     * these *is* that take even when its own title says nothing ("Am I Dreaming" on "...
+     * (METROVERSE INSTRUMENTAL EDITION)"). */
     private val NOVOCAL_TAKES = setOf(
         "instrumental", "karaoke", "acapella", "acappella", "backing", "stems", "stem",
     )
 
-    /**
-     * Asides that read like a version and describe the ordinary release. The
-     * exception list to [VERSION_WORDS] — without it, "Song (Album Version)"
-     * and "Song" would be two different recordings.
-     */
+    /** Asides that read like a version and describe the ordinary release. The exception list to
+     * [VERSION_WORDS] — without it, "Song (Album Version)" and "Song" would be two different
+     * recordings. */
     private val NEUTRAL_SEGMENTS = setOf(
         "albumversion", "originalversion", "originalmix", "singleversion",
         "radioversion", "radioedit", "stereoversion", "monoversion",

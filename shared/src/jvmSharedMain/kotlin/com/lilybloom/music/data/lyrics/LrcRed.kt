@@ -8,35 +8,16 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
 
-/**
- * lrc.red — Apple Music TTML, per-syllable, filed by ISRC.
- *
- * Every document lives at `https://lrc.red/s/{ISRC}.ttml`, so a track whose
- * recording is already known costs one request and cannot come back as the
- * wrong edit. That is the usual case: [BiniLyrics] answers its searches out
- * of this same catalogue — its `lyricsUrl` points here — and
- * [LyricsRepository] hands the ISRC it finds to every source that can use one.
- *
- * Without one, lrc.red's own search (`/search.json?q=`) is asked with the
- * title and artist, and the hits are matched here rather than trusted in
- * order: the search is a free-text one and ranks "Bohemian Rhapsody
- * (Operatic Section / 2011 A Cappella Mix)" above the song itself. See [best].
- *
- * Line-synced entries are TTML too (`lrc:timing="Line"`), which [TtmlLyrics]
- * already reads, so one parser covers both. The document's own
- * `<audio lyricOffset>` is ignored, as it is for every Apple TTML here — the
- * stamps are written against the release audio, which is what is playing.
- */
+/** lrc.red — Apple Music TTML, per-syllable, filed by ISRC. Every document lives at
+ * `https://lrc.red/s/{ISRC}.ttml`, so a track whose recording is already known costs one request
+ * and cannot come back as the wrong edit. */
 object LrcRed {
 
     private const val BASE = "https://lrc.red/"
 
-    /**
-     * How far a hit's length may be from the playing track's. YouTube reports
-     * whole seconds, and lrc.red lists the 2011 remaster of "Bohemian Rhapsody"
-     * at 356.5 s against 352.0 s for the live cut — close enough that the
-     * version words in [best] have to do most of the work, not this.
-     */
+    /** How far a hit's length may be from the playing track's. YouTube reports whole seconds, and
+     * lrc.red lists the 2011 remaster of "Bohemian Rhapsody" at 356.5 s against 352.0 s for the
+     * live cut. */
     private const val DURATION_TOLERANCE_SECONDS = 3.0
 
     /** `CC-XXX-YY-NNNNN` without the dashes — and nothing else goes into a path. */
@@ -80,23 +61,7 @@ object LrcRed {
         return best(hits, title, artist, durationMs)
     }
 
-    /**
-     * The hit that is this recording, or null if none of them is sure to be.
-     *
-     * A miss here is recoverable — the sources behind this one get their turn —
-     * and the wrong words scrolling in time with the right song is not, so
-     * every test is a requirement rather than a score:
-     *
-     *  - the title, outside its brackets and any " - " suffix, is the same;
-     *  - the words in those brackets that name a different recording
-     *    ([VERSION_WORDS]: live, remix, acoustic…) are the same on both
-     *    sides — "Remastered" and "From 'Aashiqui 2'" don't count;
-     *  - at least one credited artist is shared;
-     *  - the length is within [DURATION_TOLERANCE_SECONDS], when both are known.
-     *
-     * Of the hits that pass, the closest in length wins, and the search's own
-     * rank breaks a tie.
-     */
+    /** The hit that is this recording, or null if none of them is sure to be. */
     fun best(hits: List<Hit>, title: String, artist: String, durationMs: Long): Hit? {
         val wantedTitle = coreOf(title)
         val wantedVersion = versionOf(title)

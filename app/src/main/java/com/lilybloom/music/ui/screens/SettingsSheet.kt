@@ -202,13 +202,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
 
-/**
- * Grouped settings, in the shape phones have taught people to expect: inset
- * cards of rows, a leading glyph per row, the current value on the right, and a
- * plain-language footer under any group whose effect isn't obvious from its
- * title. Anything with more than two choices opens a sheet rather than pushing
- * a row of chips into the layout.
- */
+/** Grouped settings, in the shape phones have taught people to expect: inset cards of rows, a
+ * leading glyph per row, the current value on the right, and a plain-language footer under any
+ * group whose effect isn't obvious from its title. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -244,28 +240,16 @@ fun SettingsScreen(
     onConfirmFixedVolume: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    /**
-     * The category this page is, or null for the main page — which lists the
-     * categories rather than their rows, until something is typed into its
-     * search field.
-     */
+    /** The category this page is, or null for the main page — which lists the categories rather
+     * than their rows, until something is typed into its search field. */
     section: SettingsCategory? = null,
     /** Opens one category as a page of its own. */
     onOpenSection: (SettingsCategory) -> Unit = {},
     /** Opens a choice with more options than its row can show, as a page. */
     onOpenChoice: (SettingsChoiceKind) -> Unit = {},
-    /**
-     * Hands the shell the way back out of an Appearance sub-page
-     * while one is open, so the top bar's back button — which the
-     * shell owns and which otherwise pops the whole Appearance
-     * section back to the main Settings page — takes the same one
-     * step the system back gesture and the in-page pill take:
-     * sub-page to Appearance. The token names this composition, so
-     * a page leaving during a route transition cannot clear the
-     * handler its successor just registered. Null while no
-     * sub-page is open; the handler answers whether it took the
-     * step.
-     */
+    /** Hands the shell the way back out of an Appearance sub-page while one is open, so the top
+     * bar's back button — which the shell owns and which otherwise pops the whole Appearance
+     * section back to the main Settings page. */
     onAppearanceSubPageBackChange: (Any, (() -> Boolean)?) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
@@ -436,13 +420,8 @@ fun SettingsScreen(
         AppSettings.setLocalMusicFolderUri(folder.toString())
     }
 
-    /**
-     * Both halves go through the system document picker rather than a path of
-     * this app's own choosing. That is what puts the file somewhere the user can
-     * actually find it — Drive, Files, a folder they already back up — and it
-     * means neither direction needs a storage permission, since the grant
-     * arrives with the document they picked.
-     */
+    /** Both halves go through the system document picker rather than a path of this app's own
+     * choosing. */
     val exportPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { target ->
@@ -510,20 +489,8 @@ fun SettingsScreen(
         }.getOrNull() ?: "1.0"
     }
 
-    // Made fresh on every pass rather than remembered: it tallies the rows
-    // that answered to the query, and that tally has to start from zero each
-    // time the query changes.
-    //
-    // A category page shows all of its rows, so it searches for nothing. The
-    // main page searches every category at once: typed into, it lays out the
-    // rows that answer from all of them, as the single page Settings once was.
-    // Dynamic Island, Ambient and Floating lyrics are dedicated setup
-    // pages entered from the main Settings page, side by side, not
-    // rows buried in the Appearance sub-menu, so no setup is a long
-    // scroll past every other appearance row. The state lives here,
-    // keyed by the section. Back from one entered on the main page
-    // returns to the main Settings page; the origin is remembered in
-    // subPageFromMain below so every back surface agrees.
+    // Made fresh on every pass rather than remembered: it tallies the rows that answered to the
+    // query, and that tally has to start from zero each time the query changes.
     var appearanceSubPage by rememberSaveable(section) {
         mutableStateOf<AppearanceSubPage?>(null)
     }
@@ -558,22 +525,14 @@ fun SettingsScreen(
         }
     }
 
-    // A sub-page starts at its own top; back restores the list at
-    // the offset it was left, rather than at its foot. Each keeps
-    // its own scroll state, so both land in the first frame: the
-    // shared state this replaced drew the sub-page once at the
-    // list's offset, clamped into its shorter content, and only
-    // then scrolled to the top from an effect — the entry blink
-    // and jitter the three setup pages had and no category page,
-    // with its fresh route and scroll, ever did.
+    // A sub-page starts at its own top; back restores the list at the offset it was left, rather
+    // than at its foot.
     val subPageScrollState = remember(appearanceSubPage) { ScrollState(0) }
     val activeScrollState =
         if (appearanceSubPage != null) subPageScrollState else scrollState
-    // The one step back out of a sub-page, shared by every surface
-    // that offers it: the system back gesture and button through
-    // the BackHandler below, the in-page pill, and the shell's top
-    // bar back button through onAppearanceSubPageBackChange. They
-    // must never disagree about where back lands.
+    // The one step back out of a sub-page, shared by every surface that offers it: the system back
+    // gesture and button through the BackHandler below, the in-page pill, and the shell's top bar
+    // back button through onAppearanceSubPageBackChange.
     fun closeAppearanceSubPage(): Boolean {
         if (appearanceSubPage == null) return false
         appearanceSubPage = null
@@ -590,12 +549,9 @@ fun SettingsScreen(
         closeAppearanceSubPage()
     }
     val appearanceBackToken = remember { Any() }
-    // Keyed on the sub-page alone, not run on every recomposition:
-    // registering writes shell state, which recomposes this page,
-    // and an unkeyed effect would register again on that pass and
-    // loop. The handler reads the sub-page state when it is
-    // called, so the one registered when the sub-page opened is
-    // still the right one when back is pressed.
+    // Keyed on the sub-page alone, not run on every recomposition: registering writes shell state,
+    // which recomposes this page, and an unkeyed effect would register again on that pass and
+    // loop.
     LaunchedEffect(appearanceSubPage) {
         onAppearanceSubPageBackChange(
             appearanceBackToken,
@@ -642,11 +598,9 @@ fun SettingsScreen(
             ),
         )
         if (appearanceSubPage != null) {
-            // The in-page way back, beside the system back gesture
-            // and the top bar's back button: all three take the same
-            // step, to the list this setup page was entered from —
-            // the main Settings page for its three side-by-side
-            // entries.
+            // The in-page way back, beside the system back gesture and the top bar's back button:
+            // all three take the same step, to the list this setup page was entered from — the
+            // main Settings page for its three side-by-side entries.
             Row(
                 modifier = Modifier
                     .padding(start = GROUP_INSET, end = GROUP_INSET, bottom = 4.dp)
@@ -688,12 +642,9 @@ fun SettingsScreen(
                 neutral = true,
             )
             Spacer(Modifier.height(12.dp))
-            // The profile card is the account entry point, so there is no
-            // separate Account & integrations row below it. Listen Together
-            // stands in its own card under the profile, rather than sharing
-            // it: the profile card is who is signed in and nothing else.
-            // Their old search terms still count as matches, so searching
-            // for them does not also claim nothing was found.
+            // The profile card is the account entry point, so there is no separate Account &
+            // integrations row below it. Listen Together stands in its own card under the profile,
+            // rather than sharing it: the profile card is who is signed in and nothing else.
             search.matches(
                 stringResource(R.string.account_integrations),
                 "scrobbling", "last.fm", "listenbrainz",
@@ -718,12 +669,9 @@ fun SettingsScreen(
                 )
             }
 
-            // The row that used to sit at the top of this group was called
-            // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
-            // it switched the *module source* on and off, not lossless. Sources
-            // above lists that as the module's own row now. Lossless itself is no
-            // longer a setting at all — see
-            // [SourceResolver.requestForNow][com.lilybloom.music.data.sources.SourceResolver.requestForNow].
+            // The row that used to sit at the top of this group was called "Lossless / HQ Audio"
+            // and toggled `SourceRegistry.setModuleEnabled` — it switched the *module source* on
+            // and off, not lossless. Sources above lists that as the module's own row now.
             SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = stringResource(R.string.sources_subtitle)
@@ -771,16 +719,9 @@ fun SettingsScreen(
                         onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
                     )
                 }
-                // Sits with the quality ceilings rather than with Playback: it
-                // decides which version of a track gets fetched, the same question
-                // the two rows above answer, and not how one is played back.
-                //
-                // Greyed rather than hidden where the device can't decode E-AC-3.
-                // A missing row reads as a feature the app doesn't have; a disabled
-                // one with a reason under it is the difference between "LilyBloom Music
-                // has no Atmos" and "this phone has no Dolby decoder", and only the
-                // second is true. The stored preference is left untouched either
-                // way — see [AppSettings.dolbyAtmos].
+                // Sits with the quality ceilings rather than with Playback: it decides which
+                // version of a track gets fetched, the same question the two rows above answer,
+                // and not how one is played back.
                 val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
                 row(dolbyAtmosTitle, "surround", "e-ac-3") {
                     BypassedByBitPerfect(bitPerfectReady) {
@@ -808,11 +749,9 @@ fun SettingsScreen(
                 }
             }
 
-            // Dynamic Island, Ambient and Floating lyrics are setup
-            // entries of their own on the main Settings page, side by
-            // side, not rows buried in the Appearance sub-menu. Each
+            // Dynamic Island, Ambient and Floating lyrics are setup entries of their own on the
+            // main Settings page, side by side, not rows buried in the Appearance sub-menu. Each
             // opens its dedicated setup page and back returns here.
-            // The same rows answer a search from this page.
             SearchableSettingsGroup(search) {
                 val islandTitle = stringResource(R.string.dynamic_island)
                 val islandSubtitle =
@@ -892,11 +831,8 @@ fun SettingsScreen(
             }
         }
 
-        // Its own group rather than rows bolted onto the two above, because a
-        // download is not a third kind of connection. The ceilings answer "what
-        // does this minute cost"; these answer "what am I keeping, and when may
-        // it be fetched" — and those two questions only make sense read
-        // together, which is what puts them side by side here.
+        // Its own group rather than rows bolted onto the two above, because a download is not a
+        // third kind of connection.
         if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(
             search, header = stringResource(R.string.settings_group_quality_connection),
             category = stringResource(R.string.downloads), subgroup = true,
@@ -963,11 +899,8 @@ fun SettingsScreen(
             category = stringResource(R.string.playback), subgroup = true,
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
-            // Information only, and measured only: the decoder's own codec,
-            // bitrate, sample rate and (for lossless) bit depth. A lossy
-            // stream is never dressed up with a bit depth, and no tier
-            // badge appears that the measurements do not earn, so an Opus
-            // stream reads as Opus here exactly as it does on the player.
+            // Information only, and measured only: the decoder's own codec, bitrate, sample rate
+            // and (for lossless) bit depth.
             val nowPlayingFormatTitle = stringResource(R.string.now_playing_format)
             row(nowPlayingFormatTitle, "codec", "bitrate", "sample rate", "bit depth", "hi-res", "lossless", "opus", "flac") {
                 SettingsRow(
@@ -1318,12 +1251,8 @@ fun SettingsScreen(
                         icon = SfIcons.VolumeOff,
                         title = skipSilenceTitle,
                         // Silence skipping is Media3's own processor, and
-                        // `DefaultAudioSink.configure` appends that processor list
-                        // only on its 16-bit branch — the float branch gets the
-                        // format converter and nothing else. So on a float track
-                        // this switch really does nothing, and the row says so
-                        // rather than letting someone toggle it and wonder. The
-                        // equaliser is unaffected: it runs upstream of that sink.
+                        // `DefaultAudioSink.configure` appends that processor list only on its
+                        // 16-bit branch — the float branch gets the format converter and nothing
                         subtitle = if (outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
                             stringResource(R.string.skip_silence_float_subtitle)
                         } else {
@@ -1396,14 +1325,9 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = SfIcons.SurroundSound,
                         title = spatialAudioTitle,
-                        // Widening a JOC stream would fight the object-based mix
-                        // Dolby has already spatialized, so the service holds this
-                        // off for the duration of an Atmos track — see
-                        // `PlaybackService.applySpatialAudioEnabled`. Said on the
-                        // row because the switch stays where the listener left it,
-                        // and a switch reading "on" over an effect that is not
-                        // running is the same silent lie the equaliser screen used
-                        // to tell.
+                        // Widening a JOC stream would fight the object-based mix Dolby has already
+                        // spatialized, so the service holds this off for the duration of an Atmos
+                        // track — see `PlaybackService.applySpatialAudioEnabled`.
                         subtitle = if (playingDolbyAtmos) {
                             stringResource(R.string.spatial_audio_atmos_subtitle)
                         } else {
@@ -1918,11 +1842,8 @@ fun SettingsScreen(
                     onClick = { AppSettings.setDisableArtistVideo(!disableArtistVideo) },
                 )
             }
-            // Reads as part of the Animated cover art option above it, not
-            // as a separate setting. Nothing to narrow while the clip itself
-            // is off. Defaults to off: a clip loops for as long as its track
-            // plays, so on cellular this is not a one-time video cost but
-            // that cost repeated on every loop — see AppSettings.canvasOverCellular.
+            // Reads as part of the Animated cover art option above it, not as a separate setting.
+            // Nothing to narrow while the clip itself is off.
             if (animatedCanvas) {
                 val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
                 row(coverCellularTitle, "canvas", "cellular", divided = false) {
@@ -2000,11 +1921,8 @@ fun SettingsScreen(
             search, header = stringResource(R.string.settings_group_lyrics),
             category = stringResource(R.string.appearance), subgroup = true,
         ) {
-            // This row replaced the old "Synced lyrics" switch, which is still
-            // the setting that turns the lookup itself off. Someone who switched
-            // that off before the change would be left without lyrics and no
-            // row to bring them back, so the line counts as hidden while
-            // either is set, and showing it turns lyrics back on too.
+            // This row replaced the old "Synced lyrics" switch, which is still the setting that
+            // turns the lookup itself off.
             val lyricsHidden = hideLyricsPreview || !syncedLyrics
             val setLyricsHidden: (Boolean) -> Unit = { hide ->
                 AppSettings.setHideLyricsPreview(hide)
@@ -2077,11 +1995,7 @@ fun SettingsScreen(
             }
         }
 
-        // The setup pages. Each section is its own file; this page
-        // only names which one is open. While one is open, every
-        // group above and below is held back by shows(), so the page
-        // is the whole screen and back returns to where it was
-        // entered from — the main Settings page for its entries.
+        // The setup pages. Each section is its own file; this page only names which one is open.
         when (appearanceSubPage) {
             AppearanceSubPage.DYNAMIC_ISLAND -> DynamicIslandSettingsSection()
             AppearanceSubPage.AMBIENT -> AmbientSettingsSection()
@@ -3046,12 +2960,9 @@ fun SettingsScreen(
 
 }
 
-/**
- * One choice in the app icon grid: the icon itself over its name, ringed
- * in the accent colour while it is the chosen one. The insert-image tile
- * and every built-in Lily icon share this shape so the grid reads as one
- * set of choices.
- */
+/** One choice in the app icon grid: the icon itself over its name, ringed in the accent colour
+ * while it is the chosen one. The insert-image tile and every built-in Lily icon share this shape
+ * so the grid reads as one set of choices. */
 @Composable
 private fun AppIconGridTile(
     modifier: Modifier = Modifier,
@@ -3178,12 +3089,9 @@ private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
     },
 )
 
-/**
- * Hands the device's own effect panel this app's audio session.
- *
- * Shared with [EqualizerScreen], which offers the same escape hatch a second
- * time next to the equaliser it might be an alternative to.
- */
+/** Hands the device's own effect panel this app's audio session. Shared with [EqualizerScreen],
+ * which offers the same escape hatch a second time next to the equaliser it might be an
+ * alternative to. */
 internal fun openEqualizer(context: Context, sessionId: Int) {
     val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
         putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
@@ -3211,12 +3119,8 @@ private fun formatCacheSize(mb: Int): String {
     return if (gb == gb.toInt().toFloat()) "${gb.toInt()} GB" else "%.1f GB".format(Locale.ROOT, gb)
 }
 
-/**
- * Who you're signed in as, at the head of Account & integrations: the
- * profile the rest of the page hangs off. Neutral in both themes, with
- * the avatar ringed and the way onward in a quiet disc, matching the
- * Settings profile card and the top-right profile popup.
- */
+/** Who you're signed in as, at the head of Account & integrations: the profile the rest of the page
+ * hangs off. */
 @Composable
 internal fun AccountCard(
     signedIn: Boolean,
@@ -3318,17 +3222,8 @@ internal fun AccountCard(
     }
 }
 
-/**
- * A setting the bit-perfect output bypasses, faded and closed to touch while
- * that output is ready. With the mode on but its DAC unplugged the setting
- * works, and looks it.
- *
- * Only the touches that would change something are taken, so the page still
- * scrolls when a swipe starts on one of these rows: the press and the
- * release (no ripple, no click, no switch flip) and a sideways drag (no
- * slider). A vertical drag is left alone, and the list's scrolling still
- * starts from a press that was taken, so it scrolls as from any other row.
- */
+/** A setting the bit-perfect output bypasses, faded and closed to touch while that output is ready.
+ * With the mode on but its DAC unplugged the setting works, and looks it. */
 @Composable
 private fun BypassedByBitPerfect(bypassed: Boolean, content: @Composable () -> Unit) {
     val alpha by animateFloatAsState(if (bypassed) 0.38f else 1f, label = "bypassed")
@@ -3431,14 +3326,9 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
     else -> stringResource(R.string.bit_perfect_status_waiting)
 }
 
-/**
- * A fallback reason as a sentence a listener can act on. The transports
- * report short internal codes ("no_usb", "permission_denied"); printing
- * one verbatim in Settings would be honest but useless, and the raw
- * driver messages behind the generic case belong in the log, not here.
- * Every label names the fallback that actually happened, so a track on
- * normal output is never left looking bit-perfect.
- */
+/** A fallback reason as a sentence a listener can act on. The transports report short internal
+ * codes ("no_usb", "permission_denied"); printing one verbatim in Settings would be honest but
+ * useless. */
 @Composable
 private fun bitPerfectFallbackLabel(reason: String): String = stringResource(
     when (reason) {
@@ -3470,16 +3360,8 @@ internal val ICON_TILE = 38.dp
 /** Where a row's text starts — dividers are inset to match, as on iOS. */
 internal val TEXT_INSET = ROW_INSET + ICON_TILE + ICON_GAP
 
-/**
- * What is typed into the field under the Settings title, and whether anything
- * on the screen has answered to it.
- *
- * A blank query matches everything, so the screen with the field untouched is
- * the screen as it was before there was a field. Rows ask [matches] as they
- * are composed; the empty state at the foot of the list reads [anyMatch] after
- * every group has had its turn, which is why this is made fresh on each pass
- * rather than remembered.
- */
+/** What is typed into the field under the Settings title, and whether anything on the screen has
+ * answered to it. */
 private class SettingsSearch(
     query: String,
     /** Drawing one category's page rather than the main one: its top bar names it. */
@@ -3512,16 +3394,9 @@ private class SettingsGroupScope(
 
     val entries = mutableListOf<Entry>()
 
-    /**
-     * One searchable setting. [keywords] is everything somebody might type
-     * looking for it: its title at least, plus whatever its subtitle or the
-     * controls under it say that the title doesn't — "Spotify", say, for the
-     * canvas link that lives under Animated cover art.
-     *
-     * [divided] is false for the rows drawn as part of the row above them
-     * rather than as settings in their own right, so they keep hugging their
-     * parent when both survive the filter.
-     */
+    /** One searchable setting. [keywords] is everything somebody might type looking for it: its
+     * title at least, plus whatever its subtitle or the controls under it say that the title
+     * doesn't — "Spotify", say. */
     fun row(
         vararg keywords: String?,
         divided: Boolean = true,
@@ -3535,18 +3410,8 @@ private class SettingsGroupScope(
     }
 }
 
-/**
- * A [SettingsGroup] whose rows are filtered by the search field, and which
- * takes itself off the screen when none of them are left. Dividers fall
- * between the rows that survived rather than around the gaps left by the ones
- * that didn't, so a filtered card is indistinguishable from a hand-written one.
- *
- * Inline so [content] is not a restartable lambda of its own. It only collects
- * rows into [SettingsGroupScope.entries], and drawing them happens here: as its
- * own recompose scope, a setting it reads — Automix hiding the crossfade
- * slider, say — re-ran it alone, filling a list nothing redrew, and the row
- * only came or went whenever something else recomposed the screen.
- */
+/** A [SettingsGroup] whose rows are filtered by the search field, and which takes itself off the
+ * screen when none of them are left. */
 @Composable
 private inline fun SearchableSettingsGroup(
     search: SettingsSearch,
@@ -3555,11 +3420,9 @@ private inline fun SearchableSettingsGroup(
     topSpacing: Dp = 26.dp,
     /** The category this group sits in, matched by search like [header]. */
     category: String? = null,
-    /**
-     * One of the small titled groups a category page is split into. Its
-     * header names the group rather than the page, so it stays on the
-     * category's own page instead of giving way to the page title.
-     */
+    /** One of the small titled groups a category page is split into. Its header names the group
+     * rather than the page, so it stays on the category's own page instead of giving way to the
+     * page title. */
     subgroup: Boolean = false,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
@@ -3617,16 +3480,8 @@ internal fun SettingsPageTitle(text: String) {
     }
 }
 
-/**
- * Big profile card at the head of Settings: avatar, name, account line,
- * and nothing else — Listen Together stands in its own card below it.
- * The whole card is the account entry point. Neutral in both themes:
- * the signed-out avatar is the lily on a quiet neutral disc rather than
- * a coloured gradient, and the account pill is the inverted neutral the
- * studios' selected state wears. The card itself follows the Appearance
- * Liquid Glass setting through [lightweightLiquidGlass], as every
- * settings card does.
- */
+/** Big profile card at the head of Settings: avatar, name, account line, and nothing else — Listen
+ * Together stands in its own card below it. The whole card is the account entry point. */
 @Composable
 private fun SettingsProfileCard(
     signedIn: Boolean,
@@ -3858,12 +3713,8 @@ internal fun SettingsGroup(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            // Settings cards join liquid glass: translucent tint and rim
-            // over the drifting gradients, so the background shows through
-            // the card. No per-frame backdrop capture here — the card sits
-            // inside the recorded page, so sampling it would feed the card
-            // back into itself; the soft gradient behind it needs no blur.
-            // Solid fallback while glass is off or reduce blur is on.
+            // Settings cards join liquid glass: translucent tint and rim over the drifting
+            // gradients, so the background shows through the card.
             .lightweightLiquidGlass(
                 shape = GroupShape,
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
@@ -3919,18 +3770,8 @@ private fun SubtitleWithAction(
     )
 }
 
-/**
- * The standard row: glyph, title, optional subtitle, and on the right either
- * [trailing] (a switch, say) or the current [value] followed by a chevron.
- *
- * [iconPainter] is for the handful of rows whose glyph is a drawable rather
- * than a Material icon — the Dolby double-D, which is a mark and not something
- * to approximate with the nearest speaker outline. Exactly one of it and [icon]
- * is expected; the painter wins where both are given.
- *
- * [iconContent] takes the glyph's place outright — the account row's avatar —
- * and wins over both.
- */
+/** The standard row: glyph, title, optional subtitle, and on the right either [trailing] (a switch,
+ * say) or the current [value] followed by a chevron. */
 @Composable
 internal fun SettingsRow(
     icon: ImageVector? = null,
@@ -4033,21 +3874,14 @@ internal fun SettingsRow(
     }
 }
 
-/**
- * Whether the [SettingsSubRow] being drawn is a row of its own, under a
- * divider or at the top of its card, rather than hanging off the row above.
- * Set per row by [SearchableSettingsGroup], which knows which rows are divided.
- */
+/** Whether the [SettingsSubRow] being drawn is a row of its own, under a divider or at the top of
+ * its card, rather than hanging off the row above. Set per row by [SearchableSettingsGroup], which
+ * knows which rows are divided. */
 private val LocalSubRowStandalone = staticCompositionLocalOf { false }
 
-/**
- * A toggle that reads as part of the option above it rather than a setting
- * of its own: no icon, no divider, and pulled up close against its parent
- * instead of getting the same breathing room a full [SettingsRow] gets.
- *
- * Also drawn as a plain toggle row of its own, under a divider. There it gets
- * the same gap above its title as below it, or the title sits on the line.
- */
+/** A toggle that reads as part of the option above it rather than a setting of its own: no icon, no
+ * divider, and pulled up close against its parent instead of getting the same breathing room a
+ * full [SettingsRow] gets. */
 @Composable
 internal fun SettingsSubRow(
     title: String,
@@ -4254,11 +4088,9 @@ internal fun SegmentedControl(
 /** The dedicated setup pages entered from the main Settings page. */
 private enum class AppearanceSubPage { DYNAMIC_ISLAND, AMBIENT, FLOATING }
 
-/**
- * The groups of Settings that are pages of their own, in the order the main
- * page lists them. Account, Listen Together and Audio quality aren't here:
- * they stay on the main page, where they always were.
- */
+/** The groups of Settings that are pages of their own, in the order the main page lists them.
+ * Account, Listen Together and Audio quality aren't here: they stay on the main page, where they
+ * always were. */
 enum class SettingsCategory(@param:StringRes val title: Int) {
     DOWNLOADS(R.string.downloads),
     PLAYBACK(R.string.playback),
@@ -4313,14 +4145,9 @@ private fun SettingsCategory.subtitle(): Int = when (this) {
     SettingsCategory.MISCELLANEOUS -> R.string.settings_subtitle_miscellaneous
 }
 
-/**
- * The main page's categories, grouped the way people look for them:
- * Playback (with Wear OS), Appearance (with Miscellaneous), Library,
- * Downloads, Privacy. Neither sits in About; the About card below stands
- * alone. Each row is a
- * neutral icon tile matching every other settings row, a title, a one-line
- * description and a chevron.
- */
+/** The main page's categories, grouped the way people look for them: Playback (with Wear OS),
+ * Appearance (with Miscellaneous), Library, Downloads, Privacy. Neither sits in About; the About
+ * card below stands alone. */
 @Composable
 private fun SettingsCategoryList(
     onOpen: (SettingsCategory) -> Unit,
@@ -4415,12 +4242,9 @@ private fun SettingsCategoryRow(
     }
 }
 
-/**
- * One of [SettingsChoiceKind]'s settings as a page: its options in a card,
- * the one in force ticked, and what the choice is about in the footer. A pick
- * is saved at once and [onChosen] then leaves the page, as the drawer this
- * replaces closed on one.
- */
+/** One of [SettingsChoiceKind]'s settings as a page: its options in a card, the one in force
+ * ticked, and what the choice is about in the footer. A pick is saved at once and [onChosen] then
+ * leaves the page, as the drawer this replaces closed on one. */
 @Composable
 fun SettingsChoicePage(
     choice: SettingsChoiceKind,
@@ -4535,11 +4359,8 @@ fun SettingsChoicePage(
     }
 }
 
-/**
- * A card of options, one of them ticked: the body of every choice page. A
- * label and a dimmer line under it per option; [enabled] greys out the ones
- * this device can't take.
- */
+/** A card of options, one of them ticked: the body of every choice page. A label and a dimmer line
+ * under it per option; [enabled] greys out the ones this device can't take. */
 @Composable
 internal fun <T> ChoiceGroup(
     options: List<T>,

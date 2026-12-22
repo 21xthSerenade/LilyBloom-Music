@@ -42,19 +42,9 @@ internal interface BitPerfectOutputs {
     fun normalOutputPending(): Boolean
 }
 
-/**
- * Process-wide owner of the one exclusive output.
- *
- * Both crossfade players build a [BitPerfectAudioSink], but a DAC opened
- * bit-perfect has room for a single stream: Android's bit-perfect mixer
- * mutes everything else, and a claimed USB interface belongs to one handle.
- * Whichever sink opens first holds it until it releases; the other is told
- * no and stays on the ordinary path.
- *
- * A route that refused to open is remembered until the attached device, the
- * selected mode or [AppSettings.convertForLimitedDac] changes, so a track that
- * keeps failing is not retried on every buffer.
- */
+/** Process-wide owner of the one exclusive output. Both crossfade players build a
+ * [BitPerfectAudioSink], but a DAC opened bit-perfect has room for a single stream: Android's
+ * bit-perfect mixer mutes everything else. */
 internal object BitPerfectOutput {
 
     private const val TAG = "BitPerfectOutput"
@@ -87,14 +77,8 @@ internal object BitPerfectOutput {
 
     private val _ready = MutableStateFlow(false)
 
-    /**
-     * Whether the selected mode has its device attached, so lossless tracks
-     * will be going to the exclusive output: a USB DAC for either USB mode,
-     * wired headphones for the built-in DAC. What settings fade and what
-     * stops asking for Dolby Atmos follow this, not the bare mode — with the
-     * mode on and nothing plugged in, everything plays as normal and should
-     * look it.
-     */
+    /** Whether the selected mode has its device attached, so lossless tracks will be going to the
+     * exclusive output: a USB DAC for either USB mode, wired headphones for the built-in DAC. */
     val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
     private var watching = false
@@ -137,12 +121,8 @@ internal object BitPerfectOutput {
 
     @Volatile private var attached = false
 
-    /**
-     * Re-derived whenever any of its inputs moves — the mode, the attached
-     * device, or the output opening and closing — rather than only on device
-     * events. Computed once at the moment the mode went off, it caught the
-     * stream that was still closing and stayed true with the mode off.
-     */
+    /** Re-derived whenever any of its inputs moves — the mode, the attached device, or the output
+     * opening and closing — rather than only on device events. */
     private fun recomputeReady() {
         _ready.value = AppSettings.bitPerfectMode.value != BitPerfectMode.OFF &&
             (attached || _status.value.active)
@@ -189,15 +169,8 @@ internal object BitPerfectOutput {
 
     @Volatile private var directReleasedAtMs = 0L
 
-    /**
-     * Whether a track meant for normal output should wait: the direct driver
-     * has just handed the DAC back, and Android's own USB audio driver has
-     * not re-attached to it yet. Until it does the DAC is not an audio output
-     * at all, and a track started now would play from the phone's speaker —
-     * a local Dolby or multichannel file following a lossless one, say.
-     * Waits at most [DIRECT_HANDBACK_MS]; a DAC that never comes back (it was
-     * unplugged) leaves normal output to Android.
-     */
+    /** Whether a track meant for normal output should wait: the direct driver has just handed the
+     * DAC back, and Android's own USB audio driver has not re-attached to it yet. */
     fun normalOutputPending(context: Context): Boolean {
         val releasedAt = directReleasedAtMs
         if (releasedAt == 0L) return false

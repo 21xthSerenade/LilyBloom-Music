@@ -13,30 +13,18 @@ import java.util.Locale
 import kotlin.math.min
 import kotlin.math.pow
 
-/**
- * Which service a queued listen is on its way to.
- *
- * A listen that is destined for both Last.fm and ListenBrainz is two events,
- * not one with two targets: one service being down must not hold the other's
- * submission behind it, and one of them rejecting the listen must not cancel
- * the other's copy.
- */
+/** Which service a queued listen is on its way to. A listen that is destined for both Last.fm and
+ * ListenBrainz is two events, not one with two targets: one service being down must not hold the
+ * other's submission behind it. */
 enum class ScrobbleProvider {
     LASTFM,
     LISTENBRAINZ,
     RESONANCE,
 }
 
-/**
- * A listen that has been accepted by the player but not yet by its service.
- *
- * Everything needed to finish the submission is here, including the timestamp
- * the service will use to recognise the play. Nothing secret is: [account] is
- * either the public Last.fm username or a truncated SHA-256 fingerprint of the
- * credential, never the credential itself. That matters because this record is
- * written to disk, survives sign-out, and is included in whatever back-up the
- * device takes.
- */
+/** A listen that has been accepted by the player but not yet by its service. Everything needed to
+ * finish the submission is here, including the timestamp the service will use to recognise the
+ * play. */
 @Serializable
 data class PendingScrobble(
     val provider: ScrobbleProvider,
@@ -55,14 +43,7 @@ data class PendingScrobble(
     val nextAttemptAtMs: Long = 0L,
     val lastError: String? = null,
 ) {
-    /**
-     * What makes two records the same listen.
-     *
-     * The timestamp is in the key on purpose. Last.fm treats a scrobble's
-     * timestamp as its identity, so a duplicate callback for one play (a
-     * player re-emitting a state change, say) must collapse to one row, while
-     * the same track played again an hour later must not be swallowed by it.
-     */
+    /** What makes two records the same listen. The timestamp is in the key on purpose. */
     val key: String
         get() = listOf(provider.name, account, artist, track, timestampSeconds.toString())
             .joinToString("\u0000")
@@ -98,34 +79,7 @@ data class DrainResult(
     val remaining: Int,
 )
 
-/**
- * The durable queue of listens waiting for their service.
- *
- * ## Why this exists
- *
- * Scrobbling used to be a fire-and-forget coroutine per play: if the request
- * failed — a tunnel, a dead zone, a service outage — the only trace was a line
- * in the log, and the listen was gone. A commute with no signal lost the whole
- * commute. The queue is what makes an accepted listen survive the process,
- * and it is why the player never waits for a network round trip to move on.
- *
- * ## At-least-once, not exactly-once
- *
- * A request can be accepted by a service while its response is lost in flight.
- * Without a server-side idempotency key the client cannot tell that apart from
- * a request that never arrived, so this queue can resend in that one window.
- * Last.fm's timestamp is an idempotency key and absorbs it; ListenBrainz does
- * not offer one, so a rare duplicate listen is possible and is the correct
- * trade against losing listens. Delivering at-least-once and being honest
- * about it beats claiming exactly-once that no protocol here supports.
- *
- * ## This class knows nothing about Android
- *
- * No `Context`, no `SharedPreferences`, no logger. That is deliberate: the
- * retry and dedupe rules are the part that is easy to get subtly wrong, and
- * they are only worth having if they can be driven by a test with a fake clock
- * and a scripted service. [ScrobbleRetry] is the Android half.
- */
+/** The durable queue of listens waiting for their service. Why this exists */
 class ScrobbleOutbox(
     private val store: ScrobbleStore,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -143,13 +97,9 @@ class ScrobbleOutbox(
 
     private var events = mutableListOf<PendingScrobble>()
 
-    /**
-     * Accepts [event] for delivery.
-     *
-     * Returns false when an identical listen is already queued — that is a
-     * duplicate callback, not a failure, and the caller should not schedule
-     * anything for it.
-     */
+    /** Accepts [event] for delivery. Returns false when an identical listen is already queued —
+     * that is a duplicate callback, not a failure, and the caller should not schedule anything for
+     * it. */
     fun enqueue(event: PendingScrobble): Boolean =
         synchronized(lock) {
             loadLocked()
@@ -182,24 +132,13 @@ class ScrobbleOutbox(
 
     fun clearProvider(provider: ScrobbleProvider): Int = removeWhere { it.provider == provider }
 
-    /**
-     * Forgets every listen belonging to an account that is no longer signed in.
-     *
-     * Called before a drain with the accounts currently configured. Anything
-     * else is either a leftover from a sign-out that raced the cleanup or from
-     * a credential that has since been replaced; either way it must not sit on
-     * disk, and must never be sent under the current account.
-     */
+    /** Forgets every listen belonging to an account that is no longer signed in. Called before a
+     * drain with the accounts currently configured. */
     fun retainAccounts(accounts: Set<String>): Int = removeWhere { it.account !in accounts }
 
-    /**
-     * Attempts delivery of every due listen for [currentAccounts].
-     *
-     * [send] is called outside the lock, one event at a time, so a slow service
-     * cannot block [enqueue] and the ordering within an account is stable.
-     * Exceptions other than cancellation are treated as transient: a bug in a
-     * provider client must not throw away a listen.
-     */
+    /** Attempts delivery of every due listen for [currentAccounts]. [send] is called outside the
+     * lock, one event at a time, so a slow service cannot block [enqueue] and the ordering within
+     * an account is stable. */
     suspend fun drain(
         currentAccounts: Set<String>,
         send: suspend (PendingScrobble) -> ScrobbleDelivery,
@@ -273,14 +212,9 @@ class ScrobbleOutbox(
         )
     }
 
-    /**
-     * Delay before attempt number [attempt] (1-based).
-     *
-     * Doubling from [baseBackoffMs], capped, with a little jitter so a service
-     * coming back up does not receive every user's backlog in the same second.
-     * A `Retry-After` from the service wins when it is shorter, because the
-     * service knows better than our curve does.
-     */
+    /** Delay before attempt number [attempt] (1-based). Doubling from [baseBackoffMs], capped, with
+     * a little jitter so a service coming back up does not receive every user's backlog in the
+     * same second. */
     internal fun backoffMs(
         attempt: Int,
         retryAfterMs: Long? = null,
@@ -302,13 +236,8 @@ class ScrobbleOutbox(
             removed
         }
 
-    /**
-     * Drops the oldest rows once the queue is over [capacity].
-     *
-     * Bounded on purpose: a phone that is offline for a month should not carry
-     * an unbounded history of what someone listened to, and the oldest rows are
-     * the ones a service would reject as too old anyway.
-     */
+    /** Drops the oldest rows once the queue is over [capacity]. Bounded on purpose: a phone that is
+     * offline for a month should not carry an unbounded history of what someone listened to. */
     private fun trimLocked() {
         val limit = capacity.coerceAtLeast(1)
         if (events.size <= limit) return
@@ -326,14 +255,9 @@ class ScrobbleOutbox(
         runCatching { store.write(payload.toString()) }
     }
 
-    /**
-     * Reads the queue, salvaging whatever is readable.
-     *
-     * A single unreadable row must not cost the others: a truncated write, an
-     * older format or one field that no longer parses is skipped rather than
-     * turning the whole backlog into zero. A blob that is not JSON at all
-     * yields an empty queue, which is the only safe reading of it.
-     */
+    /** Reads the queue, salvaging whatever is readable. A single unreadable row must not cost the
+     * others: a truncated write, an older format or one field that no longer parses is skipped
+     * rather than turning the whole backlog into zero. */
     private fun loadLocked() {
         if (loaded) return
         loaded = true
@@ -369,14 +293,9 @@ class ScrobbleOutbox(
                 encodeDefaults = true
             }
 
-        /**
-         * A stable, non-reversible id for a credential.
-         *
-         * The queue needs to know which account a listen belongs to, and it
-         * must be able to say so without writing the session key or token to
-         * disk. Sixteen hex characters of SHA-256 is ample to tell two
-         * accounts apart and tells an attacker nothing.
-         */
+        /** A stable, non-reversible id for a credential. The queue needs to know which account a
+         * listen belongs to, and it must be able to say so without writing the session key or
+         * token to disk. */
         fun fingerprint(secret: String): String {
             if (secret.isEmpty()) return ""
             val digest = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray(Charsets.UTF_8))

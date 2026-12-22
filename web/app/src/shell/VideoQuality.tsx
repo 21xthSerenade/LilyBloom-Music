@@ -2,17 +2,9 @@ import { useCallback, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { qualityLabel, setVideoQuality, useVideo } from '@/state/video';
 
-/**
- * The playing music video's quality, in the full-screen player beside the
- * full-screen button: a small glass box with the rendition on screen written
- * in it — 360p, 480p, HD, FullHD, 2K, 4K — which opens the list of the
- * heights this video offers.
- *
- * The label is see-through: it blends additively with the box's own blurred
- * sample of the picture behind it (mix-blend-mode: plus-lighter), so the video
- * shows through the letters and they take its colour, and it morphs from one
- * reading to the next rather than cutting.
- */
+/** The playing music video's quality, in the full-screen player beside the full-screen button: a
+ * small glass box with the rendition on screen written in it — 360p, 480p, HD, FullHD, 2K, 4K —
+ * which opens the list of the heights this video offers. */
 export function VideoQuality({ className = '' }: { className?: string }) {
   const heights = useVideo((s) => s.heights);
   const quality = useVideo((s) => s.quality);

@@ -20,13 +20,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/**
- * Android Auto's queue list is fed by the platform session's queue, and a resent queue
- * redraws that list from the top. A driver reported the queue jumping back to the top
- * after scrolling, during ordinary playback, so this connects the way the car does
- * (the framework's legacy browser and controller), plays a queue, and counts what the
- * car would be sent while nobody touches anything.
- */
+/** Android Auto's queue list is fed by the platform session's queue, and a resent queue redraws
+ * that list from the top. */
 @RunWith(AndroidJUnit4::class)
 class AutoQueueChurnTest {
 

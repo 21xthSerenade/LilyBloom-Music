@@ -20,13 +20,9 @@ const RETRY_FAILED_MS = 60_000;
 const ANALYSIS_SR = 44100; // RhythmExtractor2013 assumes 44.1 kHz
 /** LilyBloom Music: Beat This! is run over this much of the opening and of the end: two model chunks. */
 const BEAT_WINDOW_SEC = 59;
-/**
- * LilyBloom Music: the phone's models (analysis/models.ts). Beat This! runs from a
- * re-export of the official checkpoint (the phone's beat_this_int8.onnx finds
- * no beats); its beats and downbeats are what the loop mix cuts on, with
- * essentia's grid as the fallback. The open-unmix vocal mask picks the
- * instrumental bars.
- */
+/** LilyBloom Music: the phone's models (analysis/models.ts). Beat This! runs from a re-export of
+ * the official checkpoint (the phone's beat_this_int8.onnx finds no beats); its beats and
+ * downbeats are what the loop mix cuts on. */
 const USE_BEAT_MODEL = true;
 const USE_VOCAL_MODEL = true;
 /** LilyBloom Music: compressed audio kept for the loop mix to decode from: the playing track and the next. */
@@ -43,16 +39,9 @@ function setBounded<K, V>(map: Map<K, V>, key: K, value: V, limit: number) {
 }
 
 
-/**
- * Sequential analysis queue: fetch -> decode at 44.1k -> mono downmix ->
- * transfer to the essentia worker -> persist TrackAnalysis to IndexedDB. One
- * track at a time keeps peak memory at one decoded file.
- *
- * LilyBloom Music: each step runs in a worker of its own that ends with its answer
- * (runWorker): essentia's WebAssembly heap and ONNX Runtime's only ever grow
- * (~150 MB and ~360 MB on a song), so a worker kept alive held both for as
- * long as the app ran, and one after the other they are never held together.
- */
+/** Sequential analysis queue: fetch -> decode at 44.1k -> mono downmix -> transfer to the essentia
+ * worker -> persist TrackAnalysis to IndexedDB. One track at a time keeps peak memory at one
+ * decoded file. */
 class Analyzer {
   private queue: { videoId: string; tags: TrackTags }[] = [];
   private running = false;
@@ -96,11 +85,8 @@ class Analyzer {
     return () => this.listeners.delete(listener);
   }
 
-  /**
-   * Asks for [videoId] to be analyzed. A cached analysis resolves at once;
-   * `urgent` puts it at the head of the queue (the playing and next tracks
-   * outrank AutoPlay candidates).
-   */
+  /** Asks for [videoId] to be analyzed. A cached analysis resolves at once; `urgent` puts it at the
+   * head of the queue (the playing and next tracks outrank AutoPlay candidates). */
   request(videoId: string, tags: TrackTags, urgent = false): void {
     const known = this.status.get(videoId);
     if (known === 'done' || known === 'analyzing') return;
@@ -228,12 +214,9 @@ class Analyzer {
   }
 }
 
-/**
- * What the workers read from a song, decoded from its compressed bytes. A
- * function of its own so the decoded AudioBuffers (a 4-minute song is ~85 MB
- * as 44.1 kHz stereo floats) are out of scope, and collectable, before the
- * analysis waits on the workers.
- */
+/** What the workers read from a song, decoded from its compressed bytes. A function of its own so
+ * the decoded AudioBuffers (a 4-minute song is ~85 MB as 44.1 kHz stereo floats) are out of scope,
+ * and collectable, before the analysis waits on the workers. */
 async function decodeForAnalysis(arrayBuffer: ArrayBuffer): Promise<{
   mono: Float32Array;
   durationSec: number;

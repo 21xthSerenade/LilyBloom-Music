@@ -28,40 +28,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * The picked lines as one picture, drawn to a bitmap you can send.
- *
- * ## Why this is drawn rather than screenshotted
- *
- * The same reason the Replay is. A screenshot of the lyrics panel carries the
- * scrubber, the glow falloff, whichever lines happened to be on screen and the
- * status bar of that particular phone, so two people sharing the same verse
- * would send two different-looking pictures. A card laid out here is the verse,
- * the sleeve and this app's mark, and nothing else — and it is only as tall as
- * that verse needs, which holds it inside 1080×1920 (9:16): the shape a story
- * or a chat head expects. Keeping it there is the player's job, by refusing
- * more words at the pick rather than by shrinking them here.
- *
- * ## Why it isn't Compose
- *
- * `Bitmap` + `android.graphics.Canvas`, exactly as
- * [com.lilybloom.music.ui.replay.ReplayPoster] does it, and for the same
- * reasons written up there: Compose offscreen on minSdk 26 is a cascade of
- * hardware bitmaps and layers that fails differently per device, while a
- * software canvas draws identically from API 26 up. The backdrop, the logo, the
- * fonts and the sleeve are shared with the Replay by importing them rather than
- * by copying, so the two cards cannot drift apart.
- *
- * ## Fitting the type
- *
- * A passage can be one line or twenty, so both the size and the height are
- * chosen rather than fixed: the layout is retried down a fixed ladder of sizes
- * until the rows stop overflowing, and the card is then grown to exactly the
- * room those rows take. The bottom rung of that ladder is a floor rather than a
- * last resort — no card ever sets type smaller than it to squeeze a passage
- * in, so a passage too long for the frame lengthens the card instead of being
- * cut, or made small enough to hold a phone at arm's length to read.
- */
+/** The picked lines as one picture, drawn to a bitmap you can send. Why this is drawn rather than
+ * screenshotted */
 internal suspend fun renderLyricsShareCard(
     context: Context,
     card: LyricsShareRequest,
@@ -73,14 +41,7 @@ internal suspend fun renderLyricsShareCard(
     transparent: Boolean = false,
 ): Bitmap = lyricsCardPainter(context, card, story, showLogo, transparent).render(null, null)
 
-/**
- * The card laid out once, ready to be drawn at any moment of the song.
- *
- * Everything that never moves — the backdrop, the mark, the sleeve and credit,
- * the story's frosted panel — is drawn here into one base picture; the passage
- * is drawn over it per frame by [LyricsCardPainter], so the share video and the
- * sheet's preview can animate the words without laying anything out again.
- */
+/** The card laid out once, ready to be drawn at any moment of the song. */
 internal suspend fun lyricsCardPainter(
     context: Context,
     card: LyricsShareRequest,
@@ -124,22 +85,15 @@ private fun layoutCard(
     showLogo: Boolean,
     transparent: Boolean,
 ): CardLayout {
-    // ── Sizing ──────────────────────────────────────────────────────────────
-    // No room is reserved for the words to sit in: they get their own height,
-    // and the card is built down from that number. A chorus comes out a strip
-    // barely taller than its own text instead of a 9:16 sheet with a paragraph
-    // floating in the middle of it, and the size comes down only as far as the
-    // ladder goes — past that the frame gives rather than the type does.
-    // With no mark the passage starts at the same margin the footer keeps below.
+    // ── Sizing ────────────────────────────────────────────────────────────── No room is reserved
+    // for the words to sit in: they get their own height, and the card is built down from that
+    // number.
     val headTop = if (showLogo) HEADER_BOTTOM + GAP_ABOVE_BODY else FOOTER_PAD
     val frameRoom = MAX_CARD_H - FOOTER_THUMB - FOOTER_PAD - GAP_BELOW_BODY - headTop
     val plan = fittestPlan(type, card.lines, frameRoom)
     val bodyTop = headTop
-    // The passage ends where its own rows end, and everything under it — the
-    // gap, the sleeve credit, the foot — hangs off that. Because the card is
-    // measured from the same sum the rows are drawn from, no line can ever
-    // land past the bottom by a rounding error and be replaced by a mark
-    // saying something was left out.
+    // The passage ends where its own rows end, and everything under it — the gap, the sleeve
+    // credit, the foot — hangs off that.
     val bodyBottom = bodyTop + plan.content
     val cardH = bodyBottom + GAP_BELOW_BODY + FOOTER_THUMB + FOOTER_PAD
 
@@ -182,12 +136,9 @@ private fun layoutCard(
     return CardLayout(bitmap.width, bitmap.height, bitmap, place(plan, CARD_MARGIN, bodyTop))
 }
 
-/**
- * The story: the whole 9:16 frame is the song's blurred colours, and the
- * passage sits in a small frosted card in the middle of it with the song
- * under the words — the way Apple Music shares lyrics to a story — so the
- * story app's own furniture at the top and bottom never lands on the words.
- */
+/** The story: the whole 9:16 frame is the song's blurred colours, and the passage sits in a small
+ * frosted card in the middle of it with the song under the words — the way Apple Music shares
+ * lyrics to a story. */
 private fun layoutStory(
     context: Context,
     type: Fonts,
@@ -271,24 +222,8 @@ private fun layoutStory(
     return CardLayout(bitmap.width, bitmap.height, bitmap, place(plan, x, top + STORY_PAD))
 }
 
-/**
- * Draws the card at a moment of the song, the way the player's lyrics panel
- * draws the same lines at that moment.
- *
- * Not a lookalike: the arithmetic is the panel's own, read off the same
- * [LyricLine] — [LyricLine.revealedChars] for how far the sweep has got,
- * syllable by syllable; [LyricLine.wordLift] for the word rising as it is sung
- * and settling once it is past; [GrowingWord] for a held word swelling letter
- * by letter, with its bloom. The panel's distances become ratios of the type
- * size here, so they hold at whatever size the card's ladder landed on: the
- * 30dp feather, the 2dp rise and the 6dp glow, all against its 34sp headline.
- * The words not yet sung sit at the panel's [UNSUNG_ALPHA], and lines further
- * from the one being sung fade down its [LINE_FALLOFF] the same way.
- *
- * With no position — the still card — every line is drawn lit.
- *
- * Not thread-safe: it reuses its paints. One instance per thread that draws.
- */
+/** Draws the card at a moment of the song, the way the player's lyrics panel draws the same lines
+ * at that moment. */
 internal class LyricsCardPainter internal constructor(
     private val layout: CardLayout,
     private val lines: List<LyricsShareLine>,
@@ -542,11 +477,9 @@ internal class LyricsCardPainter internal constructor(
         }
     }
 
-    /**
-     * Three dots lighting in turn across an instrumental break, matching the player's
-     * interlude animation. Dots rest dim, fill bright from left to right as the silence runs,
-     * and smoothly return to rest once the next line begins singing.
-     */
+    /** Three dots lighting in turn across an instrumental break, matching the player's interlude
+     * animation. Dots rest dim, fill bright from left to right as the silence runs, and smoothly
+     * return to rest once the next line begins singing. */
     private fun drawGapDots(
         canvas: Canvas,
         placed: PlacedRow,
@@ -848,12 +781,9 @@ internal fun renderLyricsShareBackdrop(card: LyricsShareRequest, height: Int): B
     return bitmap
 }
 
-/**
- * The player's own backdrop — the one the lyrics were picked over — cropped to
- * fill the card from its middle, so the card is in the colours the player was.
- * Black where none was recorded (a full-screen Canvas video draws nothing a
- * layer can keep).
- */
+/** The player's own backdrop — the one the lyrics were picked over — cropped to fill the card from
+ * its middle, so the card is in the colours the player was. Black where none was recorded (a
+ * full-screen Canvas video draws nothing a layer can keep). */
 private fun drawPlayerBackdrop(canvas: Canvas, backdrop: ImageBitmap?, height: Float) {
     canvas.drawColor(Color.BLACK)
     val source = backdrop?.asAndroidBitmap() ?: return
@@ -897,15 +827,8 @@ private class Plan(val rows: List<Row>, val ascent: Float, val width: Float = CA
         get() = ascent + rows.fold(0f) { total, row -> total + row.gapBefore + row.height }
 }
 
-/**
- * The largest size on [FIT_LADDER] whose rows still fit in [room], or the
- * bottom rung when none of them do.
- *
- * The bottom rung is a floor rather than a last resort: under it the type stops
- * being worth sharing, so the frame grows to hold the words instead of the
- * words shrinking to hold the frame. That the player budgets characters at the
- * pick is what keeps this branch from ever being reached in practice.
- */
+/** The largest size on [FIT_LADDER] whose rows still fit in [room], or the bottom rung when none of
+ * them do. */
 private fun fittestPlan(
     type: Fonts,
     lines: List<LyricsShareLine>,
@@ -920,16 +843,7 @@ private fun fittestPlan(
     return planAt(type, lines, ladder.last(), width)
 }
 
-/**
- * The rows at one [size], set in the face the lyrics panel draws with.
- *
- * SF Pro Display Heavy with the panel's tight tracking and its line advance,
- * carried over as the same ratios the panel's 34sp headline uses — so the card
- * reads as a still of that panel rather than as a different app quoting it.
- * Compose's tracking is absolute and `Paint`'s is a fraction of the size, hence
- * the divisions: -0.7 over 34 for the words, -0.7 over 20 for the smaller line
- * the panel hangs underneath them.
- */
+/** The rows at one [size], set in the face the lyrics panel draws with. */
 private fun planAt(type: Fonts, lines: List<LyricsShareLine>, size: Float, width: Float): Plan {
     val primary = type.heading(size, Color.WHITE).apply { letterSpacing = TRACKING }
     val subSize = (size * SUB_RATIO).coerceAtLeast(SUB_FLOOR)
@@ -995,15 +909,8 @@ private fun planAt(type: Fonts, lines: List<LyricsShareLine>, size: Float, width
 
 // ── Text ───────────────────────────────────────────────────────────────────
 
-/**
- * Greedy wrap at [width], breaking wherever the line has to.
- *
- * Not a plain word-wrap: Japanese, Chinese and Korean lyrics carry no spaces at
- * all, and a wrapper that only split on spaces would hand the whole verse to
- * `drawText` and let it run off the card. `breakText` finds the character that
- * fits, and only then is the break walked back to a space — so scripts that keep
- * their words apart lose nothing, and scripts that don't still get several lines.
- */
+/** Greedy wrap at [width], breaking wherever the line has to. Not a plain word-wrap: Japanese,
+ * Chinese and Korean lyrics carry no spaces at all. */
 private fun wrap(text: String, paint: Paint, width: Float): List<String> {
     val source = text.trim()
     if (source.isEmpty()) return listOf("")
@@ -1164,16 +1071,9 @@ private const val DOT_GAP_TO_TYPE = 0.16f
 private const val GAP_DOTS = 3
 private const val GAP_DOT_REST = 0.25f
 
-/**
- * The sizes tried, largest first.
- *
- * A ladder rather than a search: a dozen candidates is nothing to lay out, and
- * stepping by a visible amount keeps two cards with adjacent line counts from
- * coming out nearly the same size and reading as a mistake.
- *
- * The last rung doubles as the floor — see [fittestPlan] for why the frame is
- * what gives way under it rather than the type.
- */
+/** The sizes tried, largest first. A ladder rather than a search: a dozen candidates is nothing to
+ * lay out, and stepping by a visible amount keeps two cards with adjacent line counts from coming
+ * out nearly the same size and reading as a mistake. */
 private val FIT_LADDER = floatArrayOf(96f, 88f, 80f, 72f, 64f, 56f, 50f, 44f, 38f, 32f)
 
 // ── The story ──────────────────────────────────────────────────────────────

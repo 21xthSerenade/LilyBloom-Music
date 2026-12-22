@@ -9,16 +9,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/**
- * The addon priority order.
- *
- * Worth its own tests because the ordering is *implicit*: there is no rank
- * field, the stored list order is the priority, and what makes that work is
- * that `active()` sorts by kind with a stable sort. A change that swapped in an
- * unstable sort, or that rebuilt the list through a map, would break priority
- * silently — every source still present, every one of them tried, just not in
- * the order the user dragged them into.
- */
+/** The addon priority order. Worth its own tests because the ordering is *implicit*: there is no
+ * rank field, the stored list order is the priority, and what makes that work is that `active()`
+ * sorts by kind with a stable sort. */
 class AddonOrderTest {
 
     private val before = SourceRegistry.configs.value
@@ -68,11 +61,8 @@ class AddonOrderTest {
         )
     }
 
-    /**
-     * The list can move under a drag — an addon removed elsewhere, a probe
-     * writing a name back. Reordering what it can beats dropping whatever the
-     * gesture did not know about.
-     */
+    /** The list can move under a drag — an addon removed elsewhere, a probe writing a name back.
+     * Reordering what it can beats dropping whatever the gesture did not know about. */
     @Test
     fun `an addon missing from the order is kept rather than dropped`() {
         val addons = seed("a", "b", "c")
@@ -103,12 +93,9 @@ class AddonOrderTest {
 
     // ── Duplicates ────────────────────────────────────────────────────────
 
-    /**
-     * The same catalogue configured twice is not a harmless mistake: it is
-     * every search and every stream lookup run twice per track against one
-     * server, which is exactly the "you are spamming me" shape an addon
-     * operator notices.
-     */
+    /** The same catalogue configured twice is not a harmless mistake: it is every search and every
+     * stream lookup run twice per track against one server, which is exactly the "you are spamming
+     * me" shape an addon operator notices. */
     @Test
     fun `an exact repeat of a configured URL is a duplicate`() {
         val addons = seed("a")
@@ -129,11 +116,9 @@ class AddonOrderTest {
         assertNotNull(SourceRegistry.duplicateOf("https://A.EXAMPLE.COM"))
     }
 
-    /**
-     * The path is *not* case-folded, and this is the case that matters: on this
-     * protocol a token lives in the path, and two tokens differing only in case
-     * are two different credentials, not one address typed twice.
-     */
+    /** The path is *not* case-folded, and this is the case that matters: on this protocol a token
+     * lives in the path, and two tokens differing only in case are two different credentials, not
+     * one address typed twice. */
     @Test
     fun `paths differing only in case are different sources`() {
         SourceRegistry.configs.value = listOf(

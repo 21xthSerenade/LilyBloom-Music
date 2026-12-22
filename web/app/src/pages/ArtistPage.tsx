@@ -270,11 +270,9 @@ function SignedByCaption({ name, className = '' }: { name: string; className?: s
   );
 }
 
-/**
- * The name, Apple's title logo, or (when configured and no Apple logo exists)
- * the artist's handwritten signature with a "Signed by" caption underneath.
- * Until the image draws, the name stands in so the header is never empty.
- */
+/** The name, Apple's title logo, or (when configured and no Apple logo exists) the artist's
+ * handwritten signature with a "Signed by" caption underneath. Until the image draws, the name
+ * stands in so the header is never empty. */
 function ArtistName({
   name,
   apple,
@@ -372,12 +370,7 @@ function AboutSignature({
   );
 }
 
-/**
- * An artist (report §4): full-bleed hero with the name and Play, Top Songs,
- * then shelves. Where Apple Music has the artist, the page takes Apple's
- * header as the phone does: its photograph, its title logo over it, its
- * colour behind the whole page, and its colour on the Play button.
- */
+/** An artist (report §4): full-bleed hero with the name and Play, Top Songs, then shelves. */
 export default function ArtistPage() {
   const id = decodeURIComponent(useParams().id ?? '');
   const { missing } = useYouTubeReady();

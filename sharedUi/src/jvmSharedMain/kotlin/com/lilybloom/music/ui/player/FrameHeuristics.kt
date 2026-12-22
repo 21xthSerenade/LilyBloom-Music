@@ -2,14 +2,8 @@ package com.lilybloom.music.ui.player
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-/**
- * Heuristic to reject a frame that is almost certainly the first read after
- * a surface recreation — ExoPlayer has not yet decoded real content, so the
- * buffer is black or near-black.  Mean luminance below ~12 on a 0-255 scale
- * (roughly 4.7%) is our threshold; a genuine dark cover art frame will almost
- * always exceed it because even black sleeves have noise and compression
- * artefacts that push the average up.
- */
+/** Heuristic to reject a frame that is almost certainly the first read after a surface recreation —
+ * ExoPlayer has not yet decoded real content, so the buffer is black or near-black. */
 internal fun isLikelyBlackFrame(bitmap: ImageBitmap): Boolean {
     val w = bitmap.width
     val h = bitmap.height

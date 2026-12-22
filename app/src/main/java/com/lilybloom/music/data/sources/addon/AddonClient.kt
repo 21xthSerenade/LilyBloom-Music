@@ -17,25 +17,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-/**
- * One addon server, and every question this app knows how to ask it.
- *
- * Three endpoints, all GETs returning JSON, none of them executing anything on
- * this side. Compare [ModuleManager][com.lilybloom.music.data.sources.module.ModuleManager],
- * which has to fetch an index, download a JavaScript file per entry and stand
- * up a QuickJS interpreter to ask the same two questions — the whole of that
- * apparatus is what this protocol replaces with a URL.
- *
- * One instance is held per configured source, so the manifest and the answers
- * shaped by it survive across tracks. Everything is shared through
- * [SharedCalls] on a scope that outlives any one caller, for the reason set out
- * there at length: the callers above this are *designed* to give up, and a
- * request abandoned after it has already reached somebody's server is work
- * their server did for nobody.
- *
- * [pickedQuality] is the `quality` value the listener chose for this addon, or
- * null for the addon's first listed option. See [settingsFor] for when it applies.
- */
+/** One addon server, and every question this app knows how to ask it. Three endpoints, all GETs
+ * returning JSON, none of them executing anything on this side. */
 class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null) {
 
     /** Where this addon lives, with `/manifest.json` and trailing slashes off. */
@@ -56,43 +39,18 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
     private fun logReuse(line: String) = TrackLog.d(TAG, line)
 
-    /**
-     * When this addon may be spoken to again, after it said it was being asked
-     * too often.
-     *
-     * Per-instance and not per-request: a 429 is a statement about the server,
-     * not about the one call that happened to draw it, so a search landing on
-     * one holds back the stream lookup queued behind it too. Without that, a
-     * fan-out simply re-trips the limiter with every sibling request and the
-     * addon never gets the quiet it asked for.
-     */
+    /** When this addon may be spoken to again, after it said it was being asked too often. */
     @Volatile
     private var quietUntilMs = 0L
 
-    /**
-     * Whether this addon only answers the genuine app, so every request has to
-     * carry [AddonAuth]'s token and proof.
-     *
-     * Learned rather than configured: the manifest declares `lilybloomAuth`, or
-     * a request comes back `401` with `WWW-Authenticate: LilyBloom Music`. Until then
-     * nothing is sent, so an addon that never asked never sees a credential.
-     */
+    /** Whether this addon only answers the genuine app, so every request has to carry [AddonAuth]'s
+     * token and proof. */
     @Volatile
     private var authRequired = false
 
     // ── Manifest ──────────────────────────────────────────────────────────
 
-    /**
-     * What the addon says it is, or a failure explaining why it can't be used.
-     *
-     * The validation here is the gate the sources screen tests against, and it
-     * is deliberately strict about exactly two things: an addon with no `id` is
-     * not something that can be stored or told apart from another, and one that
-     * does not declare both `search` and `stream` cannot take a track from a
-     * query to audio. Failing at this point means the screen can say so while
-     * the user is still looking at the URL they pasted, rather than the addon
-     * being accepted and then silently returning nothing on every track.
-     */
+    /** What the addon says it is, or a failure explaining why it can't be used. */
     suspend fun manifest(): Result<AddonManifest> = manifests.get(
         key = baseUrl,
         describe = { "▶ addon manifest(${redact(baseUrl)})" },
@@ -115,42 +73,16 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         }
     }
 
-    /**
-     * Whether the search endpoint answers, asked without reference to a
-     * manifest.
-     *
-     * The manifest is a *description* of an addon and the endpoints are the
-     * addon. Most of the time the description is there and is accurate, and
-     * reading it is cheaper than probing — but an addon that never published
-     * one, or published it under a name nothing guessed, is still a perfectly
-     * working addon, and refusing it because a document was missing is refusing
-     * it for the wrong reason. So this exists as the second opinion: ask
-     * `/search` and see whether something addon-shaped comes back.
-     *
-     * Returns the number of tracks in the answer. Zero is a success — an addon
-     * that holds nothing for one query is answering correctly — so callers must
-     * read the [Result] rather than the count.
-     */
+    /** Whether the search endpoint answers, asked without reference to a manifest. The manifest is
+     * a *description* of an addon and the endpoints are the addon. */
     suspend fun probeSearch(): Result<Int> =
         fetch<AddonSearchResponse>(endpoint(listOf("search"), mapOf("q" to PROBE_QUERY)))
             .map { it.tracks.size }
 
     // ── Search ────────────────────────────────────────────────────────────
 
-    /**
-     * Tracks the addon holds for [query].
-     *
-     * The protocol has no limit parameter — an addon returns what it returns —
-     * so trimming the list is the caller's job. Nothing else here is negotiable
-     * either: the spec fixes the path, the parameter name and the shape coming
-     * back.
-     *
-     * [title] and [artist], when known, go along as their own parameters
-     * beside `q`. `q` mixes the two into one string, so an addon cannot tell
-     * which words name the singer; given them apart it can keep the right
-     * recording of a title several artists have sung. An addon that does not
-     * read them ignores them, as it does any unknown parameter.
-     */
+    /** Tracks the addon holds for [query]. The protocol has no limit parameter — an addon returns
+     * what it returns — so trimming the list is the caller's job. */
     suspend fun search(
         query: String,
         tier: String,
@@ -175,19 +107,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
     // ── Stream ────────────────────────────────────────────────────────────
 
-    /**
-     * A playable URL for one of this addon's own track ids.
-     *
-     * [trackId] goes in as a path *segment* rather than being interpolated into
-     * the string: an addon's ids are whatever its backend uses, and one holding
-     * a `/` or a `?` would otherwise rewrite the request into a different
-     * endpoint entirely.
-     *
-     * [stereoOnly] withholds the `?atmos=` hint — see [settingsFor]. It is for
-     * a stereo row the listener picked by hand from the Addons search: there
-     * `auto` is not an offer but an override, and the addon answers with the
-     * Atmos sibling of the very row that was chosen over it.
-     */
+    /** A playable URL for one of this addon's own track ids. [trackId] goes in as a path *segment*
+     * rather than being interpolated into the string: an addon's ids are whatever its backend
+     * uses. */
     suspend fun stream(trackId: String, tier: String, stereoOnly: Boolean = false): Result<AddonStream> {
         val params = settingsFor(tier, stereoOnly)
         return streams.get(
@@ -200,45 +122,8 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
     // ── Settings passthrough ──────────────────────────────────────────────
 
-    /**
-     * The query parameters that travel with every request.
-     *
-     * Two layers, and the order between them is the point. The addon's own
-     * declared defaults go on first, because that is what the reference host
-     * sends when the user has changed nothing, and an addon is entitled to
-     * assume it. Then `quality` is set to what this app is actually asking for,
-     * overriding a declared default of the same key — a request for lossless
-     * that arrived carrying the manifest's `"default": "high"` is a request for
-     * lossless that comes back at 320kbps.
-     *
-     * The value sent for `quality` comes from the addon's own list rather than
-     * this app's. The tiers here are `LOSSLESS`/`HIGH`/`LOW`, and an addon
-     * declaring a `quality` select of `high|normal|low` understands none of them
-     * — sending `LOSSLESS` there is not a strong ask, it is an invalid value that
-     * lands on the addon's fallback. Only when the manifest enumerates nothing is
-     * the tier name sent as-is, which is what the reference host does
-     * unconditionally.
-     *
-     * Asking for the best it can get, the app sends the listener's pick for this
-     * addon, or the first option listed when there is none. Matching on the word
-     * `lossless` is not good enough here: an addon may use it for its CD tier and
-     * list better ones above it. A pick the addon has since stopped listing is
-     * dropped, since it would land on the addon's fallback; with no manifest in
-     * hand there is nothing to judge it against, so it goes as chosen.
-     *
-     * A lower tier is a setting saying what a file may cost — a download kept at
-     * High or Standard — and a pick does not get to overrule it, so that goes to
-     * [matchTier] instead.
-     *
-     * The manifest is read best-effort. It is normally already in hand — it was
-     * fetched to add the addon in the first place, and is shared and cached —
-     * but an addon whose manifest is briefly unreachable while its search
-     * endpoint is fine should still be searchable, one tier hint the poorer,
-     * rather than failing outright on a document nothing here strictly needs.
-     *
-     * Last comes `atmos`, which is the one parameter here that is not about
-     * quality. See [atmosHint].
-     */
+    /** The query parameters that travel with every request. Two layers, and the order between them
+     * is the point. */
     private suspend fun settingsFor(tier: String, stereoOnly: Boolean = false): Map<String, String> {
         val manifest = manifest().getOrNull()
         val declared = manifest?.settings.orEmpty()
@@ -277,52 +162,15 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         return params
     }
 
-    /**
-     * `auto` when this device and this user both want immersive audio, null
-     * otherwise — the standard `?atmos=` hint the spec defines for hosts.
-     *
-     * Without it an addon holding an Atmos mix has no way to know it may serve
-     * one, so it takes its default branch and sends stereo. That is the whole
-     * of why LilyBloom Music never heard Atmos from an addon: not a detection bug —
-     * [AddonStream.isDolbyAtmos] reads every spelling an addon sends — but a
-     * question that was never asked.
-     *
-     * Three things about the shape of this are deliberate:
-     *
-     *  - **The value is exactly `auto`.** `1`/`true` select the spec's *strict*
-     *    mode, where a track with no immersive mix is an error rather than a
-     *    stereo answer — which would turn every ordinary track on an
-     *    Atmos-capable addon into a miss. `auto` is try-Atmos-then-stereo.
-     *  - **It is asked for, not asserted.** Both gates are the same two the
-     *    playback side enforces in
-     *    [ModuleSource.unplayable][com.lilybloom.music.data.sources.ModuleSource.unplayable],
-     *    so an addon is only ever offered Atmos when an Atmos answer would
-     *    actually be accepted. With either gate shut the parameter is absent
-     *    entirely and the addon's own default — stereo — stands.
-     *  - **[putIfAbsent], never an override.** An addon that declared its own
-     *    `atmos` setting has said what it wants; the manifest's default wins
-     *    and this adds nothing. Addons that have never heard of the parameter
-     *    ignore it, which is the same basis on which `quality` is already sent
-     *    unconditionally.
-     *
-     * Nothing here names a particular addon. The decoder probe is cached per
-     * process and the settings read is a flow's current value, so this costs
-     * nothing on the IO thread it already runs on.
-     */
+    /** `auto` when this device and this user both want immersive audio, null otherwise — the
+     * standard `?atmos=` hint the spec defines for hosts. */
     private fun atmosHint(): String? {
         val wanted = DeviceCodecs.atmosWanted
         return if (wanted) ATMOS_AUTO else null
     }
 
-    /**
-     * The option in [options] that best answers a request below the top tier,
-     * or null when the addon enumerated nothing to choose from.
-     *
-     * Matched on what an option *says* rather than on its position, so an addon
-     * listing its tiers best-first and one listing them worst-first are both
-     * read correctly. Failing a word match it falls to the first option listed,
-     * which an addon that bothered to order them makes its recommended tier.
-     */
+    /** The option in [options] that best answers a request below the top tier, or null when the
+     * addon enumerated nothing to choose from. */
     private fun matchTier(tier: String, options: List<String>): String? {
         if (options.isEmpty()) return null
         options.firstOrNull { it.equals(tier, ignoreCase = true) }?.let { return it }
@@ -354,27 +202,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                 }
             }
 
-    /**
-     * One GET, with the addon's own back-pressure honoured.
-     *
-     * A 429 is waited out rather than surfaced, because the alternative is a
-     * source that drops out of the walk the moment it gets busy — and every
-     * caller above this reads a failure as "this addon does not have the
-     * track", which is a different and wrong conclusion. `Retry-After` is
-     * believed when sent; otherwise the wait doubles. Both are capped, so a
-     * rate-limited addon delays a track rather than stalling it.
-     *
-     * A 404 is deliberately its own exception. On `/stream/{id}` it is the
-     * protocol's way of saying this addon does not hold that recording, which
-     * is precisely the miss the caller is equipped to handle and not something
-     * to log as a fault.
-     *
-     * A `401` carrying `WWW-Authenticate: LilyBloom Music` is the addon asking for
-     * [AddonAuth]. The request is sent again at once with credentials. If an
-     * addon reports the token `expired` or `invalid_token`, one fresh token is
-     * fetched and the request tried once more. Any other refusal is final and
-     * says why. None of these retries count against the 429 budget.
-     */
+    /** One GET, with the addon's own back-pressure honoured. A 429 is waited out rather than
+     * surfaced, because the alternative is a source that drops out of the walk the moment it gets
+     * busy. */
     private suspend fun body(url: String): String = withContext(Dispatchers.IO) {
         var attempt = 0
         var authRetries = 0
@@ -447,12 +277,8 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         throw AddonException("unreachable")
     }
 
-    /**
-     * [AddonAuth]'s headers for [url]'s host. HTTPS only: over plain HTTP anyone
-     * on the network could lift the token and a proof and replay them to this
-     * addon within the proof's lifetime. The one exception is loopback, which
-     * never leaves the machine, so an addon developer can test locally.
-     */
+    /** [AddonAuth]'s headers for [url]'s host. HTTPS only: over plain HTTP anyone on the network
+     * could lift the token and a proof and replay them to this addon within the proof's lifetime. */
     private suspend fun authHeaders(url: String, rejectedToken: String?): Map<String, String> {
         val parsed = url.toHttpUrlOrNull() ?: throw AddonException("Invalid addon URL")
         val loopback = parsed.host == "localhost" || parsed.host == "127.0.0.1" || parsed.host == "::1"
@@ -462,12 +288,8 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         return AddonAuth.headersFor(parsed.host, rejectedToken)
     }
 
-    /**
-     * Whether this device can get [AddonAuth]'s credentials for this addon,
-     * without asking the addon anything. What the sources screen shows when it
-     * can't: a well-formed manifest says nothing about whether the auth service
-     * will let this phone in (an unlocked bootloader, a revoked keybox).
-     */
+    /** Whether this device can get [AddonAuth]'s credentials for this addon, without asking the
+     * addon anything. */
     suspend fun checkAuth(): Result<Unit> =
         runCatching { authHeaders(baseUrl, rejectedToken = null); Unit }
             .onFailure { if (it is CancellationException) throw it }
@@ -480,13 +302,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
-    /**
-     * Everything held about this addon, dropped.
-     *
-     * Reached when the source is edited or removed, at which point the manifest
-     * and every answer shaped by it describe a server that is no longer the one
-     * selected.
-     */
+    /** Everything held about this addon, dropped. Reached when the source is edited or removed, at
+     * which point the manifest and every answer shaped by it describe a server that is no longer
+     * the one selected. */
     fun clear() {
         manifests.clear()
         searches.clear()
@@ -495,15 +313,8 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         authRequired = false
     }
 
-    /**
-     * Makes the next catalogue and stream lookups real requests without
-     * disturbing a request already in flight.
-     *
-     * Used only for the listener's explicit "Upgrade quality" action. Normal
-     * playback keeps those caches, but a manual retry must be able to recover
-     * immediately from an addon which answered empty while one of its backends
-     * was unavailable or handed out a URL that did not work.
-     */
+    /** Makes the next catalogue and stream lookups real requests without disturbing a request
+     * already in flight. */
     fun clearCompletedTrackCalls() {
         searches.clearCompleted()
         streams.clearCompleted()
@@ -533,24 +344,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
         private const val MANIFEST_SUFFIX = "/manifest.json"
 
-        /**
-         * A base URL from whatever the user pasted.
-         *
-         * An [AddonUrlCodec] share blob is decoded first, so a paste of
-         * `{"url":"..."}` (or its base64) lands on the same base as the URL
-         * itself. Both forms the spec names are accepted — `https://host/` and
-         * `https://host/manifest.json` — because both are what people copy: an
-         * addon's page lists one and the browser's address bar shows the other.
-         * A token-bearing URL is left entirely intact apart from that filename,
-         * since the token is *in the path* and every later call has to carry it.
-         *
-         * Any `.json` filename is stripped, not only `manifest.json`. The spec
-         * names that one, but the box this comes from now accepts any JSON
-         * document and identifies it — see [SourceFormats] — so a manifest
-         * someone serves as `addon.json` should give the same base rather than
-         * a base with a document on the end of it, which would send `/search`
-         * to `…/addon.json/search`.
-         */
+        /** A base URL from whatever the user pasted. An [AddonUrlCodec] share blob is decoded
+         * first, so a paste of `{"url":"..."}` (or its base64) lands on the same base as the URL
+         * itself. */
         fun normalizeBase(raw: String): String {
             val trimmed = AddonUrlCodec.resolve(raw).trim().trimEnd('/')
             val lastSegment = trimmed.substringAfterLast('/', "")
@@ -563,41 +359,21 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
         fun manifestUrl(base: String): String = "$base$MANIFEST_SUFFIX"
 
-        /**
-         * An addon URL with its path hidden, for logging.
-         *
-         * The path is what is sensitive here, which is the opposite of the
-         * module index's redaction and for a concrete reason: this protocol
-         * puts a user's private token in the path — `https://host/{token}/…` —
-         * so a log line carrying the path carries the credential. The host is
-         * kept, because it is what makes a line traceable to an addon at all
-         * and it is not the secret.
-         */
+        /** An addon URL with its path hidden, for logging. The path is what is sensitive here,
+         * which is the opposite of the module index's redaction and for a concrete reason: this
+         * protocol puts a user's private token in the path — `https://host/{token}/…`. */
         fun redact(url: String): String =
             url.toHttpUrlOrNull()?.let { "${it.scheme}://${it.host}/***" } ?: "***"
 
-        /**
-         * How long a manifest is trusted.
-         *
-         * The spec's own update story is "just update your server" — the host
-         * re-fetches the manifest and users never reinstall — so this cannot be
-         * cached for the session. Ten minutes picks up a new settings schema or
-         * declared resource within one sitting, while costing one fetch across a
-         * run of tracks.
-         */
+        /** How long a manifest is trusted. The spec's own update story is "just update your server"
+         * — the host re-fetches the manifest and users never reinstall — so this cannot be cached
+         * for the session. */
         const val MANIFEST_TTL_MS = 10 * 60 * 1000L
 
         /** Whether a catalogue holds a recording is not a fact that turns over minute to minute. */
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
 
-        /**
-         * How long a stream URL is reused — short, because its expiry is not
-         * ours to set. The spec has addons state `expiresAt`, and the reference
-         * host assumes an hour when they don't; five minutes sits far enough
-         * inside either to be certain, while still covering what actually
-         * repeats: the two candidates one match tries in turn, and the second
-         * look arriving at the same track moments later.
-         */
+        /** How long a stream URL is reused — short, because its expiry is not ours to set. */
         const val STREAM_TTL_MS = 5 * 60 * 1000L
 
         private const val MAX_RETRIES = 2

@@ -74,11 +74,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-/**
- * The lyrics view's buttons, one side at a time. With Karaoke off in Settings it is the
- * layout from before Karaoke: romanization on the left, translation on the right. With it
- * on, the two that change how the words read share the left and the mic has the right.
- */
+/** The lyrics view's buttons, one side at a time. With Karaoke off in Settings it is the layout
+ * from before Karaoke: romanization on the left, translation on the right. */
 @Composable
 internal fun LyricsToggles(
     translation: LyricsTranslationUi,
@@ -123,14 +120,9 @@ internal fun LyricsToggles(
     }
 }
 
-/**
- * Karaoke's mic. Tapping it turns Karaoke on and off; while it is on, a column of four
- * discs (vocals, drums, bass, instruments) stands over it on the right, each with its own
- * slider to its left, and tapping a disc mutes that part or brings it back. Offered for
- * every song, timed lyrics or not: the split comes from the audio. What stops it cutting
- * (this output, or a song it couldn't read) is said over the column. [onTouch] hears every tap and slide, so the controls around it
- * don't time out while it is being set.
- */
+/** Karaoke's mic. Tapping it turns Karaoke on and off; while it is on, a column of four discs
+ * (vocals, drums, bass, instruments) stands over it on the right, each with its own slider to its
+ * left, and tapping a disc mutes that part or brings it back. */
 @Composable
 internal fun KaraokeControl(enabled: Boolean = true, onTouch: () -> Unit = {}) {
     val settings = PlayerSettings

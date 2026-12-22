@@ -32,33 +32,15 @@ import kotlinx.coroutines.withContext
 import kotlin.math.pow
 import kotlin.math.sqrt
 
-/**
- * The colours an album, playlist or artist page paints itself in.
- *
- * Apple Music's release pages are not one design tinted five ways — the whole
- * page is derived from the sleeve, down to which grey the metadata line is. So
- * rather than hand callers a raw swatch and let each of them guess, this is the
- * finished set: a page tint, an accent that is legible *on that tint*, and the
- * two text colours and hairline that go with them.
- *
- * Every value is theme-aware. The same sleeve yields a near-black tint in dark
- * mode and a pale wash of the same hue in light mode, which is the only way the
- * pages stay readable when the app's theme disagrees with the artwork's.
- */
+/** The colours an album, playlist or artist page paints itself in. Apple Music's release pages are
+ * not one design tinted five ways — the whole page is derived from the sleeve, down to which grey
+ * the metadata line is. */
 @Immutable
 data class ArtworkPalette(
     /** The page's background wash. */
     val background: Color,
-    /**
-     * The colour the artwork's own bottom edge blurs down to.
-     *
-     * A blur wide enough to lose the picture leaves the mean of what it
-     * sampled, so a page that starts from this colour where the artwork stops
-     * reads as that blur carrying on rather than as a second surface beginning.
-     * Lighter than [background]. An artist page is this colour, flat, all the
-     * way down under its photograph; a release page, whose sleeve sits in a
-     * frame rather than bleeding into the page, is [background] instead.
-     */
+    /** The colour the artwork's own bottom edge blurs down to. A blur wide enough to lose the
+     * picture leaves the mean of what it sampled. */
     val wash: Color,
     /** Fill for the glass buttons and chips that sit on [background]. */
     val elevated: Color,
@@ -76,30 +58,14 @@ data class ArtworkPalette(
 @Immutable
 data class ArtworkKeyColors(val background: Color, val accent: Color)
 
-/**
- * Pulls [ArtworkPalette] out of the artwork at [imageUrl], or out of
- * [keyColors] when the source already supplied them and there is nothing to
- * decode.
- *
- * Artwork that has already been read once is tinted on the very first frame,
- * off [seedCache] — a sheet opened from a page it shares a cover with, or a
- * page opened twice, has nothing to wait for and nothing to fade. Only a sleeve
- * genuinely being seen for the first time starts from the theme's own colours
- * and warms into the artwork's, so it never flashes a placeholder tint.
- * "Reduce animation" turns that crossfade into a cut.
- */
+/** Pulls [ArtworkPalette] out of the artwork at [imageUrl], or out of [keyColors] when the source
+ * already supplied them and there is nothing to decode. */
 @Composable
 fun rememberArtworkPalette(
     imageUrl: String?,
     dark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-    /**
-     * The artwork size to read, which should be whichever one the surface
-     * already has on screen, matching the backdrop drawn from it.
-     *
-     * A quantiser cares about a thumbnail's resolution no more than a blur
-     * does, so the only thing this choice decides is whether the read comes
-     * out of the cache or off the network.
-     */
+    /** The artwork size to read, which should be whichever one the surface already has on screen,
+     * matching the backdrop drawn from it. */
     artPx: Int = CARD_ART_PX,
     keyColors: ArtworkKeyColors? = null,
 ): ArtworkPalette {
@@ -173,14 +139,8 @@ private fun rememberArtworkSeed(imageUrl: String?, artPx: Int): Seed? {
     return seed
 }
 
-/**
- * Colours already read, keyed by artwork URL.
- *
- * Reading them again costs a decode and a quantise for an answer that cannot
- * have changed — the artwork at a URL is the artwork at that URL. Access is
- * from composition and from the resumption of [rememberArtworkPalette]'s
- * effect, both on the main thread, so it needs no locking of its own.
- */
+/** Colours already read, keyed by artwork URL. Reading them again costs a decode and a quantise for
+ * an answer that cannot have changed — the artwork at a URL is the artwork at that URL. */
 private val seedCache = object : LinkedHashMap<String, Seed>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, Seed>) = size > SEED_CACHE_ENTRIES
 }
@@ -209,11 +169,6 @@ private fun seedOf(bitmap: ImageBitmap): Seed? {
         paletteSwatches(bitmap, SWATCH_COUNT, clearFilters)
 
     // The default filter deliberately throws away near-black and near-white.
-    // That is useful while looking for an accent, but it is the wrong answer
-    // to "what colour is this page mostly made of?" A dark photograph would
-    // otherwise be reduced to whatever warm face or tiny coloured detail
-    // survived the filter, and a monochrome sleeve to an anti-aliased fringe.
-    // Both cases used to turn into the same maroon page.
     val all = swatches(clearFilters = true)
     if (all.isEmpty()) return null
     val accentCandidates = swatches(clearFilters = false).ifEmpty { all }
@@ -248,14 +203,8 @@ private fun ArtworkKeyColors.toSeed() = Seed(
 
 private const val SWATCH_COUNT = 24
 
-/**
- * The mean of the artwork's bottom band — what a blur wide enough to lose the
- * picture leaves behind at that edge.
- *
- * A flat mean rather than a quantised swatch on purpose: a blur has no notion
- * of which colour is *important*, and the page under the artwork has to match
- * what the blur actually produced, not what the picture is about.
- */
+/** The mean of the artwork's bottom band — what a blur wide enough to lose the picture leaves
+ * behind at that edge. */
 private fun ImageBitmap.bottomEdgeColor(): Color {
     val band = (height * EDGE_BAND).toInt().coerceIn(1, height)
     val pixels = IntArray(width * band)
@@ -280,11 +229,9 @@ private fun ImageBitmap.bottomEdgeColor(): Color {
 /** How much of the artwork's height the edge colour is read from. */
 private const val EDGE_BAND = 0.18f
 
-/**
- * The status inset occupies only the upper sliver of the full-bleed hero on a
- * phone. Keep this tight so titles or faces lower in the cover do not decide
- * the icon colour for pixels that are never behind the system bar.
- */
+/** The status inset occupies only the upper sliver of the full-bleed hero on a phone. Keep this
+ * tight so titles or faces lower in the cover do not decide the icon colour for pixels that are
+ * never behind the system bar. */
 private const val TOP_BAND = 0.10f
 
 private fun ImageBitmap.topBandRelativeLuminance(): Float {
@@ -387,15 +334,8 @@ private fun Seed.toPalette(dark: Boolean): ArtworkPalette = if (dark) {
     )
 }
 
-/**
- * Keeps neutral artwork neutral instead of inventing a hue for it.
- *
- * HSL represents grey with hue zero. Raising that grey to a saturation floor
- * therefore does not make it "more colourful"; it manufactures red, which
- * becomes brown/maroon once the page lightness is lowered. A small real amount
- * of colour is kept as-is, while an unmistakably chromatic swatch can still be
- * strengthened enough to make controls legible and the page recognisable.
- */
+/** Keeps neutral artwork neutral instead of inventing a hue for it. HSL represents grey with hue
+ * zero. */
 internal fun adaptedArtworkSaturation(source: Float, minimum: Float, maximum: Float): Float {
     val saturation = source.coerceIn(0f, 1f)
     return if (saturation < CHROMATIC_SATURATION_THRESHOLD) {

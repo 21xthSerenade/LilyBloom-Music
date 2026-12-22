@@ -64,21 +64,9 @@ data class StudioPillTab<T>(
     val icon: ImageVector,
 )
 
-/**
- * The editor studios' bottom bar, in the Home pill's own shape: a floating
- * capsule with a white selection pill that springs between tabs, stretching
- * a little along its travel, tappable and draggable sideways across the
- * tabs. It measures like [FloatingBottomBar] (same inset, glyph, label and
- * spring) so moving from Home into a studio does not change the furniture.
- * The capsule follows the Appearance Liquid Glass setting like the Home
- * bar does: the lightweight form of the glass (tint and rim, no backdrop
- * capture — the bar sits inside the recorded page, over controls that
- * scroll beneath it, and sampling that page would feed the bar back into
- * itself) while it is on — a firmer tint than a settings card's, since
- * controls scroll beneath it unblurred and the labels need their ground —
- * and the near-opaque surface with the same hairline edge and soft
- * shadow while it is off.
- */
+/** The editor studios' bottom bar, in the Home pill's own shape: a floating capsule with a white
+ * selection pill that springs between tabs, stretching a little along its travel, tappable and
+ * draggable sideways across the tabs. */
 @Composable
 fun <T> StudioPillTabs(
     tabs: List<StudioPillTab<T>>,

@@ -6,13 +6,8 @@ import com.lilybloom.music.data.model.Song
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/**
- * A bounded queue snapshot for restoring playback after process death.
- *
- * Queue contents are serialized only when Media3 reports that the playlist
- * changed. The frequently changing index and position are stored separately as
- * primitives, so progress sampling never walks or serializes the song list.
- */
+/** A bounded queue snapshot for restoring playback after process death. Queue contents are
+ * serialized only when Media3 reports that the playlist changed. */
 object LastPlayed {
 
     class Snapshot(val songs: List<Song>, val index: Int, val positionMs: Long)
@@ -51,11 +46,9 @@ object LastPlayed {
             .apply()
     }
 
-    /**
-     * Atomically replaces the restart snapshot and waits until it reaches disk.
-     * Used at an explicit queue boundary, where restoring the queue from before
-     * that boundary would be worse than the small cost of a synchronous write.
-     */
+    /** Atomically replaces the restart snapshot and waits until it reaches disk. Used at an
+     * explicit queue boundary, where restoring the queue from before that boundary would be worse
+     * than the small cost of a synchronous write. */
     fun saveQueueImmediately(songs: List<Song>, index: Int, positionMs: Long) {
         if (songs.isEmpty()) {
             clearImmediately()

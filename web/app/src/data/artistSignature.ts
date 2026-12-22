@@ -122,11 +122,9 @@ function rankSignature(sig: RawSignature, url: string): number {
   return license * 1000 + formatScore * 100 + verificationScore * 10 + panoramic;
 }
 
-/**
- * Mirrors Android's ArtistSignatureRepository.parse(): ranks by license, SVG
- * preference, verification, and panoramic aspect ratio. Returns null on
- * ambiguous `matches[]` responses instead of guessing.
- */
+/** Mirrors Android's ArtistSignatureRepository.parse(): ranks by license, SVG preference,
+ * verification, and panoramic aspect ratio. Returns null on ambiguous `matches[]` responses
+ * instead of guessing. */
 export function parseArtistSignature(body: string): ArtistSignature | null {
   let root: { signatures?: unknown; matches?: unknown };
   try {

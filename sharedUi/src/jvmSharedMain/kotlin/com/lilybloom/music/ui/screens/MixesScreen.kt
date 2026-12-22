@@ -67,16 +67,8 @@ import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.CARD_ART_PX
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * YouTube Music's "Mixed for you" cards, laid out the way Apple Music lays out
- * its stations rather than as the web player's one undivided grid.
- *
- * The page is a single flat list of mixes, and it sorts itself into three kinds
- * by name (see [groupMixes]): the handful of named mixes everyone gets, the
- * My Mixes made from this listener's taste, and the mood mixes. Each kind gets
- * the shape that suits how many there are and how personal they are — tiles,
- * a feature carousel, and a shelf per mood.
- */
+/** YouTube Music's "Mixed for you" cards, laid out the way Apple Music lays out its stations rather
+ * than as the web player's one undivided grid. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MixesScreen(
@@ -294,17 +286,9 @@ private fun StationGrid(
     }
 }
 
-/**
- * One named mix, as a station card: a vinyl of its artwork on a neutral
- * card, its name and credit along the foot. No blurred wash and no colour
- * veil — flat neutrals only, so the grid costs nothing to draw.
- *
- * Only the top six stations stand at full size. Below them the tile steps
- * down in proportion — smaller square artwork, tighter padding, a step
- * smaller type — so the vinyl six keep the page's lead and the rest reads
- * as the supporting shelf it is. The station name stays SemiBold and a
- * full line, so it reads at the smaller size.
- */
+/** One named mix, as a station card: a vinyl of its artwork on a neutral card, its name and credit
+ * along the foot. No blurred wash and no colour veil — flat neutrals only, so the grid costs
+ * nothing to draw. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun StationTile(
@@ -374,11 +358,9 @@ private fun StationTile(
     }
 }
 
-/**
- * Station cards at a fixed width, so a tablet shows more of them rather than
- * the same few blown up. These rows sit under the six vinyl stations, so
- * the cards stand a step smaller than they once did, in proportion.
- */
+/** Station cards at a fixed width, so a tablet shows more of them rather than the same few blown
+ * up. These rows sit under the six vinyl stations, so the cards stand a step smaller than they
+ * once did, in proportion. */
 @Composable
 private fun FeatureCarousel(
     title: String,
@@ -404,12 +386,8 @@ private fun FeatureCarousel(
     }
 }
 
-/**
- * One mix as a station card: square artwork on a glass card, name and
- * credit under it, the original BitChord card shape at the smaller size
- * the rows below the vinyl six now stand at. The name keeps a SemiBold
- * full line so the station still reads at a glance.
- */
+/** One mix as a station card: square artwork on a glass card, name and credit under it, the
+ * original BitChord card shape at the smaller size the rows below the vinyl six now stand at. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FeatureCard(
@@ -467,12 +445,9 @@ private fun FeatureCard(
     }
 }
 
-/**
- * The liquid-glass card fill below the vinyl stations: a translucent
- * neutral with a bright top edge settling to a deeper foot, over the
- * drifting background. A brush, not a backdrop capture, so a shelf of
- * these costs nothing extra to draw.
- */
+/** The liquid-glass card fill below the vinyl stations: a translucent neutral with a bright top
+ * edge settling to a deeper foot, over the drifting background. A brush, not a backdrop capture,
+ * so a shelf of these costs nothing extra to draw. */
 @Composable
 private fun glassCardBrush(): Brush {
     val scheme = MaterialTheme.colorScheme
@@ -489,12 +464,7 @@ private fun glassCardBrush(): Brush {
     }
 }
 
-/**
- * One mood's mixes: its Supermix first, then the numbered ones in order.
- *
- * @property key the mood's English name, lower-case — stable across languages.
- * @property name the heading, in the language the mixes are shown in.
- */
+/** One mood's mixes: its Supermix first, then the numbered ones in order. */
 internal data class MoodMixes(val key: String, val name: String, val items: List<ShelfItem>)
 
 /** The mixes sorted into the page's three kinds; see [groupMixes]. */
@@ -506,21 +476,7 @@ internal class MixSections(
     val isEmpty: Boolean get() = stations.isEmpty() && yours.isEmpty() && moods.isEmpty()
 }
 
-/**
- * Sorts the "Mixed for you" cards by name, since the page itself lists them in
- * one undivided run.
- *
- * Sorted by each card's English title, which says what kind of mix it is in
- * every language the app is shown in; the cards keep their own titles to show.
- *
- * - The named mixes ([SIGNATURE_MIXES]) become the tiles, in a fixed order.
- * - A mood's mixes — "Feel Good Supermix", "Feel Good Mix 1", "Feel Good Mix
- *   2" — are gathered under the name in front of them, in the order the page
- *   first names each mood; the heading is worked out from the shown titles
- *   (see [moodHeading]).
- * - Everything else is the listener's own: the My Mixes, which YouTube titles
- *   by what they sound like ("Modern Punjabi Beats") rather than by number.
- */
+/** Sorts the "Mixed for you" cards by name, since the page itself lists them in one undivided run. */
 internal fun groupMixes(mixes: List<KeyedMix>): MixSections {
     val unique = mixes.distinctBy { it.item.browseId ?: it.item.title }
     val stations = mutableListOf<Pair<Int, ShelfItem>>()
@@ -561,18 +517,8 @@ internal fun groupMixes(mixes: List<KeyedMix>): MixSections {
     )
 }
 
-/**
- * A mood row's heading, in the language its mixes are shown in.
- *
- * Shown in English, it is the mood's own name ("Feel Good"). In any other
- * language there is no word list to look the mood up in, so it is read off
- * the mixes themselves: what their shown titles have in common up to the
- * number — "Chill-Mix 1" and "Chill-Mix 2" give "Chill-Mix", "Mix Détente 1"
- * and "Mix Détente 2" give "Mix Détente". Wherever the language puts the
- * mood's name, the numbered mixes all carry it and differ only in the number.
- * With one numbered mix, its title loses the number; with none, the
- * Supermix's title is the heading as it stands.
- */
+/** A mood row's heading, in the language its mixes are shown in. Shown in English, it is the mood's
+ * own name ("Feel Good"). */
 private fun moodHeading(
     englishName: String,
     members: List<Pair<Int, ShelfItem>>,
@@ -612,10 +558,7 @@ private val WIDE_GRID_WIDTH = 600.dp
 private val COMPACT_TILE_ART = 76.dp
 private val COMPACT_TILE_CORNER = 20.dp
 
-/**
- * One fixed width on every screen, for the rows under the vinyl six: about
- * three quarters of the width these cards once stood at, artwork and type
- * shrunk in proportion with it.
- */
+/** One fixed width on every screen, for the rows under the vinyl six: about three quarters of the
+ * width these cards once stood at, artwork and type shrunk in proportion with it. */
 private val FEATURE_CARD_WIDTH = 176.dp
 private val FEATURE_CORNER = 20.dp

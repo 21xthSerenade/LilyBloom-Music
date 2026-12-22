@@ -115,11 +115,8 @@ fun SearchScreen(
     onTopResultPlay: (Song) -> Unit,
     onTopResultPlaylist: (Song) -> Unit,
     onBrowseClick: (BrowseItem) -> Unit,
-    /**
-     * Holding an album or playlist hit rather than tapping it — the same menu
-     * the shelves open, so a release found by searching can go on the queue
-     * without a trip through its page.
-     */
+    /** Holding an album or playlist hit rather than tapping it — the same menu the shelves open, so
+     * a release found by searching can go on the queue without a trip through its page. */
     onBrowseLongPress: ((BrowseItem) -> Unit)? = null,
     history: List<SearchHistoryEntity>,
     suggestions: List<String>,
@@ -152,11 +149,8 @@ fun SearchScreen(
     searchingAddons: Boolean = false,
     /** The Addons source's tracks for the submitted query; null until one is submitted. */
     addonResults: UiState<List<Song>>? = null,
-    /**
-     * Addon rows the connection's quality setting won't play. Shown dimmed,
-     * kept out of the queue a tap builds, and answered by [onBlockedSongClick]
-     * instead of being played.
-     */
+    /** Addon rows the connection's quality setting won't play. Shown dimmed, kept out of the queue
+     * a tap builds, and answered by [onBlockedSongClick] instead of being played. */
     isBlocked: (Song) -> Boolean = { false },
     onBlockedSongClick: (Song) -> Unit = {},
     /** Words searched in the Addons tab before, newest first; shown while the field is empty. */
@@ -168,18 +162,13 @@ fun SearchScreen(
     libraryResults: UiState<List<Song>>? = null,
     /** Files on the device are a running order to play through, not a station seed. */
     onLibrarySongClick: (List<Song>, Int) -> Unit = onSongClick,
-    /**
-     * The YouTube / Library switcher, full width at the head of the page. Up
-     * only while the field is empty: once something is typed the page is
-     * about the results, and the switcher would just push them down.
-     */
+    /** The YouTube / Library switcher, full width at the head of the page. Up only while the field
+     * is empty: once something is typed the page is about the results, and the switcher would just
+     * push them down. */
     sourceSwitcher: (@Composable () -> Unit)? = null,
-    /**
-     * Opens the host's in-app Identify song listening popup, so a song
-     * remembered as sung lyrics or a spoken title can be found without
-     * typing. Null where the host has no listener, and the chip is
-     * simply not drawn.
-     */
+    /** Opens the host's in-app Identify song listening popup, so a song remembered as sung lyrics
+     * or a spoken title can be found without typing. Null where the host has no listener, and the
+     * chip is simply not drawn. */
     onIdentifySong: (() -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -238,12 +227,9 @@ fun SearchScreen(
         }
     }
     Column(modifier = modifier.fillMaxSize()) {
-        // Search field and filter tabs stay fixed at the top, outside the
-        // scrolling list, so they're always reachable rather than scrolling
-        // away with the results or recent searches beneath them.
-        // The FrostedTopBar is visible on this tab (showing "Search"), so we
-        // clear it fully — status bar inset + bar height + breathing gap — so
-        // the search field sits cleanly below the bar instead of overlapping it.
+        // Search field and filter tabs stay fixed at the top, outside the scrolling list, so
+        // they're always reachable rather than scrolling away with the results or recent searches
+        // beneath them.
         Column(modifier = Modifier.padding(top = topPadding)) {
             if (showField) {
                 SearchField(
@@ -327,12 +313,9 @@ fun SearchScreen(
                     }
                 }
             }
-            // The filters only mean something once there is a result set to narrow;
-            // they stay up for an empty or failed search too, or picking a filter
-            // that finds nothing would take away the control needed to leave it.
-            // They are YouTube's categories, so the Library source has none.
-            // Result tabs (All / Songs / Albums / Artists / ...): the chosen
-            // one carries a white underline, the rest sit quiet.
+            // The filters only mean something once there is a result set to narrow; they stay up
+            // for an empty or failed search too, or picking a filter that finds nothing would take
+            // away the control needed to leave it.
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
                 SearchFilterTabs(
                     options = SearchFilterLabels,
@@ -598,11 +581,9 @@ private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List
     ).filter { it.rows.isNotEmpty() }
 }
 
-/**
- * The Library source's page: the Local Music folder's tracks that match, as
- * plain song rows. An artist or album hit needs no row of its own — every
- * track under that name matches too, so they are already here.
- */
+/** The Library source's page: the Local Music folder's tracks that match, as plain song rows. An
+ * artist or album hit needs no row of its own — every track under that name matches too, so they
+ * are already here. */
 private fun LazyListScope.librarySearchResults(
     query: String,
     results: UiState<List<Song>>?,
@@ -772,15 +753,8 @@ private fun TopResultCard(
     }
 }
 
-/**
- * What YouTube would complete the half-typed query to, in place of the results
- * while it is being typed.
- *
- * The first row is the text as typed, put there by the view model rather than
- * taken from YouTube's answer, so running exactly what was asked for is always
- * the nearest row to the keyboard rather than something the thumb has to aim
- * past.
- */
+/** What YouTube would complete the half-typed query to, in place of the results while it is being
+ * typed. */
 private fun LazyListScope.searchSuggestions(
     suggestions: List<String>,
     onClick: (String) -> Unit,
@@ -803,12 +777,8 @@ private fun LazyListScope.searchSuggestions(
     }
 }
 
-/**
- * One typeahead row: tap the text to search it, or the arrow to put it in the
- * field and carry on typing — the pair YouTube, Google and every mobile
- * keyboard's own suggestion strip use, and the reason a longer completion
- * isn't a dead end when it's only nearly right.
- */
+/** One typeahead row: tap the text to search it, or the arrow to put it in the field and carry on
+ * typing — the pair YouTube, Google and every mobile keyboard's own suggestion strip use. */
 @Composable
 private fun SuggestionRow(
     term: String,

@@ -4,33 +4,8 @@ import com.lilybloom.music.data.lyrics.WORD_LYRICS_FIELD
 
 import java.io.ByteArrayOutputStream
 
-/**
- * Rewrites a downloaded FLAC's metadata blocks to carry title, artist, album,
- * lyrics and cover art.
- *
- * The simplest of the three taggers, and the reason is worth stating because it
- * is the opposite of what the other two are shaped by. A FLAC is `fLaC`, then a
- * chain of length-prefixed metadata blocks, then the audio frames — and nothing
- * in the format addresses anything by an absolute file offset. `SEEKTABLE`
- * *looks* like the exception, but its offsets are measured from the first byte
- * of the first frame header rather than from the start of the file, so growing
- * the metadata region moves the frames without invalidating a single number in
- * it. No `stco`/`co64` cascade to patch ([Mp4Tagger]), no `Segment` size to
- * widen in place without changing its byte width ([WebmTagger]): the whole job
- * here is to emit a new block chain and copy the frames through untouched.
- *
- * What comes out is the magic, `STREAMINFO`, every other block the file already
- * had, then a fresh `VORBIS_COMMENT` and `PICTURE`. The old copies of those two
- * are dropped rather than added to — a second `VORBIS_COMMENT` is illegal, and
- * two front covers is a coin toss over which one a player shows. `PADDING` is
- * dropped as well, which is what it is there for: it exists to be spent on
- * exactly this.
- *
- * Anything that doesn't fit the shape above — a file that doesn't open with
- * `fLaC`, a block that claims more bytes than the file has, a first block that
- * isn't `STREAMINFO` — comes back as the input, unchanged and by reference, so
- * [MediaTagger] leaves the downloaded file alone.
- */
+/** Rewrites a downloaded FLAC's metadata blocks to carry title, artist, album, lyrics and cover
+ * art. */
 object FlacTagger {
 
     fun tag(
@@ -53,16 +28,8 @@ object FlacTagger {
         out.toByteArray()
     }.getOrDefault(bytes)
 
-    /**
-     * The finished metadata region to put in front of this file's frames, and
-     * where those frames begin in the original.
-     *
-     * The whole reason this is separate from [tag]: everything a FLAC rewrite
-     * has to *think* about lives in the first few hundred kilobytes of the file,
-     * and everything after that is a byte-for-byte copy. Handing a caller those
-     * two answers lets it stream the copy rather than hold three versions of a
-     * 40MB track in memory to perform it — see [MediaTagger.tagFlacStreaming].
-     */
+    /** The finished metadata region to put in front of this file's frames, and where those frames
+     * begin in the original. */
     class Rewrite(val metadata: ByteArray, val audioStart: Int)
 
     /**
@@ -134,23 +101,7 @@ object FlacTagger {
         return Rewrite(out.toByteArray(), offset)
     }
 
-    /**
-     * A `VORBIS_COMMENT` payload, or null when there is nothing to say.
-     *
-     * Every length in here is **little-endian**, which is the one surprise in an
-     * otherwise big-endian format — the block reuses Ogg Vorbis' comment layout
-     * wholesale, and that layout is little-endian.
-     *
-     * It does *not* reuse the trailing framing bit. That byte belongs to the
-     * Vorbis packet, not to the comment structure, and writing one here appends
-     * a stray byte to the block that strict parsers reject. It is the classic
-     * way this gets written wrong, so: no framing bit.
-     *
-     * [lyrics] goes in as `LYRICS`, which is where every reader that shows
-     * lyrics for a FLAC looks. Nothing about the layout minds it being long or
-     * containing newlines: a field is a length-prefixed run of UTF-8 bytes, and
-     * only the *name* before the `=` is constrained.
-     */
+    /** A `VORBIS_COMMENT` payload, or null when there is nothing to say. */
     private fun vorbisComment(
         title: String,
         artist: String,
@@ -182,15 +133,8 @@ object FlacTagger {
         return out.toByteArray()
     }
 
-    /**
-     * A `PICTURE` payload holding [cover] as the front cover.
-     *
-     * Big-endian throughout, unlike the comment block above. The dimensions and
-     * colour fields are all written as zero, which the format defines as
-     * "unstated" rather than as a claim about a 0x0 image — decoding the JPEG
-     * here to fill them in would buy nothing, since every player that draws the
-     * image has to decode it anyway.
-     */
+    /** A `PICTURE` payload holding [cover] as the front cover. Big-endian throughout, unlike the
+     * comment block above. */
     private fun picture(cover: ByteArray, mime: String): ByteArray {
         val out = ByteArrayOutputStream(cover.size + 64)
         val mimeBytes = mime.toByteArray(Charsets.US_ASCII)

@@ -240,23 +240,17 @@ internal fun Modifier.playerPlayPausePressCircle(
     },
 )
 
-/**
- * The contours depend only on the two vectors, which every caller passes as the
- * same Material singletons. Sampling them is thousands of PathMeasure calls, so
- * build them once per process instead of once per MiniPlayer/glass-bar instance
- * (each of which re-enters composition as the bar density changes).
- */
+/** The contours depend only on the two vectors, which every caller passes as the same Material
+ * singletons. */
 private val morphContourCache =
     java.util.concurrent.ConcurrentHashMap<Pair<ImageVector, ImageVector>, List<Pair<FloatArray, FloatArray>>>()
 
 private fun morphContours(play: ImageVector, pause: ImageVector): List<Pair<FloatArray, FloatArray>> =
     morphContourCache.getOrPut(Pair(play, pause)) { buildMorphContours(play, pause) }
 
-/**
- * Anchor the cut's endpoints, not an arbitrary full-perimeter starting vertex.
- * Left outer chain is bottom -> top; right is top -> bottom. Closing each chain
- * makes the inner edge open linearly into the original Pause gap, without a twist.
- */
+/** Anchor the cut's endpoints, not an arbitrary full-perimeter starting vertex. Left outer chain is
+ * bottom -> top; right is top -> bottom. Closing each chain makes the inner edge open linearly
+ * into the original Pause gap, without a twist. */
 private fun buildMorphContours(play: ImageVector, pause: ImageVector): List<Pair<FloatArray, FloatArray>> {
     val triangle = sampleOutline((play.root[0] as VectorPath).pathData.toPath())
     var left = triangle[0].x

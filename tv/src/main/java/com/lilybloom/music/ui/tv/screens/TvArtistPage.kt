@@ -83,11 +83,9 @@ private const val MaxTopSongs = 20
 /** Top Songs pages sideways a column at a time; each column holds this many. */
 private const val SongsPerColumn = 4
 
-/**
- * An artist, laid out as the phone lays one out — hero photo with the name on
- * it and Play / Shuffle / Subscribe, the newest release, Top Songs in columns of
- * four, every shelf YouTube sends, then About — sized for a television.
- */
+/** An artist, laid out as the phone lays one out — hero photo with the name on it and Play /
+ * Shuffle / Subscribe, the newest release, Top Songs in columns of four, every shelf YouTube
+ * sends, then About — sized for a television. */
 @Composable
 internal fun TvArtistContent(
     page: DetailPage?,

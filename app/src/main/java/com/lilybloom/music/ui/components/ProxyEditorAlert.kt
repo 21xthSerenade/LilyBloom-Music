@@ -48,13 +48,9 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlinx.coroutines.launch
 
-/**
- * The app-wide proxy editor, opened from Settings > Network.
- *
- * It owns a draft until Save, so an abandoned edit never changes routing. The
- * password is part of that draft but is only written to [AppSettings], which
- * puts it in the encrypted credential store.
- */
+/** The app-wide proxy editor, opened from Settings > Network. It owns a draft until Save, so an
+ * abandoned edit never changes routing. The password is part of that draft but is only written to
+ * [AppSettings], which puts it in the encrypted credential store. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun GlobalProxyEditorAlert(
@@ -158,12 +154,9 @@ fun GlobalProxyEditorAlert(
     }
 }
 
-/**
- * One addon's proxy editor, opened from its row on Sources.
- *
- * INHERIT and DIRECT are routing choices, not missing endpoints, so they are
- * offered as first-class modes rather than by leaving the fields blank.
- */
+/** One addon's proxy editor, opened from its row on Sources. INHERIT and DIRECT are routing
+ * choices, not missing endpoints, so they are offered as first-class modes rather than by leaving
+ * the fields blank. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun SourceProxyEditorAlert(

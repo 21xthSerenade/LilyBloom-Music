@@ -19,35 +19,14 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.security.MessageDigest
 
-/**
- * Automix's two ONNX models and Karaoke's stem separator, fetched once from a
- * GitHub release instead of riding in every APK.
- *
- * Automix's are 31 MB between them and Karaoke's 52 MB, and most installs never
- * turn either on, so shipping them would make every download and every update
- * far larger for features few use. Automix's are fetched the first time Automix
- * is switched on (or at launch, if it already is) into the same `filesDir` paths
- * the APK used to unpack them to — so anyone who had Automix running before keeps
- * their copies and downloads nothing. Karaoke's is fetched the first time Karaoke
- * is switched on. There is no performance gate: any phone may try Karaoke.
- *
- * Until its models are on disk a feature simply finds none: Automix falls back to
- * plain crossfades, exactly as it does for any other analysis failure, and
- * Karaoke says it is getting ready.
- */
+/** Automix's two ONNX models and Karaoke's stem separator, fetched once from a GitHub release
+ * instead of riding in every APK. */
 object AutomixModels {
 
     class Model(val fileName: String, val bytes: Long, val sha256: String)
 
-    /**
-     * The weights come from the latest app release, attached as
-     * `model_<file>` so they list below the APKs. Every release must attach
-     * both files under those names, or Automix cannot download them until one
-     * does (the update checker only picks up `.apk` assets, so they never
-     * confuse it). A copy is only kept if it matches the size and SHA-256
-     * below, so new weights need a new app version, not just new assets. On
-     * disk they keep the plain names.
-     */
+    /** The weights come from the latest app release, attached as `model_<file>` so they list below
+     * the APKs. */
     private const val RELEASE_URL =
         "https://github.com/21xthSerenade/LilyBloom-Music/releases/latest/download/model_"
 
@@ -61,11 +40,9 @@ object AutomixModels {
         9_054_206,
         "a2be987b55a29bc149d3a6ae99b08175d81f85ee292a8ea21f96c3a473bc94cb",
     )
-    /**
-     * SCNet, as exported by demixr/scnet-executorch v0.1.2 (`scnet_cpu.onnx`), constant-folded
-     * and with its LSTM weights in int8: half its time was the LSTMs, and in int8 a segment
-     * runs ~30% faster on a phone with stems within ~25 dB of the float model's.
-     */
+    /** SCNet, as exported by demixr/scnet-executorch v0.1.2 (`scnet_cpu.onnx`), constant-folded and
+     * with its LSTM weights in int8: half its time was the LSTMs, and in int8 a segment runs ~30%
+     * faster on a phone with stems within ~25 dB of the float model's. */
     val STEMS = Model(
         "stems_scnet_q8.onnx",
         26_844_182,
@@ -129,13 +106,9 @@ object AutomixModels {
         }
     }
 
-    /**
-     * The path of [model] on disk, for a tracker about to open it.
-     *
-     * Throws [FileNotFoundException] while it is not there — the trackers treat
-     * that like any unreadable model and produce nothing — and makes sure a
-     * fetch is under way so a later pass finds it.
-     */
+    /** The path of [model] on disk, for a tracker about to open it. Throws [FileNotFoundException]
+     * while it is not there — the trackers treat that like any unreadable model and produce
+     * nothing — and makes sure a fetch is under way so a later pass finds it. */
     fun path(model: Model): String {
         val file = fileFor(model) ?: throw FileNotFoundException("AutomixModels.install was never called")
         if (isPresent(model)) return file.absolutePath
@@ -161,11 +134,9 @@ object AutomixModels {
         }
     }
 
-    /**
-     * Settings' Delete: removes every model (and any half-finished download)
-     * to free the space. Refused while a download is running. The caller turns
-     * Automix and Karaoke off first, or they would fetch theirs straight back.
-     */
+    /** Settings' Delete: removes every model (and any half-finished download) to free the space.
+     * Refused while a download is running. The caller turns Automix and Karaoke off first, or they
+     * would fetch theirs straight back. */
     fun delete(): Boolean {
         synchronized(lock) {
             if (job?.isActive == true) return false
@@ -193,13 +164,9 @@ object AutomixModels {
 
     private fun fileFor(model: Model): File? = filesDir?.let { File(it, model.fileName) }
 
-    /**
-     * A file of exactly the published size is taken as the model. Every copy
-     * this class writes is checked against its SHA-256 before it is renamed
-     * into place, and the copies older versions unpacked from the APK are the
-     * same bytes; a copy cut short by a crash mid-unpack is the wrong size and
-     * gets fetched again.
-     */
+    /** A file of exactly the published size is taken as the model. Every copy this class writes is
+     * checked against its SHA-256 before it is renamed into place, and the copies older versions
+     * unpacked from the APK are the same bytes. */
     private fun isPresent(model: Model): Boolean = fileFor(model)?.length() == model.bytes
 
     private fun request(models: List<Model>, force: Boolean) {

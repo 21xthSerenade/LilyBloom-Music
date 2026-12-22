@@ -1,11 +1,9 @@
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
 // AGPL-3.0-only: see ./LICENSE and ./NOTICE.md in playback/automix.
 
-/**
- * Beat-grid derivation: turn essentia's raw beat ticks into a constant-tempo
- * grid (least-squares fit) and find the downbeat phase by testing which of
- * the 4 candidate phases maximizes kick-band energy on beat 1.
- */
+/** Beat-grid derivation: turn essentia's raw beat ticks into a constant-tempo grid (least-squares
+ * fit) and find the downbeat phase by testing which of the 4 candidate phases maximizes kick-band
+ * energy on beat 1. */
 
 export interface GridFit {
   bpm: number;
@@ -16,18 +14,9 @@ export interface GridFit {
   residualMs: number;
 }
 
-/*
- * LilyBloom Music change. AutoMix fitted t_i = offset + i * interval by least
- * squares, numbering the ticks consecutively. essentia leaves gaps where a
- * song drops its beat and wanders through a filtered intro, so ticks after a
- * gap got the wrong beat number and the fit fell apart: on Daft Punk's One
- * More Time (rock-steady 123 BPM) the residual came to ~850 ms and the
- * confidence to 4e-8, so nearly every real mix took the plain-crossfade
- * fallback. Here no tick is numbered: the beat period is the one on which the
- * ticks' phases line up best (their circular mean), searched around the
- * median spacing, and the offset is that mean phase. A stray tick counts at
- * most a quarter beat in the residual.
- */
+/* LilyBloom Music change. AutoMix fitted t_i = offset + i * interval by least squares, numbering
+ * the ticks consecutively. essentia leaves gaps where a song drops its beat and wanders through a
+ * filtered intro. */
 export function fitGrid(ticks: ArrayLike<number>): GridFit | null {
   const n = ticks.length;
   if (n < 8) return null;

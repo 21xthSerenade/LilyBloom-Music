@@ -77,23 +77,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import com.lilybloom.music.wear.WearProtocol as P
 
-/**
- * Tells the watch app what is playing.
- *
- * Fed from the same place the home-screen widgets are —
- * [publishWidgetState][PlaybackService] — so the watch moves exactly when the
- * widget and the notification do, plus [republish] for the two things only a
- * watch draws: where the playhead is after a seek, and the repeat mode.
- *
- * Costs nothing on a phone without a watch. State is always remembered, but it
- * is only encoded, given artwork and handed to Play services once a watch with
- * the LilyBloom Music app on it is known to be reachable — and a phone with no Wear OS
- * app at all answers that with an error, once, and is left alone after it.
- *
- * TV builds from these sources too, and carries a no-op file at this same path
- * in its place (tv/src/main/java/.../wear/WearBridge.kt), so neither Play
- * services Wearable nor [WearCommandService] reach the TV app.
- */
+/** Tells the watch app what is playing. Fed from the same place the home-screen widgets are —
+ * [publishWidgetState][PlaybackService] — so the watch moves exactly when the widget and the
+ * notification do. */
 object WearBridge {
 
     private const val TAG = "LilyBloomWear"
@@ -169,11 +155,9 @@ object WearBridge {
         ensureListening(context.applicationContext)
     }
 
-    /**
-     * Answers a watch app that just opened. Uses what the service last said if
-     * it is alive in this process, and otherwise the widget's persisted
-     * snapshot — so opening the watch app never starts the player by itself.
-     */
+    /** Answers a watch app that just opened. Uses what the service last said if it is alive in this
+     * process, and otherwise the widget's persisted snapshot — so opening the watch app never
+     * starts the player by itself. */
     internal fun sync(context: Context) {
         val app = context.applicationContext
         if (last == null) {
@@ -236,21 +220,16 @@ object WearBridge {
 
     private val _watchSession = MutableStateFlow(false)
 
-    /**
-     * True while the watch is playing the queue itself. The playback service
-     * stays in the foreground for as long as it is — see PlaybackService — or
-     * Android would freeze this process mid-stream once the phone's own
-     * player had been paused a while.
-     */
+    /** True while the watch is playing the queue itself. The playback service stays in the
+     * foreground for as long as it is — see PlaybackService — or Android would freeze this process
+     * mid-stream once the phone's own player had been paused a while. */
     val watchSession: StateFlow<Boolean> = _watchSession.asStateFlow()
 
     @Volatile private var streams: DataSource.Factory? = null
 
-    /**
-     * The playback service's own source chain — resolver, cache, SMB, local
-     * files — so a track on the watch is read exactly the way the phone would
-     * read it, whatever kind of track it is. Null when the service goes.
-     */
+    /** The playback service's own source chain — resolver, cache, SMB, local files — so a track on
+     * the watch is read exactly the way the phone would read it, whatever kind of track it is.
+     * Null when the service goes. */
     fun attachStreams(factory: DataSource.Factory?) {
         streams = factory
     }
@@ -370,11 +349,9 @@ object WearBridge {
 
     private val streamPool = Executors.newCachedThreadPool()
 
-    /**
-     * Serves one read of the watch's player — see [P.PATH_STREAM]. A seek on
-     * the watch closes its channel and opens another at the new position, so
-     * an early close is the normal end of most of these, not an error.
-     */
+    /** Serves one read of the watch's player — see [P.PATH_STREAM]. A seek on the watch closes its
+     * channel and opens another at the new position, so an early close is the normal end of most
+     * of these, not an error. */
     internal fun serveStream(context: Context, channel: ChannelClient.Channel, ensureService: () -> Unit) {
         val app = context.applicationContext
         streamPool.execute {
@@ -408,14 +385,9 @@ object WearBridge {
                         DirectSourceGate.ungated { ds.open(
                             DataSpec.Builder()
                                 .setUri(
-                                    // An addon track's cache entry is named by
-                                    // the track alone, whatever quality filled
-                                    // it, so the watch's read gets its own —
-                                    // never the lossless file the phone cached.
-                                    // A YouTube-matched track needs nothing: the
-                                    // capped ceiling already keys it apart. And
-                                    // only those: the tag is in the address, so
-                                    // it also misses the resolver's own cache.
+                                    // An addon track's cache entry is named by the track alone,
+                                    // whatever quality filled it, so the watch's read gets its own
+                                    // — never the lossless file the phone cached. A
                                     Uri.parse(uri).let { parsed ->
                                         if (parsed.scheme != "lilybloom" || parsed.authority != "source") parsed else parsed.buildUpon()
                                             .appendQueryParameter(AudioCache.WATCH_READ_PARAM, "1")
@@ -534,11 +506,9 @@ object WearBridge {
         return Art(url, Asset.createFromBytes(bitmap.jpeg(85)), colors).also { art = it }
     }
 
-    /**
-     * Through the app's own size ladder ([ladderPx]), so the watch's copy comes
-     * out of the disk cache the notification and the rows already filled
-     * instead of over the network, and decoded straight down to [px].
-     */
+    /** Through the app's own size ladder ([ladderPx]), so the watch's copy comes out of the disk
+     * cache the notification and the rows already filled instead of over the network, and decoded
+     * straight down to [px]. */
     private suspend fun loadBitmap(app: Context, url: String?, ladderPx: Int, px: Int): Bitmap? {
         if (url.isNullOrBlank()) return null
         val request = ImageRequest.Builder(app)
@@ -595,18 +565,9 @@ object WearBridge {
     }
 }
 
-/**
- * Commands from the watch.
- *
- * Executed through a [MediaController] — the same door the widget's buttons
- * and the app's own player use — so the service does what it always does for a
- * play or a skip, and binding the controller is also what brings the player up
- * from nothing when the phone app isn't running.
- *
- * One controller is kept for a few seconds after the last command rather than
- * built per message, so a run of skips from the watch is a run of instant
- * commands, not a run of reconnects.
- */
+/** Commands from the watch. Executed through a [MediaController] — the same door the widget's
+ * buttons and the app's own player use — so the service does what it always does for a play or a
+ * skip. */
 class WearCommandService : WearableListenerService() {
 
     private val main = Handler(Looper.getMainLooper())
@@ -795,17 +756,8 @@ class WearCommandService : WearableListenerService() {
     }
 }
 
-/**
- * The watch as the speaker — [CastPlayback][com.lilybloom.music.playback.cast.CastPlayback]'s
- * model with the watch app as the receiver.
- *
- * The phone's player keeps the queue and is held paused; the watch plays the
- * current track (and the next [AHEAD], so it moves on gaplessly with the phone
- * asleep) and owns the clock, which the session player reports. The phone
- * moving to a track loads or jumps the watch to it; the watch moving on — a
- * track finished — moves the phone's player to the same one, and the queue
- * after it is sent again. Main thread throughout.
- */
+/** The watch as the speaker — [CastPlayback][com.lilybloom.music.playback.cast.CastPlayback]'s
+ * model with the watch app as the receiver. */
 internal class WatchSpeaker(
     private val app: Context,
     private val localPlayer: () -> ExoPlayer?,
@@ -879,11 +831,8 @@ internal class WatchSpeaker(
         if (player.mediaItemCount == 0) return
         active = true
         WearBridge.setWatchSession(true)
-        // The link to the watch carries ~1 Mbit/s at best: lossless, at
-        // 0.9–1.5, can never get ahead of playback (measured: a 48 kHz FLAC
-        // took 14 s to start and stalled again 2 s in). Medium is YouTube's
-        // Opus alone — High still admits addons that hand back FLAC — and it
-        // also moves the cache key off the lossless copy the phone holds.
+        // The link to the watch carries ~1 Mbit/s at best: lossless, at 0.9–1.5, can never get
+        // ahead of playback (measured: a 48 kHz FLAC took 14 s to start and stalled again 2 s in).
         AppSettings.streamCeilingOverride.value = AudioQuality.MEDIUM
         val wasPlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED
         val position = player.currentPosition.coerceAtLeast(0L)

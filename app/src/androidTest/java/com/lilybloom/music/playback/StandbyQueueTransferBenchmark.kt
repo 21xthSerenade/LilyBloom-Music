@@ -14,11 +14,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.roundToInt
 
-/**
- * Measures the production standby queue-transfer helper against real Media3
- * ExoPlayer instances. This is a queue-transfer benchmark, not a full audio
- * crossfade benchmark; it isolates the PBK-07 copy/reuse decision.
- */
+/** Measures the production standby queue-transfer helper against real Media3 ExoPlayer instances.
+ * This is a queue-transfer benchmark, not a full audio crossfade benchmark; it isolates the PBK-07
+ * copy/reuse decision. */
 @RunWith(AndroidJUnit4::class)
 class StandbyQueueTransferBenchmark {
 

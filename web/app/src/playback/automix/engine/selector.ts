@@ -24,12 +24,9 @@ export interface SelectorOptions {
 const BPM_HARD_LIMIT = 0.08; // ±8% stretchable
 const BPM_FULL_SCORE = 0.04;
 
-/**
- * Rank the library as next-track candidates: Camelot adjacency + BPM
- * proximity + energy direction - repetition. Harmonic matches sort first;
- * non-harmonic but tempo-compatible tracks are kept as a reserve so the
- * mix never strands.
- */
+/** Rank the library as next-track candidates: Camelot adjacency + BPM proximity + energy direction
+ * - repetition. Harmonic matches sort first; non-harmonic but tempo-compatible tracks are kept as
+ * a reserve so the mix never strands. */
 export function rankCandidates(
   current: TrackAnalysis,
   pool: TrackAnalysis[],

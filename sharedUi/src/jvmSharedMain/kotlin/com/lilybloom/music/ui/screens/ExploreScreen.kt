@@ -162,11 +162,9 @@ fun ExploreScreen(
     }
 }
 
-/**
- * One mood or genre as an editorial row: the name set large in neutral ink,
- * its cover small at the trailing edge, a hairline underneath. No tinted
- * sleeve and no pastel: the type carries the row, the artwork just signs it.
- */
+/** One mood or genre as an editorial row: the name set large in neutral ink, its cover small at the
+ * trailing edge, a hairline underneath. No tinted sleeve and no pastel: the type carries the row,
+ * the artwork just signs it. */
 @Composable
 private fun MoodGenreEditorialRow(
     item: MoodGenre,
@@ -218,14 +216,9 @@ private fun MoodGenreEditorialRow(
     }
 }
 
-/**
- * A solid stripe down the left and the category's cover filling the rest,
- * redrawn as a duotone of the stripe's colour so every card reads as one
- * tinted sleeve rather than a photo pasted onto a swatch.
- *
- * Only the artwork: the caller sizes, clips and makes it clickable, which is
- * how the TV app wraps the same sleeve in its own focus treatment.
- */
+/** A solid stripe down the left and the category's cover filling the rest, redrawn as a duotone of
+ * the stripe's colour so every card reads as one tinted sleeve rather than a photo pasted onto a
+ * swatch. */
 @Composable
 fun MoodGenreSleeve(
     item: MoodGenre,

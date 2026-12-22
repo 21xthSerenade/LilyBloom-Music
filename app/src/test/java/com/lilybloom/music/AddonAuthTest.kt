@@ -18,13 +18,9 @@ import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 
-/**
- * The app's half of addon auth, without a device. Real attestation needs
- * secure hardware, so [AddonAuth.testHeaders] stands in for it. What is tested
- * is the wire: who receives credentials, when, and how refusals are handled.
- * The signature encoding is also checked, since addons verify it in other
- * languages.
- */
+/** The app's half of addon auth, without a device. Real attestation needs secure hardware, so
+ * [AddonAuth.testHeaders] stands in for it. What is tested is the wire: who receives credentials,
+ * when, and how refusals are handled. */
 class AddonAuthTest {
 
     private lateinit var server: MockWebServer

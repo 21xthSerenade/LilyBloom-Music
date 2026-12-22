@@ -10,11 +10,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The song under the lyric video must play whole: no cut flush
- * against a lyric stamp at the head, the tail, or a skip, and no
- * line dropped or overlapped into a repeated slice.
- */
+/** The song under the lyric video must play whole: no cut flush against a lyric stamp at the head,
+ * the tail, or a skip, and no line dropped or overlapped into a repeated slice. */
 class LyricVideoAudioCutTest {
 
     private fun line(startMs: Long, endMs: Long) =

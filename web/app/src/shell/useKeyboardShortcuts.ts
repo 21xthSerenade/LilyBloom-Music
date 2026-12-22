@@ -33,16 +33,9 @@ function focusSearch(navigate: ReturnType<typeof useNavigate>) {
   attempt();
 }
 
-/**
- * Universal keyboard shortcuts across the app:
- * - Space: play/pause (even when controls/buttons are focused, outside typing/menus)
- * - F: toggle full-screen player; ⌘/Ctrl+F or "/": focus search
- * - M: toggle mute
- * - L: toggle Lyrics panel (or Lyrics tab when full-screen)
- * - ↑ / ↓ (and ⌘/Ctrl+↑/↓): volume up / down
- * - ⌘/Ctrl+→ / ←: next / previous track
- * - Esc: close full-screen player, else side panel
- */
+/** Universal keyboard shortcuts across the app: - Space: play/pause (even when controls/buttons are
+ * focused, outside typing/menus) - F: toggle full-screen player; ⌘/Ctrl+F or "/": focus search -
+ * M: toggle mute. */
 export function useKeyboardShortcuts() {
   const navigate = useNavigate();
   useEffect(() => {

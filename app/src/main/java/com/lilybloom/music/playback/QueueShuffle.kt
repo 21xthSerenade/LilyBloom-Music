@@ -11,27 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 
-/**
- * Shuffle as an edit to the queue, not a playback mode.
- *
- * ExoPlayer's own `shuffleModeEnabled` leaves the queue exactly as it is and
- * draws the next track from a hidden random order, so the queue panel shows
- * one running order while the player follows another — the user sees the album
- * listed in order and hears it jumping about. Toggling shuffle here rearranges
- * the queue itself and leaves playback strictly sequential: what the queue
- * shows is what plays, in that order.
- *
- * The order the queue was in beforehand is kept so the toggle can be undone.
- * The player's own shuffle mode is deliberately never enabled — it would
- * randomise on top of the order set here.
- *
- * User-queued tracks (USER_QUEUE) are NEVER shuffled: they reflect deliberate user
- * intent and remain pinned at the front. Context tracks (CONTEXT) and AutoPlay tracks
- * (AUTOPLAY) are shuffled among themselves.
- *
- * The rearranging is applied in-place to the player's queue via [Player.replaceMediaItems]
- * so that currently playing playback is completely uninterrupted.
- */
+/** Shuffle as an edit to the queue, not a playback mode. ExoPlayer's own `shuffleModeEnabled`
+ * leaves the queue exactly as it is and draws the next track from a hidden random order. */
 object QueueShuffle {
 
     private val _enabled = MutableStateFlow(false)
@@ -81,14 +62,8 @@ object QueueShuffle {
         ctx = null
     }
 
-    /**
-     * Checks if the active [canonicalContext] matches the player's active queue.
-     *
-     * Only validates when [ctx] is non-empty and the currently playing item is
-     * marked [QueueTier.CONTEXT]. If the current item is [QueueTier.USER_QUEUE]
-     * or [QueueTier.AUTOPLAY], or if the queue is empty / in transition, the context
-     * is left alone.
-     */
+    /** Checks if the active [canonicalContext] matches the player's active queue. Only validates
+     * when [ctx] is non-empty and the currently playing item is marked [QueueTier.CONTEXT]. */
     internal fun isCanonicalContextValid(player: Player, c: CanonicalCtx? = ctx): Boolean {
         val currentCtx = c ?: return false
         if (currentCtx.items.isEmpty()) return false
@@ -168,11 +143,9 @@ object QueueShuffle {
         if (_enabled.value) restore(player) else shuffle(player)
     }
 
-    /**
-     * Turns shuffle on without touching the current queue — for the Shuffle
-     * button on an album or playlist page, where the queue it applies to is the
-     * one about to replace this one. [playSongs] builds that one shuffled.
-     */
+    /** Turns shuffle on without touching the current queue — for the Shuffle button on an album or
+     * playlist page, where the queue it applies to is the one about to replace this one.
+     * [playSongs] builds that one shuffled. */
     fun enableForNextQueue() {
         original = emptyList()
         clearCanonicalContext()
@@ -180,11 +153,9 @@ object QueueShuffle {
         AppSettings.setShuffleEnabled(true)
     }
 
-    /**
-     * [enableForNextQueue]'s counterpart, for the Play button beside it: an
-     * album or playlist played from the top plays in its own order, whatever
-     * shuffle was left on from the last queue (#1148).
-     */
+    /** [enableForNextQueue]'s counterpart, for the Play button beside it: an album or playlist
+     * played from the top plays in its own order, whatever shuffle was left on from the last queue
+     * (#1148). */
     fun disableForNextQueue() {
         original = emptyList()
         clearCanonicalContext()
@@ -192,11 +163,9 @@ object QueueShuffle {
         AppSettings.setShuffleEnabled(false)
     }
 
-    /**
-     * The order a queue should go in when it is started while shuffle is on:
-     * the track the user picked leads, the rest follow at random. The order it
-     * arrived in is remembered, so turning shuffle off restores it.
-     */
+    /** The order a queue should go in when it is started while shuffle is on: the track the user
+     * picked leads, the rest follow at random. The order it arrived in is remembered, so turning
+     * shuffle off restores it. */
     fun startingOrder(songs: List<Song>, startIndex: Int): List<Song> {
         original = songs.map { "${it.queueEntryId ?: it.videoId}_${it.queueTier.name}" }
         val contextSongs = songs.filter { it.queueTier == QueueTier.CONTEXT }
@@ -217,18 +186,7 @@ object QueueShuffle {
         return listOf(songs[startIndex]) + userQueue + shuffledContext + autoplay
     }
 
-    /**
-     * Rearranges unconsumed upcoming tracks after the playing track into a shuffled session.
-     *
-     * Invariants:
-     * - The currently playing occurrence and preceding history occurrences remain untouched.
-     * - Only unconsumed upcoming context tracks are shuffled among themselves.
-     * - History tracks are NEVER reintroduced into upcoming, preventing phantom duplicates in the context queue.
-     * - USER_QUEUE tracks are never shuffled and stay pinned at the front.
-     * - AUTOPLAY tracks sit at the tail.
-     * - If the next item is imminent (within 5s or crossfade arming/fading), cur + 1 is preserved in place
-     *   and shuffle applies from cur + 2 onward.
-     */
+    /** Rearranges unconsumed upcoming tracks after the playing track into a shuffled session. */
     private fun shuffle(player: Player) {
         val c = ctx
         if (c != null && !isCanonicalContextValid(player, c)) {
@@ -293,20 +251,9 @@ object QueueShuffle {
         return shuffled.drop(1) + shuffled.first()
     }
 
-    /**
-     * Restores the queue to the full canonical collection order around the active track.
-     * Preceding canonical tracks are placed in history before current track.
-     * User-queued tracks remain pinned immediately behind current track.
-     * Following canonical tracks fill the upcoming context queue.
-     *
-     * Applied via two-segment [Player.replaceMediaItems] (tail first, then history)
-     * skipping common prefixes and suffixes via [replaceChanged] so that the currently
-     * playing item and preloaded next items are completely untouched: no gap, no rebuffer,
-     * and no playback position reset.
-     *
-     * If the next item is imminent (within 5s or crossfade arming/fading), cur + 1 is preserved
-     * in place and restore applies from cur + 2 onward.
-     */
+    /** Restores the queue to the full canonical collection order around the active track. Preceding
+     * canonical tracks are placed in history before current track. User-queued tracks remain
+     * pinned immediately behind current track. */
     private fun restore(player: Player) {
         var c = ctx
         if (c != null && !isCanonicalContextValid(player, c)) {
@@ -465,20 +412,8 @@ object QueueShuffle {
         AppSettings.setShuffleEnabled(false)
     }
 
-    /**
-     * Where each of [upcoming] belongs once [original] is put back, as indices
-     * into [upcoming].
-     *
-     * Each track still queued goes back to where it stood in the old order.
-     * Whatever is left over was queued after the shuffle and was never part of
-     * that order, so it keeps its place at the end. A track named by [original]
-     * that has since been removed is simply skipped.
-     *
-     * When [currentId] is provided and found in [original], the restoration
-     * begins strictly after the current track's position in [original] in
-     * original forward positional order without wrapping around to the
-     * beginning, preserving history and unplayed upcoming context items.
-     */
+    /** Where each of [upcoming] belongs once [original] is put back, as indices into [upcoming].
+     * Each track still queued goes back to where it stood in the old order. */
     internal fun restoreOrder(
         upcoming: List<String>,
         original: List<String>,
@@ -514,13 +449,9 @@ object QueueShuffle {
             order.filter { upcoming[it].queueTier == QueueTier.CONTEXT } +
             order.filter { upcoming[it].queueTier == QueueTier.AUTOPLAY }
 
-    /**
-     * Replaces items in [player] from [from] to [to] with [new], skipping any unchanged
-     * common prefix and common suffix to avoid discarding preloaded buffers (e.g. for the next item)
-     * and avoiding redundant timeline change events.
-     *
-     * Returns true if any items were replaced, false if the range was already identical.
-     */
+    /** Replaces items in [player] from [from] to [to] with [new], skipping any unchanged common
+     * prefix and common suffix to avoid discarding preloaded buffers (e.g. for the next item) and
+     * avoiding redundant timeline change events. */
     internal fun replaceChanged(player: Player, from: Int, to: Int, new: List<MediaItem>): Boolean {
         if (from < 0 || to < from || to > player.mediaItemCount) return false
         val old = (from until to).map { player.getMediaItemAt(it).key() }

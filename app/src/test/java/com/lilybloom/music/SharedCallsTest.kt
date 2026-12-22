@@ -168,11 +168,9 @@ class SharedCallsTest {
         assertEquals(1, calls.get())
     }
 
-    /**
-     * The behaviour the module's operator was actually complaining about: this
-     * app cancels losing lookups routinely, and a cancelled caller used to take
-     * the request down with it *after* the server had already been asked.
-     */
+    /** The behaviour the module's operator was actually complaining about: this app cancels losing
+     * lookups routinely, and a cancelled caller used to take the request down with it *after* the
+     * server had already been asked. */
     @Test
     fun `a cancelled caller does not kill the call others still want`() = runBlocking {
         val calls = AtomicInteger()

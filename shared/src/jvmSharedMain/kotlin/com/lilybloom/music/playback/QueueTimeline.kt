@@ -23,11 +23,9 @@ data class ContextQueueResult(
     val startIndex: Int,
 )
 
-/**
- * Plan for executing a queue jump, indicating whether the operation is a pure seek,
- * the index permutation of original timeline items to keep/reorder, the new target index,
- * and whether the target track should be promoted to [QueueTier.CONTEXT].
- */
+/** Plan for executing a queue jump, indicating whether the operation is a pure seek, the index
+ * permutation of original timeline items to keep/reorder, the new target index, and whether the
+ * target track should be promoted to [QueueTier.CONTEXT]. */
 data class JumpOrderPlan(
     val isPureSeek: Boolean,
     val newOrderIndices: List<Int>,
@@ -35,24 +33,14 @@ data class JumpOrderPlan(
     val promoteTargetToContext: Boolean = false,
 )
 
-/**
- * The three-tier queue's rules, as plain list edits.
- *
- * Shared because the phone and the desktop used to run two queues that only
- * looked alike: the desktop gave "Add to queue" no tier at all, so a track
- * queued by hand landed in the album's section, was invisible to a party, and
- * a jump or a clear treated it like any other row. Android's `QueueCoordinator`
- * applies these to an ExoPlayer; the desktop applies them to its own list. Same
- * input, same queue.
- */
+/** The three-tier queue's rules, as plain list edits. Shared because the phone and the desktop used
+ * to run two queues that only looked alike: the desktop gave "Add to queue" no tier at all, so a
+ * track queued by hand landed in the album's section. */
 object QueueTimeline {
 
-    /**
-     * Converts a [Song] into a queue entry belonging to [tier].
-     *
-     * Invariant: [Song.queueEntryId] is assigned ONCE when entering the queue and is strictly
-     * immutable across all transformations, upgrades, and round-trips.
-     */
+    /** Converts a [Song] into a queue entry belonging to [tier]. Invariant: [Song.queueEntryId] is
+     * assigned ONCE when entering the queue and is strictly immutable across all transformations,
+     * upgrades, and round-trips. */
     fun Song.asQueueEntry(tier: QueueTier): Song = copy(
         queueTier = tier,
         queueEntryId = queueEntryId ?: UUID.randomUUID().toString(),
@@ -72,13 +60,9 @@ object QueueTimeline {
         playbackSourceId = source.id,
     )
 
-    /**
-     * Constructs an interleaved queue for starting a Context (Album, Playlist, Artist):
-     *
-     * Invariant: [Preceding Context] + [Selected Track] + [Preserved USER_QUEUE] + [Following Context Tracks].
-     * Playback starts at [ContextQueueResult.startIndex] (= precedingContext.size). Preceding tracks
-     * remain in history for backward navigation and loop around under repeat-all.
-     */
+    /** Constructs an interleaved queue for starting a Context (Album, Playlist, Artist): Invariant:
+     * [Preceding Context] + [Selected Track] + [Preserved USER_QUEUE] + [Following Context
+     * Tracks]. */
     fun buildContextQueue(
         currentTimeline: List<Song>,
         currentIndex: Int,
@@ -102,11 +86,8 @@ object QueueTimeline {
         )
     }
 
-    /**
-     * Constructs a queue for playing a one-off song (from Search, Home, Explore):
-     *
-     * Invariant: [Tapped Track] + [Preserved USER_QUEUE].
-     */
+    /** Constructs a queue for playing a one-off song (from Search, Home, Explore): Invariant:
+     * [Tapped Track] + [Preserved USER_QUEUE]. */
     fun buildOneOffQueue(
         currentTimeline: List<Song>,
         currentIndex: Int,
@@ -116,14 +97,8 @@ object QueueTimeline {
         listOf(tappedSong.from(source).asQueueEntry(QueueTier.CONTEXT)) +
             upcomingUserQueue(currentTimeline, currentIndex)
 
-    /**
-     * Constructs a single-song playback timeline for Listen Together mode:
-     *
-     * Invariant: [Tapped Track (CONTEXT)] + [Upcoming manual party tracks (USER_QUEUE)].
-     * Preceding and following context tracks from the album/playlist are excluded from the shared
-     * queue, and the previous track's AutoPlay suggestions are dropped. [upcomingPartySongs] is the
-     * party's own queue after its current track, in order.
-     */
+    /** Constructs a single-song playback timeline for Listen Together mode: Invariant: [Tapped
+     * Track (CONTEXT)] + [Upcoming manual party tracks (USER_QUEUE)]. */
     fun buildPartyPlaybackQueue(
         tappedSong: Song,
         source: QueueSource,
@@ -134,13 +109,8 @@ object QueueTimeline {
                 .filterNot { it.fromAutoplay }
                 .map { it.asQueueEntry(QueueTier.USER_QUEUE) }
 
-    /**
-     * Finds the insertion index for user-queued tracks.
-     *
-     * Invariant:
-     * - "Play Next" (isNext = true) inserts at the head of USER_QUEUE (immediately after currentIndex).
-     * - "Add to Queue" (isNext = false) inserts at the tail of USER_QUEUE (ahead of CONTEXT and AUTOPLAY).
-     */
+    /** Finds the insertion index for user-queued tracks. Invariant: - "Play Next" (isNext = true)
+     * inserts at the head of USER_QUEUE (immediately after currentIndex).. */
     fun findUserQueueInsertionIndex(
         timeline: List<Song>,
         currentIndex: Int,
@@ -155,19 +125,8 @@ object QueueTimeline {
         return timeline.size
     }
 
-    /**
-     * Computes the jump plan and index permutation for tapping a track at [targetIndex].
-     *
-     * Invariants:
-     * 1. Backward or same track ([targetIndex] <= [currentIndex]): pure seek.
-     * 2. [QueueTier.CONTEXT]:
-     *    - If no [QueueTier.USER_QUEUE] items were crossed: pure seek preserving timeline and all following items.
-     *    - If [QueueTier.USER_QUEUE] items were crossed (Option B): all unplayed [QueueTier.USER_QUEUE] items
-     *      are pinned contiguously immediately after target; preceding context items remain in history.
-     * 3. [QueueTier.USER_QUEUE]: Bypassed manual queue items are pruned; subsequent user queue and context follow.
-     * 4. [QueueTier.AUTOPLAY]: Target is promoted to [QueueTier.CONTEXT] (station pivot); future user queue is
-     *    preserved behind it; old context and bypassed autoplay are dropped.
-     */
+    /** Computes the jump plan and index permutation for tapping a track at [targetIndex].
+     * Invariants: 1. Backward or same track ([targetIndex] <= [currentIndex]): pure seek. 2. */
     fun computeJumpOrder(
         tiers: List<QueueTier>,
         currentIndex: Int,
@@ -270,11 +229,9 @@ object QueueTimeline {
         return (0 until currentIndex).filter { tiers[it] == QueueTier.USER_QUEUE }
     }
 
-    /**
-     * The order a queue goes in when it is started while shuffle is on: the picked track leads, the
-     * listener's own queue stays pinned in order behind it, and the context and AutoPlay sections are
-     * each shuffled among themselves.
-     */
+    /** The order a queue goes in when it is started while shuffle is on: the picked track leads,
+     * the listener's own queue stays pinned in order behind it, and the context and AutoPlay
+     * sections are each shuffled among themselves. */
     fun shuffledStartingOrder(songs: List<Song>, startIndex: Int): List<Song> {
         if (songs.isEmpty()) return songs
         val at = startIndex.coerceIn(songs.indices)

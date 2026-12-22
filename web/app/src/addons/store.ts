@@ -5,12 +5,8 @@ import { trackLog } from '@/playback/trackLog';
 import { AddonClient, AddonNotFound, AddonRejected, AddonUnavailable, endpoint, manifestUrl, normalizeBase, redact } from './client';
 import { displayNameOf, isPlayable, parseManifest, qualityOptions, type AddonManifest, type AddonQualityOption } from './models';
 
-/**
- * The user's addons (SourceRegistry.kt, addons only: the desktop app's other
- * source is YouTube Music, which is always there and always last). The list
- * order is the order they're asked in. Kept by the desktop app, encrypted:
- * an addon URL can carry its user's private token.
- */
+/** The user's addons (SourceRegistry.kt, addons only: the desktop app's other source is YouTube
+ * Music, which is always there and always last). The list order is the order they're asked in. */
 export interface AddonConfig {
   id: string;
   /** What the addon calls itself (its manifest's name), or what the user typed. */
@@ -38,11 +34,9 @@ interface AddonsState {
   sources: AddonConfig[];
   /** Play a YouTube Music track from an addon when one has it, before trying YouTube. */
   playFromAddons: boolean;
-  /**
-   * The phone's Direct Source Stream: a track waits for the addons and plays
-   * from one from its first note, with YouTube only the fallback. Off, a track
-   * starts on whichever answers first and a better copy is swapped in mid-song.
-   */
+  /** The phone's Direct Source Stream: a track waits for the addons and plays from one from its
+   * first note, with YouTube only the fallback. Off, a track starts on whichever answers first and
+   * a better copy is swapped in mid-song. */
   directSourceStream: boolean;
   /** The phone's "Track length tolerance": how far a substitute's runtime may sit from the recording's. */
   lengthSlackSec: number;
@@ -224,12 +218,8 @@ export function recordPolicy(id: string, manifest: AddonManifest | null): void {
 
 // ── Adding: what is at a URL ──────────────────────────────────────────────────
 
-/**
- * Works out what is at [url] and returns a config that speaks to it, or a
- * line for the user saying what was found instead (SourceFormats.identify).
- * The manifest first, then the pasted document itself, then a bare `/search`:
- * an addon that never published a manifest still works.
- */
+/** Works out what is at [url] and returns a config that speaks to it, or a line for the user saying
+ * what was found instead (SourceFormats.identify). */
 export async function identifyAddon(raw: string, existing?: AddonConfig): Promise<AddonConfig> {
   let parsed: URL;
   try {
@@ -282,11 +272,9 @@ export async function identifyAddon(raw: string, existing?: AddonConfig): Promis
   throw new AddonUnavailable('Nothing answered at that address');
 }
 
-/**
- * The address another configured addon already uses, or null. Scheme and host
- * compared without case; the path and query with it, since either can hold a
- * token and two tokens differing in case are two credentials.
- */
+/** The address another configured addon already uses, or null. Scheme and host compared without
+ * case; the path and query with it, since either can hold a token and two tokens differing in case
+ * are two credentials. */
 export function duplicateOf(raw: string, exceptId?: string): AddonConfig | null {
   const canonical = (value: string) => {
     try {
@@ -300,11 +288,9 @@ export function duplicateOf(raw: string, exceptId?: string): AddonConfig | null 
   return useAddons.getState().sources.find((s) => s.id !== exceptId && canonical(s.baseUrl) === wanted) ?? null;
 }
 
-/**
- * Whether [source] is there and usable (AddonSource.health): the manifest
- * answers it, and for an addon asking for auth, whether this computer can be
- * verified. An addon with no manifest is healthy once its search answers.
- */
+/** Whether [source] is there and usable (AddonSource.health): the manifest answers it, and for an
+ * addon asking for auth, whether this computer can be verified. An addon with no manifest is
+ * healthy once its search answers. */
 export async function checkHealth(source: AddonConfig): Promise<AddonHealth> {
   const client = clientFor(source);
   try {

@@ -93,27 +93,8 @@ data class OutputNegotiationResult(
         get() = output.isDirect || output.systemMixerRateHz == null || output.sampleRateHz == output.systemMixerRateHz
 }
 
-/**
- * Universal Best-Path Output Selection Engine.
- *
- * Deterministic selection order:
- * 1. Native/direct playback when Android exposes a direct path for the exact format/rate/channel configuration.
- * 2. Highest-quality Android Bluetooth output actually supported by the active route.
- * 3. Highest-quality normal AudioTrack route supported by the active route.
- * 4. Safe fallback.
- *
- * This describes the ordinary sink only. A track on the bit-perfect output
- * ([com.lilybloom.music.playback.audio.bitperfect.BitPerfectRoutingSink])
- * never reaches it, and reports through
- * [com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput.status].
- *
- * Core Rules:
- * - Internal DSP is ALWAYS canonical Float32.
- * - Built-in phone speaker is strictly capped at 16-bit PCM for hardware safety.
- * - External routes evaluate Float32, 24-bit packed, and 16-bit based on runtime direct profiles & advertised encodings.
- * - Native source sample rate is prioritized to eliminate unnecessary SRC.
- * - Zero marketing claims: only factual, runtime-verified capabilities are reported.
- */
+/** Universal Best-Path Output Selection Engine. Deterministic selection order: 1. Native/direct
+ * playback when Android exposes a direct path for the exact format/rate/channel configuration. 2. */
 object OutputNegotiator {
 
     fun negotiate(

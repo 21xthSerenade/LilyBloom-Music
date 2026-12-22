@@ -94,16 +94,8 @@ class PlayerActions(
     val openMore: () -> Unit,
 )
 
-/**
- * The phone's player, on a round screen.
- *
- * The cover *is* the play button: a disc with the progress ring round it, the
- * way a watch reads progress, and the glyph over it. That is what lets title,
- * transport and the three actions all fit a 40mm Galaxy Watch without anything
- * shrinking past legible — every size below is a fraction of the screen.
- *
- * The crown is the phone's volume, as on every watch media app.
- */
+/** The phone's player, on a round screen. The cover *is* the play button: a disc with the progress
+ * ring round it, the way a watch reads progress, and the glyph over it. */
 @Composable
 fun NowPlayingScreen(
     np: NowPlaying,
@@ -289,16 +281,7 @@ fun NowPlayingScreen(
     }
 }
 
-/**
- * The cover, round, with the progress ring outside it and the play glyph on
- * top. While the phone is still finding a stream — play pressed, nothing
- * audible yet — the ring turns instead, so a slow YouTube resolve reads as
- * "working" rather than as a tap that didn't land.
- *
- * Held, it becomes a scrubber, as on Spotify's watch player: drag sideways
- * through the song, or turn the bezel. The ring turns red at the target
- * ([scrubMs]) and the centre reads it out; the caller commits it.
- */
+/** The cover, round, with the progress ring outside it and the play glyph on top. */
 @Composable
 private fun PlayDisc(
     np: NowPlaying,
@@ -501,14 +484,8 @@ private fun formatTime(ms: Long): String {
 private fun formatDelta(ms: Long): String =
     (if (ms < 0) "−" else "+") + formatTime(abs(ms))
 
-/**
- * The playhead, run on from the phone's last reading.
- *
- * Read only in the ring's draw pass, so a tick redraws one arc and recomposes
- * nothing. Twice a second is a pixel or so of ring on a three-minute song —
- * smooth to the eye at a fraction of a frame-clock's cost — and only while the
- * screen is on.
- */
+/** The playhead, run on from the phone's last reading. Read only in the ring's draw pass, so a tick
+ * redraws one arc and recomposes nothing. */
 @Composable
 private fun rememberProgress(np: NowPlaying): State<Float> {
     val progress = remember { mutableFloatStateOf(np.progressAt(System.currentTimeMillis())) }

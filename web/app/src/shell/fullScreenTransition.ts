@@ -1,22 +1,4 @@
-/**
- * Apple-style miniplayer <-> full-screen player spring transition.
- *
- * Uses Web Animations API (WAAPI) keyframes sampled along a critically-damped
- * spring (~480 ms open / ~420 ms close, zero bounce) so:
- *  - the full-screen container expands out of / collapses back into the
- *    miniplayer pill (`clip-path: inset(... round ...)`),
- *  - the mesh backdrop blooms in from / dissolves back into the glass pill,
- *  - the artwork flies smoothly via FLIP (`translate3d` + `scale` + corner
- *    radius compensation) between the miniplayer thumbnail and the full-screen
- *    artwork sleeve, and
- *  - chrome, metadata, transport and lyrics fade cleanly without blocking the
- *    eye from following the artwork home.
- *
- * The expensive work (building the keyframe arrays and starting the
- * animations) is deferred to a requestAnimationFrame so the first paint of the
- * overlay is never blocked by it; the starting clip-path is pinned
- * synchronously first, so there is no flash of the end state.
- */
+/** Apple-style miniplayer <-> full-screen player spring transition. */
 
 const OPEN_MS = 480;
 // Same as open: the close should feel like the open played in reverse.

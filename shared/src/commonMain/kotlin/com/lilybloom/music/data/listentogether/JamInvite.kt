@@ -1,12 +1,6 @@
 package com.lilybloom.music.data.listentogether
 
-/**
- * The public invite URL for a party, and the only shape that is accepted back.
- *
- * Shared because both applications have to agree on it exactly: a link built on one and opened on
- * the other must resolve to the same code, and a link that is not this shape must be refused on
- * both rather than half-parsed into a join attempt.
- */
+/** The public invite URL for a party, and the only shape that is accepted back. */
 object JamInvite {
 
     const val ORIGIN = "https://lilybloom.kushagrasingh.in"

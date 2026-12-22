@@ -20,23 +20,8 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Songs' best parts ([BestPart]) for the Replay year story: the heat curves
- * fetched and kept on disk, and the starts worked out from them.
- *
- * ## What is kept, and for how long
- *
- * Only the curves, never the starts. A start depends on the lyrics as well,
- * and those are not stored anywhere in this app, so it is worked out again each
- * time from the curve plus whatever lyrics come back. The curve keeps for a
- * month: YouTube's own replays don't move much in that time. "This video has no
- * curve" keeps for a week, since a song that is new now has the views for one
- * soon.
- *
- * A failed request is kept nowhere. Offline, or a timeout, is not an answer
- * about the video, and remembering it as "none" would keep the song on its
- * fallback for a week after the network came back.
- */
+/** Songs' best parts ([BestPart]) for the Replay year story: the heat curves fetched and kept on
+ * disk, and the starts worked out from them. */
 object BestParts {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -51,14 +36,8 @@ object BestParts {
     /** What is already known about [videoId], without asking anything. */
     fun known(videoId: String): BestPartStart? = starts[videoId]
 
-    /**
-     * Where [song]'s best part starts.
-     *
-     * Asks youtube.com for the heat curve unless one is on disk, then the
-     * listener's own lyrics sources for synced words, each on its own clock.
-     * Whatever hasn't answered in time is done without, so this always
-     * returns: at worst with [BestPart.fallbackMs].
-     */
+    /** Where [song]'s best part starts. Asks youtube.com for the heat curve unless one is on disk,
+     * then the listener's own lyrics sources for synced words, each on its own clock. */
     suspend fun startFor(context: Context, song: Song): BestPartStart {
         starts[song.videoId]?.let { return it }
         ensureLoaded(context)
@@ -107,14 +86,9 @@ object BestParts {
 
     // ── The words ───────────────────────────────────────────────────────────
 
-    /**
-     * Synced lyrics for [song], or null.
-     *
-     * The same sources and order the player uses, and nothing when synced
-     * lyrics are switched off: a source somebody turned off is one this app
-     * doesn't contact, and that holds here too. A file's own embedded lyrics
-     * come first, since they cost nothing.
-     */
+    /** Synced lyrics for [song], or null. The same sources and order the player uses, and nothing
+     * when synced lyrics are switched off: a source somebody turned off is one this app doesn't
+     * contact, and that holds here too. */
     private suspend fun syncedLines(context: Context, song: Song, durationMs: Long): List<LyricLine>? {
         if (!AppSettings.syncedLyrics.value) return null
         return withTimeoutOrNull(LYRICS_TIMEOUT_MS) {

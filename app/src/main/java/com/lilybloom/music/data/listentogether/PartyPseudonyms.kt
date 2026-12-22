@@ -14,16 +14,8 @@ import java.util.Locale
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/**
- * Derives the identifiers sent to one party server from a local secret plus
- * that server's canonical base URL. The same device/account therefore keeps
- * a stable identity on a server for rejoin, while two servers cannot compare
- * their identifiers to link the listener.
- *
- * HMAC-SHA-256 is used rather than a bare concatenation hash, and every field
- * is length-framed so the server URL and subject cannot be shifted into one
- * another. These are pseudonyms, not authentication.
- */
+/** Derives the identifiers sent to one party server from a local secret plus that server's
+ * canonical base URL. */
 internal object PartyPseudonyms {
     private const val VERSION = "bit-chord/party-pseudonym/v1"
 

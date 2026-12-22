@@ -19,12 +19,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The liked-music sync behind issue #219: a liked collection larger than one
- * page (or than the old ten-page cap) must still have every id recognised as
- * liked, without holding the library page open, and a track menu that says
- * nothing about a rating must never downgrade a LIKE already known.
- */
+/** The liked-music sync behind issue #219: a liked collection larger than one page (or than the old
+ * ten-page cap) must still have every id recognised as liked, without holding the library page
+ * open. */
 class LikedMusicSyncTest {
 
     private fun song(id: String) = Song(videoId = id, title = "t", artist = "a", thumbnailUrl = null)
@@ -114,15 +111,7 @@ class LikedMusicSyncTest {
 
     // ---- Performance: first page is ready before the sync finishes ----------
 
-    /**
-     * The Library tab must show its first page without waiting for the whole
-     * liked collection. In the app that ordering is: [fetchLibrary] builds the
-     * page from Liked Music's first page, seeds it, then launches the
-     * continuation sync in `viewModelScope` without awaiting it. Here the
-     * background sync is held open on its next continuation while the first
-     * page's ids are already visible — the sync finishing later is exactly what
-     * lets the UI paint while the background catches up.
-     */
+    /** The Library tab must show its first page without waiting for the whole liked collection. */
     @Test
     fun `first page is seeded while background sync is still in flight`() = runBlocking {
         LikeState.clear()

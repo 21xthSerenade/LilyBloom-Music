@@ -61,25 +61,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/**
- * Where the music is coming out, and how loud.
- *
- * Replaces two things that did not work. On Android 14 and up the headphones
- * glyph opened the *system* output switcher — a panel this app does not control,
- * styled like nothing else here, and one that routes the whole phone rather than
- * this player. Below that it opened a stock [android.app.AlertDialog] driven by
- * [android.media.MediaRouter], whose `selectRoute` is a request the framework is
- * free to ignore, and usually did.
- *
- * This one switches by telling our own player which sink to render into, which
- * is the only routing decision the app owns and the one that actually takes
- * effect — see [AudioRouting].
- *
- * A [PlayerDrawer] off the bottom edge, as the rest of the app's sheets are.
- * Outputs come first and volume follows. Every available device stays visible:
- * on a phone there are usually two, so a disclosure would cost a tap merely to
- * reveal a single row.
- */
+/** Where the music is coming out, and how loud. Replaces two things that did not work. */
 @Composable
 internal fun AudioOutputSheet(
     hazeState: HazeState,
@@ -116,11 +98,9 @@ internal fun AudioOutputSheet(
                     onSelect = { PlayerPlatform.host.selectAudioOutput(device.id) },
                 )
             }
-            // One more place to send the music, listed with the others. The
-            // receivers behind it are chosen in a popup of their own — there
-            // can be any number of them, and they come and go while it is open.
-            // The watch, when one with LilyBloom Music on it is in reach: picked
-            // directly, since there is only ever the one.
+            // One more place to send the music, listed with the others. The receivers behind it
+            // are chosen in a popup of their own — there can be any number of them, and they come
+            // and go while it is open.
             if (watch.available || watch.active) {
                 WatchRow(watch = watch, onClick = { PlayerPlatform.host.selectWatchOutput() })
             }
@@ -135,12 +115,9 @@ internal fun AudioOutputSheet(
     }
 }
 
-/**
- * Drills into [com.lilybloom.music.ui.components.AudioPipelineDialog] — the
- * subtitle is the negotiated output itself, read live off
- * [AudioOutputStatus], so the row states what's actually leaving the phone
- * before anyone taps in for the rest of the chain.
- */
+/** Drills into [com.lilybloom.music.ui.components.AudioPipelineDialog] — the subtitle is the
+ * negotiated output itself, read live off [AudioOutputStatus], so the row states what's actually
+ * leaving the phone before anyone taps in for the rest of the chain. */
 @Composable
 private fun AudioPipelineRow(onClick: () -> Unit) {
     val haptics = rememberHaptics()
@@ -203,11 +180,9 @@ private fun AudioPipelineRow(onClick: () -> Unit) {
     }
 }
 
-/**
- * Opens the receiver picker. Lit like the playing output while the music is on
- * a receiver, with that receiver's name in place of the generic title — at that
- * point it *is* the output, and the rows above it are the way back.
- */
+/** Opens the receiver picker. Lit like the playing output while the music is on a receiver, with
+ * that receiver's name in place of the generic title — at that point it *is* the output, and the
+ * rows above it are the way back. */
 @Composable
 private fun CastRow(cast: CastUi, onClick: () -> Unit) {
     val haptics = rememberHaptics()
@@ -276,11 +251,8 @@ private fun CastRow(cast: CastUi, onClick: () -> Unit) {
     }
 }
 
-/**
- * The LilyBloom Music watch app as the speaker. Drawn like an output of this phone —
- * lit, with a check, while it is the one playing — because to the listener that
- * is what it is.
- */
+/** The LilyBloom Music watch app as the speaker. Drawn like an output of this phone — lit, with a
+ * check, while it is the one playing — because to the listener that is what it is. */
 @Composable
 private fun WatchRow(watch: WatchOutputUi, onClick: () -> Unit) {
     val haptics = rememberHaptics()
@@ -419,20 +391,9 @@ private fun OutputRow(
     }
 }
 
-/**
- * The phone's media volume, on the player's own slider rather than Material's.
- *
- * Two things move it, and only one of them announces itself. The hardware keys
- * broadcast `VOLUME_CHANGED_ACTION`, which is easy. A *route* change does not:
- * Android keeps one media volume index per output and silently swaps which one
- * is in force, so the number behind this bar changes with no event at all. Read
- * once at composition, as this was, the bar went on showing the level of the
- * device the listener had just moved away from.
- *
- * So [routeKey] — the outputs and the current choice — re-reads it, and re-reads
- * it again a beat later, because the framework swaps the index a moment after
- * the device list changes rather than in the same breath.
- */
+/** The phone's media volume, on the player's own slider rather than Material's. Two things move it,
+ * and only one of them announces itself. The hardware keys broadcast `VOLUME_CHANGED_ACTION`,
+ * which is easy. */
 @Composable
 private fun VolumeRow(routeKey: Any) {
     val system = PlayerPlatform.host.volume

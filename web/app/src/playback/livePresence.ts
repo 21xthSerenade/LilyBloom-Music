@@ -1,17 +1,8 @@
 import { config } from '@/config';
 import { desktop } from '@/desktop';
 
-/**
- * Tells the LilyBloom Music server this tab is open, so it can count the web player
- * beside the phone and PC apps (`GET /api/stats/live`), as the apps do
- * (Presence.kt). One small POST every few minutes while the tab is open; the
- * server sets the interval in each reply. Closing the tab sends a
- * close so the count drops straight away; if that is lost, the server forgets
- * the tab a minute or two after its last ping.
- *
- * Only a random per-browser UUID and the platform are sent, never anything
- * about the listener or what they play.
- */
+/** Tells the LilyBloom Music server this tab is open, so it can count the web player beside the
+ * phone and PC apps (`GET /api/stats/live`), as the apps do (Presence.kt). */
 
 const ID_KEY = 'lilybloom:presence-id';
 const DEFAULT_INTERVAL_SEC = 300;

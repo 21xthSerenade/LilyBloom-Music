@@ -150,11 +150,9 @@ fun TvPlayerBackground(
 // Stage: artwork and lyrics
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * The cover, and the lyrics beside it when the song has them. Without lyrics the
- * cover sits centred and a little larger; it glides to the left as lyrics arrive.
- * The move is a single layer transform, so it costs no layout.
- */
+/** The cover, and the lyrics beside it when the song has them. Without lyrics the cover sits
+ * centred and a little larger; it glides to the left as lyrics arrive. The move is a single layer
+ * transform, so it costs no layout. */
 @Composable
 internal fun TvNowPlayingStage(
     song: Song,
@@ -314,11 +312,8 @@ private val TransportScrim = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.66f),
 )
 
-/**
- * The transport: what's playing and its quality on the left, the song's buttons
- * on the right, the scrubber under both. Up Next opens beneath the scrubber and
- * pushes the rest up.
- */
+/** The transport: what's playing and its quality on the left, the song's buttons on the right, the
+ * scrubber under both. Up Next opens beneath the scrubber and pushes the rest up. */
 @Composable
 internal fun TvTransport(
     song: Song,
@@ -461,12 +456,9 @@ private fun TvTransportButton(
 // Scrubber
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * The playhead. Its bar is drawn straight from [PlaybackPosition] on every frame
- * while playing — carried forward between the player's readings by the time they
- * were taken — so it glides rather than stepping, and redraws only itself.
- * Left and right scrub; the seek happens once the presses stop.
- */
+/** The playhead. Its bar is drawn straight from [PlaybackPosition] on every frame while playing —
+ * carried forward between the player's readings by the time they were taken — so it glides rather
+ * than stepping, and redraws only itself. */
 @Composable
 private fun TvScrubber(
     position: PlaybackPosition,

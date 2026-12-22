@@ -7,28 +7,9 @@ import com.lilybloom.music.download.Mp4Boxes.readU64
 import com.lilybloom.music.download.Mp4Boxes.writeU32
 import com.lilybloom.music.download.Mp4Boxes.writeU64
 
-/**
- * Gives a fragmented MP4 the segment index its player needs in order to seek.
- *
- * A fragmented MP4 — `moov` with no samples in it, then a run of `moof`+`mdat`
- * pairs — says nothing about where in time each fragment sits. The only thing
- * that does is a `sidx` box, and a stream that was cut up for adaptive delivery
- * (which is where a Dolby Atmos or ALAC download comes from) usually carries it
- * on the manifest side instead. Saved as a file, the index is simply gone.
- * Media3's `FragmentedMp4Extractor` then reports the file as unseekable: it
- * plays from the start perfectly, and every seek — the scrubber, a tap on a
- * lyric line — is ignored and playback carries on where it was.
- *
- * Rebuilding the index is cheap because the fragments describe themselves. Each
- * `moof` states its sample durations and the first one its decode time, so the
- * `sidx` is a sum over boxes already in the file. It is inserted directly after
- * `moov`; nothing in a fragmented file addresses itself by absolute offset
- * (`trun` data offsets are relative to their own `moof`), so nothing shifts.
- *
- * Anything unfamiliar — not fragmented, already indexed, more than one track,
- * a box that doesn't fit — returns the input array itself, the same "nothing
- * safe to do" signal [Mp4Tagger] uses.
- */
+/** Gives a fragmented MP4 the segment index its player needs in order to seek. A fragmented MP4 —
+ * `moov` with no samples in it, then a run of `moof`+`mdat` pairs — says nothing about where in
+ * time each fragment sits. */
 object Mp4Sidx {
 
     private class Fragment(val offset: Int, var end: Int, val ticks: Long, val decodeTime: Long?)

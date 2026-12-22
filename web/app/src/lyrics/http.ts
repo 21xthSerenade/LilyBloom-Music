@@ -1,17 +1,9 @@
 import { BridgeCallError } from '@lilybloom/shared/bridge';
 import { getBridge } from '@/extension/bridge';
 
-/**
- * The providers' one way out (LyricsHttp.kt): a GET that answers with the body
- * or null, never an exception. They're raced against each other, so the
- * deadline is short: a lyric that arrives after the second chorus is no use.
- *
- * - `direct`: from the page, for the hosts that allow cross-site requests;
- *   if the browser blocks it anyway (BetterLyrics allows some origins and
- *   not others), it's retried through the extension.
- * - `extension`: always through the extension's `lyrics.fetch`, for hosts
- *   that send no CORS headers or need headers a page can't set.
- */
+/** The providers' one way out (LyricsHttp.kt): a GET that answers with the body or null, never an
+ * exception. They're raced against each other, so the deadline is short: a lyric that arrives
+ * after the second chorus is no use. */
 
 /** Hosts the page can't reach itself: KuGou, Genius and Apple's catalogue. */
 export const LYRIC_EXTENSION_ORIGINS = [
@@ -42,11 +34,8 @@ export function onGranted(listener: () => void): () => void {
   return () => grantListeners.delete(listener);
 }
 
-/**
- * Asks the extension which refused hosts it may reach now. The grant happens
- * on the extension's own page in another tab, so this runs when LilyBloom Music's
- * tab comes back.
- */
+/** Asks the extension which refused hosts it may reach now. The grant happens on the extension's
+ * own page in another tab, so this runs when LilyBloom Music's tab comes back. */
 export async function recheckGrants(): Promise<void> {
   const bridge = getBridge();
   if (!bridge || !ungrantedOrigins.size) return;

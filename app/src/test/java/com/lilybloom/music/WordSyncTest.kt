@@ -233,12 +233,9 @@ class WordSyncTest {
 
     private fun singer(id: String) = buildJsonObject { put("singer", JsonPrimitive(id)) }
 
-    /**
-     * The same duet the TTML tests cover, as LyricsPlus states it: the voices
-     * are declared in the payload's metadata and each line names the one that
-     * sang it. Field names taken from am-lyrics, which is the only description
-     * of this part of the API there is.
-     */
+    /** The same duet the TTML tests cover, as LyricsPlus states it: the voices are declared in the
+     * payload's metadata and each line names the one that sang it. Field names taken from
+     * am-lyrics, which is the only description of this part of the API there is. */
     @Test
     fun `lays out a lyricsplus duet from the voices it names`() {
         val sides = LyricsPlus.parse(
@@ -357,12 +354,8 @@ class WordSyncTest {
         ),
     )
 
-    /**
-     * "Qayde Se", as LyricsPlus actually serves it: `type: Line`, empty
-     * syllabus, and each line's duration running right up to the next stamp.
-     * Ten seconds between stamps is one line sung over ten seconds, not a
-     * ten-second break, so nothing but the intro should be marked.
-     */
+    /** "Qayde Se", as LyricsPlus actually serves it: `type: Line`, empty syllabus, and each line's
+     * duration running right up to the next stamp. */
     @Test
     fun `a slowly sung line-synced song gets no break between its lines`() {
         val lines = lineSynced(
@@ -376,11 +369,9 @@ class WordSyncTest {
         assertEquals(3, lines.sung().size)
     }
 
-    /**
-     * The bug this guards: a break stamped at the same millisecond as a line
-     * shadows it forever, because the cursor takes the *last* line whose stamp
-     * has passed. Every line would show as a note and none would light up.
-     */
+    /** The bug this guards: a break stamped at the same millisecond as a line shadows it forever,
+     * because the cursor takes the *last* line whose stamp has passed. Every line would show as a
+     * note and none would light up. */
     @Test
     fun `no break ever shares a stamp with the line it follows`() {
         val lines = lineSynced(

@@ -13,16 +13,9 @@ import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * The handover between the two sinks [AUD-20].
- *
- * Switching mid-playlist is the case the partial-write rules exist for: the
- * outgoing sink is still draining into the same DAC, so the incoming one must
- * not write a frame until that drain has finished, and no frame may be written
- * to both. Before this file nothing drove the routing level at all — the
- * partial-write tests in `PrecisionAudioSinkTest` cover one sink's delegate,
- * not the switch between two.
- */
+/** The handover between the two sinks [AUD-20]. Switching mid-playlist is the case the
+ * partial-write rules exist for: the outgoing sink is still draining into the same DAC, so the
+ * incoming one must not write a frame until that drain has finished. */
 @androidx.annotation.OptIn(UnstableApi::class)
 class BitPerfectRoutingSinkTest {
 
@@ -74,11 +67,8 @@ class BitPerfectRoutingSinkTest {
         }
     }
 
-    /**
-     * While the outgoing sink still has audio, the routing sink reports
-     * backpressure instead of writing: the renderer must hand the same buffer
-     * back, not the next one.
-     */
+    /** While the outgoing sink still has audio, the routing sink reports backpressure instead of
+     * writing: the renderer must hand the same buffer back, not the next one. */
     @Test
     fun `the incoming sink writes nothing until the outgoing one has played out`() {
         val rig = Rig()
@@ -96,11 +86,8 @@ class BitPerfectRoutingSinkTest {
         assertFalse("the stream has not ended", rig.routing.isEnded())
     }
 
-    /**
-     * Once the outgoing sink reports ended, the same buffer goes to the new one
-     * in full and exactly once: nothing lost to the handover, nothing written
-     * twice.
-     */
+    /** Once the outgoing sink reports ended, the same buffer goes to the new one in full and
+     * exactly once: nothing lost to the handover, nothing written twice. */
     @Test
     fun `the whole buffer reaches the new sink once the old one has ended`() {
         val rig = Rig()
@@ -160,13 +147,7 @@ class BitPerfectRoutingSinkTest {
         assertEquals(2 * dac.frameBytes, dac.bytes.size())
     }
 
-    /**
-     * The direct route dying is answered by writing the same buffer to the
-     * normal output. The converter had already advanced that buffer by a whole
-     * block before the write failed, so the block has to be handed back or the
-     * fallback silently drops it — up to a full block of audio per fallback
-     * [AUD-20].
-     */
+    /** The direct route dying is answered by writing the same buffer to the normal output. */
     @Test
     fun `a failed direct write hands its block to the normal output`() {
         val rig = Rig()
@@ -195,11 +176,9 @@ class BitPerfectRoutingSinkTest {
         assertEquals("only the two frames the normal sink took were consumed", 8, buffer.position())
     }
 
-    /**
-     * A device that takes a prefix of the block and then fails: the accepted
-     * frames belong to the direct route, the rest must be handed back so the
-     * fallback writes it. One frame in, three out [AUD-20].
-     */
+    /** A device that takes a prefix of the block and then fails: the accepted frames belong to the
+     * direct route, the rest must be handed back so the fallback writes it. One frame in, three
+     * out [AUD-20]. */
     @Test
     fun `a block the direct route partly accepted hands back only its remainder`() {
         val rig = Rig()
@@ -289,14 +268,9 @@ class BitPerfectRoutingSinkTest {
         assertTrue("the buffer was not over-advanced", buffer.hasRemaining())
     }
 
-    /**
-     * Resampled path, two output frames accepted before the transport died. The
-     * filter makes the accepted prefix unmappable to a source boundary, so the
-     * documented policy replays the block instead of dropping its remainder.
-     * This asserts the policy, not a lossless recovery: exact recovery is not
-     * available from a transport that reports only a byte count for a block the
-     * resampler has already consumed.
-     */
+    /** Resampled path, two output frames accepted before the transport died. The filter makes the
+     * accepted prefix unmappable to a source boundary, so the documented policy replays the block
+     * instead of dropping its remainder. */
     @Test
     fun `a resampled block the direct route partly took is replayed from its start`() {
         val rig = resampledRig()

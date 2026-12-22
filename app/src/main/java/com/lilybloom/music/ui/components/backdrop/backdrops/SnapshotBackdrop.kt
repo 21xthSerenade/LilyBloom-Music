@@ -28,22 +28,7 @@ import com.lilybloom.music.ui.components.backdrop.internal.InverseLayerScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/**
- * Vendored addition: a backdrop that is a still of its source rather than the
- * source live.
- *
- * [LayerBackdrop] keeps a recording that is the source by reference — every
- * animated thing inside it, a progress bar's tick or a drifting mesh, makes
- * whatever samples it render the whole source again and re-run its effects on
- * the next frame. For a panel that is up for a few seconds over content the
- * person isn't looking at, that is a full-screen redraw and a blur per frame
- * bought for nothing. This takes one picture when [capture] is called — small,
- * since only a blur will ever see it — and the effects run on that, again only
- * when the panel itself moves.
- *
- * Nothing is recorded until [capture]: the source draws exactly as it would
- * without this. [release] lets go of the picture once nothing samples it.
- */
+/** Vendored addition: a backdrop that is a still of its source rather than the source live. */
 @Stable
 class SnapshotBackdrop internal constructor() : Backdrop {
 
@@ -120,15 +105,9 @@ class SnapshotBackdrop internal constructor() : Backdrop {
 @Composable
 fun rememberSnapshotBackdrop(): SnapshotBackdrop = remember { SnapshotBackdrop() }
 
-/**
- * Makes this what [backdrop] takes its stills of. Draws as if it weren't here,
- * except on the one frame after [SnapshotBackdrop.capture], when it also
- * records itself small and turns that into the picture.
- *
- * [floor] goes under the picture, for a source that paints no background of its
- * own. Left see-through, a panel blurs what is there and shows the sharp source
- * straight through everywhere else.
- */
+/** Makes this what [backdrop] takes its stills of. Draws as if it weren't here, except on the one
+ * frame after [SnapshotBackdrop.capture], when it also records itself small and turns that into
+ * the picture. */
 @Composable
 fun Modifier.snapshotBackdropSource(backdrop: SnapshotBackdrop, floor: Color = Color.Transparent): Modifier {
     val graphicsContext = LocalGraphicsContext.current
@@ -164,11 +143,8 @@ fun Modifier.snapshotBackdropSource(backdrop: SnapshotBackdrop, floor: Color = C
         }
 }
 
-/**
- * The still's resolution against its source's. A quarter: the panels sampling
- * it draw their backdrop at a quarter before blurring it anyway, so more would
- * be detail thrown away.
- */
+/** The still's resolution against its source's. A quarter: the panels sampling it draw their
+ * backdrop at a quarter before blurring it anyway, so more would be detail thrown away. */
 private const val SNAPSHOT_SCALE = 0.25f
 
 /** How far along the panel the scale is read over, in its own pixels. */

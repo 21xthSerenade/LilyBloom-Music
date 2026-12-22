@@ -1,18 +1,6 @@
-/**
- * declarativeNetRequest rules that let the site talk to YouTube from the page
- * itself (prompt §4.2). Audio bytes and InnerTube responses go straight to the
- * page; nothing passes through the extension's messaging.
- *
- * Every rule is scoped to requests the site initiates (`initiatorDomains`), so
- * YouTube's own tabs and every other site are untouched.
- *
- * What the endpoints accept was measured, not assumed (web/fixtures/README.md,
- * web/docs/kira-notes.md):
- * - youtubei answers CORS preflights with 400, so the page sends text/plain
- *   "simple" requests and these rules supply the YouTube headers.
- * - www.youtube.com/api/jnn (BotGuard) already allows any origin, and refuses
- *   a rewritten YouTube Origin. It is deliberately not matched here.
- */
+/** declarativeNetRequest rules that let the site talk to YouTube from the page itself (prompt
+ * §4.2). Audio bytes and InnerTube responses go straight to the page; nothing passes through the
+ * extension's messaging. */
 
 type Rule = Browser.declarativeNetRequest.Rule;
 type HeaderInfo = Browser.declarativeNetRequest.ModifyHeaderInfo;
@@ -83,16 +71,9 @@ export async function installRules(origins: string[]): Promise<void> {
   });
 }
 
-/**
- * Requests the extension makes itself (`yt.fetch`, and signed-in calls),
- * dressed as YouTube's own web clients. Scoped to non-tab requests (tabId -1,
- * which only session rules can match), so no page or tab is affected. Needed
- * where a page can't send the request: BotGuard's GenerateIT has to come from
- * YouTube's origin (as on Android, where BotGuard runs in a youtube.com
- * WebView, and in Kira), and a request with that Origin can't pass a CORS
- * preflight from the page. Signed-in requests need it too: the SAPISIDHASH is
- * computed over the origin, so the request has to carry that origin.
- */
+/** Requests the extension makes itself (`yt.fetch`, and signed-in calls), dressed as YouTube's own
+ * web clients. Scoped to non-tab requests (tabId -1, which only session rules can match), so no
+ * page or tab is affected. */
 export const EXTENSION_FETCH_RULE_ID = 100;
 const EXTENSION_MUSIC_FETCH_RULE_ID = 101;
 /** s.youtube.com, where the play-reporting pings go, as YouTube Music's own. */
@@ -115,11 +96,9 @@ export async function installExtensionFetchRule(): Promise<void> {
   });
 }
 
-/**
- * Spotify, as its own web player: the extension's requests to the token,
- * client-token and Pathfinder hosts carry open.spotify.com's Origin and
- * Referer, as the player's do. Non-tab requests only (tabId -1).
- */
+/** Spotify, as its own web player: the extension's requests to the token, client-token and
+ * Pathfinder hosts carry open.spotify.com's Origin and Referer, as the player's do. Non-tab
+ * requests only (tabId -1). */
 const SPOTIFY_RULE_IDS = [300, 301, 302];
 
 export async function installSpotifyFetchRule(): Promise<void> {

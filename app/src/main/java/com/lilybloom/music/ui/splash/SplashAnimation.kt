@@ -47,13 +47,8 @@ import kotlin.math.sin
 private const val APP_NAME = "LilyBloom Music"
 private const val APP_SLOGAN = "Your sound in bloom"
 
-/**
- * The mark's box, and so its drawn width: the original lily file is wider
- * than it is tall and fits inside this square. This animated stage is the
- * only splash there is: the system window before it is the plain splash
- * colour with a transparent icon (see res/values-v31/themes.xml), so no
- * static lily ever shows first.
- */
+/** The mark's box, and so its drawn width: the original lily file is wider than it is tall and fits
+ * inside this square. */
 private val MARK_SIZE = 148.dp
 
 // The one timeline, in milliseconds from the first Compose frame. The mark
@@ -71,20 +66,7 @@ private const val REVEAL_START_MS = 1_050L
 private const val FADE_START_MS = 1_500L
 private const val FADE_MS = 400L
 
-/**
- * The most timeline one frame may advance, however long that frame took.
- *
- * The host composes the whole app underneath this overlay on the frame
- * after the first, and on a cold launch that composition can hold the main
- * thread for longer than this entire splash. A timeline read straight off
- * the frame clock therefore jumped from the first frame to past the end
- * while no frame could be drawn: the listener saw the system phase's
- * static mark, then Home, and the bloom, name and slogan never played at
- * all. Capping each frame's contribution makes a blocked frame cost this
- * much splash time and no more, so the animation resumes where it left
- * off and is actually seen. Ordinary frames at any refresh rate are far
- * under the cap and are unaffected.
- */
+/** The most timeline one frame may advance, however long that frame took. */
 private const val MAX_FRAME_MS = 50L
 private const val TOTAL_MS = FADE_START_MS + FADE_MS
 
@@ -111,30 +93,7 @@ private fun progress(elapsedMs: Long, startMs: Long, endMs: Long): Float {
     return t * t * t * (t * (t * 6f - 15f) + 10f)
 }
 
-/**
- * The launch splash: one stage, animated, and the only mark at launch.
- *
- * The Android 12+ system splash and the starting window before this are
- * the plain splash colour with no lily at all (white by day, AMOLED black
- * by night, keyed to the *system* appearance, never the in-app theme
- * choice, so a light-mode phone never sees a white splash followed by a
- * black one). [darkTheme] is therefore the system appearance, and the
- * colours below are the splash's own plain black and white.
- *
- * The original lily blooms in from nothing at the screen's centre, the
- * name arrives letter by letter in bold, the slogan follows, and the
- * whole overlay fades onto whatever the app opens with (Home, or the
- * welcome flow on a first run). A tap skips it at any point. With reduce
- * animation on the complete splash is simply there from the first frame,
- * rests briefly and fades. The host keeps the shown state saveable, the
- * activity handles rotation itself, and the accumulated timeline below is
- * saveable, so turning the phone neither replays nor restarts it.
- * [onRevealStart] fires once when the bloom has landed, which is when the
- * host starts composing the app underneath: composing the whole app on
- * the second frame froze this animation mid-bloom for the length of that
- * composition, which read as the old static splash stuck on screen. The
- * name and slogan are the brand itself, so they need no translation.
- */
+/** The launch splash: one stage, animated, and the only mark at launch. */
 @Composable
 fun SplashAnimation(
     darkTheme: Boolean,
@@ -144,11 +103,9 @@ fun SplashAnimation(
 ) {
     var finished by remember { mutableStateOf(false) }
     var revealStarted by rememberSaveable { mutableStateOf(false) }
-    // The accumulated timeline itself is saveable, so a recreation mid
-    // splash (a day/night flip, a font-scale change) resumes where it
-    // stood instead of replaying or, as a saved frame-clock start did,
-    // jumping straight to the end. Rotation is handled by the activity
-    // and never recreates this at all.
+    // The accumulated timeline itself is saveable, so a recreation mid splash (a day/night flip, a
+    // font-scale change) resumes where it stood instead of replaying or, as a saved frame-clock
+    // start did, jumping straight to the end.
     var elapsedMs by rememberSaveable { mutableLongStateOf(0L) }
     var lastFrameNanos by remember { mutableLongStateOf(0L) }
 
@@ -263,11 +220,9 @@ fun SplashAnimation(
                 .clearAndSetSemantics {
                     contentDescription = "$APP_NAME. $APP_SLOGAN"
                 }
-                // Placed, not offset after the fact: the column sits low
-                // enough that the mark's centre is the screen's centre for
-                // the whole splash. Measured from the column itself, so a
-                // larger font scale, which makes the words taller, still
-                // starts from the same centre.
+                // Placed, not offset after the fact: the column sits low enough that the mark's
+                // centre is the screen's centre for the whole splash. Measured from the column
+                // itself, so a larger font scale, which makes the words taller, still starts from
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
                     val drop = (placeable.height - MARK_SIZE.roundToPx()) / 2f

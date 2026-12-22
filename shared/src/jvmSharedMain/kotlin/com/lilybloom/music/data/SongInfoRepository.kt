@@ -33,12 +33,9 @@ data class SongInfo(
     val failed: Boolean = false,
 )
 
-/**
- * YouTube-style short form of a raw count: 950 → "950", 1234 → "1.2K",
- * 100000 → "100K", 2345678 → "2.3M". Truncated rather than rounded, as YouTube
- * does, so 999999 never shows as "1000K". Text that isn't a plain number is
- * returned unchanged.
- */
+/** YouTube-style short form of a raw count: 950 → "950", 1234 → "1.2K", 100000 → "100K", 2345678 →
+ * "2.3M". Truncated rather than rounded, as YouTube does, so 999999 never shows as "1000K". Text
+ * that isn't a plain number is returned unchanged. */
 fun compactCount(raw: String): String {
     val n = raw.toLongOrNull()?.takeIf { it >= 0 } ?: return raw
     val (unit, suffix) = when {
@@ -120,11 +117,8 @@ object SongInfoRepository {
         return parseCreditsPage(page)
     }
 
-    /**
-     * Finds the credits browse endpoint in a `next` response. Prefers an endpoint
-     * whose page type marks it as track credits, falling back to any menu
-     * navigation whose text suggests credits.
-     */
+    /** Finds the credits browse endpoint in a `next` response. Prefers an endpoint whose page type
+     * marks it as track credits, falling back to any menu navigation whose text suggests credits. */
     internal fun findCreditsEndpoint(root: JsonElement, videoId: String): JsonObject? {
         fun JsonObject.pageType(): String =
             this["browseEndpointContextSupportedConfigs"]

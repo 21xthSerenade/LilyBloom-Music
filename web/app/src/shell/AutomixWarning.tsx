@@ -5,15 +5,8 @@ import { usePlayer } from '@/state/player';
 /** Set once the user ticks "Don't show this again". */
 const DISMISSED_KEY = 'lilybloom:automix-memory-warning';
 
-/**
- * Turning Automix on, through a warning about its memory use until the user
- * dismisses it for good (Settings → Crossfade, and the Up Next menu).
- * Analysing a new song runs essentia and two ONNX models
- * (playback/automix/analysis), measured at up to ~1 GB for about a minute;
- * between songs it uses no more than without Automix.
- *
- * Render `dialog` wherever `turnOn` is called from.
- */
+/** Turning Automix on, through a warning about its memory use until the user dismisses it for good
+ * (Settings → Crossfade, and the Up Next menu). */
 export function useTurnOnAutomix(): { turnOn: () => void; dialog: ReactNode } {
   const enable = useCallback(() => usePlayer.getState().setAutomix(true), []);
   const { ask, dialog } = useRememberedConfirm(DISMISSED_KEY, enable, {

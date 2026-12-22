@@ -58,29 +58,8 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.roundToInt
 
-/**
- * The menu a *held* item lifts into, in the shape Apple Music uses: the item
- * itself pops out of its list, the page behind it blurs, and the actions hang
- * off it.
- *
- * What lifts is the item exactly as it was drawn — see [HeldItem] — so a
- * grid tile comes up as that tile and a search row as that row. It sits on a
- * frosted plate so it reads as picked up rather than pasted over the blur.
- *
- * Only a hold opens this. The ⋮ opens the same actions hung off itself instead
- * (see [IosMenuPopover]) — the button is already where the finger is, while a
- * hold on the item itself is a gesture about *that item*, answered by lifting
- * it. The ⋮ is left out of the lifted picture: see [leftOutOfHeldPicture].
- *
- * [item] and [held] come and go together: non-null while the menu is wanted,
- * null once anything has closed it. The last pair is kept here so the menu can
- * play its way back into the list after the caller has already let go of it.
- *
- * Both of the app's accessibility switches are honoured: "Reduce animation"
- * (or the system's animator scale at zero) turns the lift into a short fade
- * with nothing moving, and "Reduce dynamic blur" swaps the blurred page for a
- * plain dimming scrim, which is also the cost that setting exists to remove.
- */
+/** The menu a *held* item lifts into, in the shape Apple Music uses: the item itself pops out of
+ * its list, the page behind it blurs, and the actions hang off it. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun <T : Any> HeldContextMenu(

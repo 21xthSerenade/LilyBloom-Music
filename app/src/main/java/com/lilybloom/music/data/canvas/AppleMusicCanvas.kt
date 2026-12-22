@@ -13,23 +13,8 @@ import okhttp3.Request
 import java.util.Base64
 import java.util.Locale
 
-/**
- * Apple Music's motion artwork — the animated sleeves the web player shows on
- * an album page, exposed on the catalog API as `editorialVideo`.
- *
- * The richest of the three sources and the fussiest to reach. Two problems to
- * solve: the endpoint needs a bearer token, and a free-text search will return
- * a plausible-looking wrong album for almost any query.
- *
- * The token is the same read-only one the web player mints for anonymous
- * visitors, so it is scraped rather than owned — see [token]. The search is
- * scored rather than trusted: results are ranked on how well the artist, track
- * and album line up, compilations and radio-style playlists are dropped
- * outright, and anything that doesn't clear the bar is skipped even if it is
- * the only hit. A wrong canvas is worse than none.
- *
- * The clips are HLS, which is why the app carries the Media3 HLS extension.
- */
+/** Apple Music's motion artwork — the animated sleeves the web player shows on an album page,
+ * exposed on the catalog API as `editorialVideo`. */
 object AppleMusicCanvas {
 
     private const val TAG = "AppleMusicCanvas"
@@ -108,12 +93,9 @@ object AppleMusicCanvas {
         return null
     }
 
-    /**
-     * Motion artwork for a release rather than a track, for the album page.
-     *
-     * Simpler than the song path: albums carry `editorialVideo` inline on the
-     * search result, so there is no second lookup to resolve an id first.
-     */
+    /** Motion artwork for a release rather than a track, for the album page. Simpler than the song
+     * path: albums carry `editorialVideo` inline on the search result, so there is no second
+     * lookup to resolve an id first. */
     fun searchAlbum(album: String, artist: String): CanvasArtwork? {
         val bearer = token() ?: return null
         val term = if (album.contains(artist, ignoreCase = true)) album else "$artist $album"
@@ -165,18 +147,14 @@ object AppleMusicCanvas {
 
     // ---- Search scoring ------------------------------------------------
 
-    /**
-     * The floor a hit has to clear. An exact artist and an exact title alone
-     * reach 25, so this only ever admits a result that matched on both, or one
-     * that matched the artist plus a fuzzy title and the right album.
-     */
+    /** The floor a hit has to clear. An exact artist and an exact title alone reach 25, so this
+     * only ever admits a result that matched on both, or one that matched the artist plus a fuzzy
+     * title and the right album. */
     private const val MIN_SCORE = 12
 
-    /**
-     * How well a search hit lines up with what's playing, or null to reject it
-     * outright. Artist is a gate rather than a score: a clip credited to
-     * someone else is never the right one, however well the title reads.
-     */
+    /** How well a search hit lines up with what's playing, or null to reject it outright. Artist is
+     * a gate rather than a score: a clip credited to someone else is never the right one, however
+     * well the title reads. */
     private fun score(
         song: JsonObject,
         title: String,
@@ -237,11 +215,9 @@ object AppleMusicCanvas {
     private val EDITION_WORDS =
         listOf("deluxe", "expanded", "remastered", "remix", "version", "edit", "mix", "bonus")
 
-    /**
-     * Editorial playlists and radio mixes have motion artwork of their own,
-     * and Apple returns them alongside albums. Theirs belongs to the playlist,
-     * not to the track, so putting one behind a sleeve is always wrong.
-     */
+    /** Editorial playlists and radio mixes have motion artwork of their own, and Apple returns them
+     * alongside albums. Theirs belongs to the playlist, not to the track, so putting one behind a
+     * sleeve is always wrong. */
     private fun isCompilation(name: String): Boolean {
         val lower = name.lowercase(Locale.ROOT)
         return COMPILATION_MARKERS.any { lower.contains(it) }
@@ -317,12 +293,7 @@ object AppleMusicCanvas {
     private fun tallUrl(video: JsonObject): String? =
         link(video, "motionDetailTall") ?: link(video, "motionTallVideo3x4")
 
-    /**
-     * The square rendition first — it fills a square sleeve without cropping.
-     * The tall one is the same clip framed for a phone-shaped surface; the
-     * phone player takes it from [CanvasArtwork.portraitUrl], and it is the
-     * retry everywhere else when the square won't play.
-     */
+    /** The square rendition first — it fills a square sleeve without cropping. */
     private fun motionUrls(video: JsonObject): Pair<String, String?>? {
         val square = link(video, "motionDetailSquare") ?: link(video, "motionSquareVideo1x1")
         val raw = link(video, "motionDetailRaw")
@@ -341,21 +312,7 @@ object AppleMusicCanvas {
     /** Tokens the catalog API has already turned down. See [get]. */
     private val rejected = mutableSetOf<String>()
 
-    /**
-     * The anonymous bearer token the Apple Music web player uses for catalog
-     * reads. It isn't published anywhere and rotates every few weeks, so it is
-     * read the way the browser gets it: load the web player, find the JS
-     * bundle it pulls in, and pick the token out of it. Held until shortly
-     * before it expires.
-     *
-     * The bundle ships several unrelated JWTs and only the web player's own is
-     * accepted here — the others come back 401 — so this picks by issuer
-     * rather than taking the first one that parses.
-     *
-     * A failed scrape backs off for [TOKEN_RETRY_MS] rather than retrying per
-     * track: if Apple has changed the page shape, hammering it on every skip
-     * fixes nothing and makes every canvas lookup pay for the round trip.
-     */
+    /** The anonymous bearer token the Apple Music web player uses for catalog reads. */
     @Synchronized
     private fun token(): String? {
         val now = System.currentTimeMillis()
@@ -398,12 +355,9 @@ object AppleMusicCanvas {
 
     private const val TOKEN_RETRY_MS = 30L * 60 * 1000
 
-    /**
-     * An authenticated catalog read. A 401 means the token we picked out of
-     * the bundle isn't the one this endpoint honours, so it is struck off and
-     * the next lookup re-scrapes and picks a different one — the alternative
-     * is being locked out until the app restarts.
-     */
+    /** An authenticated catalog read. A 401 means the token we picked out of the bundle isn't the
+     * one this endpoint honours, so it is struck off and the next lookup re-scrapes and picks a
+     * different one. */
     private fun get(url: String, bearer: String): String? {
         val request = Request.Builder().url(url).apply {
             authHeaders(bearer).forEach { (name, value) -> header(name, value) }

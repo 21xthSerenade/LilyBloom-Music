@@ -15,12 +15,8 @@ import org.junit.Test
 class LyricClockTest {
     private val frameMs = 1000.0 / 60
 
-    /**
-     * A song playing at [rate] from [startMs], read every 500 ms. Each reading
-     * is stamped when it is taken, and then reaches the frame loop up to
-     * [maxDelayMs] later — the way a reading did when the main thread was busy
-     * with the recomposition that reading itself had caused.
-     */
+    /** A song playing at [rate] from [startMs], read every 500 ms. Each reading is stamped when it
+     * is taken, and then reaches the frame loop up to [maxDelayMs] later. */
     private class Playback(
         val startMs: Long = 44_500L,
         val rate: Double = 1.0,

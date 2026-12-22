@@ -14,12 +14,8 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.ui.MainViewModel
 
-/**
- * One picker transaction over a frozen queue selection. Submission removes the
- * sheet, not this host: only an acknowledged result calls [onComplete]. The
- * base sheet's asynchronous hide callback must never turn submission into a
- * cancellation while account writes are still in flight.
- */
+/** One picker transaction over a frozen queue selection. Submission removes the sheet, not this
+ * host: only an acknowledged result calls [onComplete]. */
 @Composable
 fun QueuePlaylistPicker(
     songs: List<Song>,
@@ -123,11 +119,8 @@ fun QueuePlaylistPicker(
 private fun usesDevicePlaylist(song: Song): Boolean = song.localUri != null &&
     (song.videoId.startsWith("content://") || song.videoId.startsWith("file://"))
 
-/**
- * Adds [songs] to the device playlists picked, counting songs rather than
- * playlists: one every picked playlist already held is already there, and a
- * repeated queue row counts once.
- */
+/** Adds [songs] to the device playlists picked, counting songs rather than playlists: one every
+ * picked playlist already held is already there, and a repeated queue row counts once. */
 private fun addToDevicePlaylists(
     picked: List<UserPlaylist>,
     songs: List<Song>,

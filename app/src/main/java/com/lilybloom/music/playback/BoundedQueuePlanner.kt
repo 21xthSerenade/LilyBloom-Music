@@ -79,11 +79,9 @@ object BoundedQueuePlanner {
         )
     }
 
-    /**
-     * Return only the suffix needed to refill [materialized] to the logical
-     * window. A physical queue is eligible for mutation only below low water;
-     * a stale or reordered prefix is left for the caller's explicit refresh.
-     */
+    /** Return only the suffix needed to refill [materialized] to the logical window. A physical
+     * queue is eligible for mutation only below low water; a stale or reordered prefix is left for
+     * the caller's explicit refresh. */
     fun topUpEntries(
         window: QueueWindow,
         materialized: List<QueueWindowEntry>,
@@ -109,21 +107,14 @@ object BoundedQueuePlanner {
     /** Repeat-all may cross a cycle boundary only after continuation is terminal. */
     fun canRepeat(continuationState: ContinuationState): Boolean = continuationState.isTerminal()
 
-    /**
-     * Keep the physical queue on the active logical cycle until its last entry
-     * is current. Logical look-ahead may inspect a later cycle, but exposing it
-     * in Media3 before this point makes the queue UI show duplicate songs.
-     */
+    /** Keep the physical queue on the active logical cycle until its last entry is current. Logical
+     * look-ahead may inspect a later cycle, but exposing it in Media3 before this point makes the
+     * queue UI show duplicate songs. */
     fun shouldMaterializeNextCycle(window: QueueWindow, repeatAll: Boolean): Boolean =
         repeatAll && window.upcoming(1, repeatAll = false).isEmpty()
 
-    /**
-     * Return a physical look-ahead containing the active cycle and, at the
-     * boundary, at most one following cycle. QueueWindow can logically look
-     * through several repeat cycles to fill [WINDOW_AHEAD]; doing that in the
-     * player would make a small album appear duplicated as soon as Repeat All
-     * rolls over.
-     */
+    /** Return a physical look-ahead containing the active cycle and, at the boundary, at most one
+     * following cycle. */
     fun physicalUpcoming(
         window: QueueWindow,
         repeatAll: Boolean,

@@ -32,42 +32,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-/**
- * Draws a [PosterScene] to a bitmap, at any size and at any moment of its
- * animation. The same drawing backs the editor preview, the saved image, the
- * moving photo and every frame of the exported video, so what the user sees
- * is what leaves the app, including where they dragged each card.
- *
- * The composition is one large player card floating at a tilt (a fanned deck
- * when several songs are picked), the person's cut-out standing in front of
- * it, and the chosen background behind both. Every card surface is dark
- * enough for white type, on every background and effect, so a title can
- * never land dark on dark.
- *
- * Drawn with a software canvas for the same reason the Replay poster and the
- * lyrics card are: it renders identically from API 26 up, including into the
- * overlay bitmap the video exporter hands to Media3.
- */
+/** Draws a [PosterScene] to a bitmap, at any size and at any moment of its animation. */
 internal class PosterRenderer(
     private val context: Context,
     scene: PosterScene,
     /** Sleeve bitmaps by song video id; a missing one draws a lettered tile. */
     artwork: Map<String, Bitmap>,
 ) {
-    /**
-     * The scene being drawn. The editor updates this in place instead of
-     * building a new renderer on every slider move and drag frame, so the
-     * palette, the blurred backdrop and the cached background below survive
-     * an edit that does not touch them. Exporters build their own renderer
-     * and never update it.
-     *
-     * The preview renders on a background thread now, so an edit must
-     * never queue behind a frame being drawn: the setter only publishes
-     * the new immutable scene, and the frame in flight keeps the scene
-     * it started with through [activeScene]. The palette catches up at
-     * the start of the next frame, under the render lock, instead of on
-     * the editor's thread in the middle of a drag.
-     */
+    /** The scene being drawn. The editor updates this in place instead of building a new renderer
+     * on every slider move and drag frame, so the palette, the blurred backdrop and the cached
+     * background below survive an edit that does not touch them. */
     @Volatile
     private var sceneState: PosterScene = scene
 
@@ -89,26 +63,15 @@ internal class PosterRenderer(
             artworkState = value
         }
 
-    /**
-     * One lock for every cache below, held for a whole frame. The
-     * preview draws on its own background thread and exporters take
-     * [snapshot] with caches of their own, so the lock is never actually
-     * contended for long; it exists so two frames can never walk the
-     * shared caches at once and hand each other a half-built layer.
-     * Edits and hit tests never take it.
-     */
+    /** One lock for every cache below, held for a whole frame. The preview draws on its own
+     * background thread and exporters take [snapshot] with caches of their own, so the lock is
+     * never actually contended for long. */
     private val lock = Any()
 
     /** Guards only the deck jitter roll, which hit tests also read. */
     private val deckLock = Any()
 
-    /**
-     * A renderer over the same scene and sleeves with caches of its own.
-     * Exports render through a snapshot on background threads, so an
-     * export never races the preview's per-frame drawing and never
-     * evicts the preview's display-size layers with export-size ones.
-     * The bitmaps themselves are shared and only ever read.
-     */
+    /** A renderer over the same scene and sleeves with caches of its own. */
     internal fun snapshot(): PosterRenderer =
         PosterRenderer(context, sceneState, artworkState)
 
@@ -127,21 +90,13 @@ internal class PosterRenderer(
     private var blurredArtworkSmallSide: Int = -1
     private var blurredArtworkOutW: Int = -1
     private var blurredArtworkOutH: Int = -1
-    // One card's finished drawing, reused while only its bob, sway and
-    // place in the frame change: redrawing every card's gradients, sleeve
-    // shader, sheen clip and type sixty times a second was the preview's
-    // main cost on a weak phone. The shadow and the 3D projection are
-    // drawn outside this cache exactly as before, so a turned card keeps
-    // its approved shape; only the card's own face is held. Bounded, and
-    // an evicted bitmap is left for the collector rather than recycled,
-    // because an export may still be drawing it on another thread.
+    // One card's finished drawing, reused while only its bob, sway and place in the frame change:
+    // redrawing every card's gradients, sleeve shader, sheen clip and type sixty times a second
+    // was the preview's main cost on a weak phone.
     private val cardCache = LinkedHashMap<CardFaceKey, Bitmap>(16, 0.75f, true)
-    // The watermark pill at one frame size, and the person scaled to the
-    // height they are actually drawn at: both were rebuilt or resampled
-    // from full resolution on every preview frame.
-    // The watermark pill alone, at pill size. It used to be cached as a
-    // transparent bitmap the size of the whole frame and blitted over
-    // every preview frame: a full frame of overdraw for one small pill.
+    // The watermark pill at one frame size, and the person scaled to the height they are actually
+    // drawn at: both were rebuilt or resampled from full resolution on every preview frame. The
+    // watermark pill alone, at pill size.
     private var watermarkCache: Bitmap? = null
     private var watermarkCacheW: Int = -1
     private var watermarkCacheH: Int = -1
@@ -160,13 +115,8 @@ internal class PosterRenderer(
     private var personScaled: Bitmap? = null
     private var personScaledFor: Bitmap? = null
     private var personScaledHeight: Int = -1
-    // The split photo's subject at the size it stands on screen, held
-    // per cut-out and size bucket: the layer blits over the moving
-    // cards every frame, and resampling the full held cut-out in
-    // software for each of those frames was the standing person's
-    // cost all over again. The copy is held at a size rounded to
-    // sixteen pixels, so a drag that only reframes the photo reuses
-    // it while the exact rectangle it lands in follows the finger.
+    // The split photo's subject at the size it stands on screen, held per cut-out and size bucket:
+    // the layer blits over the moving cards every frame.
     private var splitSubjectScaled: Bitmap? = null
     private var splitSubjectScaledFor: Bitmap? = null
     private var splitSubjectScaledWidth: Int = -1
@@ -203,11 +153,9 @@ internal class PosterRenderer(
     private var faceKey: Pair<PosterFont, String?>? = null
     private var faceRegular: Typeface? = null
     private var faceBold: Typeface? = null
-    // The watermark mark pre-rendered at four times its drawn size,
-    // held against that supersampled size: this renderer serves the
-    // preview and, through a snapshot, the export, so the mark is
-    // rebuilt when the frame size it was rendered for changes, the
-    // same single slot the pill cache above keeps.
+    // The watermark mark pre-rendered at four times its drawn size, held against that supersampled
+    // size: this renderer serves the preview and, through a snapshot, the export, so the mark is
+    // rebuilt when the frame size it was rendered for changes.
     private var watermarkLogo: Bitmap? = null
     private var watermarkLogoW: Int = -1
     private var watermarkLogoH: Int = -1
@@ -227,13 +175,9 @@ internal class PosterRenderer(
     private var grainShift: Float = Float.NaN
     private val cardRect = RectF()
     private val clipPath = Path()
-    // Static effect sprites, drawn once and blitted scaled and tinted
-    // per frame: the glow, the bokeh lights and the shimmer band were
-    // full-frame gradient shaders rasterised in software thirty times
-    // a second in the preview and once per encoded frame in an export.
-    // A scaled blit of a soft sprite is the same light for a fraction
-    // of the per-pixel cost, and the pulse, drift and travel still run
-    // on the poster's clock exactly as before.
+    // Static effect sprites, drawn once and blitted scaled and tinted per frame: the glow, the
+    // bokeh lights and the shimmer band were full-frame gradient shaders rasterised in software
+    // thirty times a second in the preview and once per encoded frame in an.
     private var glowSprite: Bitmap? = null
     private var bokehSprite: Bitmap? = null
     private var shimmerSprite: Bitmap? = null
@@ -248,11 +192,9 @@ internal class PosterRenderer(
     // one per card per frame.
     private val effectPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val effectPaint2 = Paint(Paint.ANTI_ALIAS_FLAG)
-    // The backdrop photo at a size the frame can actually show, held
-    // per source and frame bucket: drawing cover from a 3072 or 4096
-    // pixel original into a preview frame resampled sixteen
-    // megapixels in software every time the background cache turned
-    // over, which a person drag or a blur tick made constant.
+    // The backdrop photo at a size the frame can actually show, held per source and frame bucket:
+    // drawing cover from a 3072 or 4096 pixel original into a preview frame resampled sixteen
+    // megapixels in software every time the background cache turned over.
     private var backdropDrawFor: Bitmap? = null
     private var backdropDrawCap: Int = -1
     private var backdropDraw: Bitmap? = null
@@ -280,12 +222,8 @@ internal class PosterRenderer(
     private var deckScatter: Float = Float.NaN
     private var deckJitter: List<FloatArray> = emptyList()
 
-    /**
-     * The drawn background at one size, reused frame to frame: it never
-     * animates, so redrawing its gradients and photo cover sixty times a
-     * second only heated the phone. The key names everything the background
-     * reads; a card drag changes none of it and keeps the cache.
-     */
+    /** The drawn background at one size, reused frame to frame: it never animates, so redrawing its
+     * gradients and photo cover sixty times a second only heated the phone. */
     private var backgroundCache: Bitmap? = null
     private var backgroundCacheKey: BackgroundKey? = null
 
@@ -307,12 +245,9 @@ internal class PosterRenderer(
         val lead: Bitmap?,
         val personSizeStep: Int,
         val personShiftStep: Int,
-        // Split layers stand the whole photo over the chosen ground at
-        // its own free size and place, with the ground's brightness
-        // washed under it rather than over it, so the photo, its
-        // transform and that brightness all name this background too.
-        // Outside split they rest at their defaults and the brightness
-        // rides outside the cache exactly as it always has.
+        // Split layers stand the whole photo over the chosen ground at its own free size and
+        // place, with the ground's brightness washed under it rather than over it, so the photo,
+        // its transform and that brightness all name this background too.
         val splitActive: Boolean,
         val splitPhoto: Bitmap?,
         val splitScaleStep: Int,
@@ -356,19 +291,14 @@ internal class PosterRenderer(
         refreshPalette()
     }
 
-    /**
-     * Recomputes the artwork palette only when the lead sleeve or the hue
-     * turn actually changed. Palette extraction walks the whole sleeve, so
-     * running it per drag frame was the editor's worst stall.
-     */
+    /** Recomputes the artwork palette only when the lead sleeve or the hue turn actually changed.
+     * Palette extraction walks the whole sleeve, so running it per drag frame was the editor's
+     * worst stall. */
     private fun refreshPalette() {
         val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] }
-        // The hue turn in whole degrees. A hue slider drag used to
-        // re-turn the palette, repaint every card face (the accent is
-        // in their cache key) and redraw the background on every tick
-        // of the drag; a degree is below what the eye separates, and
-        // the settled colour stands within half a degree of the
-        // finger in preview and export alike.
+        // The hue turn in whole degrees. A hue slider drag used to re-turn the palette, repaint
+        // every card face (the accent is in their cache key) and redraw the background on every
+        // tick of the drag; a degree is below what the eye separates.
         val hue = scene.design.hueShift.roundToInt().toFloat()
         if (paletteReady && lead === paletteLead && hue == paletteHue) return
         // Palette extraction quantises the whole sleeve. It runs once per
@@ -397,14 +327,7 @@ internal class PosterRenderer(
         /** Background, cards, person, effect and watermark: the finished poster. */
         FULL,
 
-        /**
-         * Only the background, as the still base under a video overlay.
-         * Split layers leave both static layers here, the chosen ground
-         * and the whole photo over it at its free size and place, ready
-         * for the overlay's cards and subject over them, so a video
-         * decomposed into this still plus the overlay stacks in the
-         * same order as the full frame.
-         */
+        /** Only the background, as the still base under a video overlay. */
         BACKGROUND,
 
         /** Cards, person, effect and watermark on transparency, over a video. */
@@ -452,20 +375,8 @@ internal class PosterRenderer(
         if (scene.design.effect == PosterEffect.GLOW) drawGlow(canvas, w, h, timeSeconds)
         // One frame list for both layer passes, so the deck is placed once.
         val frames = cardFrames(w, h)
-        // Only an explicit in-front layer choice puts a card over the
-        // subject; behind and never-chosen both draw under them. That
-        // one order serves every state: split layers put the chosen
-        // ground and the whole photo over it behind these cards, with
-        // the subject, locked into the photo, over them; the cut-out
-        // puts the chosen background behind and the standing subject
-        // over; restored, the photo itself is the ground and both card
-        // passes stand over it. The background-only mode above returned
-        // with just the static layers, ground and split photo included,
-        // and the overlay mode reaches here with no ground at all, so
-        // a video export decomposed into backdrop still plus overlay
-        // stacks the same layers in the same order as the full frame:
-        // ground, split photo, cards behind, subject, cards in front,
-        // effect, watermark.
+        // Only an explicit in-front layer choice puts a card over the subject; behind and
+        // never-chosen both draw under them.
         drawCards(canvas, w, h, timeSeconds, frames, frontOfPhoto = false)
         if (scene.splitActive) {
             scene.person?.let { drawSplitSubject(canvas, it, w, h) }
@@ -519,27 +430,17 @@ internal class PosterRenderer(
             backgroundCacheKey = key
         }
         canvas.drawBitmap(cached, 0f, 0f, null)
-        // Brightness rides outside the cached background: it is one wash
-        // of colour, and keeping it in the key redrew the whole ground,
-        // photo cover and blur included, on every tick of its slider.
-        // Split layers are the one exception: there the wash belongs to
-        // the chosen ground alone, under the whole photo, so it is
-        // drawn inside the cached background before the photo layer
-        // and named in the key above; washing here would tint the
-        // photo's background layer while its subject stood untinted
-        // over it, and the picture would stop reading as one whole.
+        // Brightness rides outside the cached background: it is one wash of colour, and keeping it
+        // in the key redrew the whole ground, photo cover and blur included, on every tick of its
+        // slider.
         if (!scene.splitActive) {
             drawBrightness(canvas, width.toFloat(), height.toFloat())
         }
     }
 
-    /**
-     * The split photo's transform in the quantised steps the background
-     * cache key names, so the photo layer drawn into the cache and the
-     * subject layer drawn over the cards land in the very same
-     * rectangle: a drag step too small to redraw the ground is also
-     * too small to move the subject off its photo.
-     */
+    /** The split photo's transform in the quantised steps the background cache key names, so the
+     * photo layer drawn into the cache and the subject layer drawn over the cards land in the very
+     * same rectangle: a drag step too small to redraw the ground is also. */
     private fun splitScaleStep(): Int =
         (scene.splitPhotoScale.coerceIn(SPLIT_PHOTO_MIN_SCALE, SPLIT_PHOTO_MAX_SCALE) * 200f)
             .roundToInt()
@@ -552,42 +453,20 @@ internal class PosterRenderer(
         (scene.splitPhotoOffsetY.coerceIn(-SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET) *
             400f).roundToInt()
 
-    /**
-     * The blur slider in fortieths. A drag fires far more values than the
-     * eye can tell apart, and each distinct one used to re-blur the
-     * backdrop and redraw the background; the settled value lands within
-     * half a step of where the finger left it.
-     */
+    /** The blur slider in fortieths. A drag fires far more values than the eye can tell apart, and
+     * each distinct one used to re-blur the backdrop and redraw the background; the settled value
+     * lands within half a step of where the finger left it. */
     private fun quantisedBlur(amount: Float): Float =
         (amount.coerceIn(0f, 1f) * 40f).roundToInt() / 40f
 
     private fun drawBackground(canvas: Canvas, w: Float, h: Float) {
         if (scene.splitActive) {
-            // The ground the background tab chose, governed by that tab
-            // alone: its preset, its photograph or artwork and its
-            // brightness land here, behind the photo. Its blur lands
-            // here and on the photo's background layer below, so the
-            // slider the listener moves in that tab is the one that
-            // softens the picture behind the subject.
+            // The ground the background tab chose, governed by that tab alone: its preset, its
+            // photograph or artwork and its brightness land here, behind the photo.
             drawDesignBackground(canvas, w, h)
             drawBrightness(canvas, w, h)
-            // The split photo's background layer: the original photo
-            // whole and in its own shape, at the free size and place
-            // its transform gives it. At rest that is the cover
-            // framing it has always filled the frame with; shrunk,
-            // the whole rectangle stands inside the frame over the
-            // chosen ground. The background tab's blur lands on this
-            // layer, governed by that tab alone: at zero the photo
-            // stands sharp in its original shape, and as the slider
-            // rises this layer softens while the subject layer over
-            // the cards stays sharp, which is the depth the split
-            // exists for. No brightness wash and no foot gradient
-            // over it. The subject layer maps into this same
-            // rectangle over the cards, so the two layers travel and
-            // resize locked together. The capped copy grows a bucket
-            // once the photo is zoomed well past the frame, so a deep
-            // pinch does not soften this layer under a subject still
-            // drawn from the held cut-out.
+            // The split photo's background layer: the original photo whole and in its own shape,
+            // at the free size and place its transform gives it.
             val photo = scene.photo ?: return
             val frame = splitPhotoFrame(w, h) ?: return
             val capMultiplier = if (splitScaleStep() > 300) 3f else 1.5f
@@ -601,14 +480,8 @@ internal class PosterRenderer(
         }
         val backdrop = scene.backdrop
         if (backdrop != null) {
-            // The real photo, as picked: only the user's own blur and
-            // brightness choices touch it, plus a foot gradient so the
-            // watermark and the person's shadow sit on something. While
-            // the backdrop is the original main photo, the photo tab's own
-            // size and shift frame it, so the photo stays editable in its
-            // restored state too; at their defaults it fills the frame
-            // exactly as picked. A separate background photo is never
-            // moved by the main photo's controls.
+            // The real photo, as picked: only the user's own blur and brightness choices touch it,
+            // plus a foot gradient so the watermark and the person's shadow sit on something.
             val ground = if (quantisedBlur(scene.design.backgroundBlur) > 0.01f) {
                 blurred(backdrop, scene.design.backgroundBlur)
             } else {
@@ -639,18 +512,9 @@ internal class PosterRenderer(
         drawDesignBackground(canvas, w, h)
     }
 
-    /**
-     * The ground the background tab chose, drawn whole across the
-     * frame: every preset exactly as that tab has always drawn it,
-     * the photograph picked for the background alone on its photo
-     * preset, and the blur slider over the photographic and artwork
-     * grounds. This is the whole background while the cut-out stands,
-     * and the ground behind the whole photo while the layers are
-     * split, so one set of choices governs both and the split photo
-     * is never the thing those choices land on. The restored photo
-     * never reaches here: [drawBackground] frames it itself, ahead of
-     * any design ground, exactly as it always has.
-     */
+    /** The ground the background tab chose, drawn whole across the frame: every preset exactly as
+     * that tab has always drawn it, the photograph picked for the background alone on its photo
+     * preset, and the blur slider over the photographic and artwork grounds. */
     private fun drawDesignBackground(canvas: Canvas, w: Float, h: Float) {
         // The background tab's own photograph, held only while split
         // or while no main photo stands in front of it; the scene's
@@ -825,15 +689,8 @@ internal class PosterRenderer(
         }
     }
 
-    /**
-     * [backdrop] at a size the frame can show: capped at one and a
-     * half times the frame's long side, held per source and cap. The
-     * held photo itself is untouched and the export, whose frame is
-     * the larger one, caps against its own size, so a zoomed crop
-     * still draws from well past the pixels it lands on. What this
-     * removes is the preview resampling a sixteen megapixel original
-     * in software every time its background cache turned over.
-     */
+    /** [backdrop] at a size the frame can show: capped at one and a half times the frame's long
+     * side, held per source and cap. */
     private fun backdropDrawSource(backdrop: Bitmap, w: Float, h: Float): Bitmap {
         val cap = (maxOf(w, h) * 1.5f).roundToInt().coerceAtLeast(1)
         if (maxOf(backdrop.width, backdrop.height) <= cap) return backdrop
@@ -854,13 +711,8 @@ internal class PosterRenderer(
         return scaled
     }
 
-    /**
-     * The split photo at a size the frame can actually show, held in
-     * its own slot per source and cap exactly as [backdropDrawSource]
-     * holds the ground's photograph, so a drag redraws the cached
-     * background from two held copies instead of re-shrinking either
-     * original at every step.
-     */
+    /** The split photo at a size the frame can actually show, held in its own slot per source and
+     * cap exactly as [backdropDrawSource] holds the ground's photograph. */
     private fun splitPhotoDrawSource(
         photo: Bitmap,
         w: Float,
@@ -886,19 +738,8 @@ internal class PosterRenderer(
         return scaled
     }
 
-    /**
-     * The lead sleeve across the whole frame, centre cropped: blurred
-     * smooth, sharp as photographed, or sharp in black and white. All
-     * three start from the same high resolution sleeve the cards draw,
-     * never from a thumbnail, and the same drawing backs the preview and
-     * every export, so the ground cannot change quality between screen
-     * and file. The blur slider still applies over the sharp grounds
-     * when the user asks for it; at rest they are sharp. A wash and a
-     * foot gradient settle the sleeve under the cards and watermark,
-     * deeper under the blurred ground as it has always been. With no
-     * sleeve loaded yet the palette ground stands in, and the real
-     * sleeve replaces it the moment it lands.
-     */
+    /** The lead sleeve across the whole frame, centre cropped: blurred smooth, sharp as
+     * photographed, or sharp in black and white. */
     private fun drawArtworkBackground(canvas: Canvas, w: Float, h: Float) {
         val lead = scene.songs.firstNotNullOfOrNull { artwork[it.videoId] }
         if (lead == null) {
@@ -951,19 +792,8 @@ internal class PosterRenderer(
         canvas.drawRect(0f, h * 0.62f, w, h, foot)
     }
 
-    /**
-     * [lead] centre cropped to the frame and blurred smooth: taken down
-     * to [smallSide] across in halving steps, then brought back up in
-     * doubling steps, every step filtered. The old path shrank the
-     * sleeve to a dozen pixels in one jump and stretched that straight
-     * over the frame, which banded and broke into blocks; stepping the
-     * scale keeps each resample inside what bilinear filtering does
-     * cleanly, so the result is a smooth fall of colour at full colour
-     * depth. Held at up to 960px on the long side, past which a blur
-     * holds no more detail to show, and cached against the sleeve, the
-     * softness and the frame shape, so it is computed once per choice
-     * rather than once per frame or per slider tick.
-     */
+    /** [lead] centre cropped to the frame and blurred smooth: taken down to [smallSide] across in
+     * halving steps, then brought back up in doubling steps, every step filtered. */
     private fun blurredArtworkBitmap(lead: Bitmap, w: Float, h: Float, smallSide: Int): Bitmap {
         val scale = minOf(1f, 960f / maxOf(w, h))
         val outW = (w * scale).roundToInt().coerceAtLeast(1)
@@ -1007,11 +837,9 @@ internal class PosterRenderer(
         return result
     }
 
-    /**
-     * [source] resampled to [targetW] by [targetH] in steps of at most
-     * two to one, each filtered, so neither a deep shrink nor a long
-     * stretch ever asks one bilinear pass to do the whole journey.
-     */
+    /** [source] resampled to [targetW] by [targetH] in steps of at most two to one, each filtered,
+     * so neither a deep shrink nor a long stretch ever asks one bilinear pass to do the whole
+     * journey. */
     private fun steppedScale(source: Bitmap, targetW: Int, targetH: Int): Bitmap {
         var current = source
         while (true) {
@@ -1046,13 +874,8 @@ internal class PosterRenderer(
         canvas.drawRect(0f, 0f, w, h, brightnessPaint)
     }
 
-    /**
-     * [source] blurred by [amount], cached against the quantised amount
-     * so a slider drag re-blurs in fortieths rather than per tick. The
-     * same stepped pipeline as the artwork ground: down in halving
-     * steps from the held photo itself, back up in doubling steps, so
-     * the blur is smooth instead of a blocky thumbnail stretched wide.
-     */
+    /** [source] blurred by [amount], cached against the quantised amount so a slider drag re-blurs
+     * in fortieths rather than per tick. */
     private fun blurred(
         source: Bitmap,
         amount: Float,
@@ -1147,17 +970,8 @@ internal class PosterRenderer(
         facePaint.colorFilter = null
     }
 
-    /**
-     * The rectangle the split photo stands in at [w] by [h], under its
-     * own free size and travel at the same quantised steps the
-     * background cache key names. The split photo's two layers both
-     * map through this one rectangle, the photo drawn into it whole
-     * and the subject laid into its bounds inside it, so resizing or
-     * carrying the photo moves both layers together and they can
-     * never separate. Below the cover size the whole photo stands
-     * inside the frame over the chosen ground; the restored photo
-     * keeps its own cover framing and never reads this transform.
-     */
+    /** The rectangle the split photo stands in at [w] by [h], under its own free size and travel at
+     * the same quantised steps the background cache key names. */
     private fun splitPhotoFrame(w: Float, h: Float): FloatArray? {
         val photo = scene.photo ?: return null
         return posterSplitPhotoFrame(
@@ -1170,11 +984,9 @@ internal class PosterRenderer(
 
     // ---- Cards ------------------------------------------------------------
 
-    /**
-     * One card's place in a frame of [width] by [height]: centre, size and
-     * tilt, with the user's drag and pinch already applied. The editor hit
-     * tests against these very frames, so a finger lands where the card is.
-     */
+    /** One card's place in a frame of [width] by [height]: centre, size and tilt, with the user's
+     * drag and pinch already applied. The editor hit tests against these very frames, so a finger
+     * lands where the card is. */
     internal data class CardFrame(
         val videoId: String,
         val centerX: Float,
@@ -1278,17 +1090,8 @@ internal class PosterRenderer(
             canvas.save()
             canvas.translate(frame.centerX, frame.centerY + bob)
             canvas.rotate(frame.rotation + sway)
-            // A soft shadow from translucent layers instead of a shadow
-            // layer: a software blur under every card, every frame, was a
-            // measurable share of the preview's cost. The layers are the
-            // card's own rounded shape grown a little at a time and
-            // lightening as they grow, so the shadow feathers out around
-            // the silhouette it belongs to and never ends in a hard slab
-            // leaking out below the card.
-            // The shadow is a cached sprite of the card's own rounded
-            // silhouette grown in feathered layers, blitted under the
-            // card. Four full-card round rects per card per frame was
-            // the preview's largest overdraw after the background.
+            // A soft shadow from translucent layers instead of a shadow layer: a software blur
+            // under every card, every frame, was a measurable share of the preview's cost.
             fun castShadow(offsetX: Float, offsetY: Float, strength: Float) {
                 val sprite = shadowSprite(frame.width, frame.height, strength)
                 val expand = frame.width * 0.034f
@@ -1303,21 +1106,14 @@ internal class PosterRenderer(
             if (transform.tilt3d == 0f) {
                 castShadow(0f, frame.height * 0.014f, 1f)
             }
-            // The card's own 3D turn, projected for real: the near edge
-            // stands taller, the far edge falls away, and the whole card
-            // narrows as it turns. The focal length rides on the card width,
-            // so the preview and the export project identically. This
-            // projection, and where the card sits under it, is unchanged.
+            // The card's own 3D turn, projected for real: the near edge stands taller, the far
+            // edge falls away, and the whole card narrows as it turns. The focal length rides on
+            // the card width, so the preview and the export project identically.
             if (transform.tilt3d != 0f) {
                 canvas.concat(perspectiveMatrix(frame.width, frame.height, transform.tilt3d))
-                // A turned card casts its shadow in its own projected
-                // shape, thrown a little down and away from the edge that
-                // stands toward the viewer, deepening as the turn grows.
-                // Drawn inside the projection, behind the card itself, so
-                // every layer is the turned silhouette: the shadow hugs
-                // the shape the card actually occupies, near edge taller
-                // and far edge fallen away, with no flat rectangle
-                // escaping underneath it.
+                // A turned card casts its shadow in its own projected shape, thrown a little down
+                // and away from the edge that stands toward the viewer, deepening as the turn
+                // grows.
                 val turnStrength = (kotlin.math.abs(transform.tilt3d) / 45f)
                     .coerceIn(0f, 1f)
                 val castX = (if (transform.tilt3d > 0f) 1f else -1f) *
@@ -1333,22 +1129,16 @@ internal class PosterRenderer(
             val face = cardFace(index, frame)
             cardRect.set(0f, 0f, frame.width, frame.height)
             canvas.drawBitmap(face, null, cardRect, facePaint)
-            // The card's animated finish over its face, inside the same
-            // placement and 3D projection and on the same clock, so the
-            // preview, still, GIF, motion photo and video all carry the
-            // identical effect at the identical moment. It is never part
-            // of the cached face: the face stands still, the finish moves.
+            // The card's animated finish over its face, inside the same placement and 3D
+            // projection and on the same clock, so the preview, still, GIF, motion photo and video
+            // all carry the identical effect at the identical moment.
             drawCardEffect(canvas, frame, index, timeSeconds)
             canvas.restore()
         }
     }
 
-    /**
-     * One card shadow at a size bucket: the card silhouette grown in
-     * four lightening layers, widest and palest first, so the shadow
-     * feathers around the shape it belongs to. Held in a small bounded
-     * cache; the bob, sway and 3D projection still move it every frame.
-     */
+    /** One card shadow at a size bucket: the card silhouette grown in four lightening layers,
+     * widest and palest first, so the shadow feathers around the shape it belongs to. */
     private fun shadowSprite(cardW: Float, cardH: Float, strength: Float): Bitmap {
         val bucketW = ((cardW / 8f).roundToInt() * 8).coerceAtLeast(8)
         val bucketH = ((cardH / 8f).roundToInt() * 8).coerceAtLeast(8)
@@ -1384,11 +1174,8 @@ internal class PosterRenderer(
         return sprite
     }
 
-    /**
-     * A turn of [tiltDegrees] around the vertical axis through the card's
-     * centre, as a perspective mapping of its four corners. Positive turns
-     * bring the left edge toward the viewer.
-     */
+    /** A turn of [tiltDegrees] around the vertical axis through the card's centre, as a perspective
+     * mapping of its four corners. Positive turns bring the left edge toward the viewer. */
     private fun perspectiveMatrix(cardW: Float, cardH: Float, tiltDegrees: Float): Matrix {
         val turn = Math.toRadians(tiltDegrees.toDouble())
         val cosTurn = cos(turn).toFloat()
@@ -1417,19 +1204,8 @@ internal class PosterRenderer(
         return Matrix().apply { setPolyToPoly(src, 0, dst, 0, 4) }
     }
 
-    /**
-     * One card's finished face at [frame]'s size, from the cache when
-     * nothing it reads has changed. The key names everything the face
-     * depends on: the song, its sleeve bitmap, the surface, the 3D
-     * shading angle in half degrees, the typeface, the palette and the
-     * size in eight pixel steps, so a pinch or a slider drag reuses
-     * the face between steps instead of repainting it per tick; the
-     * blit scales the held face to the exact frame either way, so a
-     * step is a whisper of softness, never a jump in place. The 3D
-     * shading angle steps by two degrees for the same reason. The
-     * projection and the shadow are not part of the face and are
-     * never cached.
-     */
+    /** One card's finished face at [frame]'s size, from the cache when nothing it reads has
+     * changed. */
     private fun cardFace(index: Int, frame: CardFrame): Bitmap {
         val song = scene.songs[index]
         val transform = scene.cardTransforms[song.videoId] ?: PosterCardTransform()
@@ -1497,11 +1273,9 @@ internal class PosterRenderer(
                 paint.shader = null
             }
             PosterCardStyle.GLASS -> {
-                // Liquid glass: a pale translucent wash at the top falling
-                // into a dark tint at the foot, so the background glows
-                // through the sleeve end while the white type at the bottom
-                // keeps its contrast over any photo. The same drawing backs
-                // the preview and every export, so the glass matches.
+                // Liquid glass: a pale translucent wash at the top falling into a dark tint at the
+                // foot, so the background glows through the sleeve end while the white type at the
+                // bottom keeps its contrast over any photo.
                 paint.shader = LinearGradient(
                     0f, 0f, cardW * 0.25f, cardH,
                     intArrayOf(
@@ -1677,16 +1451,8 @@ internal class PosterRenderer(
         drawSkip(canvas, cardW * 0.70f, controlsY, cardW * 0.052f, forward = true)
     }
 
-    /**
-     * The glass card inside thick glass: a deep bevelled rim the content
-     * sits within, drawn once into the cached card face so the preview
-     * and every export blit it for free. The rim catches light on its
-     * top and left edges, falls into shade at the foot, refracts a
-     * bright inner line where the glass thickness ends, and throws one
-     * soft specular streak across the upper corner. Every layer is a
-     * stroke or a clipped gradient inside the face cache; nothing here
-     * runs per frame.
-     */
+    /** The glass card inside thick glass: a deep bevelled rim the content sits within, drawn once
+     * into the cached card face so the preview and every export blit it for free. */
     private fun drawThickGlass(canvas: Canvas, cardW: Float, cardH: Float, radius: Float) {
         val rect = RectF(0f, 0f, cardW, cardH)
         val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
@@ -1776,15 +1542,9 @@ internal class PosterRenderer(
         )
     }
 
-    /**
-     * One card's animated finish over its face, clipped to the card's
-     * own rounded shape and driven by [timeSeconds] at the card's own
-     * intensity and speed. Every card in the deck runs a little out of
-     * step with its neighbours, so the fan never pulses as one. At
-     * speed zero the finish holds still at its resting pose; the still
-     * image, GIF, motion photo and video read the same clock the
-     * preview does, so the file matches the screen frame for frame.
-     */
+    /** One card's animated finish over its face, clipped to the card's own rounded shape and driven
+     * by [timeSeconds] at the card's own intensity and speed. Every card in the deck runs a little
+     * out of step with its neighbours, so the fan never pulses as one. */
     private fun drawCardEffect(
         canvas: Canvas,
         frame: CardFrame,
@@ -1822,11 +1582,9 @@ internal class PosterRenderer(
         }
     }
 
-    /**
-     * A band of light looping diagonally across the card, bright at its
-     * heart and feathered at both edges, with a thinner companion band
-     * behind it: liquid glass catching the light as it floats.
-     */
+    /** A band of light looping diagonally across the card, bright at its heart and feathered at
+     * both edges, with a thinner companion band behind it: liquid glass catching the light as it
+     * floats. */
     private fun drawGlassShine(
         canvas: Canvas,
         cardW: Float,
@@ -1878,12 +1636,8 @@ internal class PosterRenderer(
         canvas.restore()
     }
 
-    /**
-     * Soft bubbles rising inside the card and looping back to the foot,
-     * each with a bright rim and a small highlight. Layout is a hash of
-     * the bubble's number, so no list is built or held per frame and
-     * every export frame places them exactly where the preview did.
-     */
+    /** Soft bubbles rising inside the card and looping back to the foot, each with a bright rim and
+     * a small highlight. */
     private fun drawCardBubbles(
         canvas: Canvas,
         cardW: Float,
@@ -1934,12 +1688,9 @@ internal class PosterRenderer(
         }
     }
 
-    /**
-     * Iridescent foil: a rainbow wash whose hues travel with time under
-     * fine diagonal lines that drift the other way, the way a
-     * holographic card turns in the hand. Kept translucent so the
-     * sleeve and type stay legible under the foil.
-     */
+    /** Iridescent foil: a rainbow wash whose hues travel with time under fine diagonal lines that
+     * drift the other way, the way a holographic card turns in the hand. Kept translucent so the
+     * sleeve and type stay legible under the foil. */
     private fun drawHologram(
         canvas: Canvas,
         cardW: Float,
@@ -2077,12 +1828,9 @@ internal class PosterRenderer(
         }
     }
 
-    /**
-     * A matte laminate over the whole card: a flat soft veil that takes
-     * the gloss down, a gentle inner shadow at the edges and no shine
-     * anywhere, the way a matte print holds light instead of throwing
-     * it back. Still on the clock only through its intensity.
-     */
+    /** A matte laminate over the whole card: a flat soft veil that takes the gloss down, a gentle
+     * inner shadow at the edges and no shine anywhere, the way a matte print holds light instead
+     * of throwing it back. Still on the clock only through its intensity. */
     private fun drawMatte(
         canvas: Canvas,
         rect: RectF,
@@ -2264,16 +2012,9 @@ internal class PosterRenderer(
     /** Where the person stands in a frame, for the editor's drag and pinch. */
     internal fun personFrame(w: Float, h: Float): RectF? {
         val scene = this.scene
-        // While the layers are split the thing the photo tab drags is
-        // the whole photo at its free size and place, subject locked
-        // inside it, so its frame is that rectangle itself: a finger
-        // on the shrunk photo takes it, and a finger on the chosen
-        // ground around it misses and scrolls the setup instead. In
-        // the restored state the original photo fills the frame and is
-        // itself the thing the photo tab drags, so its frame is the
-        // whole poster. The tab locking in the editor decides whether
-        // a finger may take either; the renderer only says where it
-        // stands.
+        // While the layers are split the thing the photo tab drags is the whole photo at its free
+        // size and place, subject locked inside it, so its frame is that rectangle itself: a
+        // finger on the shrunk photo takes it.
         if (scene.splitActive) {
             val frame = splitPhotoFrame(w, h) ?: return null
             return RectF(frame[0], frame[1], frame[2], frame[3])
@@ -2295,17 +2036,8 @@ internal class PosterRenderer(
         return RectF(centerX - personW / 2f, top, centerX + personW / 2f, top + personH)
     }
 
-    /**
-     * The split photo's subject layer: the cut-out laid back into the
-     * photo at exactly the place it occupies there, over the cards
-     * behind it and under the cards in front. Nothing is added to the
-     * subject, no halo, no foot shadow and no blend feather, because
-     * anything added would stand between the subject and its own photo
-     * and the picture would stop reading as whole where no card passes
-     * behind it. The subject's colours are the photo's own under the
-     * separation's alpha, so even the feathered edge rebuilds the
-     * photo over the background layer.
-     */
+    /** The split photo's subject layer: the cut-out laid back into the photo at exactly the place
+     * it occupies there, over the cards behind it and under the cards in front. */
     private fun drawSplitSubject(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
         val bounds = scene.subjectBounds ?: return
         // The same rectangle the photo layer was drawn into, at the
@@ -2344,23 +2076,17 @@ internal class PosterRenderer(
 
     private fun drawPerson(canvas: Canvas, person: Bitmap, w: Float, h: Float) {
         val frame = personFrame(w, h) ?: return
-        // The optional subject blend: off, the crisp cut-out stands as
-        // it always has; on, the feathered, light-matched copy stands
-        // in the same frame over a soft halo of the background's own
-        // colour, so the subject belongs to the scene behind them,
-        // custom background included. Cards behind and in front of the
-        // subject keep their layer order either way.
+        // The optional subject blend: off, the crisp cut-out stands as it always has; on, the
+        // feathered, light-matched copy stands in the same frame over a soft halo of the
+        // background's own colour, so the subject belongs to the scene behind them.
         val blendAmount = if (scene.design.subjectBlend) {
             scene.design.subjectBlendAmount.coerceIn(0f, 1f)
         } else {
             0f
         }
-        // Halo, foot shadow and the cut-out itself are one cached layer
-        // at the size on screen: three large gradient ovals and a
-        // full cut-out resample per preview frame cost more than the
-        // cards. The layer is rebuilt only when the person, the blend,
-        // the accent or the display size bucket changes; a drag that
-        // only moves the person blits the same layer at a new place.
+        // Halo, foot shadow and the cut-out itself are one cached layer at the size on screen:
+        // three large gradient ovals and a full cut-out resample per preview frame cost more than
+        // the cards.
         val layerLeft = frame.centerX() - frame.width() * 0.72f
         val layerTop = frame.top - frame.height() * 0.06f
         val layerW = frame.width() * 1.44f
@@ -2461,15 +2187,8 @@ internal class PosterRenderer(
         canvas.drawBitmap(shown, null, frame, facePaint)
     }
 
-    /**
-     * The blended subject, made once per cut-out, amount step, tint and
-     * display height and held for every frame after. The amount is
-     * quantised to twentieths so dragging its slider re-feathers in
-     * steps the eye cannot tell apart instead of on every tick, and
-     * the feather itself runs on a copy at the height on screen: it
-     * used to walk every pixel of the full held cut-out, which froze
-     * the preview the moment the blend was touched.
-     */
+    /** The blended subject, made once per cut-out, amount step, tint and display height and held
+     * for every frame after. */
     private fun blendedPerson(person: Bitmap, amount: Float, targetHeight: Int): Bitmap {
         val step = (amount * 20f).roundToInt()
         val cached = personBlended
@@ -2556,11 +2275,9 @@ internal class PosterRenderer(
             PosterEffect.SHIMMER -> drawShimmer(canvas, w, h, timeSeconds)
             PosterEffect.BOKEH -> drawBokeh(canvas, w, h, timeSeconds)
             PosterEffect.VIGNETTE -> {
-                // A static finish, held as a half-size layer and blitted
-                // scaled: the gradient never moves, so rasterising it
-                // full-frame on every frame was pure repetition. Half
-                // size is invisible for a falloff this soft, in the
-                // preview and in the export alike.
+                // A static finish, held as a half-size layer and blitted scaled: the gradient
+                // never moves, so rasterising it full-frame on every frame was pure repetition.
+                // Half size is invisible for a falloff this soft, in the preview and in the export
                 val key = listOf<Any?>(w, h, (effectFactor() * 40f).roundToInt())
                 var layer = vignetteLayer
                 if (layer == null || vignetteLayerKey != key) {
@@ -2591,11 +2308,9 @@ internal class PosterRenderer(
                 canvas.drawBitmap(layer, null, cardRect, blitPaint)
             }
             PosterEffect.GRAIN -> {
-                // One repeating shader fill for the whole frame instead
-                // of a grid of tile blits; the shift still animates it.
-                // The shader and its matrix are held and only re-aimed
-                // when the shift steps, twelve times a second, instead
-                // of rebuilt on every preview frame.
+                // One repeating shader fill for the whole frame instead of a grid of tile blits;
+                // the shift still animates it. The shader and its matrix are held and only
+                // re-aimed when the shift steps, twelve times a second, instead of rebuilt on
                 val tile = grainTile ?: makeGrainTile().also { grainTile = it }
                 val shift = ((timeSeconds * 12).roundToInt() % 64).toFloat()
                 var shader = grainShader
@@ -2769,13 +2484,9 @@ internal class PosterRenderer(
         return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
     }
 
-    /**
-     * The LilyBloom mark as a small dark pill, mandatory on every
-     * poster: large enough to read after a social app recompresses the
-     * poster, and the same on a bright background as on a dark one.
-     * Its template position comes from the scene; bottom centre is the
-     * default and lands exactly where it always has.
-     */
+    /** The LilyBloom mark as a small dark pill, mandatory on every poster: large enough to read
+     * after a social app recompresses the poster, and the same on a bright background as on a dark
+     * one. */
     private fun drawWatermark(canvas: Canvas, w: Float, h: Float) {
         // The pill alone, cached at pill size and blitted at its place:
         // within one position it never moves, and the old full-frame
@@ -2887,18 +2598,8 @@ internal class PosterRenderer(
         )
     }
 
-    /**
-     * The watermark mark, pre-rendered once at four times its drawn
-     * size for exactly this frame, the same fix the lyric video's
-     * footer took. The source is a 512x440 line drawing whose strokes
-     * are a few pixels wide; drawn straight into the pill as a
-     * drawable it shrank roughly tenfold in one bilinear step, which
-     * samples a handful of source pixels per output pixel, so the
-     * fine lines broke up into grey mush and moire (burik/pecah)
-     * however correct the bounds were. Stepping down by halves to a
-     * 4x supersample averages every stroke's true coverage, and
-     * mipmaps carry that averaging into the final draw.
-     */
+    /** The watermark mark, pre-rendered once at four times its drawn size for exactly this frame,
+     * the same fix the lyric video's footer took. */
     private fun watermarkLogoBitmap(logoW: Float, logoH: Float): Bitmap? {
         val targetW = (logoW * 4f).roundToInt().coerceAtLeast(1)
         val targetH = (logoH * 4f).roundToInt().coerceAtLeast(1)
@@ -2943,14 +2644,9 @@ internal class PosterRenderer(
         return watermarkLogo
     }
 
-    /**
-     * Type in the chosen face. The app face keeps the bundled display
-     * cuts it has always used; every other choice, imported included, is
-     * resolved once and cached, with a synthesised bold where the family
-     * carries no true bold cut. A face that cannot be read falls back to
-     * the app face rather than leaving the card untypeset. Preview and
-     * export share this renderer, so they share the face.
-     */
+    /** Type in the chosen face. The app face keeps the bundled display cuts it has always used;
+     * every other choice, imported included, is resolved once and cached, with a synthesised bold
+     * where the family carries no true bold cut. */
     private fun textPaint(size: Float, color: Int, bold: Boolean = false): Paint {
         if (scene.design.font == PosterFont.APP) return fonts.body(size, color, bold)
         resolveFace()
@@ -2996,11 +2692,8 @@ internal class PosterRenderer(
     }
 }
 
-/**
- * Sleeves for [songs], loaded side by side and shared by preview and export.
- * The editor asks only for sleeves it does not already hold, so picking a
- * fifth song never reloads the first four.
- */
+/** Sleeves for [songs], loaded side by side and shared by preview and export. The editor asks only
+ * for sleeves it does not already hold, so picking a fifth song never reloads the first four. */
 internal suspend fun loadPosterArtwork(
     context: Context,
     songs: List<com.lilybloom.music.data.model.Song>,
@@ -3014,13 +2707,8 @@ internal suspend fun loadPosterArtwork(
     }.awaitAll().filterNotNull().toMap()
 }
 
-/**
- * A soft placeholder from a sleeve already in hand: the small copy the
- * rows and player cached, blurred smooth, standing on the card and the
- * artwork ground until the full sleeve lands over it. The card never
- * waits on the network to show the song's own colours, and the swap to
- * sharp is the only change the eye sees.
- */
+/** A soft placeholder from a sleeve already in hand: the small copy the rows and player cached,
+ * blurred smooth, standing on the card and the artwork ground until the full sleeve lands over it. */
 internal fun blurredPlaceholder(source: Bitmap): Bitmap {
     val smallSide = 40
     val scale = smallSide.toFloat() / maxOf(source.width, source.height)
@@ -3048,11 +2736,9 @@ internal fun blurredPlaceholder(source: Bitmap): Bitmap {
     return Bitmap.createScaledBitmap(up, source.width, source.height, true)
 }
 
-/**
- * The user's photo with the chosen enhancement applied, on device. SHARP is a
- * plain unsharp convolution; HD first upscales smoothly, then sharpens and
- * lifts colour a little. Neither invents detail the photo does not hold.
- */
+/** The user's photo with the chosen enhancement applied, on device. SHARP is a plain unsharp
+ * convolution; HD first upscales smoothly, then sharpens and lifts colour a little. Neither
+ * invents detail the photo does not hold. */
 internal fun enhancePhoto(source: Bitmap, enhance: PosterEnhance): Bitmap {
     if (enhance == PosterEnhance.OFF) return source
     var bitmap = source

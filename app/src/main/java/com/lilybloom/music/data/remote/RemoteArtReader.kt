@@ -13,13 +13,8 @@ import okhttp3.Request
  */
 object RemoteArtReader {
 
-    /**
-     * Reads [url] over HTTP byte ranges through the shared client, so the
-     * server's auth interceptor applies exactly as it does for playback.
-     * Servers that ignore Range answer 200 with the whole file; the read is
-     * sliced down rather than failing, because a cover at the front is still
-     * reachable that way.
-     */
+    /** Reads [url] over HTTP byte ranges through the shared client, so the server's auth
+     * interceptor applies exactly as it does for playback. */
     fun http(url: String): EmbeddedArt.Reader = object : EmbeddedArt.Reader {
         override val size: Long = Long.MAX_VALUE
 
@@ -55,11 +50,9 @@ object RemoteArtReader {
         }
     }
 
-    /**
-     * Reads an `smb://` URL through the pooled session. The handle opens on
-     * the first read and closes with the reader — one session, one handle
-     * per extraction, never shared across threads.
-     */
+    /** Reads an `smb://` URL through the pooled session. The handle opens on the first read and
+     * closes with the reader — one session, one handle per extraction, never shared across
+     * threads. */
     fun smb(streamUrl: String): EmbeddedArt.Reader = object : EmbeddedArt.Reader {
         override val size: Long = Long.MAX_VALUE
 

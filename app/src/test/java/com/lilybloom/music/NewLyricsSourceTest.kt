@@ -10,14 +10,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The two sources added alongside ISRC matching, tested against the responses
- * their hosts actually returned rather than against what their docs claim.
- *
- * Both are third-party services with no published schema, so the payloads
- * below are captured verbatim — trimmed only where a field is long enough to
- * be unreadable. A field renamed upstream should fail here, not in the player.
- */
+/** The two sources added alongside ISRC matching, tested against the responses their hosts actually
+ * returned rather than against what their docs claim. */
 class NewLyricsSourceTest {
 
     // ---- BiniLyrics ---------------------------------------------------------
@@ -43,11 +37,9 @@ class NewLyricsSourceTest {
         assertEquals("https://lyrics-storage.binimum.org/GBKPL2204171.ttml", hit.lyricsUrl)
     }
 
-    /**
-     * `GET https://lyrics-api.binimum.org/?track=Mockingbird&artist=Eminem&duration=251`
-     * on 2026-11-16, trimmed to the first four of 15 results. None of the 15
-     * results is Eminem's own recording.
-     */
+    /** `GET https://lyrics-api.binimum.org/?track=Mockingbird&artist=Eminem&duration=251` on
+     * 2026-11-16, trimmed to the first four of 15 results. None of the 15 results is Eminem's own
+     * recording. */
     private val mockingbirdSearch = """
         {"total":15,"source":"HIT-LRC-RED","results":[
         {"track_name":"Californication / Love the Way You Lie (feat. Rihanna) / Mockingbird (Mixed)",
@@ -81,11 +73,8 @@ class NewLyricsSourceTest {
 
     // ---- Unison -------------------------------------------------------------
 
-    /**
-     * `GET https://unison.boidu.dev/lyrics?song=golden%20hour&artist=JVKE`.
-     * The submitter block is kept: it is the part most likely to change shape,
-     * and decoding has to survive it doing so.
-     */
+    /** `GET https://unison.boidu.dev/lyrics?song=golden%20hour&artist=JVKE`. The submitter block is
+     * kept: it is the part most likely to change shape, and decoding has to survive it doing so. */
     private val unisonLrc = """
         {"success":true,"data":{"id":4883,"videoId":"uV_5eEvamoQ",
         "song":"golden hour","artist":"JVKE","album":"this is what ____ feels like",

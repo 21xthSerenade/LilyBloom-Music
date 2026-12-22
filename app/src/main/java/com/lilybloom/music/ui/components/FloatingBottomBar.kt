@@ -74,15 +74,8 @@ data class BottomTab(
     val icon: ImageVector,
 )
 
-/**
- * The gap between the pill's glass edge and the tabs inside it.
- *
- * Apple's selection sits about 4pt in from its tab bar's edge, measured off
- * the WWDC Liquid Glass frames; it was 8 here, then 6.
- *
- * Shared with [GlassNavBar], which is meant to measure the same as this bar
- * rather than merely near it.
- */
+/** The gap between the pill's glass edge and the tabs inside it. Apple's selection sits about 4pt
+ * in from its tab bar's edge, measured off the WWDC Liquid Glass frames; it was 8 here, then 6. */
 internal val PILL_INSET = 4.dp
 
 /**
@@ -97,41 +90,25 @@ internal val NAV_BAR_GUTTER = 19.dp
  */
 internal val NAV_BAR_LIFT = 6.dp
 
-/**
- * How far the floating bars stand off the bottom edge: the system navigation
- * bar's inset, but never less than a gesture bar's.
- *
- * With the gesture hint (or the navigation bar itself) switched off that inset
- * is zero, and the tab bar dropped onto the screen's very edge. It keeps the
- * height it has with the hint showing instead. Three-button navigation is
- * taller than the floor, so it still wins there.
- */
+/** How far the floating bars stand off the bottom edge: the system navigation bar's inset, but
+ * never less than a gesture bar's. */
 internal val floatingBarInsets: WindowInsets
     @Composable get() = WindowInsets.navigationBars.union(WindowInsets(bottom = GESTURE_BAR_FLOOR))
 
 /** A gesture bar's inset — 45px at the test phone's 3x density. */
 private val GESTURE_BAR_FLOOR = 15.dp
 
-/**
- * Each tab's own vertical padding, and the counterweight to [PILL_INSET].
- *
- * The pill has no height of its own — it is whatever its contents come to — so
- * taking 2dp off the inset above would have shortened the whole bar by 4. The
- * same 2dp is added back here instead, which leaves the bar's outer height
- * exactly where it was and moves the boundary rather than the bar. The two
- * numbers are a pair: change one and the bar's height moves unless the other
- * moves against it.
- */
+/** Each tab's own vertical padding, and the counterweight to [PILL_INSET]. The pill has no height
+ * of its own — it is whatever its contents come to — so taking 2dp off the inset above would have
+ * shortened the whole bar by 4. */
 internal val TAB_VERTICAL_PADDING = 6.5.dp
 
 /** The gap between a tab's glyph and its label, in both bars. */
 internal val TAB_ICON_LABEL_GAP = 1.dp
 
-/**
- * A tab's glyph box. Apple's glyphs stand 21 to 24pt in a bar 61pt tall, a
- * larger share of it than these had at 25dp in 70; at 28 they come out at
- * Apple's sizes, and with the padding above the bar is 62dp.
- */
+/** A tab's glyph box. Apple's glyphs stand 21 to 24pt in a bar 61pt tall, a larger share of it than
+ * these had at 25dp in 70; at 28 they come out at Apple's sizes, and with the padding above the
+ * bar is 62dp. */
 internal val TAB_ICON_SIZE = 28.dp
 
 /** A tab's label: Apple's 10pt, letter-spaced as SF Pro Text sets it. */
@@ -139,45 +116,14 @@ internal val TAB_ICON_SIZE = 28.dp
 internal fun tabLabelStyle(): TextStyle =
     MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.5.sp)
 
-/**
- * The spring the selection indicator and the tab glyphs both travel on.
- *
- * Damping 0.72 rather than the 0.5 it was: half-damped overshoots two or three
- * times, and a run of diminishing bounces is what makes a control read as a
- * spring rather than as a material. This settles on the second approach — one
- * soft pass beyond the mark and done — which is the difference between bouncy
- * and alive.
- *
- * Stiffness 320 puts the whole movement at roughly a third of a second, quick
- * enough that the tap and the arrival feel like one event.
- */
+/** The spring the selection indicator and the tab glyphs both travel on. */
 internal val GlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
 
-/**
- * How far the indicator elongates along its travel, at full stride.
- *
- * This is the part that reads as liquid rather than as a sliding rectangle. A
- * shape crossing a gap under its own momentum does not stay the shape it was:
- * it draws out along the direction it is going and gathers itself back at the
- * end. Driven off how far there is still to go, so it is widest in the middle
- * of the trip and exactly itself once it arrives — no state to keep, and it
- * falls out of a drag for free, since dragging is nothing but a long way still
- * to go.
- *
- * Sixteen percent is enough to be felt and not enough to be caught at: past
- * about a fifth the pill starts reading as a stretched image of itself.
- */
+/** How far the indicator elongates along its travel, at full stride. This is the part that reads as
+ * liquid rather than as a sliding rectangle. */
 internal const val STRETCH = 0.16f
 
-/**
- * How much of the stretch is taken back out of the indicator's height.
- *
- * Half, not all. Conserving area exactly is what a drop of water does, and it
- * is too much here — the indicator sits behind a glyph that is not deforming
- * with it, and a full counter-squash reads as the pill being crushed rather
- * than drawn. Half keeps the sense of something with a volume to redistribute
- * while leaving the glyph its ground.
- */
+/** How much of the stretch is taken back out of the indicator's height. Half, not all. */
 internal const val SQUASH = 0.5f
 
 @OptIn(ExperimentalHazeMaterialsApi::class)
@@ -201,12 +147,8 @@ fun FloatingBottomBar(
     // their target leaves the tap itself instant rather than eased.
     val glassSpec: AnimationSpec<Float> = if (reduceAnimation) snap() else GlassSpring
 
-    // The liquid bubble: where the finger is holding the selection, as the
-    // pill's target left edge, or NaN while no finger is down. Pressing
-    // anywhere on the bar lifts the white pill into a glass bubble under
-    // the finger, dragging carries it across the tabs with the nearest tab
-    // lit as it passes, and releasing settles it on that tab. A plain tap
-    // still lands through the item's own click; the bubble only previews.
+    // The liquid bubble: where the finger is holding the selection, as the pill's target left
+    // edge, or NaN while no finger is down.
     var dragTargetPx by remember { mutableFloatStateOf(Float.NaN) }
     var bubblePressed by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
@@ -360,13 +302,8 @@ fun FloatingBottomBar(
                 .fillMaxWidth()
                 .onSizeChanged { rowSize = it }
                 .pointerInput(Unit) {
-                    // Press, hold and drag: the bubble lifts under the
-                    // finger wherever it lands, follows it across the
-                    // tabs, and release selects the tab it rests over.
-                    // Nothing is consumed until the finger has clearly
-                    // travelled sideways, so a tap still reaches the
-                    // item's click and a vertical pull cancels the bubble
-                    // instead of trapping the page's scroll.
+                    // Press, hold and drag: the bubble lifts under the finger wherever it lands,
+                    // follows it across the tabs, and release selects the tab it rests over.
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val step = currentTabStepPx
@@ -430,11 +367,8 @@ fun FloatingBottomBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // A real glass pill samples whatever artwork is behind it, not the
-            // theme's surface color, so a fixed onSurfaceVariant gray can lose
-            // contrast against it. Glass mode reads luminance off the surface
-            // color instead and picks pure black or white, same as the tint
-            // Echo's floating nav bar uses for its own liquid glass.
+            // A real glass pill samples whatever artwork is behind it, not the theme's surface
+            // color, so a fixed onSurfaceVariant gray can lose contrast against it.
             val glassTint = glassContentColor()
             val adaptiveTint = if (useGlass) glassTint else null
             tabs.forEachIndexed { index, tab ->

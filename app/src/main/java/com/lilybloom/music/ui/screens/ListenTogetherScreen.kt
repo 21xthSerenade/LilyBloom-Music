@@ -110,22 +110,8 @@ internal fun ServerUrlError.toMessageRes(): Int = when (this) {
     ServerUrlError.Malformed -> R.string.listen_together_invalid_server_url
 }
 
-/**
- * Listen together: one party, one code, up to five signed-in devices.
- *
- * A deliberately plain screen — the designed one comes later. What it is for
- * right now is the two things the feature cannot be built without: proving that
- * a code created on one phone admits another, and that both then agree, to the
- * millisecond, on where the music is. The party position under **Now playing**
- * is that second proof, and it is why this screen ticks: two devices side by
- * side should show the same number.
- *
- * There is no player binding yet. Controls sent from here move the party's
- * state and every other device sees them; nothing starts playing. That join is
- * the next piece of work and is the reason
- * [ListenTogether.partyPositionMs][com.lilybloom.music.data.listentogether.ListenTogether.partyPositionMs]
- * exists.
- */
+/** Listen together: one party, one code, up to five signed-in devices. A deliberately plain screen
+ * — the designed one comes later. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListenTogetherScreen(
@@ -135,11 +121,7 @@ fun ListenTogetherScreen(
     onInviteHandled: () -> Unit = {},
     onSignIn: () -> Unit,
     contentPadding: PaddingValues,
-    /**
-     * Opens the server editor, which is mounted at the root rather than here.
-     *
-     * @see PartyServerEditor for why it cannot live on this screen.
-     */
+    /** Opens the server editor, which is mounted at the root rather than here. */
     onEditServer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -165,19 +147,8 @@ fun ListenTogetherScreen(
     // see the invite that follows a create.
     val sheetState = rememberModalBottomSheetState()
 
-    /**
-     * Hands the create sheet over to the invite sheet, with the party page
-     * visible in between.
-     *
-     * Three separate things, and the order is the whole point. The create sheet
-     * is *animated* down rather than dropped out of the composition, because
-     * swapping one sheet's contents for another's under a drawer that never
-     * moved is a swap, and a swap is the one thing that does not read as a new
-     * sheet arriving. Then a beat with nothing over the page at all: what is
-     * underneath has just become a different page — a code, a member list — and
-     * an invite that rises immediately means nobody ever sees that it did. Only
-     * then the invite, from a fresh mount, so it slides.
-     */
+    /** Hands the create sheet over to the invite sheet, with the party page visible in between.
+     * Three separate things, and the order is the whole point. */
     val showInviteAfterCreate: suspend () -> Unit = {
         runCatching { sheetState.hide() }
         sheet = null
@@ -209,12 +180,9 @@ fun ListenTogetherScreen(
         }
     }
 
-    /**
-     * Looks a party up and puts its faces on screen, rather than joining it.
-     *
-     * Both doors in — a tapped link and six characters typed — come through
-     * here, so what the listener agrees to is the same picture either way.
-     */
+    /** Looks a party up and puts its faces on screen, rather than joining it. Both doors in — a
+     * tapped link and six characters typed — come through here, so what the listener agrees to is
+     * the same picture either way. */
     val openPartyPreview: (String, String?) -> Unit = { previewCode, previewServer ->
         busy = true
         failure = null
@@ -408,13 +376,9 @@ fun ListenTogetherScreen(
                         busy = true
                         failure = null
                         scope.launch {
-                            // A server named on the invite itself always wins,
-                            // whether this device is idle or already live: it
-                            // is the one place the target the preview came
-                            // from is actually known. Otherwise, already being
-                            // in a party means a switch, which keeps this
-                            // device where it is if the new party turns it
-                            // away.
+                            // A server named on the invite itself always wins, whether this device
+                            // is idle or already live: it is the one place the target the preview
+                            // came from is actually known.
                             val problem = if (open.server != null || state.inParty) {
                                 val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
                                 when (
@@ -530,17 +494,9 @@ fun ListenTogetherScreen(
             }
         }
 
-        // Last, and empty by default. Nobody setting up a party needs to think
-        // about an address — there is one built in — so this is where somebody
-        // running their own server comes looking, rather than the first thing
-        // everybody else has to read past.
-        //
-        // A row and a dialog rather than a box sitting open on the page. An
-        // address is typed once and then never again, and a field left on
-        // screen has to explain itself continuously: what the Save beside it
-        // applies to, why it greys out, what becomes of a half-typed address
-        // when the page is scrolled away from. Behind a row there is nothing
-        // half-typed to explain — the same shape as the ListenBrainz token.
+        // Last, and empty by default. Nobody setting up a party needs to think about an address —
+        // there is one built in — so this is where somebody running their own server comes
+        // looking, rather than the first thing everybody else has to read past.
         SettingsGroup(
             header = stringResource(R.string.listen_together_custom_server),
             footer = stringResource(R.string.listen_together_custom_server_footer),
@@ -577,18 +533,7 @@ fun ListenTogetherScreen(
     }
 }
 
-/**
- * Whether the party server is answering, before anything else on the screen.
- *
- * Every other failure in this feature looks the same from the outside — a code
- * that will not create, a join that sits there — and most of the time the
- * answer is simply that the server is asleep or unreachable. Saying so up front
- * is the difference between a feature that looks broken and one that is waiting.
- *
- * Deliberately says nothing about *where* the server is. The address this build
- * uses is not shown here, on the row below, or in any log — see
- * [ListenTogether.customServerUrl].
- */
+/** Whether the party server is answering, before anything else on the screen. */
 @Composable
 private fun ServerHealthRow(
     status: ListenTogether.ServerStatus,
@@ -622,15 +567,9 @@ private fun ServerHealthRow(
     }
 }
 
-/**
- * Whether the address that was typed is actually answering.
- *
- * Under the address rather than in a toast, because the interesting case is the
- * one nobody is watching for: a server that answered when it was saved and has
- * since gone quiet. A toast for that would have to fire at a moment nobody
- * asked anything, so it does not fire at all — this line simply reads
- * differently the next time the page is opened.
- */
+/** Whether the address that was typed is actually answering. Under the address rather than in a
+ * toast, because the interesting case is the one nobody is watching for: a server that answered
+ * when it was saved and has since gone quiet. */
 @Composable
 private fun ServerConnectionLine(connection: ServerConnectionState) {
     val (icon, tint, label) = when (connection) {
@@ -674,32 +613,16 @@ private fun ServerConnectionLine(connection: ServerConnectionState) {
     }
 }
 
-/**
- * How long the newly made party sits on screen before the invite rises over it.
- *
- * Long enough to be a page that was arrived at rather than a frame that flashed
- * past, short enough that nobody has started reading the member list yet.
- */
+/** How long the newly made party sits on screen before the invite rises over it. Long enough to be
+ * a page that was arrived at rather than a frame that flashed past, short enough that nobody has
+ * started reading the member list yet. */
 private const val INVITE_SHEET_DELAY_MS = 1_000L
 
 /** The six cells of [PartyCodeField], and the Join button under them. */
 internal val CODE_CELL_SHAPE = RoundedCornerShape(12.dp)
 
-/**
- * The party code, entered as six cells rather than one box.
- *
- * A code that gets read out loud and typed in by somebody else is a sequence of
- * characters, not a word. Six cells say so without a hint line: they show how
- * many are wanted, which one is being typed, and how far in the reading has
- * got — see [listen_together_code_footer][R.string.listen_together_code_footer]
- * for why the alphabet avoids O and I.
- *
- * One [BasicTextField] underneath, not six. Six fields means six focus targets
- * to hand along on every keystroke and back again on every backspace, and a
- * pasted code that lands entirely in the first one. So the real field is
- * invisible, laid over the cells at [Modifier.matchParentSize], and the cells
- * are only ever a picture of what it holds.
- */
+/** The party code, entered as six cells rather than one box. A code that gets read out loud and
+ * typed in by somebody else is a sequence of characters, not a word. */
 @Composable
 internal fun PartyCodeField(
     code: String,
@@ -763,14 +686,8 @@ private fun CodeCell(
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Animated because the ring moves cell to cell as the code is typed, and a
-    // border that simply appears one box to the right on each keystroke reads
-    // as flicker rather than as travel.
-    //
-    // Every cell keeps a ring; only its colour changes. Lighting one and
-    // leaving the other five with nothing at all is what turned six boxes into
-    // a single floating square — there has to be a row of somewhere-to-type
-    // first, or the lit one is not "the cell you are on", it is the only cell.
+    // Animated because the ring moves cell to cell as the code is typed, and a border that simply
+    // appears one box to the right on each keystroke reads as flicker rather than as travel.
     val ring by animateColorAsState(
         targetValue = when {
             !enabled -> MaterialTheme.colorScheme.outline
@@ -923,15 +840,7 @@ private fun InAParty(
     }
 }
 
-/**
- * What the party is playing, and where its playhead is right now.
- *
- * The position is recomputed on a tick rather than read out of the last frame,
- * because that *is* the feature: between server updates each device advances the
- * same anchored position on its own clock, and two phones side by side should
- * show the same number. A value that only moved when a frame arrived would
- * prove nothing.
- */
+/** What the party is playing, and where its playhead is right now. */
 @Composable
 private fun NowPlayingInTheParty(state: ListenTogether.State) {
     val track = state.playback.track
@@ -987,11 +896,8 @@ private fun connectionLine(state: ListenTogether.State): String = when {
     else -> stringResource(R.string.listen_together_in_sync, state.roundTripMs)
 }
 
-/**
- * This device's own party picture, drawn in the slot the rows around it give
- * their glyphs — so the field beside it starts on the same line as every other
- * field on the screen.
- */
+/** This device's own party picture, drawn in the slot the rows around it give their glyphs — so the
+ * field beside it starts on the same line as every other field on the screen. */
 @Composable
 private fun PartyAvatar(url: String?, size: Dp = ICON_SIZE) {
     if (url != null) {

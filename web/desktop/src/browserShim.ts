@@ -3,17 +3,9 @@ import { join } from 'node:path';
 import { OWN_REQUEST_HEADER, updateRules } from './dnr';
 import { FileStorage } from './storage';
 
-/**
- * The `browser` global the extension's lib code (web/extension/lib) is
- * written against, backed by Electron. Only what those modules call is here.
- * It is imported before them (main.ts), so the global exists when they load.
- *
- * - cookies: the app's own session, which its sign-in windows share.
- * - declarativeNetRequest: dnr.ts, over webRequest.
- * - storage.local: a JSON file in the user data folder.
- * - tabs and scripting: the app's sign-in windows (windows.ts).
- * - permissions: always granted. A desktop app has no per-host prompt.
- */
+/** The `browser` global the extension's lib code (web/extension/lib) is written against, backed by
+ * Electron. Only what those modules call is here. It is imported before them (main.ts), so the
+ * global exists when they load. */
 
 
 /** How the shim reaches the app's windows; main.ts provides it once the app is ready. */
@@ -43,11 +35,9 @@ function appSession(): Session {
 
 // ---- fetch: Chromium's network stack, the app's cookies ------------------------
 
-/**
- * The lib code's `fetch`, made through the app's session so its cookies and
- * the header rules apply. OWN_REQUEST_HEADER marks it as the extension's own
- * request (`tabIds: [-1]`); dnr.ts removes it before it leaves.
- */
+/** The lib code's `fetch`, made through the app's session so its cookies and the header rules
+ * apply. OWN_REQUEST_HEADER marks it as the extension's own request (`tabIds: [-1]`); dnr.ts
+ * removes it before it leaves. */
 async function sessionFetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
   const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));

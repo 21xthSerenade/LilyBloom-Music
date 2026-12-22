@@ -19,22 +19,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The decisions a download makes before a byte is fetched: what the file is
- * called, whether Android will keep one of it at all, what quality goes into it,
- * and whether the connection in hand is allowed to fetch it.
- *
- * The first two are worth pinning because both fail late and badly. A wrong
- * extension or MIME type is not a compile error and not a bad-sounding download
- * — it is `IllegalArgumentException: Unsupported MIME type` from inside a
- * `ContentResolver.insert`, several frames from anything naming the track, which
- * is precisely how every download in a build once failed while reporting itself
- * as a connection problem.
- *
- * The last two are worth pinning because they fail silently instead. A download
- * capped by the wrong setting is a file that plays perfectly and is not what was
- * asked for, and nothing about it looks wrong from outside.
- */
+/** The decisions a download makes before a byte is fetched: what the file is called, whether
+ * Android will keep one of it at all, what quality goes into it, and whether the connection in
+ * hand is allowed to fetch it. */
 class DownloadStoreTest {
 
     private fun song(title: String, artist: String, videoId: String = "abc123") =
@@ -140,12 +127,9 @@ class DownloadStoreTest {
 
     // ---- What quality is kept ----------------------------------------------
 
-    /**
-     * Only the top rung is worth a source's own file. The rungs below it are AAC
-     * rungs, and YouTube's AAC ladder is the more reliable fetch for those — so
-     * asking a module for a transcode it would have to make is worse on both
-     * counts.
-     */
+    /** Only the top rung is worth a source's own file. The rungs below it are AAC rungs, and
+     * YouTube's AAC ladder is the more reliable fetch for those — so asking a module for a
+     * transcode it would have to make is worse on both counts. */
     @Test
     fun `only lossless asks a source for the file it holds`() {
         assertEquals(
@@ -159,12 +143,8 @@ class DownloadStoreTest {
         )
     }
 
-    /**
-     * High means "the best rung there is", and the sentinel that says so must
-     * not survive into a request as a literal 2-billion-kbps cap — the
-     * difference between a ceiling nothing exceeds and no ceiling at all is
-     * invisible until something starts formatting the number.
-     */
+    /** High means "the best rung there is", and the sentinel that says so must not survive into a
+     * request as a literal 2-billion-kbps cap. */
     @Test
     fun `high is uncapped rather than capped very high`() {
         assertEquals(Int.MAX_VALUE, DownloadQuality.HIGH.maxKbps)
@@ -183,12 +163,7 @@ class DownloadStoreTest {
 
     // ---- When a download may start -----------------------------------------
 
-    /**
-     * The Wi-Fi-only gate, including the case that is easiest to get backwards:
-     * offline. A null [AppSettings.meteredConnection] means there is no active
-     * network at all, and refusing there would blame a Wi-Fi setting for an
-     * outage — the download is let through to fail on the network and say so.
-     */
+    /** The Wi-Fi-only gate, including the case that is easiest to get backwards: offline. */
     @Test
     fun `wifi-only refuses metered connections and nothing else`() {
         val wifiOnly = AppSettings.wifiOnlyDownloads.value
@@ -215,13 +190,8 @@ class DownloadStoreTest {
         }
     }
 
-    /**
-     * The two settings are independent on purpose, and this is the pairing that
-     * proves it: a capped mobile-data *stream* must not quietly downgrade a
-     * *file*. It used to — the ceiling was what decided whether a download could
-     * be lossless, so someone with their own FLAC server streamed the FLAC and
-     * downloaded a transcode of the same recording.
-     */
+    /** The two settings are independent on purpose, and this is the pairing that proves it: a
+     * capped mobile-data *stream* must not quietly downgrade a *file*. */
     @Test
     fun `a capped streaming ceiling no longer decides what a download keeps`() {
         val cellular = AppSettings.audioQualityCellular.value
@@ -269,11 +239,9 @@ class DownloadStoreTest {
         assertEquals("audio/mpeg", Downloader.Container.MP3.mimeType)
     }
 
-    /**
-     * The reference addon serves HLS from an extensionless `/dash/{id}` and
-     * calls it FLAC. Fetched as a file, that was a tiny `.flac` reported as a
-     * success; it has to be recognised as the index it is.
-     */
+    /** The reference addon serves HLS from an extensionless `/dash/{id}` and calls it FLAC. Fetched
+     * as a file, that was a tiny `.flac` reported as a success; it has to be recognised as the
+     * index it is. */
     @Test
     fun `a manifest is recognised whatever its URL or label says`() {
         assertEquals(

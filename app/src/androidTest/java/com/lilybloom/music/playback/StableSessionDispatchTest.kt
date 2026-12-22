@@ -14,12 +14,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The facade must hand each transport command to the matching method of the
- * delegate (a SessionPlayer in the app), not reduce it to seekTo(index, pos):
- * SessionPlayer gives next/previous/scrub/play their own party, Cast and
- * crossfade handling.
- */
+/** The facade must hand each transport command to the matching method of the delegate (a
+ * SessionPlayer in the app), not reduce it to seekTo(index, pos): SessionPlayer gives
+ * next/previous/scrub/play their own party, Cast and crossfade handling. */
 @OptIn(UnstableApi::class)
 @RunWith(AndroidJUnit4::class)
 class StableSessionDispatchTest {

@@ -27,15 +27,8 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * What LilyBloom Music asks of Google Drive — list its files, write one, read one,
- * delete one — as plain REST calls into the hidden `appDataFolder`.
- *
- * Every file is small: a device's manifest, or one month of one device's
- * listening, gzipped to tens of kilobytes. So each goes up as a single
- * multipart request, and a dropped connection costs one small file, retried
- * on the next run, rather than needing an upload that resumes mid-file.
- */
+/** What LilyBloom Music asks of Google Drive — list its files, write one, read one, delete one — as
+ * plain REST calls into the hidden `appDataFolder`. */
 object DriveApi {
 
     /** The single shared file earlier builds wrote; still read, never written. */

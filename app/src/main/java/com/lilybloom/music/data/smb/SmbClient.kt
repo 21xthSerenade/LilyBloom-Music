@@ -9,13 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.EnumSet
 
-/**
- * Listing (and only listing) over [SmbConnection]: the recursive walk that
- * turns a share into audio rows plus the pictures filed beside them.
- *
- * Server paths are backslash-joined — the wire's own separator. Anything with
- * a forward slash in it is a client-side display path and never goes out.
- */
+/** Listing (and only listing) over [SmbConnection]: the recursive walk that turns a share into
+ * audio rows plus the pictures filed beside them. */
 object SmbClient {
 
     data class Entry(

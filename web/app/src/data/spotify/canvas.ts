@@ -28,11 +28,9 @@ export function metered(): boolean {
   return !!connection?.saveData || connection?.type === 'cellular';
 }
 
-/**
- * The playing track's Canvas (prompt §7.1): looked up only when it can be
- * shown — signed in to Spotify, the setting on, no reduced motion, and not on
- * a metered connection — and only once per track.
- */
+/** The playing track's Canvas (prompt §7.1): looked up only when it can be shown — signed in to
+ * Spotify, the setting on, no reduced motion, and not on a metered connection — and only once per
+ * track. */
 export function useCanvas(): string | null {
   const signedIn = useSpotifySignedIn();
   const enabled = useSpotifySettings((s) => s.canvas);

@@ -26,33 +26,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 
-/**
- * Writes decoded PCM to a [BitPerfectTransport] untouched.
- *
- * Why not Media3's own sink with a custom `AudioOutputProvider`: that sink
- * converts every 24- and 32-bit stream to float before any output sees it,
- * and fades in the first 20 ms after every start and seek. The first loses
- * 32-bit sources outright; the second changes samples, which a DAC playing
- * DoP turns into a burst of noise. This sink does neither. It does the rest
- * of what a sink must — position from the device's own frame count, gapless
- * continuation while the format holds, a drain and reopen when it changes —
- * and nothing else.
- *
- * Volume, playback speed, silence skipping and audio effects are accepted and
- * ignored. Nothing upstream may scale a sample, and a speed other than 1x
- * would have to be resampled to be heard.
- *
- * The one exception, only with [com.lilybloom.music.data.settings.AppSettings.convertForLimitedDac]
- * on, is a track the DAC cannot take at all. [DacFormatConverter] then fits it
- * to what the transport opened at, and the status says so.
- *
- * A pause longer than [IDLE_RELEASE_MS] hands a direct USB or AAudio exclusive
- * device back (see [suspend]), so the DAC can power down while nothing plays.
- * What it had been given but not yet played is kept, and play resumes from
- * that exact frame on a reopened device.
- *
- * All calls arrive on the playback thread, as Media3 guarantees for a sink.
- */
+/** Writes decoded PCM to a [BitPerfectTransport] untouched. Why not Media3's own sink with a custom
+ * `AudioOutputProvider`: that sink converts every 24- and 32-bit stream to float before any output
+ * sees it. */
 @OptIn(UnstableApi::class)
 internal class BitPerfectAudioSink(
     private val outputs: BitPerfectOutputs,
@@ -240,12 +216,8 @@ internal class BitPerfectAudioSink(
                 try {
                     writeOutput()
                 } catch (error: BitPerfectTransportException) {
-                    // A failed write is how a direct route dies, and the caller
-                    // answers it by falling back to the normal output with this
-                    // same buffer. The converter has already advanced the buffer
-                    // by a whole block, so whatever the device did not take has
-                    // to be handed back: otherwise the fallback silently drops
-                    // it [AUD-20].
+                    // A failed write is how a direct route dies, and the caller answers it by
+                    // falling back to the normal output with this same buffer.
                     val taken = output.position()
                     val blockFrames = (blockEnd - before) / input.frameBytes
                     val blockOutputFrames = output.limit() / outputFrameBytes
@@ -259,16 +231,9 @@ internal class BitPerfectAudioSink(
                         // is unconsumed and nothing is written twice.
                         before + (taken / outputFrameBytes) * input.frameBytes
                     } else {
-                        // Either nothing was taken, or a resampler makes the
-                        // accepted prefix unmappable to a source frame: the
-                        // filter's window means output frame k was produced from
-                        // input frames around k * ratio, and the transport
-                        // reports only a byte count for a block that no longer
-                        // exists. No exact source boundary can be derived, so
-                        // the whole block goes back and the stream is marked
-                        // inexact and reported: up to one block may be played a
-                        // second time on the fallback path, which is preferred
-                        // to a silent hole in the audio [AUD-20].
+                        // Either nothing was taken, or a resampler makes the accepted prefix
+                        // unmappable to a source frame: the filter's window means output frame k
+                        // was produced from input frames around k * ratio.
                         if (converter != null) {
                             markInexact()
                             Log.w(
@@ -509,14 +474,9 @@ internal class BitPerfectAudioSink(
         cancelIdleRelease = null
     }
 
-    /**
-     * Hands the device back during a long pause: a USB DAC returns to
-     * Android's driver and can power down, the native worker stops waking,
-     * and an exclusive AAudio stream is closed. [current], the converter and
-     * the clock stay as they are. What the device had accepted but not
-     * played is copied out of [recent], so [resume] can give it to the
-     * reopened device before anything new.
-     */
+    /** Hands the device back during a long pause: a USB DAC returns to Android's driver and can
+     * power down, the native worker stops waking, and an exclusive AAudio stream is closed.
+     * [current], the converter and the clock stay as they are. */
     private fun suspend() {
         val active = transport ?: return
         val history = recent ?: return
@@ -666,12 +626,9 @@ internal class BitPerfectAudioSink(
         }
     }
 
-    /**
-     * Keeps [startMediaTimeUs] in step with the renderer's timestamps, the way
-     * Media3's own sink does: set from the first buffer, and moved when a new
-     * buffer arrives more than [MAX_TIMESTAMP_DRIFT_US] from where the frames
-     * already written say it should.
-     */
+    /** Keeps [startMediaTimeUs] in step with the renderer's timestamps, the way Media3's own sink
+     * does: set from the first buffer, and moved when a new buffer arrives more than
+     * [MAX_TIMESTAMP_DRIFT_US] from where the frames already written say it should. */
     private fun syncTimestamp(input: Input, presentationTimeUs: Long) {
         if (startMediaTimeUs == C.TIME_UNSET) {
             startMediaTimeUs = presentationTimeUs

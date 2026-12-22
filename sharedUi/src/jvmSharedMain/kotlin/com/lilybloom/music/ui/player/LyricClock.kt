@@ -10,41 +10,8 @@ internal data class LyricClockReading(
     val isPlaying: Boolean,
 )
 
-/**
- * The lyric playhead: a clock that runs on its own frames and is *steered* by
- * the player's readings rather than set by them.
- *
- * Three rules, each the answer to a way this has gone wrong before:
- *
- *  1. **A reading is dated by when it was taken, not when it was seen.** The
- *     player is read twice a second and the reading then waits on the main
- *     thread; a busy frame holds it back by as long as the frame takes. Dated
- *     on arrival, a reading from before a half-second stall looked half a
- *     second old. Snapping to it moved the words back; refusing to go back (a
- *     `maxOf` ratchet) froze them until the song caught up; easing back to it
- *     rolled them back a line. All three were the same mistake. Every reading
- *     now carries its own [System.nanoTime] stamp — see `PlaybackPosition` —
- *     and is compared with where the song was *at that moment*.
- *  2. **Nothing but an announced jump moves the words backwards.** The player
- *     says when it seeks, skips or starts over (the `discontinuity` handed to
- *     [frame]); that, and only that, may roll the words back. A reading that
- *     disagrees without one is held back until the next confirms it, and a
- *     confirmed gap behind the words is absorbed by running slower — never by
- *     stopping and never by reversing.
- *  3. **Readings steer, they don't set.** The newest reading, carried forward
- *     at the learned playback rate, is where the song is; the words close the
- *     gap to it by running up to [MAX_SLEW] faster or [MAX_SLOW] slower. The
- *     rate is learned from the readings themselves, which is how a song at
- *     1.25x stays in step without being told.
- *
- * This is what am-lyrics gets from the browser for free: its wipes run on the
- * compositor's own clock, and the host's timestamp only touches them when the
- * two disagree by a lot.
- *
- * All times are milliseconds on the [System.nanoTime] clock. Plain arithmetic
- * with no Compose in it, so it can be tested frame by frame;
- * `rememberLyricClock` is the composable that drives it.
- */
+/** The lyric playhead: a clock that runs on its own frames and is *steered* by the player's
+ * readings rather than set by them. */
 internal class LyricClock(startMs: Long) {
     /** Where the lyrics are drawn, in song milliseconds. */
     var displayedMs: Double = startMs.toDouble()
@@ -116,12 +83,9 @@ internal class LyricClock(startMs: Long) {
         heldDiscontinuity = discontinuity
     }
 
-    /**
-     * Freeze an active stopped display, except for initialization and announced jumps.
-     * A running reading is never paused truth,
-     * even if the observer was started before the UI learned playback had resumed.
-     * Hidden running panels still follow reports, but must extrapolate normally when shown again.
-     */
+    /** Freeze an active stopped display, except for initialization and announced jumps. A running
+     * reading is never paused truth, even if the observer was started before the UI learned
+     * playback had resumed. */
     fun observe(reading: LyricClockReading, nowMs: Double, active: Boolean = true): Long? {
         if (reading.isPlaying) {
             if (active) return null
@@ -142,15 +106,7 @@ internal class LyricClock(startMs: Long) {
         return frame(nowMs, reading.positionMs, reading.sampledAtMs, reading.discontinuity)
     }
 
-    /**
-     * Advance to the frame at [nowMs] and return where the lyrics should be
-     * drawn.
-     *
-     * [reportedMs] is the player's latest reading and [sampledAtMs] when it was
-     * taken, or NaN where nobody said — it is then dated by the first frame that
-     * sees it, the best that can be done. [discontinuity] is any value that
-     * changes when the playhead jumps on purpose; only its changing matters.
-     */
+    /** Advance to the frame at [nowMs] and return where the lyrics should be drawn. */
     fun frame(nowMs: Double, reportedMs: Long, sampledAtMs: Double, discontinuity: Long): Long {
         val firstOfRun = lastNowMs.isNaN()
         if (discontinuity != lastDiscontinuity) {
@@ -223,11 +179,8 @@ internal class LyricClock(startMs: Long) {
             anchor(takenAt, reportedMs, continues = true)
             return
         }
-        // Off with nothing announced. One reading like that is a bad reading;
-        // a second agreeing with it is the song somewhere else. And a run of
-        // them, however they disagree, means the picture so far is what is
-        // wrong — taken rather than refused forever, which is a clock that has
-        // stopped listening.
+        // Off with nothing announced. One reading like that is a bad reading; a second agreeing
+        // with it is the song somewhere else.
         val sinceSuspect = takenAt - suspectAtMs
         val agrees = !suspectAtMs.isNaN() && sinceSuspect >= 0 &&
             abs(reportedMs - (suspectMs + sinceSuspect * rate)) <= tolerance(sinceSuspect)
@@ -251,11 +204,9 @@ internal class LyricClock(startMs: Long) {
         }
     }
 
-    /**
-     * How far a reading [elapsedMs] after the last may stray before it is
-     * doubted: a fixed allowance for the player's own noise, and a little more
-     * the longer the gap, for a rate not yet learned exactly.
-     */
+    /** How far a reading [elapsedMs] after the last may stray before it is doubted: a fixed
+     * allowance for the player's own noise, and a little more the longer the gap, for a rate not
+     * yet learned exactly. */
     private fun tolerance(elapsedMs: Double): Double =
         OUTLIER_MS + abs(elapsedMs) * if (rateSettled) RATE_SLACK else UNSETTLED_RATE_SLACK
 
@@ -278,15 +229,7 @@ internal class LyricClock(startMs: Long) {
         learnRate()
     }
 
-    /**
-     * The rate, measured from the oldest reading within [RATE_WINDOW_MS] to the
-     * newest. Measured between neighbours half a second apart, a few
-     * milliseconds of the player's own jitter was a few percent of rate, and
-     * smoothing that away took long enough that a song at 1.5x had drifted a
-     * third of a second before the clock agreed. Across seconds, the same jitter
-     * is a fraction of a percent; and a rate that is really changing — Automix
-     * easing a tempo back — is still followed within the window.
-     */
+    /** The rate, measured from the oldest reading within [RATE_WINDOW_MS] to the newest. */
     private fun learnRate() {
         val newest = historySize - 1
         if (newest < 1) return
@@ -375,29 +318,23 @@ private fun smoothstep(fraction: Double): Double {
     return t * t * (3.0 - 2.0 * t)
 }
 
-/**
- * A dated reading this far off where the song should be is not noise. Dated
- * properly, readings land within a few tens of milliseconds; this is several
- * times that, and well inside anything a listener would call out of sync.
- */
+/** A dated reading this far off where the song should be is not noise. Dated properly, readings
+ * land within a few tens of milliseconds; this is several times that, and well inside anything a
+ * listener would call out of sync. */
 private const val OUTLIER_MS = 250.0
 
-/**
- * Extra allowance per millisecond between readings, for a rate not known
- * exactly — and a wider one until it has been measured at all, or a song at
- * 1.5x looks like a run of jumps while the clock still thinks it is at 1x.
- */
+/** Extra allowance per millisecond between readings, for a rate not known exactly — and a wider one
+ * until it has been measured at all, or a song at 1.5x looks like a run of jumps while the clock
+ * still thinks it is at 1x. */
 private const val RATE_SLACK = 0.2
 private const val UNSETTLED_RATE_SLACK = 0.75
 
 /** Readings refused in a row before the next is taken whatever it says. */
 private const val MAX_REJECTIONS = 2
 
-/**
- * The rate is measured across readings at least [MIN_RATE_SPAN_MS] and at most
- * [RATE_WINDOW_MS] apart: closer, the player's own jitter is most of what the
- * measurement says; further, a real change of rate is followed too late.
- */
+/** The rate is measured across readings at least [MIN_RATE_SPAN_MS] and at most [RATE_WINDOW_MS]
+ * apart: closer, the player's own jitter is most of what the measurement says; further, a real
+ * change of rate is followed too late. */
 private const val MIN_RATE_SPAN_MS = 900.0
 private const val RATE_WINDOW_MS = 4_000.0
 private const val HISTORY = 16
@@ -410,13 +347,8 @@ private const val PAIR_LEARNING = 0.5
 private const val MIN_RATE = 0.25
 private const val MAX_RATE = 4.0
 
-/**
- * The gap closes with a time constant of [CORRECTION_MS] — 60 ms behind runs
- * about 10 % fast — capped at [MAX_SLEW] faster and [MAX_SLOW] slower. A
- * sweep's speed changes far more than that from one word to the next, so the
- * correction never reads as anything; and at half speed at the slowest, the
- * words never read as stopped.
- */
+/** The gap closes with a time constant of [CORRECTION_MS] — 60 ms behind runs about 10 % fast —
+ * capped at [MAX_SLEW] faster and [MAX_SLOW] slower. */
 private const val CORRECTION_MS = 600.0
 private const val MAX_SLEW = 0.25
 private const val MAX_SLOW = 0.5

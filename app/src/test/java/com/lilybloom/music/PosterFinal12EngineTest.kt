@@ -17,12 +17,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The final12 poster engine's pure halves: the layer default, the
- * arrangement presets' 3D star effect, the encoder and frame rate
- * choices, the GIF LZW table and the streamed motion photo header.
- * Drawing and encoding themselves run on the device.
- */
+/** The final12 poster engine's pure halves: the layer default, the arrangement presets' 3D star
+ * effect, the encoder and frame rate choices, the GIF LZW table and the streamed motion photo
+ * header. Drawing and encoding themselves run on the device. */
 class PosterFinal12EngineTest {
 
     @Test

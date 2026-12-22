@@ -11,12 +11,9 @@ package com.lilybloom.music.playback.audio.bitperfect
 
 import android.os.SystemClock
 
-/**
- * Remembers streams the exclusive output refused, but only for a retry
- * window. A DAC held by another app, a transient permission failure or a
- * just-replugged endpoint should not disable bit-perfect output for the rest
- * of the process.
- */
+/** Remembers streams the exclusive output refused, but only for a retry window. A DAC held by
+ * another app, a transient permission failure or a just-replugged endpoint should not disable
+ * bit-perfect output for the rest of the process. */
 internal class FailedOpenCache(
     private val ttlMs: Long = 30_000L,
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },

@@ -10,13 +10,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/**
- * A display-frame clock for the AutoMix reveal. The controller publishes the audio
- * position every 20-30ms; read alone, that moved the mask in ~33 steps a second on a
- * 120Hz screen, which looked like a low-fps transition however fast frames rendered.
- * Readers of [progress] in a draw or layer scope are invalidated on every frame while
- * a reveal window is running, and see the sample carried forward to that frame. Main only.
- */
+/** A display-frame clock for the AutoMix reveal. The controller publishes the audio position every
+ * 20-30ms; read alone, that moved the mask in ~33 steps a second on a 120Hz screen, which looked
+ * like a low-fps transition however fast frames rendered. */
 internal object AutoMixRevealClock {
     private val frame = mutableLongStateOf(0L)
     private var shownGeneration = Long.MIN_VALUE

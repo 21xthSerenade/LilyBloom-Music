@@ -6,13 +6,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The translation from this device's clock to the party's.
- *
- * What matters is which sample is believed: the shortest round trip, not the newest and not an
- * average, because one request stuck behind a radio wake-up is wrong by hundreds of milliseconds
- * and averaging folds that error in rather than discarding it.
- */
+/** The translation from this device's clock to the party's. What matters is which sample is
+ * believed: the shortest round trip, not the newest and not an average. */
 class ServerClockTest {
 
     private var now = 1_000L

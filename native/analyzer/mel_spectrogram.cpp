@@ -86,14 +86,7 @@ double MelToHz(double mel) {
   return f_sp * mel;
 }
 
-// One triangular mel filter, stored as the run of FFT bins it actually
-// covers.
-//
-// Sparse rather than a dense [bins][mels] matrix on purpose: a triangle
-// spans a handful of bins, so the dense form is 98% zeros and costs
-// 513 x 128 multiplies per frame -- around 800 million for a four-minute
-// track, several seconds of pure zero-multiplying. Storing the run makes
-// the same work about 1,000 multiplies per frame.
+// One triangular mel filter, stored as the run of FFT bins it actually covers.
 struct MelFilter {
   size_t first_bin = 0;
   std::vector<double> weights;

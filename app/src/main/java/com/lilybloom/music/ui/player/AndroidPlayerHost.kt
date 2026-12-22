@@ -54,12 +54,9 @@ import kotlinx.coroutines.flow.stateIn
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/**
- * The phone's answers to [PlayerHost]: AppSettings, the Media3 Canvas decoder,
- * AudioRouting and the music stream's volume, the party, and the lyric
- * translation endpoint — each exactly what the player read directly before it
- * moved into the shared module.
- */
+/** The phone's answers to [PlayerHost]: AppSettings, the Media3 Canvas decoder, AudioRouting and
+ * the music stream's volume, the party, and the lyric translation endpoint — each exactly what the
+ * player read directly before it moved into the shared module. */
 class AndroidPlayerHost(context: Context) : PlayerHost {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -333,11 +330,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     ) = AndroidLyricsShareSheet(hazeState = hazeState, request = request, onDismiss = onDismiss)
 }
 
-/**
- * The output's format line, and whether the track is reaching the DAC
- * bit-perfect. On the exclusive output the format is the one written to
- * the DAC, not the ordinary AudioTrack's, which is idle meanwhile.
- */
+/** The output's format line, and whether the track is reaching the DAC bit-perfect. On the
+ * exclusive output the format is the one written to the DAC, not the ordinary AudioTrack's, which
+ * is idle meanwhile. */
 private fun AudioOutputStatus.Snapshot.toOutputFormat(bitPerfect: BitPerfectOutput.Status): OutputFormatUi {
     val encoding = if (bitPerfect.active) "${bitPerfect.outputBits}-bit PCM" else AudioOutputStatus.encodingLabel(this)
     val rate = (if (bitPerfect.active) bitPerfect.sampleRateHz else actualSampleRateHz)?.takeIf { it > 0 }
@@ -362,11 +357,9 @@ private fun ListenTogether.State.toPartyUi() = PartyUi(
     code = code,
 )
 
-/**
- * The volume bar's level: the receiver's while the music is on one, the DAC's
- * own while direct USB output drives it, the music stream's otherwise. The two are different numbers on different devices, and
- * the bar must never show one while moving the other.
- */
+/** The volume bar's level: the receiver's while the music is on one, the DAC's own while direct USB
+ * output drives it, the music stream's otherwise. The two are different numbers on different
+ * devices, and the bar must never show one while moving the other. */
 private class CastAwareVolume(
     private val system: SystemVolume,
     scope: CoroutineScope,

@@ -6,11 +6,9 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/**
- * The parts of `androidx.core.graphics.ColorUtils` the artwork code uses,
- * ported as written so the phone's numbers do not move: HSL both ways and
- * relative luminance. Colours are packed ARGB ints, as there.
- */
+/** The parts of `androidx.core.graphics.ColorUtils` the artwork code uses, ported as written so the
+ * phone's numbers do not move: HSL both ways and relative luminance. Colours are packed ARGB ints,
+ * as there. */
 object ColorUtils {
 
     fun colorToHSL(color: Int, outHsl: FloatArray) {

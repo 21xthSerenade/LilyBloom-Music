@@ -81,12 +81,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * One card of the year story, drawn over the backdrop the shell has already
- * laid down. Every card follows the same three beats: the line that sets it up,
- * the reveal at [YearSlide.revealAtMs] (which is when the clip's chorus lands),
- * and the detail after it.
- */
+/** One card of the year story, drawn over the backdrop the shell has already laid down. */
 @Composable
 fun YearSlideContent(slide: YearSlide, year: ReplayYear, palette: MeshPalette) {
     val accent = remember(palette) { accentOf(palette) }
@@ -201,17 +196,8 @@ private fun ColumnScope.Opener(year: ReplayYear, accent: Color, confetti: List<C
     Spacer(Modifier.height(8.dp))
 }
 
-/**
- * The year's covers as a tilted wall: three rows drifting in turn left and
- * right, wider than the card so it runs off both edges, and fading out at the
- * top and bottom. The rows sweep in from their own sides at [start] while the
- * whole wall settles back from a little too close.
- *
- * Each row is the same few covers over and over, so it loops without a seam:
- * it moves by less than one run of covers, then starts again where the next
- * run is identical. All the movement is read in layers off the slide's clock,
- * so nothing here recomposes as it drifts.
- */
+/** The year's covers as a tilted wall: three rows drifting in turn left and right, wider than the
+ * card so it runs off both edges, and fading out at the top and bottom. */
 @Composable
 private fun CoverWall(year: ReplayYear, start: Long, modifier: Modifier) {
     val clock = LocalSlideClock.current
@@ -312,11 +298,8 @@ private fun CoverWall(year: ReplayYear, start: Long, modifier: Modifier) {
     }
 }
 
-/**
- * SF Pro's Heavy cut, for the year alone. The app's own family stops at Bold
- * (its W900 falls back to that), which is too light for the one word the
- * story opens on.
- */
+/** SF Pro's Heavy cut, for the year alone. The app's own family stops at Bold (its W900 falls back
+ * to that), which is too light for the one word the story opens on. */
 private val YearDigits = FontFamily(Font(R.font.sf_pro_display_heavy, FontWeight.W900))
 
 private val WALL_COVER = 96.dp
@@ -999,11 +982,9 @@ private fun SummaryStat(label: String, value: String, start: Long, modifier: Mod
 
 // ── Colour ──────────────────────────────────────────────────────────────────
 
-/**
- * The card's highlight: the most colourful of its four mesh colours, lifted
- * until it reads against the darkened backdrop. Sampled from the card's own
- * palette so every card's accent belongs to its backdrop.
- */
+/** The card's highlight: the most colourful of its four mesh colours, lifted until it reads against
+ * the darkened backdrop. Sampled from the card's own palette so every card's accent belongs to its
+ * backdrop. */
 internal fun accentOf(palette: MeshPalette): Color {
     val hsl = FloatArray(3)
     val best = palette.colors.maxByOrNull { color ->

@@ -89,12 +89,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
-/**
- * The colours of an iOS-style menu panel: a charcoal or frost slab with its
- * own label greys, rather than the theme's surface roles — the panel floats
- * over artwork as often as over a page, and the theme's containers were tuned
- * for neither.
- */
+/** The colours of an iOS-style menu panel: a charcoal or frost slab with its own label greys,
+ * rather than the theme's surface roles — the panel floats over artwork as often as over a page,
+ * and the theme's containers were tuned for neither. */
 @Immutable
 data class IosMenuColors(
     val dark: Boolean,
@@ -136,14 +133,8 @@ private val LightMenu = IosMenuColors(
 )
 
 
-/**
- * The rows of one open menu, registered by window bounds, so a finger
- * that presses, holds and drags can highlight the row it slides onto and
- * pick it on release — the iOS menu gesture, whether the finger started
- * on the ⋮ that opened the menu (see [MenuAnchor]'s drag session) or on
- * a row of the already-open panel. Plain taps never touch this: they
- * land through each row's own click as before.
- */
+/** The rows of one open menu, registered by window bounds, so a finger that presses, holds and
+ * drags can highlight the row it slides onto and pick it on release — the iOS menu gesture. */
 internal class MenuDragRegistry {
     class Entry(
         val bounds: () -> Rect?,
@@ -209,12 +200,8 @@ internal fun rememberMenuDragTarget(
     return registry to state.takeIf { registry != null }
 }
 
-/**
- * Press-hold-drag on a menu row: nothing is consumed until the finger
- * travels past the touch slop, so a tap (and a trailing switch) behaves
- * exactly as before; past it, the highlight follows the finger across
- * rows and the release picks the row it rests on.
- */
+/** Press-hold-drag on a menu row: nothing is consumed until the finger travels past the touch slop,
+ * so a tap (and a trailing switch) behaves exactly as before; past it. */
 internal fun Modifier.menuDragSelect(
     registry: MenuDragRegistry?,
     state: MenuDragTargetState?,
@@ -278,19 +265,8 @@ private val IosMenuShadowShape: Shape = RoundedCornerShape(30.dp)
 /** Wide enough for "Remove from listening history" on one line or two. */
 val IosMenuWidth = 256.dp
 
-/**
- * Shadow, slab and rim — the menu's material, without its contents.
- *
- * [translucent] lets what is behind show through the slab, as iOS menus do.
- * Something behind has to be blurred for that to read as frost rather than as
- * a page seen through tinted glass, so it is only translucent when it can blur
- * what is under it, under the slab only and for as long as the panel is up:
- * [backdrop] — the player recorded live, blurred with the page's hue drawn up —
- * or else [hazeState], the page's own haze, which every page is a source of.
- *
- * "Reduce dynamic blur" turns the frost off and the slab opaque: an unblurred
- * page seen through it is exactly what the frost was there to prevent.
- */
+/** Shadow, slab and rim — the menu's material, without its contents. [translucent] lets what is
+ * behind show through the slab, as iOS menus do. */
 @Composable
 fun Modifier.iosMenuPanel(
     colors: IosMenuColors = iosMenuColors(),
@@ -337,11 +313,9 @@ fun Modifier.iosMenuShadow(shape: Shape = IosMenuShape): Modifier = shadow(
     spotColor = Color.Black.copy(alpha = 0.30f),
 )
 
-/**
- * The menu panel's frost drawn from a recorded [backdrop], in [shape] under
- * [fill] — the panel's own, and the player's drawers' and popups', so the two
- * are one material (see [com.lilybloom.music.ui.player.PlayerFrost]).
- */
+/** The menu panel's frost drawn from a recorded [backdrop], in [shape] under [fill] — the panel's
+ * own, and the player's drawers' and popups', so the two are one material (see
+ * [com.lilybloom.music.ui.player.PlayerFrost]). */
 fun Modifier.menuBackdropFrost(backdrop: Backdrop, shape: Shape, fill: Color): Modifier = drawBackdrop(
     backdrop = backdrop,
     shape = { shape },
@@ -446,14 +420,9 @@ fun RowScope.IosMenuQuickAction(
     }
 }
 
-/**
- * One line of an iOS-style menu: the glyph leading in a fixed column, so the
- * labels line up whether a row has one or not, then the label with an
- * optional dimmer line under it, and an optional value at the far end.
- *
- * Pressing paints a rounded fill under the row rather than a ripple, the way
- * the panel's own platform does it.
- */
+/** One line of an iOS-style menu: the glyph leading in a fixed column, so the labels line up
+ * whether a row has one or not, then the label with an optional dimmer line under it, and an
+ * optional value at the far end. */
 @Composable
 fun IosMenuRow(
     label: String,
@@ -548,26 +517,8 @@ fun IosMenuRow(
     }
 }
 
-/**
- * A menu hung off a button rather than lifted out of a list — every ⋮ and ⋯ in
- * the app opens its menu this way. The iOS panel lines its trailing edge up
- * with [anchor]'s and grows out of the corner nearest the button: for one in
- * the lower half of the screen, as the player's ⋯ is, it settles at the bottom
- * and grows from its bottom corner; for one higher up, a row's ⋮ near the top
- * of a list, it hangs down from the button's top and grows from its top
- * corner. With no anchor it takes the bottom end.
- *
- * Drawn in place, over whatever it is composed on top of — the player puts it
- * inside its own sheet, so [backdrop], the player recorded live, can be
- * blurred under the panel; over a page, [hazeState] is the page's haze and
- * does the same (see [iosMenuPanel]). Both of the app's accessibility
- * switches hold: "Reduce animation" (or the system's animator scale at zero)
- * makes the growth a short fade, and "Reduce dynamic blur" an opaque slab.
- *
- * [item] is non-null while the menu is wanted. The last one is kept so the
- * panel can play its way out after the caller has already let go of it, the
- * same arrangement [HeldContextMenu] uses.
- */
+/** A menu hung off a button rather than lifted out of a list — every ⋮ and ⋯ in the app opens its
+ * menu this way. */
 @Composable
 fun <T : Any> IosMenuPopover(
     item: T?,
@@ -623,14 +574,9 @@ fun <T : Any> IosMenuPopover(
     val progress = remember { Animatable(0f) }
     LaunchedEffect(open) {
         if (open) {
-            // The opening frame is the heaviest the menu has: every row
-            // composed and measured, the player pausing its canvas, and the
-            // still the frost blurs taken and read back. Grown from that frame,
-            // the spring — which runs on the clock — jumps across it. So the
-            // panel waits, unseen, for that frame and the still to be done;
-            // not when it is coming back from part-way out. Only a still
-            // the panel will frost with is waited for: with no glass, or the
-            // blur reduced, none is taken.
+            // The opening frame is the heaviest the menu has: every row composed and measured, the
+            // player pausing its canvas, and the still the frost blurs taken and read back. Grown
+            // from that frame, the spring — which runs on the clock — jumps across it.
             if (progress.value == 0f) {
                 withFrameNanos { }
                 withFrameNanos { }
@@ -686,14 +632,9 @@ fun <T : Any> IosMenuPopover(
                         onClick = onDismiss,
                     ),
             )
-            // The panel's shadow, cast by a plate of its own behind it: the
-            // panel is drawn into a layer of its own size (see the placement
-            // below), which would cut a shadow of its own off at its edges.
-            // Cast from a plain rounded rect: a shadow that size is a blur
-            // deep enough that the continuous corner can't be told from it,
-            // and the GPU draws a rounded rect's straight off, where a path's
-            // is a mask the size of the panel rasterized on the CPU — again
-            // at each new scale, every frame of the growth.
+            // The panel's shadow, cast by a plate of its own behind it: the panel is drawn into a
+            // layer of its own size (see the placement below), which would cut a shadow of its own
+            // off at its edges.
             Box(Modifier.iosMenuShadow(IosMenuShadowShape))
             Box(
                 Modifier
@@ -707,15 +648,9 @@ fun <T : Any> IosMenuPopover(
                     ),
                 propagateMinConstraints = true,
             ) {
-                // The rows in a layer of their own. The frost under them is
-                // drawn again on every frame of the growth — it holds the
-                // still in place while the panel scales over it — and drawn
-                // in the same layer, every label and glyph went with it, each
-                // frame at a new scale: rasterized again and uploaded again on
-                // the render thread. Apart, they are drawn once, full size,
-                // and only scaled. On a dark panel that layer is the blend's
-                // own, added onto the frost; on a light one it would wash the
-                // dark labels out, so it stays plain.
+                // The rows in a layer of their own. The frost under them is drawn again on every
+                // frame of the growth — it holds the still in place while the panel scales over it
+                // — and drawn in the same layer, every label and glyph went with it.
                 CompositionLocalProvider(LocalMenuDragRegistry provides dragRegistry) {
                 Column(
                     Modifier
@@ -769,12 +704,7 @@ fun <T : Any> IosMenuPopover(
             shadowPlate.placeWithLayer(panelX, panelY, layerBlock = growth)
             panel.placeWithLayer(panelX, panelY) {
                 growth()
-                // Drawn full size into a layer of its own, and only that
-                // picture scaled. Scaled as it was drawn, the panel's
-                // continuous corners — a path, not a rounded rect — were
-                // rasterized again on the CPU for its clips and rim at every
-                // new scale, and uploaded again, frame after frame of the
-                // growth. At one size the masks are made once and kept.
+                // Drawn full size into a layer of its own, and only that picture scaled.
                 compositingStrategy = CompositingStrategy.Offscreen
             }
         }

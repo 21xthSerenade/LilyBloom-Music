@@ -20,13 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Regression tests for Direct AudioTrack negotiation across sample rates and sources.
- *
- * Verifies that the decision to use Direct AudioTrack vs fallback to AudioFlinger mixer
- * is driven strictly by route capabilities, Android runtime support, and user preference,
- * never by whether the source is local or streaming.
- */
+/** Regression tests for Direct AudioTrack negotiation across sample rates and sources. */
 class DirectAudioStreamingRegressionTest {
 
     private fun flacSource(sampleRate: Int, bitDepth: Int = 24) = SourceDescriptor(

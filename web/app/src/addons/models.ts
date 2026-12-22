@@ -1,9 +1,5 @@
-/**
- * The addon protocol's wire shapes (AddonModels.kt). An addon is an ordinary
- * HTTP server answering `/manifest.json`, `/search?q=` and `/stream/{id}` with
- * JSON; nothing of it ever runs here. Parsing is lenient, as on the phone: an
- * odd field costs that field, never the whole answer.
- */
+/** The addon protocol's wire shapes (AddonModels.kt). An addon is an ordinary HTTP server answering
+ * `/manifest.json`, `/search?q=` and `/stream/{id}` with JSON; nothing of it ever runs here. */
 
 // ── Lenient readers ─────────────────────────────────────────────────────────
 

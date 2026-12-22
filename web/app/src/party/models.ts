@@ -1,8 +1,5 @@
-/**
- * The party server's wire format, one-for-one (PartyModels.kt). The server
- * speaks camelCase and `backend/README.md` is the contract: rename a field on
- * both sides, never paper over it here.
- */
+/** The party server's wire format, one-for-one (PartyModels.kt). The server speaks camelCase and
+ * `backend/README.md` is the contract: rename a field on both sides, never paper over it here. */
 
 /** A song as the party knows it: enough to name and show it. How each device plays it is its own business. */
 export interface PartyTrack {

@@ -71,24 +71,15 @@ object SpotifyLibrary {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
 
-    /**
-     * The last playlist list read, and when. The Library tab now draws the
-     * playlists inline and the Spotify page draws them again, and tabs are
-     * recomposed on every visit — without this, each visit would re-page the
-     * whole library and flash a spinner over playlists already known.
-     * Keyed by the bearer it was read with, so a different account signing
-     * in never sees the previous account's list.
-     */
+    /** The last playlist list read, and when. The Library tab now draws the playlists inline and
+     * the Spotify page draws them again, and tabs are recomposed on every visit — without this. */
     @Volatile
     private var playlistCache: Triple<Int, Long, List<SpotifyPlaylist>>? = null
 
     private const val PLAYLIST_CACHE_MS = 5 * 60 * 1000L
 
-    /**
-     * Every playlist in the library, however many pages it takes. Served
-     * from [playlistCache] while it is fresh; [force] (a pull to refresh)
-     * always re-reads.
-     */
+    /** Every playlist in the library, however many pages it takes. Served from [playlistCache]
+     * while it is fresh; [force] (a pull to refresh) always re-reads. */
     suspend fun playlists(force: Boolean = false): List<SpotifyPlaylist> = withContext(Dispatchers.IO) {
         val headers = authHeaders()
         val key = headers["Authorization"].hashCode()
@@ -114,11 +105,8 @@ object SpotifyLibrary {
         playlists
     }
 
-    /**
-     * Every track of a playlist, however long. [onPage] gets the running list
-     * after each page, so a thousand-song playlist fills in as it loads
-     * rather than appearing all at once at the end.
-     */
+    /** Every track of a playlist, however long. [onPage] gets the running list after each page, so
+     * a thousand-song playlist fills in as it loads rather than appearing all at once at the end. */
     suspend fun tracks(
         playlistId: String,
         onPage: (List<SpotifyTrack>) -> Unit = {},
@@ -175,11 +163,9 @@ object SpotifyLibrary {
         return parseTrackPage(gql("fetchPlaylist", PLAYLIST, variables, headers))
     }
 
-    /**
-     * The playlist's cover at its largest. The library list only carries a
-     * thumbnail, which looks soft once it fills a playlist page's header, so
-     * the page asks for the real image after it opens.
-     */
+    /** The playlist's cover at its largest. The library list only carries a thumbnail, which looks
+     * soft once it fills a playlist page's header, so the page asks for the real image after it
+     * opens. */
     suspend fun cover(playlistId: String): String? = withContext(Dispatchers.IO) {
         if (playlistId == LIKED_ID) return@withContext LIKED_COVER
         val variables = buildJsonObject {
@@ -320,11 +306,8 @@ internal fun parseLikedPage(root: JsonObject): Triple<List<SpotifyTrack>, Int, I
     return Triple(items, tracks.int("totalCount") ?: rawItems.size, rawItems.size)
 }
 
-/**
- * The widest source of an image's first entry. Spotify lists a playlist's
- * sizes in no fixed order — a 60px thumbnail can come last — so the list is
- * read by width rather than by position.
- */
+/** The widest source of an image's first entry. Spotify lists a playlist's sizes in no fixed order
+ * — a 60px thumbnail can come last — so the list is read by width rather than by position. */
 private fun largestSource(images: JsonObject?): String? =
     images?.arr("items")?.firstOrNull()?.jsonObject?.arr("sources")
         ?.mapNotNull { source ->

@@ -6,11 +6,8 @@ import { matchPatternsFor, SITE_ORIGINS } from './site.config';
 /** LILYBLOOM_STORE_BUILD=1 for a Chrome Web Store upload. */
 const STORE_BUILD = process.env.LILYBLOOM_STORE_BUILD === '1';
 
-/**
- * Discord presence is user-token automation (prompt §7.3), so it is a build
- * flag: on for the site's own zips, off for a Web Store upload unless
- * DISCORD_PRESENCE=1 says otherwise.
- */
+/** Discord presence is user-token automation (prompt §7.3), so it is a build flag: on for the
+ * site's own zips, off for a Web Store upload unless DISCORD_PRESENCE=1 says otherwise. */
 const DISCORD_PRESENCE = process.env.DISCORD_PRESENCE ? process.env.DISCORD_PRESENCE === '1' : !STORE_BUILD;
 const DISCORD_ORIGINS = ['https://discord.com/*'];
 

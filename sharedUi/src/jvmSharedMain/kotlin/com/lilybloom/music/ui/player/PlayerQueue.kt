@@ -126,15 +126,9 @@ import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Swallows whatever scroll the queue list itself didn't use. The player is a
- * ModalBottomSheet, and the sheet's own nested-scroll handler reads that
- * leftover as "drag me down" — so scrolling the queue would slide the player
- * away. Consuming it here keeps the gesture inside the list.
- *
- * A downward *fling* has to be caught in the pre-phase, before the sheet sees
- * it, but only at the top of the list — otherwise the queue could never fling.
- */
+/** Swallows whatever scroll the queue list itself didn't use. The player is a ModalBottomSheet, and
+ * the sheet's own nested-scroll handler reads that leftover as "drag me down" — so scrolling the
+ * queue would slide the player away. */
 internal fun keepScrollInList(listState: LazyListState) = object : NestedScrollConnection {
     override fun onPostScroll(
         consumed: Offset,
@@ -148,23 +142,8 @@ internal fun keepScrollInList(listState: LazyListState) = object : NestedScrollC
     override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
 }
 
-/**
- * How a queue row moves when the running order changes under it.
- *
- * Placement only — the fades are off deliberately. A row Compose treats as
- * removed or inserted goes on being drawn at the slot it used to hold for as
- * long as it takes to fade, and a queue row's background is transparent: the
- * fading copy and whichever row is sliding through that slot both draw their
- * title and artist into the same few pixels, which reads as one song's name
- * printed over another's rather than as anything moving. Without the fades a
- * row that leaves is gone the moment it leaves, so movement is the only thing
- * left to see.
- *
- * Bounded rather than the default spring for a related reason: every track
- * change moves the section boundary — see [autoplaySectionStart] — so the
- * newly current row and the AutoPlay heading trade places, and a low-stiffness
- * spring is still visibly settling that trade long after the track changed.
- */
+/** How a queue row moves when the running order changes under it. Placement only — the fades are
+ * off deliberately. */
 private val QUEUE_ROW_MOTION = queueHeadingTween<IntOffset>()
 
 /** Keep a receding deck from pulling the current scroll back towards the start. */
@@ -321,13 +300,9 @@ private fun LazyItemScope.queueMotion(reduceAnimation: Boolean, animatePlacement
         placementSpec = if (animatePlacement) QUEUE_ROW_MOTION else null,
     )
 
-/**
- * Keep hidden headings only after a visible section. Zero-height leading slots
- * make the visible start differ from the lazy list's logical scroll boundary.
- * Keep the primary/history anchors in real slots. Standalone leading headings
- * keep a slot only while visible or transitioning. Later headings keep their
- * live visibility/height animations, never detached lazy exits.
- */
+/** Keep hidden headings only after a visible section. Zero-height leading slots make the visible
+ * start differ from the lazy list's logical scroll boundary. Keep the primary/history anchors in
+ * real slots. */
 private fun LazyListScope.queueHeadingItem(
     key: String,
     visible: Boolean,
@@ -368,13 +343,9 @@ private fun LazyListScope.queueHeadingItem(
     }
 }
 
-/**
- * Lazy-list index of the first upcoming section's heading, mirroring the slots
- * [InlineQueue] emits. Without history, absent leading headings emit no slot, so
- * the first upcoming heading is index zero. After history, every later heading
- * keeps a slot (zero-height while hidden); a lazy list skips zero-height leading
- * items, so this targets the first heading that is actually shown.
- */
+/** Lazy-list index of the first upcoming section's heading, mirroring the slots [InlineQueue]
+ * emits. Without history, absent leading headings emit no slot, so the first upcoming heading is
+ * index zero. */
 private fun upcomingStartIndex(tracks: QueueTracks, useSourceHeaders: Boolean): Int {
     if (tracks.history.isEmpty()) return 0
     val userHeading = 1 + tracks.history.size
@@ -807,12 +778,9 @@ internal fun InlineQueue(
     }
 }
 
-/**
- * One section's rows. The row being dragged stays in the list as an invisible
- * stand-in: it keeps the gesture and trades slots with its neighbours, which
- * slide aside, while the copy the user sees is drawn over the list by
- * [InlineQueue].
- */
+/** One section's rows. The row being dragged stays in the list as an invisible stand-in: it keeps
+ * the gesture and trades slots with its neighbours, which slide aside, while the copy the user
+ * sees is drawn over the list by [InlineQueue]. */
 private fun LazyListScope.queueSection(
     rows: QueueSectionRows,
     section: QueueSection,
@@ -1233,32 +1201,14 @@ private fun StandaloneAutoplayHeading(
     }
 }
 
-/**
- * How far in from either end of the queue a held row starts scrolling the list,
- * and how fast it scrolls once it is all the way at the edge.
- *
- * The zone is a shade deeper than the 28.dp the list fades out over, so the
- * list is already moving by the time the row begins to disappear into the fade
- * rather than only once it has. The speed at the edge is about six rows a
- * second: quick enough to cross a long queue without waiting on it, slow
- * enough to still read the titles going past and stop on the right one.
- */
+/** How far in from either end of the queue a held row starts scrolling the list, and how fast it
+ * scrolls once it is all the way at the edge. */
 private val QUEUE_EDGE_SCROLL_ZONE = 40.dp
 private val QUEUE_EDGE_SCROLL_SPEED = 340.dp
 
-/**
- * The pace, in pixels a second, to scroll a list at while a row occupying
- * [top] to [bottom] is held in a viewport spanning [viewportStart] to
- * [viewportEnd] — negative towards the start of the list, positive towards its
- * end, and zero while the row is clear of both edges.
- *
- * Ramped by how far into the [zone] the row has reached, so how fast the queue
- * goes by stays the user's to choose — but from a fifth of [speed] rather than
- * from nothing, since a row just inside the zone should visibly move the list
- * instead of creeping a pixel a second until it is pushed further. A viewport
- * too short to hold the row clear of both edges at once scrolls neither way,
- * rather than picking one arbitrarily and running away with it.
- */
+/** The pace, in pixels a second, to scroll a list at while a row occupying [top] to [bottom] is
+ * held in a viewport spanning [viewportStart] to [viewportEnd] — negative towards the start of the
+ * list, positive towards its end. */
 fun edgeScrollSpeed(
     top: Float,
     bottom: Float,
@@ -1316,15 +1266,8 @@ private fun rememberQueueDrag(
     return drag
 }
 
-/**
- * The one drag [InlineQueue] can have at a time.
- *
- * Everything turns on [heldCenter], where the finger holds the row's centre in
- * the list's viewport. Only the finger moves it. Swaps are read off the live
- * layout against it, each sent to the player the moment the row crosses a
- * neighbour, and the row itself is drawn at [heldTop] by an overlay — never
- * from its own slot, which jumps a whole row the frame a swap lands.
- */
+/** The one drag [InlineQueue] can have at a time. Everything turns on [heldCenter], where the
+ * finger holds the row's centre in the list's viewport. Only the finger moves it. */
 private class QueueDrag(private val listState: LazyListState) {
     var tracks = QueueTracks.EMPTY
     var onMove: (Int, Int) -> Unit = { _, _ -> }

@@ -47,11 +47,9 @@ import com.lilybloom.music.ui.tv.theme.TvGlass
 import com.lilybloom.music.ui.tv.theme.TvType
 import kotlinx.coroutines.launch
 
-/**
- * Explore, laid out as the phone's: every mood and genre in one grid (the
- * server's sections only decide the order), each a colour-striped duotone
- * sleeve. Choosing one opens its playlists as shelves; Back returns to the grid.
- */
+/** Explore, laid out as the phone's: every mood and genre in one grid (the server's sections only
+ * decide the order), each a colour-striped duotone sleeve. Choosing one opens its playlists as
+ * shelves; Back returns to the grid. */
 @Composable
 fun TvExploreScreen(
     viewModel: MainViewModel,

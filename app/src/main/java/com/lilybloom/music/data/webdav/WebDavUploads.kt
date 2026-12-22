@@ -14,18 +14,8 @@ import java.io.File
 import java.io.InputStream
 import java.util.Locale
 
-/**
- * Copies on-device tracks to the configured WebDAV server. Copy, not move:
- * the local file stays where it was, so this never needs delete permission
- * and never rewrites the Downloads record — the server copy simply shows up
- * in the WebDAV library on its next listing.
- *
- * One batch runs sequentially on IO. Parallel PUTs would finish sooner on
- * Wi-Fi and fall over on a metered connection, and ordering is what makes a
- * multi-conflict batch answerable: each clash suspends on [conflict], the
- * activity's dialog answers it, and an "apply to all" answer carries the rest
- * of the batch without another popup.
- */
+/** Copies on-device tracks to the configured WebDAV server. Copy, not move: the local file stays
+ * where it was, so this never needs delete permission and never rewrites the Downloads record. */
 object WebDavUploads {
 
     sealed interface TrackState {
@@ -62,12 +52,8 @@ object WebDavUploads {
     private val _conflict = MutableStateFlow<ConflictRequest?>(null)
     val conflict: StateFlow<ConflictRequest?> = _conflict.asStateFlow()
 
-    /**
-     * Whether [song] can be sent at all: a file on this device, not a track
-     * already living on the server and not a remote stream wearing a
-     * `localUri`. Readability itself is checked at upload time and reported
-     * per track — this is only the cheap gate for showing the row.
-     */
+    /** Whether [song] can be sent at all: a file on this device, not a track already living on the
+     * server and not a remote stream wearing a `localUri`. */
     fun isUploadable(song: Song): Boolean {
         if (WebDavConfig.isWebDavId(song.videoId)) return false
         val uri = song.localUri?.let { runCatching { Uri.parse(it) }.getOrNull() } ?: return false
@@ -164,20 +150,8 @@ object WebDavUploads {
 
     private data class Sendable(val source: UploadSource, val discard: () -> Unit)
 
-    /**
-     * What actually goes up the wire: the file itself, or — when it is one of
-     * this app's downloads saved without its cover — a staged copy with the
-     * cover topped up first.
-     *
-     * The gates matter more than the machinery. Only [MediaTagger]'s three
-     * containers are touched, only files already carrying no picture are
-     * candidates, and only downloads qualify: their tags are catalogue values
-     * this app wrote, so topping up a missing cover cannot clobber anything
-     * the listener authored. A hand-tagged rip keeps its bytes exactly.
-     *
-     * Best-effort throughout: any failure falls back to the file as it stands,
-     * because a missing cover must never fail an upload.
-     */
+    /** What actually goes up the wire: the file itself, or — when it is one of this app's downloads
+     * saved without its cover — a staged copy with the cover topped up first. */
     private suspend fun prepareUpload(context: Context, song: Song, ext: String): Sendable {
         val direct = { source: UploadSource -> Sendable(source) {} }
         val original = openSource(context, song) ?: throw WebDavException("Could not read this file")

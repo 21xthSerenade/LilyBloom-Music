@@ -1,16 +1,7 @@
 package com.lilybloom.music.data.remote
 
-/**
- * Cover pictures embedded in audio files, read through bounded ranged
- * access instead of downloading whole tracks.
- *
- * Only the tag regions are ever touched: an ID3v2 tag, a FLAC metadata
- * chain, an MP4 box walk or the first Ogg pages. Anything unparseable —
- * exotic flags, encryption, a picture bigger than [MAX_PICTURE_BYTES] —
- * reads as absent rather than as an error, because a missing cover must
- * never fail whatever asked for one. WAV is deliberately unsupported: its
- * metadata lives in RIFF chunks a good number of players ignore outright.
- */
+/** Cover pictures embedded in audio files, read through bounded ranged access instead of
+ * downloading whole tracks. */
 object EmbeddedArt {
 
     data class Picture(val bytes: ByteArray, val mime: String)
@@ -423,11 +414,9 @@ object EmbeddedArt {
             (bytes[at + 3].toInt() and 0x7F)
     }
 
-    /**
-     * Unsigned 32-bit big-endian, saturated: every caller needs an array
-     * index or a length out of it, and a value past 2GB fails every range
-     * check below rather than overflowing into one that passes.
-     */
+    /** Unsigned 32-bit big-endian, saturated: every caller needs an array index or a length out of
+     * it, and a value past 2GB fails every range check below rather than overflowing into one that
+     * passes. */
     private fun u32(bytes: ByteArray, at: Int): Int {
         if (at + 4 > bytes.size) return -1
         val v = ((bytes[at].toLong() and 0xFF) shl 24) or

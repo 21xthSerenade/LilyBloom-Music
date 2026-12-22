@@ -255,11 +255,9 @@ fun TvApp(
     }
 }
 
-/**
- * The screen-filling background: a soft top-to-bottom gradient with a wash of the
- * playing song's artwork colour across the top, as Apple Music tints its canvas.
- * Drawn behind everything in one pass; the tint animates in the draw phase.
- */
+/** The screen-filling background: a soft top-to-bottom gradient with a wash of the playing song's
+ * artwork colour across the top, as Apple Music tints its canvas. Drawn behind everything in one
+ * pass; the tint animates in the draw phase. */
 @Composable
 private fun Modifier.tvCanvas(artworkUrl: String?): Modifier {
     val palette = TvThemeColors.current
@@ -520,11 +518,9 @@ private fun TvMainShell(
     }
 }
 
-/**
- * The Apple Music tvOS tab bar: a translucent capsule centred at the top holding
- * the four tabs and, at its end, Search and Settings. Home, Explore and Library
- * switch as focus lands on them, the way tvOS tabs do; the rest act on select.
- */
+/** The Apple Music tvOS tab bar: a translucent capsule centred at the top holding the four tabs
+ * and, at its end, Search and Settings. Home, Explore and Library switch as focus lands on them,
+ * the way tvOS tabs do; the rest act on select. */
 @Composable
 private fun TvTopBar(
     destination: TvDestination,

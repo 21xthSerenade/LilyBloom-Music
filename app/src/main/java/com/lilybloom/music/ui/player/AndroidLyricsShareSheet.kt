@@ -78,19 +78,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * The picked lines, drawn, with the two things you can do to the picture.
- *
- * Built on [PlayerDrawer] rather than on a `ModalBottomSheet` for the same reason
- * as every other sheet in this package: it is inside the player, which is itself
- * already a modal sheet, and nesting the two leaves the inner one with nothing
- * to be modal over. It also means this drawer gets the player's own frosted
- * material, the drag-to-dismiss gesture and the scrim fade for free.
- *
- * The render happens on a background dispatcher and the preview is a plain
- * `Image` of the result — no second layout pass, no offscreen Compose, and the
- * identical pixels that the Save and Share buttons then write to disk.
- */
+/** The picked lines, drawn, with the two things you can do to the picture. */
 @Composable
 internal fun AndroidLyricsShareSheet(
     hazeState: HazeState,
@@ -111,11 +99,8 @@ internal fun AndroidLyricsShareSheet(
     // Remembered across shares: someone who takes the mark off wants it off.
     val showLogo by AppSettings.lyricsCardLogo.collectAsStateWithLifecycle()
 
-    // The song's animated covers, each offered as a background when it exists.
-    // The player's own gradient is the default, and all there is until these
-    // come back (or when neither does).
-    // The player's own clip is in hand already, so it is offered from the
-    // first frame; the other source fills in when its search comes back.
+    // The song's animated covers, each offered as a background when it exists. The player's own
+    // gradient is the default, and all there is until these come back (or when neither does).
     var clips by remember(request) {
         mutableStateOf(
             CanvasRepository.cached(request.song)?.let { mapOf(it.source to it) }.orEmpty(),
@@ -440,13 +425,8 @@ internal fun AndroidLyricsShareSheet(
     }
 }
 
-/**
- * Two names, deliberately not the Replay's.
- *
- * The cache name so a replay share and a lyrics share cannot overwrite each
- * other while the receiving app is still reading the first, and the gallery
- * prefix so a saved card in the pictures folder says which feature produced it.
- */
+/** Two names, deliberately not the Replay's. The cache name so a replay share and a lyrics share
+ * cannot overwrite each other while the receiving app is still reading the first. */
 private const val LYRICS_FILE_NAME = "lyrics.png"
 
 /**
@@ -495,12 +475,8 @@ private fun ExportSpinner(progress: Int? = null) {
     }
 }
 
-/**
- * The card as the video will play it: [painter] drawn every frame at the
- * moment of the song the loop has reached — the syllable sweep, the lifts and
- * the held words, as in the player. The still [card] when there's no vocal to
- * follow, or until the painter is ready.
- */
+/** The card as the video will play it: [painter] drawn every frame at the moment of the song the
+ * loop has reached — the syllable sweep, the lifts and the held words, as in the player. */
 @Composable
 private fun CardPreview(
     painter: LyricsCardPainter?,

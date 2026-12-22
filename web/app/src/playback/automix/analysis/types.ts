@@ -45,12 +45,9 @@ export interface TrackAnalysis {
   path: string;
   tags: TrackTags;
   durationSec: number;
-  /**
-   * LilyBloom Music: bpm, beatIntervalSec, firstDownbeatSec and gridConfidence are
-   * fitted to the track's opening (where it is mixed in); [tailGrid] to its
-   * last two minutes (where it is mixed out). A breakdown that comes back on
-   * a different phase can't break either one.
-   */
+  /** LilyBloom Music: bpm, beatIntervalSec, firstDownbeatSec and gridConfidence are fitted to the
+   * track's opening (where it is mixed in); [tailGrid] to its last two minutes (where it is mixed
+   * out). */
   bpm: number | null;
   /** Seconds per beat of the regressed constant grid. */
   beatIntervalSec: number | null;
@@ -71,11 +68,9 @@ export interface TrackAnalysis {
   /** LilyBloom Music: Beat This! over the opening (where it's mixed in) and the end (where it's mixed out). */
   headBeats?: BeatSide | null;
   tailBeats?: BeatSide | null;
-  /**
-   * LilyBloom Music: YouTube serves this as a music video, not the song. Its audio
-   * often differs from the album cut (a spoken intro, a longer outro), so its
-   * synced lyrics don't line up, and the loop mix leaves it alone.
-   */
+  /** LilyBloom Music: YouTube serves this as a music video, not the song. Its audio often differs
+   * from the album cut (a spoken intro, a longer outro), so its synced lyrics don't line up, and
+   * the loop mix leaves it alone. */
   musicVideo?: boolean;
   /** LilyBloom Music: vocal curves over the opening and the end; empty when the model couldn't run. */
   vocals?: VocalWindow[];

@@ -10,11 +10,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The proxy model has to be right before any request is made: a host that
- * slips through validation becomes a connection error much later, and a
- * credential that slips into [toString] becomes a leak in a bug report.
- */
+/** The proxy model has to be right before any request is made: a host that slips through validation
+ * becomes a connection error much later, and a credential that slips into [toString] becomes a
+ * leak in a bug report. */
 class ProxyConfigTest {
 
     @Test

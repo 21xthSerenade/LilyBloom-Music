@@ -21,11 +21,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * Stats for nerds must describe the stream actually playing: no snapshot from a
- * track that has been replaced, no bitrate borrowed from a stream that was
- * upgraded away from, and no tier guess passed off as a measured figure.
- */
+/** Stats for nerds must describe the stream actually playing: no snapshot from a track that has
+ * been replaced, no bitrate borrowed from a stream that was upgraded away from, and no tier guess
+ * passed off as a measured figure. */
 class NerdStatsRegressionTest {
 
     @Before

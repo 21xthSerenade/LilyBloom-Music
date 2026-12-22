@@ -1,10 +1,7 @@
 package com.lilybloom.music.wear
 
-/**
- * What Settings → "LilyBloom Music for Wear OS" draws, kept apart from
- * [WatchInstaller] so the TV build — which replaces that file with a stub —
- * still has the types.
- */
+/** What Settings → "LilyBloom Music for Wear OS" draws, kept apart from [WatchInstaller] so the TV
+ * build — which replaces that file with a stub — still has the types. */
 data class WatchEntry(
     /** The Wearable node id: what every message to this watch is addressed to. */
     val nodeId: String,

@@ -15,16 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The download drain's lifetime, driven rather than reasoned about.
- *
- * The defect these cover is a race between a drain finding the queue empty and
- * the service stopping: a track that arrives in that window used to be stranded
- * on "Queued" for the rest of the process, with `Downloads.enqueue` refusing
- * the id forever afterwards because it was still in the queue. A test of a
- * boolean helper could not have failed when that happened, which is why the
- * helper is gone and the decision now lives in something a test can drive.
- */
+/** The download drain's lifetime, driven rather than reasoned about. */
 class DownloadDrainSupervisorTest {
 
     private class Harness {
@@ -73,14 +64,9 @@ class DownloadDrainSupervisorTest {
         )
     }
 
-    /**
-     * A scope on the test's own scheduler.
-     *
-     * Deliberately not `backgroundScope`: work launched there did not run under
-     * [advanceUntilIdle] in this setup, which made every assertion below pass
-     * or fail for reasons that had nothing to do with the supervisor. A scope
-     * built on [TestScope.testScheduler] is explicit about which clock drives it.
-     */
+    /** A scope on the test's own scheduler. Deliberately not `backgroundScope`: work launched there
+     * did not run under [advanceUntilIdle] in this setup, which made every assertion below pass or
+     * fail for reasons that had nothing to do with the supervisor. */
     private fun TestScope.drainScope(): CoroutineScope =
         CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
 

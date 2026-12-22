@@ -1,29 +1,6 @@
 package com.lilybloom.music.data.lyrics
 
-/**
- * Pulls the answering vocal out of a line and hangs it underneath, as
- * [LyricLine.background].
- *
- * Only Apple's TTML says outright which spans are the backing voice
- * (`ttm:role="x-bg"`, read in [TtmlLyrics]). Every other provider — LyricsPlus,
- * SimpMusic's rich sync, LRCLIB — writes it into the line as a bracket:
- *
- * ```
- * I'm foolishly patient (Foolishly patient)
- * ```
- *
- * Which is a bracket doing the job of a second line, and it showed. The words
- * inside it are sung *over* the line that follows, so the cursor moved on with
- * the bracket half-swept and the strip cut it off mid-phrase. Split out, the
- * bracket keeps its own timings and draws below the lead instead of being
- * dragged through it.
- *
- * The parentheses are kept on the text rather than stripped. They are what the
- * provider published, they are what [toLrc] has to write back out for the
- * downloaded file to stay readable in other players, and a smaller line under
- * the lead already says "this is the answer" without the punctuation being
- * taken away.
- */
+/** Pulls the answering vocal out of a line and hangs it underneath, as [LyricLine.background]. */
 fun List<LyricLine>.withBackgroundVocals(): List<LyricLine> =
     map { it.splitTrailingBracket() }
 
@@ -81,14 +58,8 @@ private fun List<LyricWord>.indexOfFirstStartingAt(offset: Int): Int? {
     return null
 }
 
-/**
- * Where the bracket that closes the line opens, or null if the line does not
- * end in one.
- *
- * Walked back from the end counting depth, so a nested bracket doesn't split
- * the line at the inner pair. A line that is *entirely* bracketed is already
- * its own backing line and has no lead to hang under, so it is left alone.
- */
+/** Where the bracket that closes the line opens, or null if the line does not end in one. Walked
+ * back from the end counting depth, so a nested bracket doesn't split the line at the inner pair. */
 private fun bracketStart(text: String): Int? {
     if (!text.endsWith(')')) return null
     var depth = 0
@@ -104,36 +75,15 @@ private fun bracketStart(text: String): Int? {
     return null
 }
 
-/**
- * The `[bg:]` tag some LRC writers put on the answering vocal's own line:
- *
- * ```
- * [00:12.00]Lead words
- * [00:12.80][bg:]echoed words
- * ```
- *
- * Upstream BitChord reads this tag (v1.11.1); the handling here is
- * LilyBloom's own, built on the [LyricLine.background] split above so the
- * tagged line lands in the same small, dimmed row under the lead that the
- * bracket and TTML splits already draw, on its own stamp and word timings.
- *
- * The tag is only a tag inside the leading run of bracket tags, before the
- * words start. A `[bg: ...]` written mid-line is stage direction in the
- * lyric itself and stays text. Inside the run it may sit either side of the
- * stamp, and the words may be carried inside the tag (`[bg: echoed words]`)
- * or after it (`[bg:]echoed words`); both spellings are in the wild.
- */
+/** The `[bg:]` tag some LRC writers put on the answering vocal's own line: Upstream BitChord reads
+ * this tag (v1.11.1); the handling here is LilyBloom's own, built on the [LyricLine.background]
+ * split above so the tagged line lands in the same small. */
 internal class BackgroundTag(val line: String, val isBackground: Boolean)
 
 private val LEADING_TAGS = Regex("""^(\s*\[[^\]]*])+\s*""")
 private val BACKGROUND_TAG = Regex("""\[\s*bg\s*:\s*([^\]]*)\]""", RegexOption.IGNORE_CASE)
 
-/**
- * [raw] with a leading `[bg:]` tag taken out of its tag run, and whether one
- * was there. Words the tag itself carried are put back where the line's
- * words belong — after the stamps — so the caller's ordinary stamp and
- * word-run parsing sees one normal line either way.
- */
+/** [raw] with a leading `[bg:]` tag taken out of its tag run, and whether one was there. */
 internal fun stripBackgroundTag(raw: String): BackgroundTag {
     val run = LEADING_TAGS.find(raw) ?: return BackgroundTag(raw, false)
     val tag = BACKGROUND_TAG.find(run.value) ?: return BackgroundTag(raw, false)
@@ -148,21 +98,8 @@ internal fun stripBackgroundTag(raw: String): BackgroundTag {
     return BackgroundTag(if (stamps.isEmpty()) body else stamps + body, true)
 }
 
-/**
- * Folds `[bg:]`-tagged lines into the lead they answer, as
- * [LyricLine.background]. Input is in stamp order, each line paired with
- * whether it carried the tag.
- *
- * A tagged line answers the most recent lead at or before its own stamp —
- * it routinely starts partway through that lead and runs past the next
- * one's stamp, which is exactly why it cannot stay a row of its own: the
- * panel's cursor would move on to it and cut the lead off. Instrumental
- * gaps are never the lead being answered. A tagged line with no lead before
- * it has nothing to hang under, so it stands as a line of its own rather
- * than being dropped. Two tagged lines answering one lead are one answering
- * vocal written in two rows, so they merge instead of the second replacing
- * the first.
- */
+/** Folds `[bg:]`-tagged lines into the lead they answer, as [LyricLine.background]. Input is in
+ * stamp order, each line paired with whether it carried the tag. */
 internal fun List<Pair<LyricLine, Boolean>>.foldTaggedBackground(): List<LyricLine> {
     if (none { it.second }) return map { it.first }
     val folded = mutableListOf<LyricLine>()

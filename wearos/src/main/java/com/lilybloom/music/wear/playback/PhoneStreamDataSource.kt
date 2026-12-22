@@ -20,15 +20,9 @@ import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import com.lilybloom.music.wear.WearProtocol as P
 
-/**
- * Reads a track through the phone.
- *
- * Each [open] is one Wearable channel: the phone resolves the URI with its own
- * player's chain — YouTube, addons, downloads, SMB, its cache — and sends the
- * bytes back. So the watch needs no network, no account and no resolver of its
- * own, and plays whatever the phone could. A seek is a new channel at the new
- * offset, the way an HTTP source would make a new range request.
- */
+/** Reads a track through the phone. Each [open] is one Wearable channel: the phone resolves the URI
+ * with its own player's chain — YouTube, addons, downloads, SMB, its cache — and sends the bytes
+ * back. */
 @UnstableApi
 class PhoneStreamDataSource(context: Context) : BaseDataSource(true) {
 

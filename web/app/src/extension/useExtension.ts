@@ -16,14 +16,9 @@ const RECHECK_MS = 1500;
 /** After those, a still-missing extension is polled slowly, so one that wakes late (or is installed meanwhile) is picked up without a reload. */
 const SLOW_RECHECK_MS = 5000;
 
-/**
- * One ping. When the extension was already known, a miss gets a second, more
- * patient ping, and if that misses too the known extension is kept: a worker
- * that fell asleep or restarted must not flip the site to "not installed" and
- * strand everything that reads the bridge (history reporting, lyrics) until a
- * reload. A bridge is only a function over chrome.runtime, so it recovers on
- * its own when the worker is back; a removed extension fails each call instead.
- */
+/** One ping. When the extension was already known, a miss gets a second, more patient ping, and if
+ * that misses too the known extension is kept: a worker that fell asleep or restarted must not
+ * flip the site to "not installed" and strand everything that. */
 async function detect(): Promise<DetectedExtension | null> {
   const known = queryClient.getQueryData<DetectedExtension | null>(extensionQueryKey) ?? null;
   const found = await detectExtension({ chromiumExtensionId: config.chromiumExtensionId });
@@ -31,12 +26,7 @@ async function detect(): Promise<DetectedExtension | null> {
   return (await detectExtension({ chromiumExtensionId: config.chromiumExtensionId, timeoutMs: 4000 })) ?? known;
 }
 
-/**
- * Whether the companion extension is installed (prompt §4.2: a `ping` on
- * startup). A miss is reported at once, so a visitor without the extension
- * sees the install prompt straight away, but re-checked a few times: a
- * sleeping worker answering late flips the page to its content on its own.
- */
+/** Whether the companion extension is installed (prompt §4.2: a `ping` on startup). */
 export function useExtension(): ExtensionStatus {
   const query = useQuery({
     queryKey: extensionQueryKey,

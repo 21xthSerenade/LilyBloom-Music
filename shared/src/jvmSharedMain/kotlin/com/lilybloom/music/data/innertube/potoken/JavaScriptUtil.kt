@@ -60,11 +60,9 @@ fun parseChallengeData(rawChallengeData: String): String {
     )
 }
 
-/**
- * Parses the raw integrity token data obtained from the GenerateIT endpoint to a JavaScript
+/** Parses the raw integrity token data obtained from the GenerateIT endpoint to a JavaScript
  * `Uint8Array` that can be embedded directly in JavaScript code, and a [Long] representing the
- * duration of this token in seconds.
- */
+ * duration of this token in seconds. */
 fun parseIntegrityTokenData(rawIntegrityTokenData: String): Pair<String, Long> {
     val integrityTokenData = Json.parseToJsonElement(rawIntegrityTokenData).jsonArray
     return base64ToU8(integrityTokenData[0].jsonPrimitive.content) to integrityTokenData[1].jsonPrimitive.long
@@ -78,11 +76,8 @@ fun stringToU8(identifier: String): String {
     return newUint8Array(identifier.toByteArray())
 }
 
-/**
- * Takes a poToken encoded as a sequence of bytes represented as integers separated by commas
- * (e.g. "97,98,99" would be "abc"), which is the output of `Uint8Array::toString()` in JavaScript,
- * and converts it to the specific base64 representation for poTokens.
- */
+/** Takes a poToken encoded as a sequence of bytes represented as integers separated by commas (e.g.
+ * "97,98,99" would be "abc"), which is the output of `Uint8Array::toString()` in JavaScript. */
 fun u8ToBase64(poToken: String): String {
     return poToken.split(",")
         .map { it.toUByte().toByte() }

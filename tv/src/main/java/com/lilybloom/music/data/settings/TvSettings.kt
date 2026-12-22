@@ -17,12 +17,9 @@ enum class TvPlayerStyle(val label: String) {
     AMOLED("AMOLED"),
 }
 
-/**
- * The Android TV app's own preferences. They live in the same preferences file
- * as [AppSettings] — `lilybloom_settings` — under `tv_`-prefixed keys, so the
- * phone's settings class carries nothing of TV. Loaded by
- * [com.lilybloom.music.data.TvStartup] before anything reads them.
- */
+/** The Android TV app's own preferences. They live in the same preferences file as [AppSettings] —
+ * `lilybloom_settings` — under `tv_`-prefixed keys, so the phone's settings class carries nothing
+ * of TV. */
 object TvSettings {
     private lateinit var prefs: SharedPreferences
 

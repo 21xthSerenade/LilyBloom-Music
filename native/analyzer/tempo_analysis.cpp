@@ -19,17 +19,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Offline tempo and beat-grid estimation, entirely DSP (autocorrelation plus a
-// phase-locked tracking loop) -- no ML model. All spectra, envelopes, scores,
-// and event vectors are call-owned allocations; this file has no
-// synchronization or real-time guarantees and must run on a worker thread.
-//
-// This is the confidence a transition policy without a trained beat-tracking
-// model has to work with. It is deliberately treated as less trustworthy than
-// a model's grid would be -- see MIN_BEATMATCH_CONFIDENCE in
-// TransitionPolicy.kt -- but is real evidence, not a guess: BuildStructure and
-// the mix-in/out scoring in audio_analysis.cpp both read the resulting
-// downbeats to place transitions on the bar.
+// Offline tempo and beat-grid estimation, entirely DSP (autocorrelation plus a phase-locked
+// tracking loop) -- no ML model.
 
 #include "audio_analysis.h"
 
@@ -44,19 +35,12 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-// How much audio the onset envelope covers. The envelope feeds beat
-// *tracking* as well as tempo estimation, so it has to reach the end of the
-// track: a transition's mix-out anchor sits in the outro, and a grid that
-// stops three minutes short of it is extrapolation, not measurement. The cap
-// is a memory guard for pathological input, not a tuning constant -- twenty
-// minutes at 86 frames per second is under a megabyte of envelope.
+// How much audio the onset envelope covers. The envelope feeds beat *tracking* as well as tempo
+// estimation, so it has to reach the end of the track: a transition's mix-out anchor sits in the
+// outro.
 constexpr double kMaxEnvelopeSeconds = 1200.0;
 
-// How much of the envelope the autocorrelation tempo search reads. Bounded
-// separately because Correlation() is O(n) per lag across ~110 lags, so
-// letting it see a whole track would cost seconds; three minutes is ample to
-// establish which metrical level a track is on, and the phase-locked grid
-// below handles everything local from there.
+// How much of the envelope the autocorrelation tempo search reads.
 constexpr double kMaxTempoSearchSeconds = 180.0;
 
 // Upper edge of the band used to find downbeats. Kick drums live here and
@@ -127,11 +111,7 @@ void NormalizeEnvelope(std::vector<double>& envelope, double frames_per_second) 
   }
 }
 
-// Converts the track into full-band and bass-band spectral-flux onset
-// envelopes. Each Hann-windowed spectrum contributes only positive
-// log-magnitude changes; subtracting 1.08 times a roughly +/-350 ms local mean
-// suppresses steady-state energy, then peak normalization plus sqrt expands
-// quieter remaining onsets.
+// Converts the track into full-band and bass-band spectral-flux onset envelopes.
 OnsetEnvelopes OnsetEnvelope(
   const std::vector<float>& samples,
   double sample_rate,
@@ -216,11 +196,8 @@ double SampleEnvelope(const std::vector<double>& values, double position) {
   return values[left] * (1.0 - fraction) + values[left + 1] * fraction;
 }
 
-// Log-Gaussian preference for tempi near 120 BPM, used only to choose between
-// metrical levels of the *same* reading -- never to move a tempo off its
-// measured lag. Width 0.7 octaves is inside the range the perceptual-tempo
-// literature reports and, measured here, is what separates a 140 BPM track from
-// its half-time reading without disturbing anything already near 120.
+// Log-Gaussian preference for tempi near 120 BPM, used only to choose between metrical levels of
+// the *same* reading -- never to move a tempo off its measured lag.
 double MetricalPrior(double bpm) {
   if (!(bpm > 0)) return 0;
   const double octaves = std::log2(bpm / 120.0) / 0.7;
@@ -229,15 +206,8 @@ double MetricalPrior(double bpm) {
 
 }  // namespace
 
-// Searches 70-200 BPM. A candidate combines normalized correlation at its lag,
-// 0.42 times the double-lag correlation, and a small Gaussian prior around 118
-// BPM; the winner is then re-examined against its own half and double lag so a
-// pattern that repeats every two beats cannot pass itself off as the tempo.
-// Quadratic interpolation refines the winning lag by at most half a frame, and
-// phase maximizes onset strength. The grid is then tracked forward with a
-// phase-locked loop rather than extrapolated, and the four-beat downbeat offset
-// is chosen on bass-band onset strength. Confidence blends tempo strength,
-// phase strength, and separation from non-neighboring candidates.
+// Searches 70-200 BPM. A candidate combines normalized correlation at its lag, 0.42 times the
+// double-lag correlation, and a small Gaussian prior around 118 BPM.
 TempoResult AnalyzeTempo(
   const std::vector<float>& samples,
   double sample_rate,
@@ -273,17 +243,9 @@ TempoResult AnalyzeTempo(
     if (scores[lag] > scores[best_lag]) best_lag = lag;
   }
 
-  // Resolve the metrical level. The 0.42 double-lag term above stabilizes the
-  // search against picking double time, but it does so by rewarding whichever
-  // lag has a strong correlation one octave up -- and in most produced music
-  // the drum pattern repeats every two beats, so the half-tempo lag inherits
-  // that reward and wins. Measured on synthetic backbeat material, 140, 150 and
-  // 174 BPM all came back at almost exactly half.
-  //
-  // So the winner is re-examined against its own half and double lag using the
-  // *raw* correlation, with no double-lag term to bias the comparison, scaled
-  // by a perceptual tempo prior. This can only move the reading by an octave;
-  // it never overrides which lag the search actually found.
+  // Resolve the metrical level. The 0.42 double-lag term above stabilizes the search against
+  // picking double time, but it does so by rewarding whichever lag has a strong correlation one
+  // octave up -- and in most produced music the drum pattern repeats every.
   {
     double best_metrical = -1;
     int metrical_lag = best_lag;
@@ -315,16 +277,8 @@ TempoResult AnalyzeTempo(
     }
   }
 
-  // Which offset within the beat carries the onsets, scored by laying a comb of
-  // period `lag` over the envelope and summing what it lands on.
-  //
-  // `limit` matters more than it looks. The comb only measures phase if it stays
-  // in step with the music across the window it reads, and the lag it is given
-  // is quantized -- 0.15% off is enough to walk a comb half a beat out of phase
-  // in three minutes, which flattens the score into noise and makes the argmax
-  // arbitrary. So the first estimate reads a short window, where a 0.15% error
-  // is a few milliseconds, and it is taken again over everything once the
-  // tracking loop below has locked the interval to within 0.001%.
+  // Which offset within the beat carries the onsets, scored by laying a comb of period `lag` over
+  // the envelope and summing what it lands on.
   const auto estimate_phase = [&](double lag, size_t limit) {
     const int phase_count = std::max(1, static_cast<int>(std::round(lag)));
     const double end = static_cast<double>(std::min(limit, envelope.size()));
@@ -363,33 +317,9 @@ TempoResult AnalyzeTempo(
   };
   anchor_first_beat(best_phase, refined_lag);
 
-  // Track the grid forward instead of extrapolating it.
-  //
-  // A rigid grid is only as good as the tempo estimate that generated it, and
-  // that estimate is quantized: at 11,025 Hz with a 128-sample hop, one frame of
-  // autocorrelation lag is 3.17 BPM at 128 BPM, so sub-frame interpolation is
-  // doing all the precision work and lands within roughly 0.15%. Harmless over a
-  // few bars; across the four minutes to a track's mix-out anchor it is 90 to
-  // 300 ms of accumulated phase error, measured on a *perfect* click track --
-  // up to 40% of a beat at 128 BPM, and both sides of a transition err
-  // independently. That is the single largest reason beat-matched blends do not
-  // line up.
-  //
-  // This is a phase-locked loop over the onset envelope: each beat is predicted
-  // from the running grid, the envelope is searched within a fraction of a beat
-  // for the onset that actually occurred, and the error feeds back as a fast
-  // phase correction plus a slow interval correction. The interval term is what
-  // removes the accumulating component -- a persistent error means the estimate
-  // is wrong, not that one beat moved. Both terms are bounded: phase to a
-  // quarter beat and interval to 3%, so the loop can follow a drifting
-  // performance but can never walk onto the offbeat.
-  //
-  // Run twice. The interval term needs on the order of 1/kIntervalGain beats to
-  // pull a 0.15% tempo error out of the loop, which is about two minutes of
-  // music -- so a single forward pass is still 160 ms out at the half-minute
-  // mark, and the incoming track's mix-in point lives exactly there. The first
-  // pass therefore only learns the interval; the second lays the grid down
-  // already locked to it, from the first beat.
+  // Track the grid forward instead of extrapolating it. A rigid grid is only as good as the tempo
+  // estimate that generated it, and that estimate is quantized: at 11,025 Hz with a 128-sample
+  // hop, one frame of autocorrelation lag is 3.17 BPM at 128 BPM.
   const double envelope_end = static_cast<double>(envelope.size()) - 1;
   const double last_frame = duration * frames_per_second;
 
@@ -470,12 +400,7 @@ TempoResult AnalyzeTempo(
     std::nth_element(sorted.begin(), sorted.begin() + sorted.size() / 2, sorted.end());
     const double locked = sorted[sorted.size() / 2];
     if (locked > 0) refined_lag = locked;
-    // Re-take the phase against the locked interval before laying the final
-    // grid. Skipping this leaves the second pass inheriting the first pass's
-    // starting phase, and a locked interval has no way to slide off a bad one:
-    // measured, two of six tempi sat a half-beat out for the whole track,
-    // because the search radius around a wrong phase never contains the right
-    // one. The comb can now read the entire envelope without smearing.
+    // Re-take the phase against the locked interval before laying the final grid.
     const auto relocked = estimate_phase(refined_lag, envelope.size());
     best_phase = relocked.first;
     best_phase_score = relocked.second;
@@ -487,18 +412,9 @@ TempoResult AnalyzeTempo(
   result.bpm = frames_per_second * 60.0 / refined_lag;
   result.beat_interval = 60.0 / result.bpm;
 
-  // Which of the four beats is beat one.
-  //
-  // This used to take the offset with the highest mean *full-band* onset
-  // strength, which finds the loudest recurring hit -- and in produced music
-  // that is the snare, on two and four. Measured on synthetic backbeat
-  // material it chose a backbeat in nine runs out of nine, which puts every
-  // mix a half-bar out of phase even when the beats themselves line up.
-  //
-  // Bass-band onset strength answers the question the full band cannot: kick
-  // drums are down there and snares are not. The full band still contributes,
-  // because on four-on-the-floor material every offset has the same kick and
-  // the decision falls back to whatever else marks the bar.
+  // Which of the four beats is beat one. This used to take the offset with the highest mean
+  // *full-band* onset strength, which finds the loudest recurring hit -- and in produced music
+  // that is the snare, on two and four.
   int downbeat_offset = 0;
   double downbeat_score = -1;
   for (int offset = 0; offset < 4; ++offset) {
@@ -521,16 +437,7 @@ TempoResult AnalyzeTempo(
     result.downbeats.push_back(result.beats[beat]);
   }
 
-  // Everything above works in envelope-frame space, where frame f is indexed by
-  // its first sample. The flux it carries belongs to the whole 46 ms window,
-  // though, so an onset detected in frame f actually happened around the
-  // window's centre -- and reporting the frame start puts every beat time
-  // half a window early. Measured against a click track of known phase the bias
-  // was a constant 27 ms, which is a flam on its own.
-  //
-  // It cancels between two tracks aligned to each other, so it was never what
-  // made blends drift, but everything that maps a beat onto real audio -- where
-  // to cue the incoming deck, where the drop lands -- is straighter without it.
+  // Everything above works in envelope-frame space, where frame f is indexed by its first sample.
   const double frame_centre_seconds = frame_size / (2.0 * sample_rate);
   result.first_beat += frame_centre_seconds;
   for (double& beat : result.beats) beat += frame_centre_seconds;

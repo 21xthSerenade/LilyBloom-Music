@@ -3,12 +3,9 @@ import { getBridge } from '@/extension/bridge';
 import { ensureYtAuth, identityOf, noteMusicIdentity } from '@/extension/useYtAuth';
 import { trackLog } from '../trackLog';
 
-/**
- * The page's YouTube.js instance, created on first use (YouTube.js is large,
- * prompt §3). All of its requests leave from the browser itself; the
- * extension's declarativeNetRequest rules supply the YouTube headers
- * (web/extension/lib/rules.ts).
- */
+/** The page's YouTube.js instance, created on first use (YouTube.js is large, prompt §3). All of
+ * its requests leave from the browser itself; the extension's declarativeNetRequest rules supply
+ * the YouTube headers (web/extension/lib/rules.ts). */
 let instance: Promise<Innertube> | null = null;
 
 export function getInnertube(): Promise<Innertube> {
@@ -19,13 +16,8 @@ export function getInnertube(): Promise<Innertube> {
   return instance;
 }
 
-/**
- * A second instance for signed-in requests (prompt §5.3). Its InnerTube calls
- * go through the extension (`yt.fetch` with `auth`), which adds the user's
- * session; everything else (the session bootstrap, the player script) loads
- * like the anonymous instance's. The page never holds a cookie, so YouTube.js
- * is told it is signed in rather than given one.
- */
+/** A second instance for signed-in requests (prompt §5.3). Its InnerTube calls go through the
+ * extension (`yt.fetch` with `auth`), which adds the user's session; everything else. */
 let signedInstance: Promise<Innertube> | null = null;
 
 export function getSignedInnertube(): Promise<Innertube> {
@@ -56,16 +48,9 @@ export async function getMusicClient(): Promise<Innertube> {
 /** The Android Music version YouTube currently serves timed lyrics to. */
 const ANDROID_MUSIC_VERSION = '7.21.50';
 
-/**
- * YouTube Music only serves its timed lyrics to the phone app: the web client
- * is answered with the plain description shelf. youtubei.js's own
- * `YTMUSIC_ANDROID` client is pinned to 5.34.51, which YouTube now rejects, so
- * this asks with a current Android Music context instead.
- *
- * Everything but the client context is the library's own simple request (see
- * [simpleRequestFetch]); the body carries the client name and version because
- * the extension strips the headers that would otherwise say the same thing.
- */
+/** YouTube Music only serves its timed lyrics to the phone app: the web client is answered with the
+ * plain description shelf. youtubei.js's own `YTMUSIC_ANDROID` client is pinned to 5.34.51, which
+ * YouTube now rejects. */
 export async function browseAsAndroidMusic(yt: Innertube, browseId: string): Promise<unknown> {
   const session = yt.session;
   const context = {
@@ -103,14 +88,9 @@ const YOUTUBE_HOSTS = new Set(['music.youtube.com', 'www.youtube.com', 'youtube.
 /** Headers a page may send without triggering a CORS preflight. */
 const SAFELISTED = new Set(['accept', 'accept-language', 'content-language']);
 
-/**
- * youtubei answers CORS preflights with 400 (measured; web/fixtures/README.md),
- * so InnerTube calls must be "simple" requests: a text/plain body and no
- * custom headers. youtubei parses the JSON body regardless of the declared
- * type, and everything the dropped headers carried (client name and version,
- * visitor data) is also in the body's `context.client`. Origin, Referer and
- * X-Origin are added by the extension's rule.
- */
+/** youtubei answers CORS preflights with 400 (measured; web/fixtures/README.md), so InnerTube calls
+ * must be "simple" requests: a text/plain body and no custom headers. youtubei parses the JSON
+ * body regardless of the declared type. */
 async function simpleRequestFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request = input instanceof Request ? input : null;
   const url = new URL(request ? request.url : input.toString());

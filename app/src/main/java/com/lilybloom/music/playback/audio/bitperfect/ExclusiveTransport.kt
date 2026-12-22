@@ -34,18 +34,8 @@ internal object ExclusiveNative {
     external fun close(handle: Long)
 }
 
-/**
- * Exact-rate PCM through an AAudio exclusive stream, for a player whose DAC is
- * built in: a DAP's headphone output or line out. The native side opens the
- * stream at the track's own rate and channel count with conversion disabled,
- * and accepts it only if Android granted exclusive mode exactly as asked. If
- * the track's own format is refused and conversion is allowed, the next best
- * is asked for the same way.
- *
- * The output is pinned to the wired headphone device when there is one, as
- * Mornye does, so a DAP whose default route is its speaker still plays
- * through its DAC.
- */
+/** Exact-rate PCM through an AAudio exclusive stream, for a player whose DAC is built in: a DAP's
+ * headphone output or line out. */
 internal class ExclusiveTransport private constructor(
     private val manager: AudioManager,
     private var handle: Long,

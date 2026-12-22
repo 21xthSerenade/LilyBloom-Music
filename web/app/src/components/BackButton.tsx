@@ -12,11 +12,9 @@ const variants = {
     'bg-white/10 [color:var(--artist-icon,#ffffff)] [backdrop-filter:blur(22px)_saturate(180%)] ring-1 ring-white/25 shadow-[0_4px_16px_#00000033,inset_0_1px_0_rgba(255,255,255,0.28)] hover:bg-white/20',
 };
 
-/**
- * The chevron at the top of a detail page. It steps back through the history
- * it came from, and falls back to `fallback` when the page was opened directly
- * (an invite link, a fresh window) and there is nowhere to step back to.
- */
+/** The chevron at the top of a detail page. It steps back through the history it came from, and
+ * falls back to `fallback` when the page was opened directly (an invite link, a fresh window) and
+ * there is nowhere to step back to. */
 export function BackButton({
   className = '',
   fallback = '/home',

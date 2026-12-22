@@ -175,11 +175,9 @@ function glyphSample(glyph: ThumbarGlyph, px: number, py: number): number {
   }
 }
 
-/**
- * Rasterizes an anti-aliased premultiplied BGRA bitmap for a Windows thumbnail
- * toolbar button (`nativeImage.createFromBitmap`). Inactive toggle states are
- * drawn at reduced opacity so active shuffle/repeat stand out clearly.
- */
+/** Rasterizes an anti-aliased premultiplied BGRA bitmap for a Windows thumbnail toolbar button
+ * (`nativeImage.createFromBitmap`). Inactive toggle states are drawn at reduced opacity so active
+ * shuffle/repeat stand out clearly. */
 export function renderThumbarBitmap(glyph: ThumbarGlyph, darkBackground: boolean, size = THUMBAR_ICON_SIZE): Buffer {
   const buf = Buffer.alloc(size * size * 4);
   const channel = darkBackground ? 255 : 24;
@@ -255,11 +253,8 @@ export interface ThumbarController {
   dispose(): void;
 }
 
-/**
- * Attaches Windows taskbar thumbnail hover controls:
- * Shuffle / Previous / Play-Pause / Next / Repeat.
- * No-ops on non-Windows platforms.
- */
+/** Attaches Windows taskbar thumbnail hover controls: Shuffle / Previous / Play-Pause / Next /
+ * Repeat. No-ops on non-Windows platforms. */
 export function setUpThumbar(getWindow: () => BrowserWindow | null): ThumbarController {
   if (process.platform !== 'win32') {
     return { attach() {}, update() {}, apply() {}, dispose() {} };

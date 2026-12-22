@@ -1,12 +1,6 @@
-/**
- * Apple Music's motion artwork, read and matched (no network here, so it can
- * be tested on its own). A port of the phone's AppleMusicCanvas.kt: the
- * animated sleeves Apple shows on album pages, `editorialVideo` on the
- * catalogue API. A free-text search returns a plausible wrong album for almost
- * any query, so hits are scored rather than trusted: the artist is a gate,
- * compilations and playlists are dropped, and anything under the bar is
- * skipped even when it's the only hit. A wrong clip is worse than none.
- */
+/** Apple Music's motion artwork, read and matched (no network here, so it can be tested on its
+ * own). A port of the phone's AppleMusicCanvas.kt: the animated sleeves Apple shows on album
+ * pages, `editorialVideo` on the catalogue API. */
 
 import { obj, str, type Json } from './artistPage';
 
@@ -58,12 +52,9 @@ export function rankedLevelIndices(levels: readonly MotionLevelLike[]): number[]
     .map((entry) => entry.index);
 }
 
-/**
- * Resolves HLS rendition selection for a requested animated artwork quality:
- * - `high`: locks to the highest rendition and falls back downward if unavailable.
- * - `low`: locks to the lowest rendition.
- * - `auto`: starts at highest when connection speed is high; adapts down for slower connections.
- */
+/** Resolves HLS rendition selection for a requested animated artwork quality: - `high`: locks to
+ * the highest rendition and falls back downward if unavailable. - `low`: locks to the lowest
+ * rendition.. */
 export function resolveMotionLevelPlan(
   levels: readonly MotionLevelLike[],
   quality: MotionQuality,
@@ -101,12 +92,9 @@ export interface MotionPlacement {
   preserveCenteredBox: boolean;
 }
 
-/**
- * Computes aspect-preserving sizing and focal positioning for animated artwork.
- * - Uses `contain` when natural and container aspect ratios match closely.
- * - Uses artwork-specific focal positioning when cropping is needed.
- * - Preserves an un-stretched centered box when square/portrait motion renders inside a wide artist hero.
- */
+/** Computes aspect-preserving sizing and focal positioning for animated artwork. - Uses `contain`
+ * when natural and container aspect ratios match closely. - Uses artwork-specific focal
+ * positioning when cropping is needed.. */
 export function resolveMotionPlacement({
   videoWidth,
   videoHeight,
@@ -161,20 +149,15 @@ export function resolveMotionPlacement({
   };
 }
 
-/**
- * The floor a hit has to clear. An exact artist and an exact title alone reach
- * 25, so this only admits a result that matched on both, or one that matched
- * the artist plus a fuzzy title and the right album.
- */
+/** The floor a hit has to clear. An exact artist and an exact title alone reach 25, so this only
+ * admits a result that matched on both, or one that matched the artist plus a fuzzy title and the
+ * right album. */
 export const MIN_SCORE = 12;
 
 const EDITION_WORDS = ['deluxe', 'expanded', 'remastered', 'remix', 'version', 'edit', 'mix', 'bonus'];
 
-/**
- * Editorial playlists and radio mixes have motion artwork of their own, and
- * Apple returns them alongside albums. Theirs belongs to the playlist, not the
- * track.
- */
+/** Editorial playlists and radio mixes have motion artwork of their own, and Apple returns them
+ * alongside albums. Theirs belongs to the playlist, not the track. */
 const COMPILATION_MARKERS = ['playlist', 'set list', 'essentials', 'dj mix', 'mixed', 'apple music', "today's hits", 'session'];
 
 export function isCompilation(name: string): boolean {
@@ -222,11 +205,9 @@ export function matches(
   return titleOk && artistOk && albumOk;
 }
 
-/**
- * How well a search hit lines up with what's wanted, or null to reject it.
- * Artist is a gate rather than a score: a clip credited to someone else is
- * never the right one, however well the title reads.
- */
+/** How well a search hit lines up with what's wanted, or null to reject it. Artist is a gate rather
+ * than a score: a clip credited to someone else is never the right one, however well the title
+ * reads. */
 export function score(hit: Json, title: string, artist: string, album: string | null, albumIsSelf = false): number | null {
   const attributes = obj(hit.attributes);
   if (!attributes) return null;
@@ -276,11 +257,8 @@ export function ranked(hits: Json[], title: string, artist: string, album: strin
     .map((r) => r.hit);
 }
 
-/**
- * The square rendition first: it fills a square sleeve without cropping. The
- * tall one is the same clip framed for a phone and only worth having as the
- * retry.
- */
+/** The square rendition first: it fills a square sleeve without cropping. The tall one is the same
+ * clip framed for a phone and only worth having as the retry. */
 export function motionUrls(video: unknown): AppleMotion | null {
   const v = obj(video);
   if (!v) return null;

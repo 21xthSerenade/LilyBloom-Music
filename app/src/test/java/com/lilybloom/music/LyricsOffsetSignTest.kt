@@ -113,13 +113,9 @@ class LyricsOffsetSignTest {
     }
 
     @Test fun sweepTailLandsExactlyAtTakeover() {
-        // Line 4.0-6.0s, last word from 5.6s, next line at 6.2s
-        // activating at 5.8s on the word clock: the sweep runs true
-        // until the tail, then lands whole in the same instant the
-        // next line takes over. No finished-line hold before the
-        // jump, and no cut word either: the tail eases into the
-        // landing, so the last 30fps frame before it already stands
-        // within a few milliseconds of word time from whole.
+        // Line 4.0-6.0s, last word from 5.6s, next line at 6.2s activating at 5.8s on the word
+        // clock: the sweep runs true until the tail, then lands whole in the same instant the next
+        // line takes over.
         assertEquals(5_000L, lyricSweepPositionMs(5_000L, 4_000L, 6_000L, 5_600L, 6_200L))
         // Not whole 90ms early any more, and still moving there.
         val ninetyEarly = lyricSweepPositionMs(5_710L, 4_000L, 6_000L, 5_600L, 6_200L)

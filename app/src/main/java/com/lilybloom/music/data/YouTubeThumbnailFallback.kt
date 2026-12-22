@@ -7,20 +7,8 @@ import coil3.request.ImageResult
 import com.lilybloom.music.data.model.youTubeThumbnailFallback
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Falls back to a YouTube video's `hqdefault` when the larger cover
- * [artworkAt][com.lilybloom.music.data.model.artworkAt] asked for isn't there.
- *
- * The player, a detail header, the widget and the watch ask for
- * `maxresdefault` or `sddefault`, which only videos uploaded at that
- * resolution have. An old or low-resolution upload answers 404 for both, and
- * without this its cover went blank in exactly the places it is drawn largest,
- * where `hqdefault` had shown before.
- *
- * A URL YouTube answers 404 for is remembered for the process, so the same cover isn't
- * asked for in vain on every recomposition. Every other request passes through
- * untouched.
- */
+/** Falls back to a YouTube video's `hqdefault` when the larger cover
+ * [artworkAt][com.lilybloom.music.data.model.artworkAt] asked for isn't there. */
 class YouTubeThumbnailFallback : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request

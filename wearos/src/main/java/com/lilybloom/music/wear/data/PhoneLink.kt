@@ -33,18 +33,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.lilybloom.music.wear.playback.Speaker
 import com.lilybloom.music.wear.WearProtocol as P
 
-/**
- * The watch's whole view of the phone.
- *
- * Listens only while the app is on screen ([start]/[stop] follow the activity),
- * so a watch app in the background costs nothing: there is no listener service
- * here to be woken by every track change the phone makes.
- *
- * Taps are answered on the watch at once and the phone's word is taken when it
- * arrives. A field the user just changed is held at its new value for a moment,
- * so a state the phone published a few milliseconds *before* the tap reached it
- * can't flick the glyph back.
- */
+/** The watch's whole view of the phone. Listens only while the app is on screen ([start]/[stop]
+ * follow the activity), so a watch app in the background costs nothing: there is no listener
+ * service here to be woken by every track change the phone makes. */
 class PhoneLink(context: Context, private val scope: CoroutineScope) :
     DataClient.OnDataChangedListener,
     CapabilityClient.OnCapabilityChangedListener {
@@ -76,11 +67,8 @@ class PhoneLink(context: Context, private val scope: CoroutineScope) :
     private val _outputs = MutableStateFlow<List<PhoneOutput>?>(null)
     val outputs: StateFlow<List<PhoneOutput>?> = _outputs.asStateFlow()
 
-    /**
-     * Whether this watch is the phone's speaker. The phone still owns the
-     * queue and the state — everything on screen is still the phone's — and
-     * [Speaker] only plays what it is told.
-     */
+    /** Whether this watch is the phone's speaker. The phone still owns the queue and the state —
+     * everything on screen is still the phone's — and [Speaker] only plays what it is told. */
     private val _watchSpeaker = MutableStateFlow(false)
     val watchSpeaker: StateFlow<Boolean> = _watchSpeaker.asStateFlow()
 
@@ -191,11 +179,9 @@ class PhoneLink(context: Context, private val scope: CoroutineScope) :
 
     fun requestQueue() = send(P.CMD_QUEUE)
 
-    /**
-     * The crown. Moves the readout at once and sends the steps in small
-     * batches, so a fast spin is a handful of messages rather than dozens.
-     * The phone turns whichever is the speaker — itself, or this watch.
-     */
+    /** The crown. Moves the readout at once and sends the steps in small batches, so a fast spin is
+     * a handful of messages rather than dozens. The phone turns whichever is the speaker — itself,
+     * or this watch. */
     fun adjustVolume(steps: Int) {
         if (steps == 0) return
         holdVolumeUntil = System.currentTimeMillis() + VOLUME_HOLD_MS

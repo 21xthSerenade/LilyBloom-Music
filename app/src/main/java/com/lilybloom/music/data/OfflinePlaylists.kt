@@ -15,17 +15,9 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * A playlist of files on this device, made in the Local Music folder's
- * Playlists tab — the offline player's own playlists, which never touch the
- * account. [LIKED_ID] is always there and always first.
- *
- * Tracks are held by [Song.localUri], the one thing about a file that the
- * folder, the player and a download all agree on. A track's row is kept whole
- * so the page can be drawn without listing the device first; whether the file
- * is still there is asked when the page is read (see
- * [LocalMediaRepository.present]), not by rewriting the record.
- */
+/** A playlist of files on this device, made in the Local Music folder's Playlists tab — the offline
+ * player's own playlists, which never touch the account. [LIKED_ID] is always there and always
+ * first. */
 data class OfflinePlaylist(
     val id: String,
     val title: String,
@@ -36,14 +28,8 @@ data class OfflinePlaylist(
     val isLiked: Boolean get() = id == OfflinePlaylists.LIKED_ID
 }
 
-/**
- * The store behind [OfflinePlaylist]: in memory as a [StateFlow], on disk as
- * one JSON document written off the main thread.
- *
- * Writes are conflated — ten likes in a row are ten state updates and at most
- * a couple of disk writes, each of the newest state — so nothing here ever
- * waits on the disk.
- */
+/** The store behind [OfflinePlaylist]: in memory as a [StateFlow], on disk as one JSON document
+ * written off the main thread. */
 object OfflinePlaylists {
     /**
      * Under `local:` like every other page whose tracks are on the device —
@@ -180,11 +166,9 @@ object OfflinePlaylists {
         _liked.value = liked.songs.mapNotNullTo(HashSet()) { it.localUri }
     }
 
-    /**
-     * Only what playing and drawing a row needs. The queue fields a song picks
-     * up on its way through the player are left behind: they describe where it
-     * was played from last, not the file.
-     */
+    /** Only what playing and drawing a row needs. The queue fields a song picks up on its way
+     * through the player are left behind: they describe where it was played from last, not the
+     * file. */
     private fun Song.stored(): Song = Song(
         videoId = videoId,
         title = title,
@@ -274,11 +258,8 @@ object OfflinePlaylists {
     }
 }
 
-/**
- * As the Playlists tab lists it and its page opens — the same [LocalGroup]
- * an album out of the folder is. Liked keeps its heart rather than borrowing
- * the sleeve of whatever was liked last.
- */
+/** As the Playlists tab lists it and its page opens — the same [LocalGroup] an album out of the
+ * folder is. Liked keeps its heart rather than borrowing the sleeve of whatever was liked last. */
 fun OfflinePlaylist.toGroup(): LocalGroup = LocalGroup(
     browseId = browseId,
     title = title,

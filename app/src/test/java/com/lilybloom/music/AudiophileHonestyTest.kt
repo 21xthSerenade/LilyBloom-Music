@@ -8,12 +8,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The audiophile labels are information, never a gate, and they must be
- * earned by the measured stream: Opus is never lossless or Hi-Res at any
- * bitrate, plain E-AC-3 is not Dolby Atmos, and a local file name can
- * state a lossless container but never a Hi-Res tier.
- */
+/** The audiophile labels are information, never a gate, and they must be earned by the measured
+ * stream: Opus is never lossless or Hi-Res at any bitrate, plain E-AC-3 is not Dolby Atmos. */
 class AudiophileHonestyTest {
 
     private fun snapshot(

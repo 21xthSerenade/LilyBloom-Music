@@ -1282,11 +1282,9 @@ fun TvThemeDialog(onDismiss: () -> Unit) {
     }
 }
 
-/**
- * Which lyric databases the player may ask, and in what order. Select turns a
- * source on or off; Left and Right move the focused one up or down the list,
- * since a remote has no way to drag. The last source left on can't be turned off.
- */
+/** Which lyric databases the player may ask, and in what order. Select turns a source on or off;
+ * Left and Right move the focused one up or down the list, since a remote has no way to drag. The
+ * last source left on can't be turned off. */
 @Composable
 fun TvLyricsSourcesDialog(onDismiss: () -> Unit) {
     val selected by AppSettings.lyricsSources.collectAsState()

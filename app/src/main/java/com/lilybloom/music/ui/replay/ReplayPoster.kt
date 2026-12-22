@@ -30,44 +30,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/**
- * The Replay as one picture, drawn to a bitmap you can send.
- *
- * ## Why this is drawn rather than screenshotted
- *
- * The obvious way to share a story card is to capture the one on screen. It is
- * also the wrong picture: a story card is one fact, and the thing people
- * actually want to send is the whole year — the minutes *and* the five songs
- * *and* the five artists. A screenshot would also carry the status bar, the
- * progress segments and whatever letterboxing that particular phone needed, so
- * the same Replay would come out looking different on every device.
- *
- * ## Why it isn't Compose
- *
- * Composing offscreen means laying out a composition that is not attached to a
- * window and then reading pixels back out of it, which on this app's minimum SDK
- * is a set of caveats about hardware bitmaps and layer support rather than an
- * API. A canvas is a canvas on every version, and the layout below is fixed —
- * nothing here reflows, so nothing here needs a layout system.
- *
- * The size is 1080 × 1920: exactly the 9:16 the story cards are held to (see
- * `StoryFrame`), so what gets shared is the shape of what was being looked at,
- * and it is the size every messaging app and story surface expects.
- */
+/** The Replay as one picture, drawn to a bitmap you can send. Why this is drawn rather than
+ * screenshotted */
 suspend fun renderReplayPoster(
     context: Context,
     summary: ReplaySummary,
     holder: String,
     memberSince: String?,
-    /**
-     * Which story card to draw, or null for the whole Replay.
-     *
-     * A card's share button sends the card. That is not the same picture as the
-     * summary and should not be: somebody taps share on the genre card because
-     * the genre surprised them, and receiving a table of every chart instead is
-     * a different message. The Replay page's own button is where "all of it"
-     * lives.
-     */
+    /** Which story card to draw, or null for the whole Replay. A card's share button sends the
+     * card. */
     page: ReplayStoryPage? = null,
 ): Bitmap = coroutineScope {
     // The artwork this needs is a dozen small fetches that are all in Coil's
@@ -110,15 +81,9 @@ suspend fun renderReplayPoster(
 
 // ── One story card ──────────────────────────────────────────────────────────
 
-/**
- * The body of [page], under its headline.
- *
- * Deliberately not a pixel copy of the composable — a card on screen fills its
- * height with weighted spacers and this cannot, since it has no measurement pass
- * to spend. What it copies is the *content*: the same sentence, the same hero,
- * the same four runners-up, in the same order. Somebody who sends a card and
- * somebody who saw it are looking at the same facts.
- */
+/** The body of [page], under its headline. Deliberately not a pixel copy of the composable — a card
+ * on screen fills its height with weighted spacers and this cannot, since it has no measurement
+ * pass to spend. */
 private fun drawCard(
     canvas: Canvas,
     context: Context,
@@ -281,20 +246,9 @@ private fun drawCollage(
 
 // ── Background ──────────────────────────────────────────────────────────────
 
-/**
- * The mesh, by hand.
- *
- * Four wide radial gradients off the leading sleeve's own colours, laid over a
- * dark base and then flattened under a vertical scrim — the same recipe the
- * player's backdrop uses, at a size where the radii can simply be written down
- * instead of derived from a layout.
- *
- * [height] is the canvas it is being drawn on: the poster passes the full
- * frame, a card that grows with its own contents passes whatever it turned out
- * to be. The anchors are fractions of it, so a short card gets the same
- * composition squeezed into its rows rather than the bottom half of a poster
- * left blank.
- */
+/** The mesh, by hand. Four wide radial gradients off the leading sleeve's own colours, laid over a
+ * dark base and then flattened under a vertical scrim — the same recipe the player's backdrop
+ * uses. */
 internal fun drawBackdrop(
     canvas: Canvas,
     lead: Bitmap?,
@@ -345,12 +299,9 @@ internal fun drawBackdrop(
     paint.shader = null
 }
 
-/**
- * Four colours off the sleeve, saturated and held to a mid lightness so any
- * artwork yields a rich backdrop rather than a muddy or a blown-out one — the
- * same treatment `MeshGradient` gives its own palette, restated here because
- * this runs nowhere near a composition.
- */
+/** Four colours off the sleeve, saturated and held to a mid lightness so any artwork yields a rich
+ * backdrop rather than a muddy or a blown-out one — the same treatment `MeshGradient` gives its
+ * own palette. */
 internal fun paletteOf(bitmap: Bitmap?): List<Int> {
     val fallback = listOf(0xFF3A1C71.toInt(), 0xFFD76D77.toInt(), 0xFF2B5876.toInt(), 0xFFFFAF7B.toInt())
     val source = bitmap ?: return fallback
@@ -452,13 +403,9 @@ private fun drawTotals(
     return top + 320f
 }
 
-/**
- * The two charts side by side.
- *
- * Songs on the left because that is what people go looking for first, and
- * artists on the right as circles — the one distinction that needs no heading,
- * since every music app on the device makes it.
- */
+/** The two charts side by side. Songs on the left because that is what people go looking for first,
+ * and artists on the right as circles — the one distinction that needs no heading, since every
+ * music app on the device makes it. */
 private fun drawColumns(
     canvas: Canvas,
     context: Context,
@@ -596,11 +543,8 @@ private fun drawFooter(canvas: Canvas, context: Context, type: Fonts) {
 
 // ── Pieces ──────────────────────────────────────────────────────────────────
 
-/**
- * A cover, cropped square and rounded — or, where one never loaded, the same
- * lettered stand-in the lists use, so a missing sleeve is a deliberate-looking
- * tile rather than a hole.
- */
+/** A cover, cropped square and rounded — or, where one never loaded, the same lettered stand-in the
+ * lists use, so a missing sleeve is a deliberate-looking tile rather than a hole. */
 internal fun drawArtwork(
     canvas: Canvas,
     bitmap: Bitmap?,
@@ -633,15 +577,7 @@ internal fun drawArtwork(
     }
 }
 
-/**
- * A card's sentence, wrapped, with the emphasised runs in the heavier face.
- *
- * Laid out by hand because a canvas has no notion of a paragraph made of two
- * typefaces: the runs are broken into words, each word keeps the weight of the
- * run it came from, and they are placed greedily until the next one would not
- * fit. Measuring per word rather than per run is what lets a line break in the
- * middle of the bold part — which every one of these sentences does.
- */
+/** A card's sentence, wrapped, with the emphasised runs in the heavier face. */
 private fun drawRuns(
     canvas: Canvas,
     type: Fonts,
@@ -653,14 +589,7 @@ private fun drawRuns(
     val bold = type.heading(HEADLINE_SIZE, Color.WHITE)
     val plain = type.body(HEADLINE_SIZE, 0x9EFFFFFF.toInt(), bold = true)
 
-    // Flattened first, with a weight remembered per character, and only then
-    // split on whitespace. Splitting the runs individually looked equivalent and
-    // was not: a run ending mid-word — "4 songs" bold followed by ", one was…"
-    // plain — became two tokens with a space invented between them, and the
-    // sentence read "4 songs , one was your anthem". A word that straddles a
-    // weight boundary takes the weight of its first letter, which is why the
-    // comma there comes out bold; that is the right way to be wrong, since the
-    // alternative is a comma floating a space away from what it punctuates.
+    // Flattened first, with a weight remembered per character, and only then split on whitespace.
     val text = StringBuilder()
     val weights = ArrayList<Boolean>()
     runs.forEach { run ->
@@ -692,14 +621,7 @@ private fun drawRuns(
     return y + 24f
 }
 
-/**
- * The LilyBloom Music mark, baseline-aligned with the word beside it.
- *
- * The same vector the app draws everywhere, tinted and given bounds rather than
- * rasterised to a PNG first — a vector drawable renders into an ordinary canvas
- * on every version this app supports, so there is nothing to be gained by
- * keeping a second copy of the logo around at a fixed size.
- */
+/** The LilyBloom Music mark, baseline-aligned with the word beside it. */
 internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float) {
     val logo = runCatching {
         ResourcesCompat.getDrawable(context.resources, R.drawable.ic_lily_white, null)
@@ -719,15 +641,8 @@ internal fun ellipsised(text: String, paint: Paint, width: Float): String {
     return text.take(end).trimEnd() + "…"
 }
 
-/**
- * The app's own face, on a canvas.
- *
- * The poster is the one thing from this app that ends up somewhere else, so it
- * has more reason than any screen to be set in the type the app is set in.
- * Falls back to the platform sans if a weight can't be loaded, which keeps a
- * missing font resource a slightly plainer picture rather than a crash on the
- * share button.
- */
+/** The app's own face, on a canvas. The poster is the one thing from this app that ends up
+ * somewhere else, so it has more reason than any screen to be set in the type the app is set in. */
 internal class Fonts(context: Context) {
     private val heavy = font(context, R.font.sf_pro_display_heavy) ?: Typeface.DEFAULT_BOLD
     private val semibold = font(context, R.font.sf_pro_display_semibold) ?: Typeface.DEFAULT_BOLD
@@ -752,16 +667,9 @@ internal class Fonts(context: Context) {
         runCatching { ResourcesCompat.getFont(context, id) }.getOrNull()
 }
 
-/**
- * One sleeve as a software bitmap at [px]. The default is the poster rung:
- * the poster editor and the lyrics share card draw the sleeve large inside
- * a 1080px export, and the old card rung (480) was upscaled there. Callers
- * drawing a dozen small rows pass the card rung instead, so a screenful of
- * bitmaps is never held at poster size. The decode is capped at [px] even
- * when the source copy is larger, which bounds the bitmap a low-memory
- * phone has to hold; the fetch itself still goes through the shared Coil
- * cache, retry and YouTube fallback.
- */
+/** One sleeve as a software bitmap at [px]. The default is the poster rung: the poster editor and
+ * the lyrics share card draw the sleeve large inside a 1080px export, and the old card rung (480)
+ * was upscaled there. */
 internal suspend fun loadBitmap(
     context: Context,
     url: String,

@@ -65,11 +65,9 @@ import com.lilybloom.music.ui.tv.theme.TvType
 
 private enum class SetupStep { Welcome, SignIn, Appearance, Preferences, Done }
 
-/**
- * First-run setup, in the manner of Apple TV's: one decision per screen, a
- * centred title and explanation, and the choices stacked at the bottom. Back
- * steps back; nothing is saved until the last screen.
- */
+/** First-run setup, in the manner of Apple TV's: one decision per screen, a centred title and
+ * explanation, and the choices stacked at the bottom. Back steps back; nothing is saved until the
+ * last screen. */
 @Composable
 fun TvSetupScreen(
     viewModel: MainViewModel,

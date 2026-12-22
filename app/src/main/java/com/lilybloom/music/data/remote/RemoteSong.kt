@@ -3,11 +3,9 @@ package com.lilybloom.music.data.remote
 import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.Song
 
-/**
- * What every remote file library names a track: `Artist - Title`, or just
- * the title when there is no artist worth naming — plus the Song row itself,
- * which only differs per library in identity, address and credit.
- */
+/** What every remote file library names a track: `Artist - Title`, or just the title when there is
+ * no artist worth naming — plus the Song row itself, which only differs per library in identity,
+ * address and credit. */
 object RemoteSong {
 
     fun splitArtistTitle(base: String): Pair<String?, String?> =

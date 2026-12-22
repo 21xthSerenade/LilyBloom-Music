@@ -14,26 +14,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
 
-/**
- * Apple's continuous corner — the squircle every iOS surface is cut to — rather
- * than the circular arc of a [androidx.compose.foundation.shape.RoundedCornerShape].
- *
- * A circular corner meets its straight edge with a jump in curvature, from none
- * to all of it, and that jump is the hard "shoulder" a rounded rectangle shows
- * next to an Apple one. Here the curvature ramps in over a cubic either side of
- * a shorter arc, the construction Figma's corner smoothing uses, with
- * [smoothing] the share of each corner's quarter-turn handed to those ramps.
- *
- * Each corner smooths into each of its two edges separately, as far as the
- * straight run of that edge leaves room. So a capsule keeps a true semicircular
- * end — the short edge has no straight run to ramp into — while its long edges
- * ease into the curve, which is how a continuous capsule is drawn; a circle
- * stays a circle. Every point of the curve lies on or inside the circular corner
- * of the same radius, so a surface clipped by the plain shape loses nothing.
- *
- * A [CornerBasedShape], so the backdrop's lens and highlight shaders, which read
- * corner radii off one, take it as they would the plain shape.
- */
+/** Apple's continuous corner — the squircle every iOS surface is cut to — rather than the circular
+ * arc of a [androidx.compose.foundation.shape.RoundedCornerShape]. */
 class ContinuousCornerShape(
     topStart: CornerSize,
     topEnd: CornerSize,
@@ -135,19 +117,13 @@ fun CornerBasedShape.continuous(smoothing: Float = GLASS_CORNER_SMOOTHING): Corn
         else -> ContinuousCornerShape(topStart, topEnd, bottomEnd, bottomStart, smoothing)
     }
 
-/**
- * Apple's corner smoothing, as the share of each corner's turn given over to the
- * curvature ramps. Figma calls 60% "iOS"; measured off Apple's own glass it
- * comes to a touch over that.
- */
+/** Apple's corner smoothing, as the share of each corner's turn given over to the curvature ramps.
+ * Figma calls 60% "iOS"; measured off Apple's own glass it comes to a touch over that. */
 const val GLASS_CORNER_SMOOTHING = 0.607f
 
-/**
- * How much of [smoothing] a corner of [radius] can spend along an edge of
- * [length] whose other end has a corner of [otherRadius]: the straight run
- * between the two arcs is shared between them in proportion to their radii,
- * so neither ramp reaches into the other's.
- */
+/** How much of [smoothing] a corner of [radius] can spend along an edge of [length] whose other end
+ * has a corner of [otherRadius]: the straight run between the two arcs is shared between them in
+ * proportion to their radii. */
 private fun edgeSmoothing(smoothing: Float, radius: Float, otherRadius: Float, length: Float): Float {
     if (radius <= 0f) return 0f
     val straight = (length - radius - otherRadius).coerceAtLeast(0f)
@@ -155,14 +131,8 @@ private fun edgeSmoothing(smoothing: Float, radius: Float, otherRadius: Float, l
     return smoothing.coerceAtMost(share / radius)
 }
 
-/**
- * One corner, from the end of the straight edge running into it to the start
- * of the straight edge leaving it.
- *
- * Each half is a cubic from the edge onto the arc, Figma's construction: the
- * edge point sits `(1 + s) * radius` from the corner, the arc keeps the
- * circular corner's own centre, and gives up `45 * s` degrees to the cubic.
- */
+/** One corner, from the end of the straight edge running into it to the start of the straight edge
+ * leaving it. */
 private fun Path.corner(
     corner: Offset,
     radius: Float,

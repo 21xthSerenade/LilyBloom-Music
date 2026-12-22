@@ -1,16 +1,7 @@
 package com.lilybloom.music.data.lyrics
 
-/**
- * Enhanced ("A2") LRC — a normal LRC line with a stamp in front of each word:
- *
- * ```
- * [00:27.39]<00:27.39>I <00:27.54>been <00:27.74>tryna <00:28.07>call
- * ```
- *
- * This is what Musixmatch's rich sync becomes, and it is what SimpMusic
- * serves. Only starts are written down, so each word runs until the next one
- * begins, and the last word of a line until the next line does.
- */
+/** Enhanced ("A2") LRC — a normal LRC line with a stamp in front of each word: This is what
+ * Musixmatch's rich sync becomes, and it is what SimpMusic serves. */
 object EnhancedLrc {
 
     private val LINE = Regex("""^\[(\d{1,3}):(\d{2})[.:](\d{2,3})](.*)$""")
@@ -84,11 +75,8 @@ object EnhancedLrc {
         return minutes.toLong() * 60_000 + seconds.toLong() * 1_000 + fractionMs
     }
 
-    /**
-     * SimpMusic serves its rich sync HTML-escaped, so an apostrophe arrives as
-     * `&#x27;` and would be sung literally. Metrolist shipped that bug; this
-     * is the fix.
-     */
+    /** SimpMusic serves its rich sync HTML-escaped, so an apostrophe arrives as `&#x27;` and would
+     * be sung literally. Metrolist shipped that bug; this is the fix. */
     fun decodeEntities(text: String): String {
         if ('&' !in text) return text
         return text

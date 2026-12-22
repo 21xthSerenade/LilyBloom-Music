@@ -17,32 +17,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/**
- * Whether the phone has an output connected right now that can carry lossless
- * audio — the test behind an addon's `checkValidLossless`.
- *
- * Lossless here means the file's samples reach the listener's converter
- * without being re-encoded into a lossy format first. A cable does that by
- * construction; Bluetooth only does it — or comes close enough that addons
- * asking for this accept it — on a handful of high-bitrate codecs:
- *
- *  - **Wired:** 3.5mm headphones or headset, analog/digital line out, aux.
- *  - **USB:** USB-C headphones, USB DACs and USB audio accessories.
- *  - **HDMI:** HDMI, ARC and eARC (a TV, receiver or soundbar).
- *  - **Dock:** digital and analog docks.
- *  - **Bluetooth A2DP on LDAC, LHDC (V3/V4/V5), aptX Lossless or Samsung's
- *    SSC UHQ.** SBC, AAC, aptX, aptX HD, LC3 (LE Audio) and Opus are all lossy
- *    at bitrates well below CD audio, and do not count — nor does plain SSC,
- *    which tops out at 512 kbps; only its UHQ mode (24-bit/96 kHz, Galaxy S23
- *    and later with Buds3/Buds4) is in LDAC's class. Only aptX Lossless is
- *    bit-exact, though: see [isBitExactBluetoothCodec] for that question.
- *
- * The phone's own speaker, earpiece, hearing aids, casting and BLE Audio do
- * not count either. Bluetooth is only counted when Android names the codec,
- * which needs the Nearby devices permission on Android 12+; without it the
- * codec is unknown, and an unknown codec is reported as such rather than
- * guessed — see [State.bluetoothCodecUnknown].
- */
+/** Whether the phone has an output connected right now that can carry lossless audio — the test
+ * behind an addon's `checkValidLossless`. */
 object LosslessOutput {
 
     enum class Kind { WIRED, USB, HDMI, DOCK, BLUETOOTH }
@@ -55,11 +31,9 @@ object LosslessOutput {
         val bluetoothCodec: String? = null,
         /** A Bluetooth output is connected but its codec could not be read — usually a missing permission. */
         val bluetoothCodecUnknown: Boolean = false,
-        /**
-         * A codec that would pass, which the headphones offer but aren't using —
-         * LDAC on buds that asked for AAC themselves when they connected. Only
-         * the phone's Developer options can switch it; apps can't.
-         */
+        /** A codec that would pass, which the headphones offer but aren't using — LDAC on buds that
+         * asked for AAC themselves when they connected. Only the phone's Developer options can
+         * switch it; apps can't. */
         val betterBluetoothCodec: String? = null,
     )
 
@@ -125,11 +99,8 @@ object LosslessOutput {
         }
     }
 
-    /**
-     * The decision itself, from the connected output types and the Bluetooth
-     * codec Android named (null if it named none), with the sample rate that
-     * codec is configured for. Pure, for tests.
-     */
+    /** The decision itself, from the connected output types and the Bluetooth codec Android named
+     * (null if it named none), with the sample rate that codec is configured for. Pure, for tests. */
     internal fun decide(
         outputTypes: Set<Int>,
         bluetoothCodec: String?,
@@ -173,11 +144,9 @@ object LosslessOutput {
         )
     }
 
-    /**
-     * The codec to suggest instead of [current], or null when [current] is
-     * already one that passes or the headphones offer nothing that would.
-     * aptX Lossless first, as the only bit-exact one, then LDAC, then LHDC.
-     */
+    /** The codec to suggest instead of [current], or null when [current] is already one that passes
+     * or the headphones offer nothing that would. aptX Lossless first, as the only bit-exact one,
+     * then LDAC, then LHDC. */
     internal fun betterBluetoothCodec(current: String, sampleRateHz: Int?, selectable: List<String>): String? {
         if (isLosslessBluetoothCodec(current, sampleRateHz)) return null
         return selectable
@@ -193,14 +162,9 @@ object LosslessOutput {
             }
     }
 
-    /**
-     * LDAC, any LHDC generation, aptX Lossless or SSC UHQ — by the name Android
-     * reports. This is the gate addons with `checkValidLossless` use, so these
-     * high-bitrate codecs keep those addons available. Samsung's codec may be
-     * named for the family alone ("SSC", "Samsung Seamless") whichever mode it
-     * is in, so a Samsung name without "UHQ" still counts when it runs at
-     * 88.2 kHz or above: UHQ is the only Samsung mode that does.
-     */
+    /** LDAC, any LHDC generation, aptX Lossless or SSC UHQ — by the name Android reports. This is
+     * the gate addons with `checkValidLossless` use, so these high-bitrate codecs keep those
+     * addons available. */
     internal fun isLosslessBluetoothCodec(name: String, sampleRateHz: Int? = null): Boolean {
         val codec = name.uppercase(Locale.ROOT)
         if ("LDAC" in codec || "LHDC" in codec || isBitExactBluetoothCodec(name)) return true
@@ -209,12 +173,7 @@ object LosslessOutput {
         return samsung && sampleRateHz != null && sampleRateHz >= 88_200
     }
 
-    /**
-     * Whether a Bluetooth codec carries the samples unchanged — aptX Lossless
-     * only. Narrower than [isLosslessBluetoothCodec] on purpose: LDAC and LHDC
-     * are good enough for the addon gate but are still a lossy re-encode, and
-     * the pipeline dialog's bit-exact verdict has to say so.
-     */
+    /** Whether a Bluetooth codec carries the samples unchanged — aptX Lossless only. */
     internal fun isBitExactBluetoothCodec(name: String): Boolean {
         val codec = name.uppercase(Locale.ROOT)
         return "APTX" in codec && "LOSSLESS" in codec

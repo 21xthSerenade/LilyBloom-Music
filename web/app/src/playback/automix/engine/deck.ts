@@ -40,12 +40,8 @@ const MAX_QUIET_NUDGE = 0.1;
 const SERVO_GAIN = 0.8;
 const SERVO_MS = 40;
 
-/**
- * One DJ deck: <audio> -> 3-band EQ -> gain (AutoMix's automation) -> fader
- * (the player's own crossfade share) -> master. All transport goes through
- * scheduleChange() on the AudioContext clock and is mirrored into a Timeline
- * for exact trackTime <-> ctxTime conversion.
- */
+/** One DJ deck: <audio> -> 3-band EQ -> gain (AutoMix's automation) -> fader (the player's own
+ * crossfade share) -> master. */
 export class Deck {
   readonly eq: ThreeBandEQ;
   /** LilyBloom Music: the element's own output, so a stage can sit between it and the EQ. */
@@ -65,13 +61,8 @@ export class Deck {
   private dispatchTimer: ReturnType<typeof setInterval> | null = null;
   /** True while a transition holds this deck to its timeline. */
   private locked = false;
-  /**
-   * The deck this one follows while locked: the outgoing track, which is
-   * never nudged (the phone never tempo-shifts the deck you hear leaving).
-   * This deck's timeline is read at the moment the leader's element is
-   * actually at, so the two stay together even when the leader's element
-   * drifts from the AudioContext clock.
-   */
+  /** The deck this one follows while locked: the outgoing track, which is never nudged (the phone
+   * never tempo-shifts the deck you hear leaving). */
   private leader: Deck | null = null;
   private errors: number[] = [];
   private seekingUntil = 0;
@@ -114,11 +105,8 @@ export class Deck {
     return this.latencySec + 0.05;
   }
 
-  /**
-   * Model = what the element is doing now. Called while no transition is in
-   * flight, so the timeline follows the user's seeks, pauses and the
-   * element's own clock.
-   */
+  /** Model = what the element is doing now. Called while no transition is in flight, so the
+   * timeline follows the user's seeks, pauses and the element's own clock. */
   anchor(): void {
     if (this.locked || this.pending.length) return;
     const now = this.ctx.currentTime;
@@ -131,11 +119,9 @@ export class Deck {
     });
   }
 
-  /**
-   * LilyBloom Music: anchor() from the median of several readings (the element's
-   * clock moves in audio-callback steps), for a handover that has to land on
-   * the element's real position: the loop mix.
-   */
+  /** LilyBloom Music: anchor() from the median of several readings (the element's clock moves in
+   * audio-callback steps), for a handover that has to land on the element's real position: the
+   * loop mix. */
   async anchorPrecise(samples = 9, spacingMs = 35): Promise<void> {
     if (this.audio.paused) return this.anchor();
     const offsets: number[] = [];
@@ -219,11 +205,8 @@ export class Deck {
     }
   }
 
-  /**
-   * AutoMix posted changes to the worklet only when imminent (< 2 s). The
-   * element has no scheduler at all, so a change is applied the moment its
-   * time comes, less the start latency for a start.
-   */
+  /** AutoMix posted changes to the worklet only when imminent (< 2 s). The element has no scheduler
+   * at all, so a change is applied the moment its time comes, less the start latency for a start. */
   private scheduleChange(p: Change): void {
     this.timeline.add(p);
     this.pending = this.pending.filter((q) => q.output < p.output);

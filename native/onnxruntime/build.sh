@@ -1,30 +1,6 @@
-#!/usr/bin/env bash
-# Builds app/libs/onnxruntime-android-<version>-automix.aar: the official
-# onnxruntime-android AAR with its libonnxruntime.so replaced by one built from
-# the same tag with only the operators LilyBloom Music's models use: Automix's two and
-# Karaoke's stem separator.
-#
-# Why: the published AAR's libonnxruntime.so is ~28 MB per ABI, because it
-# carries every ONNX operator plus the WebGPU, NNAPI and XNNPACK execution
-# providers. LilyBloom Music runs three fixed models on the CPU provider, so almost all
-# of it is dead weight in every APK.
-#
-# What changes and what does not: the Java classes and libonnxruntime4j_jni.so
-# are the official ones, byte for byte. The JNI layer talks to the runtime only
-# through ORT's versioned C API, and this script refuses to finish unless every
-# symbol the official JNI library imports is exported by the reduced runtime.
-# Kernels that are kept are the same code; ones not listed in
-# required_operators.config are not compiled, so a model needing one fails at
-# session creation (BeatTracker/VocalTracker then retry at BASIC optimisation,
-# whose graph holds only the model's own operators).
-#
-# Changing any model means regenerating required_operators.config with
-# opconfig.py (beside this script) and rerunning this.
-#
-# Runs on Linux, e.g. WSL:
-#   wsl -d Ubuntu -- bash /mnt/d/AndroidPorjects/LilyBloomMusic/native/onnxruntime/build.sh
-# Needs: git, python3, curl, unzip, zip, cmake >= 3.28 and ninja on PATH (or
-# CMAKE / NINJA), and the Linux Android NDK r27 (ANDROID_NDK).
+# !/usr/bin/env bash Builds app/libs/onnxruntime-android-<version>-automix.aar: the official
+# onnxruntime-android AAR with its libonnxruntime.so replaced by one built from the same tag with
+# only the operators LilyBloom Music's models use: Automix's two.
 set -euo pipefail
 
 ORT_VERSION=1.28.0

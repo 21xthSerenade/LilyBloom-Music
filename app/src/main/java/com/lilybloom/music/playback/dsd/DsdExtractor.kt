@@ -34,14 +34,7 @@ class DsdExtractorsFactory(private val delegate: ExtractorsFactory = DefaultExtr
         arrayOf(DsdExtractor(), *delegate.createExtractors(uri, responseHeaders))
 }
 
-/**
- * DSF and DFF (plain or DST-compressed) as float PCM at 176.4 kHz.
- *
- * The decoding happens here rather than in a renderer: the track goes out as
- * `audio/raw`, so the ordinary audio renderer and every sink and DSP stage
- * after it treat a DSD file like any other hi-res PCM track. Nothing on the
- * phone ever sees DSD itself.
- */
+/** DSF and DFF (plain or DST-compressed) as float PCM at 176.4 kHz. */
 @UnstableApi
 class DsdExtractor : Extractor {
     private enum class State { HEADER, DFF_CHUNKS, DST_CHUNKS, DSF_METADATA, AUDIO }

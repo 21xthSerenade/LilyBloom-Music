@@ -84,20 +84,8 @@ long Gcd(long a, long b) {
   return a;
 }
 
-// The same filter as the general path below, for rates in a whole-number
-// ratio -- which is every pair this app converts between. Output sample i
-// sits at i * down / up input samples, so its fractional position is one of
-// only `up` values, and each of those gets its filter worked out once,
-// exactly, up front. Away from the edges an output sample is then a plain
-// dot product of that filter with a contiguous run of input: no table
-// lookup, no interpolation and no clamping per tap, and a loop the compiler
-// turns into vector multiply-adds. The general path spent nearly all of the
-// analysis thread's time here on a phone; this is the same arithmetic done
-// once instead of once per tap.
-//
-// Within a few hundredths of a part per million of the general path: its
-// kernel is read off a table and interpolated where this one is exact, and it
-// accumulates in double where this accumulates in float.
+// The same filter as the general path below, for rates in a whole-number ratio -- which is every
+// pair this app converts between.
 bool ResamplePolyphase(
   const std::vector<float>& input,
   long input_rate,
@@ -120,11 +108,8 @@ bool ResamplePolyphase(
     return true;
   }
 
-  // Per phase: the first tap, relative to the output sample's whole input
-  // position, and the taps' weights from there, normalized to unity gain.
-  // Every phase gets the same tap count -- the widest any needs -- and the
-  // taps a phase doesn't reach weigh zero, so each filter is one fixed-length
-  // row the loop below never has to bound separately.
+  // Per phase: the first tap, relative to the output sample's whole input position, and the taps'
+  // weights from there, normalized to unity gain.
   const long reach = static_cast<long>(std::ceil(half_width)) + 1;
   const long taps = 2 * reach + 1;
   std::vector<float> weights(static_cast<size_t>(up * taps), 0.0f);
@@ -207,13 +192,9 @@ std::vector<float> Resample(
     static_cast<size_t>(std::floor(static_cast<double>(input.size()) * ratio));
   if (output_count == 0) return {};
 
-  // The kernel is precomputed rather than evaluated per tap. Evaluating it
-  // inline costs a sin and two cos for every tap, and at ~128 taps per output
-  // sample that is a quarter of a billion transcendental calls for a thirty
-  // second window -- absorbed on a desktop, emphatically not on a phone. The
-  // kernel is symmetric about the centre, so a table over |offset| covers it,
-  // and linear interpolation between entries is far below the error already
-  // present in the audio.
+  // The kernel is precomputed rather than evaluated per tap. Evaluating it inline costs a sin and
+  // two cos for every tap, and at ~128 taps per output sample that is a quarter of a billion
+  // transcendental calls for a thirty second window -- absorbed on a.
   const size_t table_size =
     static_cast<size_t>(std::ceil(half_width * kKernelResolution)) + 2;
   std::vector<double> kernel(table_size);

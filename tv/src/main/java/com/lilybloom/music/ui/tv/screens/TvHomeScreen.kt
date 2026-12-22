@@ -113,11 +113,8 @@ internal fun TvShelvesLoading(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * A vertical run of shelves under the tab bar — Home, an Explore category, an
- * artist's releases. With [picksFirst] the first shelf gets the large Top Picks
- * cards; every other shelf is lockups.
- */
+/** A vertical run of shelves under the tab bar — Home, an Explore category, an artist's releases.
+ * With [picksFirst] the first shelf gets the large Top Picks cards; every other shelf is lockups. */
 @Composable
 internal fun TvShelfFeed(
     shelves: List<HomeShelf>,

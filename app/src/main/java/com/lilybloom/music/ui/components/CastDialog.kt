@@ -43,15 +43,8 @@ import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 
-/**
- * Where to send the music: the receivers on this network, opened from the
- * output drawer's Cast row.
- *
- * Drawn in [AudioPopupCard], the card the audio pipeline readout uses, so the
- * two popups off the same drawer are visibly one family. The list is live —
- * receivers are found, and lost, while it is open — and the router is asked to
- * scan for as long as it is, which is the only time that is worth its cost.
- */
+/** Where to send the music: the receivers on this network, opened from the output drawer's Cast
+ * row. */
 @Composable
 fun CastDialog(
     hazeState: HazeState,

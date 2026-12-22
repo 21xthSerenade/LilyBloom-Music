@@ -57,19 +57,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * A lyric video frame, drawn on a software canvas at the export's own size.
- *
- * The same reasoning as the lyrics share card: a bitmap canvas draws
- * identically on every device from API 26 up, and the preview and the export
- * run this very painter, so what is seen in the studio is what lands in the
- * MP4. Everything that never moves (the background, the sleeve's colours) is
- * rendered once into a base picture; each frame then only lays the words over
- * it, lit word by word on the song's clock.
- *
- * Not thread-safe: it reuses its paints. One instance per thread that draws,
- * exactly like the share card painter it sits beside.
- */
+/** A lyric video frame, drawn on a software canvas at the export's own size. */
 internal class LyricVideoPainter(
     private val context: Context,
     private val request: LyricsShareRequest,
@@ -81,40 +69,23 @@ internal class LyricVideoPainter(
     cover: Bitmap?,
     /** The stretches of the track that play, for the player card's progress. */
     initialSegments: List<Pair<Long, Long>>,
-    /**
-     * The studio preview rather than the export: the same painter and
-     * the same timing, but the soft layers (the neighbouring code
-     * lines, the sung line's reflection) are rendered at half
-     * resolution without mask-filter blur. On a weak phone the
-     * full-resolution perspective warp of the neighbours bitmap plus
-     * a blurred reflection, redrawn in software every frame on the
-     * interface thread, was the preview lag; the export, rendered
-     * offline, never felt it and keeps the full treatment.
-     */
+    /** The studio preview rather than the export: the same painter and the same timing, but the
+     * soft layers (the neighbouring code lines, the sung line's reflection) are rendered at half
+     * resolution without mask-filter blur. */
     private val preview: Boolean = false,
     /** The player's lyric offset: positive delays, negative advances. */
     lyricsOffsetMs: Int = 0,
 ) : ShareFramePainter {
 
-    /**
-     * The sung lines on the offset timeline. Only the lyric stamps
-     * move; the audio segments, progress and timer keep the song's
-     * own clock, so preview and export carry the player's correction
-     * without shifting the sound.
-     */
+    /** The sung lines on the offset timeline. Only the lyric stamps move; the audio segments,
+     * progress and timer keep the song's own clock, so preview and export carry the player's
+     * correction without shifting the sound. */
     private val lines: List<LyricsShareLine> =
         shiftedLyricsShareLines(unshiftedLines, lyricsOffsetMs)
 
-    /**
-     * The code preview renders at four fifths of its 720p frame: the
-     * editor staging redraws a warped neighbours layer and the typed
-     * line in software every frame, and on a weak phone those pixels
-     * were the remaining preview lag. Every geometry in here derives
-     * from [width] and [height], so the smaller frame is the same
-     * staging with fewer pixels, and the studio upscales it into the
-     * preview box. The export painter is never a preview and always
-     * renders the full frame.
-     */
+    /** The code preview renders at four fifths of its 720p frame: the editor staging redraws a
+     * warped neighbours layer and the typed line in software every frame, and on a weak phone
+     * those pixels were the remaining preview lag. */
     private val renderScale: Float =
         if (preview && options.style == LyricVideoStyle.CODE_EDITOR) {
             CODE_PREVIEW_RENDER_SCALE
@@ -125,22 +96,13 @@ internal class LyricVideoPainter(
     override val width: Int = (options.width * renderScale).roundToInt()
     override val height: Int = (options.height * renderScale).roundToInt()
 
-    /**
-     * The effect slider's strength, live: the studio moves this on the
-     * preview painter as the slider drags, so a drag repaints the sung
-     * word instead of rebuilding the whole painter (base, palette and
-     * every wrapped row) on every tick. The exporter builds its painter
-     * from the committed options, whose value this starts at.
-     */
+    /** The effect slider's strength, live: the studio moves this on the preview painter as the
+     * slider drags, so a drag repaints the sung word instead of rebuilding the whole painter
+     * (base, palette and every wrapped row) on every tick. */
     var effectIntensity: Float = options.effectIntensity
 
-    /**
-     * The preview while it plays: heavy per-word work (mask blur,
-     * resting shadow, the full particle field) is thinned so a
-     * software frame lands inside its budget on any phone. Paused
-     * or scrubbing the studio clears it and the frame is full
-     * quality again; the export painter never sets it.
-     */
+    /** The preview while it plays: heavy per-word work (mask blur, resting shadow, the full
+     * particle field) is thinned so a software frame lands inside its budget on any phone. */
     var previewLite: Boolean = false
         set(value) {
             if (field == value) return
@@ -149,15 +111,9 @@ internal class LyricVideoPainter(
             codeNeighboursActive = Int.MIN_VALUE
         }
 
-    /**
-     * The code screen's lean, live like [effectIntensity]: the studio's
-     * slider moves this on the preview painter while it drags, and the
-     * exporter builds its painter from the committed options, so the
-     * preview and the MP4 lean by the same percent. Only the code
-     * screen turns; the header artwork, title and artist and the
-     * watermark are drawn outside the lean and stay upright. Moving it
-     * drops the cached layers, whose tilted panel it decides.
-     */
+    /** The code screen's lean, live like [effectIntensity]: the studio's slider moves this on the
+     * preview painter while it drags, and the exporter builds its painter from the committed
+     * options, so the preview and the MP4 lean by the same percent. */
     var codeTiltPercent: Int = options.codeTiltPercent
         set(value) {
             val kept = value.coerceIn(-100, 100)
@@ -170,14 +126,9 @@ internal class LyricVideoPainter(
             chromeStill = null
         }
 
-    /**
-     * The code screen's depth, live like [codeTiltPercent]: the
-     * studio's slider moves this on the preview painter while it
-     * drags, and the exporter builds its painter from the committed
-     * options, so preview and MP4 stage by the same percent. Depth
-     * and tilt both at 0 stand the full-frame editor exactly upright
-     * and flat; negative depth mirrors the perspective.
-     */
+    /** The code screen's depth, live like [codeTiltPercent]: the studio's slider moves this on the
+     * preview painter while it drags, and the exporter builds its painter from the committed
+     * options, so preview and MP4 stage by the same percent. */
     var codeDepthPercent: Int = options.codeDepthPercent
         set(value) {
             val kept = value.coerceIn(-100, 100)
@@ -203,12 +154,9 @@ internal class LyricVideoPainter(
         return blurFilter!!
     }
 
-    /**
-     * The playing stretches, live like [effectIntensity]: a duration
-     * change re-cuts the timeline without rebuilding the painter, so
-     * the studio hands the new stretches over and drops the static
-     * layer (whose player-card total time they decide).
-     */
+    /** The playing stretches, live like [effectIntensity]: a duration change re-cuts the timeline
+     * without rebuilding the painter, so the studio hands the new stretches over and drops the
+     * static layer (whose player-card total time they decide). */
     var segments: List<Pair<Long, Long>> = initialSegments
         set(value) {
             field = value
@@ -242,15 +190,7 @@ internal class LyricVideoPainter(
         cardRect.width() - cardPad * 2 - cardArtSize - unit * 0.05f
     }
 
-    // The code editor's geometry, settled once so its wrapped rows and
-    // its drawing agree. The editor is the frame: the panel takes the
-    // full width and every bit of height below the upright glass
-    // header pill to the very bottom edge, square corners, no side or
-    // bottom margin and no watermark strip reserved under it (the
-    // watermark pill overlays the panel's foot instead). Only the
-    // panel and its code are staged in depth and lean; the header
-    // pill, its timer and progress, and the watermark are drawn
-    // upright over it in every ratio.
+    // The code editor's geometry, settled once so its wrapped rows and its drawing agree.
     private val codePillPad = unit * 0.026f
     private val codePillArt = unit * 0.092f
     private val codePillTitleSize = unit * 0.033f
@@ -270,11 +210,9 @@ internal class LyricVideoPainter(
     private val codeProgressX = codePillTextX
     private val codeProgressWidth =
         codePillRect.right - codePillPad - codePillTextX
-    // The editor bleeds past every edge of the frame, so the depth
-    // staging and lean can never pull a corner inside the frame and
-    // leave the ground showing around a shrunken panel: full screen
-    // means the code is the frame, top to bottom, and the glass
-    // header pill floats inside it over code that runs behind it.
+    // The editor bleeds past every edge of the frame, so the depth staging and lean can never pull
+    // a corner inside the frame and leave the ground showing around a shrunken panel: full screen
+    // means the code is the frame, top to bottom.
     private val codePanelRect = RectF(
         -width * 0.07f, -height * 0.05f,
         width * 1.07f, height * 1.05f,
@@ -284,13 +222,8 @@ internal class LyricVideoPainter(
     private val codeGutter = unit * 0.068f
     private val codeX = codePanelRect.left + codePad + codeGutter
     private val codeTextWidth = codePanelRect.right - codePad - codeX
-    // No title bar and no file tab: the code runs full screen under
-    // the transparent header, which is the only chrome above it.
-    // The sung line anchors below the header, but the code surface
-    // itself starts at the panel's bled top edge, above the frame:
-    // lines already sung scroll up behind the header's artwork,
-    // title, artist, progress and timer, visible through it, never
-    // clipped at the header's foot as if a card still stood there.
+    // No title bar and no file tab: the code runs full screen under the transparent header, which
+    // is the only chrome above it.
     private val codeAreaTop = codePillBottom + unit * 0.020f
     private val codeSurfaceTop = codePanelRect.top
     private val codeAreaBottom = height - codeStatusH
@@ -364,19 +297,8 @@ internal class LyricVideoPainter(
     private val footerLogoH = footerTextSize * 1.28f
     private val footerLogoW = footerLogoH * FOOTER_LOGO_ASPECT
 
-    /**
-     * The footer mark, pre-rendered once at [FOOTER_LOGO_SUPERSAMPLE]
-     * times its drawn size rather than on every frame.
-     *
-     * The source is a 512x440 line drawing whose strokes are a few
-     * pixels wide; drawn straight into the pill it shrinks roughly
-     * thirteenfold in the preview and ninefold at 1080p, and a single
-     * bilinear step over that range samples a handful of source pixels
-     * per output pixel, so the fine lines broke up into grey mush and
-     * moire (burik/pecah) however correct the bounds were. Stepping
-     * down by halves to a 4x supersample averages every stroke's true
-     * coverage, and mipmaps carry that averaging into the final draw.
-     */
+    /** The footer mark, pre-rendered once at [FOOTER_LOGO_SUPERSAMPLE] times its drawn size rather
+     * than on every frame. */
     private val footerLogo: Bitmap? by lazy {
         runCatching {
             val source = BitmapFactory.decodeResource(
@@ -450,22 +372,12 @@ internal class LyricVideoPainter(
     /** The ground, rendered once; the words' ink is chosen against it. */
     private val base: Bitmap = renderBase()
 
-    /**
-     * The ground's own luminance, sampled from the rendered base rather
-     * than assumed from the theme. A picked mid-grey, a porcelain ground
-     * in dark mode, a bright sleeve laid across the frame — none of those
-     * follow the theme, and ink chosen by theme is how words used to melt
-     * into their background. The sample is the frame's mean, so the ink
-     * is whichever of white or near black contrasts more with what is
-     * actually behind the words.
-     */
+    /** The ground's own luminance, sampled from the rendered base rather than assumed from the
+     * theme. */
     private val groundLuminance: Double = sampleLuminance(base)
 
-    /**
-     * Whether the ground is a picture rather than a colour: artwork
-     * grounds vary under every word, so the words get an outline and the
-     * panel an extra scrim, whatever the mean luminance says.
-     */
+    /** Whether the ground is a picture rather than a colour: artwork grounds vary under every word,
+     * so the words get an outline and the panel an extra scrim, whatever the mean luminance says. */
     private val groundBusy: Boolean = options.background == LyricVideoBackground.ARTWORK_BLUR ||
         options.background == LyricVideoBackground.ARTWORK_SHARP ||
         options.background == LyricVideoBackground.ARTWORK_MONO
@@ -496,12 +408,8 @@ internal class LyricVideoPainter(
     /** Each line's words on the song's clock, word stamps or interpolated. */
     private val timed: List<List<TimedWord>> = lines.map(::timedWords)
 
-    // Type sizes per staging, shrunk on a ladder until the longest line
-    // fits the rows, width and block height its staging allows, however
-    // far down the ladder that takes.
-    // Sizes and wrapped rows are lazy and warmed for the chosen staging
-    // only (see init below): laying out all four stagings on every
-    // option change was most of the cost of rebuilding this painter.
+    // Type sizes per staging, shrunk on a ladder until the longest line fits the rows, width and
+    // block height its staging allows, however far down the ladder that takes.
     private val focusSize by lazy {
         fittedSize(unit * 0.082f, maxRows = 4, maxBlockHeight = height * 0.34f)
     }
@@ -549,38 +457,17 @@ internal class LyricVideoPainter(
         lines.indices.map { wrap(it, fullCardNeighbourSize, cardLyricsWidth) }
     }
 
-    /**
-     * One piece of a generated code line as the painter stages it: its
-     * segment (text, token kind, spacing), the timing it reveals on,
-     * and which lyric word it is, or -1 for the syntax around the
-     * words. The scaffold reveals on its own short clock at the line's
-     * edges; the lyric words keep the vocal's stamps, so the typed
-     * reveal follows the singing and a picked motion style stages the
-     * words over a scaffold that stands still.
-     */
+    /** One piece of a generated code line as the painter stages it: its segment (text, token kind,
+     * spacing), the timing it reveals on, and which lyric word it is, or -1 for the syntax around
+     * the words. */
     private class CodeAtom(
         val segment: CodeSegment,
         val word: TimedWord,
         val lyricWordIndex: Int,
     )
 
-    /**
-     * Every line written as syntax in the picked language, built once
-     * per painter: changing the language rebuilds the painter from the
-     * new options, so these atoms, the wrapped rows measured from them
-     * and the cached layers are all rebuilt together and can never
-     * show the previous language's file.
-     *
-     * Each lyric line carries its scaffold rows with it: the wrapping
-     * function's opener before its first line, the inner block's
-     * opener before the third, the closers and the blank row after
-     * the lines that close them (see codeScaffoldBefore/After). The
-     * atoms stay one flat list per line for timing and colouring;
-     * [codeRowGroups] says which atoms stand on which file row and
-     * [codeRowIndents] how deep each row stands, so the file reads
-     * nested, widening right as blocks open and dedenting back level
-     * with their openers as they close.
-     */
+    /** Every line written as syntax in the picked language, built once per painter: changing the
+     * language rebuilds the painter from the new options, so these atoms. */
     private val codeAtoms: List<List<CodeAtom>> by lazy { buildCodeAtoms().first }
     private val codeRowGroups: List<List<List<Int>>> by lazy {
         buildCodeAtoms().second
@@ -645,17 +532,9 @@ internal class LyricVideoPainter(
                 options.codeLanguage, lineIndex,
                 lyricWords.firstOrNull()?.text ?: "",
             )
-            // The first line's opening syntax — the wrapping
-            // function's opener and the statement's prefix — types
-            // across an empty intro when the song gives it one,
-            // landing flush on the first word; the file used to
-            // stand as blank numbered rows for the whole gap and
-            // then show opener and lyric together. With no gap it
-            // appears whole with the first word, never typed ahead
-            // of a lyric that is already landing. Later lines keep
-            // their breath typing as before: their openers stand
-            // written as the line lands, the file built
-            // progressively, nothing shown before its line.
+            // The first line's opening syntax — the wrapping function's opener and the statement's
+            // prefix — types across an empty intro when the song gives it one, landing flush on
+            // the first word.
             val openingChars = (scaffoldRows.flatMap { it.segments } +
                 prefix).sumOf {
                 it.text.length + if (it.spaceBefore) 1 else 0
@@ -689,11 +568,9 @@ internal class LyricVideoPainter(
                     segment.text, start, maxOf(end, start + 1L),
                 )
             }
-            // Later openers type in the breath before their line,
-            // faster the tighter the tempo, instead of standing
-            // whole the frame the line lands. The window ends flush
-            // on the first word and never reaches back into the
-            // previous line's singing.
+            // Later openers type in the breath before their line, faster the tighter the tempo,
+            // instead of standing whole the frame the line lands. The window ends flush on the
+            // first word and never reaches back into the previous line's singing.
             val scaffoldChars = scaffoldRows.flatMap { it.segments }.sumOf {
                 it.text.length + if (it.spaceBefore) 1 else 0
             }
@@ -732,11 +609,9 @@ internal class LyricVideoPainter(
                 )
             }
             val lyricAtoms = mutableListOf<CodeAtom>()
-            // The opening syntax types in quickly as the line lands,
-            // staggered piece by piece inside the first word's span —
-            // except the first line's, which the intro window above
-            // already scheduled, or which stands whole with the
-            // first word when there was no intro to type it in.
+            // The opening syntax types in quickly as the line lands, staggered piece by piece
+            // inside the first word's span — except the first line's, which the intro window above
+            // already scheduled.
             prefix.forEachIndexed { index, segment ->
                 lyricAtoms += CodeAtom(
                     segment,
@@ -780,13 +655,8 @@ internal class LyricVideoPainter(
                         } else {
                             CodeTokenKind.STRING
                         },
-                        // The string breathes after an operator or a
-                        // colon (`= "..."`, `content: "..."`) and
-                        // closes up inside a call (`sing("..."`,
-                        // `print(f"..."`).
-                        // TypeScript connectors carry their own
-                        // spacing; only the first word may breathe
-                        // after a staging prefix.
+                        // The string breathes after an operator or a colon (= "...", content:
+                        // "...") and closes up inside a call (sing("...", print.
                         spaceBefore = if (typescript) {
                             index == 0 && prefix.isNotEmpty()
                         } else {
@@ -852,12 +722,9 @@ internal class LyricVideoPainter(
         codeAtoms.map { atoms -> atoms.map { it.word } }
     }
 
-    // The code editor's type: monospace whatever face was picked.
-    // One row per file row, never wrapped: a long statement runs
-    // off the right edge exactly as it does in the reference editor,
-    // and the camera pans after the caret instead of the type
-    // shrinking to fit. The size is fixed against the frame, so a
-    // long line can never make the whole file small and cramped.
+    // The code editor's type: monospace whatever face was picked. One row per file row, never
+    // wrapped: a long statement runs off the right edge exactly as it does in the reference
+    // editor.
     private val codeSize: Float = unit * 0.040f
     private val codeRows by lazy {
         lines.indices.map { wrapCode(it, codeSize) }
@@ -871,13 +738,8 @@ internal class LyricVideoPainter(
         codeIndentLevel(options.codeLanguage, lineIndex) *
         codeIndentWidth(codeSize)
 
-    /**
-     * Line [lineIndex]'s file rows as unwrapped rows, scaffold and
-     * lyric alike, each row's indent baked into its offsets against
-     * the lyric row's left edge. Token spacing is widened past a bare
-     * monospace space so the statement breathes the way written code
-     * does. A blank row measures nothing and simply stands tall.
-     */
+    /** Line [lineIndex]'s file rows as unwrapped rows, scaffold and lyric alike, each row's indent
+     * baked into its offsets against the lyric row's left edge. */
     private fun wrapCode(lineIndex: Int, size: Float): List<Row> {
         val atoms = codeAtoms.getOrElse(lineIndex) { emptyList() }
         val groups = codeRowGroups.getOrElse(lineIndex) { emptyList() }
@@ -926,20 +788,9 @@ internal class LyricVideoPainter(
         }
     }
 
-    /**
-     * Which part of a frame is being drawn. [Layer.CHROME] is everything
-     * the sung line cannot change — ground, panel or card, sleeve,
-     * header, title, progress track, transport — rendered once into
-     * [chromeLayer]. [Layer.NEIGHBOURS] is what a line change alone
-     * moves — the neighbouring lines and the watermark over them —
-     * rendered into [staticLayer] over a blit of the chrome, so the
-     * frame the vocal crosses into a new line no longer pays for the
-     * panel's gradients, the sleeve's resample and the header's
-     * shadowed type in software on the interface thread; that rebuild
-     * was the hitch at every line change. Each frame then blits the
-     * static layer and draws only [Layer.DYNAMIC], the sung line and
-     * the progress, which is what actually moves.
-     */
+    /** Which part of a frame is being drawn. [Layer.CHROME] is everything the sung line cannot
+     * change — ground, panel or card, sleeve, header, title, progress track, transport — rendered
+     * once into [chromeLayer]. */
     private enum class Layer { CHROME, NEIGHBOURS, DYNAMIC }
 
     private var chromeLayer: Bitmap? = null
@@ -949,18 +800,9 @@ internal class LyricVideoPainter(
     private var staticActive = Int.MIN_VALUE
     private var staticStill = false
 
-    /**
-     * The code editor's neighbouring lines, their line numbers, the
-     * current-line band and the indent guides, cached on their own
-     * transparent bitmap in panel space with no transform baked in.
-     * The camera moves every frame, so the neighbours cannot live in
-     * the static layer the way other stagings' do; instead each frame
-     * blits this bitmap through the staging and camera transforms
-     * while the panel chrome under it stays put, and the bitmap is
-     * rebuilt only when the sung line changes. The slight resampling
-     * the warp gives the neighbours reads as depth of field beside
-     * the vector-crisp sung line, which is drawn over it.
-     */
+    /** The code editor's neighbouring lines, their line numbers, the current-line band and the
+     * indent guides, cached on their own transparent bitmap in panel space with no transform baked
+     * in. */
     private var codeNeighboursLayer: Bitmap? = null
     private var codeNeighboursActive = Int.MIN_VALUE
     private var codeNeighboursStill = false
@@ -971,19 +813,8 @@ internal class LyricVideoPainter(
     // no band highlighting a row nothing has been written on.
     private var codeNeighboursBand = true
 
-    /**
-     * The code editor's ground: the picked background — artwork
-     * blurred, sharp or mono, a preset, a custom colour — settled
-     * under the editor's translucent dark wash, rendered once. The
-     * wash is what the code reads against; because it is translucent
-     * and covers the whole frame with no edge of its own, the picked
-     * background shows through everywhere and no panel boundary can
-     * ever appear, however the camera swings. It used to be an
-     * opaque editor surface redrawn far past every frame edge on
-     * every flexible-camera frame, which both hid the picked
-     * background entirely and cost a gradient fill several times
-     * the frame's area per preview frame.
-     */
+    /** The code editor's ground: the picked background — artwork blurred, sharp or mono, a preset,
+     * a custom colour — settled under the editor's translucent dark wash, rendered once. */
     private val codeGroundLayer: Bitmap by lazy {
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { ground ->
             val groundCanvas = Canvas(ground)
@@ -1001,14 +832,9 @@ internal class LyricVideoPainter(
         }
     }
 
-    /**
-     * The code header pill's still part — glass, sleeve, title,
-     * artist — cached cropped to the pill. It never moves, but it
-     * was redrawn every frame, sleeve downscale from the full cover
-     * included; only the progress over it is per-frame work. The
-     * bitmap keeps its alpha, so the glass stays translucent over
-     * the code running behind it.
-     */
+    /** The code header pill's still part — glass, sleeve, title, artist — cached cropped to the
+     * pill. It never moves, but it was redrawn every frame, sleeve downscale from the full cover
+     * included; only the progress over it is per-frame work. */
     private var codeHeaderLayer: Bitmap? = null
 
     /** The watermark pill, cached cropped; it never moves either. */
@@ -1019,13 +845,9 @@ internal class LyricVideoPainter(
     override fun render(positionMs: Long?, into: Bitmap?): Bitmap =
         renderPrecise(positionMs?.toFloat(), into)
 
-    /**
-     * The frame at [positionMs] with its sub-millisecond part kept, so
-     * a karaoke sweep, a word's fade and the progress fill move at the
-     * frame's own pace — the preview's vsync and the export's frame
-     * timestamps alike — instead of stepping whole milliseconds, which
-     * at 60 fps alternated 16 and 17 ms steps and read as jitter.
-     */
+    /** The frame at [positionMs] with its sub-millisecond part kept, so a karaoke sweep, a word's
+     * fade and the progress fill move at the frame's own pace — the preview's vsync and the
+     * export's frame timestamps alike — instead of stepping whole milliseconds. */
     override fun renderPrecise(positionMs: Float?, into: Bitmap?): Bitmap {
         val bitmap = into ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -1049,14 +871,9 @@ internal class LyricVideoPainter(
             )
         }
         if (options.style == LyricVideoStyle.CODE_EDITOR) {
-            // The editor's ground — the picked background under its
-            // translucent wash — is cached whole, the neighbours on
-            // their own transform-free bitmap, and the frame is the
-            // ground plus the dynamic line. Nothing here rebuilds
-            // per frame: the flexible camera used to force a chrome
-            // rebuild whose opaque surface fill covered several
-            // times the frame's area, which was both the preview
-            // lag and the picked background never showing.
+            // The editor's ground — the picked background under its translucent wash — is cached
+            // whole, the neighbours on their own transform-free bitmap, and the frame is the
+            // ground plus the dynamic line.
             canvas.drawBitmap(codeGroundLayer, 0f, 0f, bitmapPaint)
             drawStaging(canvas, active, positionMs, Layer.NEIGHBOURS)
             // The camera and staging ride the real position; only
@@ -1094,12 +911,9 @@ internal class LyricVideoPainter(
         return bitmap
     }
 
-    /**
-     * Only the Code header and watermark, transparent elsewhere, at
-     * this painter's full frame size. The lite playing preview skips
-     * its own chrome (its 0.8 frame upscales small type burik) and
-     * the studio lays this sharp chrome over it instead.
-     */
+    /** Only the Code header and watermark, transparent elsewhere, at this painter's full frame
+     * size. The lite playing preview skips its own chrome (its 0.8 frame upscales small type
+     * burik) and the studio lays this sharp chrome over it instead. */
     fun renderCodeChrome(positionMs: Float?, into: Bitmap): Bitmap {
         into.eraseColor(android.graphics.Color.TRANSPARENT)
         val canvas = Canvas(into)
@@ -1128,34 +942,9 @@ internal class LyricVideoPainter(
 
     // ── Stagings ─────────────────────────────────────────────────────────────
 
-    /**
-     * The code editor staging: the editor is the frame. The panel
-     * fills the full width from below the upright glass header pill
-     * to the bottom edge, staged in depth at [codeDepthPercent] and
-     * leaning at [codeTiltPercent], each lyric line written as real
-     * syntax in the picked language and typed with a block caret as
-     * it is sung. The file is built progressively inside its nested
-     * functions: lines already sung stand above, dimmer and blurred
-     * with distance, the sung line types at the frame's upper third,
-     * and below it the screen is empty — a line that has not
-     * been sung has not been written yet. A gentle camera scales and
-     * pans with the typing so the caret stays in shot. The screen
-     * itself is a translucent wash over the picked background
-     * (artwork blurred, sharp or mono, a preset, a custom colour),
-     * so the background shows through the whole editor with no
-     * panel edge anywhere; there is no title bar and no file tab.
-     *
-     * The layers divide by what moves. The ground is cached whole
-     * in [codeGroundLayer]; CHROME draws nothing for this staging.
-     * NEIGHBOURS rebuilds the transform-free neighbours bitmap only
-     * when the sung line changes. DYNAMIC blits that bitmap and
-     * draws the sung line through the identical staging transform
-     * plus the camera, so panel, neighbours and sung line can never
-     * disagree about where the screen stands, then lays the upright
-     * header pill (sleeve, title, artist, timer, progress) and the
-     * mandatory watermark over the top, untransformed, in the
-     * preview and the export alike.
-     */
+    /** The code editor staging: the editor is the frame. The panel fills the full width from below
+     * the upright glass header pill to the bottom edge, staged in depth at [codeDepthPercent] and
+     * leaning at [codeTiltPercent]. */
     private fun drawCodeEditor(
         canvas: Canvas,
         active: Int,
@@ -1174,11 +963,8 @@ internal class LyricVideoPainter(
         // lyric motion choice, so a style picked for another staging
         // (or in the player) never stages its words over the syntax.
         val activeMotion = LyricMotionStyle.CodeEditor
-        // The window is the file as written so far: up to six sung
-        // lines above the active one, and nothing below it. The
-        // lyric row stands at the code area's upper third whatever
-        // stands above it, the way the reference camera holds it;
-        // earlier lines scroll up behind the header pill.
+        // The window is the file as written so far: up to six sung lines above the active one, and
+        // nothing below it.
         val windowStart = maxOf(0, active - CODE_WINDOW_LINES)
         val windowEnd = active + 1
         val gap = codeSize * CODE_LINE_GAP
@@ -1193,11 +979,8 @@ internal class LyricVideoPainter(
         val activeTop = lyricRowTop -
             codeLyricRowIndex.getOrElse(active) { 0 } * lyricRowH
         val windowTop = activeTop - activeOffset
-        // Where the active line's writing begins: its first atom
-        // (the opener, typed across an intro) and its lyric row's
-        // first atom (the prefix, or the first word itself). Before
-        // the lyric row starts, no current-line band highlights the
-        // empty row it will stand on.
+        // Where the active line's writing begins: its first atom (the opener, typed across an
+        // intro) and its lyric row's first atom (the prefix, or the first word itself).
         val activeAtoms = codeAtoms.getOrElse(active) { emptyList() }
         val openingStartMs = activeAtoms.firstOrNull()?.word?.startMs
         val lyricRowStartMs = codeRowGroups.getOrElse(active) { emptyList() }
@@ -1249,32 +1032,23 @@ internal class LyricVideoPainter(
 
         when (layer) {
             Layer.CHROME -> {
-                // Nothing: the editor's ground is the cached
-                // codeGroundLayer — the picked background under a
-                // translucent wash, no panel surface and no edge —
-                // and the status bar rides the dynamic layer with
-                // the panel staging it belongs to.
+                // Nothing: the editor's ground is the cached codeGroundLayer — the picked
+                // background under a translucent wash, no panel surface and no edge — and the
+                // status bar rides the dynamic layer with the panel staging it belongs to.
             }
             Layer.NEIGHBOURS -> {
-                // Nothing is drawn into the static layer: the file
-                // around the caret is cached transform-free and
-                // blitted per frame under the camera (see
-                // [codeNeighboursLayer]), rebuilt only when the sung
-                // line or the still/playing state changes.
+                // Nothing is drawn into the static layer: the file around the caret is cached
+                // transform-free and blitted per frame under the camera (see
+                // [codeNeighboursLayer]), rebuilt only when the sung line or the still/playing
                 val still = positionMs == null
                 if (codeNeighboursLayer == null ||
                     codeNeighboursActive != active ||
                     codeNeighboursStill != still ||
                     codeNeighboursBand != bandVisible
                 ) {
-                    // The preview caches this layer at half
-                    // resolution: it is dim, blurred depth of field
-                    // behind the sung line, and warping the
-                    // full-resolution bitmap in software every frame
-                    // was the preview lag on a weak phone. The
-                    // downscale itself softens it, so the preview
-                    // also skips the mask-filter blur below. The
-                    // export keeps the full layer.
+                    // The preview caches this layer at half resolution: it is dim, blurred depth
+                    // of field behind the sung line, and warping the full-resolution bitmap in
+                    // software every frame was the preview lag on a weak phone.
                     val bitmap = codeNeighboursLayer
                         ?: Bitmap.createBitmap(
                             if (preview) {
@@ -1304,11 +1078,9 @@ internal class LyricVideoPainter(
                         panel.left + 2f, codeSurfaceTop,
                         width * 2f, codeAreaBottom,
                     )
-                    // The sung line's band, the editor's current-line
-                    // highlight, with the language's accent at its
-                    // edge — once the line's own row starts writing;
-                    // before that the editor stands clean rather
-                    // than highlighting an empty row through an intro.
+                    // The sung line's band, the editor's current-line highlight, with the
+                    // language's accent at its edge — once the line's own row starts writing;
+                    // before that the editor stands clean rather than highlighting an empty row
                     shapePaint.style = Paint.Style.FILL
                     if (bandVisible) {
                         // Translucent, so the picked background glows
@@ -1374,13 +1146,9 @@ internal class LyricVideoPainter(
                             lyricRowTop + lyricRowH - codeSize * 0.10f, shapePaint,
                         )
                     }
-                    // The file as written so far: sung lines only,
-                    // dimmer and softer the farther they stand above
-                    // the sung line. Lines not yet sung are not
-                    // written and never drawn. The blur is baked
-                    // into this cached bitmap, so it costs once per
-                    // line change, never per frame; the preview's
-                    // half-resolution layer is soft without it.
+                    // The file as written so far: sung lines only, dimmer and softer the farther
+                    // they stand above the sung line. Lines not yet sung are not written and never
+                    // drawn.
                     var top = windowTop
                     for (index in windowStart until windowEnd) {
                         if (index != active) {
@@ -1444,12 +1212,9 @@ internal class LyricVideoPainter(
                 }
                 withCodeStaging(canvas, panel, active, positionMs) {
                     canvas.save()
-                    // Clipped to the panel's code surface in staging
-                    // space, before the camera moves the content
-                    // inside it: the surface reaches the frame's top
-                    // edge, so sung lines run behind the transparent
-                    // header, while the foot still stops at the
-                    // status bar.
+                    // Clipped to the panel's code surface in staging space, before the camera
+                    // moves the content inside it: the surface reaches the frame's top edge, so
+                    // sung lines run behind the transparent header, while the foot still stops at
                     canvas.clipRect(
                         -width * 2f, codeSurfaceTop,
                         width * 3f, codeAreaBottom,
@@ -1458,11 +1223,9 @@ internal class LyricVideoPainter(
                         active, activeTop, activeH, positionMs, revealMs,
                     )
                     canvas.concat(cameraMatrix)
-                    // The file around the caret, warped by the same
-                    // staging and camera the sung line is drawn with.
-                    // Rack focus dims it as the pull lands on the
-                    // sung line; the alpha rides the shot and is
-                    // always handed back whole.
+                    // The file around the caret, warped by the same staging and camera the sung
+                    // line is drawn with. Rack focus dims it as the pull lands on the sung line;
+                    // the alpha rides the shot and is always handed back whole.
                     fun drawNeighbours() {
                         val focus = shot?.focus ?: 0f
                         if (focus > 0f) {
@@ -1618,13 +1381,9 @@ internal class LyricVideoPainter(
                     }
                     val split = shot?.split ?: 0f
                     if (split > 0.01f) {
-                        // Split panel: the two halves shear apart
-                        // vertically along a centre seam and settle
-                        // back together, the same content drawn into
-                        // each half so nothing is lost at the seam.
-                        // The seam stands at the frame's centre, so
-                        // its content position is the camera matrix
-                        // inverted, wherever the follow has panned.
+                        // Split panel: the two halves shear apart vertically along a centre seam
+                        // and settle back together, the same content drawn into each half so
+                        // nothing is lost at the seam.
                         codeScratchPoint[0] = width / 2f
                         codeScratchPoint[1] = lyricRowTop
                         val seamX = if (
@@ -1688,17 +1447,8 @@ internal class LyricVideoPainter(
         }
     }
 
-    /**
-     * One flexible-camera shot state: scale, drift in code-size
-     * units, panel lean and depth added around the manual sliders,
-     * the crawl pitch, and the effect channels the newer patterns
-     * ride. Boundary states chain end to start across the twenty
-     * patterns, and every effect channel is zero at a boundary, so
-     * the shot at the end of a line is exactly the shot the next
-     * line opens with: one unbroken move for the whole song, no
-     * hold, blink, snap or reset at a line change, whichever
-     * pattern follows whichever.
-     */
+    /** One flexible-camera shot state: scale, drift in code-size units, panel lean and depth added
+     * around the manual sliders, the crawl pitch, and the effect channels the newer patterns ride. */
     private data class FlexShot(
         val scale: Float,
         val driftX: Float,
@@ -1746,34 +1496,8 @@ internal class LyricVideoPainter(
     private fun lineStartMs(index: Int): Long? =
         lines.getOrNull(index)?.let { it.startMs ?: it.timing?.timeMs }
 
-    /**
-     * The flexible shot for [active] at [positionMs], and how far
-     * through the line's activation span it stands. The span runs
-     * activation to activation, the same boundary the sung line
-     * changes on, so progress reaches one exactly as the next line
-     * takes over and its pattern opens on the chained state.
-     * Patterns turn by line through twenty: diagonal, fast zoom
-     * and hold, pan left and right, dolly, hold on the keyword,
-     * thin orbit, push to the last word and pull to the next,
-     * curved drift, whip pan, the shallow crawl, rack focus, crane,
-     * split panel, thin flip, crash zoom, cylinder panel, handheld
-     * weave, the bolder crawl, steadicam float and snap out. Every
-     * excursion is zero with zero slope at both boundaries, so the
-     * chain joins slope-matched and the caret is followed to the
-     * last word before the next line takes over.
-     *
-     * The boundary states are joined by a cubic whose slope at
-     * each boundary is the average of the states either side,
-     * scaled by the neighbouring spans, so the camera's speed in
-     * real time is the same leaving a line as entering the next:
-     * no momentary stop at the join, the thin delay a smoothstep
-     * between states used to leave at every line change. Every
-     * pattern excursion still starts and ends at zero with zero
-     * slope, so excursions never kink the join either. The panel
-     * itself stays near stable; the travel is the camera's, so
-     * nothing swings enough to make a viewer queasy and the lyric
-     * stays readable.
-     */
+    /** The flexible shot for [active] at [positionMs], and how far through the line's activation
+     * span it stands. */
     private fun flexShot(active: Int, positionMs: Float?): Pair<FlexShot, Float> {
         val bounds = flexBounds
         val pattern = ((active % 20) + 20) % 20
@@ -2000,13 +1724,8 @@ internal class LyricVideoPainter(
         ) to progress
     }
 
-    /**
-     * Panel-space cylinder shading over the flexible shot: the
-     * curved edges darken and the middle stays clear. Drawn in
-     * staging space after the camera's content, clipped to the
-     * code surface, so it stands on the screen while the file
-     * travels under it; zero at a line boundary.
-     */
+    /** Panel-space cylinder shading over the flexible shot: the curved edges darken and the middle
+     * stays clear. */
     private fun drawFlexOverlays(canvas: Canvas, shot: FlexShot?) {
         if (shot == null || shot.cylinder <= 0.01f) return
         canvas.save()
@@ -2031,12 +1750,9 @@ internal class LyricVideoPainter(
         canvas.restore()
     }
 
-    /**
-     * Progress through [active]'s activation span, the same
-     * boundary the flexible patterns chain on, so the bullet-time
-     * orbit and dolly-zoom warp are zero exactly as a line takes
-     * over and as the next one does.
-     */
+    /** Progress through [active]'s activation span, the same boundary the flexible patterns chain
+     * on, so the bullet-time orbit and dolly-zoom warp are zero exactly as a line takes over and
+     * as the next one does. */
     private fun codeSpanProgress(active: Int, positionMs: Float?): Float {
         val start = lineStartMs(active) ?: 0L
         val prevStart = lineStartMs(active - 1)
@@ -2053,17 +1769,9 @@ internal class LyricVideoPainter(
             .coerceIn(0f, 1f)
     }
 
-    /**
-     * Runs [draw] with the code screen staged: the depth perspective
-     * at [codeDepthPercent] (the far edge drawn in by up to 15% of
-     * the panel's width at full depth, mirrored when the percent is
-     * negative) composed with the lean at [codeTiltPercent], both
-     * about the panel's centre so the full-frame screen stays where
-     * the layout put it. Both percents at 0 is exactly upright and
-     * flat. Every layer runs through this one matrix, so chrome,
-     * neighbours and sung line always agree; the header pill and
-     * watermark are drawn outside it and never move.
-     */
+    /** Runs [draw] with the code screen staged: the depth perspective at [codeDepthPercent] (the
+     * far edge drawn in by up to 15% of the panel's width at full depth, mirrored when the percent
+     * is negative) composed with the lean at [codeTiltPercent]. */
     private fun withCodeStaging(
         canvas: Canvas,
         panel: RectF,
@@ -2079,11 +1787,9 @@ internal class LyricVideoPainter(
         if (options.codeCamera == LyricCodeCamera.FLEXIBLE &&
             positionMs != null
         ) {
-            // The flexible shot's lean, depth, crawl pitch, flip
-            // and cylinder bow ride around the manual sliders'
-            // base, chained line to line so the panel never snaps
-            // at a boundary. The sliders stay the base; at their
-            // extremes it clamps.
+            // The flexible shot's lean, depth, crawl pitch, flip and cylinder bow ride around the
+            // manual sliders' base, chained line to line so the panel never snaps at a boundary.
+            // The sliders stay the base; at their extremes it clamps.
             val (shot, _) = flexShot(active, positionMs)
             tilt = (tilt + shot.tilt).coerceIn(-100f, 100f)
             depth = (depth + shot.depth).coerceIn(-100f, 100f)
@@ -2201,20 +1907,9 @@ internal class LyricVideoPainter(
         }
     }
 
-    /**
-     * The camera inside the staged screen, deterministic from
-     * [positionMs] within the sung line, staged the way the
-     * reference editor video stages it: the shot starts wide at the
-     * line's first character, then pushes in gradually while panning
-     * horizontally after the caret, so the typing grows and the
-     * caret stays in frame as the unwrapped statement runs off the
-     * right edge. The camera stays with the caret to the last word
-     * complete, and only once the next line has taken over does it
-     * travel home across that line's preroll, settling from the
-     * previous line's closing shot in one chained move. Progress
-     * is read off the lyric words' own stamps, never eased, so the
-     * camera is at the caret in the same frame the character lands.
-     */
+    /** The camera inside the staged screen, deterministic from [positionMs] within the sung line,
+     * staged the way the reference editor video stages it: the shot starts wide at the line's
+     * first character. */
     private fun codeCameraMatrix(
         active: Int,
         activeTop: Float,
@@ -2231,12 +1926,7 @@ internal class LyricVideoPainter(
             ((positionMs - lineStart) / (lineEnd - lineStart))
                 .coerceIn(0f, 1f)
         }
-        // A real push-in, not a nudge: the sung line ends about half
-        // again as large as it starts. The push eases in and out and
-        // breathes a little on the way, the organic settle of a hand
-        // held shot rather than a ruler-straight ramp, all read off
-        // the line's own progress so preview and export agree frame
-        // for frame and the caret is never chased late.
+        // A real push-in, not a nudge: the sung line ends about half again as large as it starts.
         val eased = progress * progress * (3f - 2f * progress)
         val camera = options.codeCamera
         // The flexible shot is the chained twenty-pattern move;
@@ -2326,20 +2016,8 @@ internal class LyricVideoPainter(
             LyricCodeCamera.BULLET_TIME -> -0.30f * spanBell * codeSize
             LyricCodeCamera.DOLLY_ZOOM -> -0.30f * eased * codeSize
         }
-        // The spotlight stays with the sweep and the caret to the
-        // last word complete: nothing here anticipates the next
-        // line. The move to it happens after the takeover, across
-        // the new line's preroll, settling from the previous
-        // line's exact closing pan, scale and file position onto
-        // this line's live follow. At the boundary itself the new
-        // layout lands where the camera already stands, because
-        // the opening pan carries the layout shift the boundary
-        // just made; the settle then travels it out, so the file
-        // scrolls and the pan comes home in one chained move that
-        // starts moving in the first frame, with no hold before
-        // it and no jump inside it. It is done well before this
-        // line's own last word, which the camera then follows
-        // pure, exactly as the previous line's was followed.
+        // The spotlight stays with the sweep and the caret to the last word complete: nothing here
+        // anticipates the next line.
         var shotScale = scale
         var panX = minOf(0f, width * caretHold - caretX * shotScale) + driftX
         val start = lineStartMs(active)
@@ -2431,12 +2109,9 @@ internal class LyricVideoPainter(
                         LyricCodeCamera.BULLET_TIME -> 0f
                         LyricCodeCamera.DOLLY_ZOOM -> -0.30f * codeSize
                     }
-                    // The layout shifted up by the previous line's
-                    // height and the lyric-row difference at the
-                    // boundary; carrying that shift in the opening
-                    // pan keeps every fixed point of the file fixed
-                    // on screen across the join, and the settle
-                    // travels it out as the file scroll.
+                    // The layout shifted up by the previous line's height and the lyric-row
+                    // difference at the boundary; carrying that shift in the opening pan keeps
+                    // every fixed point of the file fixed on screen across the join.
                     val shift = codeLineHeight(active - 1) +
                         codeSize * CODE_LINE_GAP +
                         (codeLyricRowIndex.getOrElse(active) { 0 } -
@@ -2454,14 +2129,9 @@ internal class LyricVideoPainter(
         return codeCameraMatrix
     }
 
-    /**
-     * The upright header over the staged screen: sleeve, title,
-     * artist, and the timer and thin progress under them, floating
-     * transparent with no card behind them, so the code runs
-     * straight behind the words. White with a soft shadow whatever
-     * the ground or theme, so it reads over the editor. Drawn per
-     * frame over the code, never transformed.
-     */
+    /** The upright header over the staged screen: sleeve, title, artist, and the timer and thin
+     * progress under them, floating transparent with no card behind them, so the code runs
+     * straight behind the words. */
     private fun drawCodeHeaderPill(canvas: Canvas, positionMs: Float?) {
         val pill = codePillRect
         val layer = codeHeaderLayer ?: Bitmap.createBitmap(
@@ -2536,15 +2206,9 @@ internal class LyricVideoPainter(
         canvas.drawRoundRect(scratchRect, barH / 2f, barH / 2f, shapePaint)
     }
 
-    /**
-     * The editor's status bar at the frame's foot, translucent over
-     * the picked background like the rest of the screen: the
-     * language's accent segment, the language and branch at the
-     * left, the encoding at the right. The caret's Ln/Col is drawn
-     * over the middle of it per frame. No title bar, no file tab,
-     * no window dots: the code is the full screen under the glass
-     * header pill.
-     */
+    /** The editor's status bar at the frame's foot, translucent over the picked background like the
+     * rest of the screen: the language's accent segment, the language and branch at the left, the
+     * encoding at the right. */
     private fun drawCodeStatusBar(canvas: Canvas) {
         val language = options.codeLanguage
         shapePaint.style = Paint.Style.FILL
@@ -2629,11 +2293,8 @@ internal class LyricVideoPainter(
         plainPaint.typeface = face
     }
 
-    /**
-     * The editor's red wavy underline under the sung line's lyric
-     * string, as far as it has been typed: the spellchecker has
-     * opinions about every lyric ever written.
-     */
+    /** The editor's red wavy underline under the sung line's lyric string, as far as it has been
+     * typed: the spellchecker has opinions about every lyric ever written. */
     private fun drawCodeWavyUnderline(canvas: Canvas, active: Int, activeTop: Float) {
         val rows = codeRows.getOrElse(active) { emptyList() }
         val atoms = codeAtoms.getOrElse(active) { emptyList() }
@@ -2982,19 +2643,7 @@ internal class LyricVideoPainter(
         drawFooter(canvas)
     }
 
-    /**
-     * One song, one card filling the frame: the pressed control bar opened
-     * up. The card is a dark scrim in both themes (a shade lighter in light
-     * mode, where it sits on a pale ground), so its white words read the same
-     * whatever sleeve or background is behind it; the chosen background still
-     * shows around its edges. Inside, top to bottom or side to side by
-     * ratio: the sleeve large, title and artist, the words scrolling through
-     * the middle lit word by word, the picked stretch's progress with its
-     * times, and the transport glyphs. The watermark pill sits bottom
-     * centre inside the card by default; another template position
-     * places it against the frame instead. Preview and export run this
-     * same painter, so the studio shows exactly the frame the MP4 gets.
-     */
+    /** One song, one card filling the frame: the pressed control bar opened up. */
     private fun drawFullCard(canvas: Canvas, active: Int, positionMs: Float?, layer: Layer) {
         if (layer != Layer.CHROME) {
             // The neighbours and the sung line over the chrome card;
@@ -3016,12 +2665,9 @@ internal class LyricVideoPainter(
             return
         }
         val radius = unit * 0.07f
-        // The full card keeps its dark scrim in the glass, tinted, smoke
-        // and outline styles so its white words read on any ground —
-        // outline deepens over artwork, where a faint scrim let bright
-        // sleeves swallow the words. Porcelain and frost are the light
-        // surfaces, noir and solid the opaque ones; the words follow the
-        // surface in [fullCardInk].
+        // The full card keeps its dark scrim in the glass, tinted, smoke and outline styles so its
+        // white words read on any ground — outline deepens over artwork, where a faint scrim let
+        // bright sleeves swallow the words.
         shapePaint.style = Paint.Style.FILL
         when (options.cardStyle) {
             LyricVideoCardStyle.SOLID -> {
@@ -3187,13 +2833,9 @@ internal class LyricVideoPainter(
         return artistBaseline + artistSize * 0.35f
     }
 
-    /**
-     * The words scrolling inside the card: the sung line centred in [area]
-     * and lit word by word on the song's clock (word stamps where the
-     * provider gave them, the line's span shared out where it did not), the
-     * line before and the line after small and dim above and below it.
-     * Clipped to [area], so a long line never spills into the progress bar.
-     */
+    /** The words scrolling inside the card: the sung line centred in [area] and lit word by word on
+     * the song's clock (word stamps where the provider gave them, the line's span shared out where
+     * it did not). */
     private fun drawCardLyrics(
         canvas: Canvas,
         area: RectF,
@@ -3287,11 +2929,8 @@ internal class LyricVideoPainter(
         plainPaint.textAlign = Paint.Align.LEFT
     }
 
-    /**
-     * Previous, play or pause, next, drawn as glyphs rather than set in type:
-     * visual only, since the video itself is what plays. Pause while the
-     * song runs, play on the still frame.
-     */
+    /** Previous, play or pause, next, drawn as glyphs rather than set in type: visual only, since
+     * the video itself is what plays. Pause while the song runs, play on the still frame. */
     private fun drawCardControls(
         canvas: Canvas,
         centreX: Float,
@@ -3355,11 +2994,8 @@ internal class LyricVideoPainter(
 
     // ── Words ────────────────────────────────────────────────────────────────
 
-    /**
-     * One wrapped row: word indices into the line, with each word's x
-     * offset and measured width, so a frame never re-measures type it
-     * laid out once.
-     */
+    /** One wrapped row: word indices into the line, with each word's x offset and measured width,
+     * so a frame never re-measures type it laid out once. */
     private class Row(
         val words: List<Int>,
         val offsets: List<Float>,
@@ -3374,11 +3010,8 @@ internal class LyricVideoPainter(
         mono: Boolean = false,
         /** Words other than the lyric's own: the generated code line. */
         wordsOverride: List<TimedWord>? = null,
-        /**
-         * Whether a space stands before each word, for generated code
-         * whose brackets close against their neighbours. Null spaces
-         * every word, as lyric lines are set.
-         */
+        /** Whether a space stands before each word, for generated code whose brackets close against
+         * their neighbours. Null spaces every word, as lyric lines are set. */
         spaceBefore: List<Boolean>? = null,
         /** The indent wrapped continuation rows start at, code only. */
         continuationIndent: Float = 0f,
@@ -3432,14 +3065,8 @@ internal class LyricVideoPainter(
         return rows
     }
 
-    /**
-     * The largest size at or under [start] where every line wraps inside
-     * [width] in at most [maxRows] rows and one line's block stands no
-     * taller than [maxBlockHeight]. The ladder keeps going well past the
-     * old floor: a very long line, or one very long word, shrinks until
-     * it truly fits the card instead of overflowing it, because a small
-     * line inside the frame reads better than a large one cut off by it.
-     */
+    /** The largest size at or under [start] where every line wraps inside [width] in at most
+     * [maxRows] rows and one line's block stands no taller than [maxBlockHeight]. */
     private fun fittedSize(
         start: Float,
         maxRows: Int,
@@ -3477,12 +3104,8 @@ internal class LyricVideoPainter(
     private fun focusBlockHeight(active: Int): Float =
         (focusRows.getOrElse(active) { emptyList() }.size.coerceAtLeast(1)) * focusSize * LINE_HEIGHT
 
-    /**
-     * [lineIndex]'s rows centred on [centreX]. [bottomY] is the block's top
-     * unless [anchorBottom] (then its bottom) or [centreBlock] (then its
-     * middle). Words light in turn at [positionMs]; with no position the whole
-     * line is lit, which is the still frame and the neighbours' treatment.
-     */
+    /** [lineIndex]'s rows centred on [centreX]. [bottomY] is the block's top unless [anchorBottom]
+     * (then its bottom) or [centreBlock] (then its middle). */
     private fun drawLineRows(
         canvas: Canvas,
         lineIndex: Int,
@@ -3496,40 +3119,25 @@ internal class LyricVideoPainter(
         centreBlock: Boolean = false,
         colourOverride: Int? = null,
         leftX: Float? = null,
-        /**
-         * The motion style for this line, or null for the options' shared
-         * choice. The code editor staging passes its own: typed syntax by
-         * default, the listener's motion over it when one is picked.
-         */
+        /** The motion style for this line, or null for the options' shared choice. The code editor
+         * staging passes its own: typed syntax by default, the listener's motion over it when one
+         * is picked. */
         motionOverride: LyricMotionStyle? = null,
         /** Set in monospace with syntax colours, the code editor's type. */
         mono: Boolean = false,
-        /**
-         * Typed styles reveal this line whole whatever the clock says:
-         * the code editor's neighbouring lines are the file around the
-         * caret, already written.
-         */
+        /** Typed styles reveal this line whole whatever the clock says: the code editor's
+         * neighbouring lines are the file around the caret, already written. */
         forceReveal: Boolean = false,
-        /**
-         * The generated code line's atoms, parallel to its rows'
-         * indices, when this is the code editor staging: the syntax
-         * scaffold around the lyric words, coloured per language and
-         * standing still while a motion style stages the words over
-         * it. Null everywhere else.
-         */
+        /** The generated code line's atoms, parallel to its rows' indices, when this is the code
+         * editor staging: the syntax scaffold around the lyric words, coloured per language and
+         * standing still while a motion style stages the words over it. */
         codeAtoms: List<CodeAtom>? = null,
-        /**
-         * A soft blur over the whole line, the code editor's depth of
-         * field for its neighbouring lines and the sung line's
-         * reflection. Baked into cached bitmaps or one reflected
-         * line, never a per-frame cost over the whole file.
-         */
+        /** A soft blur over the whole line, the code editor's depth of field for its neighbouring
+         * lines and the sung line's reflection. Baked into cached bitmaps or one reflected line,
+         * never a per-frame cost over the whole file. */
         codeBlurRadius: Float = 0f,
-        /**
-         * Whether this draw owns the caret: the sung code line does,
-         * its reflection and the neighbours do not, so they never
-         * move the caret the autocomplete popup hangs from.
-         */
+        /** Whether this draw owns the caret: the sung code line does, its reflection and the
+         * neighbours do not, so they never move the caret the autocomplete popup hangs from. */
         codeCaretOverlay: Boolean = true,
     ) {
         if (codeAtoms != null && codeCaretOverlay) {
@@ -3578,11 +3186,9 @@ internal class LyricVideoPainter(
         // so the outline and shadow tones are too, not per word.
         val colour = colourOverride ?: wordInk
         val colourIsLight = ColorUtils.calculateLuminance(colour) > 0.4
-        // No outline: a stroked copy in the opposite tone read as a
-        // sticker on light cards. Charcoal or soft white ink, chosen
-        // against the surface, with a hair of shadow carries it.
-        // The spotlight dims everything but the sung word further than
-        // the other effects do; that dimming is its whole staging.
+        // No outline: a stroked copy in the opposite tone read as a sticker on light cards.
+        // Charcoal or soft white ink, chosen against the surface, with a hair of shadow carries
+        // it.
         val dim = if (options.effect == LyricVideoEffect.SPOTLIGHT) {
             SPOTLIGHT_DIM_ALPHA
         } else {
@@ -3603,13 +3209,8 @@ internal class LyricVideoPainter(
         val lineEnd = lyricEnd ?: words.lastOrNull()?.endMs ?: 0L
         val lineSung = positionMs != null && lineEnd > lineStart &&
             positionMs >= lineStart && positionMs < lineEnd
-        // Where the motion arithmetic reads the clock: the still frame
-        // rests sung, the neighbours' sentinels rest at their ends, and
-        // nothing samples at infinity.
-        // The code line's own clock reaches back to its first atom:
-        // the opening syntax may type across a long intro, and
-        // clamping the sample to a second before the lyric would
-        // show the early opener whole from the first frame.
+        // Where the motion arithmetic reads the clock: the still frame rests sung, the neighbours'
+        // sentinels rest at their ends, and nothing samples at infinity.
         val codeStart = codeAtoms?.minOfOrNull { it.word.startMs }
         val motionFloor = minOf(lineStart - 1_000L, codeStart ?: lineStart)
         val motionPosition = when {
@@ -3698,11 +3299,9 @@ internal class LyricVideoPainter(
                 // the words are staged over it, and only a typed
                 // reveal writes it in piece by piece.
                 val scaffold = atom != null && atom.lyricWordIndex < 0
-                // A word's alpha and lift at this moment: dim ink before
-                // it is sung, bold full ink while it is, full ink once
-                // it has landed. The alpha eases across the word's own
-                // span, so lines appear word by word rather than
-                // switching on whole.
+                // A word's alpha and lift at this moment: dim ink before it is sung, bold full ink
+                // while it is, full ink once it has landed. The alpha eases across the word's own
+                // span, so lines appear word by word rather than switching on whole.
                 var alpha = 1f
                 var rise = 0f
                 if (!scaffold && positionMs != null &&
@@ -3757,11 +3356,8 @@ internal class LyricVideoPainter(
                 } else {
                     0f
                 }
-                // The motion staging for this word, from the shared
-                // arithmetic the player reads, at the slider's strength.
-                // Lyric words stage by their own index in the line, so
-                // the scaffold before them does not shift their phase;
-                // the scaffold itself only ever reveals, never travels.
+                // The motion staging for this word, from the shared arithmetic the player reads,
+                // at the slider's strength.
                 val motionWordIndex = atom?.lyricWordIndex?.takeIf { it >= 0 }
                     ?: wordIndex
                 // Neighbours and the still frame rest whole: the
@@ -3806,11 +3402,9 @@ internal class LyricVideoPainter(
                 ) {
                     when {
                         singing -> {
-                            // The character in progress is already
-                            // revealed from its onset, so the caret
-                            // stands past it from the onset too: a
-                            // plain ceil left the caret one glyph
-                            // behind the typing at every word start.
+                            // The character in progress is already revealed from its onset, so the
+                            // caret stands past it from the onset too: a plain ceil left the caret
+                            // one glyph behind the typing at every word start.
                             val chars = (floor(through * word.text.length).toInt() + 1)
                                 .coerceAtMost(word.text.length)
                             caretX = x + wordWidth *
@@ -4140,14 +3734,9 @@ internal class LyricVideoPainter(
         plainPaint.clearShadowLayer()
     }
 
-    /**
-     * The LilyBloom mark, mandatory on every lyric video and large
-     * enough to read after a social app recompresses it. It sits on a
-     * dark pill, so it reads the same on a bright sleeve as on a dark
-     * one. Its template position comes from the options; bottom centre
-     * is the default and lands exactly where it always has, inside the
-     * full card when [baselineOverride] names that card's foot.
-     */
+    /** The LilyBloom mark, mandatory on every lyric video and large enough to read after a social
+     * app recompresses it. It sits on a dark pill, so it reads the same on a bright sleeve as on a
+     * dark one. */
     private fun drawFooter(
         target: Canvas,
         forcePill: Boolean = false,
@@ -4172,21 +3761,9 @@ internal class LyricVideoPainter(
         val padY = textSize * 0.48f
         val pillW = padX * 2f + logoW + gap + textW
         val pillH = logoH + padY * 2f
-        // Everything hangs off the pill's own centre. The old geometry
-        // hung off the text baseline instead: the mark's box ended
-        // 0.36 text sizes below the baseline, but the pill's bottom
-        // was only padY below it, leaving 0.48 of padding over the
-        // mark and 0.12 under it. The true-aspect box from the
-        // previous fix therefore still sat sunk against the pill's
-        // foot, its lower petals riding the pill's curve. Here the
-        // pill is logoH + 2*padY tall and the mark and the words are
-        // both centred in it, so the padding matches top and bottom.
-        // The shared placement moves only the pill's origin: bottom
-        // centre keeps the pill's bottom edge where it always sat
-        // (padY below the caller's baseline, inside the full card
-        // there), and every other template hugs the frame with the
-        // same safe margin in every ratio. Preview and export run
-        // this painter, so they place the pill identically.
+        // Everything hangs off the pill's own centre. The old geometry hung off the text baseline
+        // instead: the mark's box ended 0.36 text sizes below the baseline, but the pill's bottom
+        // was only padY below it.
         val (pillLeft, pillTop) = watermarkPillOrigin(
             frameWidth = width.toFloat(),
             frameHeight = height.toFloat(),
@@ -4282,13 +3859,7 @@ internal class LyricVideoPainter(
         plainPaint.isFakeBoldText = false
     }
 
-    /**
-     * The card or panel the words sit in, surfaced as the chosen card
-     * style says. Liquid glass is translucent with a lit top edge and a
-     * diagonal sheen, so the ground's colour glows through it; solid is
-     * an opaque theme surface; tinted carries the sleeve's accent;
-     * outline is nearly clear inside its border.
-     */
+    /** The card or panel the words sit in, surfaced as the chosen card style says. */
     private fun drawCardPanel(canvas: Canvas, panel: RectF, radius: Float = unit * 0.05f) {
         // A soft shadow lifts the card off the ground in every style.
         shapePaint.style = Paint.Style.FILL
@@ -4368,12 +3939,9 @@ internal class LyricVideoPainter(
         canvas.restore()
     }
 
-    /**
-     * The sleeve inside the card, centre-cropped and filtered, so a large
-     * cover stays sharp at the size it is drawn. The bitmap is loaded at
-     * card resolution (see [loadLyricVideoCover]); it is never stretched
-     * across the frame as a backdrop.
-     */
+    /** The sleeve inside the card, centre-cropped and filtered, so a large cover stays sharp at the
+     * size it is drawn. The bitmap is loaded at card resolution (see [loadLyricVideoCover]); it is
+     * never stretched across the frame as a backdrop. */
     private fun drawCoverArtwork(canvas: Canvas, x: Float, y: Float, size: Float) {
         val bounds = scratchRect2.apply { set(x, y, x + size, y + size) }
         val radius = size * 0.10f
@@ -4402,11 +3970,9 @@ internal class LyricVideoPainter(
         shapePaint.style = Paint.Style.FILL
     }
 
-    /**
-     * Elapsed output milliseconds at [positionMs] on the track clock,
-     * sub-millisecond and all, so the progress fill and knob travel at
-     * the frame's own pace instead of stepping whole milliseconds.
-     */
+    /** Elapsed output milliseconds at [positionMs] on the track clock, sub-millisecond and all, so
+     * the progress fill and knob travel at the frame's own pace instead of stepping whole
+     * milliseconds. */
     private fun progressElapsedMs(positionMs: Float?): Float {
         if (positionMs == null) return 0f
         var elapsed = 0f
@@ -4430,14 +3996,9 @@ internal class LyricVideoPainter(
 
     // ── Background ───────────────────────────────────────────────────────────
 
-    /**
-     * The ground outside the card. The colour grounds are the sleeve's
-     * dominant colours, a picked colour, or a neutral; the artwork
-     * grounds lay the sleeve itself across the frame under a scrim. The
-     * sleeve is loaded large, so even the sharp artwork ground is clean
-     * at export size, and the ink is sampled from whatever was laid
-     * down here (see [groundLuminance]).
-     */
+    /** The ground outside the card. The colour grounds are the sleeve's dominant colours, a picked
+     * colour, or a neutral; the artwork grounds lay the sleeve itself across the frame under a
+     * scrim. */
     private fun renderBase(): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -4533,23 +4094,7 @@ internal class LyricVideoPainter(
         return bitmap
     }
 
-    /**
-     * The sleeve across the whole frame, centre-cropped to the frame's
-     * shape. Sharp and mono lay the high-resolution sleeve down as
-     * photographed (mono only loses its colour); blur starts from that
-     * same sharp crop and softens it properly — stepped downscale,
-     * then repeated box blur at a radius proportional to the frame —
-     * rather than shrinking it to a thumbnail and stretching that back
-     * up, which is what made the blurred ground read as blocks. The
-     * intermediate size and radius scale with the frame, so the 720p
-     * preview and the 1080p export blur by the same relative amount
-     * and the preview honestly shows the export's ground. A scrim
-     * settles over it, deeper at the head and foot where the header
-     * and watermark sit; the ink is then sampled from the result, so
-     * a bright sleeve gets near-black words and a dark one white.
-     * With no sleeve to lay down, the dominant colour ground stands in.
-     * This runs once into the base picture, never per frame.
-     */
+    /** The sleeve across the whole frame, centre-cropped to the frame's shape. */
     private fun drawArtworkGround(canvas: Canvas, blur: Boolean, mono: Boolean) {
         val cover = coverBitmap
         if (cover == null || cover.width <= 0 || cover.height <= 0) {
@@ -4602,11 +4147,9 @@ internal class LyricVideoPainter(
         shapePaint.shader = null
     }
 
-    /**
-     * The mean luminance of [bitmap], sampled on a grid: the ground as
-     * the words will meet it, scrim and all. A grid rather than every
-     * pixel, because the mean is the same and this runs per painter.
-     */
+    /** The mean luminance of [bitmap], sampled on a grid: the ground as the words will meet it,
+     * scrim and all. A grid rather than every pixel, because the mean is the same and this runs
+     * per painter. */
     private fun sampleLuminance(bitmap: Bitmap): Double {
         val steps = 24
         var total = 0.0
@@ -4691,12 +4234,9 @@ internal class LyricVideoPainter(
         const val CODE_LINE_GAP = 0.42f
         const val CODE_SPACE_SCALE = 1.55f
 
-        /**
-         * The preview neighbours layer's render scale: dim depth of
-         * field behind the sung line, warped in software every
-         * frame, so it renders well under half resolution and the
-         * downscale itself is its blur. The export renders it full.
-         */
+        /** The preview neighbours layer's render scale: dim depth of field behind the sung line,
+         * warped in software every frame, so it renders well under half resolution and the
+         * downscale itself is its blur. The export renders it full. */
         const val CODE_PREVIEW_NEIGHBOUR_SCALE = 0.35f
 
         /** The code preview's frame scale; the export renders full. */
@@ -4710,14 +4250,8 @@ internal class LyricVideoPainter(
     }
 }
 
-/**
- * The face for the options at [weight], with whether bold must be faked
- * because the family has no true cut that heavy. Built-ins resolve
- * through the shared lyric font catalog; an imported file through the
- * shared store, falling back to the app face if the file has gone or
- * stopped being a font since it was picked, so the export never fails
- * over a font.
- */
+/** The face for the options at [weight], with whether bold must be faked because the family has no
+ * true cut that heavy. */
 private fun resolveTypeface(
     context: Context,
     options: LyricVideoOptions,
@@ -4731,11 +4265,9 @@ private fun resolveTypeface(
     return builtInTypeface(context, font, options.weight.cssWeight)
 }
 
-/**
- * A painter ready to draw, sleeve loaded. [cover] may be handed in when the
- * caller already has it (the studio loads it once and repaints on every
- * option change); otherwise it is fetched the way the share card fetches it.
- */
+/** A painter ready to draw, sleeve loaded. [cover] may be handed in when the caller already has it
+ * (the studio loads it once and repaints on every option change); otherwise it is fetched the way
+ * the share card fetches it. */
 internal suspend fun lyricVideoPainter(
     context: Context,
     request: LyricsShareRequest,
@@ -4756,19 +4288,9 @@ internal suspend fun lyricVideoPainter(
     )
 }
 
-/**
- * The sleeve for the lyric video, sharp first: asked for at
- * [COVER_PX] so the full-frame sharp and mono grounds and the blur's
- * source crop all start from a high-resolution copy, and decoded at
- * no more than that — the request used to name no size at all, so a
- * large source decoded whole and every draw scaled it back down.
- * Memory and disk caching are Coil's, keyed by this same URL and
- * size, so a prefetched sleeve and the studio's own load are one
- * entry and a reopened studio paints from cache instead of the
- * network. The smaller poster load is only the fallback when the
- * large rendition cannot be had. Preview and export share this
- * bitmap, so they cannot disagree about the sleeve either.
- */
+/** The sleeve for the lyric video, sharp first: asked for at [COVER_PX] so the full-frame sharp and
+ * mono grounds and the blur's source crop all start from a high-resolution copy, and decoded at no
+ * more than that — the request used to name no size at all. */
 internal suspend fun loadLyricVideoCover(context: Context, url: String): Bitmap? {
     val large = runCatching {
         val request = ImageRequest.Builder(context)
@@ -4790,15 +4312,9 @@ internal suspend fun loadLyricVideoCover(context: Context, url: String): Bitmap?
  */
 internal const val COVER_PX = 1600
 
-/**
- * [src] of [cover], softened for a [frameWidth]x[frameHeight] ground:
- * stepped downscale from the sharp crop (halving keeps detail the
- * blur then spreads, instead of one jump to a thumbnail), then three
- * separable box-blur passes, which together read as a smooth gaussian
- * with no block edges. The intermediate is a quarter of the frame
- * wide, so the radius — and therefore the look — is the same
- * fraction of the frame in preview and export.
- */
+/** [src] of [cover], softened for a [frameWidth]x[frameHeight] ground: stepped downscale from the
+ * sharp crop (halving keeps detail the blur then spreads, instead of one jump to a thumbnail),
+ * then three separable box-blur passes. */
 private fun smoothBlurredCrop(
     cover: Bitmap,
     src: Rect,
@@ -4836,14 +4352,7 @@ private fun smoothBlurredCrop(
     return mutable
 }
 
-/**
- * Three in-place separable box-blur passes over [bitmap] (which must
- * be mutable), edges clamped. Sliding-window sums keep each pass
- * linear in the pixel count whatever the radius, and this only ever
- * runs on the quarter-frame intermediate, once per painter. Shared
- * with the loading placeholder, which softens its small sleeve the
- * same way instead of stretching a thumbnail into blocks.
- */
+/** Three in-place separable box-blur passes over [bitmap] (which must be mutable), edges clamped. */
 internal fun boxBlur(bitmap: Bitmap, radius: Int) {
     val width = bitmap.width
     val height = bitmap.height

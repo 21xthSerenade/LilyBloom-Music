@@ -19,18 +19,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/**
- * Fits a track to a DAC that cannot take it as it is: a 96 kHz/24-bit file on
- * a DAC that stops at 48 kHz/16-bit. This is the one place on the exclusive
- * path where samples change, so a stream through here is never reported as
- * bit-perfect.
- *
- * The alternative is not an untouched track but Android's mixer, which does
- * the same conversion at a quality nobody chose, along with everything else
- * it does. Rates are converted by a windowed-sinc filter, and whatever is
- * rounded to the DAC's depth gets TPDF dither. Silence stays digital silence,
- * so a DAC that mutes on it still does.
- */
+/** Fits a track to a DAC that cannot take it as it is: a 96 kHz/24-bit file on a DAC that stops at
+ * 48 kHz/16-bit. This is the one place on the exclusive path where samples change, so a stream
+ * through here is never reported as bit-perfect. */
 internal class DacFormatConverter(
     private val encoding: Int,
     private val channels: Int,
@@ -106,12 +97,8 @@ internal class DacFormatConverter(
         }
     }
 
-    /**
-     * A polyphase windowed-sinc filter over the exact rational ratio, so the
-     * output cannot drift against the track however long it runs. The filter
-     * is centred on each output sample: output frame k is the input at time
-     * k / outputRate, with no delay for the sink's clock to account for.
-     */
+    /** A polyphase windowed-sinc filter over the exact rational ratio, so the output cannot drift
+     * against the track however long it runs. */
     private class Resampler(inputRate: Int, outputRate: Int, private val channels: Int) {
         private val divisor = gcd(inputRate, outputRate)
         private val upFactor = outputRate / divisor

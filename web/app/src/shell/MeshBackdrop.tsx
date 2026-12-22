@@ -283,11 +283,9 @@ function initialTrioFor(artworkUrl: string | null): BackdropTrio {
   return cachedBackdropTrio(artworkUrl) ?? trioFromCells(cachedMeshPalette(artworkUrl));
 }
 
-/**
- * The full-screen player's background: a lightweight CSS gradient while the
- * pill expands, then a slow, deeply blurred Apple TV-style WebGL backdrop
- * with reduced saturated cover colours and one curved luminous sweep.
- */
+/** The full-screen player's background: a lightweight CSS gradient while the pill expands, then a
+ * slow, deeply blurred Apple TV-style WebGL backdrop with reduced saturated cover colours and one
+ * curved luminous sweep. */
 export function MeshBackdrop({
   artworkUrl,
   playing,

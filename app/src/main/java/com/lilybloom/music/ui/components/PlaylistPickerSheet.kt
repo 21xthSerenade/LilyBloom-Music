@@ -81,30 +81,8 @@ import com.lilybloom.music.ui.icons.LilyBloomIcons
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-/**
- * Where a track goes: one of the account's playlists, or a new one.
- *
- * Two panels in one sheet rather than a sheet that opens a dialog. Creating a
- * playlist here is nearly always in service of adding the track that opened
- * this — so the form comes back to the same place, and the create request
- * carries the track with it instead of leaving a new empty playlist behind
- * for the user to add to a second time. The sheet is full height from the
- * start, so swapping panels never moves the window.
- *
- * [song] is null when the flow started from the Library tab rather than from a
- * track, which is the one case where the header has no track to draw and
- * "New playlist" is the whole point of the sheet.
- * [headerTitle] overrides the track title when the same preview represents an
- * album; the song's artwork and artist remain the preview data.
- *
- * Playlists are ticked rather than picked: one track often belongs in more
- * than one list, and a sheet that closed on the first tap meant opening it
- * again for each. [onAdd] gets every ticked playlist at once.
- *
- * [offline] is the same sheet over the device's own playlists, for a track
- * that is a file on it: nothing is saved to the account, so the new-playlist
- * form says where it goes instead and has no visibility to pick.
- */
+/** Where a track goes: one of the account's playlists, or a new one. Two panels in one sheet rather
+ * than a sheet that opens a dialog. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistPickerSheet(
@@ -318,11 +296,8 @@ private fun PlaylistSearchField(query: String, onQueryChange: (String) -> Unit) 
     }
 }
 
-/**
- * Way out on the left, tick on the right, and whatever the panel wants to say
- * in between: the sheet's two panels share these, so the tick stays put when
- * one swaps for the other.
- */
+/** Way out on the left, tick on the right, and whatever the panel wants to say in between: the
+ * sheet's two panels share these, so the tick stays put when one swaps for the other. */
 @Composable
 private fun SheetTopBar(
     leadingIcon: ImageVector,
@@ -537,12 +512,9 @@ private fun NewPlaylistForm(
     }
 }
 
-/**
- * Renaming one of the account's playlists: what [BrowseActionsMenu]'s Rename
- * hands on to, raised by the host as a sheet of its own — a text field and its
- * keyboard have no place on a floating menu. Same reason the create form lives
- * inside [PlaylistPickerSheet].
- */
+/** Renaming one of the account's playlists: what [BrowseActionsMenu]'s Rename hands on to, raised
+ * by the host as a sheet of its own — a text field and its keyboard have no place on a floating
+ * menu. */
 @Composable
 internal fun RenamePlaylistForm(
     playlist: UserPlaylist,
@@ -628,11 +600,8 @@ internal fun RenamePlaylistForm(
     }
 }
 
-/**
- * The glyph that says what a visibility actually means — a padlock, a shared
- * link, a globe. Three words that all sound like degrees of the same thing
- * read much faster as three different shapes.
- */
+/** The glyph that says what a visibility actually means — a padlock, a shared link, a globe. Three
+ * words that all sound like degrees of the same thing read much faster as three different shapes. */
 private val PlaylistPrivacy.icon: ImageVector
     get() = when (this) {
         PlaylistPrivacy.PRIVATE -> Icons.Rounded.Lock

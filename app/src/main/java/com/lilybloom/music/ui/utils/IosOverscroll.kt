@@ -52,12 +52,9 @@ private fun rubberBand(rawDistance: Float, containerPx: Float): Float {
     return banded * sign(rawDistance)
 }
 
-/**
- * An iOS-style overscroll effect for Compose scroll containers.
- *
- * It replaces Android's stretch/glow with a UIScrollView-like rubber band during a
- * drag, then critically damps the content back to its resting position on release.
- */
+/** An iOS-style overscroll effect for Compose scroll containers. It replaces Android's stretch/glow
+ * with a UIScrollView-like rubber band during a drag, then critically damps the content back to
+ * its resting position on release. */
 private class IosOverscrollEffect : OverscrollEffect {
     private val rawPullX = mutableFloatStateOf(0f)
     private val rawPullY = mutableFloatStateOf(0f)

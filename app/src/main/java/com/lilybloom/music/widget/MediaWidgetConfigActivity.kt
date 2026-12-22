@@ -91,33 +91,8 @@ import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.theme.LilyBloomTheme
 import com.lilybloom.music.ui.theme.SystemBarIcons
 
-/**
- * The setup screen the launcher shows when a widget is placed, and again
- * when a placed widget is reconfigured where the host supports it
- * (`widgetFeatures="reconfigurable"` in the provider XML).
- *
- * One screen for every widget type and size: the choices are the same
- * shape — style, glass tint, size variant where the widget has sizes,
- * the lyric line, and which of Like / Shuffle / Ambient sit beside the
- * transport — and they are saved per widget id ([MediaWidgetConfig]),
- * so two instances of the same widget can look different.
- *
- * The preview is sticky under the title while the choices scroll
- * beneath it, and it follows every choice live with the track that is
- * actually playing, or the placeholder when nothing has. Choices are
- * the app's own material, not the system's: liquid-glass cards, the
- * iOS menu panel as the dropdown popup, the iOS switch, and a white
- * neutral accent — never the theme's purple or teal, which read as
- * another app's screen next to the widget it was setting up.
- *
- * The result contract is the platform's: [Activity.RESULT_CANCELED] is
- * set before anything is drawn, so backing out of a fresh placement
- * removes the widget and backing out of a reconfigure keeps the old
- * choices. Done saves, redraws every widget (this instance included —
- * with a configure activity the host does not call `onUpdate` on
- * placement, so this redraw is the first draw), and answers
- * [Activity.RESULT_OK] with the widget id.
- */
+/** The setup screen the launcher shows when a widget is placed, and again when a placed widget is
+ * reconfigured where the host supports it (`widgetFeatures="reconfigurable"` in the provider XML). */
 class MediaWidgetConfigActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
@@ -458,12 +433,9 @@ private fun ToggleRow(
     }
 }
 
-/**
- * A settings row whose value opens the app's dropdown popup: the iOS
- * menu panel hung under the row's trailing edge, growing out of its
- * top corner, the current choice checked in neutral ink. Not the
- * system menu, and not a row of chips.
- */
+/** A settings row whose value opens the app's dropdown popup: the iOS menu panel hung under the
+ * row's trailing edge, growing out of its top corner, the current choice checked in neutral ink.
+ * Not the system menu, and not a row of chips. */
 @Composable
 private fun <T> DropdownRow(
     palette: ConfigPalette,
@@ -645,14 +617,9 @@ private fun PillButton(
 
 // ---- preview ----
 
-/**
- * The widget as it will sit on the home screen, following the choices
- * live: artwork full-bleed (or the vinyl disc, or bare), the glass
- * band carrying title, lyric and transport, its height breathing
- * between the size variants. The band is real glass over the sleeve —
- * translucent fill, a lit top edge, a hairline rim — and the clear
- * tint takes the sheet away entirely.
- */
+/** The widget as it will sit on the home screen, following the choices live: artwork full-bleed (or
+ * the vinyl disc, or bare), the glass band carrying title, lyric and transport, its height
+ * breathing between the size variants. */
 @Composable
 private fun WidgetPreview(
     config: MediaWidgetConfig,
@@ -740,11 +707,9 @@ private fun WidgetPreview(
                         .fillMaxSize()
                         .graphicsLayer { alpha = 0.45f },
                 )
-                // The same disc the widget draws: glossy black outer
-                // band (the outer 30% of the radius), artwork ring out
-                // to 70%, black centre hub at 10%. It rests upright
-                // and still, exactly as it will on the home screen;
-                // the mini player's disc is the one that turns.
+                // The same disc the widget draws: glossy black outer band (the outer 30% of the
+                // radius), artwork ring out to 70%, black centre hub at 10%. It rests upright and
+                // still, exactly as it will on the home screen; the mini player's disc is the one
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)

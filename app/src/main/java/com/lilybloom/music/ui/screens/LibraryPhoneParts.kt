@@ -38,11 +38,8 @@ import com.lilybloom.music.ui.replay.ReplayStoryPage
 // The phone's halves of the shared Library page: its list of folders, what
 // sits on its "On device" shelf, and the way in to Replay at its head.
 
-/**
- * The phone's folders, drawn as tiles under the stats: Downloads, Local
- * Music, Cached Songs and History with their counts, then the remote
- * libraries it can reach as rows.
- */
+/** The phone's folders, drawn as tiles under the stats: Downloads, Local Music, Cached Songs and
+ * History with their counts, then the remote libraries it can reach as rows. */
 @Composable
 fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
     val webdavConfigured by AppSettings.webdavUrl.collectAsStateWithLifecycle()
@@ -142,24 +139,18 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
     )
 }
 
-/**
- * The phone's "On device" shelf: the playlists and albums downloaded whole —
- * the same promise the folders above it make, here, now, without a network.
- * Nothing is truncated: the shelf is a row that scrolls, so "all of them"
- * costs nothing.
- */
+/** The phone's "On device" shelf: the playlists and albums downloaded whole — the same promise the
+ * folders above it make, here, now, without a network. Nothing is truncated: the shelf is a row
+ * that scrolls, so "all of them" costs nothing. */
 @Composable
 fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfItem> {
     val downloadedPlaylist = stringResource(R.string.downloaded_playlist)
     return downloadedReleases.map { release ->
         ShelfItem(
             title = release.title,
-            // The credit the release was downloaded with, because this is also
-            // what the page it opens bills itself by — see `headerLines`, which
-            // reads the kind and the owner back out of it. Saying "Downloaded
-            // playlist" here instead would make that header read "Downloaded
-            // playlist" over "PLAYLIST • 12 SONGS", and the shelf this card is on
-            // already says where it lives.
+            // The credit the release was downloaded with, because this is also what the page it
+            // opens bills itself by — see `headerLines`, which reads the kind and the owner back
+            // out of it.
             subtitle = release.subtitle.ifBlank { if (release.playlist) downloadedPlaylist else "" },
             thumbnailUrl = release.thumbnailUrl,
             videoId = null,
@@ -168,11 +159,8 @@ fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfIte
     }
 }
 
-/**
- * The glyph a device folder is drawn with — its row on the Library page, and
- * the placeholder cover its own page opens on. Null for anything that isn't
- * one of the folders.
- */
+/** The glyph a device folder is drawn with — its row on the Library page, and the placeholder cover
+ * its own page opens on. Null for anything that isn't one of the folders. */
 fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
     "local:downloads" -> Icons.Rounded.Download
     "local:all" -> Icons.Rounded.Folder
@@ -197,11 +185,9 @@ const val LYRIC_VIDEO_BROWSE_ID = "app:lyric-video"
 /** The Cached songs folder's page id — one of the `local:` device folders. */
 const val CACHE_FOLDER_BROWSE_ID = "local:cache"
 
-/**
- * The phone's way in to Replay: its row of headline cards, placeholders for
- * them while the history is read, and nothing at all while there is not yet
- * enough listening to deal them — Settings still opens Replay either way.
- */
+/** The phone's way in to Replay: its row of headline cards, placeholders for them while the history
+ * is read, and nothing at all while there is not yet enough listening to deal them — Settings
+ * still opens Replay either way. */
 @Composable
 fun LibraryReplayEntry(
     cards: List<ReplayHeroCard>,

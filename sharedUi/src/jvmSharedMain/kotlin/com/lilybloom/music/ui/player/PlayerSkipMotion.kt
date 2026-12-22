@@ -41,11 +41,9 @@ import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.vectorResource
 
-/**
- * Tuned to the requested conveyor choreography, not published Apple constants.
- * Progress is elapsed time / 600ms on an isolated tap; only a retarget changes
- * its speed. All geometry comes from the existing drawable, never a new triangle.
- */
+/** Tuned to the requested conveyor choreography, not published Apple constants. Progress is elapsed
+ * time / 600ms on an isolated tap; only a retarget changes its speed. All geometry comes from the
+ * existing drawable, never a new triangle. */
 private object SkipMotion {
     const val DurationMs = 600
     // Give FRONT 210ms: gentler initial acceleration and smaller adjacent-frame
@@ -168,11 +166,9 @@ private fun skipTravel(progress: Float): Float {
     return t + t * t * (1f - t)
 }
 
-/**
- * Use the original painter at rest, including the final 10% of each cycle.
- * During motion, split its actual contours, not clipped halves of the painter:
- * the current rounded arrowheads' bounding boxes overlap slightly.
- */
+/** Use the original painter at rest, including the final 10% of each cycle. During motion, split
+ * its actual contours, not clipped halves of the painter: the current rounded arrowheads' bounding
+ * boxes overlap slightly. */
 @Composable
 fun PlayerSkipGlyph(
     motion: PlayerSkipMotion,

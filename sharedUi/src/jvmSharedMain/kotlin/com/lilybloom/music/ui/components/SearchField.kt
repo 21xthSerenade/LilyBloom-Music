@@ -45,20 +45,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
-/**
- * True where a search field sits on a surface its host draws — the top bar's
- * pill — so the field draws no fill of its own and takes that surface's height
- * rather than its own big glass pill.
- */
+/** True where a search field sits on a surface its host draws — the top bar's pill — so the field
+ * draws no fill of its own and takes that surface's height rather than its own big glass pill. */
 val LocalSearchFieldOnSurface = staticCompositionLocalOf { false }
 
-/**
- * The pill-shaped search field used at the top of the search page — a
- * magnifier that doubles as the submit button, a hint that gives way to typed
- * text, and a clear button once there is something to clear. Reused wherever
- * else the app needs the same "search this" affordance, such as filtering the
- * settings list.
- */
+/** The pill-shaped search field used at the top of the search page — a magnifier that doubles as
+ * the submit button, a hint that gives way to typed text, and a clear button once there is
+ * something to clear. */
 @Composable
 fun SearchField(
     query: String,
@@ -68,12 +61,9 @@ fun SearchField(
     /** What the empty field says it is for — the one part that changes per screen. */
     placeholder: String = stringResource(Res.string.search_hint),
     modifier: Modifier = Modifier,
-    /**
-     * Plain surfaceVariant field in the settings cards' own material, with a
-     * plain magnifier: no gradient wash, no coloured disc. For Settings,
-     * where the field sits among neutral rows and a coloured pill stood out
-     * against every one of them.
-     */
+    /** Plain surfaceVariant field in the settings cards' own material, with a plain magnifier: no
+     * gradient wash, no coloured disc. For Settings, where the field sits among neutral rows and a
+     * coloured pill stood out against every one of them. */
     neutral: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current

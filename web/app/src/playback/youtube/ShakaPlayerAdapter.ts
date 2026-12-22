@@ -190,12 +190,9 @@ export class ShakaPlayerAdapter implements SabrPlayerAdapter {
       return requestMetadata.isSABR && (requestMetadata.streamInfo?.redirect || requestMetadata.streamInfo?.sabrContextUpdate);
     };
 
-    // Fetch returning a ReadableStream response body is not currently
-    // supported by all browsers.
-    // Browser compatibility:
-    // https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API
-    // If it is not supported, returning the whole segment when
-    // it's ready (as xhr)
+    // Fetch returning a ReadableStream response body is not currently supported by all browsers.
+    // Browser compatibility: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API If it is
+    // not supported, returning the whole segment when it's ready (as xhr)
     if (!response.body) {
       const arrayBuffer = await response.arrayBuffer();
       const currentTime = Date.now();

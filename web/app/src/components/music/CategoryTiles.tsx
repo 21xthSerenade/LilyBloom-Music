@@ -7,11 +7,9 @@ import { sizedArtwork } from '@/lib/artwork';
 import type { Category, CategoryGroup } from '@/data/music/types';
 import { browseHref } from './links';
 
-/**
- * True once the element is near the viewport. Tile artwork loads the way
- * the phone's does — in the background, as tiles arrive — rather than in
- * one burst of browse requests for every category on the page.
- */
+/** True once the element is near the viewport. Tile artwork loads the way the phone's does — in the
+ * background, as tiles arrive — rather than in one burst of browse requests for every category on
+ * the page. */
 function useNearViewport<T extends HTMLElement>(rootMargin = '600px') {
   const ref = useRef<T | null>(null);
   const [near, setNear] = useState(false);
@@ -106,12 +104,7 @@ function CategoryTile({ category }: { category: Category }) {
   );
 }
 
-/**
- * Browse Categories bricks (report §6): 16:9 tiles, radius 10, the title at
- * the bottom left. Coloured from YouTube's own stripe colour per mood/genre,
- * with the category's first real cover borrowed as a duotone sleeve — the
- * moods page itself sends no artwork (YtMusicRepository.moodGenreArtwork).
- */
+/** Browse Categories bricks (report §6): 16:9 tiles, radius 10, the title at the bottom left. */
 export function CategoryTiles({ groups }: { groups: CategoryGroup[] }) {
   return (
     <>

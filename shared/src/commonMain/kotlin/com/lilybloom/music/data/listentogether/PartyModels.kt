@@ -3,26 +3,10 @@ package com.lilybloom.music.data.listentogether
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * The party server's wire format, one-for-one.
- *
- * The server speaks camelCase for exactly this reason — it has no other client
- * — so these carry no `@SerialName` and will not need any. If a field ever has
- * to be renamed on one side, rename it on both rather than papering over the
- * difference here; the protocol is documented in `backend/README.md` and that
- * document is the contract.
- */
+/** The party server's wire format, one-for-one. The server speaks camelCase for exactly this reason
+ * — it has no other client — so these carry no `@SerialName` and will not need any. */
 
-/**
- * A song as the party knows it.
- *
- * Deliberately *not* [Song][com.lilybloom.music.data.model.Song]. What a party
- * shares is which track is playing and where the playhead is; how each device
- * gets the audio — which source answered, at what quality, from the network or
- * from a download — stays that device's own business. Two people in a party can
- * be on entirely different sources and still be in the same place in the same
- * song, and keeping this type small is what guarantees that.
- */
+/** A song as the party knows it. Deliberately *not* [Song][com.lilybloom.music.data.model.Song]. */
 @Serializable
 data class PartyTrack(
     val videoId: String,
@@ -48,34 +32,18 @@ data class PartyMember(
     val lastSeenMs: Long = 0,
 )
 
-/**
- * Where the party is, as of a server timestamp.
- *
- * [positionMs] is not a current position. It is the position at [anchorMs], and
- * it only becomes a current position once the reader adds the time since — see
- * [ListenTogether.partyPositionMs]. That indirection is the entire sync
- * mechanism: a frame delayed by 300 ms carries an anchor 300 ms older and still
- * lands this device in exactly the right place.
- */
+/** Where the party is, as of a server timestamp. [positionMs] is not a current position. It is the
+ * position at [anchorMs], and it only becomes a current position once the reader adds the time
+ * since — see [ListenTogether.partyPositionMs]. */
 @Serializable
 data class PartyPlayback(
-    /**
-     * Bumped by the server on every change. A state whose [seq] is not greater
-     * than the one already applied is dropped unread — which is what makes two
-     * people hitting pause at the same moment settle rather than oscillate.
-     */
+    /** Bumped by the server on every change. A state whose [seq] is not greater than the one
+     * already applied is dropped unread — which is what makes two people hitting pause at the same
+     * moment settle rather than oscillate. */
     val seq: Long = 0,
     val track: PartyTrack? = null,
-    /**
-     * Bumped only when the queue's *contents* change, and deliberately the only
-     * thing about the queue that rides along with the state.
-     *
-     * The queue itself travels as [PartyQueue], separately and rarely. This
-     * frame is re-sent to every device every few seconds forever, and a queue
-     * inside it would be large, near-constant, and paid for continuously on
-     * somebody's mobile data. So all that arrives here is a number to compare
-     * against the copy already held — see [ListenTogether] for the refetch.
-     */
+    /** Bumped only when the queue's *contents* change, and deliberately the only thing about the
+     * queue that rides along with the state. */
     val queueSeq: Long = 0,
     val queueLength: Int = 0,
     val queueIndex: Int = -1,
@@ -94,15 +62,8 @@ data class PartyPlayback(
     val updatedAtMs: Long = 0,
 )
 
-/**
- * The party's running order, which travels on its own schedule.
- *
- * Sent whole when a device joins — there is no other way for it to learn the
- * list — and after that only when it actually changes. [seq] is how a device
- * knows its copy is stale: every state frame carries the server's current one,
- * so a missed update is noticed on the very next heartbeat rather than lived
- * with until somebody presses something.
- */
+/** The party's running order, which travels on its own schedule. Sent whole when a device joins —
+ * there is no other way for it to learn the list — and after that only when it actually changes. */
 @Serializable
 data class PartyQueue(
     val seq: Long = 0,
@@ -115,12 +76,9 @@ data class PartySnapshot(
     val code: String = "",
     val createdAtMs: Long = 0,
     val maxMembers: Int = 5,
-    /**
-     * Whether only the host may drive the music here.
-     *
-     * Defaulted false so a party on a server that predates the setting reads as
-     * the shared free-for-all this feature shipped as, rather than as locked.
-     */
+    /** Whether only the host may drive the music here. Defaulted false so a party on a server that
+     * predates the setting reads as the shared free-for-all this feature shipped as, rather than
+     * as locked. */
     val hostOnlyControl: Boolean = false,
     val members: List<PartyMember> = emptyList(),
     val playback: PartyPlayback = PartyPlayback(),
@@ -128,13 +86,9 @@ data class PartySnapshot(
     val serverMs: Long = 0,
 )
 
-/**
- * Who is in a party, to somebody who has not joined it.
- *
- * Deliberately smaller than [PartySnapshot]: enough to show a face and a name
- * before committing a device slot, and nothing that would let the holder of a
- * code act on a party they are not in.
- */
+/** Who is in a party, to somebody who has not joined it. Deliberately smaller than [PartySnapshot]:
+ * enough to show a face and a name before committing a device slot, and nothing that would let the
+ * holder of a code act on a party they are not in. */
 @Serializable
 data class PartyPreview(
     val code: String = "",

@@ -43,12 +43,9 @@ private fun hostMatches(uri: Uri?, suffixes: List<String>): Boolean {
 
 private fun isLoginHost(uri: Uri?) = hostMatches(uri, LOGIN_HOST_SUFFIXES)
 
-/**
- * Signs the login WebView out of Spotify. Disconnecting only forgot the
- * stored cookie, and the WebView's own jar would have signed the next
- * "Sign in" straight back in. Only Spotify's cookies go — the same jar holds
- * the YouTube Music sign-in.
- */
+/** Signs the login WebView out of Spotify. Disconnecting only forgot the stored cookie, and the
+ * WebView's own jar would have signed the next "Sign in" straight back in. Only Spotify's cookies
+ * go — the same jar holds the YouTube Music sign-in. */
 fun clearSpotifyWebSession() {
     val cookies = CookieManager.getInstance()
     for (url in SPOTIFY_COOKIE_URLS) {
@@ -71,17 +68,8 @@ fun clearSpotifyWebSession() {
     }
 }
 
-/**
- * In-app Spotify sign-in. Lets the real accounts.spotify.com page handle the
- * login, then hands the `sp_dc` cookie to [onConnected] once the page lands on
- * open.spotify.com.
- *
- * Must be hosted as a root overlay, like [DiscordLoginScreen], never inside the
- * page content: that subtree is the `hazeSource` and the glass backdrop, both of
- * which record it into a layer and draw it a second time. A WebView drawn twice
- * flickers, drops parts of the page, and on some devices takes the app down in
- * Chromium's draw functor.
- */
+/** In-app Spotify sign-in. Lets the real accounts.spotify.com page handle the login, then hands the
+ * `sp_dc` cookie to [onConnected] once the page lands on open.spotify.com. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SpotifyLoginScreen(

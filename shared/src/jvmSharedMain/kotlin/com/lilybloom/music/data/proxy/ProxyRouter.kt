@@ -18,25 +18,13 @@ import java.net.URI
 import java.util.concurrent.TimeUnit
 import java.net.Authenticator as JavaAuthenticator
 
-/**
- * A proxy that is switched on but cannot be used.
- *
- * Raised by [ProxyRouter.proxyFor] and, for real calls, by
- * [ProxyRouter.failClosedInterceptor] before any connection is planned. It is
- * never thrown from the [ProxySelector] itself: OkHttp 5's route planner
- * retries an IOException from route selection forever (the selector never
- * yields a route list, so the planner always believes more routes remain),
- * and rethrows anything else on its dispatcher thread, crashing the app on an
- * async call. A [java.net.ProtocolException] so OkHttp does not retry it.
- */
+/** A proxy that is switched on but cannot be used. Raised by [ProxyRouter.proxyFor] and, for real
+ * calls, by [ProxyRouter.failClosedInterceptor] before any connection is planned. */
 class ProxyConfigurationException(message: String) : java.net.ProtocolException(message)
 
-/**
- * One source's host-to-proxy decision, handed to [ProxyRouter] by the registry.
- *
- * [host] is the addon's own host. Stream hosts are added later, when a source
- * resolves one, so a CDN the addon names is routed the same way as the addon.
- */
+/** One source's host-to-proxy decision, handed to [ProxyRouter] by the registry. [host] is the
+ * addon's own host. Stream hosts are added later, when a source resolves one, so a CDN the addon
+ * names is routed the same way as the addon. */
 data class SourceRoute(
     val sourceId: String,
     val host: String,
@@ -44,19 +32,7 @@ data class SourceRoute(
     val config: ProxyConfig,
 )
 
-/**
- * The app's routing table for proxies.
- *
- * OkHttp asks a [ProxySelector] for every connection. Keeping one selector
- * here, installed on the shared client, means the addon request and the audio
- * fetch that follows it make the same decision without either caller having to
- * know a proxy exists. A host with a per-source route uses that route; every
- * other host uses the global setting.
- *
- * The selector fails closed. If a proxy is enabled but its saved endpoint is
- * invalid, selecting it throws instead of quietly connecting directly: a user
- * who configured a proxy has asked not to be routed around it.
- */
+/** The app's routing table for proxies. OkHttp asks a [ProxySelector] for every connection. */
 object ProxyRouter {
 
     private data class Route(val mode: ProxyMode, val config: ProxyConfig)
@@ -77,15 +53,9 @@ object ProxyRouter {
     @Volatile
     private var temporaryAuth: ProxyConfig? = null
 
-    /**
-     * The source a blocking call is currently being made for.
-     *
-     * Host registration covers the hosts a source has already named, but a
-     * redirect is followed inside OkHttp and names a host nobody has seen yet.
-     * A module fetch runs synchronously on one thread, so scoping that thread
-     * lets the selector apply the source's route to every hop — including a
-     * redirect to a CDN — instead of falling back to the global setting.
-     */
+    /** The source a blocking call is currently being made for. Host registration covers the hosts a
+     * source has already named, but a redirect is followed inside OkHttp and names a host nobody
+     * has seen yet. */
     private val scopedSource = ThreadLocal<String?>()
 
     /** Runs [block] with every otherwise-unrouted host attributed to [sourceId]. */
@@ -99,13 +69,8 @@ object ProxyRouter {
         }
     }
 
-    /**
-     * Where a fail-closed route points the connection: a name under the
-     * reserved `.invalid` domain, which never resolves, so the connection
-     * fails without ever going direct. [failClosedInterceptor] normally stops
-     * the call before this is reached; this covers hops it cannot see, such as
-     * a redirect to a host whose route is broken.
-     */
+    /** Where a fail-closed route points the connection: a name under the reserved `.invalid`
+     * domain, which never resolves, so the connection fails without ever going direct. */
     private val failClosed: Proxy =
         Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved("proxy-misconfigured.invalid", 9))
 
@@ -125,22 +90,16 @@ object ProxyRouter {
         override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) = Unit
     }
 
-    /**
-     * Fails a request whose route is an enabled but unusable proxy, with a
-     * [ProxyConfigurationException] that says why, before OkHttp plans a
-     * connection. Installed on the shared client; [ProxyTester] leaves it out
-     * so a new endpoint can be tried while the saved one is broken.
-     */
+    /** Fails a request whose route is an enabled but unusable proxy, with a
+     * [ProxyConfigurationException] that says why, before OkHttp plans a connection. */
     val failClosedInterceptor: Interceptor = Interceptor { chain ->
         proxyFor(chain.request().url.toUri())
         chain.proceed(chain.request())
     }
 
-    /**
-     * The authenticator installed on the shared client. It answers only for a
-     * proxy this router selected, so a 407 from an unrelated proxy is not met
-     * with credentials meant for another one.
-     */
+    /** The authenticator installed on the shared client. It answers only for a proxy this router
+     * selected, so a 407 from an unrelated proxy is not met with credentials meant for another
+     * one. */
     val proxyAuthenticator: Authenticator = Authenticator { route, response ->
         if (response.request.header("Proxy-Authorization") != null) return@Authenticator null
         val proxy = route?.proxy ?: return@Authenticator null
@@ -160,11 +119,9 @@ object ProxyRouter {
         return true
     }
 
-    /**
-     * Replaces every source's own host route. Called by SourceRegistry whenever
-     * the source list changes; stream hosts learned since the last call are
-     * deliberately dropped, because they belonged to the old configuration.
-     */
+    /** Replaces every source's own host route. Called by SourceRegistry whenever the source list
+     * changes; stream hosts learned since the last call are deliberately dropped, because they
+     * belonged to the old configuration. */
     fun setSourceRoutes(routes: List<SourceRoute>): Boolean {
         val usable = routes.filter { it.host.isNotBlank() }
         val nextBySource = usable.associate { route ->
@@ -176,11 +133,8 @@ object ProxyRouter {
         }
 
         synchronized(lock) {
-            // Compare only the routes the registry owns. A learned stream host
-            // is not part of this list; treating it as a difference would drop
-            // it on every unrelated publish (a manifest refresh, a policy
-            // toggle) and send the next playback fetch through the global route
-            // instead of the source's own.
+            // Compare only the routes the registry owns. A learned stream host is not part of this
+            // list; treating it as a difference would drop it on every unrelated publish.
             if (bySource == nextBySource && baseByHost == nextByHost) return false
             bySource.clear()
             bySource.putAll(nextBySource)
@@ -193,13 +147,8 @@ object ProxyRouter {
         return true
     }
 
-    /**
-     * Routes [url]'s host the way [sourceId] is configured.
-     *
-     * Called when a source hands back a stream URL. The URL is often on a CDN
-     * rather than the addon's own host, and the fetch that follows must follow
-     * the same proxy decision as the request that produced it.
-     */
+    /** Routes [url]'s host the way [sourceId] is configured. Called when a source hands back a
+     * stream URL. */
     fun rememberStreamHost(sourceId: String, url: String) {
         val host = hostOf(url) ?: return
         synchronized(lock) {
@@ -238,11 +187,9 @@ object ProxyRouter {
         }
     }
 
-    /**
-     * SOCKS5 authentication is not part of the OkHttp authenticator contract:
-     * the JDK performs it inside the socket. One authenticator is installed on
-     * first use and answers only for a configured SOCKS endpoint.
-     */
+    /** SOCKS5 authentication is not part of the OkHttp authenticator contract: the JDK performs it
+     * inside the socket. One authenticator is installed on first use and answers only for a
+     * configured SOCKS endpoint. */
     private val socksAuthenticator = object : JavaAuthenticator() {
         override fun getPasswordAuthentication(): PasswordAuthentication? {
             // The JDK asks for SOCKS credentials through this callback rather
@@ -351,14 +298,9 @@ object ProxyRouter {
     }
 }
 
-/**
- * Tests a proxy by making one request through it.
- *
- * A response other than 407 counts as success: the point is that the proxy was
- * reached and spoke the protocol, not that the particular test URL is allowed.
- * 407 is separated because OkHttp turns a failed proxy challenge into an
- * authentication failure, and reporting "connected" there would be misleading.
- */
+/** Tests a proxy by making one request through it. A response other than 407 counts as success: the
+ * point is that the proxy was reached and spoke the protocol, not that the particular test URL is
+ * allowed. */
 object ProxyTester {
 
     const val DEFAULT_TEST_URL = "https://www.gstatic.com/generate_204"

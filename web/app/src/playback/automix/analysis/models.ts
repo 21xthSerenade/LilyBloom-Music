@@ -160,12 +160,8 @@ export function beatSpectrogram(samples: Float32Array): { values: Float32Array; 
 
 // ---- Beat This! (BeatTracker.kt) ------------------------------------------------------------
 
-/**
- * Beat This! final0 (the official checkpoint, MIT), exported to ONNX on
- * 2026-10-23 with only its MatMuls quantized to int8 (23 MB). The phone's
- * beat_this_int8.onnx also quantized the convolutions and finds no beats;
- * this one matches the float model on 99-100% of beats and every downbeat.
- */
+/** Beat This! final0 (the official checkpoint, MIT), exported to ONNX on 2026-10-23 with only its
+ * MatMuls quantized to int8 (23 MB). */
 const BEAT_MODEL_URL = '/models/beat_this_final0_q8.onnx';
 const CHUNK_FRAMES = 1500;
 const BORDER_FRAMES = 6;
@@ -344,11 +340,9 @@ export async function vocalCurve(left: Float32Array, right: Float32Array): Promi
   return curve;
 }
 
-/**
- * Karaoke's whole per-bin mask for one window (VocalTracker.mask): 8 bits a cell, 255 all
- * voice, `[channel][bin][frame]` over the window's real frames. Frame f is centred on
- * sample f * 1024 of the window.
- */
+/** Karaoke's whole per-bin mask for one window (VocalTracker.mask): 8 bits a cell, 255 all voice,
+ * `[channel][bin][frame]` over the window's real frames. Frame f is centred on sample f * 1024 of
+ * the window. */
 export async function vocalMask(
   left: Float32Array,
   right: Float32Array,

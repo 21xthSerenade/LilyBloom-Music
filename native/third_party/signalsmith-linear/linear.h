@@ -1066,12 +1066,8 @@ protected:
 };
 #undef EXPRESSION_NAME
 
-/* SFINAE template for checking that an expression naturally returns a particular item type
-
-e.g.
-	template<class A>
-	ItemType<A, float, void> fill(...)
-*/
+/* SFINAE template for checking that an expression naturally returns a particular item type e.g.
+ * template<class A> ItemType<A, float, void> fill(...) */
 template<class InputExpr, typename Item, class OutputExpr>
 using ItemType = typename std::enable_if<
 	std::is_same<expression::ElementType<InputExpr>, Item>::value,

@@ -13,24 +13,15 @@ import {
   type ResultOf,
 } from './protocol';
 
-/**
- * Page-side bridge. Two transports behind one call (prompt §4.2):
- *
- * - **Chromium**: `externally_connectable` lets the page message the extension
- *   directly with `chrome.runtime.sendMessage(extensionId, …)`. Chrome only
- *   exposes `chrome.runtime` to a page when some installed extension lists the
- *   page's origin, so its absence already means "not installed".
- * - **Firefox** has no `externally_connectable` for web pages. A content script
- *   on our origin relays `window.postMessage` ↔ `runtime.sendMessage`.
- */
+/** Page-side bridge. Two transports behind one call (prompt §4.2): Chromium:
+ * `externally_connectable` lets the page message the extension directly with
+ * `chrome.runtime.sendMessage(extensionId, …)`. */
 export interface Bridge {
   readonly transport: 'external' | 'relay';
   call<M extends BridgeMethod>(method: M, params: ParamsOf<M>, options?: CallOptions): Promise<ResultOf<M>>;
-  /**
-   * The extension's pushes (auth changes now, Discord status later). Returns
-   * the unsubscribe. Delivery is best effort: an MV3 worker that sleeps drops
-   * its ports, so callers still re-read state when the tab regains focus.
-   */
+  /** The extension's pushes (auth changes now, Discord status later). Returns the unsubscribe.
+   * Delivery is best effort: an MV3 worker that sleeps drops its ports, so callers still re-read
+   * state when the tab regains focus. */
   subscribe(listener: (event: BridgeEvent) => void): () => void;
 }
 
@@ -112,11 +103,9 @@ interface ChromeRuntimeLike {
 /** How long a dropped event port waits before reconnecting, while the page is visible. */
 const RECONNECT_MS = 2000;
 
-/**
- * Keeps one event port open while subscribed. When the worker drops it (it
- * sleeps after ~30 s idle), it reconnects, but only while the page is
- * visible: a background tab shouldn't keep waking the extension.
- */
+/** Keeps one event port open while subscribed. When the worker drops it (it sleeps after ~30 s
+ * idle), it reconnects, but only while the page is visible: a background tab shouldn't keep waking
+ * the extension. */
 function keepPortOpen(open: () => ChromePortLike | null, listener: (event: BridgeEvent) => void): () => void {
   let port: ChromePortLike | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;

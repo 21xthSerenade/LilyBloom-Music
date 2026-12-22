@@ -26,25 +26,13 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * The confidence-aware transition policy.
- *
- * Analysis happens ahead of playback (see [TrackAnalyzer]), and the runtime
- * only decides how ambitious a transition the stored evidence can support.
- * Ambition degrades in explicit tiers as certainty falls (see
- * [TransitionTier]) rather than letting one engine quietly do beat math on
- * junk data.
- *
- * Every judgement here is made from stored analysis fields and their
- * confidences; nothing in this file touches PCM.
- */
+/** The confidence-aware transition policy. Analysis happens ahead of playback (see
+ * [TrackAnalyzer]), and the runtime only decides how ambitious a transition the stored evidence
+ * can support. */
 
-/**
- * Below this the analyzer's beat grid is treated as a guess, and no renderer
- * may stretch or phase-align against it. Catalog tempo lookups merge in with
- * `beatConfidence` 0, so a metadata BPM alone can never authorize
- * beat-matching.
- */
+/** Below this the analyzer's beat grid is treated as a guess, and no renderer may stretch or
+ * phase-align against it. Catalog tempo lookups merge in with `beatConfidence` 0, so a metadata
+ * BPM alone can never authorize beat-matching. */
 const val MIN_BEATMATCH_CONFIDENCE = 0.55
 
 /**
@@ -57,15 +45,8 @@ const val MIN_DJ_CONFIDENCE = 0.2
 const val MIN_BPM = 40.0
 const val MAX_BPM = 220.0
 
-/**
- * The blend's stretch window: the incoming song may be slowed down by at most
- * 10% and sped up by at most 25% to meet the outgoing tempo. Asymmetric
- * because the two directions fail differently: a stretch that speeds up drops
- * slivers of audio and stays clean far past 10%, while one that slows down has
- * to repeat them, which is where the metallic smear comes from. Past either
- * end the pair is not beatmatched (the filter mix). The web player uses the
- * same window.
- */
+/** The blend's stretch window: the incoming song may be slowed down by at most 10% and sped up by
+ * at most 25% to meet the outgoing tempo. */
 const val MIN_INCOMING_RATE = 0.9
 const val MAX_INCOMING_RATE = 1.25
 
@@ -84,23 +65,14 @@ fun stretchReachable(outgoingBpm: Double, incomingBpm: Double): Boolean {
     return rate.isFinite() && rate >= MIN_INCOMING_RATE - 1e-9 && rate <= MAX_INCOMING_RATE + 1e-9
 }
 
-/**
- * A vocal-activity mask value at or above this counts as singing.
- *
- * Measured on the open-unmix mask (Hymn for the Weekend, 2026-10-23): a clear
- * chorus reads 0.57–0.71, a soft verse over the music 0.2–0.4, an instrumental
- * break 0.02–0.15. The old 0.6 called a soft verse instrumental. The DSP
- * fallback mask is rescaled onto this scale when it is stored (see
- * [heuristicVocalOnModelScale]), and unmeasured instants are stored just under
- * it, so neither trips vocal logic on its own.
- */
+/** A vocal-activity mask value at or above this counts as singing. Measured on the open-unmix mask
+ * (Hymn for the Weekend, 2026-10-23): a clear chorus reads 0.57–0.71, a soft verse over the music
+ * 0.2–0.4, an instrumental break 0.02–0.15. */
 const val VOCAL_ACTIVE_THRESHOLD = 0.25
 
-/**
- * The DSP heuristic's vocal value, moved onto the model's scale: its own
- * decision boundary (0.6, where it was tuned) lands on [VOCAL_ACTIVE_THRESHOLD],
- * linearly on either side, so it decides exactly what it used to.
- */
+/** The DSP heuristic's vocal value, moved onto the model's scale: its own decision boundary (0.6,
+ * where it was tuned) lands on [VOCAL_ACTIVE_THRESHOLD], linearly on either side, so it decides
+ * exactly what it used to. */
 fun heuristicVocalOnModelScale(value: Double): Double {
     if (!value.isFinite()) return value
     val v = value.coerceIn(0.0, 1.0)
@@ -114,11 +86,9 @@ fun heuristicVocalOnModelScale(value: Double): Double {
 /** Where the DSP heuristic was tuned to call a frame sung. */
 private const val HEURISTIC_VOCAL_THRESHOLD = 0.6
 
-/**
- * How much of the outgoing track's remaining *music* a transition may skip by
- * ending before its content does. A transition is allowed to leave a short
- * tail unplayed; it is not allowed to cut the song short.
- */
+/** How much of the outgoing track's remaining *music* a transition may skip by ending before its
+ * content does. A transition is allowed to leave a short tail unplayed; it is not allowed to cut
+ * the song short. */
 const val MAX_DISCARDED_MUSIC_SECONDS = 12.0
 
 /**
@@ -127,11 +97,9 @@ const val MAX_DISCARDED_MUSIC_SECONDS = 12.0
  */
 private const val AUDIBLE_ENERGY_FRACTION = 0.1
 
-/**
- * How much each candidate type is trusted as an entry point before scoring.
- * Drops are where an arrangement arrives, so they dominate; a pickup is just
- * "the file starts making sound" and a phrase boundary is only a grid line.
- */
+/** How much each candidate type is trusted as an entry point before scoring. Drops are where an
+ * arrangement arrives, so they dominate; a pickup is just "the file starts making sound" and a
+ * phrase boundary is only a grid line. */
 private val MIX_IN_TYPE_WEIGHT = mapOf(
     "main_drop" to 0.5,
     "intro_drop" to 0.4,
@@ -170,11 +138,8 @@ fun alignTempoOctave(outgoingBpm: Double, incomingBpm: Double): Double {
     return aligned
 }
 
-/**
- * Mean vocal activity over [start]..[end] on a track's own timeline, or null
- * when the analysis carries no usable mask there. The mask is indexed against
- * [TrackAnalysis.energyCurve] times.
- */
+/** Mean vocal activity over [start]..[end] on a track's own timeline, or null when the analysis
+ * carries no usable mask there. The mask is indexed against [TrackAnalysis.energyCurve] times. */
 fun vocalActivityBetween(analysis: TrackAnalysis, start: Double, end: Double): Double? {
     val mask = analysis.vocalActivityMask
     val curve = analysis.energyCurve
@@ -192,35 +157,17 @@ fun vocalActivityBetween(analysis: TrackAnalysis, start: Double, end: Double): D
     return if (count > 0) sum / count else null
 }
 
-/**
- * Both windows measurably singing at once. Null means "no evidence", which
- * never blocks; absence of a mask is not absence of a vocal, but acting on it
- * would punish every track a fallback analyzer handled.
- */
+/** Both windows measurably singing at once. Null means "no evidence", which never blocks; absence
+ * of a mask is not absence of a vocal, but acting on it would punish every track a fallback
+ * analyzer handled. */
 fun isVocalClash(outgoingActivity: Double?, incomingActivity: Double?): Boolean =
     outgoingActivity != null &&
         incomingActivity != null &&
         outgoingActivity >= VOCAL_ACTIVE_THRESHOLD &&
         incomingActivity >= VOCAL_ACTIVE_THRESHOLD
 
-/**
- * How strongly two windows sing over each other: 0 for nothing worth acting on,
- * 1 for two fully vocal passages landing on one another.
- *
- * [isVocalClash]'s graded counterpart, and the reason for having both. A boolean
- * is the right shape for a routing decision — shorten the overlap or don't — but
- * it is the wrong shape for the renderer, which has to decide *how hard* to pull
- * the two voices apart. A pair scraping over the threshold and two choruses
- * colliding are the same `true` and want visibly different treatment.
- *
- * Governed by the quieter of the two, because a clash needs both sides: an
- * instrumental passage under a vocal is not a clash however loud the vocal is,
- * and taking a mean would let one strong side manufacture one.
- *
- * Null on either side is no evidence and answers zero, which leaves whatever the
- * caller would have done anyway. Absence of a mask is not absence of a vocal —
- * but acting on it would filter every track a fallback analyzer handled.
- */
+/** How strongly two windows sing over each other: 0 for nothing worth acting on, 1 for two fully
+ * vocal passages landing on one another. */
 fun vocalOverlapAmount(outgoingActivity: Double?, incomingActivity: Double?): Double {
     if (outgoingActivity == null || incomingActivity == null) return 0.0
     val both = min(outgoingActivity, incomingActivity)
@@ -228,27 +175,8 @@ fun vocalOverlapAmount(outgoingActivity: Double?, incomingActivity: Double?): Do
     return ((both - VOCAL_ACTIVE_THRESHOLD) / (1.0 - VOCAL_ACTIVE_THRESHOLD)).coerceIn(0.0, 1.0)
 }
 
-/**
- * The fraction of a planned overlap where **both** tracks are singing at the
- * same instant, or null when either side has no mask.
- *
- * Why this exists alongside [vocalActivityBetween]: that one answers with a
- * *mean* over the window, and a mean is the wrong statistic for a clash. Twelve
- * seconds holding three seconds of vocal and nine of instrumental averages well
- * under [VOCAL_ACTIVE_THRESHOLD] and reads as clear — while the listener plainly
- * hears two voices for those three seconds. Every clash short of about half the
- * overlap was being averaged into silence, which is why a transition could be
- * planned as clean and still land two vocals on top of each other.
- *
- * Instant by instant instead. The outgoing track's own energy-curve samples are
- * the clock; each is mapped onto the incoming timeline through [rate], because a
- * stretched incoming track covers proportionally more of its own timeline in the
- * same wall-clock second. Unmeasured regions sit at the analyzer's neutral 0.5,
- * below the threshold, so they count as "not singing" rather than as evidence.
- *
- * Both curves are time-ascending, so the incoming index only ever moves forward:
- * this is one pass over each, not a search per sample.
- */
+/** The fraction of a planned overlap where both tracks are singing at the same instant, or null
+ * when either side has no mask. */
 fun simultaneousVocalFraction(
     outgoing: TrackAnalysis,
     incoming: TrackAnalysis,
@@ -282,24 +210,13 @@ fun simultaneousVocalFraction(
     return if (total > 0) both.toDouble() / total else null
 }
 
-/**
- * How much simultaneous vocal a transition may carry before it counts as a
- * clash worth reshaping the overlap for.
- *
- * Not zero. A mask is a model's estimate sampled on a coarse grid, and both
- * edges of a vocal phrase are soft, so demanding literal zero would refuse
- * overlaps that sound clean and spend the fade budget chasing a rounding error.
- * A twentieth of the window is roughly one energy-curve sample either side of a
- * boundary.
- */
+/** How much simultaneous vocal a transition may carry before it counts as a clash worth reshaping
+ * the overlap for. */
 const val VOCAL_CLASH_TOLERANCE = 0.05
 
-/**
- * Seconds of audible music in [start]..[end] on a track's own timeline,
- * judged against the track's own loud-end reference so the measure is
- * independent of how the analyzer scales energy. Returns null when there is
- * no usable curve.
- */
+/** Seconds of audible music in [start]..[end] on a track's own timeline, judged against the track's
+ * own loud-end reference so the measure is independent of how the analyzer scales energy. Returns
+ * null when there is no usable curve. */
 fun audibleSecondsBetween(analysis: TrackAnalysis, start: Double, end: Double): Double? {
     val curve = analysis.energyCurve
     if (curve.size < 2 || end <= start) return null
@@ -320,15 +237,9 @@ fun audibleSecondsBetween(analysis: TrackAnalysis, start: Double, end: Double): 
     return audible
 }
 
-/**
- * The earliest point the analysis claims the track makes sound.
- *
- * [TrackAnalysis.firstBeat] is not nullable the way the other two are, and
- * the analyzer uses 0.0 as its "nothing was measured" fallback. Counting that
- * zero as a real audible start pins this to 0 for any track without a beat
- * grid, which silently overrides a measured `audibleStartTime` and tells the
- * planner the whole head of the track is intro it can fade across.
- */
+/** The earliest point the analysis claims the track makes sound. [TrackAnalysis.firstBeat] is not
+ * nullable the way the other two are, and the analyzer uses 0.0 as its "nothing was measured"
+ * fallback. */
  fun audibleStartOf(analysis: TrackAnalysis): Double {
     val firstBeat = analysis.firstBeat.takeIf { it.isFinite() && it > 0 }
     val candidates = listOfNotNull(analysis.audibleStartTime, analysis.pickupTime, firstBeat)
@@ -341,15 +252,7 @@ fun audibleSecondsBetween(analysis: TrackAnalysis, start: Double, end: Double): 
     values.filter { it.isFinite() && abs(it - target) <= tolerance }
         .minByOrNull { abs(it - target) }
 
-/**
- * Ranks a track's analyzed mix-in candidates as entry points for a
- * transition, best first.
- *
- * Selection is a scoring problem, not a type lookup: the analyzer's own
- * score, the candidate type, downbeat alignment, whether there is any intro
- * before the point to bed under the outgoing track, and how vocal that intro
- * is all move a candidate up or down.
- */
+/** Ranks a track's analyzed mix-in candidates as entry points for a transition, best first. */
 fun rankMixInCandidates(analysis: TrackAnalysis): List<RankedMixCandidate> {
     val candidates = analysis.mixInCandidates.filter { it.time.isFinite() && it.time >= 0 }
     if (candidates.isEmpty()) return emptyList()
@@ -396,11 +299,7 @@ private fun mixOutCandidatesOf(analysis: TrackAnalysis, contentEnd: Double): Lis
             candidates += MixCandidate(outroStart, 0.9, "outro_start")
         }
     }
-    // Vocals describe how the overlap should be shaped, not where the outgoing song stops. The
-    // incoming instrumental runway can begin under an outgoing vocal; promoting vocal boundaries
-    // to exit anchors waits for the easy gap (or skips the vocal tail entirely) instead of asking
-    // the filter ride and gain curves to blend it. Only structural and energy candidates choose
-    // the exit. The transition always has somewhere to end: where the content does.
+    // Vocals describe how the overlap should be shaped, not where the outgoing song stops.
     if (candidates.none { abs(it.time - contentEnd) < 0.05 }) {
         candidates += MixCandidate(contentEnd, 0.75, "content_end")
     }
@@ -414,16 +313,7 @@ private fun resolveContentEnd(analysis: TrackAnalysis, contentEnd: Double, durat
         ?: duration.orZero().takeIf { it != 0.0 }
         ?: analysis.duration.orZero()
 
-/**
- * Ranks a track's analyzed mix-out candidates as places for a transition to
- * end, best first.
- *
- * Candidates that would skip more than [MAX_DISCARDED_MUSIC_SECONDS] of
- * remaining music are dropped outright: how confidently the analyzer marked a
- * boundary is no argument for cutting a song short, and both an outro marker
- * and a mid-track silence gap will happily do exactly that. Silence is free,
- * so a genuine interior gap still wins the anchor it deserves.
- */
+/** Ranks a track's analyzed mix-out candidates as places for a transition to end, best first. */
 fun rankMixOutCandidates(
     analysis: TrackAnalysis,
     contentEnd: Double = 0.0,
@@ -449,11 +339,8 @@ fun rankMixOutCandidates(
         .sortedWith(compareByDescending<RankedMixCandidate> { it.rankScore }.thenByDescending { it.time })
 }
 
-/**
- * Where the outgoing track's transition ends: the best-ranked mix-out
- * candidate that stays inside the discarded-music budget, or the end of
- * content when none does.
- */
+/** Where the outgoing track's transition ends: the best-ranked mix-out candidate that stays inside
+ * the discarded-music budget, or the end of content when none does. */
 fun resolveMixOutAnchor(
     analysis: TrackAnalysis,
     contentEnd: Double = 0.0,
@@ -468,12 +355,8 @@ fun resolveMixOutAnchor(
     )
 }
 
-/**
- * Decides how ambitious a transition the stored analysis supports.
- *
- * Reasons are ordered most-disqualifying first so callers can surface
- * `reasons.first()` as the routing verdict.
- */
+/** Decides how ambitious a transition the stored analysis supports. Reasons are ordered
+ * most-disqualifying first so callers can surface `reasons.first()` as the routing verdict. */
 fun assessTransitionTier(
     analysis: TrackAnalysis,
     nextAnalysis: TrackAnalysis,

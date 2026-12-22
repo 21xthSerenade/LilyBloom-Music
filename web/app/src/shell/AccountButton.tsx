@@ -46,14 +46,8 @@ function Avatar({ src, name, size }: { src: string | null; name: string; size: n
   );
 }
 
-/**
- * The sidebar's account control: avatar and name when signed in,
- * or a white "Continue with Google" capsule when signed out.
- *
- * There is no sign-in form (prompt §5.3): LilyBloom Music uses the YouTube session
- * this browser already has, through the extension. "Continue with Google" opens
- * Google's own sign-in; the extension notices the new session and this updates itself.
- */
+/** The sidebar's account control: avatar and name when signed in, or a white "Continue with Google"
+ * capsule when signed out. */
 export function AccountButton() {
   const status = useYtAuth();
   const select = useSelectChannel();

@@ -10,14 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * The app's one back stack, with a list standing in for the view model's
- * release pages.
- *
- * The cases are the ones the old per-page flags got wrong: a page opened from
- * a route has to come back to that route, and a route opened over a page has
- * to come back to that page, however deep the two are interleaved.
- */
+/** The app's one back stack, with a list standing in for the view model's release pages. */
 class AppNavigatorTest {
     private val releases = mutableListOf<String>()
     private lateinit var navigator: AppNavigator

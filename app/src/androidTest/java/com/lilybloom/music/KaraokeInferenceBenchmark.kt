@@ -19,24 +19,8 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * Karaoke's perf gate (SPEC.md, Checkpoint A): how fast the open-unmix mask runs on this
- * phone, and what the cut sounds like across window seams. Not part of the unit suite.
- *
- * Setup: Automix's models downloaded once in the app (Settings → Automix), and a song of
- * 45 s or more, in any format the phone decodes, in the app's private files: the app can't
- * read a file adb puts in its external folder.
- *
- *     adb push song.mp3 /data/local/tmp/k
- *     adb shell "cat /data/local/tmp/k | run-as com.dev.lilybloom sh -c 'cat > files/karaoke.m4a'"
- *     adb shell am instrument -w -e class com.lilybloom.music.KaraokeInferenceBenchmark \
- *         com.dev.lilybloom.test/androidx.test.runner.AndroidJUnitRunner
- *     adb exec-out run-as com.dev.lilybloom cat files/karaoke-20.wav > karaoke-20.wav
- *
- * (`am instrument` rather than connectedAndroidTest, which uninstalls the app and its WAVs.)
- * Writes `karaoke-20.wav` (vocal at 20%) and `karaoke-0.wav` next to the song, and logs
- * under the tag `KaraokeBenchmark`.
- */
+/** Karaoke's perf gate (SPEC.md, Checkpoint A): how fast the open-unmix mask runs on this phone,
+ * and what the cut sounds like across window seams. Not part of the unit suite. */
 @RunWith(AndroidJUnit4::class)
 class KaraokeInferenceBenchmark {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -93,11 +77,9 @@ class KaraokeInferenceBenchmark {
         assertTrue("Perf gate: ${"%.2f".format(realTime)}x real time, needs 1.5x", realTime >= 1.5)
     }
 
-    /**
-     * Each frame reads the window it sits in, switching to the next one a second into the
-     * overlap, so the reflection-padded edges of a window are never used. Seams fall at
-     * ~21 s and ~41 s; listen there.
-     */
+    /** Each frame reads the window it sits in, switching to the next one a second into the overlap,
+     * so the reflection-padded edges of a window are never used. Seams fall at ~21 s and ~41 s;
+     * listen there. */
     private fun render(left: FloatArray, right: FloatArray, masks: List<VocalTracker.VocalMask>, level: Float): FloatArray {
         val cut = VocalCut().apply { this.level = level; reset() }
         val frames = left.size + VocalCut.LATENCY

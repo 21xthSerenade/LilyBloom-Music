@@ -138,22 +138,8 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-/*
- * Home's "Top Picks for You": Apple Music's lead row of tall cards, each one
- * a station, a mood, an artist or a new release picked for this listener.
- *
- * The two "Made for You" stations are drawn here rather than shipped as video:
- * the same folded-paper chevrons and the fan of shards, as vector paths on a
- * Canvas whose phase is read only in the draw pass, so the animation repaints
- * the card without recomposing it, and stops when the row scrolls away and the
- * card leaves composition.
- *
- * Every card also wears a laminated-glass skin over its artwork — a clear
- * frame, a faint diagonal reflection, and one soft shine that sweeps across
- * when the card appears or the row comes to rest — and tilts a little toward
- * the finger while it is pressed. The skin is drawn under the caption, so
- * the words stay as clear as they were without it.
- */
+/* Home's "Top Picks for You": Apple Music's lead row of tall cards, each one a station, a mood, an
+ * artist or a new release picked for this listener. */
 
 /** Width over height: Apple's cards are a 3:4 portrait. */
 private const val TOP_PICK_RATIO = 0.75f
@@ -563,17 +549,8 @@ private const val MAX_TILT_X_DEGREES = 4f
 /** Past this, a press is a hold for the menu and the tilt stands down. */
 private const val PRESS_TILT_HOLD_MS = 650L
 
-/**
- * One shine sweep across the laminated skin: 0 at the card's left edge, 1
- * once the band has left on the right, where it rests.
- *
- * A sweep runs when the row comes to rest ([shineEpoch] steps, the first
- * step being the row's appearance) and this card is mostly in view, after
- * any scroll of the page itself has settled, staggered a little by place so
- * the row glints card by card rather than all at once. With artwork motion
- * off the skin is still glass and never sweeps. Leaving composition cancels
- * the effect, so a card scrolled away animates nothing.
- */
+/** One shine sweep across the laminated skin: 0 at the card's left edge, 1 once the band has left
+ * on the right, where it rests. */
 @Composable
 private fun rememberLaminatedShine(
     index: Int,
@@ -607,19 +584,13 @@ private fun rememberLaminatedShine(
 
 private const val SHINE_SWEEP_MS = 950
 
-/**
- * The laminated skin itself: a clear frame, a faint diagonal reflection and
- * the travelling shine, drawn in one pass that reads [shine] only while
- * drawing, so a sweep repaints this layer and recomposes nothing. Every
- * alpha is kept low enough that the artwork under it stays itself.
- */
+/** The laminated skin itself: a clear frame, a faint diagonal reflection and the travelling shine,
+ * drawn in one pass that reads [shine] only while drawing, so a sweep repaints this layer and
+ * recomposes nothing. */
 @Composable
 private fun LaminatedGlass(shine: State<Float>, modifier: Modifier = Modifier) {
-    // The still brushes are cached per card size; only the travelling
-    // shine builds its own, and only while it sweeps. Drawn plain, all
-    // five gradients — and their shaders — were remade on every draw,
-    // which during a scroll is every frame the page is re-recorded for
-    // the glass bars, for every card in view.
+    // The still brushes are cached per card size; only the travelling shine builds its own, and
+    // only while it sweeps.
     Box(
         modifier.drawWithCache {
             val w = size.width
@@ -701,19 +672,8 @@ private val LaminateInnerFrameBrush = Brush.verticalGradient(
     ),
 )
 
-/**
- * A release's card, as Apple Music draws one: the cover whole, as a square at
- * the top, and under it the cover's lower edge running on out of focus,
- * behind the caption.
- *
- * The blur is not a blur pass on screen: [rememberBlurredBackdrop] blurs a
- * small copy of the cover once, as it loads, and the image cache keeps the
- * result. A live blur — RenderEffect, Haze — would be re-run on every frame
- * the page draws, and this row's animated cards draw every frame.
- *
- * With a [motion] source, the release's motion cover plays over the square
- * once found, dissolving into the blur the same way the still does.
- */
+/** A release's card, as Apple Music draws one: the cover whole, as a square at the top, and under
+ * it the cover's lower edge running on out of focus, behind the caption. */
 @Composable
 private fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSource? = null) {
     // How much of the still the clip has covered. Two faded layers stacked
@@ -782,17 +742,9 @@ private fun TopPick.artistMotion(): CardMotionSource? {
     return CardMotionSource(channel) { AppUi.host.artistMotion(channel, name) }
 }
 
-/**
- * A card's clip over the still it sits on. The still stays underneath until
- * the clip's first frame has faded in, and for good where there is no clip —
- * which is most cards, and every card with animated artwork off.
- *
- * Held back with the pictures ([LocalArtworkImages]) so a cold start's feed
- * doesn't wait on it, paused through a scroll ([LocalArtworkScrolling]), and
- * paused and then let go of ([LocalArtworkMotion]) while Home isn't being looked
- * at. Only the card holding the row's [ClipSlot] plays; the others keep their
- * stills.
- */
+/** A card's clip over the still it sits on. The still stays underneath until the clip's first frame
+ * has faded in, and for good where there is no clip — which is most cards, and every card with
+ * animated artwork off. */
 @Composable
 private fun CardMotion(
     source: CardMotionSource?,
@@ -820,12 +772,9 @@ private fun CardMotion(
     val motion = LocalArtworkMotion.current
     val mayPlay = slot?.mayPlay != false
     val scrolling = LocalArtworkScrolling.current
-    // Whether the clip's player exists at all. Building one blocks the main
-    // thread and tearing one down takes its surface with it, so neither may
-    // land on a frame anything is moving on: not mid-fling as the row scrolls
-    // back into view, not on the first frame of Now Playing rising, and not on
-    // the frame it lands back on the mini player. The still under it comes back
-    // as it goes.
+    // Whether the clip's player exists at all. Building one blocks the main thread and tearing one
+    // down takes its surface with it, so neither may land on a frame anything is moving on: not
+    // mid-fling as the row scrolls back into view.
     var mounted by remember { mutableStateOf(false) }
     LaunchedEffect(motion, mayPlay, scrolling) {
         when {
@@ -862,12 +811,9 @@ private fun CardMotion(
  */
 private const val CLIP_START_DELAY_MS = 400L
 
-/**
- * How long a clip stays paused and mounted once the page stops being looked at
- * before its player and decoder are let go: past the whole of Now Playing's
- * slide, so the release lands under an opaque player, and so a quick look at
- * the player and back keeps the clip.
- */
+/** How long a clip stays paused and mounted once the page stops being looked at before its player
+ * and decoder are let go: past the whole of Now Playing's slide, so the release lands under an
+ * opaque player. */
 private const val CLIP_RELEASE_DELAY_MS = 1_000L
 
 /** The cover size the backdrop is cut from: it ends up 48px wide, so a small copy is plenty. */
@@ -875,23 +821,13 @@ private const val BACKDROP_SOURCE_PX = 160
 
 // ---- Made for You stations ---------------------------------------------------
 
-/**
- * Whether Top Picks' and Find Your Mood's artwork may move. Off while the
- * page isn't really being looked at — the app in the background, or Now
- * Playing pulled up over Home — when an endless animation would go on
- * redrawing a page nobody can see. The artwork then holds still where it is
- * and picks up again when the page is back.
- */
+/** Whether Top Picks' and Find Your Mood's artwork may move. Off while the page isn't really being
+ * looked at — the app in the background, or Now Playing pulled up over Home — when an endless
+ * animation would go on redrawing a page nobody can see. */
 val LocalArtworkMotion = compositionLocalOf { true }
 
-/**
- * Whether the page, or the row the artwork sits in, is being scrolled: every
- * loop is a redraw each frame, and a scroll is when the page can least spare
- * one. Handed down as something to ask rather than as a value, because a
- * value would recompose everything under it as each scroll starts and again
- * as it ends — on the very frames the scroll needs. Asked from the loops'
- * own coroutines instead ([loopPhase]), it recomposes nothing.
- */
+/** Whether the page, or the row the artwork sits in, is being scrolled: every loop is a redraw each
+ * frame, and a scroll is when the page can least spare one. */
 val LocalArtworkScrolling = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 /** [content], with [state]'s scrolling added to what [LocalArtworkScrolling] answers. */
@@ -902,11 +838,9 @@ internal fun PausedWhileScrolling(state: ScrollableState, content: @Composable (
     CompositionLocalProvider(LocalArtworkScrolling provides scrolling, content = content)
 }
 
-/**
- * One card's share of its row's clip: whether it [mayPlay], and where it says
- * whether it has one at all. A row of release and artist cards each decoding
- * their own video at once was a decoder per card; the row lets one play.
- */
+/** One card's share of its row's clip: whether it [mayPlay], and where it says whether it has one
+ * at all. A row of release and artist cards each decoding their own video at once was a decoder
+ * per card; the row lets one play. */
 private class ClipSlot(val mayPlay: Boolean, val onClipFound: (Boolean) -> Unit)
 
 /** The card's [ClipSlot], or null outside a row that shares one out. */
@@ -925,13 +859,9 @@ private fun clipOwner(layout: LazyListLayoutInfo, hasClip: Map<Int, Boolean>): I
         ?.index ?: -1
 }
 
-/**
- * Whether Top Picks may load its pictures yet. Off while Home is still
- * fetching its own feed: a cold start measured a third of a second slower to
- * Recents with the row's covers and photos decoding alongside it, so the
- * cards paint their colours and captions at once and their pictures follow
- * once the page they sit on has what it needs.
- */
+/** Whether Top Picks may load its pictures yet. Off while Home is still fetching its own feed: a
+ * cold start measured a third of a second slower to Recents with the row's covers and photos
+ * decoding alongside it. */
 val LocalArtworkImages = compositionLocalOf { true }
 
 /** This image, or nothing yet while [LocalArtworkImages] is holding pictures back. */
@@ -941,13 +871,9 @@ private fun String?.whenArtworkReady(): String? = if (LocalArtworkImages.current
 /** One full breath of the stations' motion. Slow on purpose: it is a cover, not a spinner. */
 private const val STATION_PERIOD_MS = 9_000
 
-/**
- * A 0→1 loop of [periodMs], held wherever it is while [LocalArtworkMotion] is
- * off or [LocalArtworkScrolling] says a scroll is on, and carried on from
- * there after: a loop that went back to its first frame at every scroll would
- * jump. Read it only inside a draw lambda: then a frame of the loop costs a
- * redraw of that one canvas and never a recomposition.
- */
+/** A 0→1 loop of [periodMs], held wherever it is while [LocalArtworkMotion] is off or
+ * [LocalArtworkScrolling] says a scroll is on, and carried on from there after: a loop that went
+ * back to its first frame at every scroll would jump. */
 @Composable
 private fun loopPhase(periodMs: Int): State<Float> {
     val phase = remember { mutableFloatStateOf(0f) }
@@ -977,16 +903,7 @@ private fun loopPhase(periodMs: Int): State<Float> {
     return phase
 }
 
-/**
- * Keeps a card's drawn artwork as a finished picture between its own frames.
- *
- * With its loop held still for a scroll or for Now Playing passing over, a card
- * still has to be put back on screen on every frame of that movement, and once
- * more for each blur sampling the page. Drawn outright, that was every one of
- * the card's stacked gradient paths each time, for a picture that hadn't
- * changed. As a layer it is one texture, and a frame of the loop itself redraws
- * this canvas without re-recording the card around it.
- */
+/** Keeps a card's drawn artwork as a finished picture between its own frames. */
 private val RetainedArt = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
 
 private fun wave(phase: Float, offset: Float): Float = sin(2f * PI.toFloat() * (phase + offset))
@@ -1017,11 +934,9 @@ private val PersonalLayers = listOf(
 
 private class PersonalBrushes(val background: Brush, val layers: List<Brush>)
 
-/**
- * The personal station: arrows nested inside one another, all on the left
- * edge and pointing right, warm orange in the middle out to pink. Their tips
- * drift in and out of step, so the stack seems to fold and unfold.
- */
+/** The personal station: arrows nested inside one another, all on the left edge and pointing right,
+ * warm orange in the middle out to pink. Their tips drift in and out of step, so the stack seems
+ * to fold and unfold. */
 @Composable
 private fun PersonalStationArt(modifier: Modifier) {
     val phase by loopPhase(STATION_PERIOD_MS)
@@ -1150,15 +1065,7 @@ private val DiscoveryInnerArrow = Color(0xFF3C1981).copy(alpha = 0.35f)
 
 // ---- Mood for You -------------------------------------------------------------
 
-/**
- * Apple Music's moods as they look now: a flat colour and one pale outline
- * emblem that moves. The seven Find Your Mood emblems are Apple's own — the
- * bolt strobes, the stones sway, the spiral unwinds, the star twists, the
- * rings ripple in, the dashed heart's dashes march and the heart beats, each
- * on the loop length of Apple's clip. Apple draws its other activities as
- * photographs, which this app can't use, so they get emblems in the same
- * hand instead.
- */
+/** Apple Music's moods as they look now: a flat colour and one pale outline emblem that moves. */
 private class MoodStyle(
     val background: Color,
     val stroke: Color,
@@ -1267,11 +1174,8 @@ private class Frame(val left: Float, val top: Float, val side: Float) {
     val center get() = Offset(x(0.5f), y(0.5f))
 }
 
-/**
- * A mood's artwork. [square] is a Find Your Mood tile, where the emblem sits
- * in the middle; otherwise it's a tall Top Picks card and keeps to the part
- * above the caption.
- */
+/** A mood's artwork. [square] is a Find Your Mood tile, where the emblem sits in the middle;
+ * otherwise it's a tall Top Picks card and keeps to the part above the caption. */
 @Composable
 private fun MoodArt(
     mood: TopPickMood,
@@ -1303,11 +1207,8 @@ private fun MoodArt(
     }
 }
 
-/**
- * Where in its loop a mood's emblem is drawn when it holds still: its start,
- * where nearly every one is whole and at rest, but for the two that are only
- * part-way drawn there.
- */
+/** Where in its loop a mood's emblem is drawn when it holds still: its start, where nearly every
+ * one is whole and at rest, but for the two that are only part-way drawn there. */
 private fun TopPickMood.stillPhase(): Float = when (this) {
     // The pulse partway along the trace, rather than not yet set out.
     TopPickMood.FITNESS -> 0.55f
@@ -1318,12 +1219,9 @@ private fun TopPickMood.stillPhase(): Float = when (this) {
 
 private val TAU = 2f * PI.toFloat()
 
-/**
- * One mood card's drawing state, kept across frames: the emblem's fixed
- * outline is built once per card size instead of on every frame of its loop
- * (the spiral alone is 320 points and a path measure), along with the stroke.
- * [scratch] is for the parts that genuinely change frame to frame.
- */
+/** One mood card's drawing state, kept across frames: the emblem's fixed outline is built once per
+ * card size instead of on every frame of its loop (the spiral alone is 320 points and a path
+ * measure), along with the stroke. */
 private class EmblemCache {
     private var builtFor = Size.Unspecified
     private val outline = Path()
@@ -1836,15 +1734,8 @@ private fun spiral(path: Path, f: Frame) {
 
 // ---- Find Your Mood -----------------------------------------------------------
 
-/**
- * Apple Music's Find Your Mood shelf: its seven moods as square tiles, each
- * named under it, and Show all on the heading for the activities as well —
- * the grid [MoodGridPage] lays out. A tile plays that mood's station, the same
- * queue a Mood for You card starts.
- *
- * The moods come in an order shuffled by [seed], so the first screenful is not
- * the same two every time; a new seed starts the row from its head again.
- */
+/** Apple Music's Find Your Mood shelf: its seven moods as square tiles, each named under it, and
+ * Show all on the heading for the activities as well — the grid [MoodGridPage] lays out. */
 @Composable
 internal fun FindYourMoodShelf(
     onClick: (TopPickMood, String) -> Unit,
@@ -1951,14 +1842,8 @@ private val CollagePalettes = listOf(
 
 private fun collagePalette(name: String): CollagePalette = CollagePalettes[abs(name.hashCode()) % CollagePalettes.size]
 
-/**
- * The artist in a large circle, with up to two related artists in smaller
- * ones beneath it, on a colour that brightens toward the caption.
- *
- * Still, unlike the single-artist photo card: an artist's clip is shot for a
- * full portrait frame, and cut down to a circle among other faces it reads as
- * a small moving tile rather than the artist.
- */
+/** The artist in a large circle, with up to two related artists in smaller ones beneath it, on a
+ * colour that brightens toward the caption. */
 @Composable
 private fun ArtistCollageArt(
     images: List<String>,
@@ -1996,12 +1881,7 @@ private fun ArtistCollageArt(
 
 private val GOOGLE_SIZE_SUFFIX = Regex("""=w\d+-h\d+[^/?]*$""")
 
-/**
- * Artwork cut to the card's own shape by Google's image server rather than by
- * the view. An artist's header picture is a wide banner; asked for a portrait
- * or a square with `-p`, the server crops it around the subject, which a
- * centre crop of the banner does not. Anything else is sized as usual.
- */
+/** Artwork cut to the card's own shape by Google's image server rather than by the view. */
 private fun String?.croppedAt(width: Int, height: Int = width): String? {
     if (this == null) return null
     // Apple Music's photos: the last path segment is the size. Their artist

@@ -14,11 +14,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The code staging writes a nested file in every language: a wrapping
- * function, an inner block, closers dedented level with their openers
- * and a blank row between functions.
- */
+/** The code staging writes a nested file in every language: a wrapping function, an inner block,
+ * closers dedented level with their openers and a blank row between functions. */
 class CodeSyntaxVarietyTest {
 
     @Test fun everyLanguageNestsAndDedents() {

@@ -1,8 +1,6 @@
-/**
- * The lyric model, as shared/…/data/lyrics/LyricLine.kt has it: the data
- * only. Drawing is am-lyrics' job (prompt §10.2); these types exist so every
- * provider's answer can be compared, cleaned up and written out as TTML.
- */
+/** The lyric model, as shared/…/data/lyrics/LyricLine.kt has it: the data only. Drawing is
+ * am-lyrics' job (prompt §10.2); these types exist so every provider's answer can be compared,
+ * cleaned up and written out as TTML. */
 
 /** One separately timed piece of a word: characters [startChar, endChar) sung from startMs to endMs. */
 export interface LyricSyllable {
@@ -83,12 +81,8 @@ export interface TimedRun {
 const UNSPACED = /[㐀-鿿぀-ヿ　-〿＀-￯฀-๿]/;
 const isWhitespace = (c: string | undefined) => c !== undefined && /\s/.test(c);
 
-/**
- * Glues runs into words. A run that neither ends in whitespace nor is followed
- * by one starting with it is the front of a word that carries on. Han, kana
- * and Thai never glue, and a line with no whitespace anywhere isn't stating
- * word boundaries (unless [spacingIsExplicit]).
- */
+/** Glues runs into words. A run that neither ends in whitespace nor is followed by one starting
+ * with it is the front of a word that carries on. */
 export function wordsFromRuns(runs: TimedRun[], spacingIsExplicit = false): LyricWord[] {
   const glue = spacingIsExplicit || runs.some((run) => /\s/.test(run.raw));
   const words: LyricWord[] = [];

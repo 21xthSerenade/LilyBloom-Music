@@ -23,18 +23,8 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import com.lilybloom.music.wear.WearProtocol as P
 
-/**
- * What the phone's "LilyBloom Music for Wear OS" settings need from this side: which
- * build is installed, and a way to put a newer one on without a computer.
- *
- * The phone carries the watch APK built alongside it and sends it over a
- * Wearable channel; this hands it to the platform installer. Android asks the
- * wearer to confirm the first time — the app was installed by ADB, so it is
- * not yet the installer of record — and a background app may not open that
- * prompt itself, so it is offered as a notification to tap. Once an update has
- * gone through here, LilyBloom Music *is* the installer of record and later updates
- * need no tap at all.
- */
+/** What the phone's "LilyBloom Music for Wear OS" settings need from this side: which build is
+ * installed, and a way to put a newer one on without a computer. */
 object SelfUpdate {
 
     private const val TAG = "LilyBloomWear"
@@ -77,15 +67,9 @@ object SelfUpdate {
 
     private fun incoming(context: Context) = File(context.cacheDir, "update/LilyBloom Music.apk")
 
-    /**
-     * A newer APK arriving on [P.PATH_APK].
-     *
-     * Play services is handed the file to fill rather than this process reading
-     * the stream itself: a Galaxy Watch freezes a background app a few seconds
-     * after it is woken, and a few megabytes over Bluetooth takes longer than
-     * that — read here, the transfer stalled mid-way every time. Play services
-     * is never frozen; it says when it is done ([onReceived]).
-     */
+    /** A newer APK arriving on [P.PATH_APK]. Play services is handed the file to fill rather than
+     * this process reading the stream itself: a Galaxy Watch freezes a background app a few
+     * seconds after it is woken. */
     fun receive(context: Context, channel: ChannelClient.Channel) {
         val app = context.applicationContext
         val file = incoming(app).apply {
@@ -138,12 +122,7 @@ object SelfUpdate {
         }
     }
 
-    /**
-     * The installer's prompt, waiting for the app to be on screen to show it.
-     * A Galaxy Watch silences notifications from apps its phone has not
-     * allowed, so the notification below can arrive with no alert at all;
-     * the phone opens the app (see WearActivity) and the app shows this.
-     */
+    /** The installer's prompt, waiting for the app to be on screen to show it. */
     val pendingConfirm = MutableStateFlow<Intent?>(null)
 
     /** The installer needs the wearer's yes: held for the app, and offered as a notification too. */

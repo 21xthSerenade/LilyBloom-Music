@@ -29,16 +29,8 @@ import com.lilybloom.music.ui.tv.components.TvDialogButton
 import com.lilybloom.music.ui.tv.theme.TvGlass
 import com.lilybloom.music.ui.tv.theme.TvType
 
-/**
- * A new LilyBloom Music TV release is out: download its APK and hand it to the system
- * installer without leaving the app, as the phone's update sheet does.
- *
- * Closing the alert mid-download only hides it — the download keeps going, and
- * Settings' "Software Update" row reopens the alert onto wherever it got to.
- * A release with no TV APK on it (or a download that can't be installed) has
- * nowhere on a TV to send the user, as most have no browser, so the releases
- * page is offered as a code to scan with a phone instead.
- */
+/** A new LilyBloom Music TV release is out: download its APK and hand it to the system installer
+ * without leaving the app, as the phone's update sheet does. */
 @Composable
 fun TvUpdateDialog(update: AppUpdateChecker.UpdateInfo, onDismiss: () -> Unit) {
     val state by AppUpdateChecker.download.collectAsState()
@@ -161,11 +153,8 @@ private fun TvDownloadProgress(fraction: Float) {
     )
 }
 
-/**
- * The release body is GitHub Markdown; an alert shows it as plain lines —
- * headings and emphasis markers dropped, list items as bullets, links as their
- * text.
- */
+/** The release body is GitHub Markdown; an alert shows it as plain lines — headings and emphasis
+ * markers dropped, list items as bullets, links as their text. */
 private fun plainNotes(markdown: String): String =
     markdown.lineSequence()
         .map { it.trim() }

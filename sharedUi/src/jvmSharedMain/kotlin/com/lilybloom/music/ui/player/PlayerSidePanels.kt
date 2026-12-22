@@ -26,19 +26,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 
-// The player's lyrics and queue, standing on their own outside it: what a
-// window shows in a column beside the page, the way Apple Music's sidebar
-// does, while the player itself stays closed. The same pieces the landscape
-// player lays out in its right-hand pane, so a line lights, a row drags and a
-// translation arrives exactly as they do in there.
+// The player's lyrics and queue, standing on their own outside it: what a window shows in a column
+// beside the page, the way Apple Music's sidebar does, while the player itself stays closed.
 
-/**
- * The lyric sheet with its provider line and its romanization and translation
- * toggles — the landscape player's lyrics pane, without the player around it.
- *
- * [position] is read only by the panel itself, for the same reason the player
- * passes it down as an object: a tick recomposes the lines, not this.
- */
+/** The lyric sheet with its provider line and its romanization and translation toggles — the
+ * landscape player's lyrics pane, without the player around it. */
 @Composable
 fun LyricsSidePanel(
     song: Song,

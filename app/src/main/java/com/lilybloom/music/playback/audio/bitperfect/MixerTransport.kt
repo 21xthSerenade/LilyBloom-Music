@@ -22,20 +22,9 @@ import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import java.nio.ByteBuffer
 
-/**
- * Android 14's bit-perfect mixer: the app asks AudioFlinger to open the USB
- * output at exactly the track's format and stop mixing, resampling and
- * applying volume, then plays one [AudioTrack] pinned to that device.
- *
- * Volume belongs to the DAC in this mode. The track is left at unity and
- * `STREAM_MUSIC` is never touched; phone volume keys may do nothing.
- *
- * The route is re-verified every [ROUTE_CHECK_MS] while audio is written:
- * the track must still resolve to this DAC and the preferred mixer
- * attributes must still be the ones set here. Another app or the system can
- * change either at any time, and a track that silently fell back to the
- * mixer would keep playing under a "bit-perfect" label.
- */
+/** Android 14's bit-perfect mixer: the app asks AudioFlinger to open the USB output at exactly the
+ * track's format and stop mixing, resampling and applying volume, then plays one [AudioTrack]
+ * pinned to that device. */
 @RequiresApi(34)
 internal class MixerTransport private constructor(
     private val manager: AudioManager,
@@ -145,11 +134,9 @@ internal class MixerTransport private constructor(
                 it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET
             }
 
-        /**
-         * The format this DAC would open at for the track: its own when offered.
-         * Failing that, with [convert] the best it has, by [BitPerfectPcm.rankRates]
-         * and [BitPerfectPcm.dacBits]; without it, null.
-         */
+        /** The format this DAC would open at for the track: its own when offered. Failing that,
+         * with [convert] the best it has, by [BitPerfectPcm.rankRates] and
+         * [BitPerfectPcm.dacBits]; without it, null. */
         fun bestFormat(
             manager: AudioManager,
             device: AudioDeviceInfo,

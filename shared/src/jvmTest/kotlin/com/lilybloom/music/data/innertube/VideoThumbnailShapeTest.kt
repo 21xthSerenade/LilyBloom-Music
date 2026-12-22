@@ -80,12 +80,8 @@ class VideoThumbnailShapeTest {
         assertTrue(songs[1].isVideo)
     }
 
-    /**
-     * YouTube stamps some ordinary music uploads on a non-music audio track
-     * page as PODCAST_EPISODE, billed to an artist rather than a show. That
-     * type alone must not take them out of the video frame: the radio mix's
-     * "Pehle Bhi Main" came back square for exactly this.
-     */
+    /** YouTube stamps some ordinary music uploads on a non-music audio track page as
+     * PODCAST_EPISODE, billed to an artist rather than a show. */
     @Test
     fun podcastTypeOnAMusicUploadIsStillAVideo() {
         val artist = """

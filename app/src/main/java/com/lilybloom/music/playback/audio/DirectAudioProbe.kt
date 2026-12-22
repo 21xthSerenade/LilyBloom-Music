@@ -18,13 +18,7 @@ import android.media.AudioProfile
 import android.os.Build
 import androidx.annotation.RequiresApi
 
-/**
- * Live capability probe testing Android's official runtime direct-playback APIs (API 33+).
- *
- * Directly queries [AudioManager.getDirectPlaybackSupport] and [AudioManager.getDirectProfilesForAttributes]
- * to determine whether the OS audio policy and hardware HAL expose an unmixed, direct output
- * path for a given sample rate, channel count, and PCM format.
- */
+/** Live capability probe testing Android's official runtime direct-playback APIs (API 33+). */
 object DirectAudioProbe {
 
     data class DirectSupport(
@@ -54,14 +48,8 @@ object DirectAudioProbe {
         val channelMasks: List<Int>,
     )
 
-    /**
-     * Evaluates direct playback support for the specified audio stream parameters on the active route.
-     *
-     * @param audioManager System AudioManager service.
-     * @param sampleRateHz Desired sample rate in Hz.
-     * @param channelCount Channel count (typically 2 for stereo).
-     * @param activeDevice Active output route AudioDeviceInfo, if known.
-     */
+    /** Evaluates direct playback support for the specified audio stream parameters on the active
+     * route. */
     fun probeDirectSupport(
         audioManager: AudioManager?,
         sampleRateHz: Int,

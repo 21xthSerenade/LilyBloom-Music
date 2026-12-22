@@ -8,11 +8,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * A line outside [LyricLine.animatesFromMs]..[LyricLine.animatesUntilMs] stops
- * reading the clock and is drawn at one fixed position either side. That is only
- * invisible if nothing the draw passes ask of the line changes out there.
- */
+/** A line outside [LyricLine.animatesFromMs]..[LyricLine.animatesUntilMs] stops reading the clock
+ * and is drawn at one fixed position either side. That is only invisible if nothing the draw
+ * passes ask of the line changes out there. */
 class LyricAnimationWindowTest {
     private val lines = listOf(
         // Plain words, one split into syllables.

@@ -9,19 +9,7 @@ import com.lilybloom.music.data.smb.SmbClient
 import com.lilybloom.music.data.smb.SmbConfig
 import java.io.IOException
 
-/**
- * Reads `smb://` tracks for ExoPlayer, straight off the share.
- *
- * Seeking is close-and-reopen per the [DataSource] contract, so each open
- * takes its own file handle (one cheap round trip on a live session) and
- * reads carry absolute offsets — no cursor is ever shared, and concurrent
- * opens of the same track cannot tread on each other. Length comes from the
- * file entry, which is what makes the seek bar determinate.
- *
- * Failures invalidate the pooled session on the way out: a dropped
- * connection that is kept looks exactly like a dead server on every retry
- * after the first.
- */
+/** Reads `smb://` tracks for ExoPlayer, straight off the share. */
 class SmbDataSource : BaseDataSource(/* isNetwork = */ true) {
 
     private var file: com.hierynomus.smbj.share.File? = null

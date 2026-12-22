@@ -9,20 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * That the joiner learning works in every script, and that no language's word
- * is written down anywhere.
- *
- * YouTube joins a byline with a mark or with whatever word the locale calls
- * "and" — and which one it picked changes between requests, so a list of them
- * would be wrong within a week. Nothing here is listed: a mark is taken on
- * sight, a word is watched in the place it keeps appearing.
- *
- * The CJK cases are the ones that make this a language question rather than a
- * formatting one. `中島美嘉` has neither a space nor a digit, so nothing about
- * its shape says whether it is a name or a joiner, and a rule that only
- * protected names with numbers in them would have got this wrong.
- */
+/** That the joiner learning works in every script, and that no language's word is written down
+ * anywhere. */
 class JoinerLanguageTest {
     @Before
     fun forget() = ArtistNameIndex.forget()

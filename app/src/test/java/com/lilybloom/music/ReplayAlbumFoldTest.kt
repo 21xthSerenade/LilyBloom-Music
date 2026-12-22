@@ -6,12 +6,9 @@ import com.lilybloom.music.data.stats.NameEntry
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * The same album filed under two keys — by name in a month before the track
- * carried an id, by id afterwards, or under two YouTube ids — reached the Replay
- * page as two rows with the same title and artist, and the list crashed on the
- * duplicate key. These pin the fold that turns them back into one row.
- */
+/** The same album filed under two keys — by name in a month before the track carried an id, by id
+ * afterwards, or under two YouTube ids — reached the Replay page as two rows with the same title
+ * and artist, and the list crashed on the duplicate key. */
 class ReplayAlbumFoldTest {
 
     private fun album(id: String?, name: String, sub: String, ms: Long, plays: Int, art: String? = null) =

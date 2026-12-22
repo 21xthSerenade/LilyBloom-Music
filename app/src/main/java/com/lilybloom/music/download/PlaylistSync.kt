@@ -42,26 +42,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import java.util.concurrent.TimeUnit
 
-/**
- * Keeps the playlists downloaded whole in step with their online copies, while
- * [AppSettings.syncDownloadedPlaylists] is on, and the account's Liked Music
- * downloaded, while [AppSettings.downloadLikedSongs] is.
- *
- * Liked Music is filed as one more downloaded playlist, under
- * [YtMusicRepository.LIKED_MUSIC], so it reads back on the Downloads page like
- * any other. What sets it apart is that the setting stands in for the tap: the
- * first check fetches the whole of it without asking, and a like made in the
- * app brings a quick look at its newest page instead of waiting for the next
- * scheduled check.
- *
- * What is new is worked out fresh on every check and nothing about it is stored
- * until it has been dealt with. That is what makes a check safe to lose at any
- * point: Android stopping the job, the process dying or a page failing all leave
- * the remaining tracks new, and the next check simply finds them again.
- *
- * Only ever adds. A track the listener deleted is still named by its playlist's
- * record, so it does not come back; a track removed online keeps its file.
- */
+/** Keeps the playlists downloaded whole in step with their online copies, while
+ * [AppSettings.syncDownloadedPlaylists] is on, and the account's Liked Music downloaded, while
+ * [AppSettings.downloadLikedSongs] is. */
 object PlaylistSync {
 
     private const val TAG = "LilyBloom Music"
@@ -84,11 +67,9 @@ object PlaylistSync {
     /** The most one playlist may fetch without being asked; about 1.7 GB of lossless. */
     internal const val ASK_ABOVE = 50
 
-    /**
-     * How long after a like the quick look waits. Each like restarts it, so a
-     * run of likes is one request rather than one each, and the rating has
-     * reached YouTube by the time its list is read.
-     */
+    /** How long after a like the quick look waits. Each like restarts it, so a run of likes is one
+     * request rather than one each, and the rating has reached YouTube by the time its list is
+     * read. */
     private const val LIKED_SETTLE_SECONDS = 20L
 
     /** Between requests for pages and for playlists: none of this is in a hurry. */
@@ -101,12 +82,9 @@ object PlaylistSync {
     private val enabled: Boolean
         get() = AppSettings.syncDownloadedPlaylists.value || AppSettings.downloadLikedSongs.value
 
-    /**
-     * Follows the two settings and the Wi-Fi rule their schedule depends on.
-     *
-     * Off, this never touches WorkManager, which is initialised on demand for
-     * that reason: switches that default to off should cost a launch nothing.
-     */
+    /** Follows the two settings and the Wi-Fi rule their schedule depends on. Off, this never
+     * touches WorkManager, which is initialised on demand for that reason: switches that default
+     * to off should cost a launch nothing. */
     fun init(app: Application) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope.launch {
@@ -152,12 +130,7 @@ object PlaylistSync {
         })
     }
 
-    /**
-     * Queues a check to run as soon as its conditions allow.
-     *
-     * @param approved also fetches the batches over [ASK_ABOVE], and replaces a
-     *   check still waiting so that the answer is not lost to one that won't.
-     */
+    /** Queues a check to run as soon as its conditions allow. */
     fun checkNow(context: Context, approved: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<PlaylistSyncWorker>()
             .setConstraints(constraints(AppSettings.wifiOnlyDownloads.value))
@@ -167,11 +140,9 @@ object PlaylistSync {
         WorkManager.getInstance(context).enqueueUniqueWork(ONE_OFF_WORK, policy, request)
     }
 
-    /**
-     * Queues a look at the newest page of Liked Music, where a new like lands,
-     * [LIKED_SETTLE_SECONDS] from now. Replaces one still waiting, so the
-     * wait restarts with every like.
-     */
+    /** Queues a look at the newest page of Liked Music, where a new like lands,
+     * [LIKED_SETTLE_SECONDS] from now. Replaces one still waiting, so the wait restarts with every
+     * like. */
     private fun checkLikedSoon(context: Context) {
         val request = OneTimeWorkRequestBuilder<PlaylistSyncWorker>()
             .setConstraints(constraints(AppSettings.wifiOnlyDownloads.value))
@@ -215,15 +186,9 @@ object PlaylistSync {
 
     // ---- A check ------------------------------------------------------------
 
-    /**
-     * Goes through every eligible playlist in turn, then Liked Music.
-     *
-     * Only a check that read every playlist to its end is stamped as done, so
-     * one that failed partway is due again the next time the app is opened.
-     *
-     * @param likedOnly the quick look after a like: the newest page of Liked
-     *   Music and nothing else. Never stamped, since it reads no whole list.
-     */
+    /** Goes through every eligible playlist in turn, then Liked Music. Only a check that read every
+     * playlist to its end is stamped as done, so one that failed partway is due again the next
+     * time the app is opened. */
     internal suspend fun check(context: Context, approved: Boolean, likedOnly: Boolean = false) {
         // An approval or a like waits its turn: the check already running may
         // be past the part that would have covered it. Anything else would only
@@ -260,18 +225,9 @@ object PlaylistSync {
         }
     }
 
-    /**
-     * Brings the downloaded Liked Music up to date with the account's.
-     *
-     * With no record of it yet this is the first fill, which reads the whole
-     * list and fetches it without asking: turning the setting on was the ask.
-     * After that a [newestOnly] look reads one page, since a like always lands
-     * at the top, and leaves anything deeper to the scheduled whole check.
-     *
-     * Only ever adds, like the playlists: un-liking a song keeps its file.
-     *
-     * @return whether the list was read to its end.
-     */
+    /** Brings the downloaded Liked Music up to date with the account's. With no record of it yet
+     * this is the first fill, which reads the whole list and fetches it without asking: turning
+     * the setting on was the ask. */
     private suspend fun checkLiked(context: Context, approved: Boolean, newestOnly: Boolean): Boolean {
         val existing = Downloads.collections.value[YtMusicRepository.LIKED_MUSIC]
         val listing = if (newestOnly && existing != null) {
@@ -373,17 +329,9 @@ object PlaylistSync {
      */
     internal class Listing(val songs: List<Song>, val complete: Boolean, val cover: String? = null)
 
-    /**
-     * Every track in a playlist, however many pages it runs to.
-     *
-     * Its own walk rather than [YtMusicRepository.allSongs], which stops at a
-     * page limit and turns a failed page into a shorter list without saying so.
-     * Every page is read every time: a new track can be anywhere in a playlist,
-     * and one added and one removed leave its count unchanged.
-     *
-     * Only the rows a page lists as its own, so the suggestions YouTube offers
-     * to round a playlist out are never taken for part of it.
-     */
+    /** Every track in a playlist, however many pages it runs to. Its own walk rather than
+     * [YtMusicRepository.allSongs], which stops at a page limit and turns a failed page into a
+     * shorter list without saying so. */
     internal suspend fun readWholePlaylist(
         first: suspend () -> Result<YtMusicRepository.SongPage>,
         more: suspend (String) -> Result<YtMusicRepository.SongPage>,
@@ -406,13 +354,8 @@ object PlaylistSync {
         return Listing(songs.values.toList(), complete = true, cover)
     }
 
-    /**
-     * What a check looks at, under the id YouTube answers to: a playlist is
-     * filed under whichever id it was downloaded from, with or without its `VL`.
-     *
-     * Null for an album, and for the two kinds of playlist with no YouTube copy
-     * to compare against: Spotify's own and those imported to this device.
-     */
+    /** What a check looks at, under the id YouTube answers to: a playlist is filed under whichever
+     * id it was downloaded from, with or without its `VL`. */
     internal fun syncableBrowseId(record: SavedCollection): String? {
         val id = record.id
         return when {

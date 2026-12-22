@@ -53,12 +53,9 @@ class LocaleStringsTest(private val tag: String) {
             translatableKeys(parse(File(resDir, "values/strings.xml")))
         }
 
-        /**
-         * App language tags are BCP-47 (`zh-CN` / `zh-TW`) while Android
-         * resource directories use `-r` regions (`values-zh`, `values-zh-rTW`).
-         * Mirrors what Android resolves at runtime: Simplified is the bare
-         * `zh` catalogue, Traditional is `zh-rTW`.
-         */
+        /** App language tags are BCP-47 (`zh-CN` / `zh-TW`) while Android resource directories use
+         * `-r` regions (`values-zh`, `values-zh-rTW`). Mirrors what Android resolves at runtime:
+         * Simplified is the bare `zh` catalogue, Traditional is `zh-rTW`. */
         internal fun tagToQualifier(tag: String): String = when (tag) {
             "zh-CN" -> "zh"
             "zh-TW" -> "zh-rTW"

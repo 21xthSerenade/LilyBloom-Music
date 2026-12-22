@@ -7,12 +7,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/**
- * PROPFIND responses are XML chosen by the server, so they are parsed as
- * untrusted input. Before the parser was hardened, an external entity in a
- * listing response was resolved against the device and its contents came back
- * as a `displayname` — a file read dressed up as a folder name.
- */
+/** PROPFIND responses are XML chosen by the server, so they are parsed as untrusted input. */
 class WebDavXxeTest {
 
     @get:Rule

@@ -15,12 +15,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The final14 poster rules: the layer choice starts unmade with both
- * buttons off and no preset or shuffle may reset it, and a motion
- * photo's whole file stays inside its hard budget with an estimate
- * built from the same numbers the encoder is handed.
- */
+/** The final14 poster rules: the layer choice starts unmade with both buttons off and no preset or
+ * shuffle may reset it, and a motion photo's whole file stays inside its hard budget with an
+ * estimate built from the same numbers the encoder is handed. */
 class PosterFinal14EngineTest {
 
     @Test

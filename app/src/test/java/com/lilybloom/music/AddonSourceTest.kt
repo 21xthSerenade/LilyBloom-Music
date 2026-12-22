@@ -29,16 +29,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * The addon protocol, end to end, against a real HTTP server.
- *
- * Everything here is about the seam between somebody else's server and this
- * app: what LilyBloom Music puts on the wire, and what it does with what comes back.
- * That is not a seam a hand-rolled fake can test honestly — a fake client
- * would encode the same assumptions the code under test makes, and the bugs
- * worth catching here all live in the gap between an assumption and an actual
- * response. So the server is real, and the only thing mocked is what it says.
- */
+/** The addon protocol, end to end, against a real HTTP server. Everything here is about the seam
+ * between somebody else's server and this app: what LilyBloom Music puts on the wire, and what it
+ * does with what comes back. */
 class AddonSourceTest {
 
     private lateinit var server: MockWebServer
@@ -80,11 +73,9 @@ class AddonSourceTest {
 
     // ── URL handling ──────────────────────────────────────────────────────
 
-    /**
-     * Both forms of the address people actually paste have to land on the same
-     * base, because both are offered to them: an addon's page prints its root
-     * and the browser's address bar prints the manifest it was just shown.
-     */
+    /** Both forms of the address people actually paste have to land on the same base, because both
+     * are offered to them: an addon's page prints its root and the browser's address bar prints
+     * the manifest it was just shown. */
     @Test
     fun `normalizeBase accepts every form of the address a user might paste`() {
         val expected = "https://addon.example.com"
@@ -107,11 +98,8 @@ class AddonSourceTest {
         )
     }
 
-    /**
-     * The path is the credential, so the path is what a log line must not
-     * carry. This is the opposite of how a module index is redacted, and the
-     * reason is exactly this test.
-     */
+    /** The path is the credential, so the path is what a log line must not carry. This is the
+     * opposite of how a module index is redacted, and the reason is exactly this test. */
     @Test
     fun `redact hides the token in the path and keeps the host`() {
         assertEquals(
@@ -131,13 +119,9 @@ class AddonSourceTest {
         assertEquals("Test Addon v2.1.0", (health as SourceHealth.Ok).detail)
     }
 
-    /**
-     * An addon that cannot be *searched* has nothing to offer — every lookup
-     * this app makes starts by asking for a track by name — and saying so while
-     * the user is still looking at the URL they pasted is the entire value of
-     * the Test button. A [SourceHealth.Rejected] rather than
-     * [SourceHealth.Unreachable] because retrying will never change the answer.
-     */
+    /** An addon that cannot be *searched* has nothing to offer — every lookup this app makes starts
+     * by asking for a track by name — and saying so while the user is still looking at the URL
+     * they pasted is the entire value of the Test button. */
     @Test
     fun `an addon that cannot be searched is rejected, not merely unreachable`() = runBlocking {
         route("/manifest.json", json("""{"id":"x","name":"X","lilybloomAuth":true,"resources":["stream"]}"""))
@@ -147,22 +131,17 @@ class AddonSourceTest {
         assertTrue((health as SourceHealth.Rejected).reason.contains("needs search"))
     }
 
-    /**
-     * Stream is not required. A search row may carry its own `streamURL`, so an
-     * addon declaring only search can still play — refusing it would turn away
-     * something that works.
-     */
+    /** Stream is not required. A search row may carry its own `streamURL`, so an addon declaring
+     * only search can still play — refusing it would turn away something that works. */
     @Test
     fun `an addon that declares search but not stream is accepted`() = runBlocking {
         route("/manifest.json", json("""{"id":"x","name":"X","lilybloomAuth":true,"resources":["search"]}"""))
         assertTrue(source().health() is SourceHealth.Ok)
     }
 
-    /**
-     * An addon that never published a manifest still answers a search, so it is
-     * healthy. It has nowhere to declare `lilybloomAuth`, which the sources row
-     * flags on a line of its own, but that doesn't stop it working.
-     */
+    /** An addon that never published a manifest still answers a search, so it is healthy. It has
+     * nowhere to declare `lilybloomAuth`, which the sources row flags on a line of its own, but
+     * that doesn't stop it working. */
     @Test
     fun `an addon with no manifest is healthy when its search endpoint answers`() = runBlocking {
         route("/search", json("""{"tracks":[{"id":"t1","title":"S","artist":"A"}]}"""))
@@ -188,11 +167,8 @@ class AddonSourceTest {
         assertTrue("expected Ok, got $health", health is SourceHealth.Ok)
     }
 
-    /**
-     * Out of date, but working: searched and streamed from as before, with no
-     * credentials sent, and unaffected by this device being refused
-     * verification, since it never asked for it.
-     */
+    /** Out of date, but working: searched and streamed from as before, with no credentials sent,
+     * and unaffected by this device being refused verification, since it never asked for it. */
     @Test
     fun `an out-of-date addon is still searched and streamed without credentials`() = runBlocking {
         route("/manifest.json", outdatedManifest())
@@ -297,11 +273,8 @@ class AddonSourceTest {
         assertTrue(source().health() is SourceHealth.Rejected)
     }
 
-    /**
-     * A missing manifest is the one 404 that is not a miss: everywhere else it
-     * means "I don't hold that track", and here it means "there is no addon
-     * here at all".
-     */
+    /** A missing manifest is the one 404 that is not a miss: everywhere else it means "I don't hold
+     * that track", and here it means "there is no addon here at all". */
     @Test
     fun `no manifest at the URL is rejected rather than reported as a miss`() = runBlocking {
         val health = source().health()
@@ -418,11 +391,9 @@ class AddonSourceTest {
 
     // ── Settings passthrough ──────────────────────────────────────────────
 
-    /**
-     * A declared default has to reach the addon, because an addon is entitled
-     * to assume the host is sending one — and `quality` has to override it,
-     * because that one is not a preference, it is what this request is for.
-     */
+    /** A declared default has to reach the addon, because an addon is entitled to assume the host
+     * is sending one — and `quality` has to override it, because that one is not a preference, it
+     * is what this request is for. */
     @Test
     fun `declared setting defaults travel with the request and quality overrides them`() = runBlocking {
         route(
@@ -604,13 +575,7 @@ class AddonSourceTest {
         assertEquals("LOW", requestFor("/stream/t1").queryParameter("quality"))
     }
 
-    /**
-     * A search made on behalf of a stream asks at the tier that stream will
-     * actually be opened at. A tier-aware catalogue describes its rows
-     * differently per tier, and ranking a metered listener's candidates on
-     * FLAC rows this app is never going to ask that addon for is ranking on a
-     * claim that will not survive the `/stream` call.
-     */
+    /** A search made on behalf of a stream asks at the tier that stream will actually be opened at. */
     @Test
     fun `a search behind a capped request asks the addon at that tier`() = runBlocking {
         route("/manifest.json", manifest())
@@ -634,15 +599,9 @@ class AddonSourceTest {
 
     // ── Immersive audio ───────────────────────────────────────────────────
 
-    /**
-     * The hint that makes Atmos reachable at all.
-     *
-     * An addon's immersive mix is opt-in by design — the default branch serves
-     * stereo — so a host that never sends `?atmos=` is served stereo forever,
-     * however good its detection of what comes back is. It travels on both
-     * endpoints because the spec has settings travel on every request, and
-     * search is where a row's advertised quality is read.
-     */
+    /** The hint that makes Atmos reachable at all. An addon's immersive mix is opt-in by design —
+     * the default branch serves stereo — so a host that never sends `?atmos=` is served stereo
+     * forever, however good its detection of what comes back is. */
     @Test
     fun `the atmos hint travels on search and stream when the device and the user both want it`() =
         runBlocking {
@@ -661,12 +620,9 @@ class AddonSourceTest {
             assertEquals("auto", requestFor("/stream/t1").queryParameter("atmos"))
         }
 
-    /**
-     * Switched off in Settings is a real preference — Atmos is lossy E-AC-3,
-     * and a wired-headphones listener may want the bit-exact stereo FLAC. Not
-     * asking is what gets them it, rather than asking and then refusing the
-     * answer.
-     */
+    /** Switched off in Settings is a real preference — Atmos is lossy E-AC-3, and a
+     * wired-headphones listener may want the bit-exact stereo FLAC. Not asking is what gets them
+     * it, rather than asking and then refusing the answer. */
     @Test
     fun `no atmos hint is sent when the setting is off`() = runBlocking {
         AppSettings.dolbyAtmos.value = false
@@ -713,17 +669,9 @@ class AddonSourceTest {
         assertEquals("only", requestFor("/stream/t1").queryParameter("atmos"))
     }
 
-    /**
-     * The whole path, against the payload a real Atmos-capable addon sends —
-     * the hint goes out, the DASH answer comes back, and every field that
-     * identifies it as immersive is one this app reads.
-     *
-     * Note what is *not* in `AUDIO_CODECS`: the underscore spelling
-     * `eac3_joc`. Adding it there would have `formatOf` return it verbatim,
-     * which then misses the hyphenated `DOLBY_ATMOS_CODECS` and silently
-     * breaks [StreamFormat.isDolbyAtmos]. The free-text fallback is the
-     * correct path, and this is what locks it.
-     */
+    /** The whole path, against the payload a real Atmos-capable addon sends — the hint goes out,
+     * the DASH answer comes back, and every field that identifies it as immersive is one this app
+     * reads. */
     @Test
     fun `asking for atmos gets an immersive answer the player is told how to open`() = runBlocking {
         val url = "https://cdn.example.com/dash/tidal-atmos"
@@ -743,11 +691,9 @@ class AddonSourceTest {
         assertEquals("application/dash+xml", StreamContainer.manifestMimeOf(url))
     }
 
-    /**
-     * The same addon, the same track, with the setting off: no hint, so the
-     * server takes its stereo branch and the listener gets the bit-exact copy
-     * they asked for. No silent skip, no fall through to YouTube.
-     */
+    /** The same addon, the same track, with the setting off: no hint, so the server takes its
+     * stereo branch and the listener gets the bit-exact copy they asked for. No silent skip, no
+     * fall through to YouTube. */
     @Test
     fun `without the hint the same addon answers with the stereo ladder`() = runBlocking {
         AppSettings.dolbyAtmos.value = false
@@ -761,17 +707,9 @@ class AddonSourceTest {
         assertFalse(stream.format.isDolbyAtmos)
     }
 
-    /**
-     * The two rows a real Tidal-backed addon returns for one song, verbatim
-     * (September 2026). They are the same recording — same 362s runtime — and
-     * the immersive one is a *different track id*, filed under `LOW`.
-     *
-     * Read on `audioQuality` alone the Atmos row is the worst thing in the
-     * list and sorts last, so the lossless stereo row is opened first, answers
-     * with a perfectly good FLAC, and the immersive mix is never requested.
-     * That is not something an `?atmos=` hint can fix: the mix is not a
-     * rendition of the row being asked about.
-     */
+    /** The two rows a real Tidal-backed addon returns for one song, verbatim (September 2026). They
+     * are the same recording — same 362s runtime — and the immersive one is a *different track
+     * id*, filed under `LOW`. */
     @Test
     fun `a Tidal immersive row is tagged as Atmos and not as its LOW bitrate label`() = runBlocking {
         route("/manifest.json", manifest())
@@ -859,12 +797,9 @@ class AddonSourceTest {
         assertFalse(songs[2].sourceHiRes)
     }
 
-    /**
-     * The stereo row picked from the Addons search, on an addon that answers
-     * `?atmos=auto` with the immersive mix: asked the ordinary way, the
-     * Lossless row tapped played as Dolby Atmos. Asked as a picked stereo row,
-     * no hint goes out and the FLAC comes back.
-     */
+    /** The stereo row picked from the Addons search, on an addon that answers `?atmos=auto` with
+     * the immersive mix: asked the ordinary way, the Lossless row tapped played as Dolby Atmos.
+     * Asked as a picked stereo row, no hint goes out and the FLAC comes back. */
     @Test
     fun `a picked stereo row is asked for without the atmos hint and plays stereo`() = runBlocking {
         server.dispatcher = atmosDispatcher("https://cdn.example.com/dash/tidal-atmos")
@@ -970,11 +905,9 @@ class AddonSourceTest {
         assertEquals(true, stream.format.isLossless)
     }
 
-    /**
-     * The case the whole `manifest` field exists for: an HLS playlist served
-     * from a path with no extension, reporting `format: "flac"`. Sniffed, that
-     * is a plain FLAC file and the player fails on it. Declared, it isn't.
-     */
+    /** The case the whole `manifest` field exists for: an HLS playlist served from a path with no
+     * extension, reporting `format: "flac"`. Sniffed, that is a plain FLAC file and the player
+     * fails on it. Declared, it isn't. */
     @Test
     fun `an extensionless HLS playlist is declared to the player rather than sniffed`() = runBlocking {
         val url = "https://cdn.example.com/dash/t1"
@@ -1000,11 +933,8 @@ class AddonSourceTest {
         assertEquals("application/dash+xml", StreamContainer.manifestMimeOf(url))
     }
 
-    /**
-     * This app never sends `?drm=`, so an encrypted answer is an addon ignoring
-     * the protocol. Refusing lets another source be heard; playing it fails
-     * later and less clearly.
-     */
+    /** This app never sends `?drm=`, so an encrypted answer is an addon ignoring the protocol.
+     * Refusing lets another source be heard; playing it fails later and less clearly. */
     @Test
     fun `an encrypted rendition is refused`() = runBlocking {
         route("/manifest.json", manifest())
@@ -1037,11 +967,9 @@ class AddonSourceTest {
         assertNull(AddonSource(config()).stream("nope", StreamRequest.Lossless))
     }
 
-    /**
-     * An addon serving permanent direct links may treat `/stream` as optional.
-     * The row's own URL is the last thing to try rather than the first, because
-     * it carries none of the routing metadata the stream call does.
-     */
+    /** An addon serving permanent direct links may treat `/stream` as optional. The row's own URL
+     * is the last thing to try rather than the first, because it carries none of the routing
+     * metadata the stream call does. */
     @Test
     fun `the search row's own URL is used when the stream endpoint has nothing`() = runBlocking {
         route("/manifest.json", manifest())
@@ -1087,11 +1015,8 @@ class AddonSourceTest {
 
     // ── Rate limiting ─────────────────────────────────────────────────────
 
-    /**
-     * A 429 must not read as "this addon does not have the track" — that is a
-     * different and wrong conclusion, and it drops a working source out of the
-     * walk the moment it gets busy.
-     */
+    /** A 429 must not read as "this addon does not have the track" — that is a different and wrong
+     * conclusion, and it drops a working source out of the walk the moment it gets busy. */
     @Test
     fun `a rate-limited request is waited out and retried`() = runBlocking {
         route("/manifest.json", manifest())
@@ -1147,11 +1072,9 @@ class AddonSourceTest {
         assertEquals(1411, AddonSource(config()).stream("t1", StreamRequest.Lossless)!!.format.kbps)
     }
 
-    /**
-     * An immersive rendition is routinely the only one an addon will give for a
-     * track, so a device that cannot decode it has to refuse here — there is no
-     * lower-ranked sibling for the resolver to fall to.
-     */
+    /** An immersive rendition is routinely the only one an addon will give for a track, so a device
+     * that cannot decode it has to refuse here — there is no lower-ranked sibling for the resolver
+     * to fall to. */
     @Test
     fun `an Atmos rendition is refused on a device that cannot decode it`() = runBlocking {
         DeviceCodecs.forced = false
@@ -1171,22 +1094,13 @@ class AddonSourceTest {
         assertTrue(stream!!.format.isDolbyAtmos)
     }
 
-    // ── Against what a real addon actually sends ──────────────────────────
-    //
-    // Every payload below is captured verbatim from a live multi-backend addon
-    // in September 2026, trimmed only in length. They are here because the
-    // mocked tests above all pass against a wrong implementation: they assert
-    // that this app reads the spec correctly, and an addon in the field does
-    // not send exactly what the spec describes.
+    // ── Against what a real addon actually sends ────────────────────────── Every payload below
+    // is captured verbatim from a live multi-backend addon in September 2026, trimmed only in
+    // length.
 
-    /**
-     * The one that matters. A Hi-Res FLAC over DASH, and the *only* statement
-     * that it is a manifest at all is the word `dash` in `format` — no
-     * `manifest` field, no `codec`, no `container`, and a URL with no `.mpd`
-     * for anything downstream to sniff.
-     *
-     * Read wrong, this is a DASH document handed to a progressive extractor.
-     */
+    /** The one that matters. A Hi-Res FLAC over DASH, and the *only* statement that it is a
+     * manifest at all is the word `dash` in `format` — no `manifest` field, no `codec`, no
+     * `container`, and a URL with no `.mpd` for anything downstream to sniff. */
     @Test
     fun `a real Tidal Hi-Res answer routes to DASH on the strength of its format field`() = runBlocking {
         val url = "https://im-fa.manifest.tidal.com/1/manifests/Egk0MTc1OTQ2NzEYAigBMAJY3onUY2CHaGoIUExBWUJBQ0s"
@@ -1211,12 +1125,9 @@ class AddonSourceTest {
         assertEquals(true, stream.format.isLossless)
     }
 
-    /**
-     * The same addon's JioSaavn backend answers with `format: "mp4"` — a
-     * container, in the same field the Tidal answer used for a transport. It
-     * must not be mistaken for one, or a plain audio file is opened as a
-     * manifest and nothing plays.
-     */
+    /** The same addon's JioSaavn backend answers with `format: "mp4"` — a container, in the same
+     * field the Tidal answer used for a transport. It must not be mistaken for one, or a plain
+     * audio file is opened as a manifest and nothing plays. */
     @Test
     fun `a container in the format field is not mistaken for a transport`() = runBlocking {
         val url = "https://aac.saavncdn.com/601/b81082b74fa06e4596b5b111b0115d1a_320.mp4"
@@ -1233,12 +1144,8 @@ class AddonSourceTest {
         assertEquals(false, stream.format.isLossless)
     }
 
-    /**
-     * Two of that addon's backends answer a track they cannot serve with
-     * `HTTP 200` and an `error` string rather than a status code. It is a miss
-     * either way — but the second kind is a credential the user can go and set,
-     * and silently falling through to YouTube is how nobody ever finds out.
-     */
+    /** Two of that addon's backends answer a track they cannot serve with `HTTP 200` and an `error`
+     * string rather than a status code. */
     @Test
     fun `a 200 carrying an error and no url is a miss`() = runBlocking {
         route("/manifest.json", manifest())

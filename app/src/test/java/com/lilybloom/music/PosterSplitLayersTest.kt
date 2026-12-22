@@ -10,13 +10,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/**
- * The split-layer poster's lock: the subject layer maps through the
- * very rectangle the photo is drawn into, so the subject stands
- * exactly where it stands in the photo at every free size and place
- * the photo is carried to, and the split only ever stands when photo,
- * subject and bounds are all held.
- */
+/** The split-layer poster's lock: the subject layer maps through the very rectangle the photo is
+ * drawn into, so the subject stands exactly where it stands in the photo at every free size and
+ * place the photo is carried to. */
 class PosterSplitLayersTest {
 
     @Test

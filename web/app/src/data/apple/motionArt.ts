@@ -95,11 +95,8 @@ async function catalog(path: string, params: Record<string, string | number>): P
 const hitsOf = (root: Json | null, type: string): Json[] =>
   ((obj(obj(root?.results)?.[type])?.data as Json[] | undefined) ?? []).filter((h): h is Json => !!obj(h));
 
-/**
- * The motion artwork for a track (AppleMusicCanvas.search): a scored song
- * search, then the clip inline on the hit or on its album. Null when Apple has
- * none that clears the bar.
- */
+/** The motion artwork for a track (AppleMusicCanvas.search): a scored song search, then the clip
+ * inline on the hit or on its album. Null when Apple has none that clears the bar. */
 export async function fetchTrackMotion(title: string, artist: string, album: string | null): Promise<AppleMotion | null> {
   const root = await catalog('search', {
     term: songTerm(title, artist, album),

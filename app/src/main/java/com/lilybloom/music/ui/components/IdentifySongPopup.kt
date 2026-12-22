@@ -75,17 +75,9 @@ private enum class IdentifyState {
     FAILED,
 }
 
-/**
- * Identify song, inside LilyBloom: the Identify song chip in Search opens
- * this popup — the updater alert's own card, per the popup rule — and
- * the app listens here rather than handing the melody to another app.
- * Words it hears (sung lyrics, a spoken title) become a search query
- * through [onQuery], so results appear in Search and a tap plays. A
- * session it cannot name says so honestly and offers Google's hum
- * search only as the last action. The microphone is optional:
- * refusing it closes nothing else, and the rest of the app is exactly
- * as usable as before.
- */
+/** Identify song, inside LilyBloom: the Identify song chip in Search opens this popup — the updater
+ * alert's own card, per the popup rule — and the app listens here rather than handing the melody
+ * to another app. */
 @Composable
 fun IdentifySongPopup(
     hazeState: HazeState,
@@ -402,15 +394,9 @@ fun IdentifySongHost(
     )
 }
 
-/**
- * The last door for Identify song, reached only after the in-app
- * session has honestly come back empty or the microphone was refused:
- * Google's hum search, which can name a wordless melody LilyBloom
- * cannot yet. Neither YouTube Music nor Google publishes a
- * hum-to-search intent, so this walks the closest real doors in order:
- * YouTube Music's search page, Google's voice search, any other voice
- * search, and finally the search page in a browser.
- */
+/** The last door for Identify song, reached only after the in-app session has honestly come back
+ * empty or the microphone was refused: Google's hum search, which can name a wordless melody
+ * LilyBloom cannot yet. */
 private fun openSongIdentificationFallback(context: Context) {
     val searchPage = Uri.parse("https://music.youtube.com/search")
     val doors = listOf(

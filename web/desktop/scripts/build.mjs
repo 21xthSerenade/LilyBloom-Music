@@ -1,9 +1,6 @@
-// Bundles the desktop app's main process and preload (src/) into out/, with
-// the extension's lib code they share. With --with-app it first builds the
-// site (web/app) and copies it to renderer/, which is what the app serves.
-//
-//   node scripts/build.mjs              main + preload only
-//   node scripts/build.mjs --with-app   the site too (needs VITE_PARTY_SERVER_URL, as web/app's build does)
+// Bundles the desktop app's main process and preload (src/) into out/, with the extension's lib
+// code they share. With --with-app it first builds the site (web/app) and copies it to renderer/,
+// which is what the app serves.
 
 import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -10,22 +10,8 @@ import java.nio.ByteOrder
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * Karaoke's stem separator: SCNet (MIT, github.com/starrytong/SCNet), as exported by
- * demixr/scnet-executorch v0.1.2, splitting a 7.8 s segment into drums, bass, other and
- * vocals.
- *
- * The export keeps the STFT and its normalisation outside the model; this does them as the
- * official SCNet does: a rectangular-window, `normalized` STFT of [FFT] every [HOP], centred
- * (reflect-padded), the right edge padded to an odd number of hops, and the whole spectrum
- * shifted and scaled by its mean and standard deviation. The model returns each stem's
- * complex spectrum on the same frames.
- *
- * What Karaoke keeps of that is each stem's share of every bin's power ([Stems]), on the
- * frame grid the cut reads by (frame `f` centred on sample `f * HOP` at [RATE]): the cut then
- * turns each bin to the sliders' levels weighted by those shares, so with every slider at
- * 100% the song plays as it is.
- */
+/** Karaoke's stem separator: SCNet (MIT, github.com/starrytong/SCNet), as exported by
+ * demixr/scnet-executorch v0.1.2, splitting a 7.8 s segment into drums, bass, other and vocals. */
 class StemSeparator(
     /** Where the model lives, resolved when a session is first needed. */
     private val modelPath: () -> String,

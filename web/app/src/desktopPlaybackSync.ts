@@ -17,12 +17,9 @@ export interface ResumeChoice {
   source?: QueueSource | null;
 }
 
-/**
- * Chooses the track to display on the miniplayer when signed in to YouTube:
- * - Uses YouTube's latest played track on that account.
- * - Keeps the local saved position if it matches the exact same track/account.
- * - Falls back to local config/playback.json if YouTube history has no track.
- */
+/** Chooses the track to display on the miniplayer when signed in to YouTube: - Uses YouTube's
+ * latest played track on that account. - Keeps the local saved position if it matches the exact
+ * same track/account.. */
 export function chooseSignedInResume(
   ytTrack: Track | null,
   localSaved: SavedPlayback | null,
@@ -93,16 +90,9 @@ function capturePlaybackSnapshot(): SavedPlayback | null {
   };
 }
 
-/**
- * Desktop-only track sync & persistence:
- * 1. Immediately shows the last song from config/playback.json on the miniplayer
- *    so startup never waits on the network.
- * 2. Saves the playing/paused track to config/playback.json during playback and
- *    before close.
- * 3. When signed in, fetches the latest track from YouTube Music history on
- *    launch and when returning from tray/background, updating the miniplayer
- *    and config/playback.json if a newer track was played on another device.
- */
+/** Desktop-only track sync & persistence: 1. Immediately shows the last song from
+ * config/playback.json on the miniplayer so startup never waits on the network. 2. Saves the
+ * playing/paused track to config/playback.json during playback and before close. 3. */
 export function useDesktopPlaybackSync(): void {
   const authStatus = useYtAuth();
   const authReady = authStatus.state !== 'checking';

@@ -22,40 +22,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Locale
 
-/**
- * What this device has listened to, kept on this device.
- *
- * ## Aggregates, not an event log
- *
- * The obvious shape for listening history is a row per play, summed up when
- * something asks. It is also the shape that grows without bound on a phone
- * nobody is going to garbage-collect: a year of ordinary listening is tens of
- * thousands of rows, and every one of them is carried around so that a page
- * almost nobody opens can add them up once.
- *
- * So the addition happens on the way in. A track's total is a counter that goes
- * up while it plays, and reading the Replay is a merge of a handful of already
- * finished sums rather than a pass over history. The cost of that is what any
- * aggregate costs: the raw plays are gone, so a question nobody thought of in
- * advance cannot be answered later. Every question Replay asks is here.
- *
- * ## One file per month
- *
- * Buckets are calendar months in the device's own time zone, one JSON file
- * each. That is what makes "this year" and "all time" the same operation on
- * different numbers of files, and it means the only bucket held in memory is
- * the one being written to — the rest are read, merged and released.
- *
- * A month is also the granularity below which nothing on the Replay page asks a
- * question. Days are still counted, as a total per day inside the bucket, which
- * is enough for "your biggest day" without a file per day to get there.
- *
- * ## Nothing leaves the device
- *
- * There is no upload, no account and no id. [Backup] can write the whole thing
- * out as JSON because the user asked it to, and that is the only way any of this
- * goes anywhere.
- */
+/** What this device has listened to, kept on this device. Aggregates, not an event log */
 object ListeningStats {
 
     private lateinit var directory: File
@@ -65,14 +32,9 @@ object ListeningStats {
         encodeDefaults = true
     }
 
-    /**
-     * The month being written to, held open between samples.
-     *
-     * Guarded by its own lock rather than made thread-safe piecewise: a sample
-     * touches four maps and two arrays and has to leave them agreeing with each
-     * other, and the writer is one coroutine ticking every few seconds, so
-     * there is nothing here for finer locking to win.
-     */
+    /** The month being written to, held open between samples. Guarded by its own lock rather than
+     * made thread-safe piecewise: a sample touches four maps and two arrays and has to leave them
+     * agreeing with each other. */
     private var open: OpenBucket? = null
 
     private val lock = Any()
@@ -80,14 +42,8 @@ object ListeningStats {
     /** Set when [open] has changes not yet on disk. */
     private var dirty = false
 
-    /**
-     * Where every write to this folder happens.
-     *
-     * Its own scope rather than the caller's, because the caller is the
-     * playback service and its scope is the main thread. [writeLock] serialises
-     * them so a flush and a month rollover cannot be halfway into the same file
-     * at once.
-     */
+    /** Where every write to this folder happens. Its own scope rather than the caller's, because
+     * the caller is the playback service and its scope is the main thread. */
     private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()
 
@@ -124,15 +80,8 @@ object ListeningStats {
 
     // ── Writing ─────────────────────────────────────────────────────────────
 
-    /**
-     * Adds [playedMs] of [song] to the current month.
-     *
-     * [countsAsPlay] separates the two things a listener means by "played". The
-     * minutes are what actually came out of the speaker and are added on every
-     * sample; a *play* is a whole listen and is counted once, by whoever is
-     * watching the track rather than here — see [ListeningRecorder], which holds
-     * the same threshold the scrobbler uses.
-     */
+    /** Adds [playedMs] of [song] to the current month. [countsAsPlay] separates the two things a
+     * listener means by "played". */
     fun record(song: Song, playedMs: Long, countsAsPlay: Boolean) {
         if (!ready) return
         if (playedMs <= 0 && !countsAsPlay) return
@@ -176,21 +125,9 @@ object ListeningStats {
                 if (countsAsPlay) d.plays++
             }
 
-            // The lead artist, not the credit as a string. A track billed
-            // "Cheema Y & Gur Sidhu" is not a third artist who happens to share
-            // both their names, and filing it as one is how a chart lists the
-            // same person twice — once solo and again in each collaboration —
-            // with their listening split between the rows.
-            //
-            // The *lead* rather than everyone named, which is the reading the
-            // rest of the app already makes: a row's artist id points at
-            // whoever its page opens, and crediting a feature the same as a
-            // headline act puts a guest verse on a chart of what someone
-            // listens to.
-            //
-            // A podcast episode is billed to its show, which is not an artist
-            // anyone listens to music by: its minutes stay on the track (and
-            // in the totals below) but go to no artist or album chart.
+            // The lead artist, not the credit as a string. A track billed "Cheema Y & Gur Sidhu"
+            // is not a third artist who happens to share both their names, and filing it as one is
+            // how a chart lists the same person twice.
             primaryArtist(song.artist)?.takeUnless { song.isPodcast }?.let { name ->
                 // Asked here rather than in the recorder, because here is where
                 // the credit has already been reduced to a person: asking about
@@ -246,13 +183,8 @@ object ListeningStats {
         }
     }
 
-    /**
-     * Writes the open month out, if anything has changed.
-     *
-     * Called on a cadence rather than on every sample: the numbers are worth
-     * losing a few seconds of, and a music player has better uses for its disk
-     * than re-serialising a month every time a track ticks over.
-     */
+    /** Writes the open month out, if anything has changed. Called on a cadence rather than on every
+     * sample: the numbers are worth losing a few seconds of. */
     fun flush() {
         pending()?.let { (key, snapshot) -> writer.launch { write(key, snapshot) } }
     }
@@ -273,18 +205,7 @@ object ListeningStats {
         }
     }
 
-    /**
-     * Serialises a month and swaps it into place.
-     *
-     * Never on the caller's thread. The caller is the playback service's
-     * sampler, which runs on the main thread — see its `reportProgress` — so
-     * encoding a month of listening and writing it there was a JSON pass and a
-     * file write on the UI thread every thirty seconds of playback, growing
-     * with the size of the month.
-     *
-     * Written aside and renamed, so a kill mid-write leaves the previous
-     * month rather than a truncated one.
-     */
+    /** Serialises a month and swaps it into place. Never on the caller's thread. */
     private suspend fun write(key: String, snapshot: StoredBucket) = writeLock.withLock {
         runCatching {
             directory.mkdirs()
@@ -319,33 +240,23 @@ object ListeningStats {
 
     // ── Reading ─────────────────────────────────────────────────────────────
 
-    /**
-     * The Replay for [period], merged off disk.
-     *
-     * Off the main thread and off the open bucket both: the months it needs are
-     * files, and the one being written to is flushed first so that the page
-     * agrees with what has just been playing.
-     */
+    /** The Replay for [period], merged off disk. Off the main thread and off the open bucket both:
+     * the months it needs are files, and the one being written to is flushed first so that the
+     * page agrees with what has just been playing. */
     suspend fun summary(period: ReplayPeriod): ReplaySummary = withContext(Dispatchers.IO) {
         flushAndAwait()
         val today = LocalDate.now()
         val facts = ArtistFacts.revision.value
-        // Every input to the merge, so the cache cannot be stale: which months
-        // are on disk and what is in them ([version]), what is known about the
-        // artists in them, which period was asked for, and — because "this
-        // month" and "this year" are relative — what day it is. Opening the
-        // Library tab asks for this, so it is asked often and usually for an
-        // answer that has not changed.
+        // Every input to the merge, so the cache cannot be stale: which months are on disk and
+        // what is in them ([version]), what is known about the artists in them, which period was
+        // asked for, and — because "this month" and "this year" are relative.
         cached?.takeIf {
             it.period == period && it.version == version && it.facts == facts && it.day == today
         }?.let { return@withContext it.summary }
 
         val merged = MergedBucket()
-        // This device's month first, then every other device's copy of it —
-        // see [PeerListening]. Each is a separate sum of separate plays, so
-        // adding them is the whole of the merge. Own first so that where two
-        // entries fold into one row (a local file, say), the id that survives
-        // is one this phone can open.
+        // This device's month first, then every other device's copy of it — see [PeerListening].
+        // Each is a separate sum of separate plays, so adding them is the whole of the merge.
         fun monthBuckets(month: YearMonth): List<StoredBucket> =
             listOfNotNull(read(month.toString())) + PeerListening.buckets(month.toString())
         when {
@@ -368,19 +279,9 @@ object ListeningStats {
         }
     }
 
-    /**
-     * One calendar [year] in full, for the Replay year story.
-     *
-     * Apart from [summary] because it needs a year the periods can't name: from
-     * January the 1st to the 15th the story is still about the year that just
-     * ended, and [ReplayPeriod.THIS_YEAR] has already moved on. Not cached:
-     * it is read once each time the story's button appears, a dozen month files
-     * at most, and caching it here would evict the Library's Lifetime summary
-     * from [cached] every time Home was opened.
-     *
-     * Peers are merged in exactly as [summary] does, so the year is every
-     * synced device's year.
-     */
+    /** One calendar [year] in full, for the Replay year story. Apart from [summary] because it
+     * needs a year the periods can't name: from January the 1st to the 15th the story is still
+     * about the year that just ended. */
     suspend fun year(year: Int): ReplayYearData = withContext(Dispatchers.IO) {
         flushAndAwait()
         val today = LocalDate.now()
@@ -443,11 +344,8 @@ object ListeningStats {
         }.sorted()
     }
 
-    /**
-     * Every month with listening on this device or any other synced to it,
-     * oldest first: what the Replay reads, where [months] is what this device
-     * owns and uploads.
-     */
+    /** Every month with listening on this device or any other synced to it, oldest first: what the
+     * Replay reads, where [months] is what this device owns and uploads. */
     fun allMonths(): List<YearMonth> = (months() + PeerListening.months()).distinct().sorted()
 
     /**
@@ -460,12 +358,9 @@ object ListeningStats {
         _peerRevision.value++
     }
 
-    /**
-     * Every calendar day with listening on this device, oldest first, for the
-     * streak. Reads the month buckets' per-day totals; the open month is
-     * merged from memory so today counts before its file is flushed. Blocking
-     * file IO: call off the main thread.
-     */
+    /** Every calendar day with listening on this device, oldest first, for the streak. Reads the
+     * month buckets' per-day totals; the open month is merged from memory so today counts before
+     * its file is flushed. Blocking file IO: call off the main thread. */
     fun listeningDays(): Set<LocalDate> {
         if (!ready) return emptySet()
         val days = sortedSetOf<LocalDate>()
@@ -506,14 +401,9 @@ object ListeningStats {
 
     // ── Housekeeping ────────────────────────────────────────────────────────
 
-    /**
-     * Keeps the folder to [KEEP_MONTHS] and each bucket to its entry caps.
-     *
-     * Both are the same bet: what survives is what was actually listened to, so
-     * eviction is by time played rather than by recency. A track heard once in
-     * passing is the first thing out of a full bucket, and it was never going to
-     * appear on any page this data exists to draw.
-     */
+    /** Keeps the folder to [KEEP_MONTHS] and each bucket to its entry caps. Both are the same bet:
+     * what survives is what was actually listened to, so eviction is by time played rather than by
+     * recency. */
     private fun prune() {
         val existing = months()
         if (existing.size > KEEP_MONTHS) {
@@ -527,15 +417,8 @@ object ListeningStats {
         bucket.albums.trimTo(MAX_NAMES) { it.ms }
     }
 
-    /**
-     * [this] keyed by [key], with anything that lands on the same key added
-     * together rather than overwriting.
-     *
-     * Needed because a key is *recomputed* on load rather than read back from
-     * the file — see [NameEntry.key]. Two entries written under different keys
-     * by an older build can therefore arrive at the same key now, and the
-     * obvious `associateByTo` would silently drop one of their totals.
-     */
+    /** [this] keyed by [key], with anything that lands on the same key added together rather than
+     * overwriting. */
     private inline fun <T : Any> List<T>.mergedBy(
         into: LinkedHashMap<String, T>,
         key: (T) -> String,
@@ -569,13 +452,8 @@ object ListeningStats {
         return months().mapNotNull { read(it.toString()) }
     }
 
-    /**
-     * Replaces everything held with [buckets].
-     *
-     * A replace rather than a merge, and deliberately so: an import is a restore
-     * onto a new device, and two copies of the same month added together would
-     * silently double every number on the page with no way to tell afterwards.
-     */
+    /** Replaces everything held with [buckets]. A replace rather than a merge, and deliberately so:
+     * an import is a restore onto a new device. */
     fun importAll(buckets: List<StoredBucket>) {
         if (!ready) return
         synchronized(lock) {
@@ -598,14 +476,9 @@ object ListeningStats {
 
     // ── Shapes ──────────────────────────────────────────────────────────────
 
-    /**
-     * The open month, in mutable form.
-     *
-     * Apart from [StoredBucket] because the stored shape is a schema and this
-     * one is a working set: a counter that goes up thousands of times a session
-     * wants to be a `var` in a map, and a file format wants to be immutable and
-     * boring.
-     */
+    /** The open month, in mutable form. Apart from [StoredBucket] because the stored shape is a
+     * schema and this one is a working set: a counter that goes up thousands of times a session
+     * wants to be a `var` in a map. */
     private class OpenBucket(
         val key: String,
         val tracks: MutableMap<String, TrackEntry>,
@@ -758,16 +631,8 @@ object ListeningStats {
                     )
                 }
 
-            // The artist's own picture and page where one has been found, and
-            // the track's sleeve where one hasn't -- see [ArtistFacts]. Resolved
-            // here rather than stored in the bucket because it is a fact about
-            // the artist, not about the evening they were played on: written
-            // into every month it would freeze at whatever was known the first
-            // time they came up, and be missing from every month before that.
-            // A show's name went onto the artist chart before episodes were
-            // told apart (and for the first seconds of one, before its lookup
-            // lands). A name that only ever fronts podcasts is a show, not an
-            // artist; one that also has songs keeps its row.
+            // The artist's own picture and page where one has been found, and the track's sleeve
+            // where one hasn't -- see [ArtistFacts].
             fun artistKeyOf(name: String) = (primaryArtist(name) ?: name).lowercase(Locale.ROOT)
             val (podcastTracks, musicTracks) = tracks.values.partition { it.countsAsPodcast() }
             val showKeys = podcastTracks.mapTo(HashSet()) { artistKeyOf(it.artist) } -
@@ -882,21 +747,9 @@ object ListeningStats {
         }
     }
 
-    /**
-     * How an album is filed: uses [albumId] as the primary key when available
-     * (stable across different artist-credit strings), falling back to name+artist
-     * for local files that have no ID.
-     *
-     * Joined on a NUL rather than a space, because that is the one character
-     * neither half can contain: with a space, "Greatest Hits" by "Vol 2" and
-     * "Greatest Hits Vol" by "2" are the same key. Contrived, but the class of
-     * bug is not, and a separator that cannot collide costs nothing.
-     *
-     * Concatenated rather than interpolated so the separator is visible in the
-     * source — a NUL inside a template string is an invisible character in the
-     * middle of a line, which is exactly how this file spent a while being
-     * treated as a binary by every tool that looked at it.
-     */
+    /** How an album is filed: uses [albumId] as the primary key when available (stable across
+     * different artist-credit strings), falling back to name+artist for local files that have no
+     * ID. */
     private fun albumKey(name: String, artist: String): String =
         name.lowercase(Locale.ROOT) + ALBUM_KEY_SEPARATOR + artist.lowercase(Locale.ROOT)
 
@@ -904,14 +757,9 @@ object ListeningStats {
     private fun albumKey(albumId: String?, name: String, artist: String): String =
         albumId?.let { it } ?: albumKey(name, artist)
 
-    /**
-     * Which row of the song chart [entry] is added into.
-     *
-     * A track's id, except for a file on the device: its id is a `content://`
-     * or `file://` address that only means something on the phone that played
-     * it, so the same song played from two phones' storage would otherwise be
-     * two rows. Those fold by title and artist instead.
-     */
+    /** Which row of the song chart [entry] is added into. A track's id, except for a file on the
+     * device: its id is a `content://` or `file://` address that only means something on the phone
+     * that played it. */
     internal fun mergeKey(entry: TrackEntry): String =
         if (entry.id.startsWith("content://") || entry.id.startsWith("file://")) {
             "local" + ALBUM_KEY_SEPARATOR + albumKey(entry.title, entry.artist)
@@ -919,21 +767,7 @@ object ListeningStats {
             entry.id
         }
 
-    /**
-     * [albums] with every entry that would be drawn as the same row folded into one.
-     *
-     * Filing by [albumKey] (id first) keeps one release apart from another, but
-     * it also keeps one album apart from *itself*: a month written before the
-     * track carried an album id files it by name, a later month files it by id,
-     * and YouTube hands out more than one id for the same record. Over a year
-     * those land as two entries with the same title and artist, which splits the
-     * album's minutes across two rows and gives the Replay list two items with
-     * the same key, which Compose answers by crashing.
-     *
-     * Entries with an id go first so the one that survives can still open the
-     * album page; among those, the most played one's picture and id win.
-     * Copies are folded, never the entries passed in.
-     */
+    /** [albums] with every entry that would be drawn as the same row folded into one. */
     internal fun foldAlbumsByTitle(albums: Collection<NameEntry>): List<NameEntry> {
         val folded = LinkedHashMap<String, NameEntry>()
         albums
@@ -953,27 +787,12 @@ object ListeningStats {
     /** @see albumKey */
     private val ALBUM_KEY_SEPARATOR = Char(UNIT_SEPARATOR).toString()
 
-    /**
-     * ASCII 0x1F, which exists for exactly this and cannot occur in a title.
-     *
-     * Built from its code point rather than written as an escape: a control
-     * character spelt out in a string literal is an invisible byte in the
-     * middle of a line, and this file spent a while being treated as a binary
-     * by every tool that looked at it because of one.
-     */
+    /** ASCII 0x1F, which exists for exactly this and cannot occur in a title. */
     private const val UNIT_SEPARATOR = 31
 
-    /**
-     * The people named on a track's credit.
-     *
-     * Split conservatively, and on punctuation rather than on words: `,`, `&`,
-     * `x` and the feature markers are how every catalogue this app reads joins
-     * two artists, while " and " and " with " are as often part of a band's
-     * actual name — "Florence and the Machine", "Nick Cave and the Bad Seeds" —
-     * so they are left alone. A name is still split wrongly now and then
-     * ("Simon & Garfunkel"), which costs one duplicated chart row; not splitting
-     * at all costs a row for every collaboration anyone has ever recorded.
-     */
+    /** The people named on a track's credit. Split conservatively, and on punctuation rather than
+     * on words: `,`, `&`, `x` and the feature markers are how every catalogue this app reads joins
+     * two artists. */
     fun primaryArtist(credit: String): String? {
         lastCredit?.let { (raw, name) -> if (raw == credit) return name }
         val name = credit.split(CREDIT_SEPARATORS)
@@ -1038,12 +857,7 @@ data class TrackEntry(
     /** Played as a podcast episode — see [Song.isPodcast]. Once set, never cleared. */
     var podcast: Boolean = false,
 ) {
-    /**
-     * Whether Replay should keep this off its charts and count only its
-     * minutes. Months recorded before the flag existed never set it, so an
-     * unflagged entry is judged by shape: no album, and the better part of an
-     * hour per listen, which is an episode (or a long mix), not a song.
-     */
+    /** Whether Replay should keep this off its charts and count only its minutes. */
     fun countsAsPodcast(): Boolean {
         if (podcast) return true
         if (album != null || albumId != null) return false
@@ -1090,19 +904,8 @@ data class TrackEntry(
     }
 }
 
-/**
- * One artist's or album's totals.
- *
- * [key] is the map key it was stored under. Written for a reader's benefit and
- * for anything downstream of an export; it is deliberately *not* read back.
- *
- * Reading it was the original design, on the reasoning that a stored key cannot
- * be spelt differently by a later build. What that actually buys is the
- * opposite: an entry keyed by an older build keeps its old key forever, so the
- * same artist ends up in two rows the moment the spelling changes and there is
- * no way back. Recomputing on load means a change heals itself — see
- * [OpenBucket.of] and the merge it does on the way in.
- */
+/** One artist's or album's totals. [key] is the map key it was stored under. Written for a reader's
+ * benefit and for anything downstream of an export; it is deliberately *not* read back. */
 @Serializable
 data class NameEntry(
     val name: String = "",
@@ -1202,12 +1005,8 @@ private const val LONG_LISTEN_MS = 20 * 60_000L
 /** A song row, which keeps the whole [Song] so tapping it can play it. */
 data class RankedSong(val song: Song, val ms: Long, val plays: Int)
 
-/**
- * Orders songs by time listened and times played together, so a short track
- * on repeat isn't buried under one long mix heard once. Each counts as a share
- * of the period's highest (time / most time + plays / most plays), which
- * weighs them equally whatever the scale; time, then plays, breaks a tie.
- */
+/** Orders songs by time listened and times played together, so a short track on repeat isn't buried
+ * under one long mix heard once. */
 internal fun <T> List<T>.rankedByTimeAndPlays(ms: (T) -> Long, plays: (T) -> Int): List<T> {
     if (isEmpty()) return this
     val topMs = maxOf(ms).coerceAtLeast(1L).toDouble()
@@ -1264,13 +1063,9 @@ enum class ReplayPeriod(val chip: String) {
     }
 }
 
-/**
- * Everything the Replay page and the stories draw, worked out once.
- *
- * Deliberately a plain value with the charts already sorted: the stories flip
- * between eight views of the same numbers, and recomputing a ranking per page
- * would put a sort on the swipe.
- */
+/** Everything the Replay page and the stories draw, worked out once. Deliberately a plain value
+ * with the charts already sorted: the stories flip between eight views of the same numbers, and
+ * recomputing a ranking per page would put a sort on the swipe. */
 data class ReplaySummary(
     val period: ReplayPeriod,
     val label: String,
@@ -1293,16 +1088,7 @@ data class ReplaySummary(
     val minutes: Long get() = totalMs / 60_000
     val hours: Long get() = totalMs / 3_600_000
 
-    /**
-     * Whether there is anything at all to draw.
-     *
-     * One track is enough. There was a minimum here — five minutes, on the
-     * reasoning that a chart of two songs is not a chart — and it was wrong in
-     * the only way that matters: someone who has just played a couple of songs
-     * and gone looking for the page they heard about is told they have not
-     * listened to anything, which is both untrue and indistinguishable from the
-     * feature being broken. A small Replay is a small Replay, and it grows.
-     */
+    /** Whether there is anything at all to draw. One track is enough. */
     val isEmpty: Boolean get() = songs.isEmpty()
 
     /** The hour of the day with the most listening, or null if nothing was. */

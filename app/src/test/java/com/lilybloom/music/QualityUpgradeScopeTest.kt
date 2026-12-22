@@ -5,24 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * How long an upgrade verdict is allowed to stand.
- *
- * `asked` records that a track has had its second look, so the every-five-
- * seconds offer from the cached-track path stops pestering a track already
- * dealt with. That is the right scope *within one playback* and the wrong
- * scope across two: the upgraded bytes live under their own rendition key and
- * the marked item URI goes with the queue entry that carried it, so the next
- * play of the same song reads the base cache entry — the YouTube copy — while
- * the verdict from the previous play says the question is settled.
- *
- * Measured on a device, same process, one session:
- *
- * ```
- *   23:38:28  substituted: 'Gehra Hua' … over YouTube at Dolby Atmos
- *   23:44:07  TIMING track selected: i1o1p_DD6TU (reason=3)   ← Opus, and no lookup at all
- * ```
- */
+/** How long an upgrade verdict is allowed to stand. `asked` records that a track has had its second
+ * look, so the every-five- seconds offer from the cached-track path stops pestering a track
+ * already dealt with. */
 class QualityUpgradeScopeTest {
 
     private val mediaId = "i1o1p_DD6TU"
@@ -42,12 +27,8 @@ class QualityUpgradeScopeTest {
         )
     }
 
-    /**
-     * The upgraded item itself must not re-open the question — that would have
-     * the swap that just happened searched for all over again. It is refused on
-     * its own terms by the marker rule in `couldStillUpgrade`; this only checks
-     * that the verdict is left standing for it.
-     */
+    /** The upgraded item itself must not re-open the question — that would have the swap that just
+     * happened searched for all over again. */
     @Test
     fun `the upgraded item does not re-open its own verdict`() {
         QualityUpgrade.markAnsweredForTest(mediaId)

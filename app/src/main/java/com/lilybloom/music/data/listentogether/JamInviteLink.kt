@@ -47,11 +47,8 @@ object JamInviteLink {
     /** Returns the normalized party code only for the public invite URL shape. */
     fun parse(value: String?): String? = parseInvite(value)?.code
 
-    /**
-     * Parses an incoming invite:
-     * 1. lilybloom://party/<CODE>?server=<SERVER>
-     * 2. https://lilybloom.kushagrasingh.in/invite/<CODE>?server=<SERVER>
-     */
+    /** Parses an incoming invite: 1. lilybloom://party/<CODE>?server=<SERVER> 2.
+     * https://lilybloom.kushagrasingh.in/invite/<CODE>?server=<SERVER> */
     fun parseInvite(value: String?): ParsedJamInvite? {
         val uri = runCatching { URI(value ?: return null) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null

@@ -1,12 +1,7 @@
 import { config } from '@/config';
 
-/**
- * An addon's media URL as the player fetches it. On the desktop app,
- * `https://host/path` becomes `lilybloom-media://host/path`, which the main
- * process fetches without an Origin (web/desktop/src/addons.ts): Tidal's CDN
- * answers 403 to any request that carries one, and a reply without CORS
- * headers would be silent inside Web Audio. Everything else is left alone.
- */
+/** An addon's media URL as the player fetches it. On the desktop app, `https://host/path` becomes
+ * `lilybloom-media://host/path`. */
 export const MEDIA_SCHEME = 'lilybloom-media';
 
 export function proxied(url: string): string {

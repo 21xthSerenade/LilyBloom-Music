@@ -61,11 +61,8 @@ export function formatCamelot(c: CamelotKey | null): string {
   return c ? `${c.num}${c.letter}` : '—';
 }
 
-/**
- * Harmonic compatibility score between two Camelot keys, for next-track
- * selection. Same key 3; ±1 same letter / relative major-minor 2.5;
- * +2 same letter ("energy boost") 1; everything else 0.
- */
+/** Harmonic compatibility score between two Camelot keys, for next-track selection. Same key 3; ±1
+ * same letter / relative major-minor 2.5; +2 same letter ("energy boost") 1; everything else 0. */
 export function camelotScore(from: CamelotKey, to: CamelotKey): number {
   const dist = (a: number, b: number) => Math.min((a - b + 12) % 12, (b - a + 12) % 12);
   if (from.letter === to.letter) {

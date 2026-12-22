@@ -5,32 +5,16 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/**
- * The card arrangement presets: one tap places every card (position, size
- * and angle), and the cards stay ordinary dragged
- * cards afterwards, so a preset is a starting point the hand can still
- * move, pinch and turn card by card.
- *
- * A preset is pure data. [slots] says where each card stands as shares of
- * the frame, which is also what the mini preview tile draws, and
- * [applyTo] turns those places into the per-card transforms the renderer
- * already understands. Nothing here knows about the editor's UI state.
- */
+/** The card arrangement presets: one tap places every card (position, size and angle), and the
+ * cards stay ordinary dragged cards afterwards, so a preset is a starting point the hand can still
+ * move, pinch and turn card by card. */
 internal enum class PosterArrangement {
     GRID, SHELF, TOWER, HERO, RING, CAROUSEL, STACK, STAIRS,
     DIAGONAL, FAN, VORTEX, GALLERY, POLAROID, MAGAZINE, CONCERT, RANDOM,
 }
 
-/**
- * One card's place in a preset: centre and width as shares of the frame,
- * [rotation] in degrees and [tilt3d] as its turn around the vertical axis.
- * A preset has no opinion about the layer against the person's photo:
- * that choice is the user's alone and applying a preset never resets it.
- * The 3D turn is the presets' star effect: every preset stands its cards at a real
- * angle, never flat, and the renderer projects that turn with the same
- * perspective the manual 3D slider uses. Deck order still follows song
- * order, lead card foremost.
- */
+/** One card's place in a preset: centre and width as shares of the frame, [rotation] in degrees and
+ * [tilt3d] as its turn around the vertical axis. */
 internal data class PosterArrangementSlot(
     val centerX: Float,
     val centerY: Float,
@@ -56,11 +40,8 @@ private fun spread(count: Int, from: Float, to: Float): List<Float> =
         List(count) { from + (to - from) * it / (count - 1) }
     }
 
-/**
- * Where [count] cards stand under this preset. [seed] only moves
- * [PosterArrangement.RANDOM], so a fresh roll is a fresh scatter while
- * every named layout is exactly itself every time.
- */
+/** Where [count] cards stand under this preset. [seed] only moves [PosterArrangement.RANDOM], so a
+ * fresh roll is a fresh scatter while every named layout is exactly itself every time. */
 internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterArrangementSlot> {
     val n = count.coerceIn(1, POSTER_MAX_SONGS)
     if (n == 1) {
@@ -281,20 +262,8 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
     }
 }
 
-/**
- * This preset as per-card transforms for [songIds] in deck order, ready to
- * replace the editor's transform map whole. Each card keeps its own surface
- * style, effect and layer against the photo, chosen or not; position, size,
- * flat angle and 3D turn are the preset's, so applying a preset always
- * shows its 3D star effect instead
- * of leaving whatever turn an earlier edit happened to set.
- *
- * The offsets are measured from the renderer's rolled deck, so the caller
- * also settles the design's scatter to zero: with no scatter the deck's
- * jitter and tilt vanish and every card lands exactly on its slot.
- * [anchorX] and [anchorY] are that deck's anchor as shares of the frame,
- * which the editor knows from whether a person stands in front.
- */
+/** This preset as per-card transforms for [songIds] in deck order, ready to replace the editor's
+ * transform map whole. */
 internal fun PosterArrangement.applyTo(
     songIds: List<String>,
     existing: Map<String, PosterCardTransform>,

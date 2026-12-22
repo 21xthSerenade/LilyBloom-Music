@@ -52,39 +52,26 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     // over cellular" case — see [PlayerSettings.canvasOverCellular] for why a
     // clip's own loop makes that worth guarding separately from a still image.
     val canvasAllowedNow = canvasEnabled && (meteredConnection != true || canvasOverCellular)
-    // Keyed on the song's identity rather than its videoId: a version switch
-    // swaps the videoId for another cut of the *same* song, and a canvas is
-    // searched for by title and artist — resetting here threw the clip out
-    // mid-loop, blanked the player down to the still sleeve and restarted it,
-    // which is the flicker. A different song keys differently and starts
-    // clean; the same-titled-impostor case is guarded where the clip is
-    // adopted, by [CanvasArtwork.matches].
+    // Keyed on the song's identity rather than its videoId: a version switch swaps the videoId for
+    // another cut of the *same* song, and a canvas is searched for by title and artist — resetting
+    // here threw the clip out mid-loop.
     var canvas by remember(song.title, song.artist) { mutableStateOf<CanvasArtwork?>(null) }
     LaunchedEffect(song.videoId, song.albumName, canvasAllowedNow, prioritizeSpotifyCanvas, disableSpotifyCanvas) {
         if (!canvasAllowedNow) {
             canvas = null
             return@LaunchedEffect
         }
-        // Anything already settled for this track paints immediately: a
-        // reopened player, or a track coming round again in the queue.
-        //
-        // Across a version switch the clip found for the last cut is carried
-        // over rather than dropped — same title and artist, so the same
-        // search, so the same clip — and only while it still *answers* to
-        // what is playing: [CanvasArtwork.matches] is what stops a preserved
-        // clip from being a different song's that happens to share a title.
+        // Anything already settled for this track paints immediately: a reopened player, or a
+        // track coming round again in the queue.
         canvas = PlayerPlatform.host.cachedCanvas(song)
             ?: canvas?.takeIf {
                 (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) &&
                     it.matches(song.title, song.artist, song.albumName)
             }
 
-        // The album name is looked up separately and lands a moment after the
-        // player opens, and it is the field that makes the catalogue searches
-        // match. Give it that moment: if it arrives, this effect restarts and
-        // all that was spent waiting is the wait. If it never does — a track
-        // with no album, or a lookup that failed — the search still goes out,
-        // just a beat later, which is imperceptible for decoration.
+        // The album name is looked up separately and lands a moment after the player opens, and it
+        // is the field that makes the catalogue searches match. Give it that moment: if it
+        // arrives, this effect restarts and all that was spent waiting is the wait.
         if (canvas == null && song.albumName == null) delay(ALBUM_SETTLE_MS)
         // Keep what an earlier pass found if this one comes back empty, rather
         // than pulling a playing clip out from under itself.
@@ -94,24 +81,14 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     return canvas?.takeIf { canvasAllowedNow && (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) }
 }
 
-/**
- * The full-size cover request, shared by the player and the AutoMix prepared cover so
- * a prepared decode is the entry the player then reads. Coil leaves size out of the
- * memory-cache key, and the blur and palette reads load the same URL at thumbnail
- * sizes; under a URL-only key their small decode could replace the full one, and the
- * next track's hold-over placeholder came up pixelated. The extra keeps the full-size
- * decode in its own slot; same-size widget requests use the same extra.
- */
+/** The full-size cover request, shared by the player and the AutoMix prepared cover so a prepared
+ * decode is the entry the player then reads. */
 internal fun playerCoverRequest(context: PlatformContext, artworkUrl: String?): ImageRequest.Builder =
     ImageRequest.Builder(context).data(artworkUrl).size(ART_PX)
         .memoryCacheKeyExtra(PLAYER_ART_MEMORY_CACHE_KEY_EXTRA, ART_PX.toString())
 
-/**
- * The player's cover: the one request every surface draws it from, whether it
- * has loaded, and the bounded retries after a failure.
- *
- * Everything here is keyed on the cover's [url] — see [rememberPlayerArtwork].
- */
+/** The player's cover: the one request every surface draws it from, whether it has loaded, and the
+ * bounded retries after a failure. */
 @Stable
 internal class PlayerArtwork(
     val url: String?,
@@ -119,41 +96,20 @@ internal class PlayerArtwork(
     /** The last track's cover, drawn in this one's place until it loads — see [lastCover]. */
     private val holdOver: MemoryCache.Key? = null,
 ) {
-    /**
-     * Whether the cover is on screen. Keyed on the artwork rather than on the
-     * track, because that is what it actually describes and because only Coil
-     * can set it back to true.
-     */
+    /** Whether the cover is on screen. Keyed on the artwork rather than on the track, because that
+     * is what it actually describes and because only Coil can set it back to true. */
     var loaded by mutableStateOf(false)
         private set
 
-    /**
-     * Which go at this cover we are on, and the reason there is more than one.
-     *
-     * Coil does not retry: a request that fails is over, and the state it leaves
-     * behind is the state this screen keeps until the model changes — which,
-     * keyed on the cover, means until the next track. One dropped connection at
-     * the wrong moment and the player showed its placeholder tile for a song it
-     * would have drawn perfectly a second later, with the widget and the
-     * notification both showing the cover from cache the whole time.
-     *
-     * Bounded and spaced, because the usual reason a cover fails is that there
-     * is no network at all, and a retry per recomposition — which is what an
-     * unremembered request effectively gave — is a spin, not a recovery.
-     */
+    /** Which go at this cover we are on, and the reason there is more than one. */
     var attempt by mutableIntStateOf(0)
         private set
 
     /** Latched on an error, and only upwards — cleared by the retry itself. */
     internal var failed by mutableStateOf(false)
 
-    /**
-     * The hold-over has been let go of: this cover failed for good, so the
-     * previous track's picture no longer stands in its place. Without this
-     * the placeholder outlived every retry — a video's artwork sitting in
-     * the next track's vinyl disc for the whole song, and nothing at all
-     * once the player remounted without a hold-over to inherit.
-     */
+    /** The hold-over has been let go of: this cover failed for good, so the previous track's
+     * picture no longer stands in its place. */
     private var holdOverDropped by mutableStateOf(false)
 
     /** This cover's memory-cache entry, once it has been drawn. */
@@ -168,43 +124,17 @@ internal class PlayerArtwork(
         shown = cover.cacheKey
     }
 
-    /**
-     * What the next cover should stand on while it loads: this one, or, if it
-     * never got as far as the screen — a track skipped straight past — the one
-     * it was standing on itself.
-     *
-     * Without it every new cover started from an empty painter, and the
-     * placeholder tile's music note showed between two perfectly good covers
-     * for as long as the decode took. That is longest for local files: a
-     * MediaStore album-art URI has no disk cache to come from.
-     */
+    /** What the next cover should stand on while it loads: this one, or, if it never got as far as
+     * the screen — a track skipped straight past — the one it was standing on itself. */
     val lastCover: MemoryCache.Key? get() = shown ?: holdOver?.takeUnless { holdOverDropped }
 
-    /**
-     * The one request for this cover, built once.
-     *
-     * Built once rather than inline at the sleeve, because Coil compares models
-     * to decide whether to start a new load, and two separately built requests
-     * are never equal — `ImageRequest` has no `equals`, and neither does the
-     * size resolver `.size()` hands it. Inline, *every recomposition* was a new
-     * load. The player recomposes at least twice a second off the position
-     * tick, and each pass pushed the painter back through Loading before it
-     * settled on Success again, which is exactly the [loaded] this screen hangs
-     * the full-bleed banner, the sleeve's shadow and its placeholder icon on.
-     *
-     * Remembered on the cover and the attempt, so it changes when the picture
-     * changes and when a retry is deliberately asked for, and at no other time.
-     */
+    /** The one request for this cover, built once. Built once rather than inline at the sleeve,
+     * because Coil compares models to decide whether to start a new load, and two separately built
+     * requests are never equal — `ImageRequest` has no `equals`. */
     val request: ImageRequest by derivedStateOf {
         val attempt = attempt
         playerCoverRequest(context, url)
             // Not part of the cache key, so the AutoMix prepared cover still shares it.
-            // The previous cover stands in first; with none to hold over
-            // (the player opened straight from a list), the row-sized
-            // copy that list already cached stands in instead, soft at
-            // sleeve size, and sharpens in place when the full copy
-            // lands. A miss is just the old empty sleeve: the
-            // placeholder key never triggers a fetch of its own.
             .placeholderMemoryCacheKey(
                 holdOver?.takeUnless { holdOverDropped }
                     ?: url?.artworkAt(ROW_ART_PX)?.let { MemoryCache.Key(it) },
@@ -288,11 +218,9 @@ internal class PlayerScrub {
     var value by mutableFloatStateOf(0f)
         private set
 
-    /**
-     * After releasing the scrubber the player needs to buffer before it
-     * reports the new position. Kept showing where the user dropped it so the
-     * handle doesn't snap back and then jump forward once loading finishes.
-     */
+    /** After releasing the scrubber the player needs to buffer before it reports the new position.
+     * Kept showing where the user dropped it so the handle doesn't snap back and then jump forward
+     * once loading finishes. */
     internal var pendingSeek by mutableStateOf<Float?>(null)
 
     /** Where the handle is drawn. */
@@ -322,24 +250,8 @@ internal fun rememberPlayerScrub(trackId: String, position: PlaybackPosition, du
     val scrub = remember { PlayerScrub() }
     var pendingSeek by scrub::pendingSeek
 
-    // Released as soon as the player's own position agrees with where the handle
-    // was dropped — and unconditionally a few seconds later whether it agrees or
-    // not.
-    //
-    // The agreement test alone is not enough, because it is the only thing that
-    // ever cleared the override: if the position never passes close to the
-    // target — a clamped or rejected seek, a rendition swapped underneath, a
-    // progress sample that steps straight over the window — nothing releases it
-    // and the handle sits frozen at the drop point for the rest of the track.
-    // Audio and lyrics follow the real position perfectly throughout, so the
-    // failure looks like a stuck seek bar on a track that is playing fine.
-    //
-    // Tolerance is absolute rather than a share of the duration: two percent is
-    // a quarter-second on a jingle and twelve seconds on a long mix, and it is
-    // the wall-clock gap that decides whether the handle appears to jump.
-    //
-    // Watched from inside the effect rather than keyed on the position, so the
-    // screen that owns this does not have to read the playhead to drive it.
+    // Released as soon as the player's own position agrees with where the handle was dropped — and
+    // unconditionally a few seconds later whether it agrees or not.
     LaunchedEffect(durationMs, pendingSeek) {
         val target = pendingSeek ?: return@LaunchedEffect
         if (durationMs <= 0) return@LaunchedEffect

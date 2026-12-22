@@ -16,12 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * A handle on the device's motor, obtained with [rememberHaptics].
- *
- * Cheap to hold and cheap to call: the capability probe and the compiled
- * [VibrationEffect]s live in [HapticDevice], one set for the whole process.
- */
+/** A handle on the device's motor, obtained with [rememberHaptics]. Cheap to hold and cheap to
+ * call: the capability probe and the compiled [VibrationEffect]s live in [HapticDevice], one set
+ * for the whole process. */
 actual class Haptics internal constructor(context: Context) {
     private val app = context.applicationContext
 
@@ -68,16 +65,8 @@ actual fun rememberHaptics(): Haptics {
 
 // ── The rhythms ───────────────────────────────────────────────────────────────
 
-/**
- * One beat of a pattern: which of the three short primitives to strike, how
- * hard relative to that primitive's nominal strength, and how long to wait
- * after the previous beat before striking it.
- *
- * Only the three genuinely *short* primitives are used. The platform also
- * offers rises, falls, thuds and a spin, and all of them run 80–500ms — long
- * enough that a two-beat pattern built from them would still be vibrating well
- * after the screen had finished responding.
- */
+/** One beat of a pattern: which of the three short primitives to strike, how hard relative to that
+ * primitive's nominal strength, and how long to wait after the previous beat before striking it. */
 private class Beat(val kind: Kind, val scale: Float, val gapMs: Long) {
     enum class Kind(
         /** Roughly how long the primitive itself lasts, for the waveform tiers. */
@@ -143,24 +132,8 @@ private fun rhythmOf(haptic: Haptic): List<Beat> = when (haptic) {
 
 // ── The motor ─────────────────────────────────────────────────────────────────
 
-/**
- * Resolves what this particular phone can do once, then renders every [Haptic]
- * into the best [VibrationEffect] available to it:
- *
- *  1. **Composition** (API 30+, primitives supported). Real rhythmic haptics —
- *     the beats are handed to the vibrator as primitives and it reproduces
- *     their character, not just their timing. This is the Pixel / recent
- *     Samsung path and what the patterns above were written for.
- *  2. **Waveform with amplitudes** (API 26+, `hasAmplitudeControl`). The same
- *     rhythm as on-pulses of varying strength. Cruder, still clearly a pattern
- *     rather than a buzz.
- *  3. **Plain waveform**. An on/off pattern on a motor with one volume, so only
- *     the timing survives — and the pulses have to be longer to be felt at all,
- *     which is why this tier drops a three-beat pattern to its two outer beats
- *     rather than letting the total run past ~80ms.
- *
- * Effects are immutable, so each one is compiled on first use and kept.
- */
+/** Resolves what this particular phone can do once, then renders every [Haptic] into the best
+ * [VibrationEffect] available to it. */
 private class HapticDevice private constructor(
     private val vibrator: Vibrator,
     private val canCompose: Boolean,
@@ -280,16 +253,8 @@ private class HapticDevice private constructor(
             )
         }
 
-        /**
-         * Reads Settings.System once and then only when it changes, rather than
-         * making a binder call on every tap.
-         *
-         * The key is marked deprecated and has no public replacement: it is
-         * still what the Settings app writes for "Touch feedback" and still the
-         * only readable answer. From API 33 the USAGE_TOUCH attribute means the
-         * platform applies the same preference itself, so there this check is
-         * belt-and-braces rather than the only thing honouring it.
-         */
+        /** Reads Settings.System once and then only when it changes, rather than making a binder
+         * call on every tap. */
         @Suppress("DEPRECATION")
         private fun systemHapticsWatcher(app: Context): () -> Boolean {
             val resolver = app.contentResolver
@@ -356,15 +321,8 @@ private object Primitives {
     }
 }
 
-/**
- * Tells the platform this buzz is touch feedback, which is what lets the system
- * scale or mute it alongside every other tap in the OS.
- *
- * Held by an object for the same reason as [Primitives] — [VibrationAttributes]
- * arrived in API 30, and the two-argument `vibrate` in 33 — so neither type is
- * named anywhere that loads on an older phone. A Kotlin `object` initialises on
- * first access, which makes this the cache as well.
- */
+/** Tells the platform this buzz is touch feedback, which is what lets the system scale or mute it
+ * alongside every other tap in the OS. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private object TouchVibration {
     private val attributes: VibrationAttributes = VibrationAttributes.Builder()

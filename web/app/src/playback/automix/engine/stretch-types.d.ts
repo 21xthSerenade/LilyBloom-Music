@@ -6,13 +6,9 @@
   export interface ScheduleOptions {
     /** AudioContext time for this change (seconds). Latency-compensated; schedule ahead when possible. */
     output?: number;
-    /**
-     * DANGER: the worklet keeps only ONE pending future change — each
-     * schedule() prunes everything after "now" and fast-forwards its map
-     * head to `outputTime` (default: now). Post changes only when imminent;
-     * see Deck.scheduleChange. Do not pass `outputTime` for future times —
-     * it consumes every segment before it.
-     */
+    /** DANGER: the worklet keeps only ONE pending future change — each schedule() prunes everything
+     * after "now" and fast-forwards its map head to `outputTime` (default: now). Post changes only
+     * when imminent; see Deck.scheduleChange. */
     outputTime?: number;
     /** Whether the node is processing audio. */
     active?: boolean;

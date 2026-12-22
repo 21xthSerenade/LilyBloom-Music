@@ -213,12 +213,9 @@ export function revertToOriginal(): boolean {
   return decks?.[active]?.engine.revertToOriginal() ?? false;
 }
 
-/**
- * Where the song in front is, in seconds, and whether it's moving. Its
- * element, except while a loop mix plays it from a deck: then the mix's own
- * beat clock, which loops and follows the tempo ramp (the element is paused
- * underneath). The lyrics and the seek bars read this.
- */
+/** Where the song in front is, in seconds, and whether it's moving. Its element, except while a
+ * loop mix plays it from a deck: then the mix's own beat clock, which loops and follows the tempo
+ * ramp (the element is paused underneath). */
 export function getPlayhead(): { sec: number; paused: boolean } | null {
   const audio = getAudio();
   const { mixing, nowPlaying } = usePlayer.getState();
@@ -369,11 +366,8 @@ let graph: AutomixGraph | null = null;
 let graphPromise: Promise<AutomixGraph | null> | null = null;
 /** The track AutoMix loaded on the back deck, for the handoff. */
 let mixLoaded: { videoId: string; track: LoadedTrack } | null = null;
-/**
- * A loop mix is running: the decks carry the sound and both elements are
- * paused or started by the mix, so their pause, waiting and ended events
- * aren't the user's and mustn't move the player.
- */
+/** A loop mix is running: the decks carry the sound and both elements are paused or started by the
+ * mix, so their pause, waiting and ended events aren't the user's and mustn't move the player. */
 let holding = false;
 
 /** Builds the Web Audio graph and the mix loop over the decks, once. */
@@ -451,11 +445,9 @@ function queued(entry: QueueEntry) {
 /** How long the loop mix waits for a song's lyrics before planning from the vocal mask alone. */
 const LYRICS_WAIT_MS = 8000;
 
-/**
- * Where a queued song is sung, from its synced lyrics (the same lookup, and
- * cache, as the lyrics panel). Null when it has no synced lyrics or they
- * don't arrive in time; the loop mix then falls back on the vocal mask.
- */
+/** Where a queued song is sung, from its synced lyrics (the same lookup, and cache, as the lyrics
+ * panel). Null when it has no synced lyrics or they don't arrive in time; the loop mix then falls
+ * back on the vocal mask. */
 async function sungSpans(videoId: string) {
   const { queue } = usePlayer.getState();
   const track = queue.find((e) => e.track.videoId === videoId)?.track;
@@ -574,12 +566,9 @@ function hintOf(track: Track, aliasVideoIds?: string[]): NowPlaying {
   };
 }
 
-// ---- Prefer Music Only --------------------------------------------------------------
-//
-// The phone's MusicOnlyPlayback: a music video plays as its catalogue song, and
-// never starts as the video first. A row's watch-queue entry pairs the two cuts,
-// so the song is one lookup away. The playing row and the next one are converted
-// ahead of time, which lets crossfade and Automix plan against the song.
+// ---- Prefer Music Only -------------------------------------------------------------- The
+// phone's MusicOnlyPlayback: a music video plays as its catalogue song, and never starts as the
+// video first.
 
 /** How long a row waits for its audio version before playing the video's own audio. */
 const MUSIC_ONLY_TIMEOUT_MS = 15_000;
@@ -606,12 +595,8 @@ function musicOnlyCut(videoId: string): Promise<Track | null> {
   ]).catch(() => null);
 }
 
-/**
- * Replaces queue[at] with its catalogue cut when it is a music video. A lookup
- * that finds nothing settles the row: it plays the video's own audio, without
- * the picture. Coalesced per video id, so a crossfade waiting on the answer
- * does not ask again on every tick.
- */
+/** Replaces queue[at] with its catalogue cut when it is a music video. A lookup that finds nothing
+ * settles the row: it plays the video's own audio, without the picture. */
 function convertMusicOnly(at: number): Promise<void> {
   if (!musicOnlyActive()) {
     console.warn('[music-only] inactive (setting off or in party)');
@@ -666,12 +651,8 @@ function convertNextMusicOnly(): void {
   if (index >= 0) void convertMusicOnly(index + 1);
 }
 
-// ---- Listen Together's two doors (playback/PartySync.kt) ----------------------------
-//
-// Every user action reports an intent through [partyHooks]; that is how the
-// party hears about it. What the party does to this player goes through
-// [partyPlayer] instead, which reports nothing, so a correction can never
-// come back around as a control.
+// ---- Listen Together's two doors (playback/PartySync.kt) ---------------------------- Every user
+// action reports an intent through [partyHooks]; that is how the party hears about it.
 
 export interface PartyHooks {
   /** The user did something to playback, or the queue moved on by itself. */
@@ -1152,12 +1133,7 @@ function warmNextAddonSearch() {
 
 // ---- AutoPlay ---------------------------------------------------------------------
 
-/**
- * How many AutoPlay tracks wait after the playing one (Autoplay.MAX_QUEUED_AUTOPLAY).
- * Topped back up on every track change, as on the phone: a suggestion that
- * starts playing is replaced by a new one at the end, rather than the whole
- * station arriving in one burst once the queue has run dry.
- */
+/** How many AutoPlay tracks wait after the playing one (Autoplay.MAX_QUEUED_AUTOPLAY). */
 const MAX_QUEUED_AUTOPLAY = 10;
 /** How many songs "Start radio" queues (the phone's radio page). */
 const RADIO_LENGTH = 25;
@@ -1167,11 +1143,8 @@ let autoplaySeed: string | null = null;
 /** Seeds that gave nothing new, so the same empty radio isn't asked for again. */
 const exhaustedSeeds = new Set<string>();
 
-/**
- * [anySeed]: when the playing track's radio has nothing new left, seed from
- * the latest earlier track in the queue whose radio still might (the empty
- * queue watchdog, ensureAutoplay).
- */
+/** [anySeed]: when the playing track's radio has nothing new left, seed from the latest earlier
+ * track in the queue whose radio still might (the empty queue watchdog, ensureAutoplay). */
 function refillAutoplay(force = false, anySeed = false): Promise<void> {
   const { autoplay, repeat, queue, index } = usePlayer.getState();
   if (!autoplay || repeat !== 'off' || index < 0) return Promise.resolve();
@@ -1231,13 +1204,7 @@ function refillAutoplay(force = false, anySeed = false): Promise<void> {
 const EMPTY_RETRY_MS = 15_000;
 let lastEmptyRetry = 0;
 
-/**
- * The watchdog for an AutoPlay that is on but has nothing after the playing
- * track. A top-up runs only when a track starts, so a radio that failed to
- * load (a network blip, the extension not ready yet), one dropped because the
- * track changed while it loaded, or a seed whose radio had nothing new left
- * the queue empty until the music stopped. Called as the track plays.
- */
+/** The watchdog for an AutoPlay that is on but has nothing after the playing track. */
 function ensureAutoplay() {
   const { autoplay, repeat, queue, index, status } = usePlayer.getState();
   if (!autoplay || repeat !== 'off' || index < 0 || status !== 'playing' || partyHooks?.inParty()) return;
@@ -1253,14 +1220,8 @@ function ensureAutoplay() {
 
 // ---- Crossfade ----------------------------------------------------------------------
 
-/**
- * The fade is stepped by a timer, not requestAnimationFrame: Chrome stops
- * frames altogether in a background tab, or a window covered by another,
- * which is where music usually plays from. The new track then sat at volume
- * 0 under the old one's end, silent until the tab was looked at again.
- * Timers keep running there (at most a second apart), and each step works
- * the volumes out from the clock, so a late step only lands further along.
- */
+/** The fade is stepped by a timer, not requestAnimationFrame: Chrome stops frames altogether in a
+ * background tab, or a window covered by another, which is where music usually plays from. */
 const FADE_STEP_MS = 40;
 
 let fade: { token: number; frame: number; pending: boolean } | null = null;
@@ -1360,17 +1321,8 @@ function maybeCrossfade() {
 /** How long the two cuts overlap when one replaces the other (the phone's smoothSwapCurrentTrackVersion). */
 const VERSION_FADE_MS = 1000;
 
-/**
- * Convert to Audio / Convert to Video: the song in front swapped for its other
- * cut, landing on the same moment by YouTube's own time map where it pairs the
- * two (playback/versionSwitch.ts). The other cut loads on the spare deck while
- * this one plays on, then the two crossfade, so the switch has no gap. The
- * queue entry keeps its place and id; only its track changes.
- *
- * Not in a Listen Together party (which cut to hear is a local choice, and the
- * party plays one track for everyone), and not while a crossfade or Automix
- * blend is using the spare deck.
- */
+/** Convert to Audio / Convert to Video: the song in front swapped for its other cut, landing on the
+ * same moment by YouTube's own time map where it pairs the two (playback/versionSwitch.ts). */
 export async function convertVersion(): Promise<void> {
   const { queue, index } = usePlayer.getState();
   const entry = queue[index];

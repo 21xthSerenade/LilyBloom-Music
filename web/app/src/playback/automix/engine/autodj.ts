@@ -56,11 +56,9 @@ export interface AutomixHost {
   finished(): void;
   /** LilyBloom Music: the two stretch decks the loop mix plays on (built on first use). */
   loopDecks(): Promise<[LoopDeck, LoopDeck]>;
-  /**
-   * LilyBloom Music: where [videoId] is sung, from its synced lyrics; null when it
-   * has none. The loop mix never loops a sung word, and these are its truest
-   * answer (the vocal mask is the fallback).
-   */
+  /** LilyBloom Music: where [videoId] is sung, from its synced lyrics; null when it has none. The
+   * loop mix never loops a sung word, and these are its truest answer (the vocal mask is the
+   * fallback). */
   sungSpans(videoId: string): Promise<SungSpans | null>;
   /**
    * LilyBloom Music: while a loop mix runs, the elements are paused and started by
@@ -79,11 +77,8 @@ export interface AutoDJSnapshot {
   transitionAt: number | null;
   transitionDuration: number | null;
   plan: TransitionPlan | null;
-  /**
-   * The stretch of the playing (outgoing) track the next blend covers, in its
-   * own seconds: planned while it is ahead, the real one once scheduled. For
-   * the seek bar's highlight, as on the phone.
-   */
+  /** The stretch of the playing (outgoing) track the next blend covers, in its own seconds: planned
+   * while it is ahead, the real one once scheduled. For the seek bar's highlight, as on the phone. */
   window: MixWindow | null;
   /** Seconds until the blend starts (negative once it has), when scheduled. */
   startsInSec: number | null;
@@ -107,12 +102,9 @@ const LOOP_SETUP_SEC = 15;
 const SCHEDULE_WINDOW_SEC = 12;
 const EMERGENCY_REMAINING_SEC = 10;
 
-/**
- * The auto-mix loop: preload the queue's next track into the idle deck as
- * the mix-out point approaches, schedule the blend, flip decks, repeat. All
- * timing decisions read the active deck's timeline; the tick only decides,
- * the Web Audio clock executes.
- */
+/** The auto-mix loop: preload the queue's next track into the idle deck as the mix-out point
+ * approaches, schedule the blend, flip decks, repeat. All timing decisions read the active deck's
+ * timeline; the tick only decides, the Web Audio clock executes. */
 export class AutoDJ {
   transitionBars = 16;
 
@@ -162,11 +154,9 @@ export class AutoDJ {
     };
   }
 
-  /**
-   * Where [videoId] is right now in its own seconds while a loop mix plays it
-   * from a deck (looping, at the ramped tempo); null when its element is
-   * what's playing it. The lyrics, the seek bar and a cancelled mix read this.
-   */
+  /** Where [videoId] is right now in its own seconds while a loop mix plays it from a deck
+   * (looping, at the ramped tempo); null when its element is what's playing it. The lyrics, the
+   * seek bar and a cancelled mix read this. */
   mixPlayhead(videoId: string): number | null {
     const plan = this.loopPlan;
     const times = this.loopTimes;
@@ -220,11 +210,8 @@ export class AutoDJ {
     this.push();
   }
 
-  /**
-   * The user took over (pause, seek, another track): drop the blend and the
-   * preloaded deck. The deck in front plays on, at full volume and rate 1
-   * once the glide is gone.
-   */
+  /** The user took over (pause, seek, another track): drop the blend and the preloaded deck. The
+   * deck in front plays on, at full volume and rate 1 once the glide is gone. */
   cancel(): void {
     this.loadToken++;
     if (this.loopTimes && this.blend && this.loopDecks) {
@@ -329,11 +316,7 @@ export class AutoDJ {
       // and the playing track ahead of it, if it's still waiting: its mix-out comes first
       analyzer.request(playing.videoId, tags(playing), true);
 
-      // LilyBloom Music, as the phone: only with both songs analysed is there a mix
-      // to plan. Until then nothing is drawn on the seek bar, and if they
-      // aren't ready in time the song plays to its end and crossfades there
-      // (a stub has no grid and no outro, so AutoMix's fallback lands at the
-      // last 12 s) rather than cutting away mid-song.
+      // LilyBloom Music, as the phone: only with both songs analysed is there a mix to plan.
       this.bothAnalyzed = this.currentAnalysis() !== null && analyzer.get(queued.videoId) !== null;
       const cur = asOutgoing(
         this.bothAnalyzed ? this.currentAnalysis()! : stubAnalysis(playing, front.durationSec),
@@ -444,11 +427,9 @@ export class AutoDJ {
     this.onTransition?.(cur, next, this.plan, this.transitionBars);
   }
 
-  /**
-   * LilyBloom Music: picks the bars to loop and loads both decks, in the background
-   * while the song plays. Decodes each song once (from the bytes the analysis
-   * kept) and holds only the stretch each deck plays.
-   */
+  /** LilyBloom Music: picks the bars to loop and loads both decks, in the background while the song
+   * plays. Decodes each song once (from the bytes the analysis kept) and holds only the stretch
+   * each deck plays. */
   private async prepareLoopMix(cur: TrackAnalysis, next: TrackAnalysis): Promise<void> {
     const key = `${cur.fileKey}>${next.fileKey}`;
     if (this.loopPreparing === key) return;

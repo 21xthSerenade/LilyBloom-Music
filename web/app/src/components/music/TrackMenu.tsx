@@ -274,11 +274,8 @@ function QuickActionsGroup({ track, signedIn, nowPlaying }: { track: Track; sign
   );
 }
 
-/**
- * The playing song's own rows: which copy ("Revert to Original" over an
- * addon's, "Upgrade Quality" over YouTube's) and which cut ("Convert to Audio"
- * / "Convert to Video").
- */
+/** The playing song's own rows: which copy ("Revert to Original" over an addon's, "Upgrade Quality"
+ * over YouTube's) and which cut ("Convert to Audio" / "Convert to Video"). */
 function NowPlayingItems({ track, onClose }: { track: Track; onClose: () => void }) {
   const stream = usePlayer((s) => (s.nowPlaying?.videoId === track.videoId ? s.nowPlaying.stream : null));
   const current = usePlayer((s) => s.nowPlaying?.videoId === track.videoId);
@@ -561,11 +558,9 @@ function TrackMenuItems({
   );
 }
 
-/**
- * The ⋯ button for a track: `'now-playing'` (miniplayer & full-screen player)
- * or `'outside'` (track rows, cards, and search results), matching Android's
- * SongActionsMenu without "Remove from cache" or "Lyrics offset".
- */
+/** The ⋯ button for a track: `'now-playing'` (miniplayer & full-screen player) or `'outside'`
+ * (track rows, cards, and search results), matching Android's SongActionsMenu without "Remove from
+ * cache" or "Lyrics offset". */
 export function TrackMenu({
   track,
   className,

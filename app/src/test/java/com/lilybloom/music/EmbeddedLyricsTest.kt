@@ -17,17 +17,8 @@ import org.junit.Test
 import java.io.File
 import kotlin.io.path.createTempDirectory
 
-/**
- * The reader and the three taggers have to agree, and nothing else checks that
- * they do: a download writes the file on a device and the player reads it back
- * on another run, so a disagreement between the two shows up as a downloaded
- * song that silently has no lyrics — which is exactly the bug this pair was
- * written for.
- *
- * Each test writes with the real tagger and reads with the real reader, so a
- * change to either side that breaks the pairing fails here rather than on a
- * phone. Placeholder text throughout; no real lyric appears in this file.
- */
+/** The reader and the three taggers have to agree, and nothing else checks that they do: a download
+ * writes the file on a device and the player reads it back on another run. */
 class EmbeddedLyricsTest {
 
     private val lrc = "[00:01.00]first line\n[00:05.00]second line"
@@ -129,11 +120,8 @@ class EmbeddedLyricsTest {
         assertEquals(lrc, EmbeddedLyrics.fromBytes(tagged))
     }
 
-    /**
-     * A cover is a `data` box too, and it sits in the same `ilst` as the lyrics.
-     * Reading the first one that turns up rather than the lyrics' own would
-     * hand a JPEG back as a string.
-     */
+    /** A cover is a `data` box too, and it sits in the same `ilst` as the lyrics. Reading the first
+     * one that turns up rather than the lyrics' own would hand a JPEG back as a string. */
     @Test
     fun `a cover alongside the lyrics is not mistaken for them`() {
         val tagged = Mp4Tagger.tag(
@@ -148,11 +136,9 @@ class EmbeddedLyricsTest {
         assertEquals(lrc, EmbeddedLyrics.fromBytes(tagged))
     }
 
-    /**
-     * The whole point of the second field: a word-synced download has to come
-     * back word-synced, or a downloaded song silently drops to whole-line
-     * highlighting while a streamed one keeps its syllables.
-     */
+    /** The whole point of the second field: a word-synced download has to come back word-synced, or
+     * a downloaded song silently drops to whole-line highlighting while a streamed one keeps its
+     * syllables. */
     @Test
     fun `word timings survive the write and the read, in all three containers`() {
         val words = listOf(
@@ -184,11 +170,8 @@ class EmbeddedLyricsTest {
         }
     }
 
-    /**
-     * The standard field must stay plain whatever else is written beside it —
-     * a reader without A2 shows `<00:01.00>` rather than skipping it, which is
-     * the reason there are two fields at all.
-     */
+    /** The standard field must stay plain whatever else is written beside it — a reader without A2
+     * shows `<00:01.00>` rather than skipping it, which is the reason there are two fields at all. */
     @Test
     fun `the portable field never carries word stamps`() {
         val words = listOf(
@@ -225,14 +208,8 @@ class EmbeddedLyricsTest {
 
     // ---- Offline packages ---------------------------------------------------
 
-    /**
-     * The one download with no container to read: an HLS or DASH package is a
-     * playlist over a directory of segments, so its lyrics are written beside
-     * it. They were written and never read for as long as offline packages have
-     * existed — a downloaded Tidal track showed no lyrics offline and went to
-     * the network for them online, which looks like a lyrics bug rather than a
-     * download one and so stayed hidden.
-     */
+    /** The one download with no container to read: an HLS or DASH package is a playlist over a
+     * directory of segments, so its lyrics are written beside it. */
     @Test
     fun `a package's lyrics come from the sidecar beside its playlist`() {
         val root = packageDir("lyrics.lrc" to lrc)

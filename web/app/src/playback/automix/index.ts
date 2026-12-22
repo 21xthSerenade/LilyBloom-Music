@@ -19,12 +19,8 @@ export interface AutomixGraph {
   dj: AutoDJ;
 }
 
-/**
- * Routes the player's two <audio> elements through Web Audio, one AutoMix
- * deck each, and builds the mix loop over them. A media element can be
- * routed only once, so this is for the life of the page; from then on the
- * elements stay at volume 1 and the graph carries volume and crossfades.
- */
+/** Routes the player's two <audio> elements through Web Audio, one AutoMix deck each, and builds
+ * the mix loop over them. */
 export function createAutomixGraph(
   audios: HTMLAudioElement[],
   host: (decks: Deck[]) => Omit<AutomixHost, 'ctx' | 'loopDecks'>,

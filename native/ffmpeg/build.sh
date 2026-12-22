@@ -1,24 +1,6 @@
-#!/usr/bin/env bash
-# Builds app/src/main/jniLibs/<abi>/libffmpegJNI.so: Media3's FFmpeg audio
-# decoder JNI (ffmpeg_jni.cc, beside this script) statically linked against
-# libavcodec + libavutil from librempeg.
-#
-# Why librempeg rather than FFmpeg: it is the only FFmpeg line with an AC-4
-# decoder, and AC-4 is what Dolby music downloads increasingly come as. Phones
-# with Dolby's own decoder never reach this library for it — the FFmpeg
-# renderer sits after MediaCodec in PlaybackService — so this is what plays
-# AC-4 everywhere else, along with ALAC, E-AC-3/AC-3, TrueHD and DTS.
-#
-# Licence: built with --enable-gpl --enable-version3 and without --enable-agpl
-# (in librempeg only avfilter's frame threading and the ffmpeg CLI are AGPL,
-# and neither is built), so the result is GPLv3, like the app. libavfilter is
-# built — librempeg's libavcodec will not configure without it — but with
-# --disable-everything it carries no filters.
-#
-# Run from any bash with GNU make, e.g. MSYS2 on Windows:
-#   D:/msys64/usr/bin/bash.exe -lc "/d/AndroidPorjects/LilyBloomMusic/native/ffmpeg/build.sh"
-# Needs: git, make, a host C compiler (HOST_CC, default gcc — configure only
-# probes it), and an Android NDK (ANDROID_NDK or the one pinned below).
+# !/usr/bin/env bash Builds app/src/main/jniLibs/<abi>/libffmpegJNI.so: Media3's FFmpeg audio
+# decoder JNI (ffmpeg_jni.cc, beside this script) statically linked against libavcodec + libavutil
+# from librempeg.
 set -euo pipefail
 
 LIBREMPEG_URL=https://github.com/librempeg/librempeg

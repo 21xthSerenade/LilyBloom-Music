@@ -53,12 +53,8 @@ class PrecisionAudioSinkTest {
         var supportsFormatReturn: Boolean = true
         var supportsFormatPredicate: ((Format) -> Boolean)? = null
 
-        /**
-         * Per-format support level, for delegates that accept some encodings
-         * natively and not others. This, rather than [supportsFormatPredicate],
-         * is what the sink reads when choosing an output encoding — only
-         * SUPPORTED_DIRECTLY means the delegate will really open that track.
-         */
+        /** Per-format support level, for delegates that accept some encodings natively and not
+         * others. */
         var formatSupportPredicate: ((Format) -> Int)? = null
 
         override fun setListener(listener: AudioSink.Listener) {
@@ -167,19 +163,8 @@ class PrecisionAudioSinkTest {
         .setSampleRate(48000)
         .build()
 
-    // ---- Bit-exactness -----------------------------------------------------
-    //
-    // These assert on the *samples handed to the delegate*, not on flags. The
-    // claim being checked is that with nothing switched on, the numbers
-    // arriving at AudioTrack are the numbers the decoder produced — so every
-    // test below builds a buffer of awkward integers, pushes it through, and
-    // compares what came out against what went in.
-    //
-    // This used to be gated behind a Bit-perfect mode, and these tests used to
-    // prove that the mode overrode a deliberately audible DSP chain. The mode
-    // is gone; what is left is the property that made it mostly redundant in
-    // the first place — an idle chain really is idle, and the conversion on
-    // either side of it round-trips exactly.
+    // ---- Bit-exactness ----------------------------------------------------- These assert on the
+    // *samples handed to the delegate*, not on flags.
 
     /** Every stage present but switched off, which is the shipping default. */
     private fun idleDspChain(): DspChain = DspChain(
@@ -188,12 +173,9 @@ class PrecisionAudioSinkTest {
         transition = TransitionFilterProcessor(),
     )
 
-    /**
-     * 16-bit in, 16-bit out, every sample identical.
-     *
-     * [PcmBoundary] scales by 32768 — a power of two — so the trip out to
-     * float and back recovers every original integer, both extremes included.
-     */
+    /** 16-bit in, 16-bit out, every sample identical. [PcmBoundary] scales by 32768 — a power of
+     * two — so the trip out to float and back recovers every original integer, both extremes
+     * included. */
     @Test
     fun `16-bit round trip is exact with an idle chain`() {
         val fakeDelegate = FakeAudioSink()
@@ -221,15 +203,7 @@ class PrecisionAudioSinkTest {
         }
     }
 
-    /**
-     * 24-bit in, float out, and the float carries the original integer exactly.
-     *
-     * Float is not a compromise here, it is the only container Media3 will open
-     * an AudioTrack with that holds 24 bits — `DefaultAudioSink` has just two
-     * linear-PCM output encodings, float and 16-bit. int24 fits inside float32's
-     * 24-bit significand, and `PcmBoundary` scales by 8388608, a power of two,
-     * so the value survives exactly and can be read straight back out.
-     */
+    /** 24-bit in, float out, and the float carries the original integer exactly. */
     @Test
     fun `24-bit goes to float and survives exactly`() {
         val fakeDelegate = FakeAudioSink()
@@ -263,11 +237,9 @@ class PrecisionAudioSinkTest {
         }
     }
 
-    /**
-     * On a route that will not open a float track, a 24-bit source has to come
-     * down to 16-bit — Media3 offers nothing in between — and the readout has
-     * to say so rather than claim a guarantee it is not keeping.
-     */
+    /** On a route that will not open a float track, a 24-bit source has to come down to 16-bit —
+     * Media3 offers nothing in between — and the readout has to say so rather than claim a
+     * guarantee it is not keeping. */
     @Test
     fun `reports inexact when the route refuses float`() {
         val fakeDelegate = FakeAudioSink()
@@ -281,13 +253,9 @@ class PrecisionAudioSinkTest {
         assertFalse(AudioOutputStatus.current.value.outputExact)
     }
 
-    /**
-     * `supportsFormat` is not a strong enough gate to pick float on, and this
-     * pins that down: with float output off, `DefaultAudioSink.getFormatSupport`
-     * rewrites a float format to 16-bit and still answers
-     * SUPPORTED_WITH_TRANSCODING, so `supportsFormat` returns true about a track
-     * it is about to downconvert. Only SUPPORTED_DIRECTLY means "yes, natively".
-     */
+    /** `supportsFormat` is not a strong enough gate to pick float on, and this pins that down: with
+     * float output off, `DefaultAudioSink.getFormatSupport` rewrites a float format to 16-bit and
+     * still answers SUPPORTED_WITH_TRANSCODING. */
     @Test
     fun `float is taken only when the delegate supports it directly`() {
         val transcoding = FakeAudioSink().apply {
@@ -308,16 +276,8 @@ class PrecisionAudioSinkTest {
         }
     }
 
-    /**
-     * With float output off, the sink must not tell Media3 that a float format
-     * is supported *directly*.
-     *
-     * `MediaCodecAudioRenderer.getMediaFormat` reads exactly that answer to
-     * decide whether to ask the decoder for float output. Overstating it made
-     * every decoder emit float even on the 16-bit speaker path, so a plain
-     * 16-bit source arrived here as Float32 and was then reported as converted
-     * on the way out — when the round trip recovers it exactly.
-     */
+    /** With float output off, the sink must not tell Media3 that a float format is supported
+     * *directly*. */
     @Test
     fun `float input is not claimed as direct when float output is off`() {
         val floatOff = createSink(FakeAudioSink(), enableFloatOutput = false)
@@ -335,13 +295,9 @@ class PrecisionAudioSinkTest {
         )
     }
 
-    /**
-     * 32-bit integer PCM is reported as inexact, because it is.
-     *
-     * Float32 carries 24 bits of significand and `DefaultAudioSink` will not
-     * open a 32-bit integer track, so eight bits are lost whatever this app
-     * does. The readout says so rather than claiming otherwise.
-     */
+    /** 32-bit integer PCM is reported as inexact, because it is. Float32 carries 24 bits of
+     * significand and `DefaultAudioSink` will not open a 32-bit integer track, so eight bits are
+     * lost whatever this app does. */
     @Test
     fun `32-bit PCM is admitted to be inexact`() {
         val fakeDelegate = FakeAudioSink()
@@ -354,15 +310,9 @@ class PrecisionAudioSinkTest {
         )
     }
 
-    /**
-     * A multichannel stream still gets the DSP chain.
-     *
-     * Dolby (E-AC-3 JOC) decodes to 5.1, and a two-channel cap here used to
-     * drop the sink onto its legacy path for every immersive track — taking the
-     * equaliser out of the signal entirely, and silently. Nothing about the
-     * conversion or the filters is stereo-specific, so nothing about them
-     * should be gated on it.
-     */
+    /** A multichannel stream still gets the DSP chain. Dolby (E-AC-3 JOC) decodes to 5.1, and a
+     * two-channel cap here used to drop the sink onto its legacy path for every immersive track —
+     * taking the equaliser out of the signal entirely, and silently. */
     @Test
     fun `precision stays active for a 5 point 1 stream`() {
         val fakeDelegate = FakeAudioSink()
@@ -402,16 +352,7 @@ class PrecisionAudioSinkTest {
         assertFalse(AudioOutputStatus.current.value.dspAvailable)
     }
 
-    /**
-     * A decoder buffer bigger than one block is split, and each piece carries
-     * its own timestamp.
-     *
-     * `DefaultAudioSink` compares every new buffer's presentation time against
-     * where it expects to be, and resyncs the clock once the two differ by
-     * 200ms. Handing it the same timestamp for each piece grew that gap by a
-     * block at a time, so a long enough buffer drifted the position readout
-     * away from the audio.
-     */
+    /** A decoder buffer bigger than one block is split, and each piece carries its own timestamp. */
     @Test
     fun `split sub-blocks advance the presentation timestamp`() {
         val fakeDelegate = FakeAudioSink()
@@ -564,11 +505,9 @@ class PrecisionAudioSinkTest {
         assertEquals(MimeTypes.AUDIO_AAC, fakeDelegate.configuredConfig!!.format.sampleMimeType)
     }
 
-    /**
-     * Past 7.1 the precision path steps aside rather than sizing a buffer off
-     * a channel count nothing here produces. 5.1 and 7.1 themselves are
-     * handled — see `precision stays active for a 5 point 1 stream`.
-     */
+    /** Past 7.1 the precision path steps aside rather than sizing a buffer off a channel count
+     * nothing here produces. 5.1 and 7.1 themselves are handled — see `precision stays active for
+     * a 5 point 1 stream`. */
     @Test
     fun `configure falls back beyond the channel ceiling`() {
         val fakeDelegate = FakeAudioSink()
@@ -999,18 +938,9 @@ class PrecisionAudioSinkTest {
         assertEquals(AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY, sink.getFormatSupport(pcm32Format))
     }
 
-    /**
-     * With float output off, every *integer* PCM input is still consumed
-     * natively — the precision path decodes all of them into its Float32 block
-     * without Media3 transcoding first — but a float input is not, because the
-     * track it ends up on will be 16-bit.
-     *
-     * The distinction matters beyond bookkeeping:
-     * `MediaCodecAudioRenderer.getMediaFormat` asks this exact question about a
-     * float format and requests float decoder output only on a DIRECTLY. An
-     * unconditional yes here made every decoder emit float even on the 16-bit
-     * speaker path.
-     */
+    /** With float output off, every *integer* PCM input is still consumed natively — the precision
+     * path decodes all of them into its Float32 block without Media3 transcoding first — but a
+     * float input is not, because the track it ends up on will be 16-bit. */
     @Test
     fun `getFormatSupport with float output disabled reports integer PCM directly and float as transcoding`() {
         val fakeDelegate = FakeAudioSink()
@@ -1242,17 +1172,8 @@ class PrecisionAudioSinkTest {
         assertFalse("Trailing incomplete frame bytes must be consumed so buffer finishes", inputBuffer.hasRemaining())
     }
 
-    /**
-     * A 24-bit preference is read as "more than 16 bits, please" and answered
-     * with float, never with a packed-24-bit track.
-     *
-     * `DefaultAudioSink.configure` inserts either `ToFloatPcmAudioProcessor` or
-     * `ToInt16PcmAudioProcessor` for every linear-PCM input encoding, so it has
-     * no 24-bit AudioTrack path at all. Handing it a 24-bit format got the
-     * samples quantized here and then converted again downstream — to 16-bit
-     * whenever float output was off — for no gain over asking for float in the
-     * first place.
-     */
+    /** A 24-bit preference is read as "more than 16 bits, please" and answered with float, never
+     * with a packed-24-bit track. */
     @Test
     fun `a 24-bit preference is honoured as float, since Media3 has no 24-bit track`() {
         val fakeDelegate = FakeAudioSink()

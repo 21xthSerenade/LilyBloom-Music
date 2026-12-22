@@ -18,16 +18,8 @@ import androidx.core.graphics.ColorUtils
 /** LilyBloom Music's own colours, for when there is no cover to take them from. */
 val BrandMesh = listOf(Color(0xFFFA2D48), Color(0xFF7B2FF7), Color(0xFFFF7A45), Color(0xFF2E1A8A))
 
-/**
- * The phone player's backdrop, sized for a watch.
- *
- * Same four colours — the phone sends the ones its own player computed — tuned
- * the same way and laid out at the same anchors. What the watch leaves out is
- * the full-screen blur the phone draws them through: on a 450px round screen
- * the radial falloff alone already reads as a mesh, and a blur layer is the one
- * thing that would cost real GPU time here. Drawn from a cache, so it is
- * redrawn only while the colours crossfade on a track change.
- */
+/** The phone player's backdrop, sized for a watch. Same four colours — the phone sends the ones its
+ * own player computed — tuned the same way and laid out at the same anchors. */
 @Composable
 fun MeshBackground(colors: List<Color>, modifier: Modifier = Modifier) {
     val tuned = remember(colors) {

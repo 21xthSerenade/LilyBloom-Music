@@ -54,15 +54,8 @@ import com.lilybloom.music.ui.replay.sendIntent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Sharing a card of the year story: the card itself, as it stood when it had
- * finished playing, not one of the ordinary Replay's posters.
- *
- * The card is laid out at full story size and drawn into a layer that the
- * preview shows scaled down, and once its artwork has had a moment to arrive
- * that layer is read back as the picture. So what is sent is what was seen,
- * at the phone's own resolution, with nothing drawn twice by hand.
- */
+/** Sharing a card of the year story: the card itself, as it stood when it had finished playing, not
+ * one of the ordinary Replay's posters. */
 @Composable
 fun ReplayYearShareSheet(year: ReplayYear, slide: YearSlide, onDismiss: () -> Unit) {
     val context = LocalContext.current

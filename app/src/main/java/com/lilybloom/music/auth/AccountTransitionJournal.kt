@@ -9,11 +9,8 @@
  */
 package com.lilybloom.music.auth
 
-/**
- * Persisted journal for an in-flight account transition. Kept separate from
- * [AuthStore] so restart/recovery behavior can be exercised without opening
- * Android encrypted preferences.
- */
+/** Persisted journal for an in-flight account transition. Kept separate from [AuthStore] so
+ * restart/recovery behavior can be exercised without opening Android encrypted preferences. */
 internal class AccountTransitionJournal(
     private val fromKey: String,
     private val toKey: String,

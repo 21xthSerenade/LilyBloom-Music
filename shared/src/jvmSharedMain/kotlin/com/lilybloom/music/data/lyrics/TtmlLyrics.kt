@@ -7,26 +7,8 @@ import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import org.xml.sax.InputSource
 
-/**
- * Apple Music's word-timed lyric format.
- *
- * A document is `<p>` per sung line, each holding one `<span>` per syllable
- * with its own `begin`/`end`:
- *
- * ```xml
- * <p begin="27.395" end="28.960" ttm:agent="v1">
- *   <span begin="27.395" end="27.549">I</span>
- *   <span begin="27.549" end="27.740">been</span>
- * </p>
- * ```
- *
- * Syllables of one word are written as adjacent spans with no whitespace
- * between them ("e" + "nough"), so whitespace — not the span boundary — is
- * what separates words. That is the whole trick to reading this format.
- *
- * Parsed with DOM rather than a pull parser so this stays plain JVM code and
- * can be unit tested off-device.
- */
+/** Apple Music's word-timed lyric format. A document is `<p>` per sung line, each holding one
+ * `<span>` per syllable with its own `begin`/`end`. */
 object TtmlLyrics {
 
     /**
@@ -35,12 +17,8 @@ object TtmlLyrics {
      */
     private val SKIPPED_ROLES = setOf("x-translation", "x-roman")
 
-    /**
-     * The answering vocal. It is this line, sung by a second voice over the
-     * lead and often past the *next* line's stamp, so it is collected apart
-     * and carried as [LyricLine.background] — run into the lead's own words it
-     * dragged the sweep along and the tail of the line was skipped.
-     */
+    /** The answering vocal. It is this line, sung by a second voice over the lead and often past
+     * the *next* line's stamp, so it is collected apart and carried as [LyricLine.background]. */
     private const val BACKGROUND_ROLE = "x-bg"
 
     fun parse(ttml: String): List<LyricLine> = runCatching {
@@ -48,15 +26,8 @@ object TtmlLyrics {
             // The document declares four namespaces and we address attributes
             // by their qualified names (ttm:agent), so leave prefixes intact.
             isNamespaceAware = false
-            // Lyrics arrive from a third-party host; refuse to resolve
-            // anything the document asks us to go and fetch.
-            //
-            // Every one of these is optional, and asking a parser for a feature
-            // it does not have is an exception rather than a no — Android's
-            // Expat-backed factory rejects the Apache name outright, which
-            // aborted the whole parse and left every Apple source on the device
-            // returning nothing at all. So each is attempted on its own, and
-            // the hardening is whatever the parser in hand will agree to.
+            // Lyrics arrive from a third-party host; refuse to resolve anything the document asks
+            // us to go and fetch.
             harden("http://apache.org/xml/features/disallow-doctype-decl")
             harden("http://xml.org/sax/features/external-general-entities", false)
             harden("http://xml.org/sax/features/external-parameter-entities", false)
@@ -86,11 +57,9 @@ object TtmlLyrics {
         runCatching { setFeature(feature, value) }
     }
 
-    /**
-     * The `<ttm:agent>` declarations in the head, as id to type — `person`,
-     * `group`, `other`. A document that names its voices without describing
-     * them is common enough that [lineAlignments] guesses rather than gives up.
-     */
+    /** The `<ttm:agent>` declarations in the head, as id to type — `person`, `group`, `other`. A
+     * document that names its voices without describing them is common enough that
+     * [lineAlignments] guesses rather than gives up. */
     private fun agentTypes(document: org.w3c.dom.Document): Map<String, String> {
         val agents = document.getElementsByTagName("ttm:agent")
             .takeIf { it.length > 0 }
@@ -105,25 +74,8 @@ object TtmlLyrics {
         return types
     }
 
-    /**
-     * An attribute named with a prefix, read the same way on both DOM
-     * implementations this runs on.
-     *
-     * The parser above is deliberately not namespace-aware, and the two
-     * implementations disagree about what that makes an attribute called. The
-     * JVM's keeps `ttm:agent` whole, so [Element.getAttribute] finds it.
-     * Android's, built on Expat, files it under its local name — so the same
-     * call returns `""` on a phone.
-     *
-     * That difference is invisible from a unit test, which runs on the JVM: the
-     * duet layout passed every test and shipped with every line drawn down the
-     * left, because on the device no paragraph appeared to name a voice at all.
-     * The same applies to `ttm:role`, which is how the answering vocal is told
-     * apart from the lead, and to `xml:id`.
-     *
-     * So: ask for the whole name, and if nothing comes back, look through the
-     * attributes for one that ends in it.
-     */
+    /** An attribute named with a prefix, read the same way on both DOM implementations this runs
+     * on. */
     private fun Element.qualified(name: String): String {
         getAttribute(name).takeIf { it.isNotEmpty() }?.let { return it }
         val local = name.substringAfter(':')
@@ -179,15 +131,7 @@ object TtmlLyrics {
         )
     }
 
-    /**
-     * Flattens a paragraph into timed spans and the whitespace between them.
-     * Nested spans (Apple wraps background vocals, and occasionally whole
-     * phrases, in an outer timed span) recurse to their leaves, so only the
-     * innermost timings — the ones actually per-syllable — survive.
-     *
-     * Spans marked [BACKGROUND_ROLE] and everything under them go to
-     * [backing] instead of [out], which is what keeps the two voices apart.
-     */
+    /** Flattens a paragraph into timed spans and the whitespace between them. */
     private fun collect(node: Node, out: MutableList<Piece>, backing: MutableList<Piece>) {
         val children = node.childNodes
         for (i in 0 until children.length) {
@@ -224,13 +168,9 @@ object TtmlLyrics {
         return false
     }
 
-    /**
-     * Glues syllables back into words. A word ends at the first whitespace
-     * after it — whether that whitespace is a text node between two spans or
-     * part of a span's own text — and its span runs from the first syllable's
-     * start to the last one's end. Each span's own timing is kept on the word
-     * as a [LyricSyllable], which is what the sweep follows.
-     */
+    /** Glues syllables back into words. A word ends at the first whitespace after it — whether that
+     * whitespace is a text node between two spans or part of a span's own text — and its span runs
+     * from the first syllable's start to the last one's end. */
     private fun mergeIntoWords(pieces: List<Piece>): List<LyricWord> {
         val words = mutableListOf<LyricWord>()
         val current = StringBuilder()

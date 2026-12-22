@@ -75,12 +75,8 @@ internal fun WearOsSettingsRow(onClick: () -> Unit) {
     )
 }
 
-/**
- * Settings → LilyBloom Music for Wear OS, a page of its own: every watch paired with
- * this phone, whether it has this build of LilyBloom Music, and the one action that
- * makes it so. Install switches the page to the steps for it; Back steps out of
- * them before it leaves the page.
- */
+/** Settings → LilyBloom Music for Wear OS, a page of its own: every watch paired with this phone,
+ * whether it has this build of LilyBloom Music, and the one action that makes it so. */
 @Composable
 fun WearOsScreen(contentPadding: PaddingValues, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -208,12 +204,9 @@ private fun ActionPill(text: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * The first install: what to switch on, on the watch, and the six digits.
- * Everything else — finding the watch on the Wi-Fi, pairing, installing,
- * opening it — is done here, the way `adb pair` and `adb install` would from a
- * computer.
- */
+/** The first install: what to switch on, on the watch, and the six digits. Everything else —
+ * finding the watch on the Wi-Fi, pairing, installing, opening it — is done here, the way `adb
+ * pair` and `adb install` would from a computer. */
 @Composable
 private fun InstallSteps(nodeId: String, watchName: String, onDone: () -> Unit) {
     val context = LocalContext.current

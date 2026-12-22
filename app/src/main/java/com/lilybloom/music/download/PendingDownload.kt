@@ -14,11 +14,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-/**
- * The minimum durable description of a queued download. The full [Song] is
- * intentionally not serialized; the resolver only needs these fields to
- * rebuild the row and its destination metadata after a process restart.
- */
+/** The minimum durable description of a queued download. The full [Song] is intentionally not
+ * serialized; the resolver only needs these fields to rebuild the row and its destination metadata
+ * after a process restart. */
 @Serializable
 internal data class PendingDownload(
     val videoId: String,
@@ -33,12 +31,9 @@ internal data class PendingDownload(
     val sourceHiRes: Boolean = false,
     val from: String? = null,
     val enqueuedAt: Long = 0L,
-    /**
-     * TrackMatcher.targetOf reads it to pick the explicit or the clean cut when
-     * a download is matched on another source; without it a download resumed
-     * after process death could come back as the radio edit. Defaulted, so a
-     * journal written before this field still decodes.
-     */
+    /** TrackMatcher.targetOf reads it to pick the explicit or the clean cut when a download is
+     * matched on another source; without it a download resumed after process death could come back
+     * as the radio edit. */
     val isExplicit: Boolean? = null,
 ) {
     fun toSong(): Song = Song(
@@ -87,13 +82,7 @@ internal object DownloadJobCodec {
             .getOrDefault(emptyList())
 }
 
-/**
- * The jobs still worth resuming when a drain stops, in journal order.
- *
- * A track with no journal entry (one fetched by [Downloads.downloadNow]) has
- * nowhere to be restored from and is not included; everything with one keeps
- * its original place whether it was waiting or already running.
- */
+/** The jobs still worth resuming when a drain stops, in journal order. */
 internal fun recoverableDownloads(
     ids: Collection<String>,
     jobs: Map<String, PendingDownload>,

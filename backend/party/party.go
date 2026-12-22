@@ -257,11 +257,8 @@ func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex in
 	p.touchQueue(memberId)
 }
 
-// nearestIndexOf finds videoId in queue closest to around: the slot right after
-// it first (the queue moving on), then the one before it (going back), then
-// the nearest copy either way. A queue can hold one track twice, once played
-// and once to come, and the first copy from the top is the wrong one as often
-// as not.
+// nearestIndexOf finds videoId in queue closest to around: the slot right after it first (the
+// queue moving on), then the one before it (going back), then the nearest copy either way.
 func nearestIndexOf(queue []*Track, videoId string, around int) int {
 	if around+1 >= 0 && around+1 < len(queue) && queue[around+1].VideoId == videoId {
 		return around + 1
@@ -288,12 +285,8 @@ func nearestIndexOf(queue []*Track, videoId string, around int) int {
 	return best
 }
 
-// withoutQueuedAutoplay drops AutoPlay suggestions that are already waiting
-// after the current track, or repeated within the batch. Two devices can both
-// believe they supply AutoPlay for a moment (a host reconnecting), and one can
-// retry before its first batch has echoed back; either way the same station
-// arrives twice and the queue shows every suggestion twice. Tracks somebody
-// queued by hand are never filtered: queueing a song twice is allowed.
+// withoutQueuedAutoplay drops AutoPlay suggestions that are already waiting after the current
+// track, or repeated within the batch.
 func withoutQueuedAutoplay(queue []*Track, queueIndex int, tracks []*Track) []*Track {
 	waiting := make(map[string]bool)
 	for i := queueIndex + 1; i < len(queue); i++ {
@@ -527,12 +520,9 @@ type Party struct {
 	Members    map[string]*Member
 	Playback   *PlaybackState
 	MaxMembers int
-	// HostOnlyControl restricts every playback and queue action to the host.
-	//
-	// Deliberately on Party rather than on PlaybackState: it changes rarely and
-	// PlaybackState.ToWire rides the heartbeat to every device every few
-	// seconds. It travels with MaxMembers on the members frame instead, which
-	// is only sent when something about the membership actually changes.
+	// HostOnlyControl restricts every playback and queue action to the host. Deliberately on Party
+	// rather than on PlaybackState: it changes rarely and PlaybackState.ToWire rides the heartbeat to
+	// every device every few seconds.
 	HostOnlyControl bool
 	CreatedAtMs     int64
 	TouchedAtMs     int64
@@ -576,21 +566,7 @@ func (p *Party) Host() *Member {
 	return nil
 }
 
-// Join creates a member, or returns the existing one when the device is
-// already in the party.
-//
-// Rejoining has to prove it is the same device session, because the device id
-// is derived from the install and is not a secret: anyone who learns it would
-// otherwise be handed that member's token — host included. [rejoinToken] is the
-// token issued when the membership was created, and a rejoin without a matching
-// one is refused rather than quietly creating a second member or taking over the
-// first.
-//
-// The token is deliberately *not* rotated on a successful rejoin. Rotating it
-// would make a retry after a lost response fail with the token the client still
-// holds, leaving that device locked out until its stale member expires; keeping
-// it makes rejoin idempotent, and it is replaced only when the membership itself
-// goes away.
+// Join creates a member, or returns the existing one when the device is already in the party.
 func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, rejoinToken string) (*Member, error) {
 	now := clock.NowMs()
 	// Rejoining device check
@@ -665,12 +641,7 @@ func (p *Party) SetHostOnlyControl(member *Member, enabled bool) error {
 	return nil
 }
 
-// MayControl reports whether this member is allowed to drive playback and the
-// queue right now.
-//
-// The host always may. Everyone else may until the host says otherwise — which
-// is the behaviour this feature shipped with and stays the default for a party
-// that never touches the setting.
+// MayControl reports whether this member is allowed to drive playback and the queue right now.
 func (p *Party) MayControl(member *Member) bool {
 	return !p.HostOnlyControl || member.IsHost
 }

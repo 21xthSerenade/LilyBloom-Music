@@ -294,16 +294,9 @@ double DownbeatAtOrBefore(const std::vector<double>& downbeats, double target, d
   return found == downbeats.begin() ? downbeats.front() : *(found - 1);
 }
 
-// Sparse 4096-point Hann frames feed chroma templates and broad spectral bands.
-// FFT power is log-compressed before aggregation; chroma is sum-normalized and
-// the vocal value is a bounded spectral heuristic rather than a classifier.
-// Band ratios and flatness map to a probability that a voice is present. Shared
-// by the per-frame curve and the track-wide summary so the two cannot drift.
-//
-// Compress spectral power before comparing bands. Raw FFT power lets kick
-// drums and bass overwhelm the much wider voice band, which made vocal-led
-// tracks look instrumental. Flatness adds a small boost for speech-like
-// broadband detail without making it the primary signal.
+// Sparse 4096-point Hann frames feed chroma templates and broad spectral bands. FFT power is
+// log-compressed before aggregation; chroma is sum-normalized and the vocal value is a bounded
+// spectral heuristic rather than a classifier.
 double VocalProbabilityFrom(double low, double vocal, double high, double flatness) {
   const double total = low + vocal + high;
   const double mid_ratio = vocal / std::max(1e-12, total);
@@ -665,11 +658,8 @@ AnalysisResult AnalyzeAudio(
       : Clamp(low_frames[low_cursor].energy / low_reference, 0, 1.5);
     result.low_energy_curve.push_back({point.time, energy});
   }
-  // The mask stays parallel to energy_curve -- callers index the two together --
-  // so the analysis frames are resampled onto that grid rather than shipped on
-  // their own. Frames are ~0.65s apart and the curve is ~1s, so nearest-frame
-  // is close enough; silence keeps the loudness gate so a quiet passage cannot
-  // read as singing on spectral shape alone.
+  // The mask stays parallel to energy_curve -- callers index the two together -- so the analysis
+  // frames are resampled onto that grid rather than shipped on their own.
   size_t frame_cursor = 0;
   for (const EnergyPoint& point : result.energy_curve) {
     while (frame_cursor + 1 < vocal_frames.size() &&

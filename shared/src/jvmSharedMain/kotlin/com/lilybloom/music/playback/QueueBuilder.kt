@@ -3,25 +3,9 @@ package com.lilybloom.music.playback
 import com.lilybloom.music.data.model.Song
 import java.util.Locale
 
-/**
- * Builds the station that plays on after a one-off song.
- *
- * Shared: Android and the desktop assemble the same station from the same
- * watch queue, so the de-duplication and the per-artist caps are one
- * implementation rather than two that drift.
- *
- * Two problems this exists to solve:
- *
- *  - YouTube's watch queues routinely carry the same recording twice — the
- *    official audio and the music video are separate videoIds with near
- *    identical titles — so de-duping on id alone lets a track play, then play
- *    again as its video. Songs are matched on a normalised title plus lead
- *    artist instead.
- *
- *  - A radio mix leans hard on the seed's own artist. Capping how many tracks
- *    any one artist contributes keeps a station from turning into a single
- *    artist's discography.
- */
+/** Builds the station that plays on after a one-off song. Shared: Android and the desktop assemble
+ * the same station from the same watch queue, so the de-duplication and the per-artist caps are
+ * one implementation rather than two that drift. */
 object QueueBuilder {
 
     /** No more than this many tracks by one artist in a single batch. */
@@ -43,13 +27,9 @@ object QueueBuilder {
         val seedArtists = existing.lastOrNull()?.artist?.let(::artistSet).orEmpty()
         val out = mutableListOf<Song>()
 
-        // A mix pairs all but every track with its own music-video upload —
-        // the same recording under a different id, titled far enough apart
-        // ("Dildaara (Stand By Me)" against "Lyrical Video: Dildara Song")
-        // that no title match will catch it. The catalogue cut is the one a
-        // music app wants; videos only stand in when there is nothing else.
-        // [preferVideos] turns that round for a station playing on from a music
-        // video: its videos, where the mix has enough of them to be one.
+        // A mix pairs all but every track with its own music-video upload — the same recording
+        // under a different id, titled far enough apart ("Dildaara (Stand By Me)" against "Lyrical
+        // Video: Dildara Song") that no title match will catch it.
         val songsOnly = candidates.filterNot { it.isVideo }
         val videosOnly = candidates.filter { it.isVideo }
         val ordered = when {
@@ -97,11 +77,9 @@ object QueueBuilder {
         return left.isEmpty() || right.isEmpty() || left.any { it in right }
     }
 
-    /**
-     * `Kesariya (From "Brahmastra") | Official Video` and `Kesariya` are one
-     * recording as far as a queue is concerned. Remix and cover markers are
-     * deliberately left in — those really are different tracks.
-     */
+    /** `Kesariya (From "Brahmastra") | Official Video` and `Kesariya` are one recording as far as a
+     * queue is concerned. Remix and cover markers are deliberately left in — those really are
+     * different tracks. */
     fun normalisedTitle(raw: String): String = raw.lowercase(Locale.ROOT)
         .substringBefore(" | ")
         .replace(NOISE, " ")

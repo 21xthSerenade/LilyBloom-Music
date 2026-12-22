@@ -6,19 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Telling one JSON document from another.
- *
- * The box on the sources screen accepts any link, so this is the thing that
- * decides whether a paste becomes a working source, a useful refusal, or a
- * shrug. Every payload below is either captured verbatim from a live server or
- * a minimal reduction of one.
- *
- * The refusals matter as much as the successes here. "That URL answered, but
- * not with an addon manifest" is true of every one of these and useful for
- * none of them — the whole point is that a recognised format gets told what it
- * is and why it cannot be played.
- */
+/** Telling one JSON document from another. The box on the sources screen accepts any link, so this
+ * is the thing that decides whether a paste becomes a working source, a useful refusal, or a
+ * shrug. */
 class SourceFormatsTest {
 
     private fun reason(format: DetectedFormat) = (format as DetectedFormat.Unsupported).reason
@@ -75,11 +65,9 @@ class SourceFormatsTest {
 
     // ── Recognised, and refused for a stated reason ───────────────────────
 
-    /**
-     * Stream is not required. A row may carry its own `streamURL`, which
-     * [AddonSource][com.lilybloom.music.data.sources.AddonSource] falls back to,
-     * so refusing a search-only addon turns away one that can actually play.
-     */
+    /** Stream is not required. A row may carry its own `streamURL`, which
+     * [AddonSource][com.lilybloom.music.data.sources.AddonSource] falls back to, so refusing a
+     * search-only addon turns away one that can actually play. */
     @Test
     fun `an addon that declares search but not stream is accepted`() {
         val body = """{"id":"x","name":"X","resources":["search","catalog"]}"""
@@ -98,11 +86,9 @@ class SourceFormatsTest {
         assertTrue(reason, reason.contains("needs search"))
     }
 
-    /**
-     * A manifest that lists no resources is under-described, not disqualified.
-     * What it can do is settled by asking the endpoints — see the probe pass in
-     * [SourceFormats.identify] — not by reading a field it left out.
-     */
+    /** A manifest that lists no resources is under-described, not disqualified. What it can do is
+     * settled by asking the endpoints — see the probe pass in [SourceFormats.identify] — not by
+     * reading a field it left out. */
     @Test
     fun `a manifest declaring no resources is still an addon`() {
         val body = """{"id":"x","name":"X","version":"1.0.0"}"""
@@ -138,12 +124,9 @@ class SourceFormatsTest {
         assertTrue(reason, reason.contains("providers"))
     }
 
-    /**
-     * A registry of downloadable plugin bundles for another app. Nothing here
-     * knows what those bundles are, and nothing should: what it gets is the
-     * same answer as any other unrecognised index, naming the list it holds so
-     * the link is not mistaken for a typo.
-     */
+    /** A registry of downloadable plugin bundles for another app. Nothing here knows what those
+     * bundles are, and nothing should: what it gets is the same answer as any other unrecognised
+     * index, naming the list it holds so the link is not mistaken for a typo. */
     @Test
     fun `an extension registry falls to the generic unrecognised answer`() {
         val body = """

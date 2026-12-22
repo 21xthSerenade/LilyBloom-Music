@@ -1,10 +1,8 @@
 package com.lilybloom.music.data.settings
 
-/*
- * Shared between the Android and desktop players: both run the same analyser
- * and both report the same states from it, so the vocabulary lives in one
- * place. The package is unchanged, so neither side needed a new import.
- */
+/* Shared between the Android and desktop players: both run the same analyser and both report the
+ * same states from it, so the vocabulary lives in one place. The package is unchanged, so neither
+ * side needed a new import. */
 
 /** Where one track stands in Automix's analysis. */
 enum class TrackAnalysisState {
@@ -44,11 +42,8 @@ data class TransitionWindow(val start: Float, val end: Float)
  * on, and whether it is moving. Only republished when one of those changes.
  */
 data class MixBlend(
-    /**
-     * Wall-clock length of one beat at the tempo the blend is actually playing
-     * — after any beatmatch stretch and the listener's own speed — or 0 when
-     * neither track's tempo is known.
-     */
+    /** Wall-clock length of one beat at the tempo the blend is actually playing — after any
+     * beatmatch stretch and the listener's own speed — or 0 when neither track's tempo is known. */
     val beatMs: Float,
     /** A `System.nanoTime()` at which a beat landed; with [beatMs], places every other one. */
     val beatAnchorNanos: Long,
@@ -96,11 +91,9 @@ class MixDeck(
     )
 }
 
-/**
- * An Automix blend laid out for the mix popup. Times are in each track's own
- * seconds; the blend runs [outStart]..[outEnd] on the outgoing track while the
- * incoming one covers [inStart]..[inEnd].
- */
+/** An Automix blend laid out for the mix popup. Times are in each track's own seconds; the blend
+ * runs [outStart]..[outEnd] on the outgoing track while the incoming one covers
+ * [inStart]..[inEnd]. */
 class MixTransitionView(
     val outgoing: MixDeck,
     val incoming: MixDeck,

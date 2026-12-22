@@ -6,11 +6,9 @@ import type { analyzer as Analyzer } from '@/playback/automix/analysis/analyzer'
 import type { NowPlaying } from '@/state/player';
 import { usePlayer } from '@/state/player';
 
-/**
- * Stats for nerds, under the artist in the full-screen player (the phone's
- * SleeveNerdStats): the stream as it plays, and under it, dimmer, what
- * Automix is doing. Nothing at all while the setting is off.
- */
+/** Stats for nerds, under the artist in the full-screen player (the phone's SleeveNerdStats): the
+ * stream as it plays, and under it, dimmer, what Automix is doing. Nothing at all while the
+ * setting is off. */
 export function NerdStats() {
   const show = usePlayer((s) => s.showNerdStats);
   const nowPlaying = usePlayer((s) => s.nowPlaying);
@@ -127,13 +125,9 @@ function useAnalyzer(): typeof Analyzer | null {
   return instance;
 }
 
-/**
- * The stretch of the seek bar the next Automix blend covers (the phone's
- * transitionWindow): brighter than the unplayed track, under the played
- * fill, feathered at both ends because a blend has no hard edge in time.
- * Once the blend runs it steps aside for the fill's own beat pulse
- * (useScrubber). Place it inside the bar's track, before the fill.
- */
+/** The stretch of the seek bar the next Automix blend covers (the phone's transitionWindow):
+ * brighter than the unplayed track, under the played fill, feathered at both ends because a blend
+ * has no hard edge in time. */
 export function MixWindowHighlight() {
   const mix = usePlayer((s) => s.automixState?.window ?? null);
   const startsIn = usePlayer((s) => s.automixState?.startsInSec ?? null);

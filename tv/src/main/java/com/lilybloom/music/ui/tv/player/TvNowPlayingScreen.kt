@@ -58,18 +58,8 @@ private const val ScrubCommitDelayMs = 650L
 
 private enum class PlayerSheet { Menu }
 
-/**
- * Now Playing, as Apple Music has it on Apple TV.
- *
- * The screen is the song: the artwork-coloured backdrop, the cover and — when
- * there are lyrics — the lyrics beside it. The transport (title, buttons and
- * scrubber) rises on any press and steps away after a few idle seconds. Down
- * from the scrubber opens Up Next. Back closes Up Next, then the transport,
- * then the player.
- *
- * The playhead is read only inside [TvScrubber]'s draw pass and its once-a-second
- * time labels, so playback ticks recompose nothing else on this screen.
- */
+/** Now Playing, as Apple Music has it on Apple TV. The screen is the song: the artwork-coloured
+ * backdrop, the cover and — when there are lyrics — the lyrics beside it. */
 @Composable
 fun TvNowPlayingScreen(
     viewModel: MainViewModel,

@@ -56,12 +56,9 @@ export function ConfirmDialog({
   );
 }
 
-/**
- * A ConfirmDialog in front of an action until the user ticks "Don't show
- * this again", which is kept in localStorage under [storageKey]. `ask()`
- * opens the dialog (or, once dismissed, runs [action] at once); render
- * `dialog` next to whatever calls `ask`.
- */
+/** A ConfirmDialog in front of an action until the user ticks "Don't show this again", which is
+ * kept in localStorage under [storageKey]. `ask()` opens the dialog (or, once dismissed, runs
+ * [action] at once); render `dialog` next to whatever calls `ask`. */
 export function useRememberedConfirm(
   storageKey: string,
   action: () => void,

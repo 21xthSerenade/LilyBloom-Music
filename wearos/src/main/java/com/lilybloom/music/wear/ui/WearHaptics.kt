@@ -15,12 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.lilybloom.music.wear.data.NowPlaying
 
-/**
- * The watch's motor, with a short pattern for each playback event.
- *
- * These are deliberately briefer than the phone's: the watch sits against the
- * wrist, and a pattern long enough to read on a phone becomes a jolt there.
- */
+/** The watch's motor, with a short pattern for each playback event. These are deliberately briefer
+ * than the phone's: the watch sits against the wrist, and a pattern long enough to read on a phone
+ * becomes a jolt there. */
 class WearHaptics internal constructor(context: Context) {
     private val app = context.applicationContext
 
@@ -70,15 +67,9 @@ fun rememberWearHaptics(): WearHaptics {
     return remember(context) { WearHaptics(context) }
 }
 
-/**
- * Buzzes once when the phone's playback pauses or resumes. The first
- * now-playing state only establishes a baseline: a watch that has just
- * connected has not seen a pause, and should not claim it felt one.
- *
- * Not on a track change: the now-playing state does not say whether a new
- * track was skipped to or simply came next, and a buzz on the wrist at the
- * end of every song is not feedback anyone asked for.
- */
+/** Buzzes once when the phone's playback pauses or resumes. The first now-playing state only
+ * establishes a baseline: a watch that has just connected has not seen a pause, and should not
+ * claim it felt one. */
 @Composable
 fun PlaybackHapticsEffect(np: NowPlaying) {
     val haptics = rememberWearHaptics()

@@ -28,17 +28,9 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
-/**
- * LilyBloom Music ships as a sideloaded APK off GitHub Releases rather than through
- * a store, so there's nothing to push an update notice on its own — this
- * polls the repo's "latest release" once per launch and compares its tag
- * against the running build.
- *
- * The update itself is also handled here: the release's `.apk` asset is
- * downloaded into the app's cache and handed to the system package installer,
- * so the whole round trip stays inside the app instead of bouncing out to a
- * browser.
- */
+/** LilyBloom Music ships as a sideloaded APK off GitHub Releases rather than through a store, so
+ * there's nothing to push an update notice on its own — this polls the repo's "latest release"
+ * once per launch and compares its tag against the running build. */
 object AppUpdateChecker {
 
     data class UpdateInfo(
@@ -123,12 +115,8 @@ object AppUpdateChecker {
         }
     }
 
-    /**
-     * Wipes any APK left over from a previous run. Called once at cold start
-     * so a downloaded update is only ever "Install Now" for the session that
-     * downloaded it — the next launch starts clean rather than trying to work
-     * out whether a leftover file is still good.
-     */
+    /** Wipes any APK left over from a previous run. Called once at cold start so a downloaded
+     * update is only ever "Install Now" for the session that downloaded it. */
     suspend fun clearCache(context: Context) = withContext(Dispatchers.IO) {
         // The download now outlives the activity, so this can run in a process
         // that is still downloading, or already holds a finished APK that the
@@ -142,26 +130,11 @@ object AppUpdateChecker {
         }
     }
 
-    /**
-     * One release carries the phone app and the TV app, each as a universal
-     * APK plus per-ABI splits:
-     *
-     *     LilyBloom Music-v1.8.apk     LilyBloom Music-v1.8_arm64-v8a.apk     ...
-     *     LilyBloomTV-v1.8.apk   LilyBloomTV-v1.8_arm64-v8a.apk   ...
-     *
-     * so this app's APKs are the ones named with its own
-     * [BuildConfig.UPDATE_APK_PREFIX] — "LilyBloom Music-" never matches a TV file,
-     * since the prefix ends at the hyphen. The universal build (no `_ABI`
-     * suffix) is taken first, as it installs anywhere; failing that, the split
-     * for this device's ABI. A release with neither leaves
-     * [UpdateInfo.apkUrl] null and the UI falls back to opening the releases
-     * page.
-     */
-    /**
-     * Pick this device's APK: its own ABI split first, then the universal file.
-     * Every asset's published digest and size travel with it so the download
-     * can be verified before the installer sees it.
-     */
+    /** One release carries the phone app and the TV app, each as a universal APK plus per-ABI
+     * splits. */
+    /** Pick this device's APK: its own ABI split first, then the universal file. Every asset's
+     * published digest and size travel with it so the download can be verified before the
+     * installer sees it. */
     internal fun selectUpdateApk(
         release: JsonObject,
         supportedAbis: List<String>,
@@ -209,11 +182,8 @@ object AppUpdateChecker {
             }
     }
 
-    /**
-     * Starts the download on the checker's own scope, so it keeps going when
-     * the activity is closed or recreated. Does nothing if one is already
-     * running.
-     */
+    /** Starts the download on the checker's own scope, so it keeps going when the activity is
+     * closed or recreated. Does nothing if one is already running. */
     fun startDownload(context: Context) {
         if (downloadJob?.isActive == true) return
         val appContext = context.applicationContext
@@ -227,15 +197,7 @@ object AppUpdateChecker {
         }
     }
 
-    /**
-     * Streams the current update's APK into the app cache, reporting progress
-     * through [download]. The bytes land in a `.part` file that is kept if the
-     * transfer breaks (dropped connection, app killed): the next attempt asks
-     * the server for the rest with an HTTP Range request. Network errors and
-     * transient server answers are retried a few times with a growing delay.
-     * A finished file survives a cancelled dialog: until the state is reset,
-     * "Install Now" comes straight back without a second download.
-     */
+    /** Streams the current update's APK into the app cache, reporting progress through [download]. */
     suspend fun downloadApk(context: Context): Unit = withContext(Dispatchers.IO) {
         val info = _available.value ?: return@withContext
         val url = info.apkUrl ?: return@withContext
@@ -301,12 +263,7 @@ object AppUpdateChecker {
     private fun isTransient(code: Int) =
         code == 408 || code == 425 || code == 429 || code >= 500
 
-    /**
-     * One pass at fetching [url] into [partial], continuing from whatever is
-     * already there. Returns false if the user cancelled (the partial file is
-     * left for a later resume), true once the file is complete, and throws
-     * [IOException] for anything worth another attempt.
-     */
+    /** One pass at fetching [url] into [partial], continuing from whatever is already there. */
     internal fun transfer(url: String, partial: File): Boolean {
         val have = partial.length()
         val request = Request.Builder().url(url)
@@ -373,22 +330,17 @@ object AppUpdateChecker {
         return true
     }
 
-    /**
-     * Stops an in-flight download. The request is cancelled too, so a stalled
-     * connection stops now instead of when its read times out; the partial
-     * file stays for a later resume.
-     */
+    /** Stops an in-flight download. The request is cancelled too, so a stalled connection stops now
+     * instead of when its read times out; the partial file stays for a later resume. */
     fun cancelDownload() {
         downloadCancelled = true
         activeCall?.cancel()
         downloadJob?.cancel()
     }
 
-    /**
-     * Checks a finished download against the size and SHA-256 GitHub published
-     * for the asset. Returns what is wrong with it, or null if it is fine (or
-     * the release published nothing to check against).
-     */
+    /** Checks a finished download against the size and SHA-256 GitHub published for the asset.
+     * Returns what is wrong with it, or null if it is fine (or the release published nothing to
+     * check against). */
     internal fun verifyDownload(expectedSize: Long?, expectedSha256: String?, file: File): String? {
         if (expectedSize != null && file.length() != expectedSize) {
             return "Downloaded APK size does not match the release"
@@ -414,15 +366,9 @@ object AppUpdateChecker {
         _download.value = DownloadState.Idle
     }
 
-    /**
-     * Hands a downloaded APK to the system installer.
-     *
-     * Sideloaded apps need the user's blessing per app ("install unknown apps");
-     * without it the installer intent silently does nothing on most ROMs, so
-     * the user is sent to that one switch first and taps Install again after.
-     * Some TV builds have no such settings screen; there the installer is
-     * launched anyway and shows its own "not allowed" prompt with a way in.
-     */
+    /** Hands a downloaded APK to the system installer. Sideloaded apps need the user's blessing per
+     * app ("install unknown apps"); without it the installer intent silently does nothing on most
+     * ROMs. */
     fun installApk(context: Context, file: File) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
@@ -436,14 +382,9 @@ object AppUpdateChecker {
             }.isSuccess
             if (opened) return
         }
-        // Digest and size are checked before this point; also refuse an APK
-        // that is a different package, which would otherwise hand the user a
-        // silent failed install after a 100 MB download.
-        //
-        // Reported through the download state, never thrown: both the phone
-        // and TV dialogs call this straight from a click handler, so an
-        // exception here would crash the app (e.g. a dev build offered the
-        // release package).
+        // Digest and size are checked before this point; also refuse an APK that is a different
+        // package, which would otherwise hand the user a silent failed install after a 100 MB
+        // download.
         val archive = runCatching { context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
         if (!isExpectedPackage(archive?.packageName, context.packageName)) {
             file.delete()
@@ -485,14 +426,9 @@ object AppUpdateChecker {
         return ParsedVersion(base.split(".").map { it.toIntOrNull() ?: 0 }, beta)
     }
 
-    /**
-     * Numeric, dot-separated comparison — "1.10" outranks "1.9" — with one
-     * extra rule: a "-betaN" build (see the debug build type's
-     * `versionNameSuffix` in app/build.gradle.kts) is treated as older than a
-     * plain release of the same numbers, since the beta by definition predates
-     * the tag it was testing toward. Without this, a beta and the release it
-     * matches compare equal and testers never get nudged onto the real build.
-     */
+    /** Numeric, dot-separated comparison — "1.10" outranks "1.9" — with one extra rule: a "-betaN"
+     * build (see the debug build type's `versionNameSuffix` in app/build.gradle.kts) is treated as
+     * older than a plain release of the same numbers. */
     internal fun isNewer(latest: String, current: String): Boolean {
         val l = parseVersion(latest)
         val c = parseVersion(current)

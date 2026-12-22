@@ -41,22 +41,9 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/**
- * Turns a videoId into a URL ExoPlayer can actually stream.
- *
- *  1. **InnerTubeX first.** Its live-benchmarked client catalog, cipher tiers
- *     and PoTokens decide which identity asks and unlock what it answers. See
- *     [InnerTubeXResolver].
- *
- *  2. **NewPipe as the failsafe.** It re-derives everything from the watch
- *     page, which is several hundred kilobytes of HTML Google rate-shapes under
- *     load, so it is kept off the hot path and reached only when InnerTubeX
- *     finds nothing. See [newPipeStream].
- *
- *  3. **Whether the URL is real.** A URL can be dead on arrival for reasons no
- *     amount of care predicts, so nothing is handed to the player, or cached,
- *     until bytes have been fetched from it. See [probe].
- */
+/** Turns a videoId into a URL ExoPlayer can actually stream. InnerTubeX first. Its live-benchmarked
+ * client catalog, cipher tiers and PoTokens decide which identity asks and unlock what it answers.
+ * See [InnerTubeXResolver]. */
 object StreamResolver {
     /** The bitrate ceiling in force — the phone's quality setting for the connection it is on. */
     @Volatile
@@ -92,27 +79,9 @@ object StreamResolver {
     /** NewPipe needs a Downloader; reuse the app's single OkHttp client. */
     private class OkHttpDownloader : Downloader() {
         override fun execute(request: Request): Response {
-            // The `next` endpoint answers "what plays after this" — related
-            // videos and the autoplay queue. `fetchPage()` asks for it
-            // unconditionally while building a StreamExtractor, and this app
-            // never reads the answer: it is here for [audioStreams] and gets
-            // its own up-next from [Innertube.next] on a different client.
-            //
-            // Declining it is worth a special case because of what it costs.
-            // Measured across extractions, every other request in the chain
-            // lands in 110-670ms, while this one takes seven seconds or simply
-            // hangs — it was the single request behind
-            // `extractor fetch FAILED after 12004ms`, and since one hung call
-            // fails the whole attempt, an endpoint nothing here reads was
-            // deciding whether a track played at all.
-            //
-            // Answered with an empty-but-well-formed envelope rather than an
-            // error, so nothing downstream treats it as a failed fetch; NewPipe
-            // finds no related items, which is exactly as many as are wanted.
-            // It has to be this padded: the library rejects any JSON body under
-            // fifty characters outright with "JSON response is too short", so a
-            // bare `{}` fails the whole extraction rather than quietly
-            // returning nothing.
+            // The `next` endpoint answers "what plays after this" — related videos and the
+            // autoplay queue. `fetchPage()` asks for it unconditionally while building a
+            // StreamExtractor.
             if (NEXT_ENDPOINT in request.url()) {
                 return Response(200, "OK", emptyMap(), EMPTY_NEXT_RESPONSE, request.url())
             }
@@ -134,13 +103,8 @@ object StreamResolver {
                 }
             }
             if (!hasUserAgent) {
-                // Chrome, not Firefox: NewPipe's own internal fetches — the
-                // player JS included — go out under whatever this default is.
-                // PixelMusic-ref's equivalent downloader defaults to this same
-                // Chrome UA and does not hit the "Could not parse
-                // deobfuscation function" failure this app was getting on the
-                // identical video and NewPipeExtractor version; a Firefox UA
-                // here is the one input that differed.
+                // Chrome, not Firefox: NewPipe's own internal fetches — the player JS included —
+                // go out under whatever this default is.
                 builder.header(
                     "User-Agent",
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -148,21 +112,16 @@ object StreamResolver {
                 )
             }
 
-            // Every byte NewPipe fetches passes through here, and until this
-            // line none of it was visible: an extraction that took thirty
-            // seconds reported thirty seconds, with nothing to say whether that
-            // was one shaped watch page, a player POST, or the player
-            // JavaScript. Naming the request and its size is what makes the
-            // difference between measuring the step and guessing at it.
+            // Every byte NewPipe fetches passes through here, and until this line none of it was
+            // visible: an extraction that took thirty seconds reported thirty seconds, with
+            // nothing to say whether that was one shaped watch page, a player POST.
             val requestStart = MonotonicClock.nowMs()
             val response = try {
                 extractorClient.newCall(builder.build()).execute()
             } catch (e: Exception) {
-                // The one that matters most, and the one a log written only on
-                // the way out never sees: a request that times out or is torn
-                // down produces no line at all, so an extraction killed by a
-                // single hung call looks like an extraction that was slow for
-                // no reason. Named here, then rethrown unchanged.
+                // The one that matters most, and the one a log written only on the way out never
+                // sees: a request that times out or is torn down produces no line at all, so an
+                // extraction killed by a single hung call looks like an extraction that was slow
                 TrackLog.w(
                     TAG,
                     "extractor fetch FAILED after ${MonotonicClock.nowMs() - requestStart}ms " +
@@ -192,60 +151,15 @@ object StreamResolver {
 
     private val init by lazy { NewPipe.init(OkHttpDownloader()) }
 
-    /**
-     * The extractor's own leash on [Http.client].
-     *
-     * Everything NewPipe fetches — the watch page above all — goes out through
-     * here, and [Http.client] sets no `callTimeout` at all. Its 30-second read
-     * timeout does not stand in for one: a read timeout is per read, so a
-     * response that yields a few bytes at a time resets it forever and the call
-     * never ends. That is not a hypothetical failure mode but the exact shaping
-     * this file's header describes Google applying to the watch page, and it
-     * was observed doing it — an extraction that simply never returned, twice
-     * in a row, leaving a track buffering until ExoPlayer gave up and retried
-     * into the same wall. Unbounded is the one thing this call must not be,
-     * because it is the failsafe: nothing runs after it.
-     *
-     * It gets its **own connection pool**, and that is the point of it rather
-     * than a detail. Sharing [Http.client]'s pool means the watch-page GET can
-     * be handed a connection to `www.youtube.com` left over from an Innertube
-     * `player` POST, and a pooled connection that the far end has quietly
-     * stopped answering does not fail — it hangs, silently, until something
-     * times it out. `retryOnConnectionFailure` cannot save it, because nothing
-     * is failing. That is exactly the shape the measurements have: a first
-     * attempt that burns the whole ceiling and a second, on a fresh connection,
-     * that succeeds in 2.2 seconds. Its own pool means extraction never
-     * inherits a socket some other part of the app finished with.
-     *
-     * Sharing the pool was never required, either. The address-family argument
-     * in [Http] is about a googlevideo media fetch matching the `player`
-     * request that minted its URL; this fetches HTML from `www.youtube.com`,
-     * and the googlevideo URL it comes back with is fetched later through
-     * [Http.client] regardless.
-     *
-     * The ceiling is sized against a healthy extraction — about two seconds —
-     * rather than against patience. Twelve is generous enough that a merely
-     * slow page still completes, and short enough that a hung one costs a few
-     * seconds before [EXTRACTION_ATTEMPTS] tries again on a new connection,
-     * instead of half a minute of silence.
-     */
+    /** The extractor's own leash on [Http.client]. Everything NewPipe fetches — the watch page
+     * above all — goes out through here, and [Http.client] sets no `callTimeout` at all. */
     private val extractorClient by lazy {
         Http.client.newBuilder()
-            // Short, because a connection this app is *not* using is a
-            // connection going stale. The observed failure is a request that
-            // gets no response at all and dies on the ceiling exactly — twelve
-            // thousand and one milliseconds, over and over, on three different
-            // endpoints. That is not a slow server, it is a socket the far side
-            // (or a NAT on the way) has silently dropped while it sat idle
-            // between tracks, being handed to the next request as though it
-            // were good. Half a minute of keepalive is short enough that most
-            // are re-established rather than resurrected.
+            // Short, because a connection this app is *not* using is a connection going stale.
             .connectionPool(ConnectionPool(4, 30, TimeUnit.SECONDS))
-            // And for the ones that go stale while held: HTTP/2 pings make the
-            // client notice a dead peer itself, in seconds, instead of waiting
-            // out a response that is never coming. These endpoints are all
-            // HTTP/2, so this is the mechanism actually available for detecting
-            // it rather than merely giving up on it.
+            // And for the ones that go stale while held: HTTP/2 pings make the client notice a
+            // dead peer itself, in seconds, instead of waiting out a response that is never
+            // coming.
             .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
             .callTimeout(EXTRACTOR_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
@@ -253,16 +167,7 @@ object StreamResolver {
 
     private const val PING_INTERVAL_SECONDS = 5L
 
-    /**
-     * Sized so that giving up and trying again is cheaper than waiting.
-     *
-     * A healthy extractor request lands in 100-700ms and the retry that follows
-     * a hung one has, every time it has been watched, succeeded immediately —
-     * so the ceiling is not protecting a slow-but-viable request, it is deciding
-     * how long a dead connection costs. At twelve seconds one stall turned a
-     * four-second start into twenty-six; at five, the same stall costs about
-     * six seconds all in.
-     */
+    /** Sized so that giving up and trying again is cheaper than waiting. */
     private const val EXTRACTOR_TIMEOUT_SECONDS = 5L
 
     /**
@@ -298,54 +203,17 @@ object StreamResolver {
     /** Per-track loudness, read once and kept for as long as the process runs. */
     private val loudness = ConcurrentHashMap<String, Double>()
 
-    /**
-     * YouTube's own normalization figure for [videoId], or null when it has
-     * never resolved or never carried one.
-     *
-     * Populated by [resolve] the first time a track's stream is asked for —
-     * which happens for every YouTube-queued track whether or not another
-     * source ends up serving its bytes, since the YouTube walk always runs
-     * alongside a substitute lookup rather than only when one fails. So a
-     * track substituted to JioSaavn or an addon still carries the figure its
-     * YouTube counterpart resolved.
-     */
+    /** YouTube's own normalization figure for [videoId], or null when it has never resolved or
+     * never carried one. */
     fun loudnessDbFor(videoId: String): Double? = loudness[videoId]
 
-    /**
-     * A track this app cannot play, for a reason that will read the same in ten
-     * seconds — an age gate no session gets past, a takedown, a region block.
-     *
-     * Its own type because everything above the resolver has to be able to tell
-     * it apart from a failure worth retrying, and the layers in between are
-     * ExoPlayer's: a load error carries whatever exception it was given and
-     * nothing else, so the distinction has to travel in the type. See
-     * [PlaybackService][com.lilybloom.music.playback.PlaybackService]'s load-error
-     * policy and `recoverFrom`.
-     */
+    /** A track this app cannot play, for a reason that will read the same in ten seconds — an age
+     * gate no session gets past, a takedown, a region block. */
     class PermanentlyUnplayableException(reason: String) : IOException(reason)
 
-    /**
-     * Tracks that have already failed for a reason retrying cannot fix, and
-     * until when.
-     *
-     * This is the single change that turns the observed failure — a track that
-     * sits in BUFFERING for minutes on end, hammering youtubei — back into a
-     * failure that happens once. Nothing above this object retries *less* than
-     * three deep: ExoPlayer's own load-error policy retries the source, this
-     * service's `recoverFrom` retries the player, and read-ahead resolves the
-     * same track again on its own schedule. Against a permanent refusal every
-     * one of those is a full client walk plus a triple extraction — measured in
-     * the report at roughly twenty-seven walks and fifty youtubei requests in a
-     * 2m41s window, for a track whose answer was settled by the first one.
-     *
-     * Entries expire rather than being permanent, because the reasons behind
-     * them do: an age gate stops mattering the moment the listener signs in
-     * (see [forgetUnplayable], called from the login flow), and Google's region
-     * and bot verdicts are measured in hours, not sessions. Ten minutes is the
-     * same budget [STAND_DOWN_MS] uses, for the same reason — long enough that
-     * the storm cannot re-form, short enough that a listener who fixes the
-     * cause does not have to restart the app.
-     */
+    /** Tracks that have already failed for a reason retrying cannot fix, and until when. This is
+     * the single change that turns the observed failure — a track that sits in BUFFERING for
+     * minutes on end, hammering youtubei — back into a failure that happens once. */
     private val unplayable = ConcurrentHashMap<String, Verdict>()
 
     private class Verdict(val reason: String, val at: Long)
@@ -362,16 +230,8 @@ object StreamResolver {
         unplayable[videoId] = Verdict(reason, MonotonicClock.nowMs())
     }
 
-    /**
-     * Forget every verdict recorded above.
-     *
-     * Signing in is the one event that can turn an age-gated track playable,
-     * and signing out the one that can turn it back — so both have to clear
-     * this, or the listener who signs in specifically to play a track is told
-     * for the next ten minutes that it still cannot be played. InnerTubeX's
-     * exclusions go with it: a client refused while anonymous is owed a fresh
-     * hearing now that there is a session to send.
-     */
+    /** Forget every verdict recorded above. Signing in is the one event that can turn an age-gated
+     * track playable, and signing out the one that can turn it back — so both have to clear this. */
     fun onSessionChanged() {
         InnerTubeXResolver.onSessionChanged()
         unplayable.clear()
@@ -415,20 +275,8 @@ object StreamResolver {
             walk.cancel()
             return running.await()
         }
-        // Unregistered by the walk's own completion rather than by the awaiter,
-        // which is the difference between coalescing and only appearing to.
-        //
-        // This used to be `try { deferred.await() } finally { inFlight.remove }`,
-        // and the finally is the bug: the walk is parented to [resolverScope]
-        // precisely so a caller giving up does not kill it, so a caller that
-        // gives up — which is every read-ahead resolve the queue moves past, and
-        // every [PlaybackService] resolve that hits its own timeout — took the
-        // still-running walk out of the map on its way out. The next caller then
-        // found nothing in flight and started a second full walk against the
-        // same videoId, which is exactly what the logs show: two overlapping
-        // resolves for one track, 4472ms and 4620ms, 2.8s of them concurrent,
-        // each paying for the other's round trips. The doc comment above
-        // promised one walk per videoId and the finally guaranteed the opposite.
+        // Unregistered by the walk's own completion rather than by the awaiter, which is the
+        // difference between coalescing and only appearing to.
         walk.invokeOnCompletion { inFlight.remove(videoId, walk) }
         walk.start()
         return walk.await()
@@ -456,15 +304,9 @@ object StreamResolver {
         } catch (e: CancellationException) {
             throw e
         } catch (e: LinkageError) {
-            // Every strategy above either runs third-party extraction code or
-            // drives YouTube's player JavaScript, so any of them can turn out to
-            // have been compiled against an API this OS version does not carry.
-            // That arrives as an Error, which the clause below does not catch and
-            // no caller of this function catches either — ExoPlayer's loader
-            // thread least of all, which is where it surfaced as a process kill
-            // rather than a failed track. Converted here, at the one point every
-            // strategy passes through, so the answer is the same wherever the
-            // linkage failure came from.
+            // Every strategy above either runs third-party extraction code or drives YouTube's
+            // player JavaScript, so any of them can turn out to have been compiled against an API
+            // this OS version does not carry.
             TrackLog.w(
                 TAG,
                 "resolve hit a linkage failure for $videoId after " +
@@ -473,14 +315,8 @@ object StreamResolver {
             )
             throw IOException("Stream resolution cannot run on this device: $e", e)
         } catch (e: Exception) {
-            // The one path out of here that said nothing at all. A resolve that
-            // throws is handed to ExoPlayer as a load error, which retries it on
-            // a backoff of its own — so the symptom is a track that sits in
-            // BUFFERING and walks the clients again every thirty seconds, with
-            // no line anywhere naming what actually went wrong. The stack trace
-            // is the point: the failure is usually several frames inside
-            // NewPipe, where the message alone ("null", commonly) identifies
-            // nothing.
+            // The one path out of here that said nothing at all. A resolve that throws is handed
+            // to ExoPlayer as a load error, which retries it on a backoff of its own.
             TrackLog.w(
                 TAG,
                 "resolve failed for $videoId after ${MonotonicClock.nowMs() - resolveStart}ms: " +
@@ -502,12 +338,9 @@ object StreamResolver {
         return stream
     }
 
-    /**
-     * A probed stream from [InnerTubeXResolver], or null to fall through to extraction.
-     *
-     * A client whose URL fails the probe is skipped and InnerTubeX asked again, up
-     * to [INNERTUBEX_ATTEMPTS] times, since its catalog has further clients behind it.
-     */
+    /** A probed stream from [InnerTubeXResolver], or null to fall through to extraction. A client
+     * whose URL fails the probe is skipped and InnerTubeX asked again, up to [INNERTUBEX_ATTEMPTS]
+     * times, since its catalog has further clients behind it. */
     private suspend fun innerTubeXStream(
         videoId: String,
         maxKbps: Int = maxKbps(),
@@ -541,12 +374,9 @@ object StreamResolver {
             TrackLog.w(TAG, "InnerTubeX ${found.profileId} minted an unusable URL for $videoId: $verdict")
 
             if (verdict == Probe.CONNECTION_REFUSED && !ipv4RetrySpent && Http.noteConnectionRefused()) {
-                // The connection was refused, not the client: benching this
-                // profile would punish it for the network's broken IPv6
-                // route. Arm IPv4 and ask again — a fresh mint, since the
-                // URL has to be issued over the family it will be fetched
-                // over. If that ask is refused too, it falls through to the
-                // ordinary verdict handling and the error stays honest.
+                // The connection was refused, not the client: benching this profile would punish
+                // it for the network's broken IPv6 route. Arm IPv4 and ask again — a fresh mint,
+                // since the URL has to be issued over the family it will be fetched over.
                 ipv4RetrySpent = true
                 attempt--
                 TrackLog.w(TAG, "stream connection refused for $videoId; retrying resolve over IPv4")
@@ -593,13 +423,7 @@ object StreamResolver {
         return Stream(found.url, found.kbps, found.mimeType, found.loudnessDb)
     }
 
-    /**
-     * [innerTubeXStream], asked as an upload from the start when the track is
-     * known to be one. An unknown one is escalated by [innerTubeXStream]
-     * itself when its first stream is refused while signed in — asking again
-     * here would put up to [INNERTUBEX_ATTEMPTS] more extractions in front of
-     * every signed-in failure before the extraction fallback gets a turn.
-     */
+    /** [innerTubeXStream], asked as an upload from the start when the track is known to be one. */
     private suspend fun innerTubeXStreamAllowingUploads(
         videoId: String,
         maxKbps: Int = maxKbps(),
@@ -627,32 +451,13 @@ object StreamResolver {
         return block().also { TrackLog.d(TAG, "TIMING $label: ${MonotonicClock.nowMs() - start}ms") }
     }
 
-    /**
-     * A resolved stream: the URL, and what the format behind it turned out to
-     * be. Playback only ever needs the URL; a download needs the rest of it to
-     * name the file and declare its type.
-     */
+    /** A resolved stream: the URL, and what the format behind it turned out to be. Playback only
+     * ever needs the URL; a download needs the rest of it to name the file and declare its type. */
     class Stream(val url: String, val kbps: Int, val mimeType: String, val loudnessDb: Double? = null) {
 
-        /**
-         * The container these bytes are actually in, which is not always what
-         * names them.
-         *
-         * Nothing here transcodes or remuxes — what googlevideo sends is what
-         * lands on disk — so the extension has to describe the bytes rather
-         * than the codec inside them. YouTube's Opus is Opus-in-WebM, and the
-         * two sources disagree about how to say so: the player endpoint calls
-         * it `audio/webm; codecs="opus"` and NewPipe calls it `audio/opus`.
-         * Taking the latter at face value would write a WebM file named
-         * `.opus`, and an `.opus` file is expected to be Ogg — which is how a
-         * perfectly good download ends up refusing to open in half the players
-         * on the device.
-         *
-         * App-private downloads can keep the WebM rendition, while exported
-         * downloads require MP4. Playback also hands Opus around, and a file an
-         * older build already wrote is still a `.webm` this app has to be able
-         * to describe.
-         */
+        /** The container these bytes are actually in, which is not always what names them. Nothing
+         * here transcodes or remuxes — what googlevideo sends is what lands on disk — so the
+         * extension has to describe the bytes rather than the codec inside them. */
         val downloadExtension: String
             get() = when {
                 "mp4" in mimeType || "m4a" in mimeType -> "m4a"
@@ -664,52 +469,8 @@ object StreamResolver {
             get() = if (downloadExtension == "m4a") "audio/mp4" else "audio/webm"
     }
 
-    /**
-     * As [resolve], but for a file being kept rather than a stream being heard:
-     * the best format the *download* setting allows, and no connection has a
-     * say. Opus-in-WebM is preferred for app-private downloads; exported files
-     * require AAC-in-MP4 because Android's Music collection rejects WebM.
-     *
-     * Every adaptive audio format YouTube offers is either AAC in MP4 or Opus
-     * (or Vorbis) in WebM. Android's media store will not mint an audio row for
-     * `audio/webm` — measured on-device as
-     * `IllegalArgumentException: Unsupported MIME type audio/webm` out of
-     * `ContentResolver.insert`, thrown before a single byte has been fetched.
-     * App-private storage has no such restriction, so it keeps Opus; an export
-     * asks for MP4 from the start instead of discovering the restriction when
-     * it creates the destination.
-     *
-     * There is no "best available" fallback below. A walk that takes another
-     * container can no longer fulfil the destination already chosen: WebM
-     * cannot be exported through the Music collection, and silently replacing
-     * a requested private Opus download with AAC changes its codec. Running out
-     * of the required ladder is therefore a failure with a sentence attached.
-     *
-     * The container is asked of InnerTubeX up front rather than filtered out
-     * of whatever it picks, because it answers with one format per ask: MP4
-     * when the destination needs it, its best Opus otherwise. It has no
-     * bitrate ceiling of its own, so a rung over [maxKbps] sends the download
-     * on to extraction for a lower one, and is kept should extraction fail.
-     *
-     * Nothing here touches [recent]. That cache exists to keep ExoPlayer's
-     * re-opens off the network, and its entries are picked under the *playback*
-     * ceiling — seeding it from here would hand a capped connection a stream it
-     * was capped to avoid, and reading from it would hand a download whatever
-     * bitrate playback happened to settle for. Both directions are wrong, and
-     * they are wrong independently of what [maxKbps] says.
-     *
-     * Extraction sits behind InnerTubeX for the same reason it does in
-     * [resolve]: a download reaching a wall playback climbs over has to climb
-     * it too, or it fails while the track it is refusing to save is audibly
-     * playing.
-     *
-     * @param maxKbps the ceiling from
-     *   [DownloadQuality][com.lilybloom.music.data.settings.DownloadQuality].
-     *   Passed in rather than read here so that one download resolves at one
-     *   bitrate: a setting changed mid-fetch, or a re-resolve after a refusal
-     *   (see [Downloader.fetch][com.lilybloom.music.download.Downloader.fetch]),
-     *   must not splice two different renditions into one file.
-     */
+    /** As [resolve], but for a file being kept rather than a stream being heard: the best format
+     * the *download* setting allows, and no connection has a say. */
     suspend fun resolveForDownload(
         videoId: String,
         maxKbps: Int,
@@ -727,11 +488,8 @@ object StreamResolver {
         withContext(TrackLog.about(videoId)) {
             init
 
-            // Whether any client offered AAC at all, as distinct from whether one
-            // could be turned into a working URL. Those are different failures and
-            // only one of them is worth telling someone to try again about: a track
-            // no client has an MP4 for will not have one in five minutes either,
-            // while an MP4 that won't probe is a bad afternoon on Google's side.
+            // Whether any client offered AAC at all, as distinct from whether one could be turned
+            // into a working URL.
             var offered = false
 
             // InnerTubeX hands back its best rung of the container asked for, and
@@ -772,19 +530,15 @@ object StreamResolver {
 
     // ---- Format selection ---------------------------------------------------
 
-    /**
-     * Highest stream at or under the ceiling set for the connection in use; if
-     * everything is above it (e.g. Low on a track that only has 130kbps+), take
-     * the cheapest available rather than failing.
-     */
+    /** Highest stream at or under the ceiling set for the connection in use; if everything is above
+     * it (e.g. Low on a track that only has 130kbps+), take the cheapest available rather than
+     * failing. */
     private fun <T> pickForQuality(candidates: List<Pair<Int, T>>): T? =
         underCeiling(candidates, maxKbps())
 
-    /**
-     * Highest of [candidates] at or under [maxKbps]; if everything is above it
-     * — Standard on a track whose AAC ladder starts at 256, say — the cheapest
-     * available, because a rung over budget still beats no audio at all.
-     */
+    /** Highest of [candidates] at or under [maxKbps]; if everything is above it — Standard on a
+     * track whose AAC ladder starts at 256, say — the cheapest available, because a rung over
+     * budget still beats no audio at all. */
     private fun <T> underCeiling(candidates: List<Pair<Int, T>>, maxKbps: Int): T? {
         if (candidates.isEmpty()) return null
         val withinBudget = candidates.filter { it.first <= maxKbps }
@@ -794,45 +548,20 @@ object StreamResolver {
 
     // ---- Player JavaScript ----------------------------------------------------
 
-    /**
-     * Guards every call into [YoutubeJavaScriptPlayerManager].
-     *
-     * Its player-JS cache, including a *failed* parse's exception, lives in
-     * static fields with no synchronization, shared by the whole process, and
-     * this app resolves more than one track at once by design. A failure is
-     * passed straight out rather than answered with `clearAllCaches` and a
-     * retry: measured, that retry could only fail again and threw away the
-     * parsed player the NewPipe fallback depends on, taking it from 2.7s to
-     * 49.8s.
-     */
+    /** Guards every call into [YoutubeJavaScriptPlayerManager]. Its player-JS cache, including a
+     * *failed* parse's exception, lives in static fields with no synchronization, shared by the
+     * whole process. */
     private val jsPlayerMutex = Mutex()
 
     private suspend fun <T> jsPlayerManager(block: () -> T): T = jsPlayerMutex.withLock { block() }
 
-    /**
-     * YouTube's current player revision, as the number a client quotes to prove
-     * it is running that player.
-     *
-     * Named and shared rather than fetched at each of the three call sites,
-     * because there is now a fourth kind of caller that is nothing to do with
-     * streaming: [PlaybackTracker] needs one to be issued a tracking block at
-     * all, and it has no business knowing that the value comes from parsing
-     * YouTube's player JavaScript.
-     *
-     * Memoised for the process. It is a property of YouTube's deployment, not of
-     * a track — the videoId is passed only because NewPipe's API takes one, to
-     * decide which player script to fetch — and it changes on the order of days,
-     * against a first parse that costs seconds.
-     */
+    /** YouTube's current player revision, as the number a client quotes to prove it is running that
+     * player. */
     suspend fun signatureTimestamp(videoId: String): Int? {
         cachedSignatureTimestamp?.let { return it }
-        // NewPipe fetches the player script through the downloader [init]
-        // installs. Every other caller has already been through [resolve] or
-        // [downloadStream] by the time it gets here, which hid that this one
-        // never touched it. With Direct Source Stream a track plays from an
-        // addon and YouTube is never resolved at all, so the parse failed
-        // with no downloader, the tracker never got a timestamp, and no play
-        // reached the account's history.
+        // NewPipe fetches the player script through the downloader [init] installs. Every other
+        // caller has already been through [resolve] or [downloadStream] by the time it gets here,
+        // which hid that this one never touched it.
         init
         return runCatching {
             jsPlayerManager { YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId) }
@@ -857,37 +586,14 @@ object StreamResolver {
         /** Never got an answer worth interpreting; blame nothing in particular. */
         UNREACHABLE,
 
-        /**
-         * The connection itself was refused before any answer — the shape a
-         * broken IPv6 route takes. Distinct from [UNREACHABLE] because it
-         * has a specific remedy worth one retry: force IPv4 and re-resolve.
-         * See [Http.noteConnectionRefused].
-         */
+        /** The connection itself was refused before any answer — the shape a broken IPv6 route
+         * takes. Distinct from [UNREACHABLE] because it has a specific remedy worth one retry:
+         * force IPv4 and re-resolve. See [Http.noteConnectionRefused]. */
         CONNECTION_REFUSED,
     }
 
-    /**
-     * Read the end of a URL before trusting it.
-     *
-     * This is the whole difference between a track that fails and a track that
-     * fails *visibly and instantly*. A URL that 403s is indistinguishable from
-     * a good one until something reads from it; hand it to ExoPlayer and the
-     * failure surfaces as a track that spins and never starts.
-     *
-     * The range has to be as large as the real fetch will ask for, not a token
-     * one. A URL minted for a session Google has reservations about serves
-     * small ranges to anybody — enough to pass a small probe — and then refuses
-     * the multi-megabyte ranges actual listening is made of with a 403.
-     * The range starts past [AUTH_BOUNDARY_BYTES] when the file is that long:
-     * some clients' URLs serve the first megabyte and 403 everything after
-     * it, so a probe of the opening passes and playback dies ~50s in.
-     * Sixteen kilobytes of the answer still have to actually arrive, so a
-     * response that stalls after its headers is a failure too.
-     *
-     * The headers are the ones the media fetch will really use — see
-     * [PlayerClient.forStreamUrl] — so this tests the request that matters
-     * rather than a more favourable version of it.
-     */
+    /** Read the end of a URL before trusting it. This is the whole difference between a track that
+     * fails and a track that fails *visibly and instantly*. */
     private fun probe(url: String): Probe {
         val length = url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
         val start = if (length != null && length > AUTH_BOUNDARY_BYTES + PROBE_READ_BYTES) AUTH_BOUNDARY_BYTES else 0L
@@ -948,15 +654,9 @@ object StreamResolver {
             "pot=${parsed.queryParameter("pot") != null}"
     }
 
-    /**
-     * The probe's own client: the app's, but on a short leash.
-     *
-     * [Http.client]'s 30-second read timeout is right for a stream being
-     * consumed as it arrives and far too patient for a yes/no question —
-     * waiting it out is indistinguishable from the stall being tested for.
-     * Built from the shared client, so the connection pool and DNS are the
-     * same ones the real fetch will use.
-     */
+    /** The probe's own client: the app's, but on a short leash. [Http.client]'s 30-second read
+     * timeout is right for a stream being consumed as it arrives and far too patient for a yes/no
+     * question. */
     private val prober by lazy {
         Http.client.newBuilder()
             .callTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -971,22 +671,8 @@ object StreamResolver {
     /** How much of the answer must actually arrive, to catch a stalled body. */
     private const val PROBE_READ_BYTES = 16L * 1024
 
-    /**
-     * The real media fetch was refused at the connection, mid-playback or
-     * on open — the same broken-route shape [probe] reports, arriving too
-     * late for the probe to have seen it.
-     *
-     * Arms the IPv4 fallback and forgets the remembered URL, so the
-     * player's own retry re-resolves and the replacement URL is minted over
-     * IPv4, matching the fetch. The client that minted the refused URL is
-     * deliberately not benched: it did nothing wrong. When IPv4 was
-     * already forced, nothing is forgotten — the refusal happened on IPv4,
-     * and forgetting on every failure would turn the player's bounded
-     * retries into a resolve loop.
-     *
-     * Called from the playback path — see
-     * [ChunkedDataSource][com.lilybloom.music.playback.ChunkedDataSource].
-     */
+    /** The real media fetch was refused at the connection, mid-playback or on open — the same
+     * broken-route shape [probe] reports, arriving too late for the probe to have seen it. */
     fun onPlaybackConnectionRefused(url: String) {
         if (url.toHttpUrlOrNull()?.host?.endsWith("googlevideo.com") != true) return
         if (!Http.noteConnectionRefused()) return
@@ -994,17 +680,9 @@ object StreamResolver {
         recent.entries.firstOrNull { it.value.url == url }?.let { recent.remove(it.key) }
     }
 
-    /**
-     * A URL that [probe] cleared has been refused while actually playing.
-     *
-     * [probe] runs before playback and not again, so without this [recent]
-     * would keep handing back the same dead URL for the rest of its TTL and
-     * every replay would fail the same way. So the refusal is fed back: forget
-     * the URL, and when InnerTubeX minted it, skip that client for the track.
-     *
-     * Called from the playback path — see
-     * [ChunkedDataSource][com.lilybloom.music.playback.ChunkedDataSource].
-     */
+    /** A URL that [probe] cleared has been refused while actually playing. [probe] runs before
+     * playback and not again, so without this [recent] would keep handing back the same dead URL
+     * for the rest of its TTL and every replay would fail the same way. */
     fun onPlaybackRefused(url: String, responseCode: Int) {
         if (responseCode !in REFUSAL_CODES) return
         // Only googlevideo's URLs say anything about the client that minted
@@ -1021,27 +699,9 @@ object StreamResolver {
 
     // ---- Failsafe -----------------------------------------------------------
 
-    /**
-     * NewPipe's full extractor, kept for the case where every player client has
-     * been turned away — it re-derives everything itself and is updated
-     * upstream when YouTube changes, so it works when nothing else does.
-     *
-     * Last rather than first because of what it costs: it scrapes the watch
-     * page, which is the request Google shapes hardest, and a shaped response
-     * can hold this call open for the better part of a minute. Worth waiting
-     * out when the alternative is silence; not worth paying for every track.
-     *
-     * Driven through [StreamExtractor][org.schabi.newpipe.extractor.stream.StreamExtractor]
-     * directly rather than through `StreamInfo.getInfo`, which is the obvious
-     * call and the expensive one. `getInfo` assembles everything a video page
-     * has — it drives forty-odd extractor methods, among them `getVideoStreams`
-     * and `getVideoOnlyStreams`, and YouTube answers those with twenty to
-     * thirty formats whose `n` parameter each has to be transformed by running
-     * YouTube's player JavaScript. This app then discards every one of them and
-     * keeps the audio. Fetching the page and asking only for [audioStreams]
-     * pays that transform four or five times instead: measured on-device at
-     * 49.8s against 2.3s for the same track over the same connection.
-     */
+    /** NewPipe's full extractor, kept for the case where every player client has been turned away —
+     * it re-derives everything itself and is updated upstream when YouTube changes, so it works
+     * when nothing else does. */
     private suspend fun newPipeStream(
         videoId: String,
         select: (List<Pair<Int, AudioStream>>) -> AudioStream?,
@@ -1054,33 +714,14 @@ object StreamResolver {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LinkageError) {
-                // Not a failed extraction — a method or class the extractor was
-                // compiled against that this OS version does not have, which is
-                // the same answer every time and so is not worth the remaining
-                // attempts. It reaches here as an Error rather than an Exception,
-                // and an Error let past this point does not fail the track: it
-                // unwinds through ExoPlayer's loader thread, where nothing is
-                // catching it, and takes the process with it. That is what a
-                // NoSuchMethodError out of NewPipe's URL codec did on every
-                // Android below 13 — see the note in the vendored
-                // `org.schabi.newpipe.extractor.utils.Utils`. Reported as an
-                // Exception so the layers above treat it as the load failure it
-                // is, with the type name kept because the message alone ("No
-                // static method ...") reads like nothing.
+                // Not a failed extraction — a method or class the extractor was compiled against
+                // that this OS version does not have, which is the same answer every time and so
+                // is not worth the remaining attempts.
                 throw IOException("Extractor cannot run on this device: $e", e)
             } catch (e: Exception) {
-                // A verdict about the content, not about this minute. There was
-                // no classification here at all, so the most expensive retry in
-                // the app was spent on the one class of failure that cannot
-                // benefit from it: an age-restricted track threw
-                // AgeRestrictedContentException, which extends
-                // ContentNotAvailableException extends ParsingException extends
-                // Exception, landed in this clause, and was granted all three
-                // attempts with 1s and 2s backoffs — each one re-fetching the
-                // watch page and holding [extractionGate] against every other
-                // resolve in the process while it did. Three identical refusals
-                // per walk, and the walk itself repeated. Named and rethrown on
-                // the first one instead.
+                // A verdict about the content, not about this minute. There was no classification
+                // here at all, so the most expensive retry in the app was spent on the one class
+                // of failure that cannot benefit from it: an age-restricted track threw.
                 permanentReason(e)?.let { reason ->
                     TrackLog.w(TAG, "extraction will not succeed for $videoId: $reason")
                     throw e
@@ -1109,11 +750,9 @@ object StreamResolver {
             parsed.queryParameter("source") == "yt_live_broadcast"
     }
 
-    /**
-     * The HLS playlist of a live broadcast, or null when [videoId] is not live
-     * or has none. Media3 plays it through `HlsMediaSource` — the `.m3u8` ending
-     * is what [com.lilybloom.music.playback.StreamContainer.manifestMimeOf] reads.
-     */
+    /** The HLS playlist of a live broadcast, or null when [videoId] is not live or has none. Media3
+     * plays it through `HlsMediaSource` — the `.m3u8` ending is what
+     * [com.lilybloom.music.playback.StreamContainer.manifestMimeOf] reads. */
     private suspend fun liveHlsStream(videoId: String): Stream? = try {
         extractionGate.withLock {
             withContext(Dispatchers.IO) {
@@ -1136,20 +775,7 @@ object StreamResolver {
         null
     }
 
-    /**
-     * Why [e] means "never", or null if it only means "not just now".
-     *
-     * The distinction is the difference between one failed track and a request
-     * storm, and it is not available from the exception hierarchy: NewPipe files
-     * a takedown, a region block and a truncated watch page under the same
-     * [ParsingException] ancestry, so a `catch (e: Exception)` treats "this
-     * video does not exist" exactly like "the page arrived cut in half". Every
-     * retry in this app sat downstream of that conflation.
-     *
-     * Kept as a message rather than a boolean because the message is what the
-     * listener eventually sees, and "This video is age-restricted" is a
-     * different thing to be told than `ERROR_CODE_IO_UNSPECIFIED`.
-     */
+    /** Why [e] means "never", or null if it only means "not just now". */
     private fun permanentReason(e: Throwable): String? = when (e) {
         is PermanentlyUnplayableException -> e.message ?: "This track cannot be played"
         // The whole reason this function exists — see [newPipeStream].
@@ -1179,27 +805,8 @@ object StreamResolver {
     /** Multiplied by the attempt number, so the wait grows if the first retry doesn't take. */
     private const val EXTRACTION_RETRY_MS = 1000L
 
-    /**
-     * One extraction at a time, across the whole app.
-     *
-     * Extraction is not the network-bound step it looks like. Fetching the
-     * watch page is the small part; the expensive part is running YouTube's
-     * player JavaScript through Rhino to transform each format's `n`
-     * parameter, which is CPU work on a phone against static state NewPipe
-     * shares process-wide. Run concurrently it does not share out, it
-     * collapses — measured on-device at 1.8s alone, 16.2s with two in flight
-     * (both finishing within 35ms of each other, which is the tell), and 30.3s
-     * with three. Read-ahead is what puts three or four in flight: the track
-     * being waited on plus [AudioCache][com.lilybloom.music.playback.AudioCache]'s
-     * queue warm-up, every one of them an extraction now that no player client
-     * is being served.
-     *
-     * So they are queued rather than raced. Serialised, three cost about two
-     * seconds each in turn instead of thirty seconds each at once, and the one
-     * a listener is actually waiting on is behind at most one other — see
-     * `QUEUE_LOOKAHEAD`, kept at one for exactly this reason. The bound on how
-     * long a single holder can keep the gate is [EXTRACTOR_TIMEOUT_SECONDS].
-     */
+    /** One extraction at a time, across the whole app. Extraction is not the network-bound step it
+     * looks like. */
     private val extractionGate = Mutex()
 
     private suspend fun extractStream(
@@ -1236,28 +843,12 @@ object StreamResolver {
         }
     }
 
-    /**
-     * The container, which is all NewPipe's mime type reports.
-     *
-     * `MediaFormat.WEBMA_OPUS` — what YouTube's Opus arrives as — carries the
-     * mime type `audio/webm`, identical to the Vorbis-in-WebM entry beside it.
-     * Accurate about the bytes, and useless for telling the codec apart, which
-     * is what [isM4a] is asked of the format for instead.
-     */
+    /** The container, which is all NewPipe's mime type reports. `MediaFormat.WEBMA_OPUS` — what
+     * YouTube's Opus arrives as — carries the mime type `audio/webm`, identical to the
+     * Vorbis-in-WebM entry beside it. */
     private val AudioStream.mime: String get() = format?.mimeType.orEmpty()
 
-    /**
-     * Whether these bytes are AAC in MP4, asked of the format rather than its
-     * name.
-     *
-     * The name would in fact do here — `MediaFormat.M4A` reports `audio/mp4`,
-     * the same thing the player endpoint calls it — but the enum is what
-     * actually carries the answer, and the sibling case is a standing warning
-     * against reading these mime types as codecs: the format that means Opus
-     * says `audio/webm`, so a download demanding Opus by name concluded the
-     * track hadn't any and fell through, while playback took the very same
-     * stream and played it as Opus.
-     */
+    /** Whether these bytes are AAC in MP4, asked of the format rather than its name. */
     private val AudioStream.isM4a: Boolean
         get() = format == MediaFormat.M4A
 
@@ -1266,31 +857,15 @@ object StreamResolver {
 
     // ---- Cache --------------------------------------------------------------
 
-    /**
-     * How many bytes the whole track is, or null if the URL doesn't say.
-     *
-     * Every progressive googlevideo URL carries the figure as `clen`. It is
-     * worth reading from there because the alternative is an HTTP request that
-     * reaches the end of the resource: a bounded range never reveals the total,
-     * so read-ahead would have no way to know when it was finished. Resolving
-     * is memoised, so asking costs nothing beyond the first time.
-     */
+    /** How many bytes the whole track is, or null if the URL doesn't say. Every progressive
+     * googlevideo URL carries the figure as `clen`. */
     suspend fun contentLength(videoId: String): Long? =
         resolve(videoId).toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
 
     private class Resolved(val url: String, val at: Long)
 
-    /**
-     * Stream URLs already resolved, by videoId — and, since [resolve] only ever
-     * stores one that has served bytes, already known good rather than merely
-     * recent.
-     *
-     * Google issues them with several hours of validity, so the ceiling here is
-     * chosen for a different reason: a URL is tied to the playback session that
-     * minted it, and holding one indefinitely means a stale entry survives long
-     * enough to fail a play. Twenty minutes covers a track and the seeking
-     * around it while staying well inside the window where the URL is good.
-     */
+    /** Stream URLs already resolved, by videoId — and, since [resolve] only ever stores one that
+     * has served bytes, already known good rather than merely recent. */
     private val recent = ConcurrentHashMap<String, Resolved>()
 
     private const val URL_TTL_MS = 20 * 60 * 1000L

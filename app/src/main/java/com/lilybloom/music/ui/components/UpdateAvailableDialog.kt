@@ -47,11 +47,9 @@ internal val ALERT_WIDTH = 270.dp
 internal val ALERT_CORNER = 14.dp
 internal val ACTION_HEIGHT = 44.dp
 
-/**
- * The dim behind the alert. Flat on purpose — the glass is the card, and
- * blurring the wallpaper *behind* it too leaves nothing for the card to be
- * frosted against, which is what made this read as a grey box before.
- */
+/** The dim behind the alert. Flat on purpose — the glass is the card, and blurring the wallpaper
+ * *behind* it too leaves nothing for the card to be frosted against, which is what made this read
+ * as a grey box before. */
 internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.28f)
 
 private val DOWNLOAD_ROW_HEIGHT = 4.dp
@@ -59,25 +57,9 @@ private val DOWNLOAD_ROW_HEIGHT = 4.dp
 /** How much of the card's height the release notes are allowed to fill before scrolling. */
 private val NOTES_MAX_HEIGHT = 220.dp
 
-/**
- * Once-per-launch nudge that a newer build is on GitHub Releases — the top
- * bar's [Icons.Rounded.Upgrade][androidx.compose.material.icons.rounded.Upgrade]
- * icon is the quiet, always-there version of this; this is the one-time,
- * hard-to-miss version shown the moment the check comes back.
- *
- * Shaped like an iOS system alert, which is the same lineage as the rest of the
- * app's Apple Music styling: frosted card, hairline rules, full-width actions
- * stacked under the message rather than a Material button pair in the corner.
- *
- * The update round trip happens here rather than in a browser: Download pulls
- * the release's APK into the app cache (progress fills the hairline under the
- * message), then Install hands it to the system installer. Where the release
- * carries no APK at all, the actions fall back to opening the releases page.
- *
- * Sits over the whole app as an overlay rather than an Android [Dialog][androidx.compose.ui.window.Dialog]
- * so its glass can sample the same [HazeState] the rest of the app's frosted
- * surfaces use, the way [FrostedTopBar] and [MiniPlayer] already do.
- */
+/** Once-per-launch nudge that a newer build is on GitHub Releases — the top bar's
+ * [Icons.Rounded.Upgrade][androidx.compose.material.icons.rounded.Upgrade] icon is the quiet,
+ * always-there version of this; this is the one-time. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun UpdateAvailableDialog(
@@ -225,11 +207,9 @@ fun UpdateAvailableDialog(
                             .heightIn(max = NOTES_MAX_HEIGHT)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        // RichText's Material3 Text leans on LocalContentColor,
-                        // which nothing here provides — this card is a plain
-                        // Column.background(...), not a Surface, so without
-                        // this the notes render at LocalContentColor's black
-                        // default regardless of theme.
+                        // RichText's Material3 Text leans on LocalContentColor, which nothing here
+                        // provides — this card is a plain Column.background(...), not a Surface,
+                        // so without this the notes render at LocalContentColor's black default
                         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                             RichText(style = RichTextStyle.Default) {
                                 Markdown(notes)
@@ -264,16 +244,9 @@ fun UpdateAvailableDialog(
     }
 }
 
-/**
- * Full-bleed action row. Tinted rather than filled, so the two read as equals
- * in weight and only the font differentiates the default action — the alert's
- * whole point is that neither choice is a trap.
- *
- * [destructive] is the one exception to that: an action that deletes something
- * is red in this lineage, because the point there *is* to break the symmetry.
- * It stays a plain row rather than a filled button, so it reads as a warning
- * and not as the thing to press.
- */
+/** Full-bleed action row. Tinted rather than filled, so the two read as equals in weight and only
+ * the font differentiates the default action — the alert's whole point is that neither choice is a
+ * trap. */
 @Composable
 internal fun AlertAction(
     label: String,

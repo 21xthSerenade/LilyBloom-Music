@@ -311,11 +311,9 @@ class SearchPagingTest {
         assertNull(songs.first { it.videoId == "clean" }.isExplicit)
     }
 
-    /**
-     * Searching an artist promotes them to a card and hangs three of their
-     * songs off it. Those rows state only "Song • 3:16" — the credit is on the
-     * card, said once — so each one used to come back as "Unknown artist".
-     */
+    /** Searching an artist promotes them to a card and hangs three of their songs off it. Those
+     * rows state only "Song • 3:16" — the credit is on the card, said once — so each one used to
+     * come back as "Unknown artist". */
     @Test
     fun `songs under an artist card inherit the card's credit`() {
         val json = """
@@ -366,11 +364,9 @@ class SearchPagingTest {
         assertNull(song.albumId)
     }
 
-    /**
-     * The other card shape lists *related* uploads rather than its own — a
-     * dance cover, a choreography video — so the promoted track's credit must
-     * not be lent to rows that carry their own.
-     */
+    /** The other card shape lists *related* uploads rather than its own — a dance cover, a
+     * choreography video — so the promoted track's credit must not be lent to rows that carry
+     * their own. */
     @Test
     fun `rows under a song card keep their own credit`() {
         val json = """

@@ -1,11 +1,6 @@
-/**
- * Dev only: Karaoke's perf gate on the web (SPEC.md, Checkpoint A), the twin of the
- * phone's KaraokeInferenceBenchmark. `await __karaokeBench('<videoId>')` in the console
- * times the mask on that song's first window and renders 45 s of the cut across two
- * window seams (~21 s, ~41 s); open the returned URLs to listen.
- *
- * Runs on the main thread: single-threaded WASM times the same as in the worker.
- */
+/** Dev only: Karaoke's perf gate on the web (SPEC.md, Checkpoint A), the twin of the phone's
+ * KaraokeInferenceBenchmark. `await karaokeBench('<videoId>')` in the console times the mask on
+ * that song's first window and renders 45 s of the cut across two. */
 import { VOCAL_FRAMES, VOCAL_SR, vocalMask } from '@/playback/automix/analysis/models';
 import { fetchTrackAudio } from '@/playback/automix/fetchAudio';
 import { HOP, LATENCY, VocalCut } from './dsp';

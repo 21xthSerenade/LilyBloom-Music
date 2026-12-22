@@ -9,13 +9,8 @@ import kotlin.math.min
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/**
- * [VersionAudioAligner.crossCorrelate] now runs the per-lag sums through an
- * FFT instead of the double loop it replaced. These tests pin the two
- * implementations together: same searchable range, same winning lag, same
- * confidence — a silent sign flip or wraparound here would turn every switch
- * into a misaligned one.
- */
+/** [VersionAudioAligner.crossCorrelate] now runs the per-lag sums through an FFT instead of the
+ * double loop it replaced. */
 class VersionAudioAlignerCorrelationTest {
 
     @Test

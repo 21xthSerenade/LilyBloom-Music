@@ -31,46 +31,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
-/**
- * The home-screen widget: the cover of what's playing, with the track, the
- * running lyric and a transport across the foot of it.
- *
- * Three providers, [MediaWidgetSquare], [MediaWidgetWide] and
- * [MediaWidgetLarge], so the picker offers a 2×2, a 4×2 and a 4×4 — but
- * they are the same widget, and all can be resized across the whole range.
- * What they differ in is the size they arrive at. Which layout a given
- * instance draws is decided from its *measured* size, not from which
- * provider it came from: narrower than [WIDE_LAYOUT_MIN_DP] stacks the
- * title and lyric over the transport, wider sets them beside Like and the
- * transport, and wide *and* taller than [LARGE_LAYOUT_MIN_HEIGHT_DP] puts
- * the sleeve on a vinyl disc over a band with progress and times. A square
- * dragged out to 4×4 becomes the large widget; a large one squeezed back
- * to two cells stacks again — rather than either being stuck with a layout
- * its size doesn't suit.
- *
- * Everything visual except the transport itself is bitmaps drawn by
- * [MediaWidgetArt] — the blurred, frosted cover and, on the large layout,
- * the disc — see there for why the blur has to work that way. The band
- * over the blur is liquid glass: a translucent tint with a hairline top
- * edge (@drawable/widget_glass_band) whose colour, the scrim baked into
- * the bitmap, and the text and glyph colours set here all follow the
- * system light/dark mode together, so the sheet reads as frosted white
- * with dark text in light mode and smoked black with white text in dark.
- *
- * No Glance: it is not among the app's dependencies, and everything here —
- * responsive layout by measured size, partial progress updates, bitmap
- * composites — is already expressed in RemoteViews. Adding Glance for this
- * widget alone would mean a second widget stack beside the 4×1 capsule's.
- */
+/** The home-screen widget: the cover of what's playing, with the track, the running lyric and a
+ * transport across the foot of it. */
 abstract class MediaWidget : AppWidgetProvider() {
 
-    /**
-     * The size to assume when the host hasn't said. Launchers are supposed to
-     * put a size in the options bundle before the first update and most do, but
-     * not all, and a widget that guessed wrong renders its artwork at the wrong
-     * aspect ratio until something moves it. This provider's own target size is
-     * the best available guess.
-     */
+    /** The size to assume when the host hasn't said. Launchers are supposed to put a size in the
+     * options bundle before the first update and most do, but not all. */
     protected abstract val fallbackWidthDp: Int
     protected open val fallbackHeightDp: Int = FALLBACK_HEIGHT_DP
 
@@ -78,13 +44,8 @@ abstract class MediaWidget : AppWidgetProvider() {
         renderAsync(context, ids)
     }
 
-    /**
-     * Fires on every resize, which is a re-render: the bitmap is
-     * size-specific and the layout bucket may change with it. The
-     * bundle travels with the render rather than being re-queried
-     * from the manager, so the size drawn is the size the host just
-     * announced even if a refresh racing the resize measured first.
-     */
+    /** Fires on every resize, which is a re-render: the bitmap is size-specific and the layout
+     * bucket may change with it. */
     override fun onAppWidgetOptionsChanged(
         context: Context,
         manager: AppWidgetManager,
@@ -119,15 +80,9 @@ abstract class MediaWidget : AppWidgetProvider() {
         MediaWidgetProgress.forgetAllGlyphs()
     }
 
-    /**
-     * Renders off the broadcast thread, holding the broadcast open while it runs.
-     *
-     * [goAsync] is what makes that legal — artwork may have to come off disk or
-     * out of the network, and returning from `onUpdate` first would let the
-     * process be killed mid-render. The deadline is well inside the window a
-     * broadcast gets; past it the widget keeps whatever it last drew, which is
-     * a better outcome than an ANR.
-     */
+    /** Renders off the broadcast thread, holding the broadcast open while it runs. [goAsync] is
+     * what makes that legal — artwork may have to come off disk or out of the network, and
+     * returning from `onUpdate` first would let the process be killed mid-render. */
     private fun renderAsync(
         context: Context,
         ids: IntArray,
@@ -157,32 +112,11 @@ abstract class MediaWidget : AppWidgetProvider() {
 
     companion object {
 
-        /**
-         * The measured width at which the track is worth setting beside the
-         * transport rather than above it.
-         *
-         * The wide layout spends 202dp on chrome — 14dp of leading padding,
-         * four 44dp buttons, 4dp trailing, 8dp between text and buttons — so
-         * below roughly 250dp the title is a stub, and the compact layout,
-         * which gives that width back to the title by putting it on its own
-         * line, reads better.
-         *
-         * Set at the midpoint between a three-cell span (180dp) and a four-cell
-         * one (250dp) rather than at either end. Cells are not really 70dp on
-         * every launcher, and the midpoint is the value that tolerates the most
-         * variance in both directions before a four-cell widget falls to compact
-         * or a three-cell one is promoted to a layout it has no room for.
-         */
+        /** The measured width at which the track is worth setting beside the transport rather than
+         * above it. */
         const val WIDE_LAYOUT_MIN_DP = 215
 
-        /**
-         * The measured height at which the large layout earns its disc.
-         * The band is 122dp and the disc 124dp with its margin, so below
-         * roughly 200dp the disc would be cropped by the band or shrunk to
-         * a coin; the wide layout, which spends the height on artwork,
-         * reads better. Midpoint between three rows (180dp) and four
-         * (250dp), for the same launcher-variance reason as the width.
-         */
+        /** The measured height at which the large layout earns its disc. */
         const val LARGE_LAYOUT_MIN_HEIGHT_DP = 215
 
         /** Every provider this widget ships as, for id lookups. */
@@ -195,16 +129,9 @@ abstract class MediaWidget : AppWidgetProvider() {
         /** The layout [id] last drew in full, for partial progress updates. */
         internal fun layoutOf(id: Int): Int? = lastLayout[id]
 
-        /**
-         * Redraws every placed widget of any kind, the 4×1 included.
-         *
-         * Called by
-         * [PlaybackService][com.lilybloom.music.playback.PlaybackService] whenever
-         * what the widget shows has changed — track, play/pause, lyric line,
-         * like, seek — so it does nothing on the calling thread beyond handing
-         * off. Even asking the system which widgets exist is a binder round trip,
-         * and that thread is the one ExoPlayer runs on.
-         */
+        /** Redraws every placed widget of any kind, the 4×1 included. Called by
+         * [PlaybackService][com.lilybloom.music.playback.PlaybackService] whenever what the widget
+         * shows has changed — track, play/pause, lyric line, like, seek. */
         fun refresh(context: Context) {
             val generation = nextGeneration()
             val app = context.applicationContext
@@ -228,15 +155,9 @@ abstract class MediaWidget : AppWidgetProvider() {
             }
         }
 
-        /**
-         * Redraws [ids], each within its own [RENDER_TIMEOUT_MS].
-         *
-         * Per widget rather than across all of them, because these renders are
-         * mostly network waits and one slow cover used to spend the whole budget
-         * — leaving every widget after it in the list unrendered. [deadline], for
-         * the [goAsync] path only, caps the total: the broadcast has a window it
-         * must finish inside, and a per-widget timeout can outrun it.
-         */
+        /** Redraws [ids], each within its own [RENDER_TIMEOUT_MS]. Per widget rather than across
+         * all of them, because these renders are mostly network waits and one slow cover used to
+         * spend the whole budget — leaving every widget after it in the list unrendered. */
         private suspend fun render(
             context: Context,
             ids: IntArray,
@@ -268,12 +189,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                     )
                 }
                 if (done == null && generation == renderGeneration.get()) {
-                    // The artwork outran the budget and this widget
-                    // keeps its early push — at a resize that is the
-                    // new layout over the old cover, which is right
-                    // for a moment and wrong to leave standing while
-                    // paused, when no publish will retry it. One
-                    // delayed refresh, capped, finishes the job.
+                    // The artwork outran the budget and this widget keeps its early push — at a
+                    // resize that is the new layout over the old cover, which is right for a
+                    // moment and wrong to leave standing while paused, when no publish will retry
                     scheduleRetry(context, id)
                 }
             }
@@ -295,11 +213,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 context, manager, id, fallbackWidthDp, fallbackHeightDp, config, optionsOverride,
             )
             val prevLayout = lastLayout[id]
-            // Shape is layout, config and measured size together: a
-            // resize inside one layout still needs a full push at the
-            // new size, not a partial update that leaves the old
-            // tree stretched over the new cell with its buttons
-            // sunk below the band.
+            // Shape is layout, config and measured size together: a resize inside one layout still
+            // needs a full push at the new size, not a partial update that leaves the old tree
+            // stretched over the new cell with its buttons sunk below the band.
             val sameShape = prevLayout == size.layout && lastConfig[id] == config &&
                 lastSizeKey[id] == size.sizeKey
             val minimal = config.style == WidgetStyle.MINIMAL
@@ -324,20 +240,8 @@ abstract class MediaWidget : AppWidgetProvider() {
             }
             var earlyPushed = false
             if (cached == null || (needsVinyl && cachedVinyl == null)) {
-                // The picture still has to be drawn, and that can mean a network
-                // fetch. Push the transport now so a tap is answered in a frame;
-                // the artwork catches up below.
-                //
-                // With the cover this widget last drew, not with nothing. A
-                // RemoteViews replaces the whole tree, so leaving widget_art
-                // unset does not leave it alone — it clears it, and the layout's
-                // placeholder background shows through. That is only correct if
-                // the render below then succeeds; when it fails, or times out, or
-                // never gets a turn, the wipe is all that happens and the widget
-                // sits on a gradient until something else refreshes it. Holding
-                // the old cover for the fraction of a second the new one takes is
-                // the smaller wrong: it is briefly the wrong picture rather than
-                // durably no picture.
+                // The picture still has to be drawn, and that can mean a network fetch. Push the
+                // transport now so a tap is answered in a frame; the artwork catches up below.
                 if (generation == renderGeneration.get()) {
                     // Every push reads the snapshot fresh, this early
                     // one included: the render-start copy can already
@@ -391,11 +295,9 @@ abstract class MediaWidget : AppWidgetProvider() {
             // even when this render is still the newest.
             val fresh = MediaWidgetSnapshot.loadForWidget(context)
             val fingerprint = fingerprint(fresh, config, size.layout, art, vinyl, size.sizeKey)
-            // An early push above may have put an older glyph on
-            // screen without touching the fingerprint; skipping the
-            // correction because the fingerprint matches the push
-            // before it is how that glyph stayed stuck. Only a
-            // render that pushed nothing early may dedup away.
+            // An early push above may have put an older glyph on screen without touching the
+            // fingerprint; skipping the correction because the fingerprint matches the push before
+            // it is how that glyph stayed stuck.
             if (!earlyPushed && fingerprint == lastFingerprint[id]) return
             val partial = sameShape && lastArt[id] === art &&
                 (vinyl == null || lastVinyl[id] === vinyl) && lastFingerprint[id] != null
@@ -436,14 +338,9 @@ abstract class MediaWidget : AppWidgetProvider() {
             partial: Boolean = false,
         ): RemoteViews {
             val views = RemoteViews(context.packageName, size.layout)
-            // The bucket's geometry, on every push partial or full:
-            // band height, transport size and disc size follow the
-            // measured cell, so a resize re-lays the band out inside
-            // the widget instead of leaving fixed-height contents
-            // to sink below its bottom edge. Layout dimensions can
-            // only be set from API 31; below that the layouts' own
-            // wrap-content band grows upward over the artwork and
-            // the row-hiding below keeps the transport in reach.
+            // The bucket's geometry, on every push partial or full: band height, transport size
+            // and disc size follow the measured cell, so a resize re-lays the band out inside the
+            // widget instead of leaving fixed-height contents to sink below its bottom edge.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 views.setViewLayoutHeight(
                     R.id.widget_band, size.bandDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP,
@@ -480,13 +377,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 val discScale = if (config.style == WidgetStyle.VINYL) 1.14f else 1f
                 views.setFloat(R.id.widget_vinyl, "setScaleX", discScale)
                 views.setFloat(R.id.widget_vinyl, "setScaleY", discScale)
-                // The widget's disc rests upright and still — an
-                // elegant record on the home screen, not a turning
-                // one. The mini player's disc keeps turning in the
-                // app, where a frame clock already runs; out here a
-                // rotation beat only woke the launcher to redraw.
-                // Set outright so a disc an older build left turned
-                // comes back upright on the next update.
+                // The widget's disc rests upright and still — an elegant record on the home
+                // screen, not a turning one. The mini player's disc keeps turning in the app,
+                // where a frame clock already runs; out here a rotation beat only woke the
                 views.setFloat(R.id.widget_vinyl, "setRotation", 0f)
             }
             // The glass sheet follows the instance's tint, not only the
@@ -522,11 +415,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 R.id.widget_lyric, TypedValue.COMPLEX_UNIT_SP, size.lyricSp,
             )
 
-            // Text and glyphs follow the same light/dark decision the
-            // bitmap's scrim was baked with, set here rather than left to
-            // resource qualifiers: the host inflates the layout with its
-            // own configuration, and a qualifier resolving differently
-            // from the scrim would put dark text on a dark band.
+            // Text and glyphs follow the same light/dark decision the bitmap's scrim was baked
+            // with, set here rather than left to resource qualifiers: the host inflates the layout
+            // with its own configuration.
             val primary = if (size.darkMode) TEXT_PRIMARY_DARK else TEXT_PRIMARY_LIGHT
             val secondary = if (size.darkMode) TEXT_SECONDARY_DARK else TEXT_SECONDARY_LIGHT
             val lyricColour = if (size.darkMode) TEXT_LYRIC_DARK else TEXT_LYRIC_LIGHT
@@ -614,12 +505,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_duration, secondary)
             }
 
-            // A partial update leaves unnamed views as they are, so
-            // a glyph already showing is left out rather than set
-            // to the same image resource again — that re-set is a
-            // repaint the launcher can blink, and it rode every
-            // lyric line and confirm refresh. A full push replaces
-            // the tree and always names it.
+            // A partial update leaves unnamed views as they are, so a glyph already showing is
+            // left out rather than set to the same image resource again — that re-set is a repaint
+            // the launcher can blink, and it rode every lyric line and confirm refresh.
             if (!partial || !MediaWidgetProgress.glyphMatches(id, snapshot.isPlaying)) {
                 views.setImageViewResource(
                     R.id.widget_toggle,
@@ -656,14 +544,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 )
             }
 
-            // The ambient display's door, on every layout now — it used
-            // to live only on the large widget, so a listener with a 4×2
-            // or 2×2 placed had no way in and the feature read as absent.
-            // Shown while ambient is switched on in Settings and this
-            // instance keeps the button. A direct activity PendingIntent:
-            // a widget tap is one of the launches Android exempts from the
-            // background-activity restrictions, so this opens over the home
-            // screen and, once there, over the lock screen too.
+            // The ambient display's door, on every layout now — it used to live only on the large
+            // widget, so a listener with a 4×2 or 2×2 placed had no way in and the feature read as
+            // absent.
             val ambientOn = config.showAmbient && size.showAmbientButton &&
                 config.style != WidgetStyle.AMBIENT &&
                 config.style != WidgetStyle.POSTER && AmbientPreferences.isEnabled(context)
@@ -783,17 +666,7 @@ abstract class MediaWidget : AppWidgetProvider() {
             return views
         }
 
-        /**
-         * Everything a push draws, so an unchanged state pushes
-         * nothing. The playhead enters quantized — progress in
-         * half-percent steps, elapsed seconds on the large layout —
-         * never as the raw published position: every publish
-         * re-anchors that, so keying on it made every confirm
-         * refresh and lyric publish a repaint even when nothing
-         * drawn had moved. A seek still changes the fingerprint
-         * through the quantized progress; the per-second beat
-         * keeps the bar itself exact while playing.
-         */
+        /** Everything a push draws, so an unchanged state pushes nothing. */
         private fun fingerprint(
             snapshot: MediaWidgetSnapshot,
             config: MediaWidgetConfig,
@@ -849,16 +722,9 @@ abstract class MediaWidget : AppWidgetProvider() {
         private fun RemoteViews.setImageAlpha(viewId: Int, alpha: Int) =
             setInt(viewId, "setImageAlpha", alpha)
 
-        /**
-         * Opens the app on the full player.
-         *
-         * No action and no launcher category on purpose. `MainActivity` is
-         * `singleTask`, and an `ACTION_MAIN`/`CATEGORY_LAUNCHER` intent aimed at
-         * the root of an existing task can be treated as a launcher tap and
-         * satisfied by bringing the task forward — without `onNewIntent`, which
-         * is the half of the relay that runs whenever the app was already alive.
-         * An explicit component with no action always delivers.
-         */
+        /** Opens the app on the full player. No action and no launcher category on purpose.
+         * `MainActivity` is `singleTask`, and an `ACTION_MAIN`/`CATEGORY_LAUNCHER` intent aimed at
+         * the root of an existing task can be treated as a launcher tap and satisfied by. */
         private fun openPlayer(context: Context): PendingIntent {
             val intent = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -882,27 +748,18 @@ abstract class MediaWidget : AppWidgetProvider() {
             )
         }
 
-        /**
-         * A host that has gone away, or one that rejects the bitmap, is not worth
-         * taking the process down for — and this runs from a broadcast, where an
-         * escaping exception is a crash.
-         */
+        /** A host that has gone away, or one that rejects the bitmap, is not worth taking the
+         * process down for — and this runs from a broadcast, where an escaping exception is a
+         * crash. */
         private fun AppWidgetManager.push(id: Int, views: RemoteViews) {
             runCatching { updateAppWidget(id, views) }
         }
 
         // ---- measuring ----
 
-        /**
-         * One measured size and the bucket it falls in. The bucket —
-         * not the layout alone — decides what fits: at intermediate
-         * resize sizes the secondary buttons, the artist line, the
-         * lyric and the times give way in that order, the transport
-         * shrinks a step, and the band and disc are sized to the
-         * cell, so previous / play / next are inside the widget at
-         * every size instead of sinking below a fixed-height band
-         * whose contents no longer fit.
-         */
+        /** One measured size and the bucket it falls in. The bucket — not the layout alone —
+         * decides what fits: at intermediate resize sizes the secondary buttons, the artist line,
+         * the lyric and the times give way in that order, the transport shrinks a step. */
         private class WidgetSize(
             val layout: Int,
             val widthDp: Int,
@@ -932,17 +789,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 "$layout|${widthDp}x$heightDp|band$bandDp|btn$buttonDp|vinyl$vinylDp"
         }
 
-        /**
-         * The size to draw this instance at, in bitmap pixels.
-         *
-         * The options bundle reports a range, not a size: the smallest the host
-         * will make the widget in one orientation and the largest in the other.
-         * Portrait wants min-width and max-height, landscape the reverse. Read
-         * for the orientation in force now, so what is drawn matches what is on
-         * screen — a widget rendered for the wrong orientation is stretched by
-         * `fitXY`, and a vertical stretch is the one that shows, because it slides
-         * the baked blur out of line with the band drawn over it.
-         */
+        /** The size to draw this instance at, in bitmap pixels. The options bundle reports a range,
+         * not a size: the smallest the host will make the widget in one orientation and the
+         * largest in the other. */
         private fun measure(
             context: Context,
             manager: AppWidgetManager,
@@ -971,12 +820,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 },
             )?.takeIf { it > 0 } ?: fallbackHeightDp
 
-            // The instance's size variant, where it chose one, against
-            // the measured size — clamped to what the cell can carry, so
-            // a large variant squeezed into two rows falls back to a
-            // layout that fits rather than clipping its band away.
-            // One-cell spans in either direction: only the compact
-            // band can shed enough to fit, whatever variant was picked.
+            // The instance's size variant, where it chose one, against the measured size — clamped
+            // to what the cell can carry, so a large variant squeezed into two rows falls back to
+            // a layout that fits rather than clipping its band away.
             val tinyHeight = heightDp < TINY_HEIGHT_DP
             val tinyWidth = widthDp < TINY_WIDTH_DP
             val layout = if (tinyHeight || tinyWidth) {
@@ -1007,13 +853,9 @@ abstract class MediaWidget : AppWidgetProvider() {
             // binds.
             val longest = maxOf(rawWidth, rawHeight)
             val scale = if (longest > MAX_BITMAP_PX) MAX_BITMAP_PX / longest else 1f
-            // The size bucket. Short cells (a row and a half, a
-            // squeezed variant) get a shorter band with smaller
-            // buttons and no artist or lyric line; the large layout
-            // below its full height drops the artist and the times
-            // rather than overflowing its band. The band height
-            // chosen here is both laid out (views) and blurred
-            // (bandPx), so the two never disagree at any size.
+            // The size bucket. Short cells (a row and a half, a squeezed variant) get a shorter
+            // band with smaller buttons and no artist or lyric line; the large layout below its
+            // full height drops the artist and the times rather than overflowing its band.
             val short = heightDp < SHORT_HEIGHT_DP
             // Large system fonts grow the text lines inside a band
             // whose height is set exactly from API 31; grow the band
@@ -1138,15 +980,9 @@ abstract class MediaWidget : AppWidgetProvider() {
                 // clipped or sunk: what cannot fit is not drawn.
                 showTitle = !tinyHeight,
                 showPrevNext = !tinyWidth,
-                // The launcher's own radius, less a hair: the
-                // bitmap is stretched to the cell the host actually
-                // gave, which can differ from the measured size by
-                // a pixel or two, and an arc baked at exactly the
-                // mask's radius then disagrees with it — a
-                // transparent notch inside the mask on one side, a
-                // sliver past it on the other. A pixel inside, the
-                // mask cuts the arc and the transparent root lets
-                // the wallpaper meet it cleanly at every size.
+                // The launcher's own radius, less a hair: the bitmap is stretched to the cell the
+                // host actually gave, which can differ from the measured size by a pixel or two,
+                // and an arc baked at exactly the mask's radius then disagrees with it.
                 cornerRadiusPx = (
                     resources.getDimension(R.dimen.widget_corner_radius) * scale -
                         CORNER_INSET_PX
@@ -1169,32 +1005,21 @@ abstract class MediaWidget : AppWidgetProvider() {
         private val TRANSPORT_WITH_LIKE =
             intArrayOf(R.id.widget_like, R.id.widget_previous, R.id.widget_toggle, R.id.widget_next)
 
-        /**
-         * Renders run on a process-wide scope rather than one tied to a receiver:
-         * a provider instance lives only for the duration of one `onReceive`, and
-         * [refresh] is not called from a receiver at all.
-         */
+        /** Renders run on a process-wide scope rather than one tied to a receiver: a provider
+         * instance lives only for the duration of one `onReceive`, and [refresh] is not called
+         * from a receiver at all. */
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         /** How long any one widget's artwork may take before it is given up on. */
         private const val RENDER_TIMEOUT_MS = 8_000L
 
-        /**
-         * How long all of a broadcast's widgets together may take. Comfortably
-         * inside the window a broadcast is allowed to stay open, which
-         * [RENDER_TIMEOUT_MS] on its own no longer promises now that it is spent
-         * per widget rather than across them.
-         */
+        /** How long all of a broadcast's widgets together may take. Comfortably inside the window a
+         * broadcast is allowed to stay open, which [RENDER_TIMEOUT_MS] on its own no longer
+         * promises now that it is spent per widget rather than across them. */
         private const val BROADCAST_BUDGET_MS = 8_000L
 
-        /**
-         * The cover each widget is currently showing.
-         *
-         * Kept so a render that fails has something truthful to fall back on —
-         * see the push in [render]. Held strongly, which is the same thing the
-         * launcher is already doing with these bitmaps for as long as the widget
-         * is on screen, and dropped when the widget is.
-         */
+        /** The cover each widget is currently showing. Kept so a render that fails has something
+         * truthful to fall back on — see the push in [render]. */
         private val lastArt = ConcurrentHashMap<Int, Bitmap>()
 
         /** The disc each large widget is currently showing. @see lastArt */
@@ -1215,12 +1040,9 @@ abstract class MediaWidget : AppWidgetProvider() {
         /** Fingerprint of the last push per widget; see [fingerprint]. */
         private val lastFingerprint = ConcurrentHashMap<Int, String>()
 
-        /**
-         * Render generation: every refresh or host update takes the next
-         * number, and only the newest render may push. Renders race on
-         * artwork waits; without this an older render finishing late
-         * overwrote a newer play/pause state.
-         */
+        /** Render generation: every refresh or host update takes the next number, and only the
+         * newest render may push. Renders race on artwork waits; without this an older render
+         * finishing late overwrote a newer play/pause state. */
         private val renderGeneration = AtomicLong(0L)
 
         private fun nextGeneration(): Long = renderGeneration.incrementAndGet()

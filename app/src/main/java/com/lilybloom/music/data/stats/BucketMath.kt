@@ -4,20 +4,7 @@ import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 import java.util.Locale
 
-/**
- * Arithmetic on months of listening, for moving them between devices.
- *
- * Everything in a [StoredBucket] is a counter — milliseconds and plays per
- * track, artist, album, hour and day — so two months can be added and one can
- * be taken from another, entry by entry. That is what lets several phones'
- * listening be summed into one Replay without ever counting anything twice:
- * each phone's months are kept apart and added only when read (see
- * [ListeningStats.summary]), and the one place a phone's own months have to be
- * split — handing a device over to another install — is a subtraction.
- *
- * Nothing here mutates its arguments: every entry is copied before it is added
- * to, because [TrackEntry.absorb] and [NameEntry.absorb] add in place.
- */
+/** Arithmetic on months of listening, for moving them between devices. */
 object BucketMath {
 
     private val canonical = Json {
@@ -54,15 +41,8 @@ object BucketMath {
         )
     }
 
-    /**
-     * What [a] has that [b] doesn't: every counter of [b] taken from [a], never
-     * below zero, with entries left at nothing dropped.
-     *
-     * Clamped rather than allowed negative because the only use is "what was
-     * listened to since [b] was taken", where [b] is an earlier copy of [a] — a
-     * counter can only have grown. One that seems to have shrunk was pruned in
-     * between, and the honest answer for it is "nothing new".
-     */
+    /** What [a] has that [b] doesn't: every counter of [b] taken from [a], never below zero, with
+     * entries left at nothing dropped. */
     fun minus(a: StoredBucket, b: StoredBucket): StoredBucket {
         require(a.month == b.month) { "Can't subtract ${b.month} from ${a.month}" }
         val oldTracks = b.tracks.associateBy { it.id }

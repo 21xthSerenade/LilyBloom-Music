@@ -82,11 +82,8 @@ class ProxyRouterTest {
         assertDirect(ProxyRouter.proxyFor(URI("https://music.example/album")))
     }
 
-    /**
-     * Failing closed has to fail the call, not the app: OkHttp treats only an
-     * IOException from route selection as a call failure, and rethrows
-     * anything else on its dispatcher thread.
-     */
+    /** Failing closed has to fail the call, not the app: OkHttp treats only an IOException from
+     * route selection as a call failure, and rethrows anything else on its dispatcher thread. */
     @Test
     fun `an invalid proxy fails the call as an IO error`() {
         ProxyRouter.setGlobal(global.copy(host = "bad host"))
@@ -521,11 +518,8 @@ class ProxyRouterTest {
     }
 }
 
-/**
- * A SOCKS5 endpoint small enough to test the client rather than a proxy
- * product. It performs the greeting, optional username/password exchange,
- * CONNECT, and then copies bytes both ways.
- */
+/** A SOCKS5 endpoint small enough to test the client rather than a proxy product. It performs the
+ * greeting, optional username/password exchange, CONNECT, and then copies bytes both ways. */
 private class TestSocks5Proxy(
     private val username: String? = null,
     private val password: String? = null,

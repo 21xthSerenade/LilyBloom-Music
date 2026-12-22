@@ -19,53 +19,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-/**
- * The user's photo or video, read on device, and the person cut out of it.
- *
- * The cut-out is ML Kit subject segmentation: the model runs on the phone,
- * delivered as an unbundled Google Play services module (about 200 KB of
- * library; the model itself downloads through Play services). It is the same
- * Play services family the app already links for Cast, Wear and sign-in, and
- * it is credited in NOTICE.md. Nothing about the photo leaves the device.
- *
- * Where Play services or the model is unavailable, a plain edge flood-fill
- * stands in: it removes the background colour that touches the frame's edges
- * and feathers the boundary. It is honestly weaker than the model, and when
- * even that finds no clear subject the original photo is used as it is.
- */
+/** The user's photo or video, read on device, and the person cut out of it. */
 
-/**
- * Longest side a picked main photo is decoded to. The cut-out model and
- * the flood-fill both walk every pixel, so the main photo keeps a high
- * but bounded side; a background photo is only ever drawn, so it keeps
- * more of the original (below).
- */
+/** Longest side a picked main photo is decoded to. The cut-out model and the flood-fill both walk
+ * every pixel, so the main photo keeps a high but bounded side; a background photo is only ever
+ * drawn, so it keeps more of the original (below). */
 internal const val MAX_PHOTO_SIDE = 3072
 
-/**
- * Longest side an uploaded background photo is decoded to. A background
- * fills the whole exported frame and is cropped by the cover fit, so it
- * is held close to the original resolution: a 1080-wide story export
- * crops a tall slice out of it, and a small decode would be stretched
- * back up over that slice and read as soft, banded, eight-bit colour.
- * The bound is a performance guard, not a quality step-down — together
- * with the pixel budget below it caps the held bitmap near 64 MB in the
- * worst case while ordinary phone photos pass through untouched.
- */
+/** Longest side an uploaded background photo is decoded to. A background fills the whole exported
+ * frame and is cropped by the cover fit, so it is held close to the original resolution: a
+ * 1080-wide story export crops a tall slice out of it. */
 internal const val MAX_BACKGROUND_PHOTO_SIDE = 4096
 
 /** Held-pixel budget for any picked photo, whatever its shape. */
 private const val MAX_PHOTO_PIXELS = 16_000_000L
 
-/**
- * Decodes [uri] upright (EXIF orientation applied, flips included),
- * bounded to [maxSide] and the pixel budget. The decode is full colour
- * depth (ARGB_8888, never a 565 or alpha-only step-down) and unscaled by
- * density, so what is held is the photo as picked; when a bound does
- * bite, the shrink steps down by halves before the final size, which
- * keeps edges and gradients clean instead of aliasing them in one jump.
- * The same held bitmap backs the preview and the export.
- */
+/** Decodes [uri] upright (EXIF orientation applied, flips included), bounded to [maxSide] and the
+ * pixel budget. */
 internal suspend fun loadPosterPhoto(
     context: Context,
     uri: Uri,
@@ -151,11 +121,9 @@ internal suspend fun loadPosterPhoto(
         }.getOrNull()
     }
 
-/**
- * Shrinks [source] to fit [targetW] by [targetH] in halving steps before
- * the final size. One bilinear jump from a large photo aliases edges and
- * bands gradients; stepping down keeps the result sharp and full-toned.
- */
+/** Shrinks [source] to fit [targetW] by [targetH] in halving steps before the final size. One
+ * bilinear jump from a large photo aliases edges and bands gradients; stepping down keeps the
+ * result sharp and full-toned. */
 private fun scaleDownCleanly(source: Bitmap, targetW: Int, targetH: Int): Bitmap {
     var bitmap = source
     while (bitmap.width > targetW * 2 && bitmap.height > targetH * 2) {
@@ -207,13 +175,8 @@ internal suspend fun loadPosterVideo(context: Context, uri: Uri): PosterVideoInf
         }
     }
 
-/**
- * One separated subject: the cut-out [person], trimmed to their bounds,
- * and [bounds], where those bounds stand inside the original photo.
- * The bounds are what let the split-layer poster draw the subject back
- * into the photo at exactly its own place; without them the trimmed
- * cut-out could only stand wherever the editor put it.
- */
+/** One separated subject: the cut-out [person], trimmed to their bounds, and [bounds], where those
+ * bounds stand inside the original photo. */
 internal data class PosterSubjectCutout(
     val person: Bitmap,
     val bounds: PosterSubjectBounds,
@@ -231,12 +194,9 @@ internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
             runCatching { floodFillCutout(photo) }.getOrNull()
         }?.takeIf { hasSubject(it) }
     } ?: return null
-    // The subject's colours are the photo's own, taken back from it
-    // under the separation's alpha, so laying the subject over the
-    // photo again rebuilds the photo exactly, feathered edge and all,
-    // instead of showing whatever the model's foreground bitmap did
-    // to the edge colours on its way through. The walk is a full frame
-    // of pixels, so it runs off the caller's thread.
+    // The subject's colours are the photo's own, taken back from it under the separation's alpha,
+    // so laying the subject over the photo again rebuilds the photo exactly, feathered edge and
+    // all.
     return withContext(Dispatchers.Default) {
         val exact = runCatching {
             subjectColoursFromPhoto(photo, separated)
@@ -245,14 +205,7 @@ internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
     }
 }
 
-/**
- * [separated] with its colours replaced by [photo]'s under the same
- * alpha, pixel for pixel. Only when the separation stands at the
- * photo's own size, as both the model and the flood-fill leave it; a
- * separation at any other size is returned as it came, since its
- * colours cannot be matched to the photo's without resampling one of
- * them and inventing the very edge this exists to keep exact.
- */
+/** [separated] with its colours replaced by [photo]'s under the same alpha, pixel for pixel. */
 private fun subjectColoursFromPhoto(photo: Bitmap, separated: Bitmap): Bitmap {
     if (separated.width != photo.width || separated.height != photo.height) {
         return separated
@@ -290,12 +243,8 @@ private fun subjectColoursFromPhoto(photo: Bitmap, separated: Bitmap): Bitmap {
     return exact
 }
 
-/**
- * Trims fully transparent borders, so the person fills their own frame,
- * and reports where that frame stands inside the untrimmed separation
- * as shares of its size. The pad keeps a breath of feathered edge
- * inside the frame instead of clipping it at the trim.
- */
+/** Trims fully transparent borders, so the person fills their own frame, and reports where that
+ * frame stands inside the untrimmed separation as shares of its size. */
 private fun trimToSubject(source: Bitmap): PosterSubjectCutout {
     val width = source.width
     val height = source.height
@@ -387,11 +336,9 @@ private suspend fun mlKitCutout(photo: Bitmap): Bitmap? {
     }
 }
 
-/**
- * The fallback: flood-fill inwards from the frame's edges through pixels
- * close to the edge colours, then feather what is left. Works on the plain
- * backgrounds phone portraits usually have; busy scenes keep their photo.
- */
+/** The fallback: flood-fill inwards from the frame's edges through pixels close to the edge
+ * colours, then feather what is left. Works on the plain backgrounds phone portraits usually have;
+ * busy scenes keep their photo. */
 private fun floodFillCutout(photo: Bitmap): Bitmap? {
     val width = photo.width
     val height = photo.height
@@ -466,21 +413,9 @@ private fun floodFillCutout(photo: Bitmap): Bitmap? {
     return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
 }
 
-/**
- * The cut-out subject blended into whatever stands behind them: the
- * silhouette edge feathers inward and the subject takes a touch of the
- * background's own light, so they sit in the scene instead of reading
- * as a sticker pasted over it. Optional and off by default in the
- * design; the crisp cut-out is untouched when it is off, and removing
- * or restoring the background and any custom background behave exactly
- * as before either way. [tint] is the light the subject borrows, the
- * renderer's accent from the sleeve palette.
- *
- * The feather multiplies each pixel's alpha by its blurred neighbourhood
- * alpha: deep inside the subject the blur is full and nothing changes,
- * while the band near the edge fades smoothly into the background.
- * Colour mixing is kept small so skin and clothes stay themselves.
- */
+/** The cut-out subject blended into whatever stands behind them: the silhouette edge feathers
+ * inward and the subject takes a touch of the background's own light, so they sit in the scene
+ * instead of reading as a sticker pasted over it. */
 internal fun blendSubjectIntoBackground(person: Bitmap, amount: Float, tint: Int): Bitmap {
     val strength = amount.coerceIn(0f, 1f)
     if (strength <= 0f) return person
@@ -528,12 +463,8 @@ internal fun blendSubjectIntoBackground(person: Bitmap, amount: Float, tint: Int
     return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
 }
 
-/**
- * One pixel's alpha after the blend feather: its own alpha scaled by
- * the blurred neighbourhood alpha, raised a little past linear as the
- * strength grows so a full blend really melts the edge. A pixel deep
- * inside the subject (blurred alpha full) keeps its alpha exactly.
- */
+/** One pixel's alpha after the blend feather: its own alpha scaled by the blurred neighbourhood
+ * alpha, raised a little past linear as the strength grows so a full blend really melts the edge. */
 internal fun featheredAlpha(alpha: Int, blurredAlpha: Int, amount: Float): Int {
     if (alpha <= 0) return 0
     val neighbourhood = (blurredAlpha.coerceIn(0, 255) / 255f)

@@ -13,18 +13,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * The two things about a download that are remembered rather than observed: what
- * release a batch was, and whether the user has been told how it went.
- *
- * Both are worth pinning because both fail silently. A release that isn't
- * recorded doesn't throw — it just arrives in the Downloads folder as forty
- * unrelated rows, which is exactly what it looked like before any of this
- * existed. And a visibility rule that is off by one visit is either an indicator
- * that can't be dismissed or one that was never seen, and neither is visible
- * from the code: the whole point of the rule is that it holds while nobody is
- * looking.
- */
+/** The two things about a download that are remembered rather than observed: what release a batch
+ * was, and whether the user has been told how it went. */
 class DownloadSessionTest {
 
     private fun song(id: String, title: String = id, artist: String = "Artist") =
@@ -42,11 +32,8 @@ class DownloadSessionTest {
     @After
     fun tearDown() = clearState()
 
-    /**
-     * Both of these are process-wide singletons by design — the queue outlives
-     * every screen that can look at it — so a test that leaves anything behind
-     * is a test that breaks the next one.
-     */
+    /** Both of these are process-wide singletons by design — the queue outlives every screen that
+     * can look at it — so a test that leaves anything behind is a test that breaks the next one. */
     private fun clearState() {
         DownloadSession.clear()
         Downloads.collections.value.keys.toList().forEach(Downloads::forgetCollection)
@@ -123,11 +110,9 @@ class DownloadSessionTest {
         assertFalse(DownloadSession.state.value.visible)
     }
 
-    /**
-     * A retry is the same errand, not a second one. Two rows for one song would
-     * put a failure on screen next to its own retry, and the count under the
-     * heading would claim more tracks were asked for than were.
-     */
+    /** A retry is the same errand, not a second one. Two rows for one song would put a failure on
+     * screen next to its own retry, and the count under the heading would claim more tracks were
+     * asked for than were. */
     @Test
     fun `re-asking for a failed track replaces its row rather than adding one`() {
         DownloadSession.queued(song("a"))
@@ -194,12 +179,9 @@ class DownloadSessionTest {
         assertEquals(listOf("a", "b", "c"), found.songs.map { it.videoId })
     }
 
-    /**
-     * The record is a claim about a folder the user manages themselves, and the
-     * page is the only thing that has actually looked at the disk — so a release
-     * is worth exactly the tracks that came back, and one with none left is not
-     * worth a row.
-     */
+    /** The record is a claim about a folder the user manages themselves, and the page is the only
+     * thing that has actually looked at the disk — so a release is worth exactly the tracks that
+     * came back, and one with none left is not worth a row. */
     @Test
     fun `a release is only drawn for the files that are still there`() {
         val target = DownloadTarget(id = "MPREb1", title = "Motion", subtitle = "Calvin Harris")
@@ -256,11 +238,9 @@ class DownloadSessionTest {
     private fun onDiskMap(vararg ids: String) =
         ids.associateWith { "content://media/external/audio/media/$it" }
 
-    /**
-     * Everything downloaded whole gets a card: a playlist because nothing else
-     * can reach it, an album because the shelf is where a downloaded release is
-     * looked for, even though the Downloads folder's Albums tab can group it too.
-     */
+    /** Everything downloaded whole gets a card: a playlist because nothing else can reach it, an
+     * album because the shelf is where a downloaded release is looked for, even though the
+     * Downloads folder's Albums tab can group it too. */
     @Test
     fun `playlists and albums downloaded whole both get a card`() {
         Downloads.rememberCollection(
@@ -276,11 +256,8 @@ class DownloadSessionTest {
         assertEquals(listOf("Late night drive", "Motion"), shelf.map { it.title })
     }
 
-    /**
-     * The record is written at the tap, before a byte has been fetched — so
-     * without this, asking for a playlist would put it on a shelf headed "On
-     * Device" while none of it was.
-     */
+    /** The record is written at the tap, before a byte has been fetched — so without this, asking
+     * for a playlist would put it on a shelf headed "On Device" while none of it was. */
     @Test
     fun `a playlist with nothing downloaded yet is not on the device`() {
         Downloads.rememberCollection(
@@ -294,11 +271,9 @@ class DownloadSessionTest {
         assertEquals(1, Downloads.savedReleases(onDiskMap("b")).size)
     }
 
-    /**
-     * Deleting a playlist's tracks one by one has to eventually take the card
-     * with them. Nothing calls [Downloads.forgetCollection] in the app, so the
-     * record itself outlives the files and this is the only thing that notices.
-     */
+    /** Deleting a playlist's tracks one by one has to eventually take the card with them. Nothing
+     * calls [Downloads.forgetCollection] in the app, so the record itself outlives the files and
+     * this is the only thing that notices. */
     @Test
     fun `a playlist whose last file is gone loses its card`() {
         Downloads.rememberCollection(
@@ -323,12 +298,8 @@ class DownloadSessionTest {
         )
     }
 
-    /**
-     * A downloaded playlist opens as a page of its own, and the id it is opened
-     * with has to survive the round trip — it is the only thing linking the card
-     * back to the record behind it. The two device folders must not be mistaken
-     * for one: they share the `local:` prefix and open a different screen.
-     */
+    /** A downloaded playlist opens as a page of its own, and the id it is opened with has to
+     * survive the round trip — it is the only thing linking the card back to the record behind it. */
     @Test
     fun `a playlist page id round-trips, and the device folders are not one`() {
         assertEquals("VLPL1", Downloads.recordIdOf(Downloads.pageIdFor("VLPL1")))

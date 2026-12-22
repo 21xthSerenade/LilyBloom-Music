@@ -269,11 +269,9 @@ class JamInviteLinkTest {
 
     @Test
     fun `invariant 11 switch target resolves blank custom server to idle fallback`() {
-        // The bug this pins: switching parties with no server named on the
-        // invite (a typed code, entered while already live) used to hand
-        // switchPartyWithRecovery the raw customServer preference, which is
-        // "" when nobody has configured one — not the default server's
-        // address — so the switch was refused as an invalid target.
+        // The bug this pins: switching parties with no server named on the invite (a typed code,
+        // entered while already live) used to hand switchPartyWithRecovery the raw customServer
+        // preference, which is "" when nobody has configured one.
         assertEquals(
             ListenTogether.defaultServer,
             ListenTogether.resolveSwitchTarget(

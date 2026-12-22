@@ -58,11 +58,9 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class QueueSwipeAction { REMOVE, QUEUE }
 
-/**
- * Finger motion is immediate; only release motion uses an animation. The identity
- * captured at touch-slop is carried through both animations, never a cached index.
- * A caller must resolve that identity again immediately before mutating the queue.
- */
+/** Finger motion is immediate; only release motion uses an animation. The identity captured at
+ * touch-slop is carried through both animations, never a cached index. A caller must resolve that
+ * identity again immediately before mutating the queue. */
 @Composable
 internal fun QueueSwipeRow(
     track: QueueTrack,

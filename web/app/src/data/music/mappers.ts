@@ -168,12 +168,9 @@ export function mapTrack(node: unknown): Track | null {
   };
 }
 
-/**
- * What a row's own ⋯ menu offers that the app needs an id for: YouTube puts
- * "Remove from playlist" (its entry's setVideoId) only on rows of a playlist
- * the account can edit, and "Remove from history" (a feedback token) only on
- * History's rows. Read from the parsed menu's raw endpoint payloads.
- */
+/** What a row's own ⋯ menu offers that the app needs an id for: YouTube puts "Remove from playlist"
+ * (its entry's setVideoId) only on rows of a playlist the account can edit, and "Remove from
+ * history" (a feedback token) only on History's rows. */
 function menuActions(menu: unknown): Pick<Track, 'removal' | 'historyToken'> {
   let removal: Track['removal'] = null;
   let labelled: string | null = null;
@@ -331,11 +328,9 @@ export function mapArtist(id: string, artist: Pick<YTMusic.Artist, 'header' | 's
   };
 }
 
-/**
- * YouTube Music's search page is a top-result card followed by single-item
- * sections of every kind, interleaved. Apple groups results by kind, so they
- * are grouped here, in the order YouTube ranked them.
- */
+/** YouTube Music's search page is a top-result card followed by single-item sections of every kind,
+ * interleaved. Apple groups results by kind, so they are grouped here, in the order YouTube ranked
+ * them. */
 export function mapSearch(search: { contents?: readonly unknown[] | null }): SearchResults {
   const results: SearchResults = { top: [], songs: [], artists: [], albums: [], playlists: [], videos: [] };
   const seen = new Set<string>();
@@ -462,15 +457,8 @@ export function mapCategories(raw: unknown): CategoryGroup[] {
   return groups;
 }
 
-/**
- * The cover a category tile borrows: the first real artwork on the page the
- * tile opens, as on the phone (YtMusicRepository.moodGenreArtwork). The
- * moods page itself carries no artwork, only titles and stripe colours, so
- * the tile takes its cover from the category's own shelves — playlists
- * first, then a See All grid, then track rows. The shape comes with it:
- * the URL as served is small, so the caller asks the CDN for the size it
- * displays (sizedArtwork) — for square covers, not wide video stills.
- */
+/** The cover a category tile borrows: the first real artwork on the page the tile opens, as on the
+ * phone (YtMusicRepository.moodGenreArtwork). */
 export function firstBrowseArtwork(page: BrowsePage): { thumbnail: string; wide: boolean } | null {
   for (const shelf of page.shelves) {
     for (const item of shelf.items) if (item.thumbnail) return { thumbnail: item.thumbnail, wide: item.wide };

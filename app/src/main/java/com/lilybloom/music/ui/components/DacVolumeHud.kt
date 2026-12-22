@@ -72,11 +72,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
-/**
- * What the volume keys tell [DacVolumeHud]. Kept apart from [DacVolume] so a
- * level change from anywhere else — the player's bar, the settings slider —
- * moves the level without announcing itself on screen.
- */
+/** What the volume keys tell [DacVolumeHud]. Kept apart from [DacVolume] so a level change from
+ * anywhere else — the player's bar, the settings slider — moves the level without announcing
+ * itself on screen. */
 object VolumeHud {
     /** [direction] of a key press, and whether the level was already at that end. */
     data class Pulse(val direction: Int, val atLimit: Boolean)
@@ -95,15 +93,8 @@ object VolumeHud {
     }
 }
 
-/**
- * Turns a volume key into a DAC volume step while direct USB output owns the
- * volume. Returns whether the key was taken.
- *
- * Every window that can hold focus has to ask this itself: a key goes to the
- * focused window, and one that lets it through hands it to the media session,
- * which now reports the DAC as a remote device — so Android answers with its
- * own remote-volume panel, the one with a cast icon, instead of this app's.
- */
+/** Turns a volume key into a DAC volume step while direct USB output owns the volume. Returns
+ * whether the key was taken. */
 fun handleDacVolumeKey(event: KeyEvent): Boolean {
     val code = event.keyCode
     if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false
@@ -143,22 +134,9 @@ private val COMPACT_WIDTH = 14.dp
 private val EXPANDED_WIDTH = 50.dp
 private val EDGE_GAP = 10.dp
 
-/**
- * The DAC's volume, the way iOS shows its own: a slim capsule that springs
- * out beside the volume keys, fills from the bottom, stretches like rubber
- * when pushed past either end, widens to a draggable slider under a finger,
- * and tucks itself away again a moment after the last touch.
- *
- * Shown only while direct USB output owns the volume ([DacVolume.level] is
- * not null), and never over the full player.
- *
- * Drawn in the activity's own window, over the whole page, rather than in a
- * popup of its own: [hazeState] can only blur what is in its window, and the
- * light frost behind the capsule is most of what makes it look like iOS. The
- * keys that raise it reach the activity only while its window has focus, so
- * a sheet in a window of its own never had the HUD anyway. Being full-screen
- * also leaves the rubber-band stretch nothing to be clipped against.
- */
+/** The DAC's volume, the way iOS shows its own: a slim capsule that springs out beside the volume
+ * keys, fills from the bottom, stretches like rubber when pushed past either end, widens to a
+ * draggable slider under a finger. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun DacVolumeHud(hazeState: HazeState) {

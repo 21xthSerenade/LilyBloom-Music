@@ -36,12 +36,8 @@ interface Pulse {
   last: number;
 }
 
-/**
- * One frame of the pulse: the fill claims the whole bar while a blend runs
- * (through the outgoing song and the incoming one) and its brightness
- * breathes on the blend's beat. The phase runs free at the beat and only
- * leans toward the mix's clock, so the clock's wobble never shows as a lurch.
- */
+/** One frame of the pulse: the fill claims the whole bar while a blend runs (through the outgoing
+ * song and the incoming one) and its brightness breathes on the blend's beat. */
 function stepPulse(p: Pulse, now: number, beat: { phase: number | null } | null, paused: boolean) {
   const dt = Math.min(0.1, Math.max(0, (now - p.last) / 1000));
   p.last = now;
@@ -62,11 +58,9 @@ function stepPulse(p: Pulse, now: number, beat: { phase: number | null } | null,
   return { cover, alpha: 1 + (pulsed - 1) * depth, active: p.cover > 0 || p.depth > 0 };
 }
 
-/**
- * A seek line drawn from the media clock each frame while playing, scaling the
- * fill bar directly and updating the time spans once per second: no React state
- * per frame. Shared by the LCD and the full-screen player.
- */
+/** A seek line drawn from the media clock each frame while playing, scaling the fill bar directly
+ * and updating the time spans once per second: no React state per frame. Shared by the LCD and the
+ * full-screen player. */
 export function useScrubber(pausedByHost = false) {
   const bar = useRef<HTMLDivElement>(null);
   const elapsed = useRef<HTMLSpanElement>(null);

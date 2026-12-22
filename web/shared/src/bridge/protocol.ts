@@ -1,10 +1,6 @@
-/**
- * The page ↔ extension contract (build prompt §4.2).
- *
- * Every call is a typed request/response pair inside a versioned envelope.
- * Credentials never cross this boundary: the extension sends results only,
- * never cookies or tokens.
- */
+/** The page ↔ extension contract (build prompt §4.2). Every call is a typed request/response pair
+ * inside a versioned envelope. Credentials never cross this boundary: the extension sends results
+ * only, never cookies or tokens. */
 
 /** Bumped on any breaking change to an envelope or a method's shape. */
 export const BRIDGE_PROTOCOL = 1;
@@ -192,11 +188,8 @@ export interface YtFetchParams extends HttpRequest {
   auth?: boolean;
 }
 
-/**
- * Method name → params and result. `ping` and the `yt.*` methods are served
- * (phase 5); the rest are declared so both sides type-check against one
- * contract as they land.
- */
+/** Method name → params and result. `ping` and the `yt.*` methods are served (phase 5); the rest
+ * are declared so both sides type-check against one contract as they land. */
 export interface BridgeMethods {
   ping: {
     params: Record<string, never>;
@@ -213,12 +206,9 @@ export interface BridgeMethods {
   'yt.authState': { params: { refresh?: boolean }; result: YtAuthState };
   'yt.selectChannel': { params: { channelId: string }; result: YtAuthState };
   'yt.setConnected': { params: { connected: boolean }; result: YtAuthState };
-  /**
-   * An addon request, made by the desktop app's main process: no CORS, no
-   * cookies, and LilyBloom Music's auth headers when `auth` is set or the addon asks
-   * with `401 WWW-Authenticate: LilyBloom Music`. Refused `unauthenticated` when this
-   * computer can't be verified, `network` when verification is briefly down.
-   */
+  /** An addon request, made by the desktop app's main process: no CORS, no cookies, and LilyBloom
+   * Music's auth headers when `auth` is set or the addon asks with `401 WWW-Authenticate:
+   * LilyBloom Music`. */
   'addon.fetch': { params: AddonFetchParams; result: AddonFetchResult };
   /** Whether this computer can get credentials for the addon at [url], without asking the addon. */
   'addon.checkAuth': { params: { url: string }; result: AddonAuthState };

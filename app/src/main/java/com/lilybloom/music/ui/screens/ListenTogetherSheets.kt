@@ -57,14 +57,8 @@ import com.lilybloom.music.ui.components.QrCode
 import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 
-/**
- * Which of the party sheets is up, if any.
- *
- * One nullable value rather than a boolean each: they are alternatives — a
- * create sheet and a join sheet can never both be open — and a set of flags
- * that must not both be true is a bug waiting for the one path that sets the
- * second without clearing the first.
- */
+/** Which of the party sheets is up, if any. One nullable value rather than a boolean each: they are
+ * alternatives — a create sheet and a join sheet can never both be open. */
 internal sealed interface PartySheet {
     /** Name and size, then create. */
     data object Create : PartySheet
@@ -72,31 +66,18 @@ internal sealed interface PartySheet {
     /** Six cells, to look a party up. */
     data object JoinCode : PartySheet
 
-    /**
-     * Who is in the party this device is about to commit a slot to.
-     *
-     * [server] rides along because an invite may point at somebody's own
-     * server, and the join that follows has to go to the same place the
-     * preview came from.
-     */
+    /** Who is in the party this device is about to commit a slot to. [server] rides along because
+     * an invite may point at somebody's own server, and the join that follows has to go to the
+     * same place the preview came from. */
     data class Confirm(val preview: PartyPreview, val server: String?) : PartySheet
 
     /** A link and a square, for getting somebody else in. */
     data object Invite : PartySheet
 }
 
-/**
- * This device's own face, lit from behind.
- *
- * The glow is the whole of the decoration on the landing screen, and it is one
- * blurred circle rather than a pattern: the listener's picture is the subject,
- * and a field of shapes around it — the obvious thing to reach for — competes
- * with the one element that is actually about them.
- *
- * It breathes on a long, offset pair of animations so the rise and the fade do
- * not turn over together, which is what a single looping scale reads as: a
- * pulse rather than something lit.
- */
+/** This device's own face, lit from behind. The glow is the whole of the decoration on the landing
+ * screen, and it is one blurred circle rather than a pattern: the listener's picture is the
+ * subject, and a field of shapes around it. */
 @Composable
 internal fun GlowingAvatar(
     url: String?,
@@ -135,14 +116,8 @@ internal fun GlowingAvatar(
             modifier = Modifier
                 .size(size * 1.75f)
                 .scale(spread)
-                // Blurred as well as faded to transparent: a radial gradient
-                // alone bands visibly on the dark background at this size.
-                //
-                // Unbounded, which is the whole point: the default edge
-                // treatment clips the blur to the layout rectangle, so a glow
-                // that grows past its own box gets a straight edge sliced
-                // across it — a round light inside a visible square, breathing
-                // in and out of its own corners.
+                // Blurred as well as faded to transparent: a radial gradient alone bands visibly
+                // on the dark background at this size.
                 .blur(28.dp, BlurredEdgeTreatment.Unbounded)
                 .background(
                     brush = Brush.radialGradient(
@@ -184,14 +159,9 @@ internal fun GlowingAvatar(
     }
 }
 
-/**
- * What the screen is when there is no party yet.
- *
- * Two doors rather than one, and they are not equals: creating is the common
- * case and gets the filled button; joining is what somebody does who already
- * has a code, and a text button is enough for a person who arrived looking for
- * it.
- */
+/** What the screen is when there is no party yet. Two doors rather than one, and they are not
+ * equals: creating is the common case and gets the filled button; joining is what somebody does
+ * who already has a code. */
 @Composable
 internal fun PartyLanding(
     avatarUrl: String?,
@@ -275,14 +245,7 @@ private fun SheetHeader(title: String, subtitle: String? = null) {
     }
 }
 
-/**
- * Why the last attempt from this sheet did not work, said inside the sheet.
- *
- * On the page behind it there is nothing to read: a drawer covers the bottom
- * half of the screen and a line of red underneath it is a line nobody sees,
- * which is how "no party with that code" turned into a button that appeared to
- * do nothing at all. The message belongs next to the control that produced it.
- */
+/** Why the last attempt from this sheet did not work, said inside the sheet. */
 @Composable
 private fun SheetError(message: String?) {
     if (message.isNullOrBlank()) return
@@ -296,14 +259,9 @@ private fun SheetError(message: String?) {
     )
 }
 
-/**
- * Name and size, asked once, before a party exists.
- *
- * Both are changeable afterwards from the party's own page — this is not the
- * only chance to set them — but they are the two things somebody starting a
- * party tends to have an opinion about, and asking here costs one sheet rather
- * than a trip into settings after the fact.
- */
+/** Name and size, asked once, before a party exists. Both are changeable afterwards from the
+ * party's own page — this is not the only chance to set them — but they are the two things
+ * somebody starting a party tends to have an opinion about. */
 @Composable
 internal fun CreatePartySheet(
     avatarUrl: String?,
@@ -422,12 +380,9 @@ private fun PartySheetAvatar(url: String?, size: Dp = 40.dp) {
     }
 }
 
-/**
- * Six characters, and the button that looks them up.
- *
- * Looking up rather than joining: what this sheet hands back is a party to
- * *consider*, and [JoinConfirmSheet] is where the slot is actually taken.
- */
+/** Six characters, and the button that looks them up. Looking up rather than joining: what this
+ * sheet hands back is a party to *consider*, and [JoinConfirmSheet] is where the slot is actually
+ * taken. */
 @Composable
 internal fun JoinPartySheet(
     code: String,
@@ -472,13 +427,7 @@ internal fun JoinPartySheet(
     }
 }
 
-/**
- * The faces already in a party, overlapped, with a count for the rest.
- *
- * Three and a number rather than all of them: the row has to stay the same
- * width at two members and at ten, and past three faces nobody is identifying
- * anyone — they are reading "a few people", which the number says better.
- */
+/** The faces already in a party, overlapped, with a count for the rest. */
 @Composable
 internal fun MemberAvatarStack(
     members: List<Pair<String, String?>>,
@@ -652,14 +601,8 @@ internal fun JoinConfirmSheet(
     }
 }
 
-/**
- * How somebody else gets in: a link to send, or a square to point a camera at.
- *
- * No tap-to-join over NFC, which the obvious reference for this sheet has.
- * Android's side of that is a foreground-dispatch dance that needs both phones
- * awake, unlocked, and in the app, which is a lot of explaining for something
- * slower than reading six characters aloud.
- */
+/** How somebody else gets in: a link to send, or a square to point a camera at. No tap-to-join over
+ * NFC, which the obvious reference for this sheet has. */
 @Composable
 internal fun InviteSheet(
     code: String,

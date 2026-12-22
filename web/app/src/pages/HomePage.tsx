@@ -11,11 +11,9 @@ const RECENT_TITLE = 'Recently Played';
 const RECENT_LIMIT = 20;
 const RECENT_SOURCE = { title: RECENT_TITLE, type: 'home' as const };
 
-/**
- * The account's listening history, newest first, one row per song
- * (YtMusicRepository.recentlyPlayed): the first 20, signed in only. The same
- * query as Library's Recently Played, so either page warms the other.
- */
+/** The account's listening history, newest first, one row per song
+ * (YtMusicRepository.recentlyPlayed): the first 20, signed in only. The same query as Library's
+ * Recently Played, so either page warms the other. */
 function useRecentlyPlayed(): Track[] {
   const history = useLibrary('recent');
   const first = history.data?.pages[0]?.data.tracks ?? [];

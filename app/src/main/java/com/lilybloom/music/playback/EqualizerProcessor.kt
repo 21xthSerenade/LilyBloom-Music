@@ -18,43 +18,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-/**
- * 10-band parametric equaliser, tone controls, pre-amp and left/right balance.
- *
- * ## The layout
- *
- * [EqLayout] fixes the layout of sections. Bands 0 and 9 are shelves (cornered
- * at 60 Hz and 14 kHz); the eight between them are peaking bells. The tone
- * controls (Bass / Treble) share the two shelf sections rather than sitting in
- * series with them, so a curve that touches both adds the two gains together.
- *
- * Balance is an output trim rather than an extra section, and does not run at
- * all for mono files — see [onConfigure].
- *
- * ## State-variable filters
- *
- * Implemented as two-integrator state-variable sections using the bilinear
- * transform with frequency pre-warping (the standard trapezoidal SVF). Chosen
- * because SVFs decouple frequency from Q — changing gain or bandwidth does not
- * shift the centre — and because their internal states stay bounded under
- * parameter modulation, which lets the user drag a band smoothly without
- * generating transients.
- *
- * ## Gliding
- *
- * Every slider change is a target, not a step. The processor updates its
- * coefficients once per [GLIDE_FRAMES] frames, chasing the target curve
- * smoothly. This turns an abrupt preset switch into a short, inaudible glide
- * instead of a transient that would clip or click.
- *
- * ## Overs
- *
- * The make-up only takes back half of a boost ([EqCurve.preampDb]), so the
- * odd peak can land past full scale. On the float path that is left alone
- * here — a later stage may well turn it back down — and caught at the end of
- * the chain by [LoudnessProcessor]'s limiter, which [isShaping] keeps engaged.
- * The 16-bit path has nowhere to keep it, so it runs its own [PeakLimiter].
- */
+/** 10-band parametric equaliser, tone controls, pre-amp and left/right balance. The layout */
 @UnstableApi
 class EqualizerProcessor : BaseAudioProcessor() {
 
@@ -98,23 +62,14 @@ class EqualizerProcessor : BaseAudioProcessor() {
 
     private val limiter = PeakLimiter()
 
-    /**
-     * Whether the last float block came out altered. Read by [DspChain] on the
-     * audio thread to keep the end-of-chain limiter engaged for as long as
-     * this can be pushing peaks past full scale.
-     */
+    /** Whether the last float block came out altered. Read by [DspChain] on the audio thread to
+     * keep the end-of-chain limiter engaged for as long as this can be pushing peaks past full
+     * scale. */
     var isShaping: Boolean = false
         private set
 
-    /**
-     * Aims the equaliser. Called from whoever owns the settings, not from the
-     * audio thread; nothing here is read until the next sub-block boundary.
-     *
-     * `enabled = false` is a flat curve and a centred balance rather than a
-     * bypass flag, so switching the equaliser off glides down to nothing like
-     * every other change instead of cutting the current curve out from under a
-     * playing track.
-     */
+    /** Aims the equaliser. Called from whoever owns the settings, not from the audio thread;
+     * nothing here is read until the next sub-block boundary. */
     fun setTuning(enabled: Boolean, curve: EqCurve, balance: Float) {
         target = if (enabled) Tuning(curve, balance.coerceIn(-1f, 1f)) else Tuning.OFF
     }

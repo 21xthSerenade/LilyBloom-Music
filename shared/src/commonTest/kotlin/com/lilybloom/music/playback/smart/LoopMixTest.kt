@@ -9,11 +9,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The web player's engine/loopMix.test.ts, ported: seams, wraps, folds, vocal
- * rejection and the 1-bar fallback. The web's AudioBuffer loudness becomes the
- * analysis's level windows here.
- */
+/** The web player's engine/loopMix.test.ts, ported: seams, wraps, folds, vocal rejection and the
+ * 1-bar fallback. The web's AudioBuffer loudness becomes the analysis's level windows here. */
 class LoopMixTest {
 
     /** Loud everywhere except where [quiet] says, at the analyzer's level rate. */

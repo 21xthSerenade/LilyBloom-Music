@@ -5,14 +5,9 @@ import { formatOf, isBetter, isLossless, qualityTier, statesNothingLossy, summar
 import type { AddonStream, AddonTrack } from './models';
 import { activeAddons, addonById, addonName, clientFor, ensureAddonsLoaded, lengthSlackSec, recordPolicy, useAddons, type AddonConfig } from './store';
 
-/**
- * From a queued track to an addon's copy of it (SourceResolver.kt). The
- * desktop app plays it the way the phone's "Direct Source Stream" does: the
- * addons are asked first, and YouTube plays only when none has the recording.
- * With no audition after the first note, the phone's bar for a substitute
- * applies up front: same runtime within a few seconds, a shared artist, and
- * the stream's own length checked once it's loaded (engine.ts).
- */
+/** From a queued track to an addon's copy of it (SourceResolver.kt). The desktop app plays it the
+ * way the phone's "Direct Source Stream" does: the addons are asked first, and YouTube plays only
+ * when none has the recording. */
 
 /** An addon stream, ready for the player. */
 export interface ResolvedAddonStream {
@@ -146,11 +141,9 @@ const emptyStream: AddonStream = {
 
 const candidate = (row: AddonTrack) => ({ title: row.title, artist: row.artist, durationSec: row.durationSec, album: row.album || null });
 
-/**
- * Rows in the order worth opening (SourceResolver.preferred): the same
- * recording by runtime first, then lossless ahead of lossy and hi-res ahead
- * of CD quality. Immersive rows go last: this computer can't decode them.
- */
+/** Rows in the order worth opening (SourceResolver.preferred): the same recording by runtime first,
+ * then lossless ahead of lossy and hi-res ahead of CD quality. Immersive rows go last: this
+ * computer can't decode them. */
 function preferred(matches: AddonTrack[], target: MatchTarget, sameLengthSec: number): AddonTrack[] {
   const sameLength = matches.filter((m) => withinSeconds(candidate(m), target, sameLengthSec));
   const eligible = sameLength.length ? sameLength : matches;
@@ -207,14 +200,9 @@ async function matchAndStream(source: AddonConfig, target: MatchTarget, signal?:
   return null;
 }
 
-/**
- * The addon copy of [target], or null when no enabled addon has it. Every
- * addon is asked at once; the first acceptable answer in list order wins, so
- * two addons cost the quicker one's time when the first has nothing.
- *
- * [exclude] leaves one addon out: a quality upgrade doesn't ask the addon
- * already serving the track the question it has answered (SourceResolver.upgradeFor's servedBy).
- */
+/** The addon copy of [target], or null when no enabled addon has it. Every addon is asked at once;
+ * the first acceptable answer in list order wins, so two addons cost the quicker one's time when
+ * the first has nothing. */
 export async function addonStreamFor(
   target: MatchTarget,
   signal?: AbortSignal,
@@ -280,11 +268,9 @@ export async function searchAddons(query: string): Promise<{ key: string; row: A
   });
 }
 
-/**
- * The next track's first search, asked while this one plays: searches are kept
- * ten minutes, so the track starts on a stream lookup alone. Stream URLs aren't
- * fetched ahead: they expire, and a skipped track would waste the addon's work.
- */
+/** The next track's first search, asked while this one plays: searches are kept ten minutes, so the
+ * track starts on a stream lookup alone. Stream URLs aren't fetched ahead: they expire, and a
+ * skipped track would waste the addon's work. */
 export async function warmAddonSearch(target: MatchTarget): Promise<void> {
   await ensureAddonsLoaded();
   if (!useAddons.getState().playFromAddons) return;

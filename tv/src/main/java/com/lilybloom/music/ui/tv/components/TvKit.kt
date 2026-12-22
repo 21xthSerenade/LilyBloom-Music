@@ -100,12 +100,8 @@ import kotlin.math.floor
 private val LiftSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 420f)
 private val LiftDpSpring = spring<Dp>(dampingRatio = 1f, stiffness = 420f)
 
-/**
- * tvOS focus: the focused element lifts towards the viewer — it grows and casts
- * a soft shadow — and is never outlined. Scale and shadow live on one render
- * layer and are read in the draw phase, so focus moves cost no recomposition of
- * anything beneath this modifier.
- */
+/** tvOS focus: the focused element lifts towards the viewer — it grows and casts a soft shadow —
+ * and is never outlined. */
 @Composable
 fun Modifier.tvLift(
     interactionSource: MutableInteractionSource,
@@ -201,11 +197,9 @@ class TvChrome {
     /** Bumped by Back from inside content: the screen scrolls home before the bar takes focus. */
     var scrollToTopRequests by mutableIntStateOf(0)
 
-    /**
-     * Bumped whenever a page comes back into view (a pushed page popped), so
-     * every live page re-reports its scroll state rather than leaving the last
-     * report — the popped page's — standing.
-     */
+    /** Bumped whenever a page comes back into view (a pushed page popped), so every live page
+     * re-reports its scroll state rather than leaving the last report — the popped page's —
+     * standing. */
     var epoch by mutableIntStateOf(0)
 
     /** Whatever lifted element last had focus — read when a page is pushed, so Back can return to it. */
@@ -258,27 +252,18 @@ private object TvRowNoScrollSpec : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
 
-/**
- * A feed's vertical scroll: the focused shelf is brought to one fixed line —
- * where the first shelf's cards rest — so the shelf in focus, captions and all,
- * is always wholly on screen, and every shelf stops in the same place.
- */
+/** A feed's vertical scroll: the focused shelf is brought to one fixed line — where the first
+ * shelf's cards rest — so the shelf in focus, captions and all, is always wholly on screen, and
+ * every shelf stops in the same place. */
 @OptIn(ExperimentalFoundationApi::class)
 private class TvFeedScrollSpec(private val anchor: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
         offset - anchor
 }
 
-/**
- * A horizontal row of cards that scrolls by whole cards. It keeps its own index
- * of the first card in view and moves it only when focus passes an edge, then
- * scrolls that card to the leading padding with [LazyListState.animateScrollToItem]
- * — so the first card in view always rests exactly on the margin, and a quick
- * run of presses retargets one animation instead of stranding several.
- *
- * Compose's own bring-into-view isn't used for this axis: driven by focus, it
- * was abandoned part-way when presses came quickly, leaving rows off the grid.
- */
+/** A horizontal row of cards that scrolls by whole cards. It keeps its own index of the first card
+ * in view and moves it only when focus passes an edge, then scrolls that card to the leading
+ * padding with [LazyListState.animateScrollToItem]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun <T> TvRow(
@@ -341,12 +326,9 @@ fun <T> TvRow(
     }
 }
 
-/**
- * A page that isn't all shelves (an artist page: a hero, then sections): a
- * focused element is scrolled only far enough to sit inside [top] and [bottom]
- * margins — enough below it for a lockup's caption. Always the remaining
- * distance to that edge, so it gives the same answer every frame of the scroll.
- */
+/** A page that isn't all shelves (an artist page: a hero, then sections): a focused element is
+ * scrolled only far enough to sit inside [top] and [bottom] margins — enough below it for a
+ * lockup's caption. */
 @OptIn(ExperimentalFoundationApi::class)
 private class TvComfortScrollSpec(private val top: Float, private val bottom: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
@@ -416,11 +398,8 @@ fun TvArtwork(
     }
 }
 
-/**
- * The tvOS lockup: artwork that lifts on focus with its caption below. The
- * caption is never on a platter; it brightens and steps down out of the way
- * of the grown artwork instead.
- */
+/** The tvOS lockup: artwork that lifts on focus with its caption below. The caption is never on a
+ * platter; it brightens and steps down out of the way of the grown artwork instead. */
 @Composable
 fun TvLockup(
     title: String,
@@ -523,11 +502,9 @@ fun TvShelfTitle(
     }
 }
 
-/**
- * A titled horizontal shelf. Rows run edge to edge — the first card starts at the
- * safe margin and the rest bleed off the right edge, as on Apple TV — with room
- * above and below for a lifted card's growth and shadow.
- */
+/** A titled horizontal shelf. Rows run edge to edge — the first card starts at the safe margin and
+ * the rest bleed off the right edge, as on Apple TV — with room above and below for a lifted
+ * card's growth and shadow. */
 @Composable
 fun <T> TvShelf(
     title: String,
@@ -557,11 +534,8 @@ fun <T> TvShelf(
 // Controls
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * One segment of the tab bar or a segmented control. Focus inverts it to the
- * white platter; the selected segment keeps a lighter capsule while focus is
- * elsewhere.
- */
+/** One segment of the tab bar or a segmented control. Focus inverts it to the white platter; the
+ * selected segment keeps a lighter capsule while focus is elsewhere. */
 @Composable
 fun TvTabPill(
     label: String,
@@ -926,11 +900,8 @@ fun TvShelfPlaceholder(
 // Text entry
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * The tvOS text field: a translucent rounded field that turns into the white
- * platter, dark text on it, while focused. Typing goes through the system's TV
- * keyboard.
- */
+/** The tvOS text field: a translucent rounded field that turns into the white platter, dark text on
+ * it, while focused. Typing goes through the system's TV keyboard. */
 @Composable
 fun TvTextField(
     value: String,

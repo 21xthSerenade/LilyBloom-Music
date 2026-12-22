@@ -15,17 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.Executors
 
-/**
- * Which receivers are out there, and which one the music is on.
- *
- * The half of casting the screen talks to. Choosing a receiver is the Cast
- * framework's own business — selecting its route starts a session — so this
- * only lists routes, asks for one to be selected, and reports what the session
- * does about it. What *plays* on the receiver is [CastPlayback]'s, which is
- * handed each session as it begins.
- *
- * Everything here is main-thread, like the router it wraps.
- */
+/** Which receivers are out there, and which one the music is on. The half of casting the screen
+ * talks to. */
 object CastController {
     private const val TAG = "LilyBloomCast"
 
@@ -105,11 +96,8 @@ object CastController {
         override fun onSessionSuspended(session: CastSession, reason: Int) = Unit
     }
 
-    /**
-     * Brings the framework up, once. Safe to call from anywhere, any number of
-     * times; where Google Play Services is absent it settles on unsupported and
-     * the Cast row never appears.
-     */
+    /** Brings the framework up, once. Safe to call from anywhere, any number of times; where Google
+     * Play Services is absent it settles on unsupported and the Cast row never appears. */
     fun ensureStarted(context: Context) {
         if (started) return
         started = true
@@ -155,12 +143,9 @@ object CastController {
         if (playback === target) playback = null
     }
 
-    /**
-     * Keeps [State.devices] current until the returned function is called.
-     * [active] asks the router to scan rather than merely listen, which finds a
-     * receiver in a couple of seconds instead of a minute — worth it only while
-     * somebody is looking at the list.
-     */
+    /** Keeps [State.devices] current until the returned function is called. [active] asks the
+     * router to scan rather than merely listen, which finds a receiver in a couple of seconds
+     * instead of a minute — worth it only while somebody is looking at the list. */
     fun discover(active: Boolean): () -> Unit {
         val router = router ?: return {}
         val selector = selector ?: return {}
@@ -194,11 +179,8 @@ object CastController {
         router.selectRoute(route)
     }
 
-    /**
-     * Ends the session. [resumeHere] says the listener asked to bring the music
-     * back to this phone, rather than the receiver having gone away — see
-     * [CastPlayback.onSessionEnded].
-     */
+    /** Ends the session. [resumeHere] says the listener asked to bring the music back to this
+     * phone, rather than the receiver having gone away — see [CastPlayback.onSessionEnded]. */
     fun disconnect(resumeHere: Boolean) {
         playback?.resumeHereOnEnd = resumeHere
         castContext?.sessionManager?.endCurrentSession(true)

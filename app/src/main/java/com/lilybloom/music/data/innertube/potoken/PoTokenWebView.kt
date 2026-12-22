@@ -139,11 +139,9 @@ class PoTokenWebView private constructor(
         }
     }
 
-    /**
-     * Must be called right after instantiating [PoTokenWebView] to perform the actual
+    /** Must be called right after instantiating [PoTokenWebView] to perform the actual
      * initialization. This will asynchronously go through all the steps needed to load BotGuard,
-     * run it, and obtain an `integrityToken`.
-     */
+     * run it, and obtain an `integrityToken`. */
     private fun loadHtmlAndObtainBotguard() {
         TrackLog.d(TAG, "loadHtmlAndObtainBotguard() called")
 

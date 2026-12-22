@@ -59,13 +59,9 @@ object YtMusicRepository {
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
 
-    /**
-     * Records the audio row chosen for [videoId] by a caller that did not find
-     * it through [resolveAudio] — currently an addon match from the setting
-     * that replaces music videos with their tracks. Caching it here keeps the
-     * next queue conversion, and a manual switch back to audio, from searching
-     * again for a row that has already been picked.
-     */
+    /** Records the audio row chosen for [videoId] by a caller that did not find it through
+     * [resolveAudio] — currently an addon match from the setting that replaces music videos with
+     * their tracks. */
     fun rememberAudioVersion(videoId: String, audio: Song) {
         audioVersionCache[videoId] = audio
     }
@@ -75,27 +71,13 @@ object YtMusicRepository {
         videoVersionCache[audioId] = video
     }
 
-    /**
-     * How a position in [fromId] maps into [toId], when YouTube Music paired
-     * the two itself and said how they line up. Null for a pair found by
-     * search, which still has to be measured.
-     */
+    /** How a position in [fromId] maps into [toId], when YouTube Music paired the two itself and
+     * said how they line up. Null for a pair found by search, which still has to be measured. */
     fun versionTimeMap(fromId: String, toId: String): VersionTimeMap? = versionTimeMaps[fromId to toId]
 
-    /**
-     * The core personalised feed. It stays deliberately independent from the
-     * optional shelves below: callers can paint this response immediately,
-     * rather than making the Play page wait for every supplementary endpoint.
-     *
-     * FEmusic_home's own continuation token comes back, for [moreHome] —
-     * signed in, it keeps paging into mood mixes and more personalised
-     * shelves the same way the official app does as you scroll; signed out
-     * it's empty and there's nothing more to fetch.
-     *
-     * [chipParams] narrows it to one of the chips across the top (Energize,
-     * Workout, Relax…), as the official app does; [moreHome] pages a chip's
-     * feed the same way.
-     */
+    /** The core personalised feed. It stays deliberately independent from the optional shelves
+     * below: callers can paint this response immediately, rather than making the Play page wait
+     * for every supplementary endpoint. */
     suspend fun home(chipParams: String? = null): Result<HomeFeed> =
         call(if (chipParams == null) "home" else "home:chip") {
             val home = Innertube.browse("FEmusic_home", chipParams)
@@ -119,12 +101,9 @@ object YtMusicRepository {
         "FEmusic_explore",
     )
 
-    /**
-     * More Home shelves past [home]'s first page, following FEmusic_home's
-     * own continuation — the lever the official app pulls as you scroll
-     * rather than a fixed one-shot page. "Recently played" and
-     * FEmusic_new_releases are one-shot and don't participate.
-     */
+    /** More Home shelves past [home]'s first page, following FEmusic_home's own continuation — the
+     * lever the official app pulls as you scroll rather than a fixed one-shot page. "Recently
+     * played" and FEmusic_new_releases are one-shot and don't participate. */
     suspend fun moreHome(token: String): Result<HomeFeed> = call("home:more") {
         val response = Innertube.browseContinuation(token)
         HomeFeed(
@@ -133,18 +112,7 @@ object YtMusicRepository {
         )
     }
 
-    /**
-     * The lead shelf: the account's listening history, newest first.
-     *
-     * YouTube's home already carries a "Listen again", but it ranks by how
-     * *often* something has been played rather than how recently — so it keeps
-     * leading with last month's favourites for days after a change of mood,
-     * which reads as the feed being broken. The history feed reflects a play
-     * the moment it's registered, so it's what the top of the page is built
-     * from. YouTube's own shelf stays below, where its ranking is a feature.
-     *
-     * Signed-in only; there is no history to read as a guest.
-     */
+    /** The lead shelf: the account's listening history, newest first. */
     private suspend fun recentlyPlayed(): HomeShelf? {
         val ytSongs = if (Innertube.cookie != null) {
             runCatching { fetchHistory() }.getOrDefault(emptyList())
@@ -168,17 +136,8 @@ object YtMusicRepository {
         )
     }
 
-    /**
-     * The raw fetch behind both [recentlyPlayed] and [history]: the account's
-     * listening history, newest first, one row per play collapsed to one row
-     * per track.
-     *
-     * A track played three times today is three rows in the feed — what that
-     * dedupe costs is the times, which is fine for "what you have been
-     * listening to" but would matter for a log. YouTube's own page groups them
-     * under Today and Yesterday headings that the shelf parser doesn't carry
-     * through either.
-     */
+    /** The raw fetch behind both [recentlyPlayed] and [history]: the account's listening history,
+     * newest first, one row per play collapsed to one row per track. */
     private suspend fun fetchHistory(): List<Song> = historyLock.withLock {
         val cookie = Innertube.cookie
         // Recents and Top Picks both want the history the moment Home opens;
@@ -195,13 +154,7 @@ object YtMusicRepository {
     /** Two requests for the history this close together are the same request. */
     private const val HISTORY_SHARE_MS = 5_000L
 
-    /**
-     * The account's listening history, in the order YouTube Music keeps it.
-     *
-     * The same feed [recentlyPlayed] reads, without the truncation: that one is
-     * a shelf on the home page and stops at [RECENT_LIMIT] so it stays a shelf,
-     * whereas this is the page you open when twenty is not enough.
-     */
+    /** The account's listening history, in the order YouTube Music keeps it. */
     suspend fun history(): Result<List<Song>> = call("history") { fetchHistory() }
 
     /** Account listening history for the Recents feed. */
@@ -223,12 +176,8 @@ object YtMusicRepository {
         historyMemo = null
     }
 
-    /**
-     * Steps 1 and 2 of [quickPicks], off a home feed already fetched: a "Quick picks"
-     * style shelf when it is a list worth playing, and every other shelf's songs after it
-     * otherwise. A "Top Picks for You" shelf can be mostly album and artist cards: one
-     * playable card was the car's whole Quick picks tab.
-     */
+    /** Steps 1 and 2 of [quickPicks], off a home feed already fetched: a "Quick picks" style shelf
+     * when it is a list worth playing, and every other shelf's songs after it otherwise. */
     internal fun quickPicksFromHome(shelves: List<HomeShelf>, excludeSongIds: Set<String>): List<Song> {
         // 1. Direct "Quick picks" or "Mix" or "Recommendations" shelf
         val qpShelf = shelves.firstOrNull {
@@ -344,11 +293,9 @@ object YtMusicRepository {
         InnertubeParser.parseMoodAndGenres(Innertube.browse("FEmusic_moods_and_genres"))
     }
 
-    /**
-     * The playlist shelves behind one mood/genre category. This result also
-     * supplies its tile artwork, so caching it avoids a second request when a
-     * user taps a category whose cover has already appeared.
-     */
+    /** The playlist shelves behind one mood/genre category. This result also supplies its tile
+     * artwork, so caching it avoids a second request when a user taps a category whose cover has
+     * already appeared. */
     suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> {
         val key = "$browseId:${params.orEmpty()}"
         moodGenreShelfCache[key]?.let { return Result.success(it) }
@@ -371,11 +318,9 @@ object YtMusicRepository {
         val continuation: String?,
     )
 
-    /**
-     * Fetches only the first search page. Publishing it immediately keeps the
-     * search responsive; the UI asks [searchContinuation] for later pages as
-     * the listener reaches the end of the list.
-     */
+    /** Fetches only the first search page. Publishing it immediately keeps the search responsive;
+     * the UI asks [searchContinuation] for later pages as the listener reaches the end of the
+     * list. */
     suspend fun searchPage(query: String, filter: SearchFilter, anonymous: Boolean = true): Result<SearchPage> =
         call("search:${filter.name}") {
             InnertubeParser.parseSearchPage(
@@ -409,32 +354,16 @@ object YtMusicRepository {
         is SearchResult.Browse -> "b:${item.browseId}"
     }
 
-    /**
-     * What YouTube Music would suggest completing [input] to, for the search
-     * field's typeahead. Unfiltered on purpose: a suggestion is a query, and
-     * which tab it is then run against is the user's to pick afterwards.
-     */
+    /** What YouTube Music would suggest completing [input] to, for the search field's typeahead.
+     * Unfiltered on purpose: a suggestion is a query, and which tab it is then run against is the
+     * user's to pick afterwards. */
     suspend fun searchSuggestions(input: String): Result<List<String>> =
         call("suggest") {
             InnertubeParser.parseSearchSuggestions(Innertube.searchSuggestions(input))
         }
 
-    /**
-     * Live media results for the typeahead phase: tracks, artists and albums
-     * so the dropdown can show playable cards alongside text completions.
-     *
-     * Read from the suggestions endpoint first, signed in, the way YouTube
-     * Music's own search box does it. That is the only way to get cards
-     * ranked by the account's listening without filing every debounced
-     * keystroke in its search history: a signed-in `search` records the
-     * query, and an anonymous one answers with what is popular rather than
-     * what this listener plays — which is how the cards came to be full of
-     * songs the user never listens to.
-     *
-     * Only when the suggestions carry no cards (some short or odd prefixes)
-     * does it fall back to [Innertube.searchTypeahead], the anonymous search,
-     * so the dropdown still has something to play.
-     */
+    /** Live media results for the typeahead phase: tracks, artists and albums so the dropdown can
+     * show playable cards alongside text completions. */
     suspend fun searchTypeahead(input: String): Result<SearchPage> =
         call("typeahead:$input") {
             val cards = InnertubeParser.parseSearchSuggestionEntities(Innertube.searchSuggestions(input))
@@ -448,36 +377,9 @@ object YtMusicRepository {
             }
         }
 
-    /**
-     * The catalogue (audio-only) release of a music-video upload: YouTube
-     * Music's own pairing when it has one (see [officialVersion]), otherwise
-     * a search on the title and artist, taking the closest song match.
-     * Called before a video-tagged [Song] ever reaches the queue, so
-     * playback, the mini player/notification, and YouTube's own history all
-     * see the audio track — never the video upload's title, art or id.
-     *
-     * Matched through [TrackMatcher] rather than a bare title compare, for
-     * the same reason [SourceResolver][com.lilybloom.music.data.sources.SourceResolver]
-     * does: a query for a niche title can come back with nothing that is
-     * really the recording, and taking the first row regardless was landing
-     * on a same-language, wrong-song hit — a Telugu folk video resolving to
-     * an unrelated devotional track was reported from exactly this path.
-     * [TrackMatcher.best] returning null is a normal answer, not a failure to
-     * work around.
-     *
-     * Returns [song] unchanged when it isn't a video, or when nothing better
-     * turns up — playing the video's own audio track beats guessing at a
-     * substitute. It only runs when asked for: the player's switch, or the
-     * video-to-track setting, never otherwise as part of queueing or playback.
-     *
-     * "Nothing turned up" is only remembered when the searches actually
-     * answered. A search that failed says nothing about the song, and caching
-     * it left the track on its video for the rest of the session.
-     *
-     * [search] already drops video rows from its results (see
-     * [InnertubeParser.parseSearch]), so every candidate here is audio-only
-     * without a second check.
-     */
+    /** The catalogue (audio-only) release of a music-video upload: YouTube Music's own pairing when
+     * it has one (see [officialVersion]), otherwise a search on the title and artist, taking the
+     * closest song match. */
     suspend fun resolveAudio(song: Song): Song {
         if (!song.isVideo) return song
         audioVersionCache[song.videoId]?.let { return it }
@@ -513,14 +415,9 @@ object YtMusicRepository {
         return song
     }
 
-    /**
-     * The inverse of [resolveAudio]: finds the video/music-video version of an
-     * audio-only track, used when switching back from audio to video.
-     * Resolves an audio-only track to its video version.
-     *
-     * This is the inverse of [resolveAudio] - it finds the music video
-     * for a catalogue track. Returns null when no video version is found.
-     */
+    /** The inverse of [resolveAudio]: finds the video/music-video version of an audio-only track,
+     * used when switching back from audio to video. Resolves an audio-only track to its video
+     * version. */
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
         videoVersionCache[song.videoId]?.let { return it }
@@ -546,16 +443,8 @@ object YtMusicRepository {
         return null
     }
 
-    /**
-     * The other version of [song] as YouTube Music pairs it — the pairing
-     * behind its own Song/Video switch — or null when it offers none. Asked
-     * before any search, because this is an answer rather than a guess: the
-     * search can land on a same-titled cover or a different release, this
-     * cannot. Its time map, when there is one, is kept for the service, so
-     * the swap seeks straight to the matching moment instead of measuring it.
-     *
-     * Signed out, YouTube pairs nothing, so the request is not made at all.
-     */
+    /** The other version of [song] as YouTube Music pairs it — the pairing behind its own
+     * Song/Video switch — or null when it offers none. */
     private suspend fun officialVersion(song: Song, wantAudio: Boolean): Song? {
         if (Innertube.cookie == null) return null
         val pair = try {
@@ -587,16 +476,7 @@ object YtMusicRepository {
             ?: error("No account details")
     }
 
-    /**
-     * The channels this login can act as — its own, plus any brand channels.
-     *
-     * Two endpoints are asked in turn because either can come back with an
-     * envelope holding no `accountItem` at all, and the two do not fail
-     * together: `accounts_list` is the first-party route and the switcher is
-     * what youtube.com's own avatar menu uses. An empty list from the first is
-     * not an answer, it is a shape this parser didn't recognise, so it is
-     * treated the same as a failure and the other route is tried.
-     */
+    /** The channels this login can act as — its own, plus any brand channels. */
     suspend fun accountChannels(): Result<List<AccountChannel>> = call("channels") {
         val viaInnertube = runCatching {
             InnertubeParser.parseAccountChannels(Innertube.accountsList())
@@ -607,23 +487,14 @@ object YtMusicRepository {
         InnertubeParser.parseAccountChannels(Innertube.accountSwitcher())
     }
 
-    /**
-     * The whole library in one shot — requires a signed-in session.
-     *
-     * YouTube Music has no single "my library" feed: Liked Music is the `LM`
-     * auto-playlist, the songs added to the library are a separate feed, and
-     * every saved collection has its own browse id. They're fetched in
-     * parallel and a feed that fails or is simply empty (a fresh account has
-     * no saved albums) is dropped rather than failing the whole page.
-     */
+    /** The whole library in one shot — requires a signed-in session. YouTube Music has no single
+     * "my library" feed: Liked Music is the `LM` auto-playlist, the songs added to the library are
+     * a separate feed, and every saved collection has its own browse id. */
     suspend fun library(): Result<LibraryPage> = call("library") {
         coroutineScope {
-            // Liked Music is read one page at a time. The first page is what
-            // the Library tab needs to fill and is published straight away;
-            // the rest of the collection is synced into LikeState in the
-            // background, so a liked track past the first page still reads as
-            // liked without holding this page open behind the whole list —
-            // see [syncLikedMusic] and MainViewModel's fetchLibrary.
+            // Liked Music is read one page at a time. The first page is what the Library tab needs
+            // to fill and is published straight away; the rest of the collection is synced into
+            // LikeState in the background.
             val liked = async { browseSongs(LIKED_MUSIC).getOrNull() }
             val added = async { runCatching { songsPaged(LIBRARY_SONGS) }.getOrDefault(emptyList()) }
             val shelves = LIBRARY_FEEDS
@@ -651,27 +522,8 @@ object YtMusicRepository {
         }
     }
 
-    /**
-     * Finishes syncing the liked collection into [LikeState], following
-     * [firstToken] page by page until the feed runs dry.
-     *
-     * Unlike [songsPaged]'s [MAX_PAGES], this is deliberately unbounded: it
-     * seeds only video ids (not the full [Song]s), so syncing a long Liked
-     * Music library stays cheap, and stopping at a page cap would leave every
-     * liked track past that page reading as "not liked" — the very symptom
-     * #219 reported.
-     *
-     * [loadNext] is injectable so the pagination loop is unit-testable; the
-     * default reads through [moreSongs] and stops on a failed page rather
-     * than surfacing an error for a background sync. Cancellation is
-     * cooperative and the caller (a ViewModel scope in the app) decides when
-     * this outlives its usefulness.
-     *
-     * Guards only against a token repeating — a page pointing back at one
-     * already read, which would otherwise spin forever — rather than a page
-     * count, since a genuinely large library is exactly what this exists to
-     * keep reading.
-     */
+    /** Finishes syncing the liked collection into [LikeState], following [firstToken] page by page
+     * until the feed runs dry. */
     suspend fun syncLikedMusic(
         firstToken: String?,
         loadNext: suspend (String) -> SongPage? = { moreSongs(it).getOrNull() },
@@ -686,33 +538,15 @@ object YtMusicRepository {
         }
     }
 
-    /**
-     * What YouTube Music would play on after [videoId]. Feeds AutoPlay; the
-     * seed track itself comes back first, so callers filter what they have.
-     * [preferVideo] takes each song YouTube pairs with its music video as the
-     * video — a station played on from a video stays videos.
-     */
+    /** What YouTube Music would play on after [videoId]. Feeds AutoPlay; the seed track itself
+     * comes back first, so callers filter what they have. */
     suspend fun radio(videoId: String, preferVideo: Boolean = false): Result<List<Song>> =
         call("radio:$videoId:$preferVideo") {
             InnertubeParser.parseWatchQueue(Innertube.next(videoId), preferVideo = preferVideo)
         }
 
-    /**
-     * The page of the artist called exactly [name], or null when there is none.
-     *
-     * YouTube does not link every credited artist. On a real two-artist track
-     * the byline and even the album header linked only the first name, so
-     * there is no channel behind the second name anywhere in the response. A
-     * name is all that is left, and the first search hit for one is not it: ask
-     * for `2115` and the results are White 2115, Bedoes 2115, Blacha 2115 and
-     * Kuqe 2115, four different people.
-     *
-     * So a hit is accepted only when its own title is the name asked for. That
-     * one rule is the whole of the safety here: `Monday Waxie` finds its page,
-     * and `2115` finds nothing and opens nothing rather than somebody else.
-     * Asking for `Mate` can land on either of two artists of that name, which
-     * is the honest answer to an ambiguous question rather than a wrong one.
-     */
+    /** The page of the artist called exactly [name], or null when there is none. YouTube does not
+     * link every credited artist. */
     suspend fun findArtistPageId(name: String): Result<String?> = call("artistByName:$name") {
         if (normalizedArtistName(name).isEmpty()) return@call null
         val filter = SearchFilter.ARTISTS
@@ -723,64 +557,40 @@ object YtMusicRepository {
             ?.browseId
     }
 
-    /**
-     * The artist and album pages a track links out to.
-     *
-     * Search rows carry them, but home cards and anything already sitting in a
-     * queue often don't — and the credits in the player have to lead somewhere
-     * either way. A track's own watch queue entry always names both.
-     */
+    /** The artist and album pages a track links out to. Search rows carry them, but home cards and
+     * anything already sitting in a queue often don't — and the credits in the player have to lead
+     * somewhere either way. */
     suspend fun trackLinks(videoId: String): Result<Song> = call("links:$videoId") {
         InnertubeParser.parseWatchQueue(Innertube.next(videoId))
             .firstOrNull { it.videoId == videoId }
             ?: error("no watch entry for $videoId")
     }
 
-    /**
-     * One page of a browse feed's tracks, and the token for the page after
-     * it — null once there is nothing more. [suggested] is only ever
-     * non-empty for a playlist page — see [InnertubeParser.parsePlaylistShelf].
-     */
+    /** One page of a browse feed's tracks, and the token for the page after it — null once there is
+     * nothing more. [suggested] is only ever non-empty for a playlist page — see
+     * [InnertubeParser.parsePlaylistShelf]. */
     data class SongPage(
         val songs: List<Song>,
         val continuation: String?,
         val suggested: List<Song> = emptyList(),
-        /**
-         * Whether the release this page describes is in the library. Only the
-         * first page can answer — a continuation carries rows and nothing else
-         * — so it is null from [moreSongs] and must not overwrite what
-         * [browseSongs] already established.
-         */
+        /** Whether the release this page describes is in the library. Only the first page can
+         * answer — a continuation carries rows and nothing else — so it is null from [moreSongs]
+         * and must not overwrite what [browseSongs] already established. */
         val library: LibraryState? = null,
-        /**
-         * Whether this page's playlist is one the account made rather than one
-         * it saved — see [InnertubeParser.parsePlaylistOwned]. Null for an
-         * album, a continuation, or a page that doesn't say.
-         */
+        /** Whether this page's playlist is one the account made rather than one it saved — see
+         * [InnertubeParser.parsePlaylistOwned]. Null for an album, a continuation, or a page that
+         * doesn't say. */
         val owned: Boolean? = null,
-        /**
-         * What the page calls itself — only needed by callers that opened it
-         * with nothing but a browse id, i.e. a tapped link. Null on a
-         * continuation, which carries rows and no header.
-         */
+        /** What the page calls itself — only needed by callers that opened it with nothing but a
+         * browse id, i.e. a tapped link. Null on a continuation, which carries rows and no header. */
         val header: InnertubeParser.BrowseHeader? = null,
-        /**
-         * The editorial blurb YouTube Music writes for the release, when it
-         * has one — see [InnertubeParser.parseDescription]. Null from a
-         * continuation, same as [header].
-         */
+        /** The editorial blurb YouTube Music writes for the release, when it has one — see
+         * [InnertubeParser.parseDescription]. Null from a continuation, same as [header]. */
         val description: String? = null,
     )
 
-    /**
-     * The first page of an album/playlist's tracks, and nothing more.
-     *
-     * Deliberately not the whole list. Following every continuation before
-     * returning meant a long playlist spent up to ten round trips showing a
-     * spinner, when every row needed to fill the first screenful was in the
-     * first response. The rest arrives behind a page that is by then already
-     * being read — see [moreSongs].
-     */
+    /** The first page of an album/playlist's tracks, and nothing more. Deliberately not the whole
+     * list. */
     suspend fun browseSongs(browseId: String): Result<SongPage> = call("browse:$browseId") {
         val response = Innertube.browse(browseId)
         val page = if (browseId.startsWith("MPREb")) {
@@ -794,17 +604,8 @@ object YtMusicRepository {
         else page.copy(owned = InnertubeParser.parsePlaylistOwned(response))
     }
 
-    /**
-     * Joins an album's metadata page to its authoritative track listing.
-     *
-     * Catalogue album pages sometimes carry only a handful of preview rows.
-     * Their header play action names a backing playlist containing every track,
-     * so read songs and pagination from there while retaining the richer album
-     * header and controls from the original response.
-     *
-     * Only when that playlist is actually the better listing — see
-     * [albumPlaylistOf]. Otherwise the album's own rows stand.
-     */
+    /** Joins an album's metadata page to its authoritative track listing. Catalogue album pages
+     * sometimes carry only a handful of preview rows. */
     private suspend fun albumPageOf(albumResponse: JsonObject): SongPage {
         val metadata = pageOf(albumResponse)
         val playlist = albumPlaylistOf(albumResponse, metadata.songs.size) ?: return metadata
@@ -815,22 +616,8 @@ object YtMusicRepository {
         )
     }
 
-    /**
-     * The first response of the playlist backing an album, or null when the
-     * album page's own rows are the better listing.
-     *
-     * Not every backing playlist can be browsed. Drake's "Views"
-     * (`MPREb_g9nBVaaauTA`) names `OLAK5uy_mmdeq…` in its play button, and
-     * browsing that answers 200 with no `contents` at all — only a `noindex`
-     * microformat — while the album page itself lists all twenty tracks.
-     * Swapping the playlist in unconditionally showed such an album empty.
-     *
-     * Row counts alone can't decide it, though: an album page stops at 200
-     * rows with no continuation, while its playlist pages 100 at a time —
-     * `MPREb_pCTElvzIlpy` is 200 rows on the album, 100 + a token on the
-     * playlist, and 233 once that is followed. So the album's rows win only
-     * when the playlist has fewer *and* nothing more to page.
-     */
+    /** The first response of the playlist backing an album, or null when the album page's own rows
+     * are the better listing. */
     private suspend fun albumPlaylistOf(albumResponse: JsonObject, albumRows: Int): JsonObject? {
         val playlistId = InnertubeParser.parseAlbumPlaylistId(albumResponse) ?: return null
         val response = try {
@@ -856,27 +643,11 @@ object YtMusicRepository {
         pageOf(Innertube.browseContinuation(token), showByToken[token])
     }
 
-    /**
-     * The podcast each continuation token pages through — see
-     * [InnertubeParser.podcastShow].
-     *
-     * Kept here rather than handed back with the token, because a token goes
-     * on to places that know nothing about podcasts — the detail page's
-     * fill-in, the playback service's own paging — and each of them only ever
-     * calls [moreSongs] with it.
-     */
+    /** The podcast each continuation token pages through — see [InnertubeParser.podcastShow]. */
     private val showByToken = ConcurrentHashMap<String, String>()
 
-    /**
-     * Whether [browseId] is a playlist the account made — see
-     * [InnertubeParser.parsePlaylistOwned].
-     *
-     * The same question [browseSongs] answers on the way past, asked on its own
-     * by whatever needs it without a page open: holding a playlist card offers
-     * Rename and Delete, and the card itself cannot say whether either applies.
-     * The rows it fetches are thrown away, which is the price of one request for
-     * a menu that would otherwise have to guess.
-     */
+    /** Whether [browseId] is a playlist the account made — see
+     * [InnertubeParser.parsePlaylistOwned]. */
     suspend fun playlistOwned(browseId: String): Result<Boolean?> = call("owner:$browseId") {
         InnertubeParser.parsePlaylistOwned(Innertube.browse(browseId))
     }
@@ -907,33 +678,15 @@ object YtMusicRepository {
         )
     }
 
-    /**
-     * The complete track listing behind an album or playlist browse id.
-     *
-     * The whole list rather than [browseSongs]' first page, because the callers
-     * are the ones that act on all of it at once — "Add to queue" on a card
-     * whose page was never opened. Queueing the first hundred rows of a
-     * three-hundred-track playlist and calling it the playlist would be a
-     * quieter kind of wrong than failing outright.
-     *
-     * Takes as long as the list is long — see [songsPaged].
-     */
+    /** The complete track listing behind an album or playlist browse id. The whole list rather than
+     * [browseSongs]' first page, because the callers are the ones that act on all of it at once —
+     * "Add to queue" on a card whose page was never opened. */
     suspend fun allSongs(browseId: String): Result<List<Song>> = call("all:$browseId") {
         songsPaged(browseId).ifEmpty { error("No tracks here") }
     }
 
-    /**
-     * Every track behind a browse id, following continuations.
-     *
-     * A playlist page returns its first ~100 rows and a token for the rest, so
-     * a long list otherwise arrives silently truncated. Capped at
-     * [MAX_PAGES] so a runaway feed can't hold the UI open forever, and a
-     * failed page keeps whatever was already collected.
-     *
-     * Holds its caller until the last page lands, so it belongs behind things
-     * nobody is watching — the library sync, an artist's back catalogue. For
-     * anything a screen is waiting on, use [browseSongs] and [moreSongs].
-     */
+    /** Every track behind a browse id, following continuations. A playlist page returns its first
+     * ~100 rows and a token for the rest, so a long list otherwise arrives silently truncated. */
     private suspend fun songsPaged(browseId: String): List<Song> {
         val out = LinkedHashMap<String, Song>()
         var response = Innertube.browse(browseId)
@@ -957,15 +710,7 @@ object YtMusicRepository {
         return out.values.toList()
     }
 
-    /**
-     * Every saved library card behind a feed browse id, following continuations.
-     *
-     * The library shelves are capped by YouTube's first page just like search:
-     * playlists, albums and artists often stop at about twenty-five rows unless
-     * their feed continuation is followed. These are background library loads,
-     * so collecting the full bounded set before publishing is preferable to a
-     * shelf that looks complete and silently is not.
-     */
+    /** Every saved library card behind a feed browse id, following continuations. */
     private suspend fun itemsPaged(browseId: String, params: String? = null): List<ShelfItem> {
         val out = LinkedHashMap<String, ShelfItem>()
         var response = Innertube.browse(browseId, params)
@@ -987,11 +732,9 @@ object YtMusicRepository {
 
     const val MAX_PAGES = 10
 
-    /**
-     * Liked Music: the `LM` auto-playlist, addressed as a playlist browse id.
-     * Public because it is also the page a track has to disappear from the
-     * moment it stops being liked — see MainViewModel's `dropFromLikedLists`.
-     */
+    /** Liked Music: the `LM` auto-playlist, addressed as a playlist browse id. Public because it is
+     * also the page a track has to disappear from the moment it stops being liked — see
+     * MainViewModel's `dropFromLikedLists`. */
     const val LIKED_MUSIC = "VLLM"
 
     /** Songs explicitly added to the library — distinct from Liked Music. */
@@ -1000,16 +743,9 @@ object YtMusicRepository {
     /** Saved and own playlists; also what the "add to playlist" picker lists. */
     private const val LIBRARY_PLAYLISTS = "FEmusic_liked_playlists"
 
-    /**
-     * What the playlists shelf is called in a [LibraryPage].
-     *
-     * Coined here, and named here rather than spelt out at each use, because it
-     * is the only shelf in the library anything else looks for by name: it is
-     * the one the create tile leads (see LibraryScreen) and the one a rename or
-     * a delete has to reach into (see MainViewModel's `editPlaylistShelf`).
-     * Three copies of a bare "Playlists" is three places a retitling silently
-     * turns those features off.
-     */
+    /** What the playlists shelf is called in a [LibraryPage]. Coined here, and named here rather
+     * than spelt out at each use, because it is the only shelf in the library anything else looks
+     * for by name: it is the one the create tile leads (see LibraryScreen). */
     const val PLAYLISTS_SHELF = "Playlists"
 
     private val LIBRARY_FEEDS = listOf(
@@ -1022,15 +758,7 @@ object YtMusicRepository {
 
     // ---- Writes -------------------------------------------------------------
 
-    /**
-     * The account's own state for one track — rating and library membership.
-     *
-     * Deliberately a lookup rather than something cached with the [Song]: a
-     * track reaching the player through the queue has been round-tripped
-     * through a MediaItem, which carries an id and little else, and the
-     * feedback tokens are per-row anyway. Fetched when a menu is opened, which
-     * is the only moment the answer is looked at.
-     */
+    /** The account's own state for one track — rating and library membership. */
     suspend fun songMenu(videoId: String): Result<SongMenu> = call("menu:$videoId") {
         InnertubeParser.parseSongMenu(Innertube.next(videoId), videoId)
             ?: error("no menu for $videoId")
@@ -1047,31 +775,21 @@ object YtMusicRepository {
      * Saves an album or playlist to the library, or removes it. [playlistId] is
      * the one the page named — see [LibraryState].
      */
-    /**
-     * Whether the release at [browseId] is in the library, and the playlist that
-     * saving it acts on — read off the release's own page, since a card that
-     * only knows the browse id has neither. Null where the page offers no save
-     * button (a signed-out response, or a release YouTube marks unsaveable).
-     */
+    /** Whether the release at [browseId] is in the library, and the playlist that saving it acts on
+     * — read off the release's own page, since a card that only knows the browse id has neither. */
     suspend fun releaseLibraryState(browseId: String): Result<LibraryState?> =
         call("library-state:$browseId") { InnertubeParser.parseLibraryState(Innertube.browse(browseId)) }
 
     suspend fun setSaved(playlistId: String, saved: Boolean): Result<Unit> =
         call("library:$playlistId") { Innertube.ratePlaylist(playlistId, saved) }
 
-    /**
-     * Subscribes to an artist's channel, or unsubscribes. [channelId] is the one
-     * the page's own subscribe button named — see
-     * [com.lilybloom.music.data.model.SubscriptionState].
-     */
+    /** Subscribes to an artist's channel, or unsubscribes. [channelId] is the one the page's own
+     * subscribe button named — see [com.lilybloom.music.data.model.SubscriptionState]. */
     suspend fun setSubscribed(channelId: String, subscribed: Boolean): Result<Unit> =
         call("subscription:$channelId") { Innertube.setSubscribed(channelId, subscribed) }
 
-    /**
-     * The playlists a track can be added to. Paged because accounts with long
-     * playlist collections otherwise lose everything past YouTube's first
-     * library-feed response.
-     */
+    /** The playlists a track can be added to. Paged because accounts with long playlist collections
+     * otherwise lose everything past YouTube's first library-feed response. */
     suspend fun userPlaylists(): Result<List<UserPlaylist>> = call("playlists") {
         InnertubeParser.parseUserPlaylists(libraryItemsPaged(LIBRARY_PLAYLISTS))
     }
@@ -1092,12 +810,8 @@ object YtMusicRepository {
         Innertube.createPlaylist(title, privacy, videoIds = videoIds)
     }
 
-    /**
-     * Adds tracks to a playlist. Succeeds with the per-entry ids YouTube minted
-     * for them — see [Innertube.addToPlaylist]. A caller with nothing on screen
-     * to update can ignore the map; one splicing the row into a playlist it is
-     * looking at needs it for the row's "remove".
-     */
+    /** Adds tracks to a playlist. Succeeds with the per-entry ids YouTube minted for them — see
+     * [Innertube.addToPlaylist]. */
     suspend fun addToPlaylist(
         playlistId: String,
         videoIds: List<String>,
@@ -1112,17 +826,7 @@ object YtMusicRepository {
         Innertube.removeFromPlaylist(playlistId, entries)
     }
 
-    /**
-     * A playlist's entries in their current order, every page of them, for
-     * rearranging.
-     *
-     * Fetched fresh rather than read off the open page, because a reorder is
-     * sent as moves relative to neighbours (see [playlistMoves]) and a list
-     * that stops short of the end — the open page while it is still filling
-     * in — would send the last row it has "to the end" past rows it never saw.
-     * Fails when an entry comes back without the set-video-id a move has to
-     * name, rather than offering to reorder something it can't.
-     */
+    /** A playlist's entries in their current order, every page of them, for rearranging. */
     suspend fun playlistEntries(browseId: String): Result<List<Song>> = call("entries:$browseId") {
         val out = LinkedHashMap<String, Song>()
         var response = Innertube.browse(browseId)
@@ -1142,11 +846,9 @@ object YtMusicRepository {
         out.values.toList()
     }
 
-    /**
-     * Rearranges a playlist from [current] to [target], both its entries'
-     * set-video-ids — see [playlistMoves]. Sent in batches so a large
-     * rearrangement doesn't become one oversized request.
-     */
+    /** Rearranges a playlist from [current] to [target], both its entries' set-video-ids — see
+     * [playlistMoves]. Sent in batches so a large rearrangement doesn't become one oversized
+     * request. */
     suspend fun reorderPlaylist(
         playlistId: String,
         current: List<String>,
@@ -1165,12 +867,9 @@ object YtMusicRepository {
     suspend fun deletePlaylist(playlistId: String): Result<Unit> =
         call("playlist:delete") { Innertube.deletePlaylist(playlistId) }
 
-    /**
-     * Artist page. The landing page only lists ~5 songs, so the linked
-     * "Top songs" playlist is fetched to fill the list out, and any linked
-     * full release shelves (Albums, Singles & EPs) are fetched to populate
-     * their complete discography.
-     */
+    /** Artist page. The landing page only lists ~5 songs, so the linked "Top songs" playlist is
+     * fetched to fill the list out, and any linked full release shelves (Albums, Singles & EPs)
+     * are fetched to populate their complete discography. */
     suspend fun artistPage(browseId: String): Result<ArtistPage> = call("artist:$browseId") {
         val page = InnertubeParser.parseArtistPage(Innertube.browse(browseId))
         coroutineScope {
@@ -1203,35 +902,24 @@ object YtMusicRepository {
         }
     }
 
-    /**
-     * The artist's landing page alone — one request. [artistPage] goes on to
-     * page out every song and release, which a Top Picks card has no use for:
-     * it needs the header (photo, Mix and Shuffle) and the first card of each
-     * shelf.
-     */
+    /** The artist's landing page alone — one request. [artistPage] goes on to page out every song
+     * and release, which a Top Picks card has no use for: it needs the header (photo, Mix and
+     * Shuffle) and the first card of each shelf. */
     suspend fun artistLanding(browseId: String): Result<ArtistPage> = call("artistLanding:$browseId") {
         InnertubeParser.parseArtistPage(Innertube.browse(browseId))
     }
 
-    /**
-     * The queue a watch target starts — a mix, a playlist radio, or an artist's
-     * Mix or Shuffle button. Music videos are dropped, as everywhere a queue is
-     * built for the listener rather than picked by them.
-     */
+    /** The queue a watch target starts — a mix, a playlist radio, or an artist's Mix or Shuffle
+     * button. Music videos are dropped, as everywhere a queue is built for the listener rather
+     * than picked by them. */
     suspend fun watchQueue(target: WatchTarget): Result<List<Song>> = call("watch:${target.playlistId}") {
         InnertubeParser.parseWatchQueue(
             Innertube.nextPlaylist(target.playlistId, target.videoId, target.params),
         ).filterNot { it.isVideo }
     }
 
-    /**
-     * A playlist's tracks as a watch queue, each one as audio where YouTube
-     * can say what the audio version is. Editorial playlists list mostly
-     * official videos; signed in, `next` pairs each with the song it's a
-     * video of, so the song is taken directly instead of being searched for
-     * when it comes to play. A row with no pair stays the video — the player's
-     * own video-to-audio step still covers it.
-     */
+    /** A playlist's tracks as a watch queue, each one as audio where YouTube can say what the audio
+     * version is. */
     suspend fun playlistAsAudio(playlistId: String): Result<List<Song>> = call("watchAudio:$playlistId") {
         val response = Innertube.nextPlaylist(playlistId)
         val songs = InnertubeParser.parseWatchQueue(response, preferAudio = true)
@@ -1240,28 +928,15 @@ object YtMusicRepository {
         songs
     }
 
-    /**
-     * The cards of the signed-in "Mixed for you" page — My Supermix, Discover
-     * Mix, New Release Mix and the numbered My Mixes. Home carries the same
-     * cards as a shelf, but not always on its first page; this is the page
-     * that shelf's More opens, and it answers in one request.
-     */
+    /** The cards of the signed-in "Mixed for you" page — My Supermix, Discover Mix, New Release Mix
+     * and the numbered My Mixes. */
     suspend fun mixedForYou(): Result<List<ShelfItem>> = call("mixedForYou") {
         if (Innertube.cookie == null) return@call emptyList()
         InnertubeParser.parseTwoRowItemsDeep(Innertube.browse("FEmusic_mixed_for_you"))
     }
 
-    /**
-     * [mixedForYou], each card beside its English title.
-     *
-     * The page says what kind of mix a card is only in its title ("Discover
-     * Mix", "Chill Mix 2"), and YouTube translates those titles. So the page is
-     * read twice when the app is in another language: once in that language,
-     * to show, and once in English, to sort by — the two matched up by the
-     * mix's playlist id, which is the same in both. In English the one request
-     * serves for both. If the English read fails, or a card is missing from
-     * it, that card's own title stands in.
-     */
+    /** [mixedForYou], each card beside its English title. The page says what kind of mix a card is
+     * only in its title ("Discover Mix", "Chill Mix 2"), and YouTube translates those titles. */
     suspend fun mixedForYouKeyed(): Result<List<KeyedMix>> = call("mixedForYouKeyed") {
         if (Innertube.cookie == null) return@call emptyList()
         coroutineScope {
@@ -1292,12 +967,9 @@ object YtMusicRepository {
         }
     }
 
-    /**
-     * Listening history for a caller that can live with it being a minute or
-     * two old — Top Picks, built right after Recents fetched the same feed.
-     * Every real fetch refreshes the memo, so nothing reading [history] or
-     * [recentlyPlayed] ever sees a stale copy.
-     */
+    /** Listening history for a caller that can live with it being a minute or two old — Top Picks,
+     * built right after Recents fetched the same feed. Every real fetch refreshes the memo, so
+     * nothing reading [history] or [recentlyPlayed] ever sees a stale copy. */
     suspend fun recentHistory(): Result<List<Song>> = call("history:recent") {
         if (Innertube.cookie == null) return@call emptyList()
         val memo = historyMemo

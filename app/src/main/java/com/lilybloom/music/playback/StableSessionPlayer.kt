@@ -25,16 +25,7 @@ import androidx.media3.exoplayer.source.ForwardingTimeline
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
-/**
- * The one Player MediaSession sees for the life of the service. Crossfade and
- * version swaps replace [delegate] rather than `mediaSession.player`, so a
- * controller that resolves its player at a handoff boundary can never keep a
- * reference to the demoted deck.
- *
- * State is projected from the current delegate into SimpleBasePlayer's state
- * snapshot; every delegate event invalidates that snapshot so timeline,
- * metadata, commands and position remain those of the active deck.
- */
+/** The one Player MediaSession sees for the life of the service. */
 @OptIn(UnstableApi::class)
 internal class StableSessionPlayer(
     initial: Player,
@@ -43,13 +34,9 @@ internal class StableSessionPlayer(
     private val artwork: (MediaMetadata) -> MediaMetadata = { it },
     /** What controllers are shown of the delegate's playback speed; see PlaybackService. */
     private val shownParameters: (PlaybackParameters) -> PlaybackParameters = { it },
-    /**
-     * Whether the delegate's own same-item jumps are reported. Not in a car: a loop mix wraps
-     * every bar or two, each report is a fresh playback state, and Android Auto redraws its
-     * queue from the top on each one. The car's bar runs on through the loop instead.
-     * A Repeat One lap is always reported: it is one a song, and without it every bar runs on
-     * past the end.
-     */
+    /** Whether the delegate's own same-item jumps are reported. Not in a car: a loop mix wraps
+     * every bar or two, each report is a fresh playback state, and Android Auto redraws its queue
+     * from the top on each one. */
     private val reportOwnJumps: () -> Boolean = { true },
 ) : SimpleBasePlayer(looper) {
 
@@ -59,21 +46,14 @@ internal class StableSessionPlayer(
     val current: Player get() = delegate
 
     companion object {
-        /**
-         * The service's facade while it runs, for the phone's own UI in the same process. Its
-         * currentPosition is the delegate's, live; in a car controllers are shown a steadied one
-         * (no loop-mix wraps, the listener's own speed through a tempo ease), and the phone's
-         * scrubber and lyrics, which read the same session, drifted with it.
-         */
+        /** The service's facade while it runs, for the phone's own UI in the same process. */
         @Volatile var running: StableSessionPlayer? = null
     }
     @Volatile private var released = false
 
-    /**
-     * Why playWhenReady last changed on the delegate. Controllers act on it
-     * (audio focus loss, becoming noisy, end of item), so it is relayed rather
-     * than every change being reported as a user request.
-     */
+    /** Why playWhenReady last changed on the delegate. Controllers act on it (audio focus loss,
+     * becoming noisy, end of item), so it is relayed rather than every change being reported as a
+     * user request. */
     private var playWhenReadyReason = Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
 
     private val relay = object : Player.Listener {
@@ -302,14 +282,7 @@ internal class StableSessionPlayer(
         return done()
     }
 
-    /**
-     * SimpleBasePlayer reduces every seek-like command to an index and a
-     * position. The delegate is a SessionPlayer that gives next, previous,
-     * scrubbing, back/forward and default-position their own handling — the
-     * party lock, Cast routing, crossfade cancel, and a "jump to a later row"
-     * that is deliberately different from a plain Next — so each command is
-     * handed back to the matching delegate method instead of a raw seekTo.
-     */
+    /** SimpleBasePlayer reduces every seek-like command to an index and a position. */
     override fun handleSeek(
         mediaItemIndex: Int,
         positionMs: Long,
@@ -347,29 +320,15 @@ internal class StableSessionPlayer(
     }
 }
 
-/**
- * The delegate's timeline in queue order whatever the shuffle flag says.
- *
- * SessionPlayer reports the *app's* shuffle (which reorders the queue itself)
- * while ExoPlayer's own shuffle stays off, so play order is always queue
- * order. Left as-is, SimpleBasePlayer would resolve next/previous — and
- * BasePlayer's hasNextMediaItem() gate — through ExoPlayer's unused random
- * shuffle order whenever the app's shuffle is on, picking or refusing the
- * wrong track.
- */
+/** The delegate's timeline in queue order whatever the shuffle flag says. SessionPlayer reports the
+ * *app's* shuffle (which reorders the queue itself) while ExoPlayer's own shuffle stays off, so
+ * play order is always queue order. */
 @OptIn(UnstableApi::class)
 internal class QueueOrderTimeline(
     timeline: Timeline,
     private val artwork: (MediaMetadata) -> MediaMetadata = { it },
-    /**
-     * The playing track. Every track after it, and any still loading, is shown as one
-     * fixed placeholder, whatever ExoPlayer has loaded of it. Loading a track changes its
-     * window in several steps (no longer dynamic, a new period id, then its duration), any
-     * change to the timeline makes Media3 resend the whole queue, and Android Auto redraws
-     * its queue list from the top on each resend: a driver who had scrolled it was thrown
-     * back up several times a song. Nothing reads an upcoming track's window; the seek bar
-     * reads the playing one's, so that is the one change left, once a track.
-     */
+    /** The playing track. Every track after it, and any still loading, is shown as one fixed
+     * placeholder, whatever ExoPlayer has loaded of it. */
     private val current: Int = C.INDEX_UNSET,
 ) : ForwardingTimeline(timeline) {
     private fun hidden(windowIndex: Int, placeholder: Boolean) =

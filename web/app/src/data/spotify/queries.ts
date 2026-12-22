@@ -38,14 +38,9 @@ export interface SpotifyRows {
   matching: number;
 }
 
-/**
- * One playlist's rows and their matches (MainViewModel.openSpotifyPage). The
- * rows go up as soon as they are read, marked as still matching, and are
- * swapped in place as their YouTube Music songs are found. Kept per playlist
- * for the session, like the phone's hoisted page state, so going back to a
- * playlist doesn't look everything up again; matching pauses while nobody is
- * looking and resumes where it stopped.
- */
+/** One playlist's rows and their matches (MainViewModel.openSpotifyPage). The rows go up as soon as
+ * they are read, marked as still matching, and are swapped in place as their YouTube Music songs
+ * are found. */
 class PlaylistJob {
   state: SpotifyRows = { status: 'loading', error: null, rows: [], total: 0, matching: 0 };
   private source: SpotifyTrack[] = [];

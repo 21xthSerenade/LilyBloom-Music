@@ -11,26 +11,14 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import kotlin.math.abs
 
-/**
- * Lyrics from LRCLIB — a free, key-less, community lyrics database.
- *
- * Two calls: an exact `get` keyed on artist + title + duration, and a fuzzy
- * `search` when that misses (YouTube Music titles carry "(From ...)" and
- * "| Official Video" noise that the exact endpoint won't match). Results are
- * line-synced `[mm:ss.xx]` LRC — LRCLIB has no word-level timing, so
- * highlighting is per line.
- */
+/** Lyrics from LRCLIB — a free, key-less, community lyrics database. */
 object LrcLib {
 
     private const val BASE = "https://lrclib.net/api"
 
-    /**
-     * How far a fuzzy hit's filed length may drift from the track playing.
-     * Closest used to win however far away it was, which is how a cover or
-     * a longer edit's stamps ended up on this recording, running ahead of
-     * the singing or trailing it. Beyond this the hit is not this track,
-     * and the sources behind LRCLIB get their turn instead.
-     */
+    /** How far a fuzzy hit's filed length may drift from the track playing. Closest used to win
+     * however far away it was, which is how a cover or a longer edit's stamps ended up on this
+     * recording, running ahead of the singing or trailing it. */
     private const val DURATION_TOLERANCE_SECONDS = 10.0
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -88,13 +76,7 @@ object LrcLib {
     // lookup up while the sources behind it have already answered.
     private fun get(url: String): String? = lyricsGet(url)
 
-    /**
-     * `[mm:ss.xx] words`. Metadata tags carry no timestamp and fall out on
-     * their own. A stamp with no words marks an instrumental break; those are
-     * kept, but only where the silence is long enough to be worth showing —
-     * otherwise the line would blink out between two sung phrases. A stamp
-     * with nothing after it closes the final line, so it always survives.
-     */
+    /** `[mm:ss.xx] words`. Metadata tags carry no timestamp and fall out on their own. */
     fun parseLrc(lrc: String): List<LyricLine> {
         val all = lrc.lineSequence().flatMap { rawLine ->
             // A `[bg:]` line is the answering vocal on a row of its own; the
@@ -172,14 +154,8 @@ object LrcLib {
         }
     }
 
-    /**
-     * Strip the alignment marker written by [toEnhancedLrc] and return the
-     * clean body along with the recovered alignment.
-     *
-     * The marker is `<R>` — a word-stamp-looking token that never appears in
-     * genuine A2 output (word stamps use `<mm:ss.xx>`, not bare `<R>`). It sits
-     * at the very start of the body, before the first real stamp.
-     */
+    /** Strip the alignment marker written by [toEnhancedLrc] and return the clean body along with
+     * the recovered alignment. */
     private fun stripAlignmentMarker(body: String): Pair<String, LyricAlignment> {
         if (body.startsWith(ALIGNMENT_MARKER)) {
             return body.substringAfter(ALIGNMENT_MARKER) to LyricAlignment.End
@@ -200,18 +176,9 @@ object LrcLib {
         .trim()
         .ifBlank { this }
 
-    /**
-     * The `<mm:ss.xx>` runs of an "enhanced" A2 line, as words.
-     *
-     * Each run ends where the next one starts, which is why a line written by
-     * [toEnhancedLrc] closes with a bare stamp: that last one names no word, it
-     * just states where the previous one stopped. A run with no text is
-     * therefore a terminator rather than a word, here and in the files other
-     * A2 writers produce.
-     *
-     * Empty for a plain line, which is what keeps [LyricLine.isWordSynced]
-     * honest — a line-synced source stays line-synced through this.
-     */
+    /** The `<mm:ss.xx>` runs of an "enhanced" A2 line, as words. Each run ends where the next one
+     * starts, which is why a line written by [toEnhancedLrc] closes with a bare stamp: that last
+     * one names no word, it just states where the previous one stopped. */
     private fun parseWordRuns(body: String): List<LyricWord> {
         val marks = WORD_STAMP.findAll(body).toList()
         if (marks.isEmpty()) return emptyList()
@@ -219,11 +186,8 @@ object LrcLib {
             val until = marks.getOrNull(index + 1)?.range?.first ?: body.length
             msOf(mark) to body.substring(mark.range.last + 1, until)
         }
-        // The next run's stamp is this one's end — including when that run is
-        // the closing terminator, which is the only thing that gives the last
-        // word of a line an end at all. A run with no space after it is one
-        // syllable of a word that carries on, which is how [toEnhancedLrc]
-        // writes a word whose syllables were timed apart.
+        // The next run's stamp is this one's end — including when that run is the closing
+        // terminator, which is the only thing that gives the last word of a line an end at all.
         return wordsFromRuns(
             runs.mapIndexed { index, (startMs, text) ->
                 TimedRun(startMs, runs.getOrNull(index + 1)?.first ?: startMs, EnhancedLrc.decodeEntities(text))

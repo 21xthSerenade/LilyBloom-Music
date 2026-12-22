@@ -23,24 +23,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * The loop mix: the outgoing song hands over to a deck at the start of an
- * instrumental loop near its end and loops it. The incoming song comes in on
- * its own instrumental loop, bass cut, at the outgoing tempo. One master tempo
- * then ramps from the outgoing song's BPM to the incoming one's, both decks
- * following it beat by beat, so they stay locked however far apart they
- * started. The bass swaps, the outgoing loop drains away through a rising
- * high-pass, the incoming loop lets go into the rest of its song at its own
- * tempo, and its player takes over two bars later.
- *
- * Everything is placed on one beat clock: beat k of the mix (in outgoing
- * beats) is at [Clock.beatTimes]`[k]` seconds after t0, and each deck's
- * position at beat k is worked out from the loop it is in, so nothing drifts.
- *
- * Pure: no audio, no players. [plan] picks the loops from stored analysis;
- * [Clock] lays the plan out in time; the renderer and the controller both read
- * the clock.
- */
+/** The loop mix: the outgoing song hands over to a deck at the start of an instrumental loop near
+ * its end and loops it. The incoming song comes in on its own instrumental loop, bass cut, at the
+ * outgoing tempo. */
 object LoopMix {
     /** The longest loop, in each song's own bars; shorter ones are tried when no 4 clean bars exist. */
     const val LOOP_BARS = 4
@@ -79,11 +64,9 @@ object LoopMix {
     /** A line with no stated end is taken as sung until the next line, at most this long. */
     const val LYRIC_OPEN_LINE_SEC = 10.0
 
-    /**
-     * Of a line with no stated end, how much is surely sung: its opening words.
-     * Past this the line may already be over (line-synced lyrics only time each
-     * line's start), so a loop there is cleared by the vocal mask instead.
-     */
+    /** Of a line with no stated end, how much is surely sung: its opening words. Past this the line
+     * may already be over (line-synced lyrics only time each line's start), so a loop there is
+     * cleared by the vocal mask instead. */
     const val OPEN_LINE_CERTAIN_SEC = 2.0
 
     /** A loop quieter than this share of the stretch around it is a breakdown or a fade, not a groove. */
@@ -105,12 +88,9 @@ object LoopMix {
     /** What said a loop is instrumental: the lyrics, the vocal mask, or the lyrics with the mask past an open line. */
     enum class Check { LYRICS, MASK, LYRICS_AND_MASK }
 
-    /**
-     * A sung stretch from the lyrics. [certainUntil] is how much of it the lyrics
-     * actually vouch for: all of it for a line with a stated end, only its first
-     * [OPEN_LINE_CERTAIN_SEC] for one without, whose end is a guess (the next
-     * line). The guessed tail is left to the vocal mask.
-     */
+    /** A sung stretch from the lyrics. [certainUntil] is how much of it the lyrics actually vouch
+     * for: all of it for a line with a stated end, only its first [OPEN_LINE_CERTAIN_SEC] for one
+     * without, whose end is a guess (the next line). */
     data class Span(val start: Double, val end: Double, val certainUntil: Double = end)
 
     /** One synced lyric line, as [sungSpans] reads it. */
@@ -149,17 +129,9 @@ object LoopMix {
 
     // ---- Choosing the loops ----------------------------------------------------------------
 
-    /**
-     * The bars to loop on each side, or null when there is no loop mix to make:
-     * either song has no usable grid there, or no instrumental bars at all. A
-     * sung word is never looped; the pair then gets a blend or a filter mix.
-     *
-     * [earliestOutSec] is the earliest the outgoing loop may start (the
-     * playhead plus setup time); [sungOut] / [sungIn] are each song's sung
-     * stretches from synced lyrics, when it has them ([sungSpans]). A music
-     * video ([outVideo] / [inVideo]) is never looped: its audio rarely matches
-     * the album cut its lyrics are timed to.
-     */
+    /** The bars to loop on each side, or null when there is no loop mix to make: either song has no
+     * usable grid there, or no instrumental bars at all. A sung word is never looped; the pair
+     * then gets a blend or a filter mix. */
     fun plan(
         out: TrackAnalysis,
         outDuration: Double,
@@ -251,14 +223,9 @@ object LoopMix {
     private class Clean(start: Double, end: Double, val bars: Int, val vocal: Double, val checkedBy: Check) :
         Loop(start, end)
 
-    /**
-     * [bars]-bar loops lying in [from]..[to]. With the model's downbeats, each
-     * loop runs from a detected beat 1 to the detected beat 1 [bars] bars on, so
-     * its seam is the music's own bar line however the tempo wanders; one whose
-     * end lands more than a quarter beat from [bars] bars on (a missed or
-     * misplaced downbeat between) is skipped. Without them (or where the model
-     * found too few), the constant grid.
-     */
+    /** [bars]-bar loops lying in [from]..[to]. With the model's downbeats, each loop runs from a
+     * detected beat 1 to the detected beat 1 [bars] bars on, so its seam is the music's own bar
+     * line however the tempo wanders. */
     private fun loopsBetween(side: BeatSide?, grid: Grid, from: Double, to: Double, bars: Int): List<Loop> {
         val loops = ArrayList<Loop>()
         if (side != null && side.bpm > 0 && side.downbeats.size >= bars + 1) {
@@ -296,16 +263,8 @@ object LoopMix {
         return if (abs(before - target) <= abs(after - target)) before else after
     }
 
-    /**
-     * The first loop (in the order [candidates] gives) that is instrumental and
-     * grooves, trying 4 bars, then 2, then 1. Null when there is none.
-     *
-     * Grooves: every bar at least [MIN_LOUDNESS] of the 60th-percentile loop in
-     * the search. Instrumental: with synced lyrics, no sung line overlaps the
-     * loop or the [LYRIC_GUARD_SEC] before it; without them, the vocal model's
-     * windows cover the loop and the beat before it and find almost nothing
-     * sung there.
-     */
+    /** The first loop (in the order [candidates] gives) that is instrumental and grooves, trying 4
+     * bars, then 2, then 1. Null when there is none. */
     /** What turned a side's candidate loops down, for the log and stats when none survives. */
     private class Rejections {
         var loops = 0
@@ -442,12 +401,8 @@ object LoopMix {
         }
     }
 
-    /**
-     * A song's sung stretches from its synced lyric lines: each from just before
-     * its start to just after its end. A line with no stated end is taken as sung
-     * until the next line (at most [LYRIC_OPEN_LINE_SEC]), which can only make a
-     * loop pickier, never let a word through.
-     */
+    /** A song's sung stretches from its synced lyric lines: each from just before its start to just
+     * after its end. */
     fun sungSpans(lines: List<Line>): List<Span> {
         val sorted = lines.sortedBy { it.timeMs }
         val spans = ArrayList<Span>()
@@ -532,12 +487,8 @@ object LoopMix {
 
     enum class Side { OUT, IN }
 
-    /**
-     * Where a song is in its own seconds [t] seconds after t0, from the same beat
-     * clock the decks run on (so it loops and follows the tempo ramp exactly).
-     * Null where that side isn't sounding from a deck: either side before t0,
-     * and the outgoing one once its loop stops.
-     */
+    /** Where a song is in its own seconds [t] seconds after t0, from the same beat clock the decks
+     * run on (so it loops and follows the tempo ramp exactly). */
     fun positionAt(clock: Clock, side: Side, t: Double): Double? {
         val plan = clock.plan
         if (t < 0) return null

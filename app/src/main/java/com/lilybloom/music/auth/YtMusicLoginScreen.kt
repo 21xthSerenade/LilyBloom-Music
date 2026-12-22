@@ -31,29 +31,7 @@ private const val LOGIN_URL =
 
 private const val TAG = "LilyBloom Music"
 
-/**
- * In-app Google sign-in for YouTube Music, and the way to change which channel
- * it listens as.
- *
- * [WebSessionMode.SIGN_IN] loads the standard Google web login with
- * `continue=music.youtube.com`. The user authenticates directly against
- * accounts.google.com (2FA, passkeys etc. all work — it's the real page). When
- * Google redirects back to music.youtube.com the listener confirms the profile
- * shown by the live page. This deliberately leaves a multiple-channel account
- * enough time to choose its Personal or Brand identity before anything is
- * saved. The browser's local Google cookies are cleared on the way in without
- * visiting Google's logout endpoint, so adding an account cannot invalidate a
- * previously saved session.
- *
- * [WebSessionMode.SWITCH_CHANNEL] keeps those cookies and opens YouTube Music
- * itself, so the listener can use the avatar menu's own Accounts list — the one
- * screen that authoritatively knows which channels exist and which is which.
- * Nothing is taken automatically there: the session is read when they say so,
- * by raising [captureRequest].
- *
- * Either way what is read is the page's own `ytcfg`, not a guess made later
- * from a server-side fetch. The credential itself never passes through app code.
- */
+/** In-app Google sign-in for YouTube Music, and the way to change which channel it listens as. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun YtMusicLoginScreen(
@@ -105,11 +83,9 @@ fun YtMusicLoginScreen(
 
                 webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
-                        // Reaching the Music origin only enables confirmation.
-                        // A multi-channel login can still be waiting for the
-                        // listener to choose an identity on this very page.
-                        // Capturing automatically here is the race that used to
-                        // create a fake "Personal" profile and close too soon.
+                        // Reaching the Music origin only enables confirmation. A multi-channel
+                        // login can still be waiting for the listener to choose an identity on
+                        // this very page.
                         currentOnPageReady(url?.startsWith(MUSIC_ORIGIN) == true)
                     }
                 }
@@ -121,14 +97,7 @@ fun YtMusicLoginScreen(
     )
 }
 
-/**
- * Takes the session from [view], if it is holding one.
- *
- * @return whether there was one to take. False means the cookie jar has no
- *   signing secret in it yet — the page is mid-login, or is not a YouTube page
- *   at all — and the caller should leave the screen open rather than saving
- *   something that cannot sign a request. See [AuthStore.hasApiSid].
- */
+/** Takes the session from [view], if it is holding one. */
 private fun captureFrom(
     view: WebView,
     onCaptured: (CapturedSession) -> Unit,
@@ -171,14 +140,9 @@ private fun captureFrom(
     }
 }
 
-/**
- * The identity of the page as the page itself has it.
- *
- * Returns an object rather than a string so the WebView serialises it — a
- * probe that stringified its own result would come back double-encoded. A page
- * without `ytcfg` (an error page, a redirect that hasn't landed) returns null,
- * which is a fine answer and not an error.
- */
+/** The identity of the page as the page itself has it. Returns an object rather than a string so
+ * the WebView serialises it — a probe that stringified its own result would come back
+ * double-encoded. */
 private const val YTCFG_PROBE = """
 (function () {
   try {

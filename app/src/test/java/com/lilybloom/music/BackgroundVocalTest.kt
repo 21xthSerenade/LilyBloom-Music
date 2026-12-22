@@ -8,15 +8,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Only Apple's TTML marks the answering vocal outright. Every other provider
- * writes it into the line as a bracket, and left there it was sung over the
- * top of the *next* line's stamp — so the cursor moved on with the bracket
- * half-swept and the strip cut it off. These cover the split that pulls it out.
- *
- * The lines are the shape LyricsPlus serves "Heartbreak Anniversary" in, with
- * placeholder words.
- */
+/** Only Apple's TTML marks the answering vocal outright. Every other provider writes it into the
+ * line as a bracket, and left there it was sung over the top of the *next* line's stamp. */
 class BackgroundVocalTest {
 
     private fun words(vararg spans: Triple<Long, Long, String>) =

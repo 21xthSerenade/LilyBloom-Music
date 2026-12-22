@@ -9,12 +9,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * The IPv4 fallback behind [Http.noteConnectionRefused]: after a refused
- * stream connection the shared resolver hands out IPv4 answers only, for a
- * bounded window, so the one retry — and the fetch after it — agree on the
- * address family.
- */
+/** The IPv4 fallback behind [Http.noteConnectionRefused]: after a refused stream connection the
+ * shared resolver hands out IPv4 answers only, for a bounded window, so the one retry — and the
+ * fetch after it — agree on the address family. */
 class Ipv4FallbackDnsTest {
 
     private val ipv4 = InetAddress.getByAddress(byteArrayOf(192.toByte(), 0, 2, 1))

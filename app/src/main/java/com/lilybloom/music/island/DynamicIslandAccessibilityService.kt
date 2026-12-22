@@ -9,37 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/**
- * The optional accessibility service that hosts the Dynamic Island on the
- * fallback path. When a built-in island system is detected (or the
- * listener forces System in Settings) the island runs in the plain system
- * overlay instead and this service hosts nothing, even if it is still
- * enabled; switching the host mode back starts the engine here again
- * without re-enabling anything.
- *
- * An accessibility overlay window is the one window type an ordinary app may
- * place on the status bar's own line, over the camera cutout, and still
- * receive its touches there; a plain application overlay sits below the
- * status bar and reads as dead exactly where the capsule rests.
- *
- * This service exists for the Dynamic Island alone. Ambient is not served
- * by it and keeps running on its full-screen intent, and no notification
- * listener is declared.
- *
- * It is deliberately minimal and privacy-respecting. The configuration in
- * `res/xml/dynamic_island_accessibility.xml` asks for two event types only,
- * window state changes and view clicks, and declares that it cannot retrieve
- * window content. The handler below reads nothing from an event beyond its
- * type and the package it came from: never its text, never its source node,
- * never anything on screen. Those two facts are enough to fold the expanded
- * island back into its capsule when the listener taps elsewhere or opens the
- * notification shade, which the touch window over the island cannot see.
- *
- * Nothing depends on it. The service is off until the listener enables
- * it on the system screen, from the Dynamic Island settings; with it off,
- * refused, or later disabled, the island never appears on this host and
- * every other part of LilyBloom Music works as before.
- */
+/** The optional accessibility service that hosts the Dynamic Island on the fallback path. */
 class DynamicIslandAccessibilityService : AccessibilityService() {
 
     private var engine: DynamicIslandEngine? = null

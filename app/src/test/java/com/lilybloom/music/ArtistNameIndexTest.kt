@@ -10,19 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * Completing a byline from what the app has already been told.
- *
- * YouTube links the credited artists inconsistently, and it does it row by row.
- * On one real album a row read `CBW, White 2115, slowez` and linked CBW and
- * slowez, leaving out White 2115 — whose channel a row on a different album
- * stated outright. So the gap is in the response, not in the artist, and the
- * fix is to have kept what the other rows said.
- *
- * The second thing this has to get right is the leftover text. YouTube joins a
- * collaboration joined by a word rather than a comma - which sits in the
- * middle of the line looking exactly like a name that was never linked.
- */
+/** Completing a byline from what the app has already been told. YouTube links the credited artists
+ * inconsistently, and it does it row by row. */
 class ArtistNameIndexTest {
     @Before
     fun forget() = ArtistNameIndex.forget()
@@ -48,11 +37,7 @@ class ArtistNameIndexTest {
 
     @Test
     fun `a word joining two credited artists is punctuation and stays punctuation`() {
-        // A byline may join its artists with a word instead of a comma. Which word
-        // depends on the locale and changes between requests, so it is learned
-        // rather than listed — and, being a word, it takes a second sighting to be
-        // believed, because an unlinked name in the same place looks identical.
-        // JoinerLanguageTest covers the same rule across eight languages.
+        // A byline may join its artists with a word instead of a comma.
         ArtistNameIndex.record(
             listOf(stated("Bedoes 2115", "UC_b"), stated("Lanek", "UC_l")),
         )

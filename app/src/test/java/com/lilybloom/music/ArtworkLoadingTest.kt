@@ -13,12 +13,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Artwork pacing: a bounded number of loads in flight, visible loads
- * ahead of neighbour prefetches, and a queued load that goes offscreen
- * leaving without downloading. This is what keeps a sharp cover from
- * making a weak connection feel heavier than a soft one did.
- */
+/** Artwork pacing: a bounded number of loads in flight, visible loads ahead of neighbour
+ * prefetches, and a queued load that goes offscreen leaving without downloading. */
 class ArtworkLoadingTest {
 
     @Test

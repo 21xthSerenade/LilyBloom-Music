@@ -40,11 +40,9 @@ export interface Paged<T> {
   next: (() => Promise<Paged<T>>) | null;
 }
 
-/**
- * YouTube often offers one more page than it has: the continuation comes back
- * empty and YouTube.js throws ("Continuation did not have any content"). That
- * is the end of the list, not a failure; anything else still is one.
- */
+/** YouTube often offers one more page than it has: the continuation comes back empty and YouTube.js
+ * throws ("Continuation did not have any content"). That is the end of the list, not a failure;
+ * anything else still is one. */
 async function orEnd<T>(nextPage: () => Promise<Paged<T>>, empty: T): Promise<Paged<T>> {
   try {
     return await nextPage();
@@ -120,11 +118,8 @@ export async function fetchAlbum(id: string): Promise<AlbumPage> {
 /** How many top songs an artist page lists, as on the phone. */
 const ARTIST_TOP_SONGS = 20;
 
-/**
- * An artist. The landing page only lists five songs, so its linked "Top
- * songs" playlist fills the list out (YtMusicRepository.artistPage); if that
- * fails, the five stand.
- */
+/** An artist. The landing page only lists five songs, so its linked "Top songs" playlist fills the
+ * list out (YtMusicRepository.artistPage); if that fails, the five stand. */
 export async function fetchArtist(id: string): Promise<ArtistPage> {
   const yt = await getMusicClient();
   const page = mapArtist(id, await yt.music.getArtist(id));
@@ -289,12 +284,7 @@ export interface PlaylistOption {
   title: string;
 }
 
-/**
- * The playlists a track can be added to, as YouTube Music's "Save to
- * playlist" lists them. YouTube doesn't say which already hold the track
- * (adding is deduplicated instead), and its "Liked Music" entry is really a
- * like, which Favorite already does, so it's left out.
- */
+/** The playlists a track can be added to, as YouTube Music's "Save to playlist" lists them. */
 export async function fetchPlaylistOptions(videoId: string): Promise<PlaylistOption[]> {
   const yt = await getSignedInnertube();
   const response = await yt.actions.execute('/playlist/get_add_to_playlist', { videoIds: [videoId], client: 'YTMUSIC' });
@@ -335,11 +325,9 @@ export async function createPlaylist(title: string, videoIds: string[], descript
 
 // ---- AutoPlay (phase 6) -------------------------------------------------------------
 
-/**
- * A music video rather than the catalogue song: YouTube marks each watch
- * endpoint with its type, ATV for the song and OMV/UGC for videos. (A radio
- * seeded on a video id is all videos; one seeded on a song is mostly songs.)
- */
+/** A music video rather than the catalogue song: YouTube marks each watch endpoint with its type,
+ * ATV for the song and OMV/UGC for videos. (A radio seeded on a video id is all videos; one seeded
+ * on a song is mostly songs.) */
 function isMusicVideo(item: YTNodes.PlaylistPanelVideo): boolean {
   const type = (item.endpoint?.payload as { watchEndpointMusicSupportedConfigs?: { watchEndpointMusicConfig?: { musicVideoType?: string } } } | undefined)
     ?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType;
@@ -353,15 +341,8 @@ export interface Radio {
   seedIsVideo: boolean;
 }
 
-/**
- * The radio YouTube Music would play after [videoId]: its "RDAMVM" mix, as
- * Innertube.next asks for it on the phone. Signed in it's the user's own
- * station.
- *
- * Most rows carry both cuts of a track, and which one is taken follows what
- * is playing: a music video's station stays on music videos, a song's on the
- * catalogue cuts. The seed's own row says which of the two it is.
- */
+/** The radio YouTube Music would play after [videoId]: its "RDAMVM" mix, as Innertube.next asks for
+ * it on the phone. Signed in it's the user's own station. */
 export async function fetchRadio(videoId: string): Promise<Radio> {
   const yt = await getMusicClient();
   const panel = await yt.music.getUpNext(videoId, true);
@@ -409,11 +390,8 @@ function panelCandidate(raw: Raw, wantVideo = false): Candidate | null {
 
 // ---- Player links ---------------------------------------------------------------
 
-/**
- * The album and artist pages a track links out to (YtMusicRepository.trackLinks).
- * Queue rows from home cards often lack them; the track's own watch-queue
- * entry always names both.
- */
+/** The album and artist pages a track links out to (YtMusicRepository.trackLinks). Queue rows from
+ * home cards often lack them; the track's own watch-queue entry always names both. */
 export async function fetchTrackLinks(videoId: string): Promise<Track | null> {
   const yt = await getMusicClient();
   const panel = await yt.music.getUpNext(videoId, false);
@@ -422,12 +400,9 @@ export async function fetchTrackLinks(videoId: string): Promise<Track | null> {
   return (row && panelCandidate(row)?.track) ?? null;
 }
 
-/**
- * The catalogue (audio) cut of a music video, if one can be found: first the
- * version YouTube Music pairs with it (the Song/Video switch), then a search
- * fallback for videos YouTube offers no pair for. Returns null when nothing
- * credible turns up, so the video plays as itself.
- */
+/** The catalogue (audio) cut of a music video, if one can be found: first the version YouTube Music
+ * pairs with it (the Song/Video switch), then a search fallback for videos YouTube offers no pair
+ * for. */
 export async function fetchAudioVersion(videoId: string): Promise<Track | null> {
   const yt = await getMusicClient();
 
@@ -493,11 +468,8 @@ export async function fetchAudioVersion(videoId: string): Promise<Track | null> 
   return null;
 }
 
-/**
- * The page of the artist called exactly [name] (YtMusicRepository.findArtistPageId):
- * a name is not an identity, so only a result that answers to it exactly is
- * opened, never the nearest one.
- */
+/** The page of the artist called exactly [name] (YtMusicRepository.findArtistPageId): a name is not
+ * an identity, so only a result that answers to it exactly is opened, never the nearest one. */
 export async function findArtistPageId(name: string): Promise<string | null> {
   if (!normalizedArtistName(name)) return null;
   const results = await fetchSearch(name);

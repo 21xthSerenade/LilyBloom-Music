@@ -19,27 +19,7 @@ import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * The listener's own name and image for the app, and the honest limits
- * Android puts on both.
- *
- * An `<activity-alias>` carries a static `android:label` and
- * `android:icon` from the manifest; there is no API to give the enabled
- * alias an arbitrary runtime label or an image the listener picked. The
- * twenty built-in icons therefore stay alias choices (see [AppIcon]),
- * which is the one part that really does change the original launcher
- * entry, and the default name stays LilyBloom Music there.
- *
- * A free-form name and a picked image can still reach the home screen
- * through the platform's pinned-shortcut API: a [ShortcutInfo] carries
- * an arbitrary short label and an arbitrary bitmap, and the launcher
- * asks the listener to confirm placing it. That shortcut is an
- * addition, never a replacement — the enabled alias is left exactly as
- * it was, so the original entry cannot be lost by using this. When a
- * shortcut this app pinned is already on the home screen, changing the
- * name or image updates that same shortcut in place instead of asking
- * for a second one.
- */
+/** The listener's own name and image for the app, and the honest limits Android puts on both. */
 object AppIdentity {
 
     /** Longest custom name kept; launchers truncate well before this. */
@@ -55,25 +35,18 @@ object AppIdentity {
     /** Side of the stored square image; ample for every launcher density. */
     private const val IMAGE_SIDE = 512
 
-    /**
-     * Side of the adaptive-bitmap canvas handed to the launcher. An
-     * adaptive layer is 108 units across, of which only the inner 72
-     * sit in the masked viewport and the outer 18 on each side are
-     * reserved for the mask and motion effects. Mapping the stored
-     * image onto that inner 72 therefore needs a canvas half as large
-     * again: 512 onto 72, 768 onto 108, with a 128 inset on each side.
-     */
+    /** Side of the adaptive-bitmap canvas handed to the launcher. An adaptive layer is 108 units
+     * across, of which only the inner 72 sit in the masked viewport and the outer 18 on each side
+     * are reserved for the mask and motion effects. */
     private const val ADAPTIVE_CANVAS_SIDE = IMAGE_SIDE * 3 / 2
     private const val ADAPTIVE_INSET = (ADAPTIVE_CANVAS_SIDE - IMAGE_SIDE) / 2
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /**
-     * The custom name, or null when the default stands. A name that is
-     * blank, or the default name typed back in, is no custom name at
-     * all, so resetting and retyping the default behave the same.
-     */
+    /** The custom name, or null when the default stands. A name that is blank, or the default name
+     * typed back in, is no custom name at all, so resetting and retyping the default behave the
+     * same. */
     fun customName(context: Context): String? {
         val stored = prefs(context).getString(KEY_CUSTOM_NAME, null)
             ?.trim()
@@ -111,13 +84,9 @@ object AppIdentity {
     fun customImageFile(context: Context): File =
         File(File(context.filesDir, IMAGE_DIR), IMAGE_FILE)
 
-    /**
-     * Stores [uri] as the custom image: decoded upright (EXIF honoured),
-     * centre-cropped square and bounded to [IMAGE_SIDE], written beside
-     * the old one and renamed over it so a failed write keeps the image
-     * that was already chosen. Returns false when the picked file is not
-     * a decodable image; nothing is changed then.
-     */
+    /** Stores [uri] as the custom image: decoded upright (EXIF honoured), centre-cropped square and
+     * bounded to [IMAGE_SIDE], written beside the old one and renamed over it so a failed write
+     * keeps the image that was already chosen. */
     suspend fun saveCustomImage(context: Context, uri: Uri): Boolean =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -201,28 +170,9 @@ object AppIdentity {
         return runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
     }
 
-    /**
-     * The picked image as a full-bleed adaptive shortcut icon.
-     *
-     * A plain bitmap icon is a legacy icon to the launcher, which
-     * shrinks it inside the adaptive mask and fills the rest of the
-     * mask with white: the photo ends up as a small square floating
-     * in a white surround. An adaptive bitmap is instead treated as
-     * an adaptive layer and masked edge to edge, but handing the
-     * stored square over as the whole layer would zoom it, because
-     * only the layer's inner 72 of 108 units reach the masked
-     * viewport. The square is therefore placed on that inner
-     * viewport (see [ADAPTIVE_CANVAS_SIDE]), so the mask shows the
-     * image at the framing the settings preview promised, trimmed
-     * only by the mask shape itself and the small margin between
-     * the viewport and the guaranteed safe zone.
-     *
-     * The reserved ring around the viewport is filled by mirroring
-     * the image outward rather than leaving it transparent. It is
-     * normally outside the mask, but a launcher may reveal part of
-     * it for parallax or a larger mask, and mirrored photo content
-     * keeps even that reveal full-bleed instead of white.
-     */
+    /** The picked image as a full-bleed adaptive shortcut icon. A plain bitmap icon is a legacy
+     * icon to the launcher, which shrinks it inside the adaptive mask and fills the rest of the
+     * mask with white: the photo ends up as a small square floating in a white. */
     private fun adaptiveCustomIcon(source: Bitmap): Icon {
         val side = minOf(source.width, source.height)
         val square = if (side == source.width && side == source.height) {
@@ -284,12 +234,9 @@ object AppIdentity {
         shortcutManager(context)?.pinnedShortcuts?.any { it.id == SHORTCUT_ID } == true
     }.getOrDefault(false)
 
-    /**
-     * The shortcut as it should look right now: the custom name (or the
-     * default), the picked image or the built-in icon currently enabled,
-     * opening [MainActivity] directly so it keeps working whichever
-     * alias is enabled later.
-     */
+    /** The shortcut as it should look right now: the custom name (or the default), the picked image
+     * or the built-in icon currently enabled, opening [MainActivity] directly so it keeps working
+     * whichever alias is enabled later. */
     private fun shortcutInfo(context: Context): ShortcutInfo {
         val icon = if (usesCustomImage(context)) {
             customImageBitmap(context)?.let { bitmap ->
@@ -344,11 +291,9 @@ object AppIdentity {
         return if (requested) PinResult.Requested else PinResult.Unsupported
     }
 
-    /**
-     * Brings an already-placed shortcut along when the name or image
-     * changes. A shortcut that was never placed stays unplaced: saving
-     * a name is not a request to add anything to the home screen.
-     */
+    /** Brings an already-placed shortcut along when the name or image changes. A shortcut that was
+     * never placed stays unplaced: saving a name is not a request to add anything to the home
+     * screen. */
     private fun refreshPinnedShortcut(context: Context) {
         if (!isPinned(context)) return
         runCatching {

@@ -23,20 +23,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-// Offline whole-track analysis: envelope, transition, tempo, key, spectral,
-// and structure features, entirely DSP -- no ML model. `samples` is
-// contiguous, non-interleaved mono Float32 PCM. Callers normally supply
-// finite normalized amplitudes in [-1, 1], normally at 11,025 Hz, and a
-// duration in seconds equal to samples.size() / sample_rate. The
-// implementation guards empty/very-low-rate input, but the JNI bridge owns
-// stricter validation; it does not scan every sample or reconcile
-// inconsistent duration metadata.
-//
-// Calls borrow the input vector only until they return and produce results
-// that own all vector/string storage. Analysis is reentrant because every
-// mutable value is call-local. It intentionally allocates and performs O(n)
-// work, so it belongs on a worker thread and must never run in a real-time
-// audio callback.
+// Offline whole-track analysis: envelope, transition, tempo, key, spectral, and structure
+// features, entirely DSP -- no ML model. `samples` is contiguous, non-interleaved mono Float32
+// PCM.
 
 #pragma once
 
@@ -118,28 +107,17 @@ struct AnalysisResult {
   double vocal_probability = 0;
 };
 
-/**
- * Extracts envelope, transition, tempo, key, spectral, and structure
- * features. Invalid top-level input returns the default result rather than
- * throwing.
- */
+/** Extracts envelope, transition, tempo, key, spectral, and structure features. Invalid top-level
+ * input returns the default result rather than throwing. */
 AnalysisResult AnalyzeAudio(
   const std::vector<float>& samples,
   double sample_rate,
   double supplied_duration
 );
 
-/**
- * Estimates tempo from at most the first 180 seconds, then *tracks* the beat
- * grid through `duration` with a phase-locked loop over the onset envelope
- * rather than extrapolating a fixed interval. `audible_start` is used only to
- * align the first reported beat near meaningful content.
- *
- * `beats` is therefore not uniformly spaced, and `beat_interval` is the
- * median locked interval rather than a spacing every entry honours. Callers
- * that need a specific beat's position must read `beats`; callers that need
- * a tempo (a time-stretch ratio, say) want `bpm`.
- */
+/** Estimates tempo from at most the first 180 seconds, then *tracks* the beat grid through
+ * `duration` with a phase-locked loop over the onset envelope rather than extrapolating a fixed
+ * interval. `audible_start` is used only to align the first reported. */
 TempoResult AnalyzeTempo(
   const std::vector<float>& samples,
   double sample_rate,

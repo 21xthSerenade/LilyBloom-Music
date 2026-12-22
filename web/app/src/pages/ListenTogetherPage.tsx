@@ -30,13 +30,8 @@ const primary = 'flex-none rounded-pill bg-key-bg px-4 py-1.5 type-body-emphasiz
 const invite = 'flex flex-col items-center gap-2.5 rounded-[10px] bg-quinary px-4 py-7 text-center';
 const inviteCode = 'type-[700_40px/48px] tracking-[0.18em]';
 
-/**
- * Listen Together (ListenTogetherScreen on the phone): start a party or join
- * one by code, then the party itself — its code and invite link, who's in it,
- * and the host's controls. Opened from Settings, and from an invite link
- * (`/invite/:code`), where joining waits for a tap: a browser only lets audio
- * start after the listener has interacted with the page.
- */
+/** Listen Together (ListenTogetherScreen on the phone): start a party or join one by code, then the
+ * party itself — its code and invite link, who's in it, and the host's controls. */
 export default function ListenTogetherPage() {
   const params = useParams();
   const [search] = useSearchParams();

@@ -68,20 +68,9 @@ internal fun DriveBackupSettingsRow(title: String, onClick: () -> Unit) {
     )
 }
 
-/**
- * Settings → Backup and Restore → Google Drive backup, a page of its own: the account,
- * the last sync and a progress bar while one runs, which device this phone
- * is, how often it syncs, and every device whose listening adds up in Replay.
- *
- * Pushed on the app's navigator like every other Settings page, so Back and the
- * top bar's back button leave it the same way. Its questions — disconnect,
- * remove a device, rename this one — are asked in the app's frosted alerts,
- * which need the app's blur, so they are raised to [com.lilybloom.music.MainActivity]
- * the way Settings raises its own.
- *
- * A sync or restore keeps going if the page is left: it runs on
- * [DriveBackup]'s own scope, and the bar picks it up again on coming back.
- */
+/** Settings → Backup and Restore → Google Drive backup, a page of its own: the account, the last
+ * sync and a progress bar while one runs, which device this phone is, how often it syncs, and
+ * every device whose listening adds up in Replay. */
 @Composable
 fun DriveBackupScreen(
     contentPadding: PaddingValues,

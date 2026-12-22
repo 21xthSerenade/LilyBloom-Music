@@ -33,15 +33,9 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 
-/**
- * Lightweight, on-demand lyric translation.
- *
- * Translation models are deliberately not installed on the device. A model for
- * every app language would cost tens of megabytes each; translated lyric text
- * is normally only a few kilobytes. Requests are batched and the compact result
- * is kept in a bounded cache under [Context.getCacheDir], so Android may reclaim
- * it and the feature can never grow without limit.
- */
+/** Lightweight, on-demand lyric translation. Translation models are deliberately not installed on
+ * the device. A model for every app language would cost tens of megabytes each; translated lyric
+ * text is normally only a few kilobytes. */
 object LyricsTranslation {
     sealed interface Result {
         data class Translated(
@@ -75,12 +69,8 @@ object LyricsTranslation {
     private const val MAX_CACHE_BYTES = 2L * 1024L * 1024L
     private const val MAX_BATCH_CHARS = 3_500
     private const val MAX_PARALLEL_REQUESTS = 2
-    // Input Tools changes ASCII digits to the destination script, so match the
-    // private-use wrapper rather than assuming the counter remains ASCII.
-    // Either private-use character closes it: a Chinese answer (zh-CN, zh-TW)
-    // comes back with the closing U+E001 turned into a second U+E000, and a
-    // marker that never closed left the whole song as one part, so every
-    // translation into Chinese came back Unavailable.
+    // Input Tools changes ASCII digits to the destination script, so match the private-use wrapper
+    // rather than assuming the counter remains ASCII.
     private val markerRegex = Regex("\\uE000[^\\uE000\\uE001]*[\\uE000\\uE001]")
 
     /** A batch's answer, cut back into one string per line it was sent. */
@@ -143,11 +133,9 @@ object LyricsTranslation {
         lines: List<LyricLine>,
         targetLanguageTag: String,
     ): Result {
-        // Sent as given rather than reduced to a base language: zh-CN and
-        // zh-TW are the same language in two scripts, and canonicalising either
-        // to "zh" hands back Simplified whichever one was asked for. The
-        // narrowing is still done, but only where it belongs — in
-        // [sameLanguage], which is asking a different question.
+        // Sent as given rather than reduced to a base language: zh-CN and zh-TW are the same
+        // language in two scripts, and canonicalising either to "zh" hands back Simplified
+        // whichever one was asked for.
         val target = targetLanguageTag.trim()
         if (target.isBlank() || lines.isEmpty()) return Result.Unavailable
 
@@ -189,14 +177,9 @@ object LyricsTranslation {
         var translated = complete.flatMap { it.translations }
         if (translated.size != slots.size) return Result.Unavailable
 
-        // Google's ordinary auto-detection understands many Latin-script
-        // Hindi/Urdu/Punjabi lyrics, but its NMT occasionally returns whole
-        // phrases unchanged ("tera hone laga hoon" is a common example). If a
-        // sizeable part of a Latin-script source survived untouched, use
-        // Google's Input Tools to restore the detected language's native script
-        // and translate that. Keep the first answer unless the retry actually
-        // transforms more of the song, so names and genuinely bilingual lyrics
-        // do not get worse merely because they contain Latin text.
+        // Google's ordinary auto-detection understands many Latin-script Hindi/Urdu/Punjabi
+        // lyrics, but its NMT occasionally returns whole phrases unchanged ("tera hone laga hoon"
+        // is a common example).
         if (
             !sameLanguage(source, target) &&
             predominantlyLatin(slots) &&
@@ -541,11 +524,9 @@ object LyricsTranslation {
         }
     }
 
-    /**
-     * Keep the source vocal bounds without inventing translated word timings.
-     * LyricLine.timingSource projects the original non-uniform character sweep
-     * onto the new text, preserving holds, pauses and the original glow envelope.
-     */
+    /** Keep the source vocal bounds without inventing translated word timings.
+     * LyricLine.timingSource projects the original non-uniform character sweep onto the new text,
+     * preserving holds, pauses and the original glow envelope. */
     private fun retimeWords(source: LyricLine, translated: String): List<LyricWord> {
         if (source.words.isEmpty()) return emptyList()
         if (translated.isEmpty()) return emptyList()

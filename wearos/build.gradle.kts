@@ -6,22 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-/*
- * LilyBloom Music for Wear OS: a remote for the phone app, not a second player.
- *
- * It holds no library, streams nothing and runs no Palette or blur of its own —
- * the phone sends it what is playing, the cover as a 240px JPEG, and the mesh
- * colours the phone's player already computed (see WearBridge in :app). Which is
- * what keeps it small and smooth on a Galaxy Watch 4 class watch.
- *
- * It has to share the phone app's application id *and* signing key, because the
- * Wearable Data Layer only delivers between apps that match on both. So:
- *   dev  -> com.dev.lilybloom   pairs only with the phone's dev build
- *   prod -> com.lilybloom.music pairs only with the phone's prod build
- * and each build type is signed exactly the way the phone's is (debug key for
- * debug, the release keystore for release), so a watch build pairs with the
- * phone build of the same variant.
- */
+/* LilyBloom Music for Wear OS: a remote for the phone app, not a second player. */
 
 val signing = Properties().apply {
     val file = rootProject.file("keystore.properties")
@@ -76,13 +61,9 @@ android {
     }
 
     buildTypes {
-        /*
-         * Debug is shrunk and non-debuggable too, unlike the phone's. It still
-         * signs with the debug key — that is the part pairing depends on — but a
-         * debuggable, un-R8'd Compose app is the slow kind, and on a watch CPU
-         * that is the difference between a smooth crown and a stuttering one.
-         * Pass -Plilybloom.wearDebuggable=true to get a debugger back.
-         */
+        /* Debug is shrunk and non-debuggable too, unlike the phone's. It still signs with the
+         * debug key — that is the part pairing depends on — but a debuggable, un-R8'd Compose app
+         * is the slow kind. */
         debug {
             if (betaSuffix.isNotEmpty()) versionNameSuffix = "-$betaSuffix"
             val debuggable = providers.gradleProperty("lilybloom.wearDebuggable").orNull == "true"

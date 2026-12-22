@@ -7,11 +7,9 @@ export const PLAYING_BAR_MINIMUMS = [0.38, 0.78, 0.52] as const;
 
 const MOTION_FRAME_GAP_MS = 25;
 
-/**
- * Computes bar `index` height ratio in `[minimum, 1]` at elapsed time `ms`:
- * rises from `minimum` to full over `peak` ms and falls back over `duration - peak`,
- * with distinct periods per bar so they drift organically out of phase.
- */
+/** Computes bar `index` height ratio in `[minimum, 1]` at elapsed time `ms`: rises from `minimum`
+ * to full over `peak` ms and falls back over `duration - peak`, with distinct periods per bar so
+ * they drift organically out of phase. */
 export function playingBarHeight(index: number, minimum: number, ms: number): number {
   const duration = 520 + index * 130;
   const peak = 260 + index * 50;
@@ -33,11 +31,9 @@ function useDocumentVisible(): boolean {
   return visible;
 }
 
-/**
- * Android's 3-bar now-playing waveform (`SearchPlayingBars`):
- * a 24x24 dark rounded plate (optional via `plate`) holding a 13x14 centered
- * stack of three 3px rounded bars that grow from the bottom edge.
- */
+/** Android's 3-bar now-playing waveform (`SearchPlayingBars`): a 24x24 dark rounded plate (optional
+ * via `plate`) holding a 13x14 centered stack of three 3px rounded bars that grow from the bottom
+ * edge. */
 export function PlayingIndicator({
   playing = true,
   plate = true,

@@ -5,18 +5,8 @@ import coil3.size.Size
 import coil3.transform.Transformation
 import kotlin.math.roundToInt
 
-/**
- * Turns a scanned signature (dark ink on white paper) into white strokes on
- * transparency, so it reads on the dark artist photo like the tinted SVGs.
- *
- * Maps each pixel's alpha to its darkness (GIMP-style white-to-alpha) and
- * paints the survivors white. Runs only for raster signature loads — see
- * DetailScreen — and refuses images that don't read as scans: when fewer
- * than [SCAN_WHITE_FRACTION] of pixels are near-white the input is returned
- * untouched, so an in-person autograph *photograph* never becomes white
- * blobs. Already-transparent PNG ink passes through the same math harmlessly
- * (transparent stays transparent, dark strokes go white).
- */
+/** Turns a scanned signature (dark ink on white paper) into white strokes on transparency, so it
+ * reads on the dark artist photo like the tinted SVGs. */
 object SignatureInkTransformation : Transformation() {
 
     override val cacheKey = "signature-ink-v1"

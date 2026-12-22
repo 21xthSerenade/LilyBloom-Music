@@ -1,11 +1,8 @@
 import { app, BrowserWindow, session, shell } from 'electron';
 
-/**
- * The app's built-in browser: sign-in windows for Google (YouTube Music),
- * Spotify and Discord. They share the app's session, so the cookies a
- * sign-in leaves behind are the ones the bridge reads (browserShim.ts), and
- * they never reach the page.
- */
+/** The app's built-in browser: sign-in windows for Google (YouTube Music), Spotify and Discord.
+ * They share the app's session, so the cookies a sign-in leaves behind are the ones the bridge
+ * reads (browserShim.ts), and they never reach the page. */
 
 /** Hosts a sign-in opens inside the app; every other link goes to the system browser. */
 const IN_APP_HOSTS = [
@@ -61,11 +58,9 @@ const windows = new Map<number, BrowserWindow>();
  */
 const electronUserAgent = app.userAgentFallback;
 
-/**
- * Google's sign-in says "This browser or app may not be secure" to a window
- * that claims to be Chrome while its client hints and page say Chromium in an
- * app. Electron's own user agent agrees with them, and Google accepts it.
- */
+/** Google's sign-in says "This browser or app may not be secure" to a window that claims to be
+ * Chrome while its client hints and page say Chromium in an app. Electron's own user agent agrees
+ * with them, and Google accepts it. */
 const isGoogle = (url: string) => {
   try {
     return /(^|\.)google\.com$/.test(new URL(url).hostname);

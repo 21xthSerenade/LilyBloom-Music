@@ -1,10 +1,8 @@
 import type { AddonStream } from './models';
 
-/**
- * What is on the end of a stream URL (StreamFormat.kt), and how two of them
- * compare (SourceResolver.isBetter). Unknown stays unknown: `isLossless`
- * answering null is information, and answering "no" when it doesn't know is not.
- */
+/** What is on the end of a stream URL (StreamFormat.kt), and how two of them compare
+ * (SourceResolver.isBetter). Unknown stays unknown: `isLossless` answering null is information,
+ * and answering "no" when it doesn't know is not. */
 export interface StreamFormat {
   codec: string | null;
   kbps: number | null;
@@ -86,11 +84,9 @@ export function isBetter(candidate: StreamFormat, current: StreamFormat | null):
 /** A format that has said nothing ruling lossless out: no codec and no bitrate. */
 export const statesNothingLossy = (f: StreamFormat) => isLossless(f) === null && f.kbps === null;
 
-/**
- * Whether this app's audio element can play [f] at all. Chromium has no
- * E-AC-3 or ALAC decoder, so an immersive or ALAC answer is refused and the
- * next source is tried (ModuleSource.unplayable, with the desktop's codecs).
- */
+/** Whether this app's audio element can play [f] at all. Chromium has no E-AC-3 or ALAC decoder, so
+ * an immersive or ALAC answer is refused and the next source is tried (ModuleSource.unplayable,
+ * with the desktop's codecs). */
 export function unplayable(f: StreamFormat): string | null {
   if (isDolbyAtmos(f)) return 'this computer can’t decode Dolby Atmos';
   if (f.codec === 'alac') return 'this computer can’t decode ALAC';

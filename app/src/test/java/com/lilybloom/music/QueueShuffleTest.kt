@@ -106,11 +106,9 @@ class QueueShuffleTest {
         }
     }
 
-    /**
-     * The queues this runs on are playlists, and a per-track linear search over
-     * one is quadratic — the shape that used to hang the app. Ten thousand
-     * tracks is a fraction of a second here and minutes if that ever comes back.
-     */
+    /** The queues this runs on are playlists, and a per-track linear search over one is quadratic —
+     * the shape that used to hang the app. Ten thousand tracks is a fraction of a second here and
+     * minutes if that ever comes back. */
     @Test
     fun `a very long queue is restored without a per-track search`() {
         val original = (0 until 10_000).map { it.toString() }

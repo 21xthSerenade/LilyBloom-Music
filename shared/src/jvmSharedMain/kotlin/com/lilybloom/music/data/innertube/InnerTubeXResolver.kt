@@ -95,12 +95,9 @@ object InnerTubeXResolver {
         }
     }
 
-    /**
-     * Pays the cold costs before a track needs them: the player config, the EJS
-     * solver (8.7s in QuickJS when zemer-cipher lacks the player's hash), and the
-     * BotGuard WebView behind WEB_REMIX's PoToken. Measured cold, those put an
-     * age-restricted track 15-20s from first audio when paid on the play path.
-     */
+    /** Pays the cold costs before a track needs them: the player config, the EJS solver (8.7s in
+     * QuickJS when zemer-cipher lacks the player's hash), and the BotGuard WebView behind
+     * WEB_REMIX's PoToken. */
     private fun warm(delayMs: Long) {
         warmup?.cancel()
         warmup = scope.launch {
@@ -117,11 +114,9 @@ object InnerTubeXResolver {
         }
     }
 
-    /**
-     * EJS preprocessed players, kept across processes. Solving a player from
-     * scratch is the 8.7s step; a preprocessed one is reused per player version,
-     * so only the first launch after YouTube rotates its player pays it.
-     */
+    /** EJS preprocessed players, kept across processes. Solving a player from scratch is the 8.7s
+     * step; a preprocessed one is reused per player version, so only the first launch after
+     * YouTube rotates its player pays it. */
     private fun readPlayer(key: String): String? =
         playerDir?.let { File(it, key) }?.takeIf { it.isFile }?.readText()
 
@@ -213,28 +208,8 @@ object InnerTubeXResolver {
     /** Clients refused a track mid-playback, by videoId, and until when. */
     private val excluded = ConcurrentHashMap<String, ConcurrentHashMap<String, Long>>()
 
-    /**
-     * InnerTubeX picks one format per ask and has no bitrate ceiling of its own:
-     * [maxKbps] only chooses between its smallest and best rungs, and
-     * [requireM4a] asks for its best AAC-in-MP4.
-     *
-     * [uploaded] says [videoId] is one of the signed-in user's own uploads. That
-     * changes which clients InnerTubeX will use — authenticated ones only, login
-     * cookies first, no embedded fallback — see [UploadedTracks].
-     *
-     * [premium] says the signed-in account has YouTube Premium. For an Opus ask
-     * it sends InnerTubeX down the route age-restricted tracks already take:
-     * the signed-in clients first, instead of the anonymous direct ask that
-     * answers everything else. Only a signed-in client is offered Premium's
-     * ~256kbps Opus (itag 774); the anonymous one tops out at itag 251. The
-     * ask is then [AudioQuality.HIGH] — highest bitrate wins — since AUTO's
-     * scoring would happily settle for 251. Signed out, InnerTubeX ignores it.
-     *
-     * @return a stream for [videoId], or null when every client InnerTubeX would
-     *   try is refused or [skipClients] has ruled it out.
-     * @throws com.metrolist.innertubex.extraction.StreamResolveException with a
-     *   reason when InnerTubeX exhausted its catalog.
-     */
+    /** InnerTubeX picks one format per ask and has no bitrate ceiling of its own: [maxKbps] only
+     * chooses between its smallest and best rungs, and [requireM4a] asks for its best AAC-in-MP4. */
     suspend fun extract(
         videoId: String,
         maxKbps: Int,
@@ -246,15 +221,9 @@ object InnerTubeXResolver {
         extractOnce(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
     }
 
-    /**
-     * One bounded retry over IPv4 when the resolve itself is refused at the
-     * connection — see [Http.noteConnectionRefused]. The retry is a fresh
-     * ask, not a replay: the URL has to be minted over IPv4 for the media
-     * fetch over IPv4 to be accepted. When the fallback was already armed
-     * the refusal happened on IPv4 and the original error stands, so this
-     * can never loop: at most one extra ask per arming, and arming is once
-     * per window however many tracks ask.
-     */
+    /** One bounded retry over IPv4 when the resolve itself is refused at the connection — see
+     * [Http.noteConnectionRefused]. The retry is a fresh ask, not a replay: the URL has to be
+     * minted over IPv4 for the media fetch over IPv4 to be accepted. */
     private suspend fun <T> withIpv4Fallback(videoId: String, ask: suspend () -> T): T =
         try {
             ask()
@@ -326,24 +295,9 @@ object InnerTubeXResolver {
         val aspect: Float get() = if (height > 0) width.toFloat() / height else 0f
     }
 
-    /**
-     * The picture for [videoId], at most [maxHeight] tall, for the player to
-     * show over its own audio — as the web player's videoDeck does. The audio
-     * this resolves alongside is ignored: the main player already has its own.
-     *
-     * [ageRestricted] matters more for video than for audio: asked for video,
-     * InnerTubeX ranks the TV, VR and iOS clients first and WEB_REMIX last, and
-     * several of those front-runners can't serve an age-gated video at all, so
-     * the request budget goes on `LOGIN_REQUIRED`s. Saying so drops them, puts
-     * the signed-in clients first and retries a refused one with a fresh PoToken.
-     *
-     * @param skipClients profiles refused for this picture already.
-     * @return null when InnerTubeX found no video-only stream, which for a
-     *   catalogue track (a still image as its "video") is the normal answer.
-     * @throws com.metrolist.innertubex.extraction.StreamResolveException with
-     *   [AGE_RESTRICTED][com.metrolist.innertubex.extraction.StreamResolveException.Reason.AGE_RESTRICTED]
-     *   when every client asked was turned away by the age gate.
-     */
+    /** The picture for [videoId], at most [maxHeight] tall, for the player to show over its own
+     * audio — as the web player's videoDeck does. The audio this resolves alongside is ignored:
+     * the main player already has its own. */
     suspend fun extractVideo(
         videoId: String,
         maxHeight: Int,
@@ -381,12 +335,9 @@ object InnerTubeXResolver {
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),
         )
-        // The progressive video-only clients can all answer unavailable
-        // (TV/WEB_REMIX/WEB_CREATOR refused, PO token rejected) while an
-        // HLS picture from another client is still playable: the picture
-        // player has ExoPlayer's HLS source, so ask again allowing HLS
-        // before giving up. A missing signature timestamp in the embedded
-        // config also asks the cipher service to refresh for the retry.
+        // The progressive video-only clients can all answer unavailable (TV/WEB_REMIX/WEB_CREATOR
+        // refused, PO token rejected) while an HLS picture from another client is still playable:
+        // the picture player has ExoPlayer's HLS source.
         val stream = try {
             ask(allowHls = false)?.takeIf { it.videoUrl != null } ?: ask(allowHls = true)
         } catch (e: StreamResolveException) {
@@ -422,32 +373,23 @@ object InnerTubeXResolver {
         )
     }
 
-    /**
-     * A picture's URL was refused mid-playback: the same signal [onRefused]
-     * acts on for audio, minus the exclusion — the picture keeps its own, so a
-     * video-only refusal doesn't bench a client the audio is fine on.
-     */
+    /** A picture's URL was refused mid-playback: the same signal [onRefused] acts on for audio,
+     * minus the exclusion — the picture keeps its own, so a video-only refusal doesn't bench a
+     * client the audio is fine on. */
     fun onVideoRefused() {
         scope.launch { runCatching { cipherService.refreshAfterStreamRejection() } }
     }
 
     private val _sessionGeneration = MutableStateFlow(0)
 
-    /**
-     * Bumped on every sign-in and sign-out, so what's remembered against the
-     * old session elsewhere (the picture's "no video here" verdicts) can tell
-     * it is stale.
-     */
+    /** Bumped on every sign-in and sign-out, so what's remembered against the old session elsewhere
+     * (the picture's "no video here" verdicts) can tell it is stale. */
     val sessionGeneration: StateFlow<Int> = _sessionGeneration.asStateFlow()
 
     /** Headers the media fetch for [url] must carry, when InnerTubeX minted it. */
     fun headersFor(url: String): Map<String, String>? = minted[url]?.headers
 
-    /**
-     * Records that googlevideo refused [url] mid-playback.
-     *
-     * @return the videoId it was minted for, or null when InnerTubeX did not mint it.
-     */
+    /** Records that googlevideo refused [url] mid-playback. */
     fun onRefused(url: String): String? {
         val refused = minted.remove(url) ?: return null
         exclude(refused.videoId, refused.profileId)

@@ -55,48 +55,29 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * Apple Music's scrubber: a hairline capsule with no thumb knob, which
- * thickens under your finger and settles back when you let go. Material's
- * Slider can't be shaped like this — it always draws a thumb and a tall
- * track — so this is drawn directly.
- */
+/** Apple Music's scrubber: a hairline capsule with no thumb knob, which thickens under your finger
+ * and settles back when you let go. Material's Slider can't be shaped like this — it always draws
+ * a thumb and a tall track — so this is drawn directly. */
 @Composable
 fun ThinSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onValueChangeFinished: (() -> Unit)? = null,
-    /**
-     * Sends the same travelling sheen across the bar while a version swap is crossfading.
-     * Kept separate from [loading]: a mix is playback feedback, not a wait state. An Automix
-     * blend draws [mixPulse] instead and suppresses this.
-     */
+    /** Sends the same travelling sheen across the bar while a version swap is crossfading. Kept
+     * separate from [loading]: a mix is playback feedback, not a wait state. An Automix blend
+     * draws [mixPulse] instead and suppresses this. */
     mixing: Boolean = false,
-    /**
-     * The Automix blend's beat pulse — see [rememberMixPulse]. While a blend runs the fill
-     * covers the whole bar, through both the outgoing and the incoming song, and breathes with
-     * the blend's beat. Shared with whatever else pulses alongside the bar, so they stay in step.
-     */
+    /** The Automix blend's beat pulse — see [rememberMixPulse]. While a blend runs the fill covers
+     * the whole bar, through both the outgoing and the incoming song, and breathes with the
+     * blend's beat. */
     mixPulse: MixPulse? = null,
-    /**
-     * Sends a travelling sheen across the whole bar — played *and* unplayed,
-     * the bar's full thickness — for as long as it is true.
-     *
-     * The wait a version switch spends fetching and measuring the other cut is
-     * a wait with no measurable fraction to draw, and a stock indeterminate
-     * line sat on the scrubber like a second, uglier bar beside the one the
-     * listener is already watching. The sheen claims the bar itself instead:
-     * no extra chrome, no slot of its own, nothing shifting under it on the
-     * frame the eye lands — just motion along the bar, pointing the way the
-     * music is going.
-     */
+    /** Sends a travelling sheen across the whole bar — played *and* unplayed, the bar's full
+     * thickness — for as long as it is true. */
     loading: Boolean = false,
-    /**
-     * Span of the track, as fractions of its duration, that the next Automix
-     * transition is planned to occupy. Drawn as a brighter stretch of the
-     * unplayed bar so the mix is visible before it arrives.
-     */
+    /** Span of the track, as fractions of its duration, that the next Automix transition is planned
+     * to occupy. Drawn as a brighter stretch of the unplayed bar so the mix is visible before it
+     * arrives. */
     transitionWindow: ClosedFloatingPointRange<Float>? = null,
     idleHeight: Dp = 7.dp,
     activeHeight: Dp = 12.dp,
@@ -109,12 +90,8 @@ fun ThinSlider(
      * are — see [vibrantChrome]. The colours are then the dodge's ink.
      */
     vibrant: Boolean = false,
-    /**
-     * The played stretch as a travelling sine wave, the way the system media
-     * notification draws it, over a straight unplayed track. The wave only
-     * travels while [wavyPlaying]; paused it holds still and flattens a
-     * little, so the bar still reads as progress rather than decoration.
-     */
+    /** The played stretch as a travelling sine wave, the way the system media notification draws
+     * it, over a straight unplayed track. */
     wavy: Boolean = false,
     wavyPlaying: Boolean = false,
 ) {
@@ -127,12 +104,8 @@ fun ThinSlider(
         ),
         label = "sliderHeight",
     )
-    // One travelling phase for the wave, composed only while it is both
-    // asked for and playing: a paused or plain bar costs no frames. Held
-    // as a State and read only inside the canvas below: read by value
-    // here, the phase recomposed the whole bar — box, canvas, sheen
-    // visibility — on every frame of playback for a change only the
-    // wave's path can see.
+    // One travelling phase for the wave, composed only while it is both asked for and playing: a
+    // paused or plain bar costs no frames.
     val wavePhase = if (wavy && wavyPlaying && !dragging) {
         rememberInfiniteTransition(label = "seekWave").animateFloat(
             initialValue = 0f,
@@ -153,12 +126,9 @@ fun ThinSlider(
         animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
         label = "seekWaveAmplitude",
     )
-    // The sheen gets a minimum beat even when the switch resolves instantly —
-    // a cached offset can land in a few hundred milliseconds — so its entry,
-    // its sweep and its hand-over to the progress bar always play out as one
-    // continuous morph, whenever the wait happened to start and stop. A flip
-    // back to loading during the hold cancels it and the sheen simply stays,
-    // so rapid toggling never blinks the bar out mid-morph.
+    // The sheen gets a minimum beat even when the switch resolves instantly — a cached offset can
+    // land in a few hundred milliseconds — so its entry, its sweep and its hand-over to the
+    // progress bar always play out as one continuous morph.
     var shownLoading by remember { mutableStateOf(loading) }
     var sheenStart by remember { mutableStateOf(System.nanoTime()) }
     LaunchedEffect(loading) {
@@ -239,12 +209,9 @@ fun ThinSlider(
             val cover = if (dragging) 0f else mixPulse?.cover ?: 0f
             val base = value.coerceIn(0f, 1f)
             val fraction = base + (1f - base) * cover
-            // Scaled by [fillFactor]: retracted to nothing while the sheen
-            // runs (two white signals on one bar would read as progress
-            // fighting the wait) and slid back in when the switch lands. The
-            // capsule's minimum width rides the same factor, so the nub at
-            // zero progress retires with the fill instead of sitting as a
-            // dot under the sheen.
+            // Scaled by [fillFactor]: retracted to nothing while the sheen runs (two white signals
+            // on one bar would read as progress fighting the wait) and slid back in when the
+            // switch lands.
             val filled = size.width * fraction * fillFactor
             if (wavy) {
                 // Only the unplayed rest ahead of the playhead stays
@@ -269,15 +236,9 @@ fun ThinSlider(
             } else {
                 drawRoundRect(color = inactiveColor, cornerRadius = radius)
             }
-            // Between the two track colours, and drawn *under* the played fill:
-            // once the playhead reaches the window the transition is no longer
-            // upcoming, and the ordinary progress colour taking it over is what
-            // says so.
-            //
-            // Feathered at both ends rather than drawn as a capsule of its own:
-            // a blend has no hard edge in time, so the marker shouldn't either.
-            // It is painted across the bar's own capsule, so its ends dissolve
-            // into the track instead of sitting on it as a second pill.
+            // Between the two track colours, and drawn *under* the played fill: once the playhead
+            // reaches the window the transition is no longer upcoming, and the ordinary progress
+            // colour taking it over is what says so.
             shownWindow?.takeIf { windowAlpha > 0f }?.let { window ->
                 val from = size.width * window.start.coerceIn(0f, 1f)
                 val to = size.width * window.endInclusive.coerceIn(0f, 1f)
@@ -312,11 +273,9 @@ fun ThinSlider(
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
                 val played = filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
                 if (wavy) {
-                    // A clean stroked sine, no straight track under it,
-                    // sampled every few pixels: one small path a
-                    // frame, no blur, no layer, and one slim vertical
-                    // thumb at the playhead, as the system media
-                    // notification draws it.
+                    // A clean stroked sine, no straight track under it, sampled every few pixels:
+                    // one small path a frame, no blur, no layer, and one slim vertical thumb at
+                    // the playhead, as the system media notification draws it.
                     val stroke = 3.2.dp.toPx()
                     val amplitude = 2.4.dp.toPx() * waveAmplitude
                     val wavelength = WAVE_LENGTH.toPx()
@@ -364,11 +323,9 @@ fun ThinSlider(
         // frames during ordinary playback, and AnimatedVisibility lets it leave gracefully.
         AnimatedVisibility(
             visible = sheenVisible,
-            // Grown out of the bar's own left end — where the progress fill
-            // begins — instead of slid in from a third of its own width: the
-            // capsule is full-bleed, so that slide started past the screen
-            // edge and flew in from outside the display. Same duration and
-            // curve as the fill's retraction, so the swap reads as one morph.
+            // Grown out of the bar's own left end — where the progress fill begins — instead of
+            // slid in from a third of its own width: the capsule is full-bleed, so that slide
+            // started past the screen edge and flew in from outside the display.
             enter = fadeIn(tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing)) +
                 scaleIn(
                     animationSpec = tween(durationMillis = MORPH_MS, easing = FastOutSlowInEasing),
@@ -407,13 +364,8 @@ private const val WINDOW_FEATHER_STEPS = 6
 /** How long the Automix window takes to fade in or out. */
 private const val WINDOW_FADE_MS = 500
 
-/**
- * One beat clock for everything that pulses with an Automix blend — the seek bar's fill and
- * the "Mixing" label — so the two can never drift out of step with each other.
- *
- * Every value here is snapshot state meant to be read in draw or a graphics layer, where a
- * change costs a redraw rather than a recomposition.
- */
+/** One beat clock for everything that pulses with an Automix blend — the seek bar's fill and the
+ * "Mixing" label — so the two can never drift out of step with each other. */
 @Stable
 class MixPulse internal constructor(private val blend: () -> MixBlend?) {
     /**
@@ -475,12 +427,9 @@ fun rememberMixPulse(mixBlend: () -> MixBlend?, enabled: Boolean): MixPulse {
             )
         }
         if (!enabled) return@LaunchedEffect
-        // The pulse's own beat clock. The blend publishes a beat anchor every fade tick, and
-        // each one is re-derived from player positions that wobble by a few tens of ms — drawn
-        // straight, that wobble is the pulse lurching. So this runs a free phase at the blend's
-        // tempo and only leans toward the published anchor a little each frame: it follows a
-        // real tempo change or the grid moving to the other song within a fraction of a
-        // second, and never visibly jumps. Runs until the pulse has faded out after the blend.
+        // The pulse's own beat clock. The blend publishes a beat anchor every fade tick, and each
+        // one is re-derived from player positions that wobble by a few tens of ms — drawn
+        // straight, that wobble is the pulse lurching.
         var last = System.nanoTime()
         while ((active && playing) || pulse.depthAnim.value > 0f) {
             withFrameNanos {
@@ -532,11 +481,8 @@ private const val BREATH_NANOS = 1_800_000_000.0
 /** A dropped frame or a backgrounded app must not fling the phase forward. */
 private const val MAX_FRAME_NANOS = 100_000_000L
 
-/**
- * The pulse's brightness through one beat, 0..1: a raised cosine squared, peaking on the
- * beat and easing to nothing at the half-beat. Smooth in value and slope everywhere, so
- * there is no edge in it for the eye to catch — a breath on each beat rather than a flash.
- */
+/** The pulse's brightness through one beat, 0..1: a raised cosine squared, peaking on the beat and
+ * easing to nothing at the half-beat. */
 private fun beatShape(phase: Float): Float {
     val c = 0.5f + 0.5f * cos(2f * PI.toFloat() * phase)
     return c * c
@@ -548,22 +494,8 @@ private const val MORPH_MS = 450
 /** Shortest time the sheen stays up, so even an instant switch still plays its morph. */
 private const val LOADING_MIN_MS = 600L
 
-/**
- * A highlight sweeping the bar's full thickness — played *and* unplayed
- * alike — about once a second, at the progress fill's own brightness.
- *
- * Loading has no measurable fraction to draw, so an indeterminate indicator
- * has to draw *something*: the usual choice is a thin line claiming a
- * sliver of the scrubber's height, which reads as a second, lesser bar
- * growing out of the first. This band instead takes the whole thickness the
- * scrubber already occupies and moves along it, so the wait looks like the
- * bar itself moving rather than an alien element parked on top — no gap, no
- * slot, no shifting of the controls below it.
- *
- * One pass a second rather than the old two: any faster and the band is a
- * strobe the eye tracks instead of a wait it can ignore. The pass reverses
- * at each edge rather than restarting from the far one.
- */
+/** A highlight sweeping the bar's full thickness — played *and* unplayed alike — about once a
+ * second, at the progress fill's own brightness. */
 @Composable
 private fun MixSheen(height: Dp, color: Color) {
     val transition = rememberInfiniteTransition(label = "mixSheen")

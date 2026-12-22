@@ -1,17 +1,9 @@
 // From AutoMix (https://github.com/heydavidf/automix), Copyright (C) 2026 David Finnegan.
 // AGPL-3.0-only: see ./LICENSE and ./NOTICE.md in playback/automix.
 
-/**
- * Analysis worker: essentia.js (WASM) for BPM/ticks/key, plus our own
- * beat-grid regression, downbeat phase, energy curve, and intro/outro.
- * Input audio must be mono 44100 Hz (RhythmExtractor2013 assumes 44.1k).
- *
- * LilyBloom Music: one track per worker. The analyzer ends it after each answer,
- * because essentia's WebAssembly heap only ever grows (to ~150 MB on a
- * song) and a worker kept alive would hold that for good. The models run
- * after, in their own worker (models.worker.ts), so the two heaps are never
- * held at once.
- */
+/** Analysis worker: essentia.js (WASM) for BPM/ticks/key, plus our own beat-grid regression,
+ * downbeat phase, energy curve, and intro/outro. Input audio must be mono 44100 Hz
+ * (RhythmExtractor2013 assumes 44.1k). */
 import { EssentiaWASM } from 'essentia.js/dist/essentia-wasm.es.js';
 import Essentia from 'essentia.js/dist/essentia.js-core.es.js';
 import { fitGrid, normalizeTempo, findDownbeat } from './beatgrid';
@@ -73,13 +65,8 @@ self.onmessage = async (ev: MessageEvent<AnalyzeRequest>) => {
 
 function analyze(ess: Essentia, samples: Float32Array, sampleRate: number): AnalysisResult {
   const durationSec = samples.length / sampleRate;
-  // LilyBloom Music: the rhythm windows first, each copied into the WebAssembly heap
-  // and freed again, and only then the whole track for the key: the heap only
-  // grows, so the copies never overlapping keeps its peak lower.
-  // --- rhythm ---
-  // LilyBloom Music: AutoMix ran this once over the whole track. It runs here over
-  // the opening (where the track is mixed in) and the last two minutes
-  // (where it is mixed out), each with its own grid and confidence.
+  // LilyBloom Music: the rhythm windows first, each copied into the WebAssembly heap and freed
+  // again, and only then the whole track for the key: the heap only grows.
   const head = rhythmGrid(ess, samples, sampleRate, 0, Math.min(durationSec, HEAD_SEC));
   const tailGrid = durationSec > HEAD_SEC ? rhythmGrid(ess, samples, sampleRate, Math.max(0, durationSec - TAIL_SEC), durationSec) : head;
   const bpm = head?.bpm ?? tailGrid?.bpm ?? null;

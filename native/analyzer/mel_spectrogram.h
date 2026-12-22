@@ -24,20 +24,6 @@
  */
 
 // Log-mel spectrogram front end for the Beat This! beat/downbeat model.
-//
-// Every constant here is dictated by the trained network, not chosen: the
-// model was trained on torchaudio's MelSpectrogram with these exact
-// settings, and a front end that differs even in window convention or
-// normalization feeds it something it has never seen. They mirror
-// `LogMelSpect` in the upstream project (CPJKU/beat_this, MIT) and its C++
-// port (mosynthkey/beat_this_cpp, MIT), which is the reference this was
-// written against.
-//
-// `samples` is contiguous mono Float32 PCM that must already be at
-// kBeatSpectrogramSampleRate; the caller owns resampling. Calls borrow the
-// input only until they return, own all returned storage, and are
-// reentrant. The work is O(n log n) and allocates, so it belongs on a
-// worker thread.
 
 #pragma once
 
@@ -63,14 +49,9 @@ struct BeatSpectrogram {
   size_t frames = 0;
 };
 
-/**
- * Computes the log-mel spectrogram the beat model expects.
- *
- * Returns an empty result -- not an error -- when the sample rate is not
- * kBeatSpectrogramSampleRate or the input is shorter than one padded frame.
- * Callers treat that as "no model prediction available" and fall back to
- * the autocorrelation grid.
- */
+/** Computes the log-mel spectrogram the beat model expects. Returns an empty result -- not an error
+ * -- when the sample rate is not kBeatSpectrogramSampleRate or the input is shorter than one
+ * padded frame. */
 BeatSpectrogram ComputeBeatSpectrogram(
   const std::vector<float>& samples,
   double sample_rate

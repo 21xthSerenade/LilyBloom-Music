@@ -200,20 +200,9 @@ private fun LibraryRow(
 /** How many Spotify playlists the Library page itself lists before "Show all". */
 private const val LIBRARY_SPOTIFY_MAX_ITEMS = 6
 
-/**
- * The connected Spotify account's playlists, inline on the Library page.
- *
- * They used to live only behind the Spotify folder row, so connecting an
- * account changed nothing on the page itself and the playlists read as
- * missing. Loaded automatically as soon as the page is composed with an
- * account connected — no tap first — and drawn beside the YouTube Music
- * shelves rather than instead of them. Nothing at all while signed out:
- * the folder row is hidden then too, and Settings is where connecting
- * happens.
- *
- * [refreshing] is the Library pull-to-refresh flag; a pull re-reads Spotify
- * as well as YouTube Music.
- */
+/** The connected Spotify account's playlists, inline on the Library page. They used to live only
+ * behind the Spotify folder row, so connecting an account changed nothing on the page itself and
+ * the playlists read as missing. */
 @Composable
 fun LibrarySpotifyPlaylists(
     onOpenPlaylist: (SpotifyPlaylist) -> Unit,

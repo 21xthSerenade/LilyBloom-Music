@@ -41,16 +41,7 @@ import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import dev.chrisbanes.haze.HazeState
 
-/**
- * Who's in the party right now, from the same button that used to drop
- * straight into Settings.
- *
- * A [PlayerDrawer] rather than the settings page itself: the settings page
- * (party size, server, activity log) is a lot to land on for a listener who
- * only wanted to see who else is here. [onManage] is the escape hatch to that
- * page for the host actions this drawer doesn't have room for — resizing the
- * party, switching servers, leaving.
- */
+/** Who's in the party right now, from the same button that used to drop straight into Settings. */
 @Composable
 internal fun ListenTogetherMembersSheet(
     hazeState: HazeState,

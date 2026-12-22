@@ -1,23 +1,13 @@
 package com.lilybloom.music.playback.audio
 
-/**
- * Common contract for high-precision, in-place Float32 audio DSP processors.
- *
- * Processors operate directly on canonical [AudioBlock] instances holding normalized
- * IEEE 754 32-bit floats, avoiding intermediate fixed-point quantization and preserving
- * dynamic headroom throughout the DSP pipeline.
- */
+/** Common contract for high-precision, in-place Float32 audio DSP processors. */
 interface FloatAudioProcessor {
     /**
      * Configures the processor for the specified [sampleRate] and [channelCount].
      */
     fun configure(sampleRate: Int, channelCount: Int = AudioBlock.DEFAULT_CHANNELS)
 
-    /**
-     * Processes audio frames in [block] in-place.
-     *
-     * @param block Reusable AudioBlock containing interleaved normalized Float32 samples.
-     */
+    /** Processes audio frames in [block] in-place. */
     fun process(block: AudioBlock)
 
     /**

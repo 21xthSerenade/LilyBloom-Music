@@ -8,21 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Reading the channels a login can act as out of an account-switcher response.
- *
- * Pinned because the two things each row must yield — the `pageId` header and
- * the `datasyncIdToken` body value — arrive as single-key objects in a list
- * Google never promised an order for, alongside tokens meant for other
- * purposes. A positional read of that list works right up until Google adds a
- * token, and then it silently switches the listener to a channel that isn't
- * the one they tapped.
- *
- * The fixtures are trimmed copies of the shape both `account/accounts_list`
- * and `getAccountSwitcherEndpoint` return: the same `accountItem` renderer in
- * different envelopes, which is why the parser scans for the item rather than
- * walking a path to it.
- */
+/** Reading the channels a login can act as out of an account-switcher response. */
 class AccountChannelTest {
 
     private fun parse(json: String) =

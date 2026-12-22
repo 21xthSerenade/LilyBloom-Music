@@ -114,16 +114,8 @@ VocalSpectrogram ComputeVocalSpectrogram(
       }
       Fft(spectrum);
 
-      // torch.stft is called with normalized=False: the raw DFT magnitude,
-      // with no additional 1/sqrt(win_length) scaling. That is the one
-      // difference from the Beat This mel front end's `normalized=True`
-      // convention, and getting it backwards would feed the model a
-      // spectrogram scaled by sqrt(4096) ~= 64x too loud.
-      //
-      // Written bin-major (stride `frames` apart) rather than contiguously,
-      // to land directly in the [channel][bin][frame] layout the ONNX tensor
-      // needs; the FFT still produces one whole frame's bins at a time, only
-      // where each one is stored differs.
+      // torch.stft is called with normalized=False: the raw DFT magnitude, with no additional
+      // 1/sqrt(win_length) scaling.
       const size_t channel_base = channel * kVocalSpectrogramBins * frames;
       for (size_t bin = 0; bin < kVocalSpectrogramBins; ++bin) {
         result.values[channel_base + bin * frames + frame] =

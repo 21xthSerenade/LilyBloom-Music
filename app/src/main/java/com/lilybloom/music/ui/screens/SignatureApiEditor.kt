@@ -15,16 +15,7 @@ import com.lilybloom.music.ui.components.AddonEditorAlert
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
-/**
- * The artist-signature API's address, on the card an addon is added with.
- *
- * **Mounted from [MainActivity][com.lilybloom.music.MainActivity], not from the
- * settings sheet, and it has to stay that way** — see [PartyServerEditor] for why
- * a haze card cannot live inside a screen.
- *
- * Saves only once `GET /v1/health` answers 2xx; saving a blank address forgets
- * the provider.
- */
+/** The artist-signature API's address, on the card an addon is added with. */
 @Composable
 fun SignatureApiEditor(hazeState: HazeState, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()

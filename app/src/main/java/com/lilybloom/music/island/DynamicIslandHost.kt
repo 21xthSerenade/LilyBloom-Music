@@ -11,33 +11,9 @@ import java.io.File
 /** The window path the island actually runs on after detection/override. */
 enum class DynamicIslandResolvedHost { SYSTEM_OVERLAY, ACCESSIBILITY }
 
-/**
- * Honest built-in island detection and the shared imported-font store.
- *
- * Android has no official API that reports "this phone has a built-in
- * Dynamic Island", so detection is a heuristic over facts the platform
- * does publish, never an invented capability:
- *
- * 1. The system feature list ([android.content.pm.PackageManager
- *    .getSystemAvailableFeatures]) is scanned for a feature name that
- *    mentions an island, capsule, now bar or live activity surface. A hit
- *    is the strongest signal available.
- * 2. The manufacturer/brand is matched against makers whose current
- *    skins ship a built-in island style surface (Samsung Now Bar, vivo /
- *    iQOO, OPPO / OnePlus / realme, HONOR, HUAWEI, Infinix / TECNO,
- *    Nothing). Motorola, Xiaomi / Redmi / POCO and Google are deliberately
- *    not in that set: their skins have no such surface, so they take the
- *    accessibility fallback.
- * 3. A display cutout on the status bar line is supporting evidence only;
- *    it never decides alone.
- *
- * When a built-in island is detected (or the listener forces System), the
- * island runs in a plain application overlay window and needs only the
- * draw-over-other-apps permission, no accessibility service. Otherwise it
- * runs in the accessibility overlay, the one window that may rest exactly
- * on the status bar line. The listener can override either way in
- * Settings; nothing is gated on the result.
- */
+/** Honest built-in island detection and the shared imported-font store. Android has no official API
+ * that reports "this phone has a built-in Dynamic Island", so detection is a heuristic over facts
+ * the platform does publish, never an invented capability. */
 object DynamicIslandHost {
 
     /** What detection found, for the Settings row to show honestly. */
@@ -82,12 +58,9 @@ object DynamicIslandHost {
         ).also { cachedDetection = it }
     }
 
-    /**
-     * The host for [mode] on this phone. Play Protect trial: the
-     * accessibility service is not declared in the manifest, so every
-     * mode resolves to the plain system overlay; the saved mode is
-     * kept untouched for the restore.
-     */
+    /** The host for [mode] on this phone. Play Protect trial: the accessibility service is not
+     * declared in the manifest, so every mode resolves to the plain system overlay; the saved mode
+     * is kept untouched for the restore. */
     fun resolve(context: Context, mode: DynamicIslandHostMode): DynamicIslandResolvedHost =
         DynamicIslandResolvedHost.SYSTEM_OVERLAY
 
@@ -103,13 +76,8 @@ object DynamicIslandHost {
         )
 }
 
-/**
- * The shared imported-font store convention: font files live in
- * filesDir/imported_fonts and the chosen one is recorded in the
- * "imported_fonts" SharedPreferences under "selected_font_path". The
- * island reads and writes exactly that, so a font imported anywhere in
- * the app is the same font here.
- */
+/** The shared imported-font store convention: font files live in filesDir/imported_fonts and the
+ * chosen one is recorded in the "imported_fonts" SharedPreferences under "selected_font_path". */
 object IslandImportedFont {
 
     private const val PREFS_NAME = "imported_fonts"
@@ -141,12 +109,8 @@ object IslandImportedFont {
         }
     }
 
-    /**
-     * Copies the picked document into the store after validating it: the
-     * name must end in .ttf or .otf and the platform must load a real
-     * typeface from the copied bytes. Returns the stored file, or null
-     * when the pick is not a usable font; nothing is selected then.
-     */
+    /** Copies the picked document into the store after validating it: the name must end in .ttf or
+     * .otf and the platform must load a real typeface from the copied bytes. */
     fun importFrom(context: Context, uri: Uri, displayName: String?): File? {
         val name = (displayName ?: uri.lastPathSegment ?: "font")
             .substringAfterLast('/')
@@ -169,12 +133,9 @@ object IslandImportedFont {
         return target
     }
 
-    /**
-     * A typeface loaded from [file], or null when the file is not a font
-     * the platform can read. [Typeface.createFromFile] throws on some
-     * invalid files and quietly returns the default on others, so both
-     * are treated as "not a font" here.
-     */
+    /** A typeface loaded from [file], or null when the file is not a font the platform can read.
+     * [Typeface.createFromFile] throws on some invalid files and quietly returns the default on
+     * others, so both are treated as "not a font" here. */
     fun typefaceFromFile(file: File): Typeface? {
         if (!file.isFile) return null
         val loaded = runCatching { Typeface.createFromFile(file) }.getOrNull()

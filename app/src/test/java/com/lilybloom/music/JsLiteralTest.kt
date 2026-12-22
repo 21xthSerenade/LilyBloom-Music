@@ -10,14 +10,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Values handed to module JavaScript are quoted, not concatenated.
- *
- * Module functions are invoked by assembling source text, so an unescaped quote
- * in a search query closes the literal and everything after it is evaluated as
- * code. These tests pin the quoting: a literal must survive a round trip
- * unchanged and must contain no character that can end it early.
- */
+/** Values handed to module JavaScript are quoted, not concatenated. Module functions are invoked by
+ * assembling source text, so an unescaped quote in a search query closes the literal and
+ * everything after it is evaluated as code. */
 class JsLiteralTest {
 
     private val hostile = listOf(

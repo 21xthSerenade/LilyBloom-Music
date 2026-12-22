@@ -4,12 +4,9 @@ import type { AppleMotion } from './motion';
  * Reading an Apple Music artist page (no network here, so it can be tested on its own).
  */
 
-/**
- * What Apple Music's artist page shows at the top (Mac / Apple TV quality):
- * the full-resolution hero photograph, an optional looping HLS motion header,
- * the artist's title logo drawn over it as a separate transparent image, and
- * Apple's own colours for that artwork. Most artists have no logo.
- */
+/** What Apple Music's artist page shows at the top (Mac / Apple TV quality): the full-resolution
+ * hero photograph, an optional looping HLS motion header, the artist's title logo drawn over it as
+ * a separate transparent image. */
 export interface AppleArtistArt {
   heroUrl: string;
   /** Width over height of the photograph. */

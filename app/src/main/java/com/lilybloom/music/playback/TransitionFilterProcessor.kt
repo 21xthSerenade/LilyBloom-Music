@@ -14,16 +14,8 @@ import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.tan
 
-/**
- * The filter a track rides through a Automix transition: a low-pass that can
- * close over the outgoing track, and a high-pass that can lift the low end out
- * of one side of a blend.
- *
- * ## The filter
- *
- * A topology-preserving (trapezoidal-integrator) state-variable filter, two
- * second-order sections cascaded to a 24 dB/octave Butterworth response.
- */
+/** The filter a track rides through a Automix transition: a low-pass that can close over the
+ * outgoing track, and a high-pass that can lift the low end out of one side of a blend. */
 @UnstableApi
 class TransitionFilterProcessor : BaseAudioProcessor() {
 
@@ -54,34 +46,19 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     /** Whether the integrators hold anything since they were last cleared. */
     private var filterStateDirty = false
 
-    /**
-     * How far ahead of the speaker this filter is running, in media
-     * microseconds; written by the sink, 0 when it has nothing to say.
-     *
-     * The filter runs where audio is *written*, not where it is heard, and on a
-     * float route the output buffer behind it holds about four seconds — Media3
-     * sizes it for 8x playback once the AudioTrack is doing the speed. A cutoff
-     * set now is therefore heard seconds from now, while a fader set now is
-     * heard at once. [CrossfadeController] reads this to aim each filter at the
-     * point in the blend its audio will actually be played.
-     */
+    /** How far ahead of the speaker this filter is running, in media microseconds; written by the
+     * sink, 0 when it has nothing to say. */
     @Volatile
     var leadUs: Long = 0L
 
-    /**
-     * This sink's side of the Automix loop mix. Carried here, on the processor
-     * that already trades roles with its player at every handoff, so the
-     * controller reaches the right sink by the same route as the filters.
-     */
+    /** This sink's side of the Automix loop mix. Carried here, on the processor that already trades
+     * roles with its player at every handoff, so the controller reaches the right sink by the same
+     * route as the filters. */
     val loop = com.lilybloom.music.playback.loopmix.LoopMixPort()
 
-    // ---- Echo out ------------------------------------------------------------
-    //
-    // A feedback delay after the filters, for Advanced Automix's echo out: the
-    // outgoing track's last beat keeps repeating, darker and thinner each
-    // time, after its dry signal is gone. Everything here is idle — not one
-    // sample touched — until [setEcho] engages it, and the ring is only ever
-    // allocated at the size a transition actually asks for.
+    // ---- Echo out ------------------------------------------------------------ A feedback delay
+    // after the filters, for Advanced Automix's echo out: the outgoing track's last beat keeps
+    // repeating, darker and thinner each time, after its dry signal is gone.
 
     /** Written by the controller; read once per block on the audio thread. */
     @Volatile private var echoEngaged = false
@@ -110,11 +87,8 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     private var echoLowCoefficient = 0f
     private var echoHighCoefficient = 0f
 
-    /**
-     * Aims the filter. [lowPassHz] at or above [OPEN_HZ] and [highPassHz] at or
-     * below [OFF_HZ] mean "not filtering", which is the state this returns to
-     * between transitions.
-     */
+    /** Aims the filter. [lowPassHz] at or above [OPEN_HZ] and [highPassHz] at or below [OFF_HZ]
+     * mean "not filtering", which is the state this returns to between transitions. */
     fun setCutoffs(lowPassHz: Float, highPassHz: Float) {
         targetLowPassHz = lowPassHz.coerceIn(MIN_HZ, OPEN_HZ)
         targetHighPassHz = highPassHz.coerceIn(OFF_HZ, MAX_HIGH_PASS_HZ)
@@ -130,16 +104,9 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         get() = targetLowPassHz < OPEN_HZ || targetHighPassHz > OFF_HZ ||
             currentLowPassHz < OPEN_HZ - SETTLED_HZ || currentHighPassHz > OFF_HZ + SETTLED_HZ
 
-    /**
-     * Engages the echo out, or moves it: [delaySeconds] between repeats, [send]
-     * how much of the signal is fed into the delay, [dry] how much of it is
-     * passed through. Both glide across the next block rather than stepping.
-     *
-     * A new [delaySeconds] starts a new echo. The ring for it is allocated
-     * here, on the caller's thread, and only when the one already held is too
-     * small — so the audio thread never allocates, and a phone that never
-     * hears an echo out never holds one.
-     */
+    /** Engages the echo out, or moves it: [delaySeconds] between repeats, [send] how much of the
+     * signal is fed into the delay, [dry] how much of it is passed through. Both glide across the
+     * next block rather than stepping. */
     fun setEcho(delaySeconds: Float, send: Float, dry: Float) {
         if (delaySeconds != echoSeconds || !echoEngaged) {
             val frames = (delaySeconds.coerceIn(0f, MAX_ECHO_SECONDS) * echoFormatRate).toInt()
@@ -153,11 +120,8 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         echoEngaged = true
     }
 
-    /**
-     * Drops the echo and puts the dry signal back. For the end of a
-     * transition, when the track it belonged to is gone or going: a tail
-     * still ringing is cut, not faded.
-     */
+    /** Drops the echo and puts the dry signal back. For the end of a transition, when the track it
+     * belonged to is gone or going: a tail still ringing is cut, not faded. */
     fun parkEcho() {
         echoEngaged = false
         echoTargetSend = 0f
@@ -319,15 +283,9 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         outputBuffer.flip()
     }
 
-    /**
-     * Forgets the integrators once the filter parks.
-     *
-     * Parking skips the filter without running it, so whatever the integrators
-     * held when the last transition ended would otherwise sit there until the
-     * next one — minutes later — and be the first thing that transition's
-     * filter output: a step of stale signal at the head of the blend, heard as
-     * a click. Zeroed state is a filter at rest, which is what an unused one is.
-     */
+    /** Forgets the integrators once the filter parks. Parking skips the filter without running it,
+     * so whatever the integrators held when the last transition ended would otherwise sit there
+     * until the next one — minutes later. */
     private fun clearStateIfNeeded() {
         if (!filterStateDirty) return
         lowState.fill(0f)
@@ -337,18 +295,9 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
 
     // ---- Echo ----------------------------------------------------------------
 
-    /**
-     * Runs the echo over [block] in place: the input goes out at [echoDry] and
-     * into the ring at [echoSend], and what comes back round is added at
-     * [ECHO_WET] and fed in again at [ECHO_FEEDBACK] through a one-pole
-     * low-pass and high-pass. Those two are what make each repeat darker and
-     * thinner than the last — a tape echo, not a copy machine — and keep the
-     * low end from piling up in the loop.
-     *
-     * One read, one write and two one-pole filters per sample, with the send
-     * and dry gains ramped linearly across the block so a 30ms control tick is
-     * never heard as a step.
-     */
+    /** Runs the echo over [block] in place: the input goes out at [echoDry] and into the ring at
+     * [echoSend], and what comes back round is added at [ECHO_WET] and fed in again at
+     * [ECHO_FEEDBACK] through a one-pole low-pass and high-pass. */
     private fun echo(block: AudioBlock, frameCount: Int) {
         if (echoSeenGeneration != echoGeneration) startEcho()
         val channels = channelCount
@@ -517,13 +466,9 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
         /** Keeps `tan` away from its pole at Nyquist. */
         private const val MAX_CUTOFF_FRACTION = 0.45f
 
-        /**
-         * Echo feedback: each repeat at 40% of the one before, so
-         * [com.lilybloom.music.playback.smart.ECHO_REPEATS] of them take it to
-         * about -40 dB — the tail the planner reserves room for. Kept short on
-         * purpose: a long run of repeats over the incoming song was heard as
-         * the outgoing one glitching.
-         */
+        /** Echo feedback: each repeat at 40% of the one before, so
+         * [com.lilybloom.music.playback.smart.ECHO_REPEATS] of them take it to about -40 dB — the
+         * tail the planner reserves room for. */
         private const val ECHO_FEEDBACK = 0.4f
 
         /** How loud the repeats come back against the dry signal they echo. */
@@ -542,15 +487,7 @@ class TransitionFilterProcessor : BaseAudioProcessor() {
     }
 }
 
-/**
- * The two filters a transition rides: one over the track arriving, one over the
- * track leaving.
- *
- * An interface rather than the processors themselves so [CrossfadeController]
- * stays testable without an audio sink, and so it never has to know that
- * "incoming" and "outgoing" are two different ExoPlayers whose roles swap at the
- * lap.
- */
+/** The two filters a transition rides: one over the track arriving, one over the track leaving. */
 interface TransitionFilters {
     /** The track fading up — the session player, once the lap has handed the queue over. */
     fun incoming(lowPassHz: Float, highPassHz: Float)
@@ -558,11 +495,9 @@ interface TransitionFilters {
     /** The track fading out — the ghost player. */
     fun outgoing(lowPassHz: Float, highPassHz: Float)
 
-    /**
-     * How far ahead of the speaker each side's filter is running, in that
-     * track's media milliseconds — see [TransitionFilterProcessor.leadUs].
-     * Zero, the default, means "applied as it is heard".
-     */
+    /** How far ahead of the speaker each side's filter is running, in that track's media
+     * milliseconds — see [TransitionFilterProcessor.leadUs]. Zero, the default, means "applied as
+     * it is heard". */
     fun incomingLeadMs(): Long = 0L
     fun outgoingLeadMs(): Long = 0L
 

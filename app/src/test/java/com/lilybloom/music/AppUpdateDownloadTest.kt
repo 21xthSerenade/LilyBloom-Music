@@ -18,12 +18,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
 
-/**
- * The update download's resume path against a local server: a plain download,
- * continuing a partial file with a Range request, a server that ignores Range,
- * a partial that is already complete (416), and a connection that drops
- * mid-body.
- */
+/** The update download's resume path against a local server: a plain download, continuing a partial
+ * file with a Range request, a server that ignores Range, a partial that is already complete
+ * (416), and a connection that drops mid-body. */
 class AppUpdateDownloadTest {
 
     @get:Rule

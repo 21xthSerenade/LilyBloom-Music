@@ -16,38 +16,20 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 
-/**
- * Where the ⋮ or ⋯ that opened a menu sits, so the menu can hang off that
- * button rather than rise from the bottom of the screen.
- *
- * The counterpart to [LongPressOrigin] for a tap: a single slot, written when
- * a finger lands on the button and read by the menu's host in the click that
- * follows. Every ⋮ opens its menu through the same callback a hold does, so
- * the host asks [consume] rather than having bounds threaded through every
- * list. The timestamp keeps a press that never became a click — dragged off,
- * or a scroll that started on the button — from being claimed by a later,
- * unrelated opening.
- */
+/** Where the ⋮ or ⋯ that opened a menu sits, so the menu can hang off that button rather than rise
+ * from the bottom of the screen. */
 object MenuAnchor {
     private var bounds: Rect? = null
     private var recordedAt = 0L
 
-    /**
-     * Where the finger holding a ⋮ or ⋯ currently is, in window
-     * coordinates, while it is down. A long press opens the menu under
-     * that same finger; the panel reads this to highlight the row the
-     * finger slides onto, the iOS press-hold-drag gesture. Null between
-     * gestures.
-     */
+    /** Where the finger holding a ⋮ or ⋯ currently is, in window coordinates, while it is down. A
+     * long press opens the menu under that same finger; the panel reads this to highlight the row
+     * the finger slides onto, the iOS press-hold-drag gesture. */
     private val dragPosition = mutableStateOf<Offset?>(null)
     val dragPositionState: State<Offset?> get() = dragPosition
 
-    /**
-     * The last held release: where the finger lifted after holding long
-     * enough for the menu to have opened under it, and when. The panel
-     * consumes it once to select the row it lifted over; a plain tap
-     * never writes it, so the tap that opens a menu cannot also pick.
-     */
+    /** The last held release: where the finger lifted after holding long enough for the menu to
+     * have opened under it, and when. */
     private val heldRelease = mutableStateOf<Pair<Offset, Long>?>(null)
     val heldReleaseState: State<Pair<Offset, Long>?> get() = heldRelease
 
@@ -94,11 +76,8 @@ object MenuAnchor {
     private const val FRESH_NANOS = 3_000_000_000L
 }
 
-/**
- * Marks this — a ⋮ or ⋯ button — as what a menu hangs off: its bounds go to
- * [MenuAnchor] the moment it is pressed, without taking the press from the
- * button's own click.
- */
+/** Marks this — a ⋮ or ⋯ button — as what a menu hangs off: its bounds go to [MenuAnchor] the
+ * moment it is pressed, without taking the press from the button's own click. */
 @Composable
 fun Modifier.menuAnchor(): Modifier {
     val anchor = remember { AnchorCoordinates() }
@@ -147,17 +126,9 @@ private class AnchorCoordinates {
     var coordinates: LayoutCoordinates? = null
 }
 
-/**
- * Leaves this — a row's ⋮ — out of the picture a hold takes of its row (see
- * [longPressMenuClickable]): the lifted row is the thing the menu is about,
- * and a ⋮ on it would offer the very menu already open under it.
- *
- * Not just hidden but given no width for as long as the picture is being
- * taken, so what sat beside it — a duration, a download mark — closes up to
- * the row's edge as it would on a row with no ⋮, instead of stopping short
- * of a blank space. It has to be the outermost of the button's modifiers to
- * do that: a fixed size outside it would hold the width open.
- */
+/** Leaves this — a row's ⋮ — out of the picture a hold takes of its row (see
+ * [longPressMenuClickable]): the lifted row is the thing the menu is about, and a ⋮ on it would
+ * offer the very menu already open under it. */
 @Composable
 fun Modifier.leftOutOfHeldPicture(): Modifier {
     val position = remember { HeldPosition() }

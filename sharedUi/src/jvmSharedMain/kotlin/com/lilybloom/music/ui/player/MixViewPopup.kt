@@ -142,16 +142,9 @@ private const val BoxEnd = 1f - BoxStart
 /** Opacity of audio either side of the blend that is not sounding: the incoming lead-in, the outgoing tail. */
 private const val SilentAlpha = 0.32f
 
-/**
- * The Automix mix view: both tracks' waveforms, lows in blue, mids orange and
- * highs cream, laid over each other where the blend overlaps them, with the
- * faders the blend rides drawn in yellow and the playhead moving through it.
- *
- * A popup card over a dimmed player, opened from the "Mixing" label or the
- * player's menu. [view] is held by the caller while it closes, and is null
- * while a popup opened by hand waits on its first plan; [visible] is what opens
- * and closes it.
- */
+/** The Automix mix view: both tracks' waveforms, lows in blue, mids orange and highs cream, laid
+ * over each other where the blend overlaps them, with the faders the blend rides drawn in yellow
+ * and the playhead moving through it. */
 @OptIn(ExperimentalHazeMaterialsApi::class, ExperimentalHazeApi::class)
 @Composable
 internal fun MixViewPopup(
@@ -487,14 +480,8 @@ private fun MixDecks(view: MixTransitionView, progress: State<Float>, live: Bool
     }
 }
 
-/**
- * One deck: the waveform across the whole width, its frame over the blend,
- * the beat grid inside the frame and the fader line along it.
- *
- * The outgoing frame is open on the left — the track was already playing — and
- * the incoming one on the right, where it plays on; the fader runs along the
- * frame's edge between full (the centre line) and silent (its floor).
- */
+/** One deck: the waveform across the whole width, its frame over the blend, the beat grid inside
+ * the frame and the fader line along it. */
 private fun DrawScope.drawDeck(
     view: MixTransitionView,
     outgoing: Boolean,
@@ -598,17 +585,8 @@ private fun DrawScope.drawDeck(
     }
 }
 
-/**
- * A deck's waveform colours taken from its cover: the most vivid colour on the
- * outside (the lows), the colour furthest from it in hue in the middle, and a
- * pale tint of the first at the core. Each is lifted so it reads on the dark
- * card whatever the sleeve; a black-and-white sleeve gets greys.
- *
- * The reference palette holds until the cover's own colours are actually
- * known, then crossfades into them — never through a stand-in palette, which
- * is what made them look like they snapped in a few seconds late. Kept per
- * cover for the process, so reopening the popup on the same blend is instant.
- */
+/** A deck's waveform colours taken from its cover: the most vivid colour on the outside (the lows),
+ * the colour furthest from it in hue in the middle, and a pale tint of the first at the core. */
 @Composable
 private fun rememberWaveColors(artworkUrl: String?): WaveColors {
     val context = LocalPlatformContext.current
@@ -692,11 +670,9 @@ private fun hsvOf(color: Color): FloatArray {
     return floatArrayOf(hue, if (max == 0f) 0f else delta / max, max)
 }
 
-/**
- * Grey mirrored columns across the deck, of a made-up but steady shape, with
- * the skeletons' highlight sweeping through them — reads as "a waveform is
- * coming" where a flat line read as silence.
- */
+/** Grey mirrored columns across the deck, of a made-up but steady shape, with the skeletons'
+ * highlight sweeping through them — reads as "a waveform is coming" where a flat line read as
+ * silence. */
 private fun DrawScope.drawWaveSkeleton(centre: Float, half: Float, sweep: Float) {
     val brush = skeletonBrush(size.width, sweep)
     val column = 2.dp.toPx()
@@ -765,11 +741,9 @@ private fun camelotOf(key: String): Camelot? {
     return Camelot("$number${if (minor) "A" else "B"}", color)
 }
 
-/**
- * Whether the mix popup has been asked for. Set by tapping the "Mixing" label
- * under the scrubber, or "Automix overview" in the player's menu, and cleared
- * on dismiss. One player per process, so one flag.
- */
+/** Whether the mix popup has been asked for. Set by tapping the "Mixing" label under the scrubber,
+ * or "Automix overview" in the player's menu, and cleared on dismiss. One player per process, so
+ * one flag. */
 object MixViewRequest {
     var open by mutableStateOf(false)
 }
@@ -777,19 +751,8 @@ object MixViewRequest {
 /** How long the popup waits on a first plan before saying there is nothing to show. */
 private const val PREVIEW_WAIT_MS = 2_500L
 
-/**
- * Shows [MixViewPopup] while [MixViewRequest] asks for it: the blend in flight
- * if there is one, otherwise the next transition as planned. Stays up past the
- * end of a blend, on its last frame, until dismissed — a blend can be over in
- * a few seconds, and the popup closing on its own under a reader is worse.
- *
- * Opened by hand between blends, it asks the host for the plan and shows a
- * skeleton until the first one lands; a track still being analysed keeps its
- * skeleton in the plan, so what is missing reads as work in progress.
- *
- * Collects everything itself, so a blend's waveforms arriving recompose this
- * and not the player it is mounted in.
- */
+/** Shows [MixViewPopup] while [MixViewRequest] asks for it: the blend in flight if there is one,
+ * otherwise the next transition as planned. */
 @Composable
 internal fun MixViewOverlay(hazeState: HazeState) {
     val blend by PlayerSettings.smartMixView.collectAsStateWithLifecycle()

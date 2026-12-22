@@ -2,14 +2,9 @@ package com.lilybloom.music.playback.loopmix
 
 import android.util.Log
 
-/**
- * The native loop-mix renderer (native/loopmix/): two Signalsmith Stretch
- * decks, each a decoded region of one song, looped on whole bars and following
- * the mix's tempo ramp beat by beat, mixed to one stereo stream.
- *
- * Built and filled on a worker thread; after [prepare] only [render] (the
- * playback thread, inside the outgoing sink) and the small setters touch it.
- */
+/** The native loop-mix renderer (native/loopmix/): two Signalsmith Stretch decks, each a decoded
+ * region of one song, looped on whole bars and following the mix's tempo ramp beat by beat, mixed
+ * to one stereo stream. */
 class LoopMixRenderer(val sampleRate: Int) : AutoCloseable {
 
     @Volatile

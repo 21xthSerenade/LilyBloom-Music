@@ -53,14 +53,9 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import java.util.Locale
 
-/** Language tag paired with its display-name string.
- *
- * Tags carry a region (`zh-CN` / `zh-TW`, not bare `zh-Hans` / `zh-Hant`):
- * Android Views understand script qualifiers (`values-b+zh+Hant`) but the
- * shared Compose resources only match language + region, so a region-less
- * script tag shows Traditional in Settings and Simplified on the player.
- * [LocaleTags.normalizeAppTag] maps both forms to the same script downstream.
- */
+/** Language tag paired with its display-name string. Tags carry a region (`zh-CN` / `zh-TW`, not
+ * bare `zh-Hans` / `zh-Hant`): Android Views understand script qualifiers (`values-b+zh+Hant`) but
+ * the shared Compose resources only match language + region. */
 data class AppLanguage(val tag: String, val nameRes: Int)
 
 val SUPPORTED_LANGUAGES = listOf(
@@ -92,18 +87,9 @@ fun languageDisplayNameRes(languageTag: String): Int {
 }
 
 
-/**
- * Applies [tag] and restarts the whole app process.
- *
- * Recreating the Activity alone was not enough: the ViewModel, the playback
- * service and the shared Compose-resource cache all survive a recreate, and
- * each of them holds text resolved in the previous language (home shelves,
- * queue labels, player strings), so switching EN -> ID -> JA left a mix of
- * the old and new languages on screen. A process restart is the only point
- * where every one of those caches is guaranteed empty, so the new language
- * is the only one that can render. Playback stops; a language change is rare
- * and explicit, and a half-translated screen is worse.
- */
+/** Applies [tag] and restarts the whole app process. Recreating the Activity alone was not enough:
+ * the ViewModel, the playback service and the shared Compose-resource cache all survive a
+ * recreate. */
 internal fun applyAppLanguageAndRestart(context: Context, tag: String) {
     com.lilybloom.music.AppLocale.store(context, tag)
     AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
@@ -128,12 +114,8 @@ private const val TESTER_TAPS = 10
 /** A pause longer than this between taps starts the count again. */
 private const val TESTER_TAP_GAP_MS = 2_000L
 
-/**
- * Same frosted iOS alert as [LyricsSourcesDialog], but single-select rather
- * than checkable — there's no order or multiple-participation question here,
- * just one active language, so tapping a row applies it and closes the sheet
- * immediately rather than waiting on a separate Done action.
- */
+/** Same frosted iOS alert as [LyricsSourcesDialog], but single-select rather than checkable —
+ * there's no order or multiple-participation question here, just one active language. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AppLanguageDialog(

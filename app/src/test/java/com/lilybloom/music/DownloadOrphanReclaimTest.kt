@@ -10,16 +10,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 
-/**
- * Offline packages with nothing pointing at them are reclaimed — and a package
- * a download is still filling is not.
- *
- * A package directory holds the playlist, every segment, the lyrics and the
- * cover, so a package left behind by a process death is the largest garbage this
- * app creates; but the record that would make it "referenced" is written only
- * after the bytes, so a sweep that trusted references alone would delete a
- * download the moment it started.
- */
+/** Offline packages with nothing pointing at them are reclaimed — and a package a download is still
+ * filling is not. */
 class DownloadOrphanReclaimTest {
 
     @get:Rule

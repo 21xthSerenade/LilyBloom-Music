@@ -1,8 +1,6 @@
-/**
- * Party invites (JamInviteLink.kt): `https://lilybloom.kushagrasingh.in/invite/<CODE>`,
- * optionally `?server=<custom server>`, and `lilybloom://party/<CODE>`. On the
- * web the first is a route of this app (`/invite/:code`).
- */
+/** Party invites (JamInviteLink.kt): `https://lilybloom.kushagrasingh.in/invite/<CODE>`, optionally
+ * `?server=<custom server>`, and `lilybloom://party/<CODE>`. On the web the first is a route of
+ * this app (`/invite/:code`). */
 
 export const INVITE_ORIGIN = 'https://lilybloom.kushagrasingh.in';
 export const CODE_LENGTH = 6;

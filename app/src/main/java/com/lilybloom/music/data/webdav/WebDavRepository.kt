@@ -6,14 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URLDecoder
 
-/**
- * WebDAV library as [Song] rows, shaped like the on-device library so the
- * same Songs / Artists / Albums view can draw it.
- *
- * Stateless apart from [AppSettings]: every load re-lists the server. The
- * album of a track is its parent folder, which groups a "Music/Artist/Album"
- * remote layout back into releases without any tags.
- */
+/** WebDAV library as [Song] rows, shaped like the on-device library so the same Songs / Artists /
+ * Albums view can draw it. */
 object WebDavRepository {
 
     fun isConfigured(): Boolean =
@@ -52,11 +46,9 @@ object WebDavRepository {
         )
     }
 
-    /**
-     * The cover for a track: a picture filed beside it. Embedded pictures
-     * inside the audio itself are not read — that would be a ranged fetch per
-     * track at list time. See [RemoteArtwork][com.lilybloom.music.data.remote.RemoteArtwork].
-     */
+    /** The cover for a track: a picture filed beside it. Embedded pictures inside the audio itself
+     * are not read — that would be a ranged fetch per track at list time. See
+     * [RemoteArtwork][com.lilybloom.music.data.remote.RemoteArtwork]. */
     fun artworkFor(fileUrl: String, siblings: List<WebDavClient.Entry>): String? =
         com.lilybloom.music.data.remote.RemoteArtwork.pick(siblings.map { it.url })
 

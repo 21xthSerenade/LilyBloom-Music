@@ -155,11 +155,8 @@ object SpotifyImporter {
             Pair(playlistTitle, tracks)
         }
 
-    /**
-     * The YouTube Music song that is [track], or null if there is none: the
-     * best candidate by title, artist, length and album, and failing that the
-     * search's first hit.
-     */
+    /** The YouTube Music song that is [track], or null if there is none: the best candidate by
+     * title, artist, length and album, and failing that the search's first hit. */
     suspend fun matchTrack(track: SpotifyTrack): Song? {
         val query = listOf(track.title, track.artist).filter { it.isNotBlank() }.joinToString(" ")
         val candidates = YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()
@@ -231,11 +228,9 @@ object SpotifyImporter {
         return out
     }
 
-    /**
-     * Resolves a list of Spotify tracks to full Song objects using Innertube search.
-     * Optionally filters or prioritizes matches by specified [language].
-     * Reports real-time progress via [onProgress].
-     */
+    /** Resolves a list of Spotify tracks to full Song objects using Innertube search. Optionally
+     * filters or prioritizes matches by specified [language]. Reports real-time progress via
+     * [onProgress]. */
     suspend fun resolveToSongs(
         tracks: List<SpotifyImportTrack>,
         language: String? = null,

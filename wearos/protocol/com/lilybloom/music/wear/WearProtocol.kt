@@ -1,25 +1,8 @@
 package com.lilybloom.music.wear
 
-/**
- * The wire between the phone app and the watch app.
- *
- * One file, compiled into both — `:app` and `:wearos` each add this directory
- * as a source root — so a key renamed on one side cannot quietly stop matching
- * the other. Nothing here may reach for a class either app does not have.
- *
- * Which phone a watch talks to is not decided here at all. The Wearable Data
- * Layer only ever delivers between apps with the same package name *and* the
- * same signing key, so the dev watch app (`com.dev.lilybloom`) can only ever see
- * the dev phone app, and prod only prod. That is why the watch app takes the
- * phone app's application ids rather than ids of its own.
- *
- * Two channels:
- *  - **State**, phone → watch, as DataItems ([PATH_NOW_PLAYING], [PATH_QUEUE]).
- *    The Data Layer keeps the last one, so a watch app that opens while the
- *    phone is busy still draws the last thing that was playing at once.
- *  - **Commands**, watch → phone, as messages under [PATH_COMMAND]. The command
- *    is the last path segment and its argument, if any, the UTF-8 payload.
- */
+/** The wire between the phone app and the watch app. One file, compiled into both — `:app` and
+ * `:wearos` each add this directory as a source root — so a key renamed on one side cannot quietly
+ * stop matching the other. */
 object WearProtocol {
 
     /** Advertised by the phone app (res/values/wear.xml) so the watch can find it. */
@@ -33,12 +16,9 @@ object WearProtocol {
     const val PATH_COMMAND = "/lilybloom/command"
     const val PATH_OUTPUTS = "/lilybloom/outputs"
 
-    /**
-     * Phone → watch messages driving the watch as the speaker, the command as
-     * the last segment: [SPEAKER_LOAD], [SPEAKER_AHEAD], [SPEAKER_JUMP],
-     * [SPEAKER_PLAY], [SPEAKER_PAUSE], [SPEAKER_SEEK], [SPEAKER_REPEAT],
-     * [SPEAKER_VOLUME], [SPEAKER_STOP].
-     */
+    /** Phone → watch messages driving the watch as the speaker, the command as the last segment:
+     * [SPEAKER_LOAD], [SPEAKER_AHEAD], [SPEAKER_JUMP], [SPEAKER_PLAY], [SPEAKER_PAUSE],
+     * [SPEAKER_SEEK], [SPEAKER_REPEAT], [SPEAKER_VOLUME], [SPEAKER_STOP]. */
     const val PATH_SPEAKER = "/lilybloom/speaker"
 
     /** DataMap: [KEY_TRACKS] (the playing one first), [KEY_POSITION_MS], [KEY_PLAYING], [KEY_REPEAT]. */
@@ -62,20 +42,11 @@ object WearProtocol {
     const val SPEAKER_VOLUME = "volume"
     const val SPEAKER_STOP = "stop"
 
-    /**
-     * A ChannelClient channel the watch's player reads a track through. The
-     * watch writes the phone's own media URI (UTF), a byte position and a
-     * length (-1 for open-ended); the phone answers with a status byte
-     * ([STREAM_OK] or [STREAM_FAILED]), the length it can serve (-1 unknown),
-     * and then the bytes, through the same resolver and cache its own player
-     * reads from.
-     */
+    /** A ChannelClient channel the watch's player reads a track through. */
     const val PATH_STREAM = "/lilybloom/stream"
-    /**
-     * Phone → watch message: say what is installed. Answered with a
-     * [PATH_WATCH_INFO] DataItem ([KEY_VERSION_CODE], [KEY_VERSION_NAME],
-     * [KEY_APK_SHA256]) — one per watch, told apart by the item's node.
-     */
+    /** Phone → watch message: say what is installed. Answered with a [PATH_WATCH_INFO] DataItem
+     * ([KEY_VERSION_CODE], [KEY_VERSION_NAME], [KEY_APK_SHA256]) — one per watch, told apart by
+     * the item's node. */
     const val PATH_WATCH_INFO_REQUEST = "/lilybloom/watch/info_request"
     const val PATH_WATCH_INFO = "/lilybloom/watch/info"
     const val KEY_VERSION_CODE = "version_code"
@@ -122,11 +93,9 @@ object WearProtocol {
     /** Payload: an [KEY_OUTPUT_ID] from [PATH_OUTPUTS]. Routes the phone's audio there. */
     const val CMD_SELECT_OUTPUT = "select_output"
 
-    /**
-     * Make the watch the speaker. Like casting: the phone keeps its queue,
-     * paused, and drives the watch's player with [PATH_SPEAKER] messages. A
-     * phone output picked with [CMD_SELECT_OUTPUT] ends it.
-     */
+    /** Make the watch the speaker. Like casting: the phone keeps its queue, paused, and drives the
+     * watch's player with [PATH_SPEAKER] messages. A phone output picked with [CMD_SELECT_OUTPUT]
+     * ends it. */
     const val CMD_SPEAKER_WATCH = "speaker_watch"
 
     /** Watch → phone, payload a DataMap: the watch speaker's player state ([KEY_STATE] and friends). */

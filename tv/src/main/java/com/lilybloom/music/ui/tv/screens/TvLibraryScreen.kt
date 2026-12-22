@@ -58,11 +58,9 @@ private sealed class LibraryCategory(val key: String, val title: String) {
     class Collection(val shelf: HomeShelf) : LibraryCategory("shelf:${shelf.title}", shelf.title)
 }
 
-/**
- * Library, as Apple Music lays it out on tvOS: categories down the left, the
- * focused one's contents on the right. The sidebar follows focus, so moving
- * down it previews each category; Downloaded and On This Device open pages.
- */
+/** Library, as Apple Music lays it out on tvOS: categories down the left, the focused one's
+ * contents on the right. The sidebar follows focus, so moving down it previews each category;
+ * Downloaded and On This Device open pages. */
 @Composable
 fun TvLibraryScreen(
     viewModel: MainViewModel,

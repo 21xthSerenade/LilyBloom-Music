@@ -93,11 +93,9 @@ enum class DiscordActivityKind(val value: String, val verb: String, val label: S
     COMPETING("competing", "Competing in", "Competing"),
 }
 
-/**
- * The dialogs the Discord screen opens. Hoisted out to an enum because they are
- * rendered by the activity, above the tab bar and mini player, rather than
- * inside the scrolling screen where a full-screen scrim would be trapped.
- */
+/** The dialogs the Discord screen opens. Hoisted out to an enum because they are rendered by the
+ * activity, above the tab bar and mini player, rather than inside the scrolling screen where a
+ * full-screen scrim would be trapped. */
 enum class DiscordDialog { TOKEN, STATUS, ACTIVITY_TYPE, ACTIVITY_NAME, BUTTON_1, BUTTON_2 }
 
 private fun statusOf(value: String) =
@@ -147,14 +145,7 @@ private fun DiscordActivityKind.localizedLabel(): String =
 private fun DiscordActivityKind.localizedVerb(): String =
     localizedActivityCopy().getValue(this).second
 
-/**
- * Discord Rich Presence: the account it posts as, what the card says, and a
- * live preview of it.
- *
- * The preview is the point of the screen. Every field here changes something
- * about a card the user cannot see from inside this app — so it draws the card
- * as Discord will, from the track actually playing, and updates as they type.
- */
+/** Discord Rich Presence: the account it posts as, what the card says, and a live preview of it. */
 @Composable
 fun DiscordScreen(
     song: Song?,
@@ -534,14 +525,8 @@ private fun NoticeCard(text: String, onDismiss: () -> Unit) {
     }
 }
 
-/**
- * The card as Discord will draw it: heading, sleeve, an optional quality line, a
- * countdown, and up to two buttons.
- *
- * Deliberately not built from our own row primitives — this is a picture of
- * another app's UI, and the only way it does its job is by looking like one.
- * The buttons work, so it doubles as a way to check the links land.
- */
+/** The card as Discord will draw it: heading, sleeve, an optional quality line, a countdown, and up
+ * to two buttons. */
 @Composable
 private fun RichPresencePreview(
     song: Song?,
@@ -678,13 +663,9 @@ private fun PresenceButton(label: String, enabled: Boolean, onClick: () -> Unit)
     }
 }
 
-/**
- * Elapsed and total, either side of a plain track.
- *
- * Deliberately plain: Discord's own bar is a flat 4px rule, and the wavy
- * indicator this is otherwise shaped like would be this app's idiom leaking
- * into a picture of somewhere else.
- */
+/** Elapsed and total, either side of a plain track. Deliberately plain: Discord's own bar is a flat
+ * 4px rule, and the wavy indicator this is otherwise shaped like would be this app's idiom leaking
+ * into a picture of somewhere else. */
 @Composable
 private fun ProgressLine(positionMs: Long, durationMs: Long) {
     val fraction = if (durationMs > 0) {

@@ -19,16 +19,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/**
- * [TrackMasks] for the playing track and the next one, their stems worked out on one
- * background thread while Karaoke is on.
- *
- * Read from the very copy the player is reading: the cached rendition its URI resolves to,
- * or the local file. Automix may measure a lighter sibling rendition, but a mask is only any
- * use lined up sample for sample with the audio it is applied to, and another encode (let
- * alone another cut) is not that. Only bytes already on disk are read; a window the player
- * hasn't downloaded yet waits for it.
- */
+/** [TrackMasks] for the playing track and the next one, their stems worked out on one background
+ * thread while Karaoke is on. */
 class KaraokeMasks(context: Context) {
     data class Item(val id: String, val uri: Uri, val durationSeconds: Double)
 

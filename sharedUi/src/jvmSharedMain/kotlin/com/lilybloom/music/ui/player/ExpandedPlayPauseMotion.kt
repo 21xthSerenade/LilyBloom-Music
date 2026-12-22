@@ -29,12 +29,9 @@ import androidx.compose.ui.unit.Dp
 import com.lilybloom.music.ui.rememberIsForeground
 import kotlin.math.abs
 
-/**
- * Fits to consecutive frames of 60fps.design's Apple Music Play Pause Interaction,
- * not published Apple constants. The visible handoff shrinks and blurs the two
- * silhouettes; it does not expose a triangle split into two sharp polygons.
- * Keep the older shared morph unchanged for mini-player/navigation-bar callers.
- */
+/** Fits to consecutive frames of 60fps.design's Apple Music Play Pause Interaction, not published
+ * Apple constants. The visible handoff shrinks and blurs the two silhouettes; it does not expose a
+ * triangle split into two sharp polygons. */
 private object ExpandedPlayPauseSpec {
     const val Damping = 0.68f
     const val Stiffness = 170f
@@ -121,12 +118,9 @@ internal fun rememberExpandedPlayPauseMotion(
     return motion
 }
 
-/**
- * Original painters at every frame, including exact endpoints. Coordinated
- * scale/blur/opacity conceals replacement at reduced size, never two crisp
- * full-size icons. One spring phase makes a reversal continuous in both layers.
- * Native RenderEffect blur is ignored before Android 12; scale/opacity remain.
- */
+/** Original painters at every frame, including exact endpoints. Coordinated scale/blur/opacity
+ * conceals replacement at reduced size, never two crisp full-size icons. One spring phase makes a
+ * reversal continuous in both layers. */
 @Composable
 internal fun ExpandedPlayPauseGlyph(
     motion: ExpandedPlayPauseMotion,

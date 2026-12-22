@@ -5,11 +5,8 @@ import android.webkit.WebView
 import com.lilybloom.music.auth.CapturedSession
 import com.lilybloom.music.auth.WebSessionMode
 
-/**
- * Sign in from a bare cookie — what TV pairing hands over, where there is no
- * page to capture a session from. Everything past the session itself is the
- * phone's [MainViewModel.onWebSession].
- */
+/** Sign in from a bare cookie — what TV pairing hands over, where there is no page to capture a
+ * session from. Everything past the session itself is the phone's [MainViewModel.onWebSession]. */
 fun MainViewModel.onSignedIn(cookie: String, onComplete: (Boolean) -> Unit = {}) {
     val session = CapturedSession(
         cookie = cookie.trim(),
@@ -23,11 +20,8 @@ fun MainViewModel.onSignedIn(cookie: String, onComplete: (Boolean) -> Unit = {})
     onWebSession(session, WebSessionMode.SIGN_IN, onComplete)
 }
 
-/**
- * The sign-in WebView, set up for a television: the default embedded user agent
- * makes Google refuse the login as "not secure", and a remote needs the page to
- * be focusable.
- */
+/** The sign-in WebView, set up for a television: the default embedded user agent makes Google
+ * refuse the login as "not secure", and a remote needs the page to be focusable. */
 @SuppressLint("SetJavaScriptEnabled")
 fun configureTvSignInWebView(webView: WebView) {
     webView.apply {

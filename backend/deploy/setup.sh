@@ -1,14 +1,5 @@
-#!/usr/bin/env bash
-# One-shot installer for the Listen Together server on an Oracle Cloud
-# (or any Ubuntu 22.04/24.04) VM. Safe to re-run: it rebuilds and restarts.
-#
-#   sudo DOMAIN=jam.lilybloom.kushagrasingh.in bash deploy/setup.sh
-#
-# First run on a fresh VM also takes DEPLOY_PUBKEY (the public half of the
-# GitHub Actions deploy key) to create the restricted `deploy` user.
-#
-# Run it from the backend/ directory of a checkout on the VM. The DNS A record
-# for $DOMAIN must already point at this VM, or Caddy cannot get a certificate.
+# !/usr/bin/env bash One-shot installer for the Listen Together server on an Oracle Cloud (or any
+# Ubuntu 22.04/24.04) VM. Safe to re-run: it rebuilds and restarts.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 

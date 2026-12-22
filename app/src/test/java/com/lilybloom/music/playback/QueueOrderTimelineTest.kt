@@ -9,11 +9,9 @@ import org.junit.Test
 
 class QueueOrderTimelineTest {
 
-    /**
-     * Three windows whose *shuffled* order is 2, 0, 1 — standing in for
-     * ExoPlayer's unused random shuffle order while the app's own shuffle
-     * (which reorders the queue itself) is reported as on.
-     */
+    /** Three windows whose *shuffled* order is 2, 0, 1 — standing in for ExoPlayer's unused random
+     * shuffle order while the app's own shuffle (which reorders the queue itself) is reported as
+     * on. */
     private class ShuffledTimeline : Timeline() {
         private val shuffled = intArrayOf(2, 0, 1)
 

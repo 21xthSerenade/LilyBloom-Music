@@ -37,13 +37,7 @@ async function fetchPublished(): Promise<PublishedExtension | null> {
   return typeof body.version === 'string' && body.files ? (body as PublishedExtension) : null;
 }
 
-/**
- * Whether the site offers a newer extension than the one installed. The
- * manifest is re-read when the tab regains focus and every few minutes, so a
- * freshly packaged zip shows up without a reload; the installed version is
- * re-pinged on focus too (useExtension), so the notice clears once the user
- * reloads the extension.
- */
+/** Whether the site offers a newer extension than the one installed. */
 export function usePublishedExtension(): PublishedExtension | null {
   return (
     useQuery({

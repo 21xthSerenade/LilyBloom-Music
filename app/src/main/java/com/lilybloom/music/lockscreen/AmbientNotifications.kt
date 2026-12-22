@@ -4,19 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.lilybloom.music.island.DynamicIslandNotificationListener
 
-/**
- * Which other apps currently have a notification up, for the row of
- * icons at the foot of the ambient lock-screen player.
- *
- * Fed by [DynamicIslandNotificationListener] — the same optional
- * notification access the island already asks for, so the listener
- * grants it once for both. Only package names are kept, in posting
- * order: no notification text, sender or content is read or stored,
- * and the icons themselves are loaded from PackageManager when the
- * ambient screen draws. Without the access nothing is published, the
- * row simply is not there, and the player works exactly the same —
- * the permission is an extra, never a gate.
- */
+/** Which other apps currently have a notification up, for the row of icons at the foot of the
+ * ambient lock-screen player. */
 object AmbientNotifications {
 
     private const val PREFS_NAME = "lilybloom_ambient_notifications"
@@ -35,11 +24,8 @@ object AmbientNotifications {
             ?.filter { it.isNotBlank() }
             .orEmpty()
 
-    /**
-     * Replaces the list. Called by the listener on every post, removal
-     * and (re)connect, with the system's own active set, so a missed
-     * event corrects itself on the next one.
-     */
+    /** Replaces the list. Called by the listener on every post, removal and (re)connect, with the
+     * system's own active set, so a missed event corrects itself on the next one. */
     fun publish(context: Context, packages: List<String>) {
         val cleaned = packages.distinct().take(MAX_ICONS)
         prefs(context).edit()

@@ -4,41 +4,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/**
- * Decides how long [DownloadService] lives: when the drain starts, when it is
- * allowed to stop, and what happens to a track that arrives while it is
- * stopping.
- *
- * Split out of the service and kept free of Android types for one reason: this
- * is a small state machine around a race, and a race that is only ever reasoned
- * about is a race that comes back. Nothing here touches the platform, so the
- * concurrency can be driven by a test — a fake host that records the start ids
- * it was asked to stop for, and a drain pass the test can hold open while it
- * enqueues more work.
- *
- * ### The race it exists to close
- *
- * The drain finishes when its workers see an empty queue for a grace period.
- * Between that last look and the service actually stopping, a
- * [Downloads.enqueue] may land: it adds the track to the queue and starts the
- * service, which is already on its way out. The old code stopped
- * unconditionally, so whether that track was ever fetched came down to which
- * order two main-thread callbacks happened to run in — and when the service
- * lost, the row sat on "Queued" for the rest of the process, with [Downloads]
- * refusing a second tap because the id was still in its queue.
- *
- * Two separate guards, because there are two separate failure paths:
- *
- *  - **Work in the queue** ([hasWork]) is checked again after the last empty
- *    poll. If something arrived, the drain restarts instead of stopping. The
- *    notification has to be restarted with it, or the new drain runs invisibly
- *    while the shade keeps showing the track before last.
- *  - **A newer start request** is caught by [stopService], which is
- *    `stopSelfResult(lastStartId)` in production. If a start intent with a
- *    higher id beat the stop decision, that call returns false and the service
- *    is still alive — with no drain in it, which is the same stranding by
- *    another route. So a refused stop restarts the drain too.
- */
+/** Decides how long [DownloadService] lives: when the drain starts, when it is allowed to stop, and
+ * what happens to a track that arrives while it is stopping. */
 internal class DrainSupervisor(
     private val scope: CoroutineScope,
     /** Whether the queue still holds a track that was not fetched. */
@@ -56,14 +23,9 @@ internal class DrainSupervisor(
     private var drainJob: Job? = null
     private var reporterJob: Job? = null
 
-    /**
-     * The newest start request seen.
-     *
-     * This is the id [stopService] is asked about, and it is deliberately the
-     * newest rather than the one the drain began with: a stop request for an
-     * older id is exactly what the platform would ignore while a newer start is
-     * pending, which would leave a live service with nothing draining it.
-     */
+    /** The newest start request seen. This is the id [stopService] is asked about, and it is
+     * deliberately the newest rather than the one the drain began with: a stop request for an
+     * older id is exactly what the platform would ignore while a newer start is. */
     private var latestStartId = 0
 
     /** Whether a drain pass is in flight. */
@@ -75,14 +37,9 @@ internal class DrainSupervisor(
     /** The newest start id the service was started with. */
     val startId: Int get() = latestStartId
 
-    /**
-     * A start request arrived.
-     *
-     * Records the id even when a drain is already running — that is the whole
-     * point of the id, and a drain picking up new work from the queue needs no
-     * second one. @param drain false for a request that is not asking for work,
-     * such as the cancel-all action.
-     */
+    /** A start request arrived. Records the id even when a drain is already running — that is the
+     * whole point of the id, and a drain picking up new work from the queue needs no second one.
+     * @param drain false for a request that is not asking for work. */
     fun onStartCommand(startId: Int, drain: Boolean = true) {
         latestStartId = startId
         if (!drain || running) return
@@ -101,12 +58,8 @@ internal class DrainSupervisor(
         }
     }
 
-    /**
-     * The pass has returned: stop, or carry on.
-     *
-     * Runs inside the drain job, which is why it clears the field first rather
-     * than cancelling itself.
-     */
+    /** The pass has returned: stop, or carry on. Runs inside the drain job, which is why it clears
+     * the field first rather than cancelling itself. */
     private fun finish() {
         drainJob = null
         // Not "the queue was empty when the workers last looked" — that is a
@@ -124,13 +77,9 @@ internal class DrainSupervisor(
         if (!stopService(latestStartId)) begin()
     }
 
-    /**
-     * Stop now, whatever the queue says: the user asked for it.
-     *
-     * [Downloads.cancel] has already emptied the queue of the tracks being
-     * given up on by the time this is called, so only the jobs need tearing
-     * down.
-     */
+    /** Stop now, whatever the queue says: the user asked for it. [Downloads.cancel] has already
+     * emptied the queue of the tracks being given up on by the time this is called, so only the
+     * jobs need tearing down. */
     fun cancelAll() {
         drainJob?.cancel()
         drainJob = null

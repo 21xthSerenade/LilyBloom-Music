@@ -7,28 +7,15 @@ import com.lilybloom.music.playback.karaoke.StemSeparator
 
 /** One track's stems; see [com.lilybloom.music.playback.karaoke.KaraokeMasks]. */
 fun interface KaraokeMaskSource {
-    /**
-     * Fills [into] with each stem's share of every bin ([StemSeparator.STEMS] runs of
-     * [StemSeparator.BINS]) for [channel] of the frame centred on [trackSample] of a
-     * [sampleRate] stream, or returns false while that part isn't ready.
-     */
+    /** Fills [into] with each stem's share of every bin ([StemSeparator.STEMS] runs of
+     * [StemSeparator.BINS]) for [channel] of the frame centred on [trackSample] of a [sampleRate]
+     * stream, or returns false while that part isn't ready. */
     fun sharesAt(trackSample: Long, sampleRate: Int, channel: Int, into: FloatArray): Boolean
 }
 
-/**
- * Karaoke's stage of the [com.lilybloom.music.playback.audio.DspChain]: drums, bass, other
- * and vocals each set to their own level ([StemCut]), first in the chain so the cut works on
- * the track as decoded.
- *
- * While [enabled] the output is the input [latencyUs] later, masks or none, so a mask
- * arriving (or the slider moving) never shifts the audio; the sink takes the same amount
- * off the position it reports, which keeps the lyrics on what is heard. Turning it on or
- * off moves the audio by that much once. Stereo only: a mono stream has no centre to find.
- *
- * Masks are looked up by track sample, from the track time the sink sets in [blockTrackUs]
- * before each block. A gapless change reaches this sink before the service hears of it, so
- * [onStreamBoundary] moves to the `upcoming` source until [setSources] catches up.
- */
+/** Karaoke's stage of the [com.lilybloom.music.playback.audio.DspChain]: drums, bass, other and
+ * vocals each set to their own level ([StemCut]), first in the chain so the cut works on the track
+ * as decoded. */
 class KaraokeProcessor {
     @Volatile var enabled = false
 

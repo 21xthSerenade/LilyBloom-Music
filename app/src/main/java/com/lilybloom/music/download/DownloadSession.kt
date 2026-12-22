@@ -23,40 +23,7 @@ sealed interface DownloadProgress {
     val settled: Boolean get() = this is Done || this is Failed
 }
 
-/**
- * Everything downloaded since the app was opened, and whether the user has
- * looked at it yet.
- *
- * The gap this fills is between [Downloads.active] and [Downloads.saved].
- * `active` is only ever what is happening *right now* — a track leaves it the
- * instant it finishes, which is exactly the instant the user most wants to know
- * about it — and `saved` is a map of every file this app has ever written, with
- * nothing to distinguish the album from twenty minutes ago from one from last
- * March. Neither can answer "did the thing I asked for actually all arrive?",
- * and that is the only question a download manager exists to answer.
- *
- * Deliberately not persisted. This is a record of one sitting: the question it
- * answers is about a batch the user remembers starting, and after a restart
- * there is no such batch — what is on disk is then the whole truth and the
- * Downloads page is where to read it. Being a Kotlin object, the list dies with
- * the process, which is precisely the intended lifetime and needs no code.
- *
- * ### Why [State.visible] is not just "something is downloading"
- *
- * A download is the one thing in this app a user starts and walks away from, so
- * the moment it finishes is a moment nobody is watching. An indicator that
- * disappears the instant the last track lands is therefore an indicator that,
- * for the person who put their phone in their pocket, was never there at all —
- * they come back to a finished job with no trace of it and no way to tell a
- * completed album from one that failed on track nine.
- *
- * So it stays up until it has been *seen*, and "seen" is compared against when
- * the queue last went quiet rather than being a flag that is set once. That
- * comparison is what makes a visit during the download count for what it was:
- * checking in on it, not signing off on it. Look in halfway, close the sheet,
- * and the last track landing afterwards puts the indicator back — because the
- * thing being confirmed is the *outcome*, and the outcome hadn't happened yet.
- */
+/** Everything downloaded since the app was opened, and whether the user has looked at it yet. */
 object DownloadSession {
 
     data class Item(
@@ -84,12 +51,9 @@ object DownloadSession {
         /** Whether anything is still queued or running. */
         val busy: Boolean get() = waiting > 0
 
-        /**
-         * How far through the whole batch this is, counting a settled track as
-         * a whole one whichever way it settled — a failure is not progress, but
-         * it is finished, and a bar that can never fill because one track died
-         * reads as a download that is still going.
-         */
+        /** How far through the whole batch this is, counting a settled track as a whole one
+         * whichever way it settled — a failure is not progress, but it is finished, and a bar that
+         * can never fill because one track died reads as a download that is still going. */
         val fraction: Float
             get() {
                 if (items.isEmpty()) return 0f
@@ -110,37 +74,14 @@ object DownloadSession {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    /**
-     * A logical clock, shared by the ask order and the two timestamps.
-     *
-     * Not a wall clock, and not [System.nanoTime] either. These values are only
-     * ever compared with each other, and both real clocks can produce a
-     * comparison that lies: the wall clock can be set backwards by the user or
-     * by an NTP correction, and `nanoTime`'s origin is arbitrary and may be
-     * negative — which would put a first completion *before* the zero that means
-     * "never seen" and leave the indicator hidden for the one batch it most
-     * needed to report. A counter starting at zero has neither problem.
-     *
-     * Atomic because there is no single-writer discipline left to lean on:
-     * several downloads run at once now, so several threads are in [update] at
-     * the same time and [update] retries its block on contention — which means
-     * this can be called more than once for one logical event. Skipped values
-     * cost nothing, since every one of these is only ever compared with another
-     * for order.
-     */
+    /** A logical clock, shared by the ask order and the two timestamps. Not a wall clock, and not
+     * [System.nanoTime] either. */
     private val clock = AtomicLong(0L)
 
     private fun tick(): Long = clock.incrementAndGet()
 
-    /**
-     * A track has been accepted into the queue — or refused before it got there,
-     * which is still something the user asked for and is owed an answer about.
-     *
-     * Re-asking for a track already in the list resets it rather than adding a
-     * second row: a failed download retried from the manager is the same errand,
-     * and two rows for one song would leave the failure on screen next to its
-     * own retry.
-     */
+    /** A track has been accepted into the queue — or refused before it got there, which is still
+     * something the user asked for and is owed an answer about. */
     fun queued(song: Song, from: String? = null) {
         update { state ->
             val existing = state.items.indexOfFirst { it.videoId == song.videoId }
@@ -169,14 +110,9 @@ object DownloadSession {
 
     fun failed(videoId: String, reason: String) = set(videoId, DownloadProgress.Failed(reason))
 
-    /**
-     * Swap in the track that is actually being fetched.
-     *
-     * A music-video row is replaced by the catalogue track behind it on the way
-     * down (see [Downloads.run]), and that changes the title and the cover but
-     * not the id this list is keyed by — so this is a correction to a row, not a
-     * new one.
-     */
+    /** Swap in the track that is actually being fetched. A music-video row is replaced by the
+     * catalogue track behind it on the way down (see [Downloads.run]), and that changes the title
+     * and the cover but not the id this list is keyed by. */
     fun retitle(videoId: String, song: Song) {
         update { state ->
             val index = state.items.indexOfFirst { it.videoId == videoId }
@@ -233,16 +169,8 @@ object DownloadSession {
         }
     }
 
-    /**
-     * Read-modify-write on [_state], atomically.
-     *
-     * A plain `_state.value = block(_state.value)` was safe while one download
-     * ran at a time. With several in flight it is a lost-update race between
-     * four workers each posting progress a few times a second, and what gets
-     * lost is whole rows: two tracks reporting at once, and one of them stays
-     * on screen at whatever it last managed to write. [MutableStateFlow.update]
-     * is the compare-and-set version of the same line.
-     */
+    /** Read-modify-write on [_state], atomically. A plain `_state.value = block(_state.value)` was
+     * safe while one download ran at a time. */
     private inline fun update(block: (State) -> State) {
         _state.update(block)
     }

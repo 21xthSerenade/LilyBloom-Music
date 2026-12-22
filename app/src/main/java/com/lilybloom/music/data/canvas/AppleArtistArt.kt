@@ -17,18 +17,9 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.Locale
 
-/**
- * What Apple Music's artist page shows at the top: a hero photograph, usually
- * the artist's title logo drawn over it as a separate image, and for some
- * artists a looping video that stands in for the photograph.
- *
- * [logoUrl] is a transparent PNG, null for the many artists without one;
- * [logoAspect] is its width over its height, so the caller can size it without
- * waiting for the image to decode. [videoUrl] is an HLS playlist.
- *
- * [background] and [accent] are Apple's own colours for the photograph (as
- * ARGB), so the page can be tinted without decoding the image to find them.
- */
+/** What Apple Music's artist page shows at the top: a hero photograph, usually the artist's title
+ * logo drawn over it as a separate image, and for some artists a looping video that stands in for
+ * the photograph. */
 data class AppleArtistArt(
     val heroUrl: String,
     val logoUrl: String?,
@@ -44,22 +35,8 @@ data class AppleArtistArt(
 /** Apple's colours for this artist, in the form the palette takes. */
 fun AppleArtistArt.keyColors() = ArtworkKeyColors(Color(background), Color(accent))
 
-/**
- * Finds [AppleArtistArt] from nothing but an artist's name.
- *
- * Two public, unauthenticated requests: the iTunes search API turns the name
- * into an Apple Music artist id, and the artist's own music.apple.com page
- * carries its header art in the JSON it embeds for hydration. That JSON is not
- * an API Apple publishes, so every step here treats a surprise as "no art" —
- * the YouTube header is always underneath.
- *
- * A name is not an identity: Apple has a "Krsna" who is not YouTube's KR$NA,
- * and a search will happily return either. So a same-named Apple artist is only
- * taken when their catalogue shares a song or release title with the YouTube
- * page's own ([appleCatalogue]). Answers are cached per YouTube browse id,
- * since two channels with one name can deserve different answers. Most artists
- * have no logo; those, and every miss, are cached so a revisit costs nothing.
- */
+/** Finds [AppleArtistArt] from nothing but an artist's name. Two public, unauthenticated requests:
+ * the iTunes search API turns the name into an Apple Music artist id. */
 object AppleArtistArtRepository {
 
     private const val TAG = "AppleArtistArt"
@@ -79,29 +56,19 @@ object AppleArtistArtRepository {
 
     private val _updates = MutableStateFlow(0)
 
-    /**
-     * Ticks whenever a lookup settles. The page that asked for the art is not the
-     * only thing coloured by it — the bars above and below the page are drawn
-     * from outside it — so anything that reads [cached] re-reads on this.
-     */
+    /** Ticks whenever a lookup settles. The page that asked for the art is not the only thing
+     * coloured by it — the bars above and below the page are drawn from outside it — so anything
+     * that reads [cached] re-reads on this. */
     val updates: StateFlow<Int> = _updates
 
-    /**
-     * What is already known for the YouTube artist [browseId], without a
-     * request — null for a page never looked up *and* for one known to have
-     * nothing, which is the same thing to a caller that is only deciding what
-     * to draw first.
-     */
+    /** What is already known for the YouTube artist [browseId], without a request — null for a page
+     * never looked up *and* for one known to have nothing, which is the same thing to a caller
+     * that is only deciding what to draw first. */
     fun cached(browseId: String): AppleArtistArt? =
         synchronized(cache) { cache[browseId] }?.art
 
-    /**
-     * The header art for the YouTube artist [browseId], billed as [artistName],
-     * or null when Apple has none — or none that provably is this artist.
-     * [catalogue] gives the page's own song and release titles, and is only
-     * asked on a cache miss since it may cost a page fetch; with none, nothing
-     * can be proved and nothing is asked. Never throws.
-     */
+    /** The header art for the YouTube artist [browseId], billed as [artistName], or null when Apple
+     * has none — or none that provably is this artist. */
     suspend fun artFor(
         browseId: String,
         artistName: String,

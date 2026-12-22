@@ -3,28 +3,7 @@ import { installDiscordFetchRule } from './rules';
 
 declare const __DISCORD_PRESENCE__: boolean;
 
-/**
- * Discord rich presence (prompt §7.2), behind the DISCORD_PRESENCE build flag.
- *
- * This is user-token automation, as on the phone and the desktop: there is no
- * API for a third-party app to set a user's presence, so the gateway is opened
- * with the account's own token, read from a discord.com tab only when the user
- * clicks "Connect Discord". The token is kept in the extension's storage and
- * never sent to the page.
- *
- * Ports, with what changed:
- * - Gateway: com.my.kizzy.gateway.DiscordWebSocket. The same loop (connect,
- *   pump, back off 1 s doubling to 60 s), the heartbeat watchdog that drops a
- *   socket whose heartbeat went unanswered, and the replay of the last
- *   presence onto a new session. It identifies as Discord's web client, not
- *   as Android or the desktop app: the socket comes from a browser and carries
- *   the browser's own User-Agent, which an extension can't change.
- * - Activity: DiscordRPC.updateSong (timestamps with the rate divided out,
- *   the rate tag, buttons with {song_name} variables, external-asset artwork).
- * - An MV3 worker sleeps after 30 s without events. While the socket is up, a
- *   ping every 20 s keeps it awake (an extension API call resets the idle
- *   timer in Chrome and Firefox; Chrome 116+ also counts socket traffic).
- */
+/** Discord rich presence (prompt §7.2), behind the DISCORD_PRESENCE build flag. */
 
 /** LilyBloom Music's own Discord application (DiscordApplication.kt). */
 export const APPLICATION_ID = '1543679166967193620';
@@ -533,11 +512,9 @@ export async function openConnectPage(): Promise<void> {
   await browser.tabs.create({ url: browser.runtime.getURL('/discord.html') });
 }
 
-/**
- * DiscordLoginScreen.TOKEN_SNIPPET: Discord takes `localStorage` away from its
- * window once the app boots, but a fresh same-origin iframe still sees it.
- * Runs in the page's own world, only on the user's "Connect Discord".
- */
+/** DiscordLoginScreen.TOKEN_SNIPPET: Discord takes `localStorage` away from its window once the app
+ * boots, but a fresh same-origin iframe still sees it. Runs in the page's own world, only on the
+ * user's "Connect Discord". */
 function readToken(): string {
   try {
     const frame = document.createElement('iframe');
@@ -551,11 +528,9 @@ function readToken(): string {
   }
 }
 
-/**
- * Reads the token from a signed-in discord.com tab, opening one if there is
- * none, and keeps it once Discord confirms who it belongs to. Polls for two
- * minutes, which covers signing in from scratch in that tab.
- */
+/** Reads the token from a signed-in discord.com tab, opening one if there is none, and keeps it
+ * once Discord confirms who it belongs to. Polls for two minutes, which covers signing in from
+ * scratch in that tab. */
 export async function connectFromTab(onProgress: (message: string) => void): Promise<DiscordState> {
   let [tab] = await browser.tabs.query({ url: 'https://discord.com/*' });
   let opened = false;

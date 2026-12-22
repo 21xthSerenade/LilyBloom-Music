@@ -20,31 +20,7 @@ import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * Pulls a resolved stream onto disk.
- *
- * Two things here are not obvious and both are load-bearing:
- *
- *  - **Bounded ranges, not one long GET.** googlevideo paces a continuous
- *    response down to roughly playback speed — about 15kB/s, against 5.7MB/s
- *    for the same bytes asked for as ranges. That is the difference between a
- *    four-minute track saving in a second and saving in four minutes, and it is
- *    the same finding [ChunkedDataSource][com.lilybloom.music.playback.ChunkedDataSource]
- *    exists for.
- *  - **The client's own headers.** googlevideo bakes the identity that minted a
- *    URL into it as `c=`/`cver=` and compares that against the headers of the
- *    request that comes back for the bytes. Fetching with anything else is a
- *    403 — so the fetch is dressed as whatever the URL says made it, which
- *    [PlayerClient.forStreamUrl] can recover from the URL alone.
- *
- * Sequential rather than parallel. Ranges are served at line rate, and a
- * typical AAC track is four megabytes: splitting that across connections buys
- * nothing a user could perceive and costs the temp files and reassembly that a
- * cancelled download would then have to clean up.
- *
- * None of the above is true of a stream from a configured source rather than
- * from YouTube, which is what [fetchDirect] is for.
- */
+/** Pulls a resolved stream onto disk. Two things here are not obvious and both are load-bearing. */
 object Downloader {
 
     private const val TAG = "LilyBloom Music"
@@ -54,19 +30,7 @@ object Downloader {
 
     private const val BUFFER_BYTES = 64 * 1024
 
-    /**
-     * Fetch all of [stream] into [sink].
-     *
-     * @param maxKbps the ceiling [stream] was resolved under, needed again for
-     *   the re-resolve below. Resolving at a different one would pick a
-     *   different rung of the selected audio ladder, and the length check that guards the
-     *   resume would then fail a retry that had nothing wrong with it.
-     * @param requireM4a whether a re-resolve must remain AAC-in-MP4 for an
-     *   exported Music-folder destination.
-     * @param onProgress called as bytes land, with the running total and the
-     *   full size. Never called with a total of zero.
-     * @return how many bytes were written.
-     */
+    /** Fetch all of [stream] into [sink]. */
     suspend fun fetch(
         videoId: String,
         stream: StreamResolver.Stream,
@@ -106,11 +70,8 @@ object Downloader {
                 reresolved = true
                 Log.w(TAG, "re-resolving $videoId after HTTP ${response.code} at $position")
                 url = StreamResolver.resolveForDownload(videoId, maxKbps, requireM4a).url
-                // Resolving again re-runs the whole client walk, and a
-                // different client can answer with a different format. Resuming
-                // one stream into the middle of another produces a file that is
-                // the right length and unplayable, so a length that has moved
-                // is a failure rather than something to work around.
+                // Resolving again re-runs the whole client walk, and a different client can answer
+                // with a different format.
                 if (contentLength(url) != total) error("The stream changed mid-download — try again")
                 continue
             }
@@ -141,34 +102,8 @@ object Downloader {
         position
     }
 
-    /**
-     * Fetch all of [url] into [sink], for a stream that isn't googlevideo's.
-     *
-     * Deliberately not a parameterised [fetch], on two counts that both matter:
-     *
-     *  - **One GET, not ranges.** The chunk loop above exists to defeat
-     *    googlevideo's pacing, and nothing else paces bytes that way. Worse, a
-     *    server that ignores `Range` answers 200 with the whole file rather
-     *    than 206 with the slice asked for — and that loop would then write the
-     *    opening of the file into the middle of the output and commit something
-     *    the right length and unplayable.
-     *  - **The source's own headers.** A source hands them over alongside the
-     *    URL — see [SourceStream.headers][com.lilybloom.music.data.sources.SourceStream.headers]
-     *    — and they are whatever that server binds its links to. The
-     *    [PlayerClient] identity [fetch] recovers from a googlevideo URL means
-     *    nothing here.
-     *
-     * There is no re-resolve on a refusal either. [fetch] has one because a
-     * googlevideo URL is minted against a session that can be stood down
-     * mid-download; a source's URL that stops working has a server behind it
-     * with its own reasons, and the caller falling back to YouTube is a better
-     * answer than asking again.
-     *
-     * @param onProgress called as bytes land, and only when the response stated
-     *   a length to measure against — an unstated one leaves the progress
-     *   indeterminate rather than dividing by zero.
-     * @return how many bytes were written.
-     */
+    /** Fetch all of [url] into [sink], for a stream that isn't googlevideo's. Deliberately not a
+     * parameterised [fetch], on two counts that both matter. */
     suspend fun fetchDirect(
         url: String,
         headers: Map<String, String>,
@@ -210,22 +145,8 @@ object Downloader {
         }
     }
 
-    /**
-     * A container a source's file can be kept in, named for what its opening
-     * bytes say rather than for what the source called it.
-     *
-     * The bytes are the only witness worth believing here. Sources label
-     * loosely — `aac` for both raw ADTS and AAC-in-MP4, `flac` on an HLS
-     * playlist, nothing at all on an extensionless URL — and a download has to
-     * name the file before it is written. Filed under the wrong extension, a
-     * file either won't open or opens as the wrong thing.
-     *
-     * AIFF is deliberately absent: the player has no extractor for it, so a
-     * saved AIFF would be a download that can never be played back here.
-     *
-     * @param codec the codec this container settles on its own, or null when
-     *   it can carry several and only the source's own word can say which.
-     */
+    /** A container a source's file can be kept in, named for what its opening bytes say rather than
+     * for what the source called it. */
     internal enum class Container(val extension: String, val mimeType: String, val codec: String?) {
         FLAC("flac", "audio/flac", "flac"),
         WAV("wav", "audio/x-wav", "wav"),
@@ -245,21 +166,8 @@ object Downloader {
         data class Manifest(val dash: Boolean) : Probe
     }
 
-    /**
-     * Read the opening of a source URL and say what is there, or null when it
-     * is nothing a download can keep.
-     *
-     * Called on every candidate before it is allowed to win, not only on the
-     * winner. Some backends label an HLS playlist as FLAC (the reference addon
-     * serves one from an extensionless `/dash/{id}`), and fetched as a file
-     * that is a tiny `.flac` no player can open, reported as a success. A
-     * candidate that cannot be kept also must not win only to be thrown away,
-     * because that sends the download to YouTube past a copy that could have
-     * been kept.
-     *
-     * @param statedCodec what the source called it, which only breaks the tie
-     *   for an ID3-prefixed file. The bytes decide everything else.
-     */
+    /** Read the opening of a source URL and say what is there, or null when it is nothing a
+     * download can keep. */
     internal suspend fun probe(
         url: String,
         headers: Map<String, String>,
@@ -365,14 +273,8 @@ object Downloader {
         )
         .execute()
 
-    /**
-     * How many bytes the whole track is.
-     *
-     * Every progressive googlevideo URL carries it as `clen`, which costs no
-     * request at all. The `bytes=0-0` probe behind it is for the URLs that
-     * don't — the extraction failsafe can produce one — and reads the total out
-     * of the `Content-Range` header of a one-byte response.
-     */
+    /** How many bytes the whole track is. Every progressive googlevideo URL carries it as `clen`,
+     * which costs no request at all. */
     private fun contentLength(url: String): Long? {
         url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
             ?.takeIf { it > 0 }

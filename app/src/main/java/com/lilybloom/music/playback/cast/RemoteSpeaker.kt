@@ -4,17 +4,8 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 
-/**
- * Something other than this phone playing the phone's queue: a Cast receiver,
- * or the LilyBloom Music watch app as the speaker.
- *
- * The model is [CastPlayback]'s, and every receiver keeps to it: the phone's
- * player stays the owner of the *queue* and is held paused, the receiver owns
- * the *clock*, and the session player reports the receiver's state in place of
- * the paused local one — so the app, the notification, the widgets and the
- * watch all show what is actually playing. The phone moving to another track
- * loads it on the receiver; the receiver moving on moves the phone.
- */
+/** Something other than this phone playing the phone's queue: a Cast receiver, or the LilyBloom
+ * Music watch app as the speaker. */
 interface RemoteSpeaker {
     var sink: CastSink?
 

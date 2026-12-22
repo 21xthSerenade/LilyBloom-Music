@@ -1,10 +1,8 @@
 package com.lilybloom.music.download
 
-/**
- * The box walking [Mp4Sidx] and [ManifestFile] share: read-only, bounds-checked,
- * and quiet about anything malformed — a box that does not fit its parent ends
- * the list rather than throwing, so each caller decides what a short list means.
- */
+/** The box walking [Mp4Sidx] and [ManifestFile] share: read-only, bounds-checked, and quiet about
+ * anything malformed — a box that does not fit its parent ends the list rather than throwing, so
+ * each caller decides what a short list means. */
 internal object Mp4Boxes {
 
     class Box(val offset: Int, val headerLen: Int, val size: Int, val type: String) {
@@ -63,12 +61,9 @@ internal object Mp4Boxes {
         for (i in 0 until 8) b[off + i] = ((value shr (8 * (7 - i))) and 0xFF).toByte()
     }
 
-    /**
-     * One track's samples within a `moof`: where each sits in the segment and
-     * how long it lasts. Only the track [trackId] is read; a `base_data_offset`
-     * (an absolute file position, meaningless once the segment stands alone)
-     * returns null rather than a guess.
-     */
+    /** One track's samples within a `moof`: where each sits in the segment and how long it lasts.
+     * Only the track [trackId] is read; a `base_data_offset` (an absolute file position,
+     * meaningless once the segment stands alone) returns null rather than a guess. */
     class Sample(val offset: Int, val size: Int, val duration: Long)
 
     fun samples(bytes: ByteArray, moof: Box, trackId: Long, trexDuration: Long, trexSize: Long): List<Sample>? {

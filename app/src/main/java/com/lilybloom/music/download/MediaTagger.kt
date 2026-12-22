@@ -16,25 +16,9 @@ import java.io.InputStream
 import java.security.MessageDigest
 import kotlin.math.max
 
-/**
- * Embeds title, artist, album, lyrics and cover art into a track [Downloads]
- * just finished saving, so it reads correctly in a file manager or another
- * player rather than only inside this app, where the filename is otherwise
- * the only thing carrying that.
- *
- * Best-effort throughout, deliberately: the cover fetch is a network call
- * that can fail for reasons that have nothing to do with the download that
- * already succeeded, and [Mp4Tagger], [WebmTagger] and [FlacTagger] all fall
- * back to returning their input unchanged on anything they don't recognise.
- * Every step here is caught rather than left to propagate, because a download
- * this runs after has already landed — a tagging failure should cost the tags,
- * not the file.
- *
- * The lyrics are the one thing not fetched here. They come in as text from
- * [LyricsTag], started by [Downloads] early enough to overlap the transfer,
- * because that lookup races four services and is the one piece of this worth
- * not paying for in wall-clock time after the last byte has landed.
- */
+/** Embeds title, artist, album, lyrics and cover art into a track [Downloads] just finished saving,
+ * so it reads correctly in a file manager or another player rather than only inside this app,
+ * where the filename is otherwise the only thing carrying that. */
 object MediaTagger {
 
     private const val TAG = "LilyBloom Music"
@@ -42,39 +26,20 @@ object MediaTagger {
     /** Long side of the embedded cover — plenty for a lock screen or a car head unit, without ballooning the file. */
     private const val COVER_MAX_SIDE = 1000
 
-    /**
-     * How much of a FLAC has to be read to be sure the whole metadata chain is
-     * in hand — see [tagFlacStreaming].
-     *
-     * Enormously more than any real file needs: `STREAMINFO` is 34 bytes, a
-     * `SEEKTABLE` runs to tens of kilobytes on a long track, and the only block
-     * that could be large is an existing `PICTURE`, which this replaces anyway.
-     * Sized this way because the cost of guessing short is a fall back to the
-     * in-memory path, and the cost of this number being generous is a read that
-     * stops at the end of a small file regardless.
-     */
+    /** How much of a FLAC has to be read to be sure the whole metadata chain is in hand — see
+     * [tagFlacStreaming]. */
     private const val FLAC_HEAD_BYTES = 16 * 1024 * 1024
 
     private const val COPY_BUFFER = 64 * 1024
 
-    /**
-     * The containers there is a tagger for.
-     *
-     * A download can land as something else — `.wav` from a source that serves
-     * it, see [DownloadStore.storable] — and that file keeps the tags its
-     * filename carries and nothing more. Worth having no tagger for rather than
-     * a half-written one: a WAV's metadata lives in RIFF chunks that a good
-     * number of players ignore outright.
-     */
+    /** The containers there is a tagger for. A download can land as something else — `.wav` from a
+     * source that serves it, see [DownloadStore.storable] — and that file keeps the tags its
+     * filename carries and nothing more. */
     private val TAGGABLE = setOf("m4a", "webm", "flac")
 
-    /**
-     * Whether a file of [extension] gets tags at all.
-     *
-     * Asked by [Downloads] before it starts fetching anything that exists only
-     * to be tagged, so a `.wav` download doesn't spend four lyric lookups on a
-     * field it has nowhere to put.
-     */
+    /** Whether a file of [extension] gets tags at all. Asked by [Downloads] before it starts
+     * fetching anything that exists only to be tagged, so a `.wav` download doesn't spend four
+     * lyric lookups on a field it has nowhere to put. */
     fun carriesTags(extension: String): Boolean = extension in TAGGABLE
 
     /** @param lyrics what [LyricsTag] found, or null when there are none to write. */
@@ -84,13 +49,8 @@ object MediaTagger {
     internal fun artworkFor(context: Context, track: Song): Artwork? {
         val thumbnailUrl = track.thumbnailUrl
         if (thumbnailUrl.isNullOrBlank()) {
-            // Said out loud rather than returned as a quiet null. An album's own
-            // track rows carry no artwork — the release is billed once in the
-            // header — so a row that gets this far without having the release's
-            // cover filled in on the way (`MainViewModel.withArtwork`, and again
-            // at the tap in `MainActivity.startDownload`) saves a file with no
-            // cover in it, permanently and without complaint. This line is how
-            // that gets noticed.
+            // Said out loud rather than returned as a quiet null. An album's own track rows carry
+            // no artwork — the release is billed once in the header.
             Log.d(TAG, "no artwork url for ${track.videoId}; saving it without a cover")
             return null
         }
@@ -98,40 +58,16 @@ object MediaTagger {
         return fetchCover(track)
     }
 
-    /**
-     * One tagging pass at a time, across every download worker.
-     *
-     * Not about correctness — the four workers write four different files and
-     * never touch each other's. It is about the heap. [embed] reads the whole
-     * finished track into a `ByteArray`, hands it to a tagger that builds a
-     * second copy of it in a [ByteArrayOutputStream], and takes a third on
-     * `toByteArray()`; a 40MB FLAC is therefore ~120MB in flight for the length
-     * of one rewrite. Four of those at once is half a gigabyte of byte arrays
-     * on a heap this app already runs near the ceiling of, and the way it fails
-     * is the reason this is worth a lock: the `runCatching` below catches
-     * [Throwable], so an [OutOfMemoryError] thrown mid-rewrite was swallowed
-     * whole and the download completed — untagged, with no cover and no lyrics,
-     * and nothing in the log to say why. Which is exactly what "sometimes it
-     * saves the lyrics and sometimes it doesn't" looks like from outside.
-     *
-     * Serialising costs nothing that matters. Tagging is a memcpy against a
-     * transfer that just spent seconds on the network, and the workers are
-     * overlapping *lookups*, not rewrites.
-     */
+    /** One tagging pass at a time, across every download worker. Not about correctness — the four
+     * workers write four different files and never touch each other's. It is about the heap. */
     private val taggingLock = Mutex()
 
     /** Serialises creation of the shared artwork sidecar for album batches. */
     private val artworkFileLock = Any()
 
-    /**
-     * Keep a local copy of artwork independently of the audio container.
-     *
-     * Android's metadata readers do not consistently expose Matroska/WebM
-     * attachments, even when the cover is valid and other players can read it.
-     * The app therefore must not depend on extracting the attachment again to
-     * draw a downloaded Opus track. The same sidecar also gives downloaded
-     * album and playlist records an image that remains available offline.
-     */
+    /** Keep a local copy of artwork independently of the audio container. Android's metadata
+     * readers do not consistently expose Matroska/WebM attachments, even when the cover is valid
+     * and other players can read it. */
     internal fun persistArtwork(context: Context, sourceUrl: String?, artwork: Artwork?): String? {
         if (artwork == null || artwork.bytes.isEmpty()) return null
         return runCatching {
@@ -173,12 +109,9 @@ object MediaTagger {
             ?.let { Artwork(it, "image/jpeg") }
     }.getOrNull()
 
-    /**
-     * Sidecars no download record points at, older than a download could still
-     * be running. Deleting a track forgets its metadata but not the shared
-     * cover file, so without this sweep every cover ever downloaded is kept
-     * forever.
-     */
+    /** Sidecars no download record points at, older than a download could still be running.
+     * Deleting a track forgets its metadata but not the shared cover file, so without this sweep
+     * every cover ever downloaded is kept forever. */
     internal fun orphanedArtwork(
         root: File,
         referencedNames: Set<String>,
@@ -310,34 +243,9 @@ object MediaTagger {
         writeAll(context, uri, tagged)
     }
 
-    /**
-     * Tag a FLAC without ever holding it in memory.
-     *
-     * The in-memory route below is the general one because MP4 and WebM need it
-     * — an `moov` that grows shifts every `stco` offset after it, and a
-     * `Segment` size has to be rewritten in place — so both taggers have to be
-     * able to reach any byte of the file. FLAC has no such constraint: the
-     * metadata lives in a block chain at the front, nothing addresses itself by
-     * an absolute file offset, and the frames are copied through untouched. So
-     * the only part that has to be *read* is the front of the file, and the rest
-     * is a stream copy.
-     *
-     * That distinction is worth the extra path because FLAC is also the format
-     * this matters for. It is the one a download at the Lossless rung produces,
-     * and a 40MB track through [readAll] plus a tagger's two working copies is
-     * ~120MB of byte arrays for a job whose actual output is a few kilobytes of
-     * text and a cover. On a hi-res file it is enough to fail outright, and the
-     * way it failed was invisible: [OutOfMemoryError] is a [Throwable], the
-     * `runCatching` below catches those, and the download finished untagged with
-     * nothing said. Here the ceiling is the metadata region plus one 64kB
-     * buffer, whatever the track's length.
-     *
-     * @return true when the file has been dealt with — rewritten, or found to
-     *   have nothing to write. False asks the caller to fall back, which happens
-     *   only for a metadata region larger than [FLAC_HEAD_BYTES] or an I/O
-     *   failure, and is safe at any point: the original is untouched until the
-     *   finished copy replaces it in one move.
-     */
+    /** Tag a FLAC without ever holding it in memory. The in-memory route below is the general one
+     * because MP4 and WebM need it — an `moov` that grows shifts every `stco` offset after it, and
+     * a `Segment` size has to be rewritten in place. */
     private fun tagFlacStreaming(
         context: Context,
         uri: Uri,
@@ -420,12 +328,8 @@ object MediaTagger {
             context.contentResolver.openInputStream(uri)
         }
 
-    /**
-     * [InputStream.skip] is allowed to skip fewer bytes than asked for and does,
-     * on the wrapped streams a `content://` uri hands back. Landing one byte
-     * short here would splice the tail of a frame header onto the new metadata
-     * and produce a file that is the right length and unplayable.
-     */
+    /** [InputStream.skip] is allowed to skip fewer bytes than asked for and does, on the wrapped
+     * streams a `content://` uri hands back. */
     private fun InputStream.skipFully(count: Long) {
         var left = count
         while (left > 0) {

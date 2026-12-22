@@ -55,11 +55,9 @@ private enum class SettingsSheet { Theme, RefreshRate, Equalizer, Scrobbling, Ly
 
 private const val DefaultBlurb = "Playback, sound and display preferences for LilyBloom Music on this TV."
 
-/**
- * Settings, as tvOS lays it out: the app on the left with a plain description of
- * whatever row has focus, the grouped rows on the right. Values are written out
- * ("On", "6 s") and change in place on select; rows that need a choice open one.
- */
+/** Settings, as tvOS lays it out: the app on the left with a plain description of whatever row has
+ * focus, the grouped rows on the right. Values are written out ("On", "6 s") and change in place
+ * on select; rows that need a choice open one. */
 @Composable
 fun TvSettingsScreen(
     viewModel: MainViewModel,

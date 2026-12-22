@@ -63,23 +63,9 @@ private val DefaultHighlight = { Highlight.Default }
 private val DefaultShadow = { Shadow.Default }
 private val DefaultOnDrawBackdrop: DrawScope.(DrawScope.() -> Unit) -> Unit = { it() }
 
-/**
- * Opt-in shared blur: every surface sampling the same [LayerBackdrop] with an
- * equal [key] reuses one blurred copy of the union of their rects (plus
- * [marginPx] of real neighbours for the blur to sample), instead of each
- * surface recording and blurring its own crop. [effects] is the shared stage
- * (colour controls and blur, at the surface's backdrop scale); the surface's
- * own effects then run on its crop of that copy — or, with [directDraw] where
- * there are none left (no lens), the crop is drawn as-is and the surface
- * keeps no layer or effect chain of its own at all.
- *
- * [cadenceMs] is the shortest gap between shared re-records while the source
- * keeps changing. A surface the recorded union does not cover yet always
- * re-records synchronously before it draws, so no surface ever shows an
- * empty or stale-edged first frame. Anything the shared path cannot place
- * (no coordinates yet, a backdrop that is not a [LayerBackdrop]) falls back
- * to the per-surface recording unchanged.
- */
+/** Opt-in shared blur: every surface sampling the same [LayerBackdrop] with an equal [key] reuses
+ * one blurred copy of the union of their rects (plus [marginPx] of real neighbours for the blur to
+ * sample). */
 class SharedBlurSpec(
     val key: Any,
     val marginPx: Float,
@@ -140,11 +126,9 @@ fun Modifier.drawBackdrop(
     onDrawBackdrop: DrawScope.(drawBackdrop: DrawScope.() -> Unit) -> Unit = DefaultOnDrawBackdrop,
     onDrawSurface: (DrawScope.() -> Unit)? = null,
     onDrawFront: (DrawScope.() -> Unit)? = null,
-    // Vendored addition: records the backdrop into a layer at this fraction of the
-    // surface resolution and draws it scaled back up, so the RenderEffect chain
-    // processes far fewer pixels. Pixel-sized effect parameters (blur radius, lens
-    // refraction) must be pre-multiplied by the same factor by the caller; the blur
-    // hides the upscaling. 1f keeps the original full resolution behavior.
+    // Vendored addition: records the backdrop into a layer at this fraction of the surface
+    // resolution and draws it scaled back up, so the RenderEffect chain processes far fewer
+    // pixels.
     backdropScale: Float = 1f,
     // Vendored addition: share one blurred copy with sibling surfaces; see
     // [SharedBlurSpec]. The shared stage's pixel parameters follow the same
@@ -262,13 +246,9 @@ private class DrawBackdropElement(
         node.onDrawSurface = onDrawSurface
         node.onDrawFront = onDrawFront
         node.backdropScale = backdropScale
-        // An effects change is a new RenderEffect chain over the
-        // same captured pixels, never a reason to re-capture them:
-        // the chain is reapplied to the recorded layer, and a
-        // padding or scale change still re-records through the
-        // recorded-size check. Forcing a record here made every
-        // animated glass parameter (the pill's lens, a menu's
-        // fresh lambdas) re-capture its backdrop every frame.
+        // An effects change is a new RenderEffect chain over the same captured pixels, never a
+        // reason to re-capture them: the chain is reapplied to the recorded layer, and a padding
+        // or scale change still re-records through the recorded-size check.
         if (effectsChanged) node.refreshEffects()
     }
 
@@ -343,13 +323,9 @@ private class DrawBackdropNode(
 
     private var graphicsLayer: GraphicsLayer? = null
 
-    // Cached blur: the recorded backdrop layer is reused between draws and
-    // only re-recorded on a slow cadence (or when size/effects/backdrop
-    // change), instead of re-running the capture and effect chain on every
-    // frame a glass surface draws. Every liquid-glass surface shares this
-    // node — bottom bar, mini player, top bar, tab pill, menus — so they
-    // all get the cache. A skipped record schedules one refresh draw, so
-    // the blur still settles on the current content shortly after.
+    // Cached blur: the recorded backdrop layer is reused between draws and only re-recorded on a
+    // slow cadence (or when size/effects/backdrop change), instead of re-running the capture and
+    // effect chain on every frame a glass surface draws.
     internal var forceRecord = true
     private var lastRecordNanos = 0L
     private var recordedSize: IntSize? = null
@@ -432,14 +408,9 @@ private class DrawBackdropNode(
                 ?.let { runCatching { it.positionInWindowCompat() }.getOrNull() }
             val movedFar = position != null && recordedPosition != null &&
                 (position - recordedPosition!!).getDistance() > CACHE_MOVE_PX
-            // Surfaces share one frame budget: a static surface
-            // whose cadence lands in the same frame as another
-            // surface's record waits for its scheduled refresh
-            // instead of stacking captures into one frame. A moved
-            // or resized surface is never held back. A source that
-            // has not changed since the last record (a still, a
-            // parked page) earns no cadence record at all: the
-            // cached blur is already the current picture.
+            // Surfaces share one frame budget: a static surface whose cadence lands in the same
+            // frame as another surface's record waits for its scheduled refresh instead of
+            // stacking captures into one frame. A moved or resized surface is never held back.
             val sourceChanged = backdrop.contentVersion.let {
                 it < 0L || it != recordedVersion
             }
@@ -465,11 +436,9 @@ private class DrawBackdropNode(
                 recordedVersion = backdrop.contentVersion
                 forceRecord = false
             } else if (!refreshPending) {
-                // One delayed refresh so the cached blur catches up with
-                // the content behind it, without recording every frame.
-                // Over a still source that check is rare: it only has to
-                // notice the source moving again, and the move itself
-                // usually redraws this surface anyway.
+                // One delayed refresh so the cached blur catches up with the content behind it,
+                // without recording every frame. Over a still source that check is rare: it only
+                // has to notice the source moving again, and the move itself usually redraws this
                 scheduleRefresh(
                     if (sourceChanged) {
                         (CACHE_REFRESH_MS - elapsedMs).coerceIn(16, CACHE_REFRESH_MS)
@@ -561,12 +530,9 @@ private class DrawBackdropNode(
         }
     }
 
-    /**
-     * Draw from the shared blurred copy, recording it first when this
-     * surface is not covered yet or the source moved past the cadence.
-     * False when the shared path cannot place this surface, leaving the
-     * per-surface recording to draw exactly as it always has.
-     */
+    /** Draw from the shared blurred copy, recording it first when this surface is not covered yet
+     * or the source moved past the cadence. False when the shared path cannot place this surface,
+     * leaving the per-surface recording to draw exactly as it always has. */
     private fun DrawScope.drawSharedBackdrop(): Boolean {
         val spec = sharedBlur ?: return false
         val layerBackdrop = backdrop as? LayerBackdrop ?: return false

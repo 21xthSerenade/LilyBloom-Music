@@ -67,21 +67,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/**
- * The lyric video studio as its own full-screen page, the way the poster
- * editor is one: pushed the moment it is asked for, with the lyrics and
- * the sleeve loading behind a centred popup while the page settles, so
- * opening it from the Library, a playlist or the player never leaves a
- * frozen screen waiting on the network. The popup dismisses itself when
- * the first preview frame is ready; where the lyrics cannot be loaded it
- * says so plainly and offers a retry or a way out.
- *
- * The shell hides its bottom and mini bars while this route is up (see
- * the route check beside the bars in the main activity), and the song is
- * paused for the visit there too, resuming on the way out if it was
- * playing — the export cuts its audio from the file, so neither touches
- * the rendered video.
- */
+/** The lyric video studio as its own full-screen page, the way the poster editor is one: pushed the
+ * moment it is asked for, with the lyrics and the sleeve loading behind a centred popup while the
+ * page settles, so opening it from the Library. */
 @Composable
 internal fun LyricVideoScreen(
     song: Song,
@@ -99,11 +87,8 @@ internal fun LyricVideoScreen(
     var attempt by remember(song.videoId) { mutableIntStateOf(0) }
     var load by remember(song.videoId) { mutableStateOf<LyricVideoLoad?>(null) }
     var cover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
-    // The small sleeve rung the list or player already cached, asked
-    // for beside the full cover: it lands first and stands as the
-    // loading placeholder, so the wait is this song's colours from
-    // the first frame instead of a blank page until the large
-    // rendition arrives.
+    // The small sleeve rung the list or player already cached, asked for beside the full cover: it
+    // lands first and stands as the loading placeholder.
     var placeholderCover by remember(song.videoId) { mutableStateOf<Bitmap?>(null) }
     var studioReady by remember(song.videoId) { mutableStateOf(false) }
     // Which lyrics source the fetch is asking right now, named in the
@@ -118,16 +103,9 @@ internal fun LyricVideoScreen(
         fetchingSource = null
         cover = null
         placeholderCover = null
-        // Artwork and lyrics together, at the same priority, the way
-        // the player asks for them: the sleeve used to wait for the
-        // lyrics race to finish before it was even requested, so the
-        // studio's first frame paid both waits end to end. Whichever
-        // lands first is kept — the sleeve becomes the loading
-        // placeholder below — and the studio opens when both have,
-        // so its first frame is still the one with the artwork in it.
-        // A sleeve that cannot be fetched leaves the painter its
-        // plain ground, as before. Both halves are per-song cached,
-        // so a reopened studio usually finds them already here.
+        // Artwork and lyrics together, at the same priority, the way the player asks for them: the
+        // sleeve used to wait for the lyrics race to finish before it was even requested, so the
+        // studio's first frame paid both waits end to end.
         coroutineScope {
             val coverJob = async {
                 song.thumbnailUrl?.let { loadLyricVideoCover(context, it) }
@@ -160,14 +138,9 @@ internal fun LyricVideoScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         val loaded = load as? LyricVideoLoad.Loaded
-        // While the first frame is still being fetched, the sleeve
-        // sits blurred behind the popup, so the wait already looks
-        // like this song rather than a blank page: the small cached
-        // rung first, the full cover in its place when it lands.
-        // The blur is drawn once — stepped down, then the painter's
-        // own box blur — and stretched with bilinear filtering, so
-        // it reads as soft colour, never as pixel blocks. No effect
-        // runs per frame for it.
+        // While the first frame is still being fetched, the sleeve sits blurred behind the popup,
+        // so the wait already looks like this song rather than a blank page: the small cached rung
+        // first, the full cover in its place when it lands.
         val placeholder = cover ?: placeholderCover
         if (placeholder != null && (load == null || !studioReady)) {
             val blurred = remember(placeholder) {
@@ -220,13 +193,9 @@ internal fun LyricVideoScreen(
     }
 }
 
-/**
- * The studio over the player, for the lyrics share flow: the same
- * full-screen page, with its own title row and close button where the
- * route's top bar would be, and the same loading popup until the first
- * frame is ready. The request is already in hand here, so only the
- * sleeve and the first frame are waited on.
- */
+/** The studio over the player, for the lyrics share flow: the same full-screen page, with its own
+ * title row and close button where the route's top bar would be, and the same loading popup until
+ * the first frame is ready. */
 @Composable
 internal fun LyricVideoSheet(
     hazeState: HazeState,
@@ -302,15 +271,9 @@ internal fun LyricVideoSheet(
     }
 }
 
-/**
- * The wait, in the updater's own shape: a centred frosted card over a
- * flat scrim, a spinner and a formal "Please wait…" while the lyrics and
- * artwork load, dismissing itself the moment the studio's first frame is
- * ready. Where the load ends without lyrics, the same card says so and
- * stacks its actions under the message — Try Again, then Close — rather
- * than leaving a spinner turning over a dead end. Nothing here is a
- * system dialog; the card samples the same haze as the rest of the app.
- */
+/** The wait, in the updater's own shape: a centred frosted card over a flat scrim, a spinner and a
+ * formal "Please wait…" while the lyrics and artwork load, dismissing itself the moment the
+ * studio's first frame is ready. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun LyricVideoLoadingPopup(
@@ -433,14 +396,9 @@ private fun LyricVideoLoadingPopup(
     }
 }
 
-/**
- * [cover] softened for the loading ground: halved down to a small
- * intermediate — each step keeps the detail the next spreads, where
- * one jump to a thumbnail threw it into blocks — then the painter's
- * box blur over it. Drawn once per sleeve, on a bitmap small enough
- * that the passes cost nothing; the stretch to full screen is
- * bilinear, so the result is a smooth wash of the sleeve's colours.
- */
+/** [cover] softened for the loading ground: halved down to a small intermediate — each step keeps
+ * the detail the next spreads, where one jump to a thumbnail threw it into blocks — then the
+ * painter's box blur over it. */
 private fun smoothPlaceholder(cover: Bitmap): Bitmap {
     var current = cover
     while (current.width > PLACEHOLDER_PX * 2 || current.height > PLACEHOLDER_PX * 2) {

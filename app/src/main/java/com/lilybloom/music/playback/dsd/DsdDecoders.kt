@@ -1,10 +1,8 @@
 package com.lilybloom.music.playback.dsd
 
-/**
- * Reads a DSD stream's bytes in the container's own layout and hands them on
- * interleaved and most-significant-bit first, whichever container and bit
- * order they came from. One [consume] per [readSize] bytes of file.
- */
+/** Reads a DSD stream's bytes in the container's own layout and hands them on interleaved and
+ * most-significant-bit first, whichever container and bit order they came from. One [consume] per
+ * [readSize] bytes of file. */
 class DsdRawSource(val format: DsdFormat) {
     private val normalized = ByteArray(8192)
     var bytePosition: Long = 0; private set

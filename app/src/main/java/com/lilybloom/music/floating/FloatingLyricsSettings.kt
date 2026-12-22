@@ -60,17 +60,9 @@ import com.lilybloom.music.ui.screens.SettingsRow
 import com.lilybloom.music.ui.screens.SettingsSubRow
 import kotlin.math.roundToInt
 
-/**
- * Floating lyrics in Settings, as its own setup page entered from
- * the main Settings page beside Dynamic Island and Ambient, with
- * back returning there: the switch, the one permission it needs
- * with its live state, and the style that shapes the bubble and
- * popup. This page is the one place that style is edited; the
- * popup's gear opens it rather than carrying a second copy of
- * every control. Turning it on without the permission opens the guide popup;
- * returning from the system screen reopens it on the ready state.
- * Nothing else in the app is gated on the switch or the permission.
- */
+/** Floating lyrics in Settings, as its own setup page entered from the main Settings page beside
+ * Dynamic Island and Ambient, with back returning there: the switch, the one permission it needs
+ * with its live state. */
 @Composable
 internal fun FloatingLyricsSettingsSection() {
     val context = LocalContext.current
@@ -507,13 +499,9 @@ private fun FloatingCustomColorSliders(
     }
 }
 
-/**
- * The elegant in-app guide for the one permission floating lyrics
- * needs, in the same popup language as the ambient guide: what it is,
- * the single step with its live state, and Later as a real answer.
- * The switch stays on either way; granting the permission brings the
- * bubble up without another tap.
- */
+/** The elegant in-app guide for the one permission floating lyrics needs, in the same popup
+ * language as the ambient guide: what it is, the single step with its live state, and Later as a
+ * real answer. */
 @Composable
 internal fun FloatingPermissionPopup(
     permissionGranted: Boolean,

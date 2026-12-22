@@ -60,19 +60,8 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
 
-/**
- * The Profile page: who is signed in, the counts that belong to that
- * account, and every integration hanging off it, in one iOS-style grouped
- * list. The cards follow the Appearance Liquid Glass setting through
- * [lightweightLiquidGlass] — translucent with a bright rim while it is on,
- * a clean flat fill while it is off — with the structure identical in both
- * states and a neutral white accent in either theme.
- *
- * [likedCount] and [playlistCount] are the real account counts, or null
- * while the library behind them is still loading, so the card shows a dash
- * rather than a made-up zero. The streak is read on the page itself, from
- * the same on-device listening record as Home and Library.
- */
+/** The Profile page: who is signed in, the counts that belong to that account, and every
+ * integration hanging off it, in one iOS-style grouped list. */
 @Composable
 fun AccountAndScrobblingScreen(
     signedIn: Boolean,
@@ -540,12 +529,8 @@ fun AccountAndScrobblingScreen(
     }
 }
 
-/**
- * The large account card at the head of Profile: avatar, name, email and
- * the YouTube Music connection state, with the liked, playlist and streak
- * counts along the foot. Tapping it switches account while signed in and
- * starts sign-in while signed out, as the account card it replaces did.
- */
+/** The large account card at the head of Profile: avatar, name, email and the YouTube Music
+ * connection state, with the liked, playlist and streak counts along the foot. */
 @Composable
 private fun ProfileAccountCard(
     signedIn: Boolean,
@@ -716,12 +701,8 @@ private fun ProfileStat(value: String, label: String, modifier: Modifier = Modif
     }
 }
 
-/**
- * One inset group of Profile rows: an uppercase neutral header, the glass
- * or flat card under it, and an optional plain-language [footer]. Unlike
- * the Settings group it carries no coloured dot, so the page accent stays
- * neutral white in both Liquid Glass states.
- */
+/** One inset group of Profile rows: an uppercase neutral header, the glass or flat card under it,
+ * and an optional plain-language [footer]. */
 @Composable
 private fun ProfileGroup(
     header: String,
@@ -764,11 +745,8 @@ private fun ProfileGroup(
     }
 }
 
-/**
- * A Profile row: a glyph in a neutral circle, the title (and optional
- * subtitle or badge), then on the right either [trailing], the status
- * [value], and a chevron where the row leads somewhere.
- */
+/** A Profile row: a glyph in a neutral circle, the title (and optional subtitle or badge), then on
+ * the right either [trailing], the status [value], and a chevron where the row leads somewhere. */
 @Composable
 private fun ProfileRow(
     icon: ImageVector? = null,

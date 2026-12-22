@@ -6,15 +6,8 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/**
- * androidx Palette's colour cut, for the desktop, where the library itself
- * (which takes an `android.graphics.Bitmap`) cannot run.
- *
- * Ported step for step from `Palette.Builder.generate` and `ColorCutQuantizer`
- * (palette 1.0.0) so a cover yields the same swatches on both platforms: the
- * same 112x112 nearest-neighbour downscale, the same RGB555 histogram, the same
- * median cut by box volume and the same default filter.
- */
+/** androidx Palette's colour cut, for the desktop, where the library itself (which takes an
+ * `android.graphics.Bitmap`) cannot run. */
 internal object PaletteQuantizer {
 
     private const val RESIZE_BITMAP_AREA = 112 * 112
