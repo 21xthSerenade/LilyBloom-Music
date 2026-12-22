@@ -758,7 +758,6 @@
         <item quantity="many">%1$d miesięcy słuchania</item>
         <item quantity="other">%1$d miesięcy słuchania</item>
     </plurals>
-    <string name="hebrew">Hebrajski</string>
     <string name="switch_to_grid_view">Przełącz na widok siatki</string>
     <string name="grid_view">Siatka</string>
     <string name="list_view">Lista</string>

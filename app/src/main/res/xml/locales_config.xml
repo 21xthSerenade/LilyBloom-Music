@@ -13,7 +13,6 @@
     <locale android:name="zh" />
     <locale android:name="zh-CN" />
     <locale android:name="zh-TW" />
-    <locale android:name="he" />
     <locale android:name="it" />
     <locale android:name="tr" />
     <locale android:name="th" />
