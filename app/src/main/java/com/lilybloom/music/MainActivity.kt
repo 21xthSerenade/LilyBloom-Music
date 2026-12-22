@@ -719,6 +719,27 @@ private fun FloatingSettingsReveal(onReveal: () -> Unit) {
     }
 }
 
+/** Invite and floating-gear reveals, kept out of the app composition's method. */
+@Composable
+private fun RevealEffects(
+    signedIn: Boolean,
+    activeJamInviteCode: String?,
+    onJamInvite: (String, String?) -> Unit,
+    onFloatingSettings: () -> Unit,
+    onSignedInInvite: () -> Unit,
+) {
+    val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(incomingJamInvite) {
+        val invite = incomingJamInvite ?: return@LaunchedEffect
+        onJamInvite(invite.code, invite.serverUrl)
+        JamInviteLink.handled()
+    }
+    FloatingSettingsReveal(onFloatingSettings)
+    LaunchedEffect(signedIn, activeJamInviteCode) {
+        if (signedIn && activeJamInviteCode != null) onSignedInInvite()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LilyBloomApp(
@@ -1136,36 +1157,31 @@ private fun LilyBloomApp(
     val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
     val addonCeiling = collectAddonCeiling()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
-    val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
-
-    // An invite is navigation and an action: reveal the Jam settings page now,
-    // then let that page join once an account is available. Keeping the code
-    // here lets a sign-in round trip return to the invite it started from.
-    LaunchedEffect(incomingJamInvite) {
-        val invite = incomingJamInvite ?: return@LaunchedEffect
-        activeJamInviteCode = invite.code
-        activeJamInviteServer = invite.serverUrl
-        dismissPlayer()
-        replayStory = null
-        showReplayShare = false
-        webSession = null
-        navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
-        JamInviteLink.handled()
-    }
-    FloatingSettingsReveal {
-        dismissPlayer()
-        replayStory = null
-        showReplayShare = false
-        webSession = null
-        navigator.reset(AppRoute.Settings)
-    }
-    LaunchedEffect(signedIn, activeJamInviteCode) {
-        if (signedIn && activeJamInviteCode != null) {
+    RevealEffects(
+        signedIn = signedIn,
+        activeJamInviteCode = activeJamInviteCode,
+        onJamInvite = { code, server ->
+            activeJamInviteCode = code
+            activeJamInviteServer = server
+            dismissPlayer()
+            replayStory = null
+            showReplayShare = false
+            webSession = null
+            navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
+        },
+        onFloatingSettings = {
+            dismissPlayer()
+            replayStory = null
+            showReplayShare = false
+            webSession = null
+            navigator.reset(AppRoute.Settings)
+        },
+        onSignedInInvite = {
             navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
-        }
-    }
+        },
+    )
     val account by viewModel.account.collectAsStateWithLifecycle()
     val selectedChannelName by viewModel.selectedChannelName.collectAsStateWithLifecycle()
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
@@ -1489,154 +1505,59 @@ private fun LilyBloomApp(
         }
     }
 
-    val homeListState = rememberLazyListState()
-    val exploreListState = rememberLazyListState()
-    val moodGenreListState = rememberLazyListState()
-    val libraryListState = rememberLazyListState()
-    val historyListState = rememberLazyListState()
-    val libraryShowAllGridState = rememberLazyGridState()
-    val moodsGridState = rememberLazyGridState()
-    val searchListState = rememberLazyListState()
-    val mixesListState = rememberLazyListState()
-    val currentListState = when (selectedTab) {
-        TAB_HOME -> homeListState
-        TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
-        TAB_RADIO -> mixesListState
-        TAB_LIBRARY -> libraryListState
-        else -> searchListState
-    }
-
-    // Pull-to-refresh: the drag lives with the feed, but the indicator is the
-    // line under the top bar, so the state has to be visible to both.
-    val homePull = rememberPullToRefreshState()
-    val explorePull = rememberPullToRefreshState()
-    val libraryPull = rememberPullToRefreshState()
-    val mixesPull = rememberPullToRefreshState()
-    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
-    val currentFeed = when {
-        route != null || detail != null -> null
-        selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
-        selectedTab == TAB_EXPLORE -> MainViewModel.Feed.EXPLORE
-        selectedTab == TAB_LIBRARY -> MainViewModel.Feed.LIBRARY
-        selectedTab == TAB_RADIO -> MainViewModel.Feed.MIXES
-        else -> null
-    }
-    // The lead shelf is listening history, so opening Home after playing
-    // something is exactly when it needs re-fetching.
-    LaunchedEffect(currentFeed) {
-        if (currentFeed == MainViewModel.Feed.HOME) viewModel.onHomeShown()
-        // Likewise for Library: a playlist created or a song liked since it
-        // was last fetched is a change to exactly this page.
-        if (currentFeed == MainViewModel.Feed.LIBRARY) viewModel.onLibraryShown()
-    }
-    // Keyed on the account too: the mixes are one listener's, and a sign-in
-    // or switch while the page is open is a different set of them.
-    LaunchedEffect(currentFeed, signedIn, account) {
-        if (currentFeed == MainViewModel.Feed.MIXES) viewModel.onMixesShown()
-    }
-
-    val currentPull = when (currentFeed) {
-        MainViewModel.Feed.HOME -> homePull
-        MainViewModel.Feed.EXPLORE -> explorePull
-        MainViewModel.Feed.LIBRARY -> libraryPull
-        MainViewModel.Feed.MIXES -> mixesPull
-        null -> null
-    }
-    val scrolled by remember(currentListState) {
-        derivedStateOf {
-            currentListState.firstVisibleItemIndex > 0 ||
-                currentListState.firstVisibleItemScrollOffset > 24
-        }
-    }
-
-    // A pushed album/artist/playlist page has a large header of its own — the
-    // sleeve, or an artist's photo running edge to edge — which owns the title
-    // until it is scrolled away, exactly as a tab's big heading does. The state
-    // is hoisted because the bar lives beside that page rather than inside it,
-    // and is rebuilt per page: pushing a second one must not inherit the
-    // first's scroll offset.
-    // As [detailListState], for Replay: its own large heading owns the title
-    // until it is scrolled away, and the bar lives out here rather than on the
-    // page. Rebuilt per opening so reopening starts at the top, but kept while
-    // that opening is on the stack, so back from a page opened off it returns
-    // to where it was.
-    val replayEntryId = navigator.entries.lastOrNull { it.route == AppRoute.Replay }?.id
-    val replayListState = remember(replayEntryId, replayLandingPage) { LazyListState() }
-    val replayScrolled by remember(replayListState) {
-        derivedStateOf {
-            replayListState.firstVisibleItemIndex > 0 ||
-                replayListState.firstVisibleItemScrollOffset > 24
-        }
-    }
-
-    // AnimatedContent keeps the outgoing page composed during its fade. A
-    // single state remembered from only the *current* detail id is therefore
-    // handed to both the outgoing and incoming LazyColumns for that interval.
-    // Compose lazy state is one-layout state: sharing it between those lists
-    // can leave the incoming album attached to the disappearing artist/grid
-    // layout and unable to consume scroll gestures. Keep one state per page
-    // while it is on the navigation stack instead.
-    val detailListStates = remember { mutableMapOf<String, LazyListState>() }
-    val detailListState = topDetail?.browseId?.let { browseId ->
-        detailListStates.getOrPut(browseId) { LazyListState() }
-    } ?: remember { LazyListState() }
-    // A device folder's tab and selection, kept the same way and for the same
-    // reason: an album opened from the folder replaces its page until Back.
-    val localFolderStates = remember { mutableMapOf<String, LocalFolderState>() }
-    LaunchedEffect(detailStack.map { it.browseId }) {
-        val open = detailStack.mapTo(HashSet()) { it.browseId }
-        detailListStates.keys.retainAll(open)
-        localFolderStates.keys.retainAll(open)
-    }
-    // Each pushed page's saved state (see the page switcher below), held while
-    // the page is on the stack and dropped as it leaves it, so the next visit
-    // to the same route starts fresh.
-    val pageStates = rememberSaveableStateHolder()
-    val pageKeysSeen = remember { mutableSetOf<String>() }
-    val livePageKeys = navigator.entries.map { AppDestination.Route(it).key } +
-        detailStack.map { AppDestination.Release(it.browseId).key }
-    LaunchedEffect(livePageKeys) {
-        val gone = pageKeysSeen.filter { it !in livePageKeys }
-        gone.forEach(pageStates::removeState)
-        pageKeysSeen.removeAll(gone.toSet())
-    }
-    val detailTitleDrop = with(LocalDensity.current) { DETAIL_TITLE_DROP.toPx() }
-    val detailScrolled by remember(detailListState, detailTitleDrop) {
-        derivedStateOf {
-            detailListState.firstVisibleItemIndex > 0 ||
-                detailListState.firstVisibleItemScrollOffset > detailTitleDrop
-        }
-    }
-
-    // Held, not rebuilt. `listOf` hands back a new instance on every pass, and a
-    // List is not a type the compiler can call stable, so under strong skipping
-    // the bar this is handed to compares it by identity, never matches, and so
-    // can never skip. This composable re-runs on every frame of a scroll — it
-    // reads [scrolled] — which made the whole floating bar, both of its states
-    // and every glass surface on them recompose once per frame for the length of
-    // a fold. Keyed on the labels so a locale change still rebuilds it.
-    val homeLabel = stringResource(R.string.home)
-    val playLabel = stringResource(R.string.play)
-    val exploreLabel = stringResource(R.string.explore)
-    val libraryLabel = stringResource(R.string.library)
-    val radioLabel = stringResource(R.string.radio)
-    val searchLabel = stringResource(R.string.search)
-    val historyLabel = stringResource(R.string.history)
-    val replayLabel = stringResource(R.string.replay)
-    val queueLabel = stringResource(R.string.queue)
-    val sharedLinkLabel = stringResource(R.string.shared_link)
-    val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
-        listOf(
-            BottomTab(homeLabel, LilyBloomIcons.Home),
-            BottomTab(exploreLabel, LilyBloomIcons.TabExplore),
-            BottomTab(radioLabel, LilyBloomIcons.TabRadio),
-            BottomTab(libraryLabel, LilyBloomIcons.TabLibrary),
-            BottomTab(searchLabel, LilyBloomIcons.TabSearch),
-        )
-    }
-
-    val scope = rememberCoroutineScope()
+    val (
+        homeListState,
+        exploreListState,
+        moodGenreListState,
+        libraryListState,
+        historyListState,
+        libraryShowAllGridState,
+        moodsGridState,
+        searchListState,
+        mixesListState,
+        currentListState,
+        homePull,
+        explorePull,
+        libraryPull,
+        mixesPull,
+        refreshing,
+        currentFeed,
+        currentPull,
+        scrolled,
+        replayEntryId,
+        replayListState,
+        replayScrolled,
+        detailListStates,
+        detailListState,
+        localFolderStates,
+        pageStates,
+        detailScrolled,
+        homeLabel,
+        playLabel,
+        exploreLabel,
+        libraryLabel,
+        radioLabel,
+        searchLabel,
+        historyLabel,
+        replayLabel,
+        queueLabel,
+        sharedLinkLabel,
+        openedFileLabel,
+        tabs,
+        scope,
+    ) = rememberShellState(
+        viewModel = viewModel,
+        navigator = navigator,
+        selectedTab = selectedTab,
+        selectedMoodGenre = selectedMoodGenre,
+        route = route,
+        detail = detail,
+        topDetail = topDetail,
+        detailStack = detailStack,
+        signedIn = signedIn,
+        account = account,
+        replayLandingPage = replayLandingPage,
+    )
 
     // Copies tracks to the WebDAV server, leaving the local files alone.
     // A clash suspends the batch on WebDavUploads.conflict until the dialog
@@ -2387,335 +2308,28 @@ private fun LilyBloomApp(
         }
     }
 
-    // ---- Downloads ----
-    // Two permissions, and never both on one device: writing to the shared
-    // Music folder needs storage access below API 29 and none at all from
-    // 29 on, where MediaStore grants an app its own rows; notifications are
-    // only asked for from API 33. So the branches below are mutually exclusive
-    // by SDK level, and nothing here can stack two dialogs on each other.
-    var downloadPending by remember { mutableStateOf<List<Song>>(emptyList()) }
-    /**
-     * What the pending batch was asked for as, held alongside it for the same
-     * reason: the storage-permission dialog is a round trip through another
-     * process, and the release has to survive it or a whole album granted
-     * permission arrives as forty loose tracks.
-     */
-    var downloadPendingFrom by remember { mutableStateOf<DownloadTarget?>(null) }
-    val notifyPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { /* Refusing costs the progress notification, not the download. */ }
-    val storagePermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val songs = downloadPending
-        val from = downloadPendingFrom
-        downloadPending = emptyList()
-        downloadPendingFrom = null
-        when {
-            songs.isEmpty() -> Unit
-            granted -> {
-                songs.forEach { Downloads.enqueue(context, it, from?.title) }
-                if (from != null) Downloads.markRequested(from.id, songs.map { it.videoId })
-            }
-            // The one case where refusing is fatal: below API 29 there is no
-            // other way to reach the Music folder.
-            else -> Toast
-                .makeText(context, context.getString(R.string.storage_required_save), Toast.LENGTH_SHORT)
-                .show()
-        }
-    }
-    val mediaPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            viewModel.reloadLocalDetail("local:all")
-            viewModel.reloadLocalDetail("local:downloads")
-            viewModel.loadLibrarySongs()
-        } else {
-            Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
-        }
-    }
-    val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_AUDIO
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
-    }
-    // The Search tab's Library source reads the Local Music folder, so it asks
-    // for the same permission opening that folder does.
-    val onSearchSourceChange: (SearchSource) -> Unit = { source ->
-        if (source == SearchSource.LIBRARY && !LocalMediaRepository.hasStoragePermission(context)) {
-            mediaPermissionLauncher.launch(mediaPermission)
-        }
-        viewModel.setSearchSource(source)
-    }
-    // The lyric video studio for a song, shared by the player's menu, the
-    // Library tile and a playlist's create shortcut. The route is pushed
-    // at once — a full-screen page like the poster editor — and the lyrics
-    // and artwork load behind its loading popup, with the passage being
-    // sung already picked and every line listed to change the pick. Where
-    // there are no lyrics to stage, the popup says so and offers a retry
-    // or a way out, instead of the tap appearing to do nothing while the
-    // fetch ran.
-    val openLyricVideoStudio: (Song, Long, Long) -> Unit = { song, durationMs, positionMs ->
-        // Warm the sleeve and lyrics on the tap itself: the studio
-        // route joins the same in-flight fetch and cache entries
-        // instead of starting its own a frame later.
-        prefetchLyricVideo(context, listOf(song))
-        navigator.push(AppRoute.LyricVideo(song, durationMs, positionMs))
-    }
-    // Shared by the Library tab itself and by a shelf's "Show all" page, so a
-    // card opens the same way from either.
-    val onLibraryItemClick: (ShelfItem) -> Unit = { item ->
-        item.browseId?.let { id ->
-            if (id == SPOTIFY_BROWSE_ID) {
-                navigator.push(AppRoute.Spotify)
-                return@let
-            }
-            if (id == POSTER_BROWSE_ID) {
-                navigator.push(AppRoute.Poster(player.song))
-                viewModel.loadHistory()
-                return@let
-            }
-            if (id == LYRIC_VIDEO_BROWSE_ID) {
-                // Seeded with the playing song, like the poster tile; with
-                // nothing playing there is no song to stage, and the toast
-                // says what to do instead of opening an empty studio.
-                val song = player.song
-                if (song != null) {
-                    openLyricVideoStudio(
-                        song,
-                        controller?.duration?.takeIf { it > 0L } ?: song.durationMillis(),
-                        controller?.currentPosition?.coerceAtLeast(0L) ?: 0L,
-                    )
-                } else {
-                    Toast.makeText(
-                        context,
-                        R.string.lyric_video_library_no_song,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-                return@let
-            }
-            if (id == HISTORY_BROWSE_ID) {
-                navigator.push(AppRoute.History)
-                viewModel.loadHistory()
-                return@let
-            }
-            if ((id == "local:all" || id == "local:downloads") && !LocalMediaRepository.hasStoragePermission(context)) {
-                mediaPermissionLauncher.launch(mediaPermission)
-            }
-            // Opened from a shelf's "Show all" page, it stacks over the grid
-            // exactly as one opened from the Library tab stacks over that, so
-            // back from the release lands on the grid rather than skipping
-            // past it.
-            viewModel.openDetail(
-                browseId = id,
-                title = item.title,
-                subtitle = item.subtitle,
-                thumbnailUrl = item.thumbnailUrl,
-            )
-        }
-    }
-    // Takes a list so a single tap on an album/playlist header can queue the
-    // whole thing — the permission dance only needs to happen once for the
-    // batch, not once per track.
-    //
-    // [from] is what the list *is*, when it is a release rather than a
-    // selection: an album or a playlist. It is recorded whole, so the Downloads
-    // page can offer the thing that was tapped back rather than the forty rows
-    // it decomposed into — see [Downloads.rememberCollection]. Null for a single
-    // track, which is not a release however many of them are asked for one at a
-    // time.
-    val startDownload: (List<Song>, DownloadTarget?) -> Unit = { requested, from ->
-        val saved = Downloads.saved.value
-        // Already on disk, and already queued or running: neither needs asking
-        // again. What's left is what a tap on "Download" actually means.
-        //
-        // The release's cover is stamped onto any row that hasn't got one, as a
-        // last check before the tap becomes a file.
-        //
-        // An album page bills its artwork once, in the header — its track rows
-        // carry no thumbnail at all, see [InnertubeParser.parseResponsiveListItem]
-        // — and a row that reaches [MediaTagger.artworkFor] with a null url is a
-        // track saved with no cover in the file and none in [SavedSongMetadata]
-        // either, so nothing downstream can draw one afterwards.
-        // `MainViewModel.withArtwork` normally fills those in as a page loads and
-        // covers the usual route here; this is the backstop for a list that
-        // reached this function some other way, and it is worth having precisely
-        // because the failure is silent and permanent — the file is written
-        // without a cover, and re-downloading adopts the untagged copy rather
-        // than replacing it.
-        val songs = requested
-            .filter { it.videoId !in saved }
-            .map { song ->
-                val cover = from?.thumbnailUrl
-                if (song.thumbnailUrl.isNullOrBlank() && !cover.isNullOrBlank()) {
-                    song.copy(thumbnailUrl = cover)
-                } else {
-                    song
-                }
-            }
-        // Asked here as well as inside [Downloads.enqueue] — not instead of it.
-        // Enqueue is the invariant and has to refuse whoever calls it, including
-        // the storage-permission continuation below, which resumes long enough
-        // after this check for the connection to have changed under it. This is
-        // the one place that knows the tap was for forty tracks and can say so
-        // once, rather than leaving forty identical failed rows to be read.
-        // A copy out of the song cache spends no data, so Wi-Fi only does not
-        // refuse a batch that has one — [Downloads.enqueue] still refuses the
-        // tracks in it that would need the network.
-        val blocked = songs.isNotEmpty() && !AppSettings.downloadsAllowedNow &&
-            songs.none { Downloads.servableFromCache(it.videoId) }
-        if (songs.isNotEmpty() && !blocked) {
-            val needsStorage = AppSettings.exportDownloads.value && DownloadStore.needsLegacyPermission() &&
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                ) != PackageManager.PERMISSION_GRANTED
-
-            // Asked for here rather than at launch because here is where it means
-            // something: a download is the first thing this app does that the user
-            // is expected to walk away from.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-
-            if (needsStorage) {
-                downloadPending = songs
-                downloadPendingFrom = from
-                storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            } else {
-                songs.forEach { Downloads.enqueue(context, it, from?.title) }
-                if (from != null) Downloads.markRequested(from.id, songs.map { it.videoId })
-            }
-            // Said once per addon and reason per session, and only for a batch
-            // that will reach the sources at all — a copy out of the song cache
-            // never asks them. Without it the addon was passed over in silence
-            // and the file simply arrived from JioSaavn or YouTube.
-            if (!songs.all { Downloads.servableFromCache(it.videoId) }) {
-                SourceRegistry.addonsLeftOutOfDownloads()
-                    .firstOrNull { (config, why) -> explainedDownloadExclusions.add("${config.id}:$why") }
-                    ?.let { (config, why) -> addonLeftOutOfDownload = config.displayName to why }
-            }
-        }
-        // Recorded for everything that was asked for, not just what still has to
-        // be fetched: a release whose tracks are already on the device is still
-        // that release, and the point of the record is to group them. Skipped
-        // only when the whole batch was refused, since then there will be
-        // nothing on disk for it to group.
-        if (from != null && !blocked) {
-            Downloads.rememberCollection(from, requested)
-            // A collection cover is not part of any audio file. Cache the
-            // header image separately so its Downloads card still has artwork
-            // with no connection, then atomically replace the remote URL in
-            // the persisted collection record.
-            if (!from.thumbnailUrl.isNullOrBlank()) {
-                scope.launch(Dispatchers.IO) {
-                    MediaTagger.cacheArtwork(context.applicationContext, from.thumbnailUrl)
-                        ?.let { Downloads.rememberCollectionArtwork(from.id, it) }
-                }
-            }
-        }
-        when {
-            // The row's own icon reports a queued download, so a single tap
-            // normally needs no toast — but a refused one leaves the row exactly
-            // as it was, and a button that visibly does nothing is worse than a
-            // long message. So this one is said whatever the count.
-            blocked -> Toast.makeText(
-                context,
-                context.getString(R.string.wifi_only_download_refusal),
-                Toast.LENGTH_LONG,
-            ).show()
-            requested.size > 1 -> {
-                val message = if (songs.isEmpty()) {
-                    context.getString(R.string.already_downloaded)
-                } else {
-                    context.resources.getQuantityString(
-                        R.plurals.downloading_song_count,
-                        songs.size,
-                        songs.size,
-                    )
-                }
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-    // The Cached songs folder's download buttons. The song cache already holds
-    // these tracks, so they are saved from its copy — no data spent, no
-    // connection needed — rather than fetched afresh at the Download quality
-    // setting. See [Downloads.preferCachedCopy]. The folder's own second line
-    // ("YouTube · 4.2 MB") is the cache's, not the file's, and stays behind.
-    val downloadFromCache: (List<Song>) -> Unit = { songs ->
-        val cleaned = songs.map { it.copy(downloadFormat = null, localDateAddedSeconds = null) }
-        Downloads.preferCachedCopy(cleaned.map { it.videoId })
-        startDownload(cleaned, null)
-    }
-    val removedFromCacheMessage = stringResource(R.string.removed_from_cache)
-    // Takes tracks out of the song cache — the folder's selection, or one
-    // song's menu. The open folder re-reads itself off [AudioCache.contentsChanged].
-    val removeFromCache: (List<Song>) -> Unit = { songs ->
-        scope.launch {
-            val removed = songs.sumOf { AudioCache.remove(it.videoId) }
-            if (removed > 0) showQueueNotice(removedFromCacheMessage)
-        }
-    }
-    /**
-     * One track on its own, which is never a release.
-     *
-     * A track reached through AutoPlay or a radio queue often has no duration
-     * string at all — YouTube's watch-queue rows don't always send
-     * `lengthText` — while the player itself knows exactly how long the same
-     * track runs once it has loaded. Backfilled from there when it's the song
-     * on screen, so downloading it isn't handed a duration of zero and
-     * silently skipped for lyrics — see [LyricsTag.forTrack].
-     */
-    val downloadSong: (Song) -> Unit = { song ->
-        val withDuration = if (song.durationMillis() <= 0L &&
-            player.song?.videoId == song.videoId && player.durationMs > 0L
-        ) {
-            song.copy(durationText = formatDurationText(player.durationMs))
-        } else {
-            song
-        }
-        startDownload(listOf(withDuration), null)
-    }
-
-    val performQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { songs, action ->
-        try {
-            when (action) {
-                QueueBulkAction.PLAYLIST -> if (queuePlaylistSongs != null) false else {
-                    val completion = CompletableDeferred<Boolean>()
-                    queuePlaylistCompletion = completion
-                    queuePlaylistSongs = songs
-                    try {
-                        completion.await()
-                    } finally {
-                        if (queuePlaylistCompletion === completion) {
-                            queuePlaylistCompletion = null
-                            queuePlaylistSongs = null
-                        }
-                    }
-                }
-                QueueBulkAction.DOWNLOAD -> {
-                    val requested = songs.filter { it.localUri == null }.distinctBy { it.videoId }
-                    if (requested.isEmpty()) {
-                        Toast.makeText(context, R.string.already_downloaded, Toast.LENGTH_SHORT).show()
-                    } else startDownload(requested, null)
-                    true
-                }
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            Toast.makeText(context, R.string.failed, Toast.LENGTH_SHORT).show()
-            false
-        }
-    }
+    val (
+        onSearchSourceChange,
+        openLyricVideoStudio,
+        onLibraryItemClick,
+        startDownload,
+        downloadFromCache,
+        removeFromCache,
+        downloadSong,
+        performQueueBulkAction,
+    ) = rememberDownloadActions(
+        viewModel = viewModel,
+        navigator = navigator,
+        player = player,
+        controller = controller,
+        scope = scope,
+        showQueueNotice = showQueueNotice,
+        onAddonLeftOut = { addonLeftOutOfDownload = it },
+        queuePlaylistSongs = { queuePlaylistSongs },
+        onQueuePlaylistSongsChange = { queuePlaylistSongs = it },
+        queuePlaylistCompletion = { queuePlaylistCompletion },
+        onQueuePlaylistCompletionChange = { queuePlaylistCompletion = it },
+    )
 
     // Content padding leaves room for the frosted bar above and the tab bar
     // (plus mini player) below, so nothing is ever trapped under the glass.
@@ -5677,6 +5291,638 @@ private fun LilyBloomApp(
 
 
 
+
+/**
+ * The shell's hoisted scroll, pull-to-refresh, feed and label state:
+ * every tab and pushed page keeps its list position here because the
+ * bars beside the page read the same scroll the page writes. Its own
+ * composable rather than inline in [LilyBloomApp], which sits at the
+ * JVM 64 KB method-size limit; the holder hands the values back in
+ * declaration order so the call site reads as the block it replaced.
+ */
+private data class ShellState(
+    val homeListState: LazyListState,
+    val exploreListState: LazyListState,
+    val moodGenreListState: LazyListState,
+    val libraryListState: LazyListState,
+    val historyListState: LazyListState,
+    val libraryShowAllGridState: LazyGridState,
+    val moodsGridState: LazyGridState,
+    val searchListState: LazyListState,
+    val mixesListState: LazyListState,
+    val currentListState: LazyListState,
+    val homePull: PullToRefreshState,
+    val explorePull: PullToRefreshState,
+    val libraryPull: PullToRefreshState,
+    val mixesPull: PullToRefreshState,
+    val refreshing: Boolean,
+    val currentFeed: MainViewModel.Feed?,
+    val currentPull: PullToRefreshState?,
+    val scrolled: Boolean,
+    val replayEntryId: Long?,
+    val replayListState: LazyListState,
+    val replayScrolled: Boolean,
+    val detailListStates: MutableMap<String, LazyListState>,
+    val detailListState: LazyListState,
+    val localFolderStates: MutableMap<String, LocalFolderState>,
+    val pageStates: androidx.compose.runtime.saveable.SaveableStateHolder,
+    val detailScrolled: Boolean,
+    val homeLabel: String,
+    val playLabel: String,
+    val exploreLabel: String,
+    val libraryLabel: String,
+    val radioLabel: String,
+    val searchLabel: String,
+    val historyLabel: String,
+    val replayLabel: String,
+    val queueLabel: String,
+    val sharedLinkLabel: String,
+    val openedFileLabel: String,
+    val tabs: List<BottomTab>,
+    val scope: CoroutineScope,
+)
+
+@Composable
+private fun rememberShellState(
+    viewModel: MainViewModel,
+    navigator: AppNavigator,
+    selectedTab: Int,
+    selectedMoodGenre: MoodGenre?,
+    route: AppRoute?,
+    detail: DetailPage?,
+    topDetail: DetailPage?,
+    detailStack: List<DetailPage>,
+    signedIn: Boolean,
+    account: Account?,
+    replayLandingPage: ReplayStoryPage,
+): ShellState {
+    val homeListState = rememberLazyListState()
+    val exploreListState = rememberLazyListState()
+    val moodGenreListState = rememberLazyListState()
+    val libraryListState = rememberLazyListState()
+    val historyListState = rememberLazyListState()
+    val libraryShowAllGridState = rememberLazyGridState()
+    val moodsGridState = rememberLazyGridState()
+    val searchListState = rememberLazyListState()
+    val mixesListState = rememberLazyListState()
+    val currentListState = when (selectedTab) {
+        TAB_HOME -> homeListState
+        TAB_EXPLORE -> if (selectedMoodGenre == null) exploreListState else moodGenreListState
+        TAB_RADIO -> mixesListState
+        TAB_LIBRARY -> libraryListState
+        else -> searchListState
+    }
+
+    // Pull-to-refresh: the drag lives with the feed, but the indicator is the
+    // line under the top bar, so the state has to be visible to both.
+    val homePull = rememberPullToRefreshState()
+    val explorePull = rememberPullToRefreshState()
+    val libraryPull = rememberPullToRefreshState()
+    val mixesPull = rememberPullToRefreshState()
+    val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val currentFeed = when {
+        route != null || detail != null -> null
+        selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
+        selectedTab == TAB_EXPLORE -> MainViewModel.Feed.EXPLORE
+        selectedTab == TAB_LIBRARY -> MainViewModel.Feed.LIBRARY
+        selectedTab == TAB_RADIO -> MainViewModel.Feed.MIXES
+        else -> null
+    }
+    // The lead shelf is listening history, so opening Home after playing
+    // something is exactly when it needs re-fetching.
+    LaunchedEffect(currentFeed) {
+        if (currentFeed == MainViewModel.Feed.HOME) viewModel.onHomeShown()
+        // Likewise for Library: a playlist created or a song liked since it
+        // was last fetched is a change to exactly this page.
+        if (currentFeed == MainViewModel.Feed.LIBRARY) viewModel.onLibraryShown()
+    }
+    // Keyed on the account too: the mixes are one listener's, and a sign-in
+    // or switch while the page is open is a different set of them.
+    LaunchedEffect(currentFeed, signedIn, account) {
+        if (currentFeed == MainViewModel.Feed.MIXES) viewModel.onMixesShown()
+    }
+
+    val currentPull = when (currentFeed) {
+        MainViewModel.Feed.HOME -> homePull
+        MainViewModel.Feed.EXPLORE -> explorePull
+        MainViewModel.Feed.LIBRARY -> libraryPull
+        MainViewModel.Feed.MIXES -> mixesPull
+        null -> null
+    }
+    val scrolled by remember(currentListState) {
+        derivedStateOf {
+            currentListState.firstVisibleItemIndex > 0 ||
+                currentListState.firstVisibleItemScrollOffset > 24
+        }
+    }
+
+    // A pushed album/artist/playlist page has a large header of its own — the
+    // sleeve, or an artist's photo running edge to edge — which owns the title
+    // until it is scrolled away, exactly as a tab's big heading does. The state
+    // is hoisted because the bar lives beside that page rather than inside it,
+    // and is rebuilt per page: pushing a second one must not inherit the
+    // first's scroll offset.
+    // As [detailListState], for Replay: its own large heading owns the title
+    // until it is scrolled away, and the bar lives out here rather than on the
+    // page. Rebuilt per opening so reopening starts at the top, but kept while
+    // that opening is on the stack, so back from a page opened off it returns
+    // to where it was.
+    val replayEntryId = navigator.entries.lastOrNull { it.route == AppRoute.Replay }?.id
+    val replayListState = remember(replayEntryId, replayLandingPage) { LazyListState() }
+    val replayScrolled by remember(replayListState) {
+        derivedStateOf {
+            replayListState.firstVisibleItemIndex > 0 ||
+                replayListState.firstVisibleItemScrollOffset > 24
+        }
+    }
+
+    // AnimatedContent keeps the outgoing page composed during its fade. A
+    // single state remembered from only the *current* detail id is therefore
+    // handed to both the outgoing and incoming LazyColumns for that interval.
+    // Compose lazy state is one-layout state: sharing it between those lists
+    // can leave the incoming album attached to the disappearing artist/grid
+    // layout and unable to consume scroll gestures. Keep one state per page
+    // while it is on the navigation stack instead.
+    val detailListStates = remember { mutableMapOf<String, LazyListState>() }
+    val detailListState = topDetail?.browseId?.let { browseId ->
+        detailListStates.getOrPut(browseId) { LazyListState() }
+    } ?: remember { LazyListState() }
+    // A device folder's tab and selection, kept the same way and for the same
+    // reason: an album opened from the folder replaces its page until Back.
+    val localFolderStates = remember { mutableMapOf<String, LocalFolderState>() }
+    LaunchedEffect(detailStack.map { it.browseId }) {
+        val open = detailStack.mapTo(HashSet()) { it.browseId }
+        detailListStates.keys.retainAll(open)
+        localFolderStates.keys.retainAll(open)
+    }
+    // Each pushed page's saved state (see the page switcher below), held while
+    // the page is on the stack and dropped as it leaves it, so the next visit
+    // to the same route starts fresh.
+    val pageStates = rememberSaveableStateHolder()
+    val pageKeysSeen = remember { mutableSetOf<String>() }
+    val livePageKeys = navigator.entries.map { AppDestination.Route(it).key } +
+        detailStack.map { AppDestination.Release(it.browseId).key }
+    LaunchedEffect(livePageKeys) {
+        val gone = pageKeysSeen.filter { it !in livePageKeys }
+        gone.forEach(pageStates::removeState)
+        pageKeysSeen.removeAll(gone.toSet())
+    }
+    val detailTitleDrop = with(LocalDensity.current) { DETAIL_TITLE_DROP.toPx() }
+    val detailScrolled by remember(detailListState, detailTitleDrop) {
+        derivedStateOf {
+            detailListState.firstVisibleItemIndex > 0 ||
+                detailListState.firstVisibleItemScrollOffset > detailTitleDrop
+        }
+    }
+
+    // Held, not rebuilt. `listOf` hands back a new instance on every pass, and a
+    // List is not a type the compiler can call stable, so under strong skipping
+    // the bar this is handed to compares it by identity, never matches, and so
+    // can never skip. This composable re-runs on every frame of a scroll — it
+    // reads [scrolled] — which made the whole floating bar, both of its states
+    // and every glass surface on them recompose once per frame for the length of
+    // a fold. Keyed on the labels so a locale change still rebuilds it.
+    val homeLabel = stringResource(R.string.home)
+    val playLabel = stringResource(R.string.play)
+    val exploreLabel = stringResource(R.string.explore)
+    val libraryLabel = stringResource(R.string.library)
+    val radioLabel = stringResource(R.string.radio)
+    val searchLabel = stringResource(R.string.search)
+    val historyLabel = stringResource(R.string.history)
+    val replayLabel = stringResource(R.string.replay)
+    val queueLabel = stringResource(R.string.queue)
+    val sharedLinkLabel = stringResource(R.string.shared_link)
+    val openedFileLabel = stringResource(R.string.opened_file)
+    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+        listOf(
+            BottomTab(homeLabel, LilyBloomIcons.Home),
+            BottomTab(exploreLabel, LilyBloomIcons.TabExplore),
+            BottomTab(radioLabel, LilyBloomIcons.TabRadio),
+            BottomTab(libraryLabel, LilyBloomIcons.TabLibrary),
+            BottomTab(searchLabel, LilyBloomIcons.TabSearch),
+        )
+    }
+
+    val scope = rememberCoroutineScope()
+
+    return ShellState(
+        homeListState = homeListState,
+        exploreListState = exploreListState,
+        moodGenreListState = moodGenreListState,
+        libraryListState = libraryListState,
+        historyListState = historyListState,
+        libraryShowAllGridState = libraryShowAllGridState,
+        moodsGridState = moodsGridState,
+        searchListState = searchListState,
+        mixesListState = mixesListState,
+        currentListState = currentListState,
+        homePull = homePull,
+        explorePull = explorePull,
+        libraryPull = libraryPull,
+        mixesPull = mixesPull,
+        refreshing = refreshing,
+        currentFeed = currentFeed,
+        currentPull = currentPull,
+        scrolled = scrolled,
+        replayEntryId = replayEntryId,
+        replayListState = replayListState,
+        replayScrolled = replayScrolled,
+        detailListStates = detailListStates,
+        detailListState = detailListState,
+        localFolderStates = localFolderStates,
+        pageStates = pageStates,
+        detailScrolled = detailScrolled,
+        homeLabel = homeLabel,
+        playLabel = playLabel,
+        exploreLabel = exploreLabel,
+        libraryLabel = libraryLabel,
+        radioLabel = radioLabel,
+        searchLabel = searchLabel,
+        historyLabel = historyLabel,
+        replayLabel = replayLabel,
+        queueLabel = queueLabel,
+        sharedLinkLabel = sharedLinkLabel,
+        openedFileLabel = openedFileLabel,
+        tabs = tabs,
+        scope = scope,
+    )
+}
+
+/**
+ * Downloading and the actions that hang off it: the two permission
+ * launchers, the library card tap, the lyric-video studio entry and
+ * the queue's bulk actions. Its own composable rather than inline in
+ * [LilyBloomApp], which sits at the JVM 64 KB method-size limit; the
+ * holder hands the actions back in declaration order so the call
+ * site reads as the block it replaced.
+ */
+private data class DownloadActions(
+    val onSearchSourceChange: (SearchSource) -> Unit,
+    val openLyricVideoStudio: (Song, Long, Long) -> Unit,
+    val onLibraryItemClick: (ShelfItem) -> Unit,
+    val startDownload: (List<Song>, DownloadTarget?) -> Unit,
+    val downloadFromCache: (List<Song>) -> Unit,
+    val removeFromCache: (List<Song>) -> Unit,
+    val downloadSong: (Song) -> Unit,
+    val performQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean,
+)
+
+@Composable
+private fun rememberDownloadActions(
+    viewModel: MainViewModel,
+    navigator: AppNavigator,
+    player: PlayerState,
+    controller: MediaController?,
+    scope: CoroutineScope,
+    showQueueNotice: (String) -> Unit,
+    onAddonLeftOut: (Pair<String, SourceRegistry.DownloadExclusion>) -> Unit,
+    queuePlaylistSongs: () -> List<Song>?,
+    onQueuePlaylistSongsChange: (List<Song>?) -> Unit,
+    queuePlaylistCompletion: () -> CompletableDeferred<Boolean>?,
+    onQueuePlaylistCompletionChange: (CompletableDeferred<Boolean>?) -> Unit,
+): DownloadActions {
+    val context = LocalContext.current
+    // ---- Downloads ----
+    // Two permissions, and never both on one device: writing to the shared
+    // Music folder needs storage access below API 29 and none at all from
+    // 29 on, where MediaStore grants an app its own rows; notifications are
+    // only asked for from API 33. So the branches below are mutually exclusive
+    // by SDK level, and nothing here can stack two dialogs on each other.
+    var downloadPending by remember { mutableStateOf<List<Song>>(emptyList()) }
+    /**
+     * What the pending batch was asked for as, held alongside it for the same
+     * reason: the storage-permission dialog is a round trip through another
+     * process, and the release has to survive it or a whole album granted
+     * permission arrives as forty loose tracks.
+     */
+    var downloadPendingFrom by remember { mutableStateOf<DownloadTarget?>(null) }
+    val notifyPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* Refusing costs the progress notification, not the download. */ }
+    val storagePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val songs = downloadPending
+        val from = downloadPendingFrom
+        downloadPending = emptyList()
+        downloadPendingFrom = null
+        when {
+            songs.isEmpty() -> Unit
+            granted -> {
+                songs.forEach { Downloads.enqueue(context, it, from?.title) }
+                if (from != null) Downloads.markRequested(from.id, songs.map { it.videoId })
+            }
+            // The one case where refusing is fatal: below API 29 there is no
+            // other way to reach the Music folder.
+            else -> Toast
+                .makeText(context, context.getString(R.string.storage_required_save), Toast.LENGTH_SHORT)
+                .show()
+        }
+    }
+    val mediaPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            viewModel.reloadLocalDetail("local:all")
+            viewModel.reloadLocalDetail("local:downloads")
+            viewModel.loadLibrarySongs()
+        } else {
+            Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
+        }
+    }
+    val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    // The Search tab's Library source reads the Local Music folder, so it asks
+    // for the same permission opening that folder does.
+    val onSearchSourceChange: (SearchSource) -> Unit = { source ->
+        if (source == SearchSource.LIBRARY && !LocalMediaRepository.hasStoragePermission(context)) {
+            mediaPermissionLauncher.launch(mediaPermission)
+        }
+        viewModel.setSearchSource(source)
+    }
+    // The lyric video studio for a song, shared by the player's menu, the
+    // Library tile and a playlist's create shortcut. The route is pushed
+    // at once — a full-screen page like the poster editor — and the lyrics
+    // and artwork load behind its loading popup, with the passage being
+    // sung already picked and every line listed to change the pick. Where
+    // there are no lyrics to stage, the popup says so and offers a retry
+    // or a way out, instead of the tap appearing to do nothing while the
+    // fetch ran.
+    val openLyricVideoStudio: (Song, Long, Long) -> Unit = { song, durationMs, positionMs ->
+        // Warm the sleeve and lyrics on the tap itself: the studio
+        // route joins the same in-flight fetch and cache entries
+        // instead of starting its own a frame later.
+        prefetchLyricVideo(context, listOf(song))
+        navigator.push(AppRoute.LyricVideo(song, durationMs, positionMs))
+    }
+    // Shared by the Library tab itself and by a shelf's "Show all" page, so a
+    // card opens the same way from either.
+    val onLibraryItemClick: (ShelfItem) -> Unit = { item ->
+        item.browseId?.let { id ->
+            if (id == SPOTIFY_BROWSE_ID) {
+                navigator.push(AppRoute.Spotify)
+                return@let
+            }
+            if (id == POSTER_BROWSE_ID) {
+                navigator.push(AppRoute.Poster(player.song))
+                viewModel.loadHistory()
+                return@let
+            }
+            if (id == LYRIC_VIDEO_BROWSE_ID) {
+                // Seeded with the playing song, like the poster tile; with
+                // nothing playing there is no song to stage, and the toast
+                // says what to do instead of opening an empty studio.
+                val song = player.song
+                if (song != null) {
+                    openLyricVideoStudio(
+                        song,
+                        controller?.duration?.takeIf { it > 0L } ?: song.durationMillis(),
+                        controller?.currentPosition?.coerceAtLeast(0L) ?: 0L,
+                    )
+                } else {
+                    Toast.makeText(
+                        context,
+                        R.string.lyric_video_library_no_song,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                return@let
+            }
+            if (id == HISTORY_BROWSE_ID) {
+                navigator.push(AppRoute.History)
+                viewModel.loadHistory()
+                return@let
+            }
+            if ((id == "local:all" || id == "local:downloads") && !LocalMediaRepository.hasStoragePermission(context)) {
+                mediaPermissionLauncher.launch(mediaPermission)
+            }
+            // Opened from a shelf's "Show all" page, it stacks over the grid
+            // exactly as one opened from the Library tab stacks over that, so
+            // back from the release lands on the grid rather than skipping
+            // past it.
+            viewModel.openDetail(
+                browseId = id,
+                title = item.title,
+                subtitle = item.subtitle,
+                thumbnailUrl = item.thumbnailUrl,
+            )
+        }
+    }
+    // Takes a list so a single tap on an album/playlist header can queue the
+    // whole thing — the permission dance only needs to happen once for the
+    // batch, not once per track.
+    //
+    // [from] is what the list *is*, when it is a release rather than a
+    // selection: an album or a playlist. It is recorded whole, so the Downloads
+    // page can offer the thing that was tapped back rather than the forty rows
+    // it decomposed into — see [Downloads.rememberCollection]. Null for a single
+    // track, which is not a release however many of them are asked for one at a
+    // time.
+    val startDownload: (List<Song>, DownloadTarget?) -> Unit = { requested, from ->
+        val saved = Downloads.saved.value
+        // Already on disk, and already queued or running: neither needs asking
+        // again. What's left is what a tap on "Download" actually means.
+        //
+        // The release's cover is stamped onto any row that hasn't got one, as a
+        // last check before the tap becomes a file.
+        //
+        // An album page bills its artwork once, in the header — its track rows
+        // carry no thumbnail at all, see [InnertubeParser.parseResponsiveListItem]
+        // — and a row that reaches [MediaTagger.artworkFor] with a null url is a
+        // track saved with no cover in the file and none in [SavedSongMetadata]
+        // either, so nothing downstream can draw one afterwards.
+        // `MainViewModel.withArtwork` normally fills those in as a page loads and
+        // covers the usual route here; this is the backstop for a list that
+        // reached this function some other way, and it is worth having precisely
+        // because the failure is silent and permanent — the file is written
+        // without a cover, and re-downloading adopts the untagged copy rather
+        // than replacing it.
+        val songs = requested
+            .filter { it.videoId !in saved }
+            .map { song ->
+                val cover = from?.thumbnailUrl
+                if (song.thumbnailUrl.isNullOrBlank() && !cover.isNullOrBlank()) {
+                    song.copy(thumbnailUrl = cover)
+                } else {
+                    song
+                }
+            }
+        // Asked here as well as inside [Downloads.enqueue] — not instead of it.
+        // Enqueue is the invariant and has to refuse whoever calls it, including
+        // the storage-permission continuation below, which resumes long enough
+        // after this check for the connection to have changed under it. This is
+        // the one place that knows the tap was for forty tracks and can say so
+        // once, rather than leaving forty identical failed rows to be read.
+        // A copy out of the song cache spends no data, so Wi-Fi only does not
+        // refuse a batch that has one — [Downloads.enqueue] still refuses the
+        // tracks in it that would need the network.
+        val blocked = songs.isNotEmpty() && !AppSettings.downloadsAllowedNow &&
+            songs.none { Downloads.servableFromCache(it.videoId) }
+        if (songs.isNotEmpty() && !blocked) {
+            val needsStorage = AppSettings.exportDownloads.value && DownloadStore.needsLegacyPermission() &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                ) != PackageManager.PERMISSION_GRANTED
+
+            // Asked for here rather than at launch because here is where it means
+            // something: a download is the first thing this app does that the user
+            // is expected to walk away from.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+
+            if (needsStorage) {
+                downloadPending = songs
+                downloadPendingFrom = from
+                storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                songs.forEach { Downloads.enqueue(context, it, from?.title) }
+                if (from != null) Downloads.markRequested(from.id, songs.map { it.videoId })
+            }
+            // Said once per addon and reason per session, and only for a batch
+            // that will reach the sources at all — a copy out of the song cache
+            // never asks them. Without it the addon was passed over in silence
+            // and the file simply arrived from JioSaavn or YouTube.
+            if (!songs.all { Downloads.servableFromCache(it.videoId) }) {
+                SourceRegistry.addonsLeftOutOfDownloads()
+                    .firstOrNull { (config, why) -> explainedDownloadExclusions.add("${config.id}:$why") }
+                    ?.let { (config, why) -> onAddonLeftOut(config.displayName to why) }
+            }
+        }
+        // Recorded for everything that was asked for, not just what still has to
+        // be fetched: a release whose tracks are already on the device is still
+        // that release, and the point of the record is to group them. Skipped
+        // only when the whole batch was refused, since then there will be
+        // nothing on disk for it to group.
+        if (from != null && !blocked) {
+            Downloads.rememberCollection(from, requested)
+            // A collection cover is not part of any audio file. Cache the
+            // header image separately so its Downloads card still has artwork
+            // with no connection, then atomically replace the remote URL in
+            // the persisted collection record.
+            if (!from.thumbnailUrl.isNullOrBlank()) {
+                scope.launch(Dispatchers.IO) {
+                    MediaTagger.cacheArtwork(context.applicationContext, from.thumbnailUrl)
+                        ?.let { Downloads.rememberCollectionArtwork(from.id, it) }
+                }
+            }
+        }
+        when {
+            // The row's own icon reports a queued download, so a single tap
+            // normally needs no toast — but a refused one leaves the row exactly
+            // as it was, and a button that visibly does nothing is worse than a
+            // long message. So this one is said whatever the count.
+            blocked -> Toast.makeText(
+                context,
+                context.getString(R.string.wifi_only_download_refusal),
+                Toast.LENGTH_LONG,
+            ).show()
+            requested.size > 1 -> {
+                val message = if (songs.isEmpty()) {
+                    context.getString(R.string.already_downloaded)
+                } else {
+                    context.resources.getQuantityString(
+                        R.plurals.downloading_song_count,
+                        songs.size,
+                        songs.size,
+                    )
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    // The Cached songs folder's download buttons. The song cache already holds
+    // these tracks, so they are saved from its copy — no data spent, no
+    // connection needed — rather than fetched afresh at the Download quality
+    // setting. See [Downloads.preferCachedCopy]. The folder's own second line
+    // ("YouTube · 4.2 MB") is the cache's, not the file's, and stays behind.
+    val downloadFromCache: (List<Song>) -> Unit = { songs ->
+        val cleaned = songs.map { it.copy(downloadFormat = null, localDateAddedSeconds = null) }
+        Downloads.preferCachedCopy(cleaned.map { it.videoId })
+        startDownload(cleaned, null)
+    }
+    val removedFromCacheMessage = stringResource(R.string.removed_from_cache)
+    // Takes tracks out of the song cache — the folder's selection, or one
+    // song's menu. The open folder re-reads itself off [AudioCache.contentsChanged].
+    val removeFromCache: (List<Song>) -> Unit = { songs ->
+        scope.launch {
+            val removed = songs.sumOf { AudioCache.remove(it.videoId) }
+            if (removed > 0) showQueueNotice(removedFromCacheMessage)
+        }
+    }
+    /**
+     * One track on its own, which is never a release.
+     *
+     * A track reached through AutoPlay or a radio queue often has no duration
+     * string at all — YouTube's watch-queue rows don't always send
+     * `lengthText` — while the player itself knows exactly how long the same
+     * track runs once it has loaded. Backfilled from there when it's the song
+     * on screen, so downloading it isn't handed a duration of zero and
+     * silently skipped for lyrics — see [LyricsTag.forTrack].
+     */
+    val downloadSong: (Song) -> Unit = { song ->
+        val withDuration = if (song.durationMillis() <= 0L &&
+            player.song?.videoId == song.videoId && player.durationMs > 0L
+        ) {
+            song.copy(durationText = formatDurationText(player.durationMs))
+        } else {
+            song
+        }
+        startDownload(listOf(withDuration), null)
+    }
+
+    val performQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { songs, action ->
+        try {
+            when (action) {
+                QueueBulkAction.PLAYLIST -> if (queuePlaylistSongs() != null) false else {
+                    val completion = CompletableDeferred<Boolean>()
+                    onQueuePlaylistCompletionChange(completion)
+                    onQueuePlaylistSongsChange(songs)
+                    try {
+                        completion.await()
+                    } finally {
+                        if (queuePlaylistCompletion() === completion) {
+                            onQueuePlaylistCompletionChange(null)
+                            onQueuePlaylistSongsChange(null)
+                        }
+                    }
+                }
+                QueueBulkAction.DOWNLOAD -> {
+                    val requested = songs.filter { it.localUri == null }.distinctBy { it.videoId }
+                    if (requested.isEmpty()) {
+                        Toast.makeText(context, R.string.already_downloaded, Toast.LENGTH_SHORT).show()
+                    } else startDownload(requested, null)
+                    true
+                }
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Toast.makeText(context, R.string.failed, Toast.LENGTH_SHORT).show()
+            false
+        }
+    }
+
+    return DownloadActions(
+        onSearchSourceChange = onSearchSourceChange,
+        openLyricVideoStudio = openLyricVideoStudio,
+        onLibraryItemClick = onLibraryItemClick,
+        startDownload = startDownload,
+        downloadFromCache = downloadFromCache,
+        removeFromCache = removeFromCache,
+        downloadSong = downloadSong,
+        performQueueBulkAction = performQueueBulkAction,
+    )
+}
 
 /**
  * The floating lyrics permission guide, asked for from outside the
