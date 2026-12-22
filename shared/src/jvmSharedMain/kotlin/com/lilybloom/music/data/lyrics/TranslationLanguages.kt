@@ -20,9 +20,11 @@ import java.util.Locale
 data class TranslationLanguage(val code: String, val fallbackName: String)
 
 /**
- * Every language Google Translate offers, in the order its own picker lists
+ * The languages Google Translate offers, in the order its own picker lists
  * them: alphabetical by English name, which is not the order they end up in
  * once localised, but is the order anyone who has used Translate expects.
+ * Hebrew is deliberately absent: it is not offered as a translation
+ * target, matching its removal from the app languages.
  */
 val TRANSLATION_LANGUAGES = listOf(
     TranslationLanguage("af", "Afrikaans"),
@@ -69,7 +71,6 @@ val TRANSLATION_LANGUAGES = listOf(
     TranslationLanguage("ht", "Haitian Creole"),
     TranslationLanguage("ha", "Hausa"),
     TranslationLanguage("haw", "Hawaiian"),
-    TranslationLanguage("iw", "Hebrew"),
     TranslationLanguage("hi", "Hindi"),
     TranslationLanguage("hmn", "Hmong"),
     TranslationLanguage("hu", "Hungarian"),

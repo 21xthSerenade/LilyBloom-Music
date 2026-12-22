@@ -556,7 +556,6 @@ object LyricsTranslation {
     private fun canonicalLanguage(tag: String): String = when (
         Locale.forLanguageTag(tag.replace('_', '-')).language.lowercase(Locale.ROOT)
     ) {
-        "iw" -> "he"
         "in" -> "id"
         "ji" -> "yi"
         else -> Locale.forLanguageTag(tag.replace('_', '-')).language.lowercase(Locale.ROOT)

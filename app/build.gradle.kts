@@ -96,6 +96,16 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // Package only the app's own locales. Library AARs carry dozens
+        // more (Hebrew among them); without this they ship in the APK
+        // and can surface in library dialogs on a device set to a
+        // language the app itself does not offer.
+        resourceConfigurations += listOf(
+            "en", "de", "es", "fr", "hi", "in", "id", "it", "ja", "ko",
+            "pl", "pt", "ru", "sv", "th", "tr", "vi",
+            "zh", "zh-rHK", "zh-rTW", "b+zh+Hant",
+        )
+
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")

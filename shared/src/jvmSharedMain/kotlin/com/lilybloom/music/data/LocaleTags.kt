@@ -36,7 +36,6 @@ object LocaleTags {
         // Other languages: base language only ("en-US" -> "en"), with legacy fixes.
         val base = Locale.forLanguageTag(tag).language.lowercase(Locale.ROOT).ifBlank { lower.substringBefore('-') }
         return when (base) {
-            "iw" -> "he"
             "in" -> "id"
             "ji" -> "yi"
             else -> base.ifBlank { "en" }

@@ -1410,7 +1410,12 @@ object AppSettings {
             com.lilybloom.music.ui.lyricvideo.LyricCodeCamera.fromName(
                 prefs.getString(KEY_LYRIC_CODE_CAMERA, null),
             )
-        translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
+        // Hebrew is no longer offered as a translation target; a stored
+        // pick from before its removal falls back to the app language.
+        translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "")
+            .orEmpty()
+            .takeUnless { it == "iw" || it == "he" }
+            .orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
             reduceDynamicBlur.value = false
@@ -2109,8 +2114,9 @@ object AppSettings {
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
     fun setTranslationLanguage(value: String) {
-        translationLanguage.value = value
-        prefs.edit().putString(KEY_TRANSLATION_LANGUAGE, value).apply()
+        val kept = value.takeUnless { it == "iw" || it == "he" }.orEmpty()
+        translationLanguage.value = kept
+        prefs.edit().putString(KEY_TRANSLATION_LANGUAGE, kept).apply()
     }
 
     fun setSyncedLyrics(value: Boolean) {

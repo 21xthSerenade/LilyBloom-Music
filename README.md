@@ -37,7 +37,7 @@ LilyBloom Music is a free and open-source Android client for YouTube Music, buil
 ## Features
 
 - **Working video playback** — watch the video for a track, or switch back to audio-only playback whenever you prefer.
-- **Complete languages** — the interface is 100% translated across the supported languages, so nothing falls back to half-translated screens.
+- **Complete languages** — the interface is 100% translated across 20 supported languages, so nothing falls back to half-translated screens.
 - **Karaoke lyrics with a popup fallback** — sing along with karaoke-style synced lyrics; when karaoke timing is not available for a track, lyrics gracefully fall back to a popup view instead of disappearing.
 - **Two-pill mini player** — a distinctive two-pill mini bar keeps playback controls within easy reach while you browse.
 - **Aurora background** — a soft, living aurora backdrop that gives the player its signature glow.
