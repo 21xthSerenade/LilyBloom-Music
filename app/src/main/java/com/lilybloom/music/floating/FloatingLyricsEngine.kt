@@ -1183,10 +1183,27 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
         subLyricView = lyricText(palette, 13f, muted = true, maxLines = 1).apply {
             visibility = View.GONE
+            // The same side room the sung and context rows keep,
+            // and the same shrink-before-ellipsis rule: a long
+            // translation or romanization steps down toward 10sp
+            // inside the card instead of running edge to edge and
+            // ending in dots at full size.
+            setPadding(dp(8f), 0, dp(8f), 0)
+            setAutoSizeTextTypeUniformWithConfiguration(
+                10, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP,
+            )
+            // Breathing room above and below the row itself (see
+            // subBlockHeightDp): without it the small line sat
+            // wedged between the sung line and the next context
+            // row, far tighter than the context rows sit to each
+            // other.
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(subRowHeightDp()),
-            )
+            ).apply {
+                topMargin = dp(subGapDp())
+                bottomMargin = dp(subGapDp())
+            }
         }
         lyrics.addView(lyricView)
         lyrics.addView(subLyricView)
@@ -3293,8 +3310,37 @@ internal class FloatingLyricsEngine(appContext: Context) {
      */
     private fun activeRowHeightDp(): Float = 72f * lyricFontScale()
 
-    /** The conversion line's fixed row under the sung line. */
-    private fun subRowHeightDp(): Float = 20f * lyricFontScale()
+    /**
+     * The conversion line's fixed row under the sung line: 26dp
+     * for the 13sp words, twice the type size like the context
+     * rows' 36 for 18, so the glyphs centre with the same
+     * proportion of air around them instead of filling the row.
+     */
+    private fun subRowHeightDp(): Float = 26f * lyricFontScale()
+
+    /** Clear space held above and below the conversion row. */
+    private fun subGapDp(): Float = 6f * lyricFontScale()
+
+    /**
+     * Everything the conversion line occupies under the sung
+     * line, row and gaps together. The gaps are what keep it
+     * from wedging: at the old bare 20dp row its centre sat
+     * 28dp above the next context row's centre against the
+     * 36dp pitch the context rows keep between themselves, so
+     * it read as stuck to the line below it. With the gaps the
+     * pitch below it is 37 (half its row, the gap, half a
+     * context row), the context rhythm itself, and the pitch
+     * from the sung line's centre is 55 against the 54 from
+     * the previous row's centre, so the pair sits in the same
+     * rhythm on both sides whether the sung line wraps to two
+     * lines or rests on one. The chrome budget and the
+     * compensating top padding both charge this whole block,
+     * never the row alone, so the extra room is paid for by
+     * the card and the line count, not borrowed from the
+     * context rows' spacing.
+     */
+    private fun subBlockHeightDp(): Float =
+        subRowHeightDp() + 2f * subGapDp()
 
     /**
      * Everything in the card that is not a context row, in dp,
@@ -3302,8 +3348,9 @@ internal class FloatingLyricsEngine(appContext: Context) {
      * header 52, seek bar 28 with its 8 top margin, the times row
      * about 15, the lyric column's 10 top margin, the bottom row
      * 40 with its 8 top margin, then the sung line's fixed row
-     * and, while a conversion mode is on, the conversion row and
-     * the matching top padding that keeps the pair from pushing
+     * and, while a conversion mode is on, the conversion block
+     * (row and its breathing gaps) and the matching top padding
+     * that keeps the pair from pushing
      * the sung line down its resting row. The fixed part is
      * rounded up a little past the layout's own sum, so the
      * division below always leaves slack rather than borrowing
@@ -3317,7 +3364,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val conversion = if (lyricMode == AmbientLyricMode.ORIGINAL) {
             0f
         } else {
-            2f * subRowHeightDp()
+            2f * subBlockHeightDp()
         }
         return 197f + activeRowHeightDp() + conversion
     }
@@ -3373,14 +3420,15 @@ internal class FloatingLyricsEngine(appContext: Context) {
 
     /**
      * While a conversion hangs under the sung line, the lyric
-     * column takes the same height as top padding, so the sung
-     * line itself, not the pair, keeps its resting row.
+     * column takes the same height as top padding, the whole
+     * block with its gaps, so the sung line itself, not the
+     * pair, keeps its resting row.
      */
     private fun applyLyricConversionPadding() {
         val top = if (lyricMode == AmbientLyricMode.ORIGINAL) {
             0
         } else {
-            dp(subRowHeightDp())
+            dp(subBlockHeightDp())
         }
         lyricContainer?.let { container ->
             if (container.paddingTop != top) {
@@ -3891,17 +3939,27 @@ internal class FloatingLyricsEngine(appContext: Context) {
         val sub = subLyricView?.takeIf { it.visibility == View.VISIBLE }
 
         // Each slot's text centre, from the real layout when it
-        // has run, from the row heights when it has not.
+        // has run, from the row heights when it has not. The
+        // fallback charges the conversion block between the
+        // sung row and the row below it, the way the real
+        // layout's tops already do, so the roll's travel is
+        // the same measured either way and the small line
+        // riding with the sung row lands with it.
         val laidOut = slots.all { it.height > 0 }
         val centres = if (laidOut) {
             slots.map { it.top + it.height / 2f }
         } else {
             var top = 0f
-            slots.map { view ->
+            slots.mapIndexed { slot, view ->
                 val height = view.layoutParams?.height
                     ?.takeIf { it > 0 }?.toFloat()
                     ?: dp(lyricRowHeightDp()).toFloat()
-                (top + height / 2f).also { top += height }
+                (top + height / 2f).also {
+                    top += height
+                    if (slot == centre && sub != null) {
+                        top += dp(subBlockHeightDp()).toFloat()
+                    }
+                }
             }
         }
 
