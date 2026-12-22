@@ -112,26 +112,50 @@ class LyricsOffsetSignTest {
         assertEquals(1, activeLineIndex(roomy, 8_400L))
     }
 
-    @Test fun sweepTailFinishesBeforeTakeover() {
+    @Test fun sweepTailLandsExactlyAtTakeover() {
         // Line 4.0-6.0s, last word from 5.6s, next line at 6.2s
         // activating at 5.8s on the word clock: the sweep runs true
-        // until the tail, then lands whole with frames to spare
-        // before the takeover instead of lighting four or five
-        // letters of the last word in the final frame and jumping.
+        // until the tail, then lands whole in the same instant the
+        // next line takes over. No finished-line hold before the
+        // jump, and no cut word either: the tail eases into the
+        // landing, so the last 30fps frame before it already stands
+        // within a few milliseconds of word time from whole.
         assertEquals(5_000L, lyricSweepPositionMs(5_000L, 4_000L, 6_000L, 5_600L, 6_200L))
-        // Whole 90ms before the takeover, and held whole after it.
-        assertEquals(6_000L, lyricSweepPositionMs(5_710L, 4_000L, 6_000L, 5_600L, 6_200L))
-        assertEquals(6_000L, lyricSweepPositionMs(5_767L, 4_000L, 6_000L, 5_600L, 6_200L))
+        // Not whole 90ms early any more, and still moving there.
+        val ninetyEarly = lyricSweepPositionMs(5_710L, 4_000L, 6_000L, 5_600L, 6_200L)
+        assertEquals(true, ninetyEarly < 6_000L)
+        assertEquals(
+            true,
+            lyricSweepPositionMs(5_740L, 4_000L, 6_000L, 5_600L, 6_200L) > ninetyEarly,
+        )
+        // One frame before the takeover the last word is near-whole,
+        // and at the takeover it is exactly whole.
+        val lastFrame = lyricSweepPositionMs(5_767L, 4_000L, 6_000L, 5_600L, 6_200L)
+        assertEquals(true, lastFrame >= 5_975L && lastFrame < 6_000L)
+        assertEquals(6_000L, lyricSweepPositionMs(5_800L, 4_000L, 6_000L, 5_600L, 6_200L))
         val midTail = lyricSweepPositionMs(5_650L, 4_000L, 6_000L, 5_600L, 6_200L)
         assertEquals(true, midTail > 5_650L)
+        // The tail never runs behind the song's clock or backwards.
+        var previous = 0L
+        for (at in 4_000L..5_800L step 10L) {
+            val swept = lyricSweepPositionMs(at, 4_000L, 6_000L, 5_600L, 6_200L)
+            assertEquals(true, swept >= at && swept >= previous)
+            previous = swept
+        }
         // A fast line whose last word runs well past the takeover
-        // still finishes whole before it.
+        // (1.7s here) still finishes whole, at the takeover itself.
+        assertEquals(
+            true,
+            lyricSweepPositionMs(1_610L, 0L, 2_000L, 1_600L, 2_100L) < 2_000L,
+        )
         assertEquals(
             2_000L,
-            lyricSweepPositionMs(1_610L, 0L, 2_000L, 1_600L, 2_100L),
+            lyricSweepPositionMs(1_700L, 0L, 2_000L, 1_600L, 2_100L),
         )
-        // Roomy lines keep the song's own clock untouched.
+        // Roomy lines keep the song's own clock untouched, past
+        // their end as well as before it.
         assertEquals(5_900L, lyricSweepPositionMs(5_900L, 4_000L, 6_000L, 5_600L, 9_000L))
+        assertEquals(6_100L, lyricSweepPositionMs(6_100L, 4_000L, 6_000L, 5_600L, 9_000L))
     }
 
     @Test fun zeroOffsetStillCarriesTheWordLead() {

@@ -75,22 +75,30 @@ inline fun <T> lyricActiveLineIndex(
 
 /**
  * The position the sweep reads for a line, with its tail compressed
- * so the last word finishes whole, with time to spare, before the
- * next line takes over. The next line activates
- * [LYRIC_LINE_LEAD_BEYOND_WORD_MS] before its stamp, which used to
- * demote the outgoing line mid-word on fast songs. Landing exactly
- * at the takeover was not enough: the last frame drawn before the
- * switch still showed only four or five letters of the last word,
- * because the sweep only completed in the instant the line was
- * already gone. So the tail now lands [SWEEP_FINISH_MARGIN_MS]
- * before the takeover and holds whole across several frames, and
- * the compression starts a long runway earlier, easing in gently
- * and rushing the last letters, so the acceleration reads as the
- * singer finishing the word rather than a jump. Only the tail
- * moves: until the runway the sweep runs on the song's own clock.
+ * so the last word finishes whole exactly as the next line takes
+ * over. The next line activates [LYRIC_LINE_LEAD_BEYOND_WORD_MS]
+ * before its stamp, which used to demote the outgoing line
+ * mid-word on fast songs. Landing a margin before the takeover
+ * fixed the cut but left the finished line standing whole for that
+ * margin, a thin hold before the jump to the next line. So the
+ * landing and the takeover are now the same instant: no hold, and
+ * the sweep still reaches 100% because the tail's shape eases into
+ * the landing. The compression starts a long runway earlier on a
+ * cubic whose slope matches the song's own clock where the runway
+ * begins, so the sweep neither freezes nor lurches as the tail
+ * takes over, rushes through the middle of the tail, then settles
+ * to a fraction of clock speed at the landing. That gentle arrival
+ * is what keeps the last frame before the switch near-whole: at a
+ * 30fps frame the sweep stands only a few milliseconds of word
+ * time short of the end, and it completes in the same instant the
+ * next line activates. Only the tail moves: until the runway the
+ * sweep runs on the song's own clock, and a line whose own end
+ * already beats the takeover is never touched.
  */
-private const val SWEEP_FINISH_MARGIN_MS = 90L
 private const val SWEEP_TAIL_RUNWAY_MS = 550L
+
+/** Sweep speed at the landing, as a fraction of the song's clock. */
+private const val SWEEP_LANDING_SPEED = 0.35f
 
 fun lyricSweepPositionMs(
     positionMs: Long,
@@ -98,26 +106,17 @@ fun lyricSweepPositionMs(
     lineEndMs: Long,
     lastWordStartMs: Long,
     nextStartMs: Long?,
-): Long {
-    if (nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
-    val takeover = lyricLineActivationMs(lineStartMs, nextStartMs)
-    if (takeover >= lineEndMs + SWEEP_FINISH_MARGIN_MS ||
-        positionMs <= lineStartMs
-    ) {
-        return positionMs
+): Long = lyricSweepPositionMs(
+    positionMs.toFloat(), lineStartMs, lineEndMs, lastWordStartMs, nextStartMs,
+).let { swept ->
+    // Untouched outside the tail, so motion sampling past a roomy
+    // line's end keeps the song's clock; inside it, whole at the
+    // landing and never past the line's end.
+    if (swept == positionMs.toFloat()) {
+        positionMs
+    } else {
+        kotlin.math.round(swept).toLong().coerceAtMost(lineEndMs)
     }
-    val finishBy = takeover - SWEEP_FINISH_MARGIN_MS
-    if (positionMs >= finishBy) return lineEndMs
-    val tailStart = minOf(lastWordStartMs, finishBy - SWEEP_TAIL_RUNWAY_MS)
-        .coerceIn(lineStartMs, finishBy - 1L)
-    if (positionMs <= tailStart) return positionMs
-    val through = (positionMs - tailStart).toFloat() /
-        (finishBy - tailStart).coerceAtLeast(1L)
-    // Back-loaded: the sweep stays near the song's clock while the
-    // word is being sung, then rushes its last letters home well
-    // before the line is demoted.
-    val rushed = through * through * (2f - through)
-    return tailStart + (rushed * (lineEndMs - tailStart)).toLong()
 }
 
 /** The same tail compression at sub-millisecond precision, for the painter. */
@@ -127,6 +126,28 @@ fun lyricSweepPositionMs(
     lineEndMs: Long,
     lastWordStartMs: Long,
     nextStartMs: Long?,
-): Float = lyricSweepPositionMs(
-    positionMs.toLong(), lineStartMs, lineEndMs, lastWordStartMs, nextStartMs,
-).toFloat() + (positionMs - positionMs.toLong())
+): Float {
+    if (nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
+    val takeover = lyricLineActivationMs(lineStartMs, nextStartMs)
+    if (takeover >= lineEndMs || positionMs <= lineStartMs) {
+        return positionMs
+    }
+    // The landing is the takeover: whole in the instant the next
+    // line activates, with no finished-line hold before it.
+    if (positionMs >= takeover) return lineEndMs.toFloat()
+    val tailStart = minOf(lastWordStartMs, takeover - SWEEP_TAIL_RUNWAY_MS)
+        .coerceIn(lineStartMs, takeover - 1L)
+    if (positionMs <= tailStart) return positionMs
+    val window = (takeover - tailStart).toFloat()
+    val span = (lineEndMs - tailStart).toFloat()
+    val ratio = window / span
+    val through = ((positionMs - tailStart) / window).coerceIn(0f, 1f)
+    // Cubic Hermite from the runway to the landing: value 0 to 1,
+    // slope [ratio] at the runway (sweep speed exactly the song's
+    // clock, since slope over [ratio] is the speed) and slope
+    // [SWEEP_LANDING_SPEED] times [ratio] at the landing.
+    val a = ratio * (SWEEP_LANDING_SPEED + 1f) - 2f
+    val b = 3f - ratio * (SWEEP_LANDING_SPEED + 2f)
+    val rushed = ((a * through + b) * through + ratio) * through
+    return tailStart + rushed * span
+}
