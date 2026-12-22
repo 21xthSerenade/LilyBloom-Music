@@ -40,6 +40,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.playback.AudioCache
+import com.lilybloom.music.ui.player.mp4Restamped
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
@@ -1725,9 +1726,18 @@ internal suspend fun savePosterToGallery(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         }
         val resolver = context.contentResolver
+        // Dated now, explicitly, and the MP4 header boxes restamped
+        // to match: the muxer stamps its file with a fixed old
+        // date and the gallery believes the file over the row,
+        // filing a fresh poster export under that old month. The
+        // lyric video export learned this first; a poster video
+        // and a motion photo's appended MP4 carry the same boxes.
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, result.mimeType)
+            put(MediaStore.Images.Media.DATE_TAKEN, stamp)
+            put(MediaStore.Images.Media.DATE_ADDED, stamp / 1000)
+            put(MediaStore.Images.Media.DATE_MODIFIED, stamp / 1000)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val folder = if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
                 put(MediaStore.Images.Media.RELATIVE_PATH, "$folder/LilyBloom Music")
@@ -1737,13 +1747,26 @@ internal suspend fun savePosterToGallery(
         val uri = resolver.insert(collection, values) ?: error("no row")
         try {
             val written = resolver.openOutputStream(uri)?.use { sink ->
-                result.file.inputStream().use { it.copyTo(sink) }
+                if (isVideo || result.motionPhoto) {
+                    val bytes = mp4Restamped(result.file.readBytes(), stamp)
+                    sink.write(bytes)
+                    bytes.size.toLong()
+                } else {
+                    result.file.inputStream().use { it.copyTo(sink) }
+                }
             } ?: error("no stream")
             check(written == result.file.length()) { "short write" }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 resolver.update(
                     uri,
-                    ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) },
+                    ContentValues().apply {
+                        put(MediaStore.Images.Media.IS_PENDING, 0)
+                        // Restated at publish: the copy above can
+                        // restamp the row from the file it read.
+                        put(MediaStore.Images.Media.DATE_TAKEN, stamp)
+                        put(MediaStore.Images.Media.DATE_ADDED, stamp / 1000)
+                        put(MediaStore.Images.Media.DATE_MODIFIED, stamp / 1000)
+                    },
                     null,
                     null,
                 )

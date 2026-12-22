@@ -27,6 +27,7 @@ import coil3.toBitmap
 import com.lilybloom.music.R
 import com.lilybloom.music.data.lyrics.LyricMotionSample
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
+import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricMotionParticles
 import com.lilybloom.music.data.lyrics.lyricMotionWordColor
 import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
@@ -47,6 +48,7 @@ import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.replay.paletteOf
 import com.lilybloom.music.ui.watermark.watermarkPillOrigin
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -1055,7 +1057,14 @@ internal class LyricVideoPainter(
             // lag and the picked background never showing.
             canvas.drawBitmap(codeGroundLayer, 0f, 0f, bitmapPaint)
             drawStaging(canvas, active, positionMs, Layer.NEIGHBOURS)
-            drawStaging(canvas, active, sweepPositionMs, Layer.DYNAMIC)
+            // The camera and staging ride the real position; only
+            // the typing reads the sweep clock. Feeding the camera
+            // the accelerated tail made it hold, then jump, at
+            // every line change.
+            drawStaging(
+                canvas, active, positionMs, Layer.DYNAMIC,
+                sweepPositionMs = sweepPositionMs,
+            )
             return bitmap
         }
         if (chromeLayer == null || chromeStill != still) {
@@ -1102,13 +1111,16 @@ internal class LyricVideoPainter(
         active: Int,
         positionMs: Float?,
         layer: Layer,
+        sweepPositionMs: Float? = null,
     ) {
         when (options.style) {
             LyricVideoStyle.FOCUS -> drawFocus(canvas, active, positionMs, layer)
             LyricVideoStyle.LYRICS -> drawLyrics(canvas, active, positionMs, layer)
             LyricVideoStyle.PLAYER_CARD -> drawPlayerCard(canvas, active, positionMs, layer)
             LyricVideoStyle.CARD -> drawFullCard(canvas, active, positionMs, layer)
-            LyricVideoStyle.CODE_EDITOR -> drawCodeEditor(canvas, active, positionMs, layer)
+            LyricVideoStyle.CODE_EDITOR -> drawCodeEditor(
+                canvas, active, positionMs, layer, sweepPositionMs,
+            )
         }
     }
 
@@ -1147,7 +1159,12 @@ internal class LyricVideoPainter(
         active: Int,
         positionMs: Float?,
         layer: Layer,
+        sweepPositionMs: Float? = null,
     ) {
+        // The typing reveal reads the sweep clock so the last word
+        // lands whole; camera, staging, header and timer keep the
+        // real position and never hold or jump with the tail.
+        val revealMs = sweepPositionMs ?: positionMs
         if (lines.isEmpty()) return
         val panel = codePanelRect
         val language = options.codeLanguage
@@ -1425,7 +1442,7 @@ internal class LyricVideoPainter(
                         width * 3f, codeAreaBottom,
                     )
                     canvas.concat(
-                        codeCameraMatrix(active, activeTop, activeH, positionMs),
+                        codeCameraMatrix(active, activeTop, activeH, positionMs, revealMs),
                     )
                     // The file around the caret, warped by the same
                     // staging and camera the sung line is drawn with.
@@ -1461,7 +1478,7 @@ internal class LyricVideoPainter(
                             codeRows.getOrElse(active) { emptyList() },
                             codeSize,
                             centreX = width / 2f, bottomY = activeTop,
-                            positionMs = positionMs, alphaScale = 0.13f,
+                            positionMs = revealMs, alphaScale = 0.13f,
                             anchorBottom = false, colourOverride = Color.WHITE,
                             leftX = codeLineLeftX(active),
                             motionOverride = activeMotion,
@@ -1487,13 +1504,13 @@ internal class LyricVideoPainter(
                             )
                         }
                     }
-                    lineNumbers(canvas, active, activeTop, 255, positionMs)
+                    lineNumbers(canvas, active, activeTop, 255, revealMs)
                     // The fold marker in the gutter beside the sung
                     // line, pointing down its block, once the line's
                     // writing has begun.
-                    if (positionMs == null || active > 0 ||
+                    if (revealMs == null || active > 0 ||
                         openingStartMs == null ||
-                        positionMs >= openingStartMs
+                        revealMs >= openingStartMs
                     ) {
                         shapePaint.style = Paint.Style.FILL
                         shapePaint.color = 0xFF697098.toInt()
@@ -1516,7 +1533,7 @@ internal class LyricVideoPainter(
                         codeRows.getOrElse(active) { emptyList() },
                         codeSize,
                         centreX = width / 2f, bottomY = activeTop,
-                        positionMs = positionMs, alphaScale = 1f,
+                        positionMs = revealMs, alphaScale = 1f,
                         anchorBottom = false, colourOverride = Color.WHITE,
                         leftX = codeLineLeftX(active),
                         motionOverride = activeMotion,
@@ -1524,7 +1541,7 @@ internal class LyricVideoPainter(
                         codeAtoms = codeAtoms.getOrElse(active) { emptyList() },
                     )
                     drawCodeWavyUnderline(canvas, active, activeTop)
-                    drawCodeAutocomplete(canvas, active, positionMs)
+                    drawCodeAutocomplete(canvas, active, revealMs)
                     canvas.restore()
                 }
                 // The status bar and the caret's place in the file,
@@ -1545,6 +1562,155 @@ internal class LyricVideoPainter(
     }
 
     /**
+     * One flexible-camera shot state: scale, drift in code-size
+     * units, panel lean and depth added around the manual sliders,
+     * and the crawl pitch. Boundary states chain end to start
+     * across the nine patterns, so the shot at the end of a line is
+     * exactly the shot the next line opens with: one unbroken move
+     * for the whole song, no hold, blink, snap or reset at a line
+     * change, whichever pattern follows whichever.
+     */
+    private data class FlexShot(
+        val scale: Float,
+        val driftX: Float,
+        val driftY: Float,
+        val tilt: Float,
+        val depth: Float,
+        val crawl: Float,
+    )
+
+    // The chained boundary states, last back to first: scale,
+    // drift, lean, depth, crawl. Neighbouring lines never open on
+    // the same shot, and the cycle never repeats inside nine.
+    private val flexBounds = listOf(
+        FlexShot(1.08f, 0.0f, 0.0f, 0f, 0f, 0f),
+        FlexShot(1.28f, 0.6f, -0.4f, 6f, 10f, 0f),
+        FlexShot(1.42f, -0.4f, 0.3f, -5f, 14f, 0f),
+        FlexShot(1.18f, 0.8f, 0.2f, 8f, -10f, 0f),
+        FlexShot(1.34f, -0.6f, -0.5f, -8f, -14f, 0f),
+        FlexShot(1.22f, 0.3f, 0.6f, 4f, 8f, 0f),
+        FlexShot(1.38f, -0.8f, 0.1f, -10f, 18f, 0f),
+        FlexShot(1.15f, 0.5f, -0.6f, 7f, -12f, 0f),
+        FlexShot(1.30f, -0.3f, 0.4f, -6f, 10f, 0f),
+        FlexShot(1.08f, 0.0f, 0.0f, 0f, 0f, 0f),
+    )
+
+    private fun lineStartMs(index: Int): Long? =
+        lines.getOrNull(index)?.let { it.startMs ?: it.timing?.timeMs }
+
+    /**
+     * The flexible shot for [active] at [positionMs], and how far
+     * through the line's activation span it stands. The span runs
+     * activation to activation, the same boundary the sung line
+     * changes on, so progress reaches one exactly as the next line
+     * takes over and its pattern opens on the chained state.
+     * Patterns turn by line: diagonal, fast zoom and hold, pan
+     * left and right, dolly, hold on the keyword, thin orbit,
+     * push to the last word and pull to the next, curved drift,
+     * and the crawl, the panel pitched a little like a credit
+     * crawl while the camera drops below it, zooms in and follows
+     * the line, then rises back to normal as the pitch eases out.
+     * Every excursion starts and ends at zero with zero slope, so
+     * patterns join without a kink. The panel itself stays near
+     * stable; the travel is the camera's, so nothing swings enough
+     * to make a viewer queasy and the lyric stays readable.
+     */
+    private fun flexShot(active: Int, positionMs: Float?): Pair<FlexShot, Float> {
+        val bounds = flexBounds
+        val pattern = ((active % 9) + 9) % 9
+        val from = bounds[pattern]
+        val to = bounds[pattern + 1]
+        val start = lineStartMs(active) ?: 0L
+        val prevStart = lineStartMs(active - 1)
+        val nextStart = lineStartMs(active + 1)
+        val words = timed.getOrElse(active) { emptyList() }
+        val spanStart = minOf(
+            lyricLineActivationMs(prevStart, start).toFloat(),
+            (words.firstOrNull()?.startMs ?: start).toFloat(),
+        )
+        val spanEnd = if (nextStart != null) {
+            lyricLineActivationMs(start, nextStart).toFloat()
+        } else {
+            (words.lastOrNull()?.endMs ?: start + 2_000L).toFloat()
+        }
+        val progress = if (positionMs == null || spanEnd <= spanStart) {
+            0.35f
+        } else {
+            ((positionMs - spanStart) / (spanEnd - spanStart))
+                .coerceIn(0f, 1f)
+        }
+        fun smooth(t: Float): Float {
+            val c = t.coerceIn(0f, 1f)
+            return c * c * (3f - 2f * c)
+        }
+        // The hold pattern dawdles mid-line, on the keyword, then
+        // catches up; every other pattern rides smooth progress.
+        val base = if (pattern == 4) {
+            smooth(progress - 0.10f * sin(progress * 6.2831855f))
+        } else {
+            smooth(progress)
+        }
+        var scale = from.scale + (to.scale - from.scale) * base
+        var driftX = from.driftX + (to.driftX - from.driftX) * base
+        var driftY = from.driftY + (to.driftY - from.driftY) * base
+        var tilt = from.tilt + (to.tilt - from.tilt) * base
+        var depth = from.depth + (to.depth - from.depth) * base
+        var crawl = 0f
+        val bell = sin(progress * 3.1415927f).let { it * it }
+        val wave = sin(progress * 6.2831855f) * sin(progress * 3.1415927f)
+        when (pattern) {
+            0 -> { // Diagonal travel across the line.
+                driftX += 1.2f * bell
+                driftY -= 0.9f * bell
+                scale += 0.06f * bell
+            }
+            1 -> { // Fast zoom in, hold, ease back out.
+                val plateau = smooth(progress / 0.25f) *
+                    (1f - smooth((progress - 0.75f) / 0.25f))
+                scale += 0.38f * plateau
+            }
+            2 -> { // Pan left, then right, home by the boundary.
+                driftX += 1.6f * wave
+            }
+            3 -> { // Dolly in and back.
+                scale += 0.30f * bell
+                driftY -= 0.5f * bell
+            }
+            4 -> { // Hold on the keyword, a gentle push.
+                scale += 0.10f * bell
+            }
+            5 -> { // Thin orbit around the panel.
+                tilt += 14f * bell
+                depth += 24f * bell
+                driftX += 0.8f * wave
+            }
+            6 -> { // Push to the last word, pull to the next line.
+                val late = progress * progress
+                scale += 0.34f * sin(late * 3.1415927f)
+                    .let { it * it }
+            }
+            7 -> { // Curved drift, a flat lissajous.
+                driftX += 1.1f * wave
+                driftY += 0.8f * sin(progress * 12.566371f) *
+                    sin(progress * 3.1415927f)
+            }
+            else -> { // The crawl: pitch in, follow, pitch out.
+                val enter = smooth(progress / 0.30f)
+                val exit = smooth((progress - 0.70f) / 0.30f)
+                crawl = enter * (1f - exit)
+                // Drop below the panel and widen on the way in,
+                // zoom in after the lyric while pitched, rise
+                // back to the chained state on the way out.
+                driftY += 1.5f * crawl
+                scale += -0.16f * enter * (1f - exit) +
+                    0.34f * smooth((progress - 0.25f) / 0.45f) *
+                    (1f - exit)
+            }
+        }
+        return FlexShot(scale, driftX, driftY, tilt, depth, crawl) to progress
+    }
+
+    /**
      * Runs [draw] with the code screen staged: the depth perspective
      * at [codeDepthPercent] (the far edge drawn in by up to 15% of
      * the panel's width at full depth, mirrored when the percent is
@@ -1562,38 +1728,22 @@ internal class LyricVideoPainter(
         positionMs: Float?,
         draw: () -> Unit,
     ) {
-        var tilt = codeTiltPercent.coerceIn(-100, 100)
-        var depth = codeDepthPercent.coerceIn(-100, 100)
+        var tilt = codeTiltPercent.coerceIn(-100, 100).toFloat()
+        var depth = codeDepthPercent.coerceIn(-100, 100).toFloat()
+        var crawl = 0f
         if (options.codeCamera == LyricCodeCamera.FLEXIBLE &&
             positionMs != null
         ) {
-            // The flexible shot swings the panel itself: lean and
-            // depth travel around the manual sliders' base, left
-            // one line and right the next, the swing read off the
-            // sung line's own stamps so preview and export swing
-            // together and the typing never waits on the panel.
-            // The sliders stay the base the animation orbits; at
-            // their extremes the swing simply clamps.
-            val words = timed.getOrElse(active) { emptyList() }
-            val start = words.firstOrNull()?.startMs ?: 0L
-            val end = words.lastOrNull()?.endMs ?: start
-            val progress = if (end > start) {
-                ((positionMs - start) / (end - start)).coerceIn(0f, 1f)
-            } else {
-                0.5f
-            }
-            val eased = progress * progress * (3f - 2f * progress)
-            var h = (active + 1) * 0x9E3779B1.toInt() xor start.toInt()
-            h = h xor (h ushr 13); h *= 0xC2B2AE35.toInt()
-            h = h xor (h ushr 16)
-            val leanSign = if (h and 1 == 0) 1f else -1f
-            val depthSign = if (h and 2 == 0) 1f else -1f
-            tilt = (tilt + (eased * 2f - 1f) * 30f * leanSign)
-                .toInt().coerceIn(-100, 100)
-            depth = (depth + (0.5f - eased) * 55f * depthSign)
-                .toInt().coerceIn(-100, 100)
+            // The flexible shot's lean, depth and crawl pitch ride
+            // around the manual sliders' base, chained line to
+            // line so the panel never snaps at a boundary. The
+            // sliders stay the base; at their extremes it clamps.
+            val (shot, _) = flexShot(active, positionMs)
+            tilt = (tilt + shot.tilt).coerceIn(-100f, 100f)
+            depth = (depth + shot.depth).coerceIn(-100f, 100f)
+            crawl = shot.crawl
         }
-        if (tilt == 0 && depth == 0) {
+        if (tilt == 0f && depth == 0f && crawl == 0f) {
             draw()
             return
         }
@@ -1606,7 +1756,7 @@ internal class LyricVideoPainter(
         codeSrcCorners[2] = panel.right; codeSrcCorners[3] = panel.top
         codeSrcCorners[4] = panel.right; codeSrcCorners[5] = panel.bottom
         codeSrcCorners[6] = panel.left; codeSrcCorners[7] = panel.bottom
-        if (depth >= 0) {
+        if (depth >= 0f) {
             // The right edge recedes: drawn in and shortened, while
             // the left edge stands near and tall, past the frame.
             codeDstCorners[0] = panel.left - nearX
@@ -1628,15 +1778,31 @@ internal class LyricVideoPainter(
             codeDstCorners[6] = panel.left + farX
             codeDstCorners[7] = panel.bottom - farY
         }
+        if (crawl > 0f) {
+            // The crawl pitch: the panel's top edge recedes and
+            // narrows, its foot stands near and wide, a credit
+            // crawl kept shallow enough that the lyric reads
+            // normally all the way through it.
+            val topInset = panel.width() * 0.16f * crawl
+            val topDrop = panel.height() * 0.10f * crawl
+            val footSpread = panel.width() * 0.03f * crawl
+            codeDstCorners[0] += topInset
+            codeDstCorners[1] += topDrop
+            codeDstCorners[2] -= topInset
+            codeDstCorners[3] += topDrop
+            codeDstCorners[4] += footSpread
+            codeDstCorners[6] -= footSpread
+        }
         codeStagingMatrix.reset()
-        if (depth != 0) {
+        if (depth != 0f || crawl > 0f) {
             codeStagingMatrix.setPolyToPoly(
                 codeSrcCorners, 0, codeDstCorners, 0, 4,
             )
         }
-        if (tilt != 0) {
+        if (tilt != 0f) {
             codeStagingMatrix.preRotate(
-                codeTiltDegrees(tilt), panel.centerX(), panel.centerY(),
+                tilt.coerceIn(-100f, 100f) / 100f * MAX_CODE_TILT_DEGREES,
+                panel.centerX(), panel.centerY(),
             )
         }
         canvas.save()
@@ -1666,6 +1832,7 @@ internal class LyricVideoPainter(
         activeTop: Float,
         activeH: Float,
         positionMs: Float?,
+        revealMs: Float? = null,
     ): Matrix {
         val words = timed.getOrElse(active) { emptyList() }
         val lineStart = words.firstOrNull()?.startMs ?: 0L
@@ -1683,56 +1850,45 @@ internal class LyricVideoPainter(
         // the line's own progress so preview and export agree frame
         // for frame and the caret is never chased late.
         val eased = progress * progress * (3f - 2f * progress)
-        val breath = kotlin.math.sin(progress * 6.2831855f) * 0.012f
         val camera = options.codeCamera
-        // The flexible shot varies line by line, deterministically
-        // from the line's place and stamp: which diagonal it
-        // travels, whether it pushes in or pulls back, how far and
-        // how fast it drifts. Hashing the line rather than rolling
-        // dice keeps preview and export on the same shot frame for
-        // frame, while no two neighbouring lines move alike and
-        // the direction covers the whole compass over a song.
-        fun flexHash(salt: Int): Float {
-            var h = (active + 1) * 0x9E3779B1.toInt() xor
-                (lineStart.toInt() * 31) xor (salt * 0x85EBCA6B.toInt())
-            h = h xor (h ushr 13)
-            h *= 0xC2B2AE35.toInt()
-            h = h xor (h ushr 16)
-            return (h and 0xFFFF) / 65535f
+        // The flexible shot is the chained nine-pattern move; its
+        // progress runs activation to activation. The other shots
+        // keep their word-span progress.
+        val (shot, shotProgress) = if (
+            camera == LyricCodeCamera.FLEXIBLE
+        ) {
+            flexShot(active, positionMs)
+        } else {
+            null to progress
         }
-        val flexAngle = flexHash(1) * 6.2831855f
-        val flexZoomFrom = 1.02f + flexHash(2) * 0.38f
-        val flexZoomTo = 1.02f + flexHash(3) * 0.55f
-        val flexDriftAmp = 0.25f + flexHash(4) * 0.55f
-        val flexDriftFreq = 2.6f + flexHash(5) * 3.4f
-        val flexPhase = flexHash(6) * 6.2831855f
         val scale = when (camera) {
             LyricCodeCamera.HORIZONTAL -> 1f + 0.48f * progress
             LyricCodeCamera.ZOOM_CARET -> 1f + 0.78f * eased
             LyricCodeCamera.CINEMATIC -> 1f + 0.22f * eased
-            LyricCodeCamera.FLEXIBLE ->
-                flexZoomFrom + (flexZoomTo - flexZoomFrom) * eased +
-                    breath * progress
+            LyricCodeCamera.FLEXIBLE -> shot!!.scale
         }
         val activeCentreY = activeTop +
             (codeLyricRowIndex.getOrElse(active) { 0 } + 0.5f) *
             codeSize * LINE_HEIGHT
         // Where the caret stands in content space right now, read
-        // from the atoms' own timing and the row's measured offsets.
+        // from the atoms' own timing and the row's measured offsets,
+        // on the reveal clock the typing itself reads, so the
+        // camera is at the caret in the frame the character lands.
+        val caretMs = revealMs ?: positionMs
         val row = codeRows.getOrElse(active) { emptyList() }
             .getOrNull(codeLyricRowIndex.getOrElse(active) { 0 })
         val atoms = codeAtoms.getOrElse(active) { emptyList() }
         var caretX = codeLineLeftX(active)
-        if (row != null && positionMs != null) {
+        if (row != null && caretMs != null) {
             row.words.forEachIndexed { position, wordIndex ->
                 val atom = atoms.getOrNull(wordIndex) ?: return@forEachIndexed
                 val word = atom.word
                 val x = codeLineLeftX(active) + row.offsets[position]
                 when {
-                    positionMs >= word.endMs ->
+                    caretMs >= word.endMs ->
                         caretX = x + row.widths[position]
-                    positionMs >= word.startMs -> {
-                        val through = ((positionMs - word.startMs) /
+                    caretMs >= word.startMs -> {
+                        val through = ((caretMs - word.startMs) /
                             (word.endMs - word.startMs).coerceAtLeast(1L))
                             .coerceIn(0f, 1f)
                         caretX = x + row.widths[position] * through
@@ -1745,22 +1901,11 @@ internal class LyricVideoPainter(
         // Pan only once the caret would leave the shot: early in the
         // line the frame rests at the statement's start, then the
         // camera follows with the caret held near three fifths of
-        // the width. Never pan right past the line's own start. A
-        // slow diagonal drift rides on the follow, sideways and
-        // vertical together and out of phase with each other, so
-        // the shot travels the way the reference camera does, in
-        // two directions at once, instead of sliding along one
-        // rail. The drift is bounded well inside a row's height,
-        // so the sung line and its neighbours never leave frame.
-        val driftPhase = progress * 4.2f + active * 1.7f
+        // the width. The flexible drift rides on the follow.
         val driftX = when (camera) {
-            LyricCodeCamera.FLEXIBLE ->
-                kotlin.math.cos(flexAngle) *
-                    kotlin.math.sin(progress * flexDriftFreq + flexPhase) *
-                    codeSize * flexDriftAmp
+            LyricCodeCamera.FLEXIBLE -> shot!!.driftX * codeSize
             LyricCodeCamera.CINEMATIC ->
-                kotlin.math.sin(progress * 2.1f + active * 1.7f) *
-                    codeSize * 0.55f
+                sin(progress * 2.1f + active * 1.7f) * codeSize * 0.55f
             else -> 0f
         }
         val caretHold = if (camera == LyricCodeCamera.ZOOM_CARET) {
@@ -1769,45 +1914,63 @@ internal class LyricVideoPainter(
             0.62f
         }
         var panX = minOf(0f, width * caretHold - caretX * scale) + driftX
-        // The sung line drifts gently up the frame as it is typed,
-        // the file scrolling under the camera, with the diagonal's
-        // vertical half breathing against the horizontal.
         var panY = when (camera) {
             LyricCodeCamera.HORIZONTAL -> -progress * codeSize * 0.55f
             LyricCodeCamera.ZOOM_CARET -> -eased * codeSize * 0.45f
             LyricCodeCamera.CINEMATIC -> -eased * codeSize * 0.40f +
-                kotlin.math.cos(progress * 1.7f + active) *
-                codeSize * 0.45f
-            LyricCodeCamera.FLEXIBLE ->
-                kotlin.math.sin(flexAngle) *
-                    (eased - 0.5f) * codeSize * 1.1f +
-                    kotlin.math.cos(
-                        progress * flexDriftFreq * 0.8f + flexPhase,
-                    ) * codeSize * flexDriftAmp * 0.7f
+                cos(progress * 1.7f + active) * codeSize * 0.45f
+            LyricCodeCamera.FLEXIBLE -> shot!!.driftY * codeSize
         }
-        // The zoom out to the next line eases across this line's
-        // last quarter instead of cutting: scale and pan settle
-        // toward the next line's opening shot, so the boundary is
-        // a pull-back the eye rides, not a snap.
+        // The handover to the next line is one continuous move,
+        // never a cut: across the span's last stretch the pan
+        // settles onto the next line's exact opening pan and the
+        // whole file scrolls up by the height the layout is about
+        // to shift, so at the boundary the new layout lands where
+        // the camera already stands. Scale needs no settling on
+        // the flexible shot, whose states chain; the fixed shots
+        // ease back to their opening scale the same way.
         var shotScale = scale
-        if (progress > 0.72f && active + 1 < lines.size) {
-            val t = ((progress - 0.72f) / 0.28f).coerceIn(0f, 1f)
+        val handoverProgress = if (camera == LyricCodeCamera.FLEXIBLE) {
+            shotProgress
+        } else {
+            progress
+        }
+        if (handoverProgress > 0.62f && active + 1 < lines.size) {
+            val t = ((handoverProgress - 0.62f) / 0.38f)
+                .coerceIn(0f, 1f)
             val blend = t * t * (3f - 2f * t)
-            val nextStartScale = when (camera) {
-                LyricCodeCamera.FLEXIBLE -> {
-                    val nextWords = timed.getOrElse(active + 1) { emptyList() }
-                    val nextStart = nextWords.firstOrNull()?.startMs ?: 0L
-                    var h = (active + 2) * 0x9E3779B1.toInt() xor
-                        (nextStart.toInt() * 31) xor (2 * 0x85EBCA6B.toInt())
-                    h = h xor (h ushr 13); h *= 0xC2B2AE35.toInt()
-                    h = h xor (h ushr 16)
-                    1.02f + (h and 0xFFFF) / 65535f * 0.38f
-                }
-                else -> 1f
+            val nextShot = if (camera == LyricCodeCamera.FLEXIBLE) {
+                flexBounds[((active + 1) % 9 + 9) % 9]
+            } else {
+                null
             }
-            shotScale = scale + (nextStartScale - scale) * blend
-            panX += (0f - panX) * blend
-            panY += (0f - panY) * blend
+            val nextScale = nextShot?.scale ?: 1f
+            shotScale = scale + (nextScale - scale) * blend
+            val nextCaretX = codeLineLeftX(active + 1)
+            val nextPanX = minOf(
+                0f, width * caretHold - nextCaretX * nextScale,
+            ) + (nextShot?.driftX ?: 0f) * codeSize
+            val nextPanY = (nextShot?.driftY ?: 0f) * codeSize
+            panX += (nextPanX - panX) * blend
+            panY += (nextPanY - panY) * blend
+            // The file scroll: the layout shifts up by this line's
+            // height and the lyric-row difference at the boundary;
+            // travelling that distance inside the blend makes the
+            // shift invisible.
+            val shift = codeLineHeight(active) +
+                codeSize * CODE_LINE_GAP +
+                (codeLyricRowIndex.getOrElse(active + 1) { 0 } -
+                    codeLyricRowIndex.getOrElse(active) { 0 }) *
+                codeSize * LINE_HEIGHT
+            panY -= shift * blend * shotScale
+            // The scale pivot moves with the next line's lyric row;
+            // carrying that difference in the pan keeps a fixed
+            // point of the file fixed on screen across the join.
+            val nextCentreY = activeTop +
+                (codeLyricRowIndex.getOrElse(active + 1) { 0 } + 0.5f) *
+                codeSize * LINE_HEIGHT
+            panY += (nextCentreY - activeCentreY) *
+                (1f - shotScale) * blend
         }
         codeCameraMatrix.reset()
         codeCameraMatrix.postScale(shotScale, shotScale, 0f, activeCentreY)
