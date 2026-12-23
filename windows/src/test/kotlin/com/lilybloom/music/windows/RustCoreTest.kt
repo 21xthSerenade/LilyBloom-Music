@@ -7,7 +7,7 @@ class RustCoreTest {
     @Test
     fun parsesTracksFromRustJson() {
         val tracks = RustCore.parseTracks(
-            """[{"path":"C:\\Music\\Bloom.flac","title":"Bloom","extension":"flac"}]""",
+            """[{"path":"C:\\Music\\Bloom.flac","title":"Bloom","artist":"Lily","album":"Bloom","durationMs":123000,"extension":"flac"}]""",
         )
 
         assertEquals(1, tracks.size)

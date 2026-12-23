@@ -11,6 +11,8 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 jni = "0.21"
+rodio = { version = "0.21", default-features = false, features = ["playback", "symphonia-all"] }
+lofty = "0.22"
 
 [profile.release]
 opt-level = 3

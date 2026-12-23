@@ -6,7 +6,17 @@ import java.nio.file.Files
 data class LocalTrack(
     val path: String,
     val title: String,
+    val artist: String = "",
+    val album: String = "",
+    val durationMs: Long = 0,
     val extension: String,
+)
+
+data class PlayerState(
+    val playing: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val path: String = "",
 )
 
 object RustCore {
@@ -22,11 +32,41 @@ object RustCore {
         return parseTracks(nativeScanLibrary(root.absolutePath))
     }
 
+    fun play(track: LocalTrack): Boolean = loaded && nativePlay(track.path)
+    fun pause() { if (loaded) nativePause() }
+    fun resume() { if (loaded) nativeResume() }
+    fun stop() { if (loaded) nativeStop() }
+    fun seek(positionMs: Long): Boolean = loaded && nativeSeek(positionMs)
+    fun setVolume(volume: Float) { if (loaded) nativeSetVolume(volume.coerceIn(0f, 1f)) }
+
+    fun playerState(): PlayerState {
+        if (!loaded) return PlayerState()
+        val json = nativePlayerState()
+        fun longField(name: String): Long =
+            Regex(""""$name":(\d+)""").find(json)?.groupValues?.get(1)?.toLongOrNull() ?: 0
+        val path = Regex(""""path":"((?:\\.|[^"\\])*)"""")
+            .find(json)?.groupValues?.get(1)?.let(::unescapeJson).orEmpty()
+        return PlayerState(
+            playing = json.contains(""""playing":true"""),
+            positionMs = longField("positionMs"),
+            durationMs = longField("durationMs"),
+            path = path,
+        )
+    }
+
     @JvmStatic
     private external fun nativeVersion(): String
 
     @JvmStatic
     private external fun nativeScanLibrary(root: String): String
+
+    @JvmStatic private external fun nativePlay(path: String): Boolean
+    @JvmStatic private external fun nativePause()
+    @JvmStatic private external fun nativeResume()
+    @JvmStatic private external fun nativeStop()
+    @JvmStatic private external fun nativeSeek(positionMs: Long): Boolean
+    @JvmStatic private external fun nativeSetVolume(volume: Float)
+    @JvmStatic private external fun nativePlayerState(): String
 
     private fun loadNativeLibrary(): Boolean {
         val libraryName = when {
@@ -58,13 +98,16 @@ object RustCore {
 
     internal fun parseTracks(json: String): List<LocalTrack> {
         val pattern = Regex(
-            """\{"path":"((?:\\.|[^"\\])*)","title":"((?:\\.|[^"\\])*)","extension":"((?:\\.|[^"\\])*)"\}""",
+            """\{"path":"((?:\\.|[^"\\])*)","title":"((?:\\.|[^"\\])*)","artist":"((?:\\.|[^"\\])*)","album":"((?:\\.|[^"\\])*)","durationMs":(\d+),"extension":"((?:\\.|[^"\\])*)"\}""",
         )
         return pattern.findAll(json).map { match ->
             LocalTrack(
                 path = unescapeJson(match.groupValues[1]),
                 title = unescapeJson(match.groupValues[2]),
-                extension = unescapeJson(match.groupValues[3]),
+                artist = unescapeJson(match.groupValues[3]),
+                album = unescapeJson(match.groupValues[4]),
+                durationMs = match.groupValues[5].toLongOrNull() ?: 0,
+                extension = unescapeJson(match.groupValues[6]),
             )
         }.toList()
     }

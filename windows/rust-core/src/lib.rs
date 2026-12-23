@@ -1,10 +1,17 @@
 use std::ffi::OsStr;
-use std::fs;
+use std::fs::{self, File};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 use jni::objects::{JClass, JString};
-use jni::sys::jstring;
+use jni::sys::{jboolean, jfloat, jlong, jstring};
 use jni::JNIEnv;
+use lofty::file::{AudioFile, TaggedFileExt};
+use lofty::probe::Probe;
+use lofty::tag::Accessor;
+use rodio::{Decoder, OutputStream, OutputStreamBuilder, Sink};
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_TRACKS: usize = 20_000;
@@ -17,6 +24,9 @@ const AUDIO_EXTENSIONS: &[&str] = &[
 pub struct Track {
     pub path: PathBuf,
     pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: u64,
     pub extension: String,
 }
 
@@ -63,7 +73,7 @@ fn is_audio_file(path: &Path) -> bool {
 }
 
 fn track_from_path(path: PathBuf) -> Track {
-    let title = path
+    let fallback_title = path
         .file_stem()
         .and_then(OsStr::to_str)
         .filter(|value| !value.trim().is_empty())
@@ -75,9 +85,30 @@ fn track_from_path(path: PathBuf) -> Track {
         .unwrap_or_default()
         .to_ascii_lowercase();
 
+    let mut title = fallback_title;
+    let mut artist = String::new();
+    let mut album = String::new();
+    let mut duration_ms = 0;
+
+    if let Ok(tagged) = Probe::open(&path).and_then(|probe| probe.read()) {
+        duration_ms = tagged.properties().duration().as_millis() as u64;
+        if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+            if let Some(value) = tag.title() {
+                if !value.trim().is_empty() {
+                    title = value.into_owned();
+                }
+            }
+            artist = tag.artist().map(|value| value.into_owned()).unwrap_or_default();
+            album = tag.album().map(|value| value.into_owned()).unwrap_or_default();
+        }
+    }
+
     Track {
         path,
         title,
+        artist,
+        album,
+        duration_ms,
         extension,
     }
 }
@@ -92,7 +123,13 @@ pub fn tracks_to_json(tracks: &[Track]) -> String {
         json.push_str(&escape_json(&track.path.to_string_lossy()));
         json.push_str("\",\"title\":\"");
         json.push_str(&escape_json(&track.title));
-        json.push_str("\",\"extension\":\"");
+        json.push_str("\",\"artist\":\"");
+        json.push_str(&escape_json(&track.artist));
+        json.push_str("\",\"album\":\"");
+        json.push_str(&escape_json(&track.album));
+        json.push_str("\",\"durationMs\":");
+        json.push_str(&track.duration_ms.to_string());
+        json.push_str(",\"extension\":\"");
         json.push_str(&escape_json(&track.extension));
         json.push_str("\"}");
     }
@@ -116,6 +153,165 @@ fn escape_json(value: &str) -> String {
         }
     }
     escaped
+}
+
+struct Player {
+    _stream: OutputStream,
+    sink: Sink,
+    path: String,
+    duration_ms: u64,
+}
+
+fn player() -> &'static Mutex<Option<Player>> {
+    static PLAYER: OnceLock<Mutex<Option<Player>>> = OnceLock::new();
+    PLAYER.get_or_init(|| Mutex::new(None))
+}
+
+fn play_path(path: &str) -> bool {
+    let Ok(file) = File::open(path) else {
+        return false;
+    };
+    let Ok(source) = Decoder::new(BufReader::new(file)) else {
+        return false;
+    };
+    let duration_ms = track_from_path(PathBuf::from(path)).duration_ms;
+
+    let mut guard = match player().lock() {
+        Ok(guard) => guard,
+        Err(_) => return false,
+    };
+
+    if guard.is_none() {
+        let Ok(stream) = OutputStreamBuilder::open_default_stream() else {
+            return false;
+        };
+        let sink = Sink::connect_new(stream.mixer());
+        *guard = Some(Player {
+            _stream: stream,
+            sink,
+            path: String::new(),
+            duration_ms: 0,
+        });
+    }
+
+    let Some(current) = guard.as_mut() else {
+        return false;
+    };
+    current.sink.stop();
+    current.sink.append(source);
+    current.sink.play();
+    current.path = path.to_owned();
+    current.duration_ms = duration_ms;
+    true
+}
+
+fn player_state_json() -> String {
+    let guard = match player().lock() {
+        Ok(guard) => guard,
+        Err(_) => return "{\"playing\":false,\"positionMs\":0,\"durationMs\":0,\"path\":\"\"}".into(),
+    };
+    let Some(current) = guard.as_ref() else {
+        return "{\"playing\":false,\"positionMs\":0,\"durationMs\":0,\"path\":\"\"}".into();
+    };
+    format!(
+        "{{\"playing\":{},\"positionMs\":{},\"durationMs\":{},\"path\":\"{}\"}}",
+        !current.sink.is_paused() && !current.sink.empty(),
+        current.sink.get_pos().as_millis(),
+        current.duration_ms,
+        escape_json(&current.path),
+    )
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_lilybloom_music_windows_RustCore_nativePlay(
+    mut env: JNIEnv,
+    _class: JClass,
+    path: JString,
+) -> jboolean {
+    let path: String = env.get_string(&path).map(Into::into).unwrap_or_default();
+    if play_path(&path) { 1 } else { 0 }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_lilybloom_music_windows_RustCore_nativePause(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    if let Ok(guard) = player().lock() {
+        if let Some(current) = guard.as_ref() {
+            current.sink.pause();
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_lilybloom_music_windows_RustCore_nativeResume(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    if let Ok(guard) = player().lock() {
+        if let Some(current) = guard.as_ref() {
+            current.sink.play();
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_lilybloom_music_windows_RustCore_nativeStop(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    if let Ok(guard) = player().lock() {
+        if let Some(current) = guard.as_ref() {
+            current.sink.stop();
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_lilybloom_music_windows_RustCore_nativeSeek(
+    _env: JNIEnv,
+    _class: JClass,
+    position_ms: jlong,
+) -> jboolean {
+    let Ok(guard) = player().lock() else {
+        return 0;
+    };
+    let Some(current) = guard.as_ref() else {
+        return 0;
+    };
+    if current
+        .sink
+        .try_seek(Duration::from_millis(position_ms.max(0) as u64))
+        .is_ok()
+    {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_lilybloom_music_windows_RustCore_nativeSetVolume(
+    _env: JNIEnv,
+    _class: JClass,
+    volume: jfloat,
+) {
+    if let Ok(guard) = player().lock() {
+        if let Some(current) = guard.as_ref() {
+            current.sink.set_volume(volume.clamp(0.0, 1.0));
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_lilybloom_music_windows_RustCore_nativePlayerState(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    env.new_string(player_state_json())
+        .expect("failed to create player state string")
+        .into_raw()
 }
 
 #[no_mangle]

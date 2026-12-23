@@ -18,6 +18,8 @@ dependencies {
     implementation("org.jetbrains.compose.material3:material3:1.7.3")
     implementation("org.jetbrains.compose.material:material-icons-extended:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation(project(":shared"))
+    implementation("net.java.dev.jna:jna-platform:5.17.0")
     testImplementation(kotlin("test"))
 }
 

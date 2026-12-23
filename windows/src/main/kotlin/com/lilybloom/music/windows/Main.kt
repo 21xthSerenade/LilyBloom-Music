@@ -27,8 +27,10 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Button
@@ -37,6 +39,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -108,9 +112,61 @@ private fun LilyBloomWindowsApp() {
         var libraryRoot by remember { mutableStateOf<File?>(null) }
         var tracks by remember { mutableStateOf<List<LocalTrack>>(emptyList()) }
         var selectedTrack by remember { mutableStateOf<LocalTrack?>(null) }
-        var isPlaying by remember { mutableStateOf(false) }
+        var playerState by remember { mutableStateOf(PlayerState()) }
+        var volume by remember { mutableStateOf(0.85f) }
+        var repeat by remember { mutableStateOf(false) }
+        var shuffle by remember { mutableStateOf(false) }
         var isScanning by remember { mutableStateOf(false) }
+        var youtubeSession by remember { mutableStateOf(YouTubeSessionStore.load()) }
+        var loginStatus by remember {
+            mutableStateOf(
+                if (youtubeSession != null) "Signed in to YouTube Music"
+                else "Not signed in",
+            )
+        }
+        var isSigningIn by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
+
+        fun playTrack(track: LocalTrack) {
+            selectedTrack = track
+            scope.launch {
+                val started = withContext(Dispatchers.IO) {
+                    RustCore.setVolume(volume)
+                    RustCore.play(track)
+                }
+                if (!started) loginStatus = "Could not play ${track.title}"
+                playerState = RustCore.playerState()
+            }
+        }
+
+        fun playRelative(offset: Int) {
+            if (tracks.isEmpty()) return
+            val currentIndex = tracks.indexOfFirst { it.path == selectedTrack?.path }
+            val nextIndex = when {
+                shuffle && tracks.size > 1 -> {
+                    var candidate = tracks.indices.random()
+                    while (candidate == currentIndex) candidate = tracks.indices.random()
+                    candidate
+                }
+                currentIndex < 0 -> 0
+                else -> (currentIndex + offset).mod(tracks.size)
+            }
+            playTrack(tracks[nextIndex])
+        }
+
+        LaunchedEffect(selectedTrack?.path, repeat, shuffle, tracks) {
+            while (true) {
+                delay(500)
+                val state = withContext(Dispatchers.IO) { RustCore.playerState() }
+                playerState = state
+                val finished = state.durationMs > 0 &&
+                    state.positionMs >= state.durationMs - 500 &&
+                    !state.playing
+                if (finished) {
+                    if (repeat) selectedTrack?.let(::playTrack) else playRelative(1)
+                }
+            }
+        }
 
         fun chooseLibrary() {
             val chooser = JFileChooser().apply {
@@ -154,18 +210,72 @@ private fun LilyBloomWindowsApp() {
                                 selectedTrack = selectedTrack,
                                 isScanning = isScanning,
                                 onChooseLibrary = ::chooseLibrary,
-                                onTrack = {
-                                    selectedTrack = it
-                                    isPlaying = true
+                                onTrack = ::playTrack,
+                            )
+                            Destination.Settings -> SettingsPage(
+                                youtubeSession = youtubeSession,
+                                loginStatus = loginStatus,
+                                isSigningIn = isSigningIn,
+                                onSignIn = {
+                                    if (!isSigningIn) {
+                                        isSigningIn = true
+                                        scope.launch {
+                                            runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    YouTubeBrowserLogin.signIn { status ->
+                                                        loginStatus = status
+                                                    }
+                                                }
+                                            }.onSuccess { session ->
+                                                youtubeSession = session
+                                                loginStatus = "Signed in to YouTube Music"
+                                            }.onFailure { error ->
+                                                loginStatus = error.message
+                                                    ?: "YouTube Music sign-in failed"
+                                            }
+                                            isSigningIn = false
+                                        }
+                                    }
+                                },
+                                onSignOut = {
+                                    YouTubeSessionStore.clear()
+                                    youtubeSession = null
+                                    loginStatus = "Not signed in"
                                 },
                             )
-                            Destination.Settings -> SettingsPage()
                         }
                     }
                     PlayerBar(
                         track = selectedTrack,
-                        isPlaying = isPlaying,
-                        onToggle = { isPlaying = !isPlaying },
+                        state = playerState,
+                        volume = volume,
+                        repeat = repeat,
+                        shuffle = shuffle,
+                        onToggle = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    if (playerState.playing) {
+                                        RustCore.pause()
+                                    } else if (playerState.path.isNotBlank()) {
+                                        RustCore.resume()
+                                    } else {
+                                        selectedTrack?.let { RustCore.play(it) }
+                                    }
+                                }
+                                playerState = RustCore.playerState()
+                            }
+                        },
+                        onPrevious = { playRelative(-1) },
+                        onNext = { playRelative(1) },
+                        onSeek = { position ->
+                            scope.launch(Dispatchers.IO) { RustCore.seek(position) }
+                        },
+                        onVolume = {
+                            volume = it
+                            scope.launch(Dispatchers.IO) { RustCore.setVolume(it) }
+                        },
+                        onRepeat = { repeat = !repeat },
+                        onShuffle = { shuffle = !shuffle },
                     )
                 }
             }
@@ -443,7 +553,11 @@ private fun LibraryPage(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                track.path,
+                                listOfNotNull(
+                                    track.artist.ifBlank { null },
+                                    track.album.ifBlank { null },
+                                    track.path,
+                                ).joinToString(" · "),
                                 color = Color(0xFF8E8E8E),
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -470,12 +584,64 @@ private fun PlaceholderPage(title: String, body: String) {
 }
 
 @Composable
-private fun SettingsPage() {
+private fun SettingsPage(
+    youtubeSession: YouTubeSession?,
+    loginStatus: String,
+    isSigningIn: Boolean,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 38.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Text("Settings", fontFamily = FontFamily.Serif, fontSize = 42.sp)
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                .background(Color(0xFF151515)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("YouTube Music", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(loginStatus, color = Color(0xFFAAAAAA), lineHeight = 21.sp)
+            Text(
+                "Sign-in opens Edge, Chrome, or Brave in a dedicated LilyBloom profile. " +
+                    "The session is encrypted with Windows DPAPI and never leaves this PC.",
+                color = Color(0xFF8E8E8E),
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onSignIn,
+                    enabled = !isSigningIn,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color.Black,
+                    ),
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text(
+                        when {
+                            isSigningIn -> "Waiting for sign-in..."
+                            youtubeSession != null -> "Sign in again"
+                            else -> "Sign in with browser"
+                        },
+                    )
+                }
+                if (youtubeSession != null) {
+                    Button(
+                        onClick = onSignOut,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF2A2A2A),
+                            contentColor = Color.White,
+                        ),
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text("Sign out")
+                    }
+                }
+            }
+        }
         InfoCard(
             title = "Memory guard",
             body = "Cover art, library rows, and heavy pages stay bounded. " +
@@ -493,13 +659,45 @@ private fun SettingsPage() {
 @Composable
 private fun PlayerBar(
     track: LocalTrack?,
-    isPlaying: Boolean,
+    state: PlayerState,
+    volume: Float,
+    repeat: Boolean,
+    shuffle: Boolean,
     onToggle: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onVolume: (Float) -> Unit,
+    onRepeat: () -> Unit,
+    onShuffle: () -> Unit,
 ) {
+    val duration = state.durationMs.coerceAtLeast(track?.durationMs ?: 0)
     Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF101010))) {
         HorizontalDivider(color = Color(0xFF262626))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(formatTime(state.positionMs), color = Color(0xFF9A9A9A), fontSize = 12.sp)
+            Slider(
+                value = if (duration > 0) {
+                    (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
+                } else {
+                    0f
+                },
+                onValueChange = { if (duration > 0) onSeek((it * duration).toLong()) },
+                enabled = duration > 0,
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color(0xFF333333),
+                ),
+            )
+            Text(formatTime(duration), color = Color(0xFF9A9A9A), fontSize = 12.sp)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -518,12 +716,25 @@ private fun PlayerBar(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    track?.extension?.uppercase() ?: "Choose a track from your library",
+                    listOfNotNull(
+                        track?.artist?.ifBlank { null },
+                        track?.album?.ifBlank { null },
+                        track?.extension?.uppercase(),
+                    ).joinToString(" · ").ifBlank { "Choose a track from your library" },
                     color = Color(0xFF9A9A9A),
                     fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = {}) {
+            IconButton(onClick = onShuffle) {
+                Icon(
+                    Icons.Filled.Shuffle,
+                    contentDescription = "Shuffle",
+                    tint = if (shuffle) Color.White else Color(0xFF777777),
+                )
+            }
+            IconButton(onClick = onPrevious) {
                 Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous")
             }
             IconButton(
@@ -531,14 +742,36 @@ private fun PlayerBar(
                 modifier = Modifier.size(52.dp).clip(CircleShape).background(Color.White),
             ) {
                 Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    imageVector = if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (state.playing) "Pause" else "Play",
                     tint = Color.Black,
                 )
             }
-            IconButton(onClick = {}) {
+            IconButton(onClick = onNext) {
                 Icon(Icons.Filled.SkipNext, contentDescription = "Next")
             }
+            IconButton(onClick = onRepeat) {
+                Icon(
+                    Icons.Filled.Repeat,
+                    contentDescription = "Repeat",
+                    tint = if (repeat) Color.White else Color(0xFF777777),
+                )
+            }
+            Slider(
+                value = volume,
+                onValueChange = onVolume,
+                modifier = Modifier.width(110.dp),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color(0xFF333333),
+                ),
+            )
         }
     }
+}
+
+private fun formatTime(milliseconds: Long): String {
+    val totalSeconds = (milliseconds / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
