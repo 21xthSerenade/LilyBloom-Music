@@ -158,6 +158,7 @@ Client → server:
 {"type": "control", "action": "setHostOnlyControl", "enabled": true}   // host only
 {"type": "chat", "action": "send", "clientId": "…", "text": "hello", "replyToId": "…"}
 {"type": "chat", "action": "delete", "messageId": "…"}
+{"type": "chat", "action": "pin", "messageId": "…", "pinned": true}            // host only
 {"type": "chat", "action": "react", "messageId": "…", "emoji": "❤️"}
 {"type": "chat", "action": "typing"}
 {"type": "chat", "action": "mute", "memberId": "…", "muted": true}       // host only
@@ -168,7 +169,9 @@ messages (default 300) travel in the party snapshot as `chatMessages`, so join
 and reconnect catch up without a separate history request. Sending is deduped
 by member plus `clientId`; the sender or host may delete a message; reactions
 toggle per member; typing is broadcast with an expiry and is not stored; the
-host may mute a member's chat without removing them or changing playback
+host may pin one message (shown as `pinnedMessageId` in the snapshot and on
+`pinned` chat frames; deleting it unpins it) and mute a member's chat
+without removing them or changing playback
 control. Chat has its own per-member rate limit
 (`JAM_CHAT_RATE_PER_SECOND`, default 5).
 
@@ -209,6 +212,7 @@ Server → client:
 {"type": "queue",   "queue": {"seq": 3, "index": 1, "items": [{…}]}, "serverMs": …}
 {"type": "members", "members": [{…}], "maxMembers": 0, "serverMs": …}
 {"type": "chat", "message": {"id": "…", "clientId": "…", "memberId": "…", "displayName": "…", "text": "hello", "atMs": …, "deleted": false, "reactions": {}}, "serverMs": …}
+{"type": "chat", "action": "pinned", "pinnedMessageId": "…", "serverMs": …}
 {"type": "chat", "action": "typing", "memberId": "…", "displayName": "…", "expiresAtMs": …, "serverMs": …}
 {"type": "error",   "error": "rate_limited", "message": "…"}
 {"type": "bye",     "reason": "left"}

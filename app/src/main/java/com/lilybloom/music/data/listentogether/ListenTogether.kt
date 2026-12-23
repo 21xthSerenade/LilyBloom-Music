@@ -187,6 +187,9 @@ object ListenTogether {
     /** The room chat for the current party, oldest first. */
     val chatMessages: StateFlow<List<PartyChatMessage>> = _chatMessages.asStateFlow()
 
+    private val _pinnedChatMessageId = MutableStateFlow<String?>(null)
+    val pinnedChatMessageId: StateFlow<String?> = _pinnedChatMessageId.asStateFlow()
+
     private val _typingNames = MutableStateFlow<List<String>>(emptyList())
     val typingNames: StateFlow<List<String>> = _typingNames.asStateFlow()
     private val typingUntilMs = mutableMapOf<String, Pair<String, Long>>()
@@ -759,7 +762,7 @@ object ListenTogether {
                 connection = Connection.CONNECTING,
             )
         }
-        replaceChatHistory(membership.party.chatMessages)
+        replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
         connect()
         return membership.code
     }
@@ -805,7 +808,7 @@ object ListenTogether {
                 connection = Connection.CONNECTING,
             )
         }
-        replaceChatHistory(membership.party.chatMessages)
+        replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
         connect()
         return membership.code
     }
@@ -916,7 +919,7 @@ object ListenTogether {
                 )
             }
 
-            replaceChatHistory(membership.party.chatMessages)
+            replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
             connect()
 
             SwitchPartyResult.Success(membership.code)
@@ -938,7 +941,7 @@ object ListenTogether {
             prefs.edit().remove(KEY_CODE).apply()
             writeStoredToken(null)
             _state.value = State()
-            replaceChatHistory(emptyList())
+            replaceChatHistory(emptyList(), null)
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
             }
@@ -1029,6 +1032,13 @@ object ListenTogether {
     fun sendChatTyping() = send(buildJsonObject {
         put("type", "chat")
         put("action", "typing")
+    })
+
+    fun pinChat(messageId: String, pinned: Boolean) = send(buildJsonObject {
+        put("type", "chat")
+        put("action", "pin")
+        put("messageId", messageId)
+        put("pinned", pinned)
     })
 
     fun setChatMuted(memberId: String, muted: Boolean) = send(buildJsonObject {
@@ -1194,7 +1204,7 @@ object ListenTogether {
                     connection = Connection.LIVE,
                     error = null,
                 ) }
-                replaceChatHistory(party.chatMessages)
+                replaceChatHistory(party.chatMessages, party.pinnedMessageId)
             }
 
             "pong" -> {
@@ -1252,7 +1262,10 @@ object ListenTogether {
 
             "chat" -> {
                 val action = frame["action"]?.jsonPrimitive?.content
-                if (action == "typing") {
+                if (action == "pinned") {
+                    _pinnedChatMessageId.value =
+                        frame["pinnedMessageId"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                } else if (action == "typing") {
                     val memberId = frame["memberId"]?.jsonPrimitive?.content ?: return
                     if (memberId == _state.value.you?.memberId) return
                     val name = frame["displayName"]?.jsonPrimitive?.content.orEmpty()
@@ -1415,11 +1428,13 @@ object ListenTogether {
     @Volatile private var cachedPseudonymSecret: String? = null
     private val pseudonymSecretLock = Any()
 
-    private fun replaceChatHistory(messages: List<PartyChatMessage>) {
+    private fun replaceChatHistory(messages: List<PartyChatMessage>, pinnedMessageId: String?) {
         _chatMessages.value = messages
             .distinctBy { it.id }
             .sortedBy { it.atMs }
             .takeLast(300)
+        _pinnedChatMessageId.value = pinnedMessageId
+            ?.takeIf { id -> _chatMessages.value.any { it.id == id && !it.deleted } }
         _unreadChatCount.value = 0
         synchronized(typingUntilMs) {
             typingUntilMs.clear()

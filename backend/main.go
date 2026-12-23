@@ -1000,6 +1000,12 @@ func handleChatFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, fra
 			"type": protocol.FrameError, "error": "chat_error", "message": err.Error(),
 		})
 	}
+	broadcastPinned := func() {
+		hubInst.Broadcast(p.Code, map[string]interface{}{
+			"type": protocol.FrameChat, "action": protocol.ChatPinned,
+			"pinnedMessageId": p.PinnedMessageId, "serverMs": clock.NowMs(),
+		}, "")
+	}
 	broadcastMessage := func(message *party.ChatMessage) {
 		hubInst.Broadcast(p.Code, map[string]interface{}{
 			"type": protocol.FrameChat, "message": message, "serverMs": clock.NowMs(),
@@ -1028,6 +1034,19 @@ func handleChatFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, fra
 			return
 		}
 		broadcastMessage(message)
+		broadcastPinned()
+	case protocol.ChatPin:
+		messageId, _ := frame["messageId"].(string)
+		pinned, ok := frame["pinned"].(bool)
+		if !ok {
+			sendError(party.NewPartyError(422, "invalid_pin", "Pin must be enabled or disabled."))
+			return
+		}
+		if err := p.PinChat(member, messageId, pinned); err != nil {
+			sendError(err)
+			return
+		}
+		broadcastPinned()
 	case protocol.ChatReact:
 		messageId, _ := frame["messageId"].(string)
 		emoji, _ := frame["emoji"].(string)

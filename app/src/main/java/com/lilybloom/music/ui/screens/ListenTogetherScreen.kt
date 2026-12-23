@@ -144,6 +144,7 @@ fun ListenTogetherScreen(
     val connectionState by ListenTogether.serverConnectionState.collectAsStateWithLifecycle()
     val activity by ListenTogether.activity.collectAsStateWithLifecycle()
     val chatMessages by ListenTogether.chatMessages.collectAsStateWithLifecycle()
+    val pinnedChatMessageId by ListenTogether.pinnedChatMessageId.collectAsStateWithLifecycle()
     val typingNames by ListenTogether.typingNames.collectAsStateWithLifecycle()
 
     var codeInput by remember(inviteCode) { mutableStateOf(inviteCode.orEmpty()) }
@@ -450,7 +451,7 @@ fun ListenTogetherScreen(
                 onKick = ListenTogether::kick,
                 onToggleChatMute = ListenTogether::setChatMuted,
             )
-            PartyChat(state, chatMessages, activity, typingNames)
+            PartyChat(state, chatMessages, pinnedChatMessageId, activity, typingNames)
         }
 
         if (sheet == null) {
@@ -929,6 +930,7 @@ private sealed interface PartyChatEntry {
 private fun PartyChat(
     state: ListenTogether.State,
     messages: List<PartyChatMessage>,
+    pinnedMessageId: String?,
     activity: List<PartyActivity>,
     typingNames: List<String>,
 ) {
@@ -941,6 +943,8 @@ private fun PartyChat(
             .sortedBy { it.atMs }
     }
     val muted = state.you?.chatMuted == true
+    val pinnedMessage = messages.firstOrNull { it.id == pinnedMessageId && !it.deleted }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(entries.size) {
         if (entries.isNotEmpty()) listState.animateScrollToItem(entries.lastIndex)
@@ -949,6 +953,42 @@ private fun PartyChat(
 
     SettingsGroup(header = stringResource(R.string.listen_together_chat)) {
         Column(Modifier.fillMaxWidth()) {
+            pinnedMessage?.let { pinned ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = ROW_INSET, vertical = 8.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .combinedClickable(onClick = {
+                            val index = entries.indexOfFirst {
+                                it is PartyChatEntry.Message && it.message.id == pinned.id
+                            }
+                            if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+                        })
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.listen_together_chat_pinned),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = "${pinned.displayName}: ${pinned.text}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (state.you?.isHost == true) {
+                        TextButton(onClick = { ListenTogether.pinChat(pinned.id, false) }) {
+                            Text(stringResource(R.string.listen_together_chat_unpin))
+                        }
+                    }
+                }
+            }
             if (entries.isEmpty()) {
                 Box(
                     Modifier.fillMaxWidth().height(180.dp).padding(horizontal = ROW_INSET),
@@ -981,6 +1021,8 @@ private fun PartyChat(
                                 message = entry.message,
                                 own = entry.message.memberId == state.you?.memberId,
                                 canDelete = entry.message.memberId == state.you?.memberId || state.you?.isHost == true,
+                                canPin = state.you?.isHost == true,
+                                pinned = entry.message.id == pinnedMessageId,
                                 replied = messages.firstOrNull { it.id == entry.message.replyToId },
                                 youMemberId = state.you?.memberId,
                                 onReply = { replyTo = entry.message },
@@ -1097,6 +1139,8 @@ private fun PartyChatBubble(
     message: PartyChatMessage,
     own: Boolean,
     canDelete: Boolean,
+    canPin: Boolean,
+    pinned: Boolean,
     replied: PartyChatMessage?,
     youMemberId: String?,
     onReply: () -> Unit,
@@ -1192,6 +1236,22 @@ private fun PartyChatBubble(
                             onClick = {
                                 menuOpen = false
                                 ListenTogether.reactToChat(message.id, emoji)
+                            },
+                        )
+                    }
+                    if (canPin) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (pinned) R.string.listen_together_chat_unpin
+                                        else R.string.listen_together_chat_pin,
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                ListenTogether.pinChat(message.id, !pinned)
                             },
                         )
                     }

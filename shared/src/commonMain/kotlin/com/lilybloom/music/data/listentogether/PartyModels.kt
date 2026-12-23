@@ -77,6 +77,7 @@ data class PartySnapshot(
     val playback: PartyPlayback = PartyPlayback(),
     val queue: PartyQueue = PartyQueue(),
     val chatMessages: List<PartyChatMessage> = emptyList(),
+    val pinnedMessageId: String? = null,
     val serverMs: Long = 0,
 )
 

@@ -51,6 +51,8 @@ const (
 const (
 	ChatSend   = "send"
 	ChatDelete = "delete"
+	ChatPin    = "pin"
+	ChatPinned = "pinned"
 	ChatReact  = "react"
 	ChatTyping = "typing"
 	ChatMute   = "mute"

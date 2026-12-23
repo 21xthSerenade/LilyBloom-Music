@@ -1133,6 +1133,9 @@
     <string name="listen_together_chat_mute">Mute in chat</string>
     <string name="listen_together_chat_unmute">Unmute in chat</string>
     <string name="listen_together_chat_send">Send message</string>
+    <string name="listen_together_chat_pin">Pin message</string>
+    <string name="listen_together_chat_unpin">Unpin</string>
+    <string name="listen_together_chat_pinned">Pinned message</string>
     <string name="listen_together_members_footer">A party holds %1$d devices. Anyone in it can control the music.</string>
     <string name="listen_together_you">You</string>
     <string name="listen_together_host">Host</string>

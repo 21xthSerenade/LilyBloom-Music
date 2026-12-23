@@ -776,6 +776,9 @@
     <string name="listen_together_chat_mute">Bisukan di chat</string>
     <string name="listen_together_chat_unmute">Bunyikan di chat</string>
     <string name="listen_together_chat_send">Kirim pesan</string>
+    <string name="listen_together_chat_pin">Sematkan pesan</string>
+    <string name="listen_together_chat_unpin">Lepas sematan</string>
+    <string name="listen_together_chat_pinned">Pesan tersemat</string>
     <string name="listen_together_members_footer">Satu pesta menampung %1$d perangkat. Siapa pun di dalamnya bisa mengatur musik.</string>
     <string name="listen_together_you">Kamu</string>
     <string name="listen_together_host">Tuan rumah</string>

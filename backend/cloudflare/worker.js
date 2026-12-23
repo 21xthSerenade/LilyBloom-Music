@@ -407,6 +407,7 @@ export class PartyRoom {
       playback: playbackWire(this.state.playback, now),
       queue: queueWire(this.state.playback),
       chatMessages: this.state.chatMessages,
+      pinnedMessageId: this.state.pinnedMessageId || null,
       serverMs: now,
     };
   }
@@ -621,6 +622,7 @@ export class PartyRoom {
           playback: newPlayback(),
           hostOnlyControl: false,
           chatMessages: [],
+          pinnedMessageId: null,
           createdAtMs: now,
           touchedAtMs: now,
           emptySinceMs: now,
@@ -832,10 +834,28 @@ export class PartyRoom {
         const message = this.deleteChat(member, String(frame.messageId || ""));
         await this.save();
         this.broadcast({ type: "chat", message, serverMs: nowMs() });
+        this.broadcast({
+          type: "chat",
+          action: "pinned",
+          pinnedMessageId: this.state.pinnedMessageId || "",
+          serverMs: nowMs(),
+        });
       } else if (action === "react") {
         const message = this.reactToChat(member, String(frame.messageId || ""), String(frame.emoji || ""));
         await this.save();
         this.broadcast({ type: "chat", message, serverMs: nowMs() });
+      } else if (action === "pin") {
+        if (typeof frame.pinned !== "boolean") {
+          throw new PartyError(422, "invalid_pin", "Pin must be enabled or disabled.");
+        }
+        this.pinChat(member, String(frame.messageId || ""), frame.pinned);
+        await this.save();
+        this.broadcast({
+          type: "chat",
+          action: "pinned",
+          pinnedMessageId: this.state.pinnedMessageId || "",
+          serverMs: nowMs(),
+        });
       } else if (action === "typing") {
         if (member.chatMuted) return;
         this.broadcast({
@@ -905,6 +925,9 @@ export class PartyRoom {
     this.state.chatMessages.push(message);
     if (this.state.chatMessages.length > CHAT_HISTORY_LIMIT) {
       this.state.chatMessages = this.state.chatMessages.slice(-CHAT_HISTORY_LIMIT);
+      if (!this.state.chatMessages.some((m) => m.id === this.state.pinnedMessageId)) {
+        this.state.pinnedMessageId = null;
+      }
     }
     this.state.touchedAtMs = nowMs();
     return message;
@@ -921,6 +944,7 @@ export class PartyRoom {
     message.deleted = true;
     message.text = "";
     message.reactions = {};
+    if (this.state.pinnedMessageId === message.id) this.state.pinnedMessageId = null;
     this.state.touchedAtMs = nowMs();
     return message;
   }
@@ -943,6 +967,26 @@ export class PartyRoom {
     if (message.reactions[emoji].length === 0) delete message.reactions[emoji];
     this.state.touchedAtMs = nowMs();
     return message;
+  }
+
+  pinChat(member, messageId, pinned) {
+    if (!member.isHost) {
+      throw new PartyError(403, "host_only", "Only the host can pin messages.");
+    }
+    if (!pinned) {
+      if (this.state.pinnedMessageId === messageId) this.state.pinnedMessageId = null;
+      this.state.touchedAtMs = nowMs();
+      return;
+    }
+    const message = this.state.chatMessages.find((m) => m.id === messageId);
+    if (!message) {
+      throw new PartyError(404, "chat_not_found", "That message is no longer in this room.");
+    }
+    if (message.deleted) {
+      throw new PartyError(409, "chat_deleted", "That message was deleted.");
+    }
+    this.state.pinnedMessageId = messageId;
+    this.state.touchedAtMs = nowMs();
   }
 
   setChatMuted(member, targetId, muted) {

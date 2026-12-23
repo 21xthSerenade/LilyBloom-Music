@@ -537,6 +537,7 @@ type Party struct {
 	MaxMembers      int
 	HostOnlyControl bool
 	ChatMessages    []*ChatMessage
+	PinnedMessageId string
 	CreatedAtMs     int64
 	TouchedAtMs     int64
 	EmptySinceMs    *int64
@@ -702,6 +703,15 @@ func (p *Party) SendChat(member *Member, clientId, text string, replyToId *strin
 	p.ChatMessages = append(p.ChatMessages, message)
 	if limit := config.ChatHistoryLimit; limit > 0 && len(p.ChatMessages) > limit {
 		p.ChatMessages = append([]*ChatMessage(nil), p.ChatMessages[len(p.ChatMessages)-limit:]...)
+		pinnedKept := false
+		for _, kept := range p.ChatMessages {
+			if kept.Id == p.PinnedMessageId {
+				pinnedKept = true
+			}
+		}
+		if !pinnedKept {
+			p.PinnedMessageId = ""
+		}
 	}
 	p.Touch()
 	return message.clone(), nil
@@ -718,6 +728,9 @@ func (p *Party) DeleteChat(member *Member, messageId string) (*ChatMessage, erro
 		message.Deleted = true
 		message.Text = ""
 		message.Reactions = make(map[string][]string)
+		if p.PinnedMessageId == message.Id {
+			p.PinnedMessageId = ""
+		}
 		p.Touch()
 		return message.clone(), nil
 	}
@@ -759,6 +772,31 @@ func (p *Party) ReactToChat(member *Member, messageId, emoji string) (*ChatMessa
 		return message.clone(), nil
 	}
 	return nil, NewPartyError(404, "chat_not_found", "That message is no longer in this room.")
+}
+
+func (p *Party) PinChat(member *Member, messageId string, pinned bool) error {
+	if !member.IsHost {
+		return NewPartyError(403, "host_only", "Only the host can pin messages.")
+	}
+	if !pinned {
+		if p.PinnedMessageId == messageId {
+			p.PinnedMessageId = ""
+		}
+		p.Touch()
+		return nil
+	}
+	for _, message := range p.ChatMessages {
+		if message.Id != messageId {
+			continue
+		}
+		if message.Deleted {
+			return NewPartyError(409, "chat_deleted", "That message was deleted.")
+		}
+		p.PinnedMessageId = messageId
+		p.Touch()
+		return nil
+	}
+	return NewPartyError(404, "chat_not_found", "That message is no longer in this room.")
 }
 
 func (p *Party) SetChatMuted(member *Member, targetId string, muted bool) error {
@@ -930,6 +968,7 @@ func (p *Party) ToWire() map[string]interface{} {
 		"playback":        p.Playback.ToWire(now),
 		"queue":           p.Playback.QueueToWire(),
 		"chatMessages":    p.ChatHistory(),
+		"pinnedMessageId": p.PinnedMessageId,
 		"serverMs":        now,
 	}
 }

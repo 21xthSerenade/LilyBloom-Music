@@ -125,9 +125,20 @@ test("chat lifecycle with reply, reaction, mute, and host delete", async () => {
   assert.equal(room.state.chatMessages.length, 2);
   assert.ok(listenerSocket.sent.some((f) => f.type === "error" && f.error === "chat_muted"));
 
+  await room.webSocketMessage(listenerSocket, JSON.stringify({
+    type: "chat", action: "pin", messageId: chatFrame.message.id, pinned: true,
+  }));
+  assert.equal(room.state.pinnedMessageId, null);
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "chat", action: "pin", messageId: chatFrame.message.id, pinned: true,
+  }));
+  assert.equal(room.state.pinnedMessageId, chatFrame.message.id);
+  assert.ok(hostSocket.sent.some((f) => f.action === "pinned" && f.pinnedMessageId === chatFrame.message.id));
+
   await room.webSocketMessage(hostSocket, JSON.stringify({
     type: "chat", action: "delete", messageId: chatFrame.message.id,
   }));
+  assert.equal(room.state.pinnedMessageId, null);
   assert.equal(room.state.chatMessages[0].deleted, true);
   assert.equal(room.state.chatMessages[0].text, "");
 });
