@@ -637,8 +637,10 @@ private fun LilyBloomShell() {
             val songs = shelf.items.filter { it.videoId != null }.map { it.toSong() }
             val index = songs.indexOfFirst { it.videoId == item.videoId }.coerceAtLeast(0)
             playSongs(songs, index)
-        } else if (item.browseId != null) {
-            openBrowse(item.browseId, item.title, item.subtitle, item.thumbnailUrl)
+        } else {
+            item.browseId?.let { browseId ->
+                openBrowse(browseId, item.title, item.subtitle, item.thumbnailUrl)
+            }
         }
     }
 
