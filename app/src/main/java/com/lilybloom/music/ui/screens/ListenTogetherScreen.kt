@@ -701,6 +701,25 @@ private sealed interface PartyChatEntry {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
+internal fun PartyAvatar(url: String?, size: Dp = ICON_SIZE) {
+    if (url != null) {
+        AsyncImage(
+            model = url.artworkAt(AVATAR_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size).clip(CircleShape),
+        )
+    } else {
+        Icon(
+            SfIcons.Person,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(size),
+        )
+    }
+}
+
+@Composable
 internal fun PartyChat(
     state: ListenTogether.State,
     messages: List<PartyChatMessage>,

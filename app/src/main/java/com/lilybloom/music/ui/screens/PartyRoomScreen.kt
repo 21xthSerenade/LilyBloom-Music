@@ -65,7 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
-import com.lilybloom.music.data.AppSettings
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
