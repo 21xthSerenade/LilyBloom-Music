@@ -2,6 +2,10 @@ name: Desktop Screenshot
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature-windows]
+    paths:
+      - '.github/workflows/desktop-screenshot.yml'
 
 jobs:
   screenshot:
