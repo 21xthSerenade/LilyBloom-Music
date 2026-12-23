@@ -23,8 +23,6 @@ services:
     healthCheckPath: /healthz
     numInstances: 1
     envVars:
-      - key: JAM_MAX_MEMBERS
-        value: "5"
       - key: JAM_STATE_HEARTBEAT_MS
         value: "5000"
       - key: JAM_MAX_UPCOMING_QUEUE
