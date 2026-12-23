@@ -45,6 +45,7 @@ const (
 	ActionSetMaxMembers      = "setMaxMembers"
 	ActionSetAutoplay        = "setAutoplay"
 	ActionSetHostOnlyControl = "setHostOnlyControl"
+	ActionSetCoHost          = "setCoHost"
 )
 
 // Chat actions

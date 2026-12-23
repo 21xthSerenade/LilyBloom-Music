@@ -130,6 +130,7 @@ fun ListenTogetherScreen(
     inviteServer: String? = null,
     onInviteHandled: () -> Unit = {},
     onSignIn: () -> Unit,
+    onBack: () -> Unit = {},
     contentPadding: PaddingValues,
     /** Opens the server editor, which is mounted at the root rather than here. */
     onEditServer: () -> Unit,
@@ -408,6 +409,20 @@ fun ListenTogetherScreen(
         }
     }
 
+    if (state.inParty) {
+        PartyRoomScreen(
+            state = state,
+            chatMessages = chatMessages,
+            pinnedMessageId = pinnedChatMessageId,
+            activity = activity,
+            typingNames = typingNames,
+            onBack = onBack,
+            onShareInvite = { sheet = PartySheet.Invite },
+            onLeave = { scope.launch { ListenTogether.leaveParty() } },
+        )
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -440,20 +455,7 @@ fun ListenTogetherScreen(
                     sheet = PartySheet.JoinCode
                 },
             )
-        } else {
-            InAParty(
-                state = state,
-                onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
-                onShare = { sheet = PartySheet.Invite },
-                onShareLink = shareInvite,
-                onLeave = { scope.launch { ListenTogether.leaveParty() } },
-                onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
-                onKick = ListenTogether::kick,
-                onToggleChatMute = ListenTogether::setChatMuted,
-            )
-            PartyChat(state, chatMessages, pinnedChatMessageId, activity, typingNames)
         }
-
         if (sheet == null) {
             (failure ?: state.error)?.let { message ->
                 Text(
@@ -682,234 +684,6 @@ private fun CodeCell(
     }
 }
 
-@Composable
-private fun InAParty(
-    state: ListenTogether.State,
-    onCopy: () -> Unit,
-    onShare: () -> Unit,
-    onShareLink: () -> Unit,
-    onLeave: () -> Unit,
-    onSetHostOnlyControl: (Boolean) -> Unit,
-    onKick: (String) -> Unit,
-    onToggleChatMute: (String, Boolean) -> Unit,
-) {
-    SettingsGroup(
-        header = stringResource(R.string.listen_together_code),
-        footer = stringResource(R.string.listen_together_code_footer),
-    ) {
-        Text(
-            text = state.code.orEmpty(),
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            letterSpacing = 8.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 18.dp, bottom = 14.dp),
-        )
-        RowDivider()
-        SettingsRow(
-            icon = SfIcons.ContentCopy,
-            title = stringResource(R.string.copy_code),
-            onClick = onCopy,
-        )
-        RowDivider()
-        SettingsRow(
-            icon = SfIcons.Share,
-            title = stringResource(R.string.share),
-            onClick = onShare,
-        )
-    }
-
-    NowPlayingInTheParty(state)
-
-    SettingsGroup(
-        header = stringResource(
-            R.string.listen_together_listening_count,
-            state.members.size,
-        ),
-        footer = stringResource(R.string.listen_together_members_unlimited_footer),
-    ) {
-        if (state.you?.isHost == true) {
-            SettingsRow(
-                icon = SfIcons.Lock,
-                title = stringResource(R.string.listen_together_host_only),
-                subtitle = stringResource(R.string.listen_together_host_only_subtitle),
-                trailing = {
-                    IosSwitch(
-                        checked = state.hostOnlyControl,
-                        onCheckedChange = onSetHostOnlyControl,
-                    )
-                },
-                onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
-            )
-            RowDivider()
-        }
-        state.members.forEachIndexed { index, member ->
-            if (index > 0) RowDivider()
-            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) }, onToggleChatMute = { onToggleChatMute(member.memberId, !member.chatMuted) })
-        }
-    }
-
-    SettingsGroup {
-        SettingsRow(
-            icon = SfIcons.Logout,
-            title = stringResource(R.string.listen_together_leave),
-            subtitle = stringResource(R.string.listen_together_leave_subtitle),
-            onClick = onLeave,
-        )
-    }
-}
-
-/** What the party is playing, and where its playhead is right now. */
-@Composable
-private fun NowPlayingInTheParty(state: ListenTogether.State) {
-    val track = state.playback.track
-    var positionMs by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
-        while (true) {
-            positionMs = ListenTogether.partyPositionMs() ?: 0L
-            delay(250)
-        }
-    }
-
-    val connection = connectionLine(state)
-    val nothingPlaying = stringResource(R.string.listen_together_nothing_playing)
-
-    SettingsGroup(header = stringResource(R.string.listen_together_now_playing)) {
-        SettingsRow(
-            icon = SfIcons.MusicNote,
-            title = track?.title?.takeIf { it.isNotBlank() } ?: nothingPlaying,
-            subtitle = if (track == null) {
-                connection
-            } else {
-                buildString {
-                    if (track.artist.isNotBlank()) {
-                        append(track.artist)
-                        append(" · ")
-                    }
-                    append(elapsed(positionMs))
-                    track.durationMs?.let {
-                        append(" / ")
-                        append(elapsed(it))
-                    }
-                    append("\n")
-                    append(connection)
-                }
-            },
-        )
-    }
-}
-
-/** One line saying whether this device is actually keeping up, and how well. */
-@Composable
-private fun connectionLine(state: ListenTogether.State): String = when {
-    state.connection != ListenTogether.Connection.LIVE ->
-        stringResource(R.string.listen_together_reconnecting)
-    !state.clockSynced -> stringResource(R.string.listen_together_syncing_clock)
-    else -> stringResource(R.string.listen_together_in_sync, state.roundTripMs)
-}
-
-/** This device's own party picture, drawn in the slot the rows around it give their glyphs. */
-@Composable
-private fun PartyAvatar(url: String?, size: Dp = ICON_SIZE) {
-    if (url != null) {
-        AsyncImage(
-            model = url.artworkAt(AVATAR_ART_PX),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(size).clip(CircleShape),
-        )
-    } else {
-        Icon(
-            SfIcons.Person,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(size),
-        )
-    }
-}
-
-@Composable
-private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}, onToggleChatMute: () -> Unit = {}) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .padding(horizontal = ROW_INSET, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (member.avatarUrl != null) {
-                AsyncImage(
-                    model = member.avatarUrl.artworkAt(AVATAR_ART_PX),
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp).clip(CircleShape),
-                )
-            } else {
-                Text(
-                    text = member.displayName.take(1).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = member.displayName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (isYou) {
-                    Spacer(Modifier.width(8.dp))
-                    Badge(stringResource(R.string.listen_together_you))
-                }
-            }
-            if (!member.connected) {
-                Text(
-                    text = stringResource(R.string.listen_together_away),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (member.chatMuted) {
-                Text(
-                    text = stringResource(R.string.listen_together_chat_muted),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
-        if (member.isHost) {
-            Spacer(Modifier.width(8.dp))
-            Badge(stringResource(R.string.listen_together_host))
-        } else if (canKick) {
-            IconButton(onClick = onToggleChatMute) {
-                Icon(
-                    imageVector = if (member.chatMuted) SfIcons.VolumeUp else SfIcons.VolumeOff,
-                    contentDescription = stringResource(
-                        if (member.chatMuted) R.string.listen_together_chat_unmute else R.string.listen_together_chat_mute,
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            TextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
-        }
-    }
-}
-
 private sealed interface PartyChatEntry {
     val atMs: Long
     val key: String
@@ -927,12 +701,13 @@ private sealed interface PartyChatEntry {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PartyChat(
+internal fun PartyChat(
     state: ListenTogether.State,
     messages: List<PartyChatMessage>,
     pinnedMessageId: String?,
     activity: List<PartyActivity>,
     typingNames: List<String>,
+    modifier: Modifier = Modifier,
 ) {
     var draft by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<PartyChatMessage?>(null) }
@@ -951,8 +726,7 @@ private fun PartyChat(
     }
     LaunchedEffect(Unit) { ListenTogether.markChatRead() }
 
-    SettingsGroup(header = stringResource(R.string.listen_together_chat)) {
-        Column(Modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth()) {
             pinnedMessage?.let { pinned ->
                 Row(
                     Modifier.fillMaxWidth()
@@ -982,7 +756,7 @@ private fun PartyChat(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (state.you?.isHost == true) {
+                    if (state.you?.isHost == true || state.you?.isCoHost == true) {
                         TextButton(onClick = { ListenTogether.pinChat(pinned.id, false) }) {
                             Text(stringResource(R.string.listen_together_chat_unpin))
                         }
@@ -991,7 +765,7 @@ private fun PartyChat(
             }
             if (entries.isEmpty()) {
                 Box(
-                    Modifier.fillMaxWidth().height(180.dp).padding(horizontal = ROW_INSET),
+                    Modifier.fillMaxWidth().weight(1f).padding(horizontal = ROW_INSET),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1004,7 +778,7 @@ private fun PartyChat(
             } else {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxWidth().height(420.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(horizontal = ROW_INSET, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -1020,8 +794,8 @@ private fun PartyChat(
                             is PartyChatEntry.Message -> PartyChatBubble(
                                 message = entry.message,
                                 own = entry.message.memberId == state.you?.memberId,
-                                canDelete = entry.message.memberId == state.you?.memberId || state.you?.isHost == true,
-                                canPin = state.you?.isHost == true,
+                                canDelete = entry.message.memberId == state.you?.memberId || state.you?.isHost == true || state.you?.isCoHost == true,
+                                canPin = state.you?.isHost == true || state.you?.isCoHost == true,
                                 pinned = entry.message.id == pinnedMessageId,
                                 replied = messages.firstOrNull { it.id == entry.message.replyToId },
                                 youMemberId = state.you?.memberId,
@@ -1129,7 +903,6 @@ private fun PartyChat(
                     )
                 }
             }
-        }
     }
 }
 

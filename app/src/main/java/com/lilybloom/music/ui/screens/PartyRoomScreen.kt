@@ -1,0 +1,774 @@
+package com.lilybloom.music.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.lilybloom.music.R
+import com.lilybloom.music.data.AppSettings
+import com.lilybloom.music.data.YtMusicRepository
+import com.lilybloom.music.data.listentogether.ListenTogether
+import com.lilybloom.music.data.listentogether.PartyActivity
+import com.lilybloom.music.data.listentogether.PartyChatMessage
+import com.lilybloom.music.data.listentogether.PartyMember
+import com.lilybloom.music.data.listentogether.PartyTrack
+import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricsRepository
+import com.lilybloom.music.data.model.SearchFilter
+import com.lilybloom.music.data.model.SearchResult
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.ui.components.IosSwitch
+import com.lilybloom.music.ui.icons.SfIcons
+import com.lilybloom.music.ui.player.LyricMotionStyleButton
+import com.lilybloom.music.ui.player.SyncedLyricsPanel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private enum class RoomTab { Chat, Lyrics, Queue, Members }
+
+/**
+ * The room as one full screen: song card, info pill, and four tabs whose panels
+ * scroll their own contents. The page itself never scrolls.
+ */
+@Composable
+internal fun PartyRoomScreen(
+    state: ListenTogether.State,
+    chatMessages: List<PartyChatMessage>,
+    pinnedMessageId: String?,
+    activity: List<PartyActivity>,
+    typingNames: List<String>,
+    onBack: () -> Unit,
+    onShareInvite: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    var tab by remember { mutableStateOf(RoomTab.Chat) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars).union(WindowInsets.ime))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        RoomSongCard(state, onBack)
+        Spacer(Modifier.height(10.dp))
+        RoomInfoPill(state, onShareInvite)
+        Spacer(Modifier.height(10.dp))
+        RoomTabs(tab) { tab = it }
+        Spacer(Modifier.height(10.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+        ) {
+            when (tab) {
+                RoomTab.Chat -> PartyChat(
+                    state, chatMessages, pinnedMessageId, activity, typingNames,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                RoomTab.Lyrics -> RoomLyrics(state)
+                RoomTab.Queue -> RoomQueue(state)
+                RoomTab.Members -> RoomMembers(state, onLeave)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
+    val track = state.playback.track
+    val locked = state.controlsLocked
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var scrubbing by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
+        while (true) {
+            positionMs = ListenTogether.partyPositionMs() ?: 0L
+            delay(250)
+        }
+    }
+    val durationMs = track?.durationMs ?: 0L
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (track?.thumbnailUrl != null) {
+                AsyncImage(
+                    model = track.thumbnailUrl.artworkAt(256),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)),
+                )
+            } else {
+                Box(
+                    Modifier.size(64.dp).clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(SfIcons.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = track?.title?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.listen_together_nothing_playing),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = track?.artist.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { ListenTogether.previous() }, enabled = !locked) {
+                        Icon(Icons.Rounded.SkipPrevious, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                    IconButton(
+                        onClick = {
+                            if (state.playback.isPlaying) ListenTogether.pause() else ListenTogether.play()
+                        },
+                        enabled = !locked && track != null,
+                    ) {
+                        Icon(
+                            if (state.playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                    IconButton(onClick = { ListenTogether.next() }, enabled = !locked) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+        if (durationMs > 0L) {
+            val fraction = scrubbing ?: (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+            Slider(
+                value = fraction,
+                onValueChange = { scrubbing = it },
+                onValueChangeFinished = {
+                    scrubbing?.let { ListenTogether.seek((it * durationMs).toLong()) }
+                    scrubbing = null
+                },
+                enabled = !locked,
+                modifier = Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoomInfoPill(state: ListenTogether.State, onShareInvite: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(percent = 50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = stringResource(R.string.listen_together_listening_count, state.members.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(R.string.listen_together_queue_count, state.queue.items.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(R.string.listen_together_invite_code, state.code.orEmpty()),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.clickable { onShareInvite() },
+        )
+    }
+}
+
+@Composable
+private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
+    val labels = listOf(
+        RoomTab.Chat to stringResource(R.string.listen_together_chat),
+        RoomTab.Lyrics to stringResource(R.string.listen_together_tab_lyrics),
+        RoomTab.Queue to stringResource(R.string.queue),
+        RoomTab.Members to stringResource(R.string.listen_together_tab_members),
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(percent = 50))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(4.dp),
+    ) {
+        labels.forEach { (tab, label) ->
+            val active = tab == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(
+                        if (active) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                    .clickable { onSelect(tab) }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (active) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomLyrics(state: ListenTogether.State) {
+    val track = state.playback.track
+    var lines by remember(track?.videoId) { mutableStateOf<List<LyricLine>?>(null) }
+    var looking by remember(track?.videoId) { mutableStateOf(track != null) }
+    val position = remember { PlaybackPosition() }
+    LaunchedEffect(track?.videoId) {
+        val current = track ?: return@LaunchedEffect
+        looking = true
+        val sources = if (AppSettings.syncedLyrics.value) AppSettings.lyricsSources.value else emptySet()
+        val found = if (sources.isEmpty() || (current.durationMs ?: 0L) <= 0L) {
+            null
+        } else {
+            LyricsRepository.lyrics(
+                current.videoId, current.title, current.artist,
+                current.durationMs ?: 0L, null, sources,
+                AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+            )
+        }
+        lines = found?.lines
+        looking = false
+    }
+    LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
+        while (true) {
+            position.report(
+                ListenTogether.partyPositionMs() ?: 0L,
+                isPlaying = state.playback.isPlaying,
+            )
+            delay(250)
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        if (track == null) {
+            Text(
+                text = stringResource(R.string.listen_together_nothing_playing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center).padding(24.dp),
+            )
+        } else {
+            SyncedLyricsPanel(
+                lines = lines.orEmpty(),
+                trackKey = track.videoId,
+                position = position,
+                looking = looking,
+                isPlaying = state.playback.isPlaying,
+                onSeekToLine = { if (!state.controlsLocked) ListenTogether.seek(it) },
+                centerFocus = true,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        LyricMotionStyleButton(
+            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+            enabled = track != null,
+        )
+    }
+}
+
+@Composable
+private fun RoomQueue(state: ListenTogether.State) {
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Song>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    val locked = state.controlsLocked
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(percent = 50))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.listen_together_search_song_hint),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = {
+                        if (query.isNotBlank() && !searching) {
+                            searching = true
+                            scope.launch {
+                                val found = YtMusicRepository.search(query.trim(), SearchFilter.SONGS)
+                                    .getOrNull().orEmpty()
+                                results = found.mapNotNull {
+                                    when (it) {
+                                        is SearchResult.Track -> it.song
+                                        is SearchResult.TopTrack -> it.song
+                                        is SearchResult.Browse -> null
+                                    }
+                                }
+                                searching = false
+                            }
+                        }
+                    }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (searching) {
+                Spacer(Modifier.width(10.dp))
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+            if (results != null) {
+                TextButton(onClick = { results = null; query = "" }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
+        val shown = results
+        if (shown != null) {
+            if (shown.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.listen_together_no_results),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    itemsIndexed(shown, key = { index, song -> "${song.videoId}:$index" }) { _, song ->
+                        QueueTrackRow(
+                            title = song.title,
+                            artist = song.artist,
+                            thumbnailUrl = song.thumbnailUrl,
+                            current = false,
+                            onClick = if (locked) null else {
+                                {
+                                    ListenTogether.queueAdd(
+                                        listOf(
+                                            PartyTrack(
+                                                videoId = song.videoId,
+                                                title = song.title,
+                                                artist = song.artist,
+                                                thumbnailUrl = song.thumbnailUrl,
+                                                durationMs = song.durationText?.split(':')
+                                                    ?.mapNotNull { it.toLongOrNull() }
+                                                    ?.takeIf { it.isNotEmpty() }
+                                                    ?.fold(0L) { acc, part -> acc * 60 + part }
+                                                    ?.times(1000L),
+                                            ),
+                                        ),
+                                    )
+                                    results = null
+                                    query = ""
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        } else if (state.queue.items.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.listen_together_queue_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(24.dp),
+                )
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                itemsIndexed(
+                    state.queue.items,
+                    key = { index, track -> "${track.videoId}:$index" },
+                ) { index, track ->
+                    var menuOpen by remember(track.videoId, index) { mutableStateOf(false) }
+                    QueueTrackRow(
+                        title = track.title,
+                        artist = track.artist,
+                        thumbnailUrl = track.thumbnailUrl,
+                        current = index == state.queue.index,
+                        trailing = if (locked) null else {
+                            {
+                                Box {
+                                    IconButton(onClick = { menuOpen = true }) {
+                                        Icon(
+                                            Icons.Rounded.MoreVert,
+                                            contentDescription = stringResource(R.string.more),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.listen_together_play_now)) },
+                                            onClick = {
+                                                menuOpen = false
+                                                ListenTogether.setQueue(state.queue.items, index)
+                                            },
+                                        )
+                                        if (index > 0) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.listen_together_move_up)) },
+                                                onClick = {
+                                                    menuOpen = false
+                                                    ListenTogether.queueMove(index, index - 1, track.videoId)
+                                                },
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.listen_together_remove_from_queue)) },
+                                            onClick = {
+                                                menuOpen = false
+                                                ListenTogether.queueRemove(track.videoId)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueTrackRow(
+    title: String,
+    artist: String,
+    thumbnailUrl: String?,
+    current: Boolean,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (current) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f),
+            )
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (thumbnailUrl != null) {
+            AsyncImage(
+                model = thumbnailUrl.artworkAt(128),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
+            )
+        } else {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(SfIcons.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun RoomMembers(state: ListenTogether.State, onLeave: () -> Unit) {
+    val you = state.you
+    Column(Modifier.fillMaxSize()) {
+        if (you?.isHost == true) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.listen_together_host_only),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.listen_together_host_only_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IosSwitch(
+                    checked = state.hostOnlyControl,
+                    onCheckedChange = { ListenTogether.setHostOnlyControl(it) },
+                )
+            }
+        }
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            itemsIndexed(state.members, key = { _, member -> member.memberId }) { _, member ->
+                RoomMemberRow(state, member)
+            }
+        }
+        TextButton(
+            onClick = onLeave,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.listen_together_leave),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
+    val you = state.you
+    val isYou = member.memberId == you?.memberId
+    val canModerate = (you?.isHost == true || you?.isCoHost == true) && !member.isHost && !isYou
+    var menuOpen by remember(member.memberId) { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (member.avatarUrl != null) {
+            AsyncImage(
+                model = member.avatarUrl.artworkAt(128),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(42.dp).clip(CircleShape),
+            )
+        } else {
+            Box(
+                Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = member.displayName.take(1).uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = member.displayName,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val role = when {
+                member.isHost -> stringResource(R.string.listen_together_host)
+                member.isCoHost -> stringResource(R.string.listen_together_co_host)
+                !member.connected -> stringResource(R.string.listen_together_away)
+                else -> null
+            }
+            val muted = if (member.chatMuted) stringResource(R.string.listen_together_chat_muted) else null
+            val subtitle = listOfNotNull(role, muted).joinToString(" · ")
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (member.chatMuted) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+        if (isYou) {
+            Text(
+                text = stringResource(R.string.listen_together_you),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (canModerate || (you?.isHost == true && !member.isHost && !isYou)) {
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.more),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (you?.isHost == true) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (member.isCoHost) R.string.listen_together_remove_co_host
+                                        else R.string.listen_together_make_co_host,
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                ListenTogether.setCoHost(member.memberId, !member.isCoHost)
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (member.chatMuted) R.string.listen_together_chat_unmute
+                                    else R.string.listen_together_chat_mute,
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            ListenTogether.setChatMuted(member.memberId, !member.chatMuted)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.listen_together_remove)) },
+                        onClick = {
+                            menuOpen = false
+                            ListenTogether.kick(member.memberId)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}

@@ -384,6 +384,7 @@ export class PartyRoom {
       displayName: member.displayName,
       avatarUrl: member.avatarUrl || undefined,
       isHost: member.isHost,
+      isCoHost: Boolean(member.isCoHost),
       connected: connectedIds.has(member.memberId),
       joinedAtMs: member.joinedAtMs,
       lastSeenMs: member.lastSeenMs,
@@ -505,6 +506,7 @@ export class PartyRoom {
       avatarUrl: req.avatarUrl,
       token: randomHex(24),
       isHost: Object.keys(this.state.members).length === 0,
+      isCoHost: false,
       joinedAtMs: now,
       lastSeenMs: now,
       chatMuted: false,
@@ -520,8 +522,11 @@ export class PartyRoom {
     if (!member) return null;
     delete this.state.members[memberId];
     if (member.isHost) {
-      const next = this.sortedMembers()[0];
-      if (next) next.isHost = true;
+      const next = this.sortedMembers().find((m) => m.isCoHost) || this.sortedMembers()[0];
+      if (next) {
+        next.isHost = true;
+        next.isCoHost = false;
+      }
     }
     this.state.touchedAtMs = nowMs();
     this.refreshEmptiness();
@@ -938,7 +943,7 @@ export class PartyRoom {
     if (!message) {
       throw new PartyError(404, "chat_not_found", "That message is no longer in this room.");
     }
-    if (message.memberId !== member.memberId && !member.isHost) {
+    if (message.memberId !== member.memberId && !member.isHost && !member.isCoHost) {
       throw new PartyError(403, "chat_delete_forbidden", "Only the sender or host can delete this message.");
     }
     message.deleted = true;
@@ -970,8 +975,8 @@ export class PartyRoom {
   }
 
   pinChat(member, messageId, pinned) {
-    if (!member.isHost) {
-      throw new PartyError(403, "host_only", "Only the host can pin messages.");
+    if (!member.isHost && !member.isCoHost) {
+      throw new PartyError(403, "host_only", "Only the host or co-host can pin messages.");
     }
     if (!pinned) {
       if (this.state.pinnedMessageId === messageId) this.state.pinnedMessageId = null;
@@ -990,15 +995,15 @@ export class PartyRoom {
   }
 
   setChatMuted(member, targetId, muted) {
-    if (!member.isHost) {
-      throw new PartyError(403, "host_only", "Only the host can mute chat members.");
+    if (!member.isHost && !member.isCoHost) {
+      throw new PartyError(403, "host_only", "Only the host or co-host can mute chat members.");
     }
     const target = this.state.members[targetId];
     if (!target) {
       throw new PartyError(404, "not_found", "That listener is no longer in this party.");
     }
-    if (target.isHost) {
-      throw new PartyError(409, "invalid_member", "The host cannot be muted in chat.");
+    if (target.isHost || target.memberId === member.memberId) {
+      throw new PartyError(409, "invalid_member", "That member cannot be muted in chat.");
     }
     target.chatMuted = muted;
     this.state.touchedAtMs = nowMs();
@@ -1050,7 +1055,7 @@ export class PartyRoom {
 
   applyControl(member, action, frame) {
     const playback = this.state.playback;
-    if (CONTROL_ACTIONS.has(action) && this.state.hostOnlyControl && !member.isHost) {
+    if (CONTROL_ACTIONS.has(action) && this.state.hostOnlyControl && !member.isHost && !member.isCoHost) {
       return [false, "host_only", "Only the host can control the music in this party."];
     }
     const positionMs = typeof frame.positionMs === "number" ? Math.floor(frame.positionMs) : null;
@@ -1199,10 +1204,23 @@ export class PartyRoom {
         this.state.hostOnlyControl = frame.enabled;
         return [true];
       }
+      case "setCoHost": {
+        if (!member.isHost) return [false, "host_only", "Only the host can choose the co-host."];
+        const targetId = String(frame.memberId || "");
+        const target = this.state.members[targetId];
+        if (!target || target.isHost) {
+          return [false, "invalid_member", "Choose another listener as co-host."];
+        }
+        const enabled = frame.enabled !== false;
+        for (const m of Object.values(this.state.members)) m.isCoHost = false;
+        target.isCoHost = enabled;
+        return [true];
+      }
       case "kick": {
         const targetId = String(frame.memberId || "");
-        if (!member.isHost) return [false, "host_only", "Only the host can remove listeners."];
-        if (!targetId || targetId === member.memberId) {
+        if (!member.isHost && !member.isCoHost) return [false, "host_only", "Only the host or co-host can remove listeners."];
+        const target = this.state.members[targetId];
+        if (!targetId || targetId === member.memberId || target?.isHost) {
           return [false, "invalid_member", "Choose another listener to remove."];
         }
         if (!this.removeMember(targetId)) {
@@ -1245,7 +1263,7 @@ export class PartyRoom {
       this.broadcast(this.queueFrame());
     }
     this.broadcast(this.stateFrame());
-    if (["kick", "setMaxMembers", "setHostOnlyControl"].includes(action)) {
+    if (["kick", "setMaxMembers", "setHostOnlyControl", "setCoHost"].includes(action)) {
       this.broadcast(this.membersFrame());
     }
     this.broadcast(this.activityFrame(member, action, frame));

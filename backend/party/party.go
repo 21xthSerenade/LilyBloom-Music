@@ -470,6 +470,7 @@ type Member struct {
 	AvatarUrl         *string `json:"avatarUrl,omitempty"`
 	Token             string  `json:"-"`
 	IsHost            bool    `json:"isHost"`
+	IsCoHost          bool    `json:"isCoHost"`
 	Connected         bool    `json:"connected"`
 	JoinedAtMs        int64   `json:"joinedAtMs"`
 	LastSeenMs        int64   `json:"lastSeenMs"`
@@ -489,6 +490,7 @@ func (m *Member) ToWire() map[string]interface{} {
 		"displayName": m.DisplayName,
 		"avatarUrl":   m.AvatarUrl,
 		"isHost":      m.IsHost,
+		"isCoHost":    m.IsCoHost,
 		"connected":   m.Connected,
 		"joinedAtMs":  m.JoinedAtMs,
 		"lastSeenMs":  m.LastSeenMs,
@@ -722,7 +724,7 @@ func (p *Party) DeleteChat(member *Member, messageId string) (*ChatMessage, erro
 		if message.Id != messageId {
 			continue
 		}
-		if message.MemberId != member.MemberId && !member.IsHost {
+		if message.MemberId != member.MemberId && !member.IsHost && !member.IsCoHost {
 			return nil, NewPartyError(403, "chat_delete_forbidden", "Only the sender or host can delete this message.")
 		}
 		message.Deleted = true
@@ -775,8 +777,8 @@ func (p *Party) ReactToChat(member *Member, messageId, emoji string) (*ChatMessa
 }
 
 func (p *Party) PinChat(member *Member, messageId string, pinned bool) error {
-	if !member.IsHost {
-		return NewPartyError(403, "host_only", "Only the host can pin messages.")
+	if !member.IsHost && !member.IsCoHost {
+		return NewPartyError(403, "host_only", "Only the host or co-host can pin messages.")
 	}
 	if !pinned {
 		if p.PinnedMessageId == messageId {
@@ -800,15 +802,15 @@ func (p *Party) PinChat(member *Member, messageId string, pinned bool) error {
 }
 
 func (p *Party) SetChatMuted(member *Member, targetId string, muted bool) error {
-	if !member.IsHost {
-		return NewPartyError(403, "host_only", "Only the host can mute chat members.")
+	if !member.IsHost && !member.IsCoHost {
+		return NewPartyError(403, "host_only", "Only the host or co-host can mute chat members.")
 	}
 	target := p.Members[targetId]
 	if target == nil {
 		return NewPartyError(404, "not_found", "That listener is no longer in this party.")
 	}
-	if target.IsHost {
-		return NewPartyError(409, "invalid_member", "The host cannot be muted in chat.")
+	if target.IsHost || target.MemberId == member.MemberId {
+		return NewPartyError(409, "invalid_member", "That member cannot be muted in chat.")
 	}
 	target.ChatMuted = muted
 	p.Touch()
@@ -835,8 +837,25 @@ func (p *Party) SetHostOnlyControl(member *Member, enabled bool) error {
 	return nil
 }
 
+// SetCoHost appoints the room's single co-host, replacing any previous one.
+func (p *Party) SetCoHost(member *Member, targetId string, enabled bool) error {
+	if !member.IsHost {
+		return NewPartyError(403, "host_only", "Only the host can choose the co-host.")
+	}
+	target := p.Members[targetId]
+	if target == nil || target.IsHost {
+		return NewPartyError(409, "invalid_member", "Choose another listener as co-host.")
+	}
+	for _, m := range p.Members {
+		m.IsCoHost = false
+	}
+	target.IsCoHost = enabled
+	p.Touch()
+	return nil
+}
+
 func (p *Party) MayControl(member *Member) bool {
-	return !p.HostOnlyControl || member.IsHost
+	return !p.HostOnlyControl || member.IsHost || member.IsCoHost
 }
 
 func (p *Party) Authenticate(token string) (*Member, error) {
@@ -855,10 +874,18 @@ func (p *Party) Remove(memberId string) *Member {
 	}
 	delete(p.Members, memberId)
 	if m.IsHost && len(p.Members) > 0 {
-		for _, next := range p.Members {
-			next.IsHost = true
-			break
+		var next *Member
+		for _, candidate := range p.Members {
+			if candidate.IsCoHost {
+				next = candidate
+				break
+			}
+			if next == nil || candidate.JoinedAtMs < next.JoinedAtMs {
+				next = candidate
+			}
 		}
+		next.IsHost = true
+		next.IsCoHost = false
 	}
 	p.Touch()
 	p.refreshEmptiness()

@@ -176,3 +176,50 @@ test("playback control and queue frames", async () => {
   assert.equal(room.state.playback.track.videoId, "b");
   assert.equal(room.state.playback.queueIndex, 1);
 });
+
+test("single co-host can moderate and succeeds the host", async () => {
+  const { ctx, room, created } = await createRoom();
+  const join = async (n) => {
+    const response = await room.fetch(new Request("https://party.internal/internal/join", {
+      method: "POST",
+      body: JSON.stringify({
+        request: { userId: `u${n}`, deviceId: `d${n}`, displayName: `User ${n}` },
+        rejoinToken: "",
+      }),
+    }));
+    return response.json();
+  };
+  const second = await join(2);
+  const third = await join(3);
+  const host = room.state.members[created.you.memberId];
+  const coHost = room.state.members[second.you.memberId];
+  const member = room.state.members[third.you.memberId];
+  const hostSocket = fakeSocket();
+  const coHostSocket = fakeSocket();
+  ctx.acceptWebSocket(hostSocket);
+  ctx.acceptWebSocket(coHostSocket);
+  hostSocket.serializeAttachment({ memberId: host.memberId });
+  coHostSocket.serializeAttachment({ memberId: coHost.memberId });
+
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "control", action: "setCoHost", memberId: coHost.memberId, enabled: true,
+  }));
+  assert.equal(coHost.isCoHost, true);
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "control", action: "setCoHost", memberId: member.memberId, enabled: true,
+  }));
+  assert.equal(coHost.isCoHost, false, "only one co-host");
+  assert.equal(member.isCoHost, true);
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "control", action: "setCoHost", memberId: coHost.memberId, enabled: true,
+  }));
+
+  await room.webSocketMessage(coHostSocket, JSON.stringify({
+    type: "chat", action: "mute", memberId: member.memberId, muted: true,
+  }));
+  assert.equal(member.chatMuted, true, "co-host can mute");
+
+  room.removeMember(host.memberId);
+  assert.equal(coHost.isHost, true, "co-host succeeds host");
+  assert.equal(coHost.isCoHost, false);
+});

@@ -352,6 +352,7 @@ import com.lilybloom.music.ui.components.MiniPlayer
 import com.lilybloom.music.ui.components.QueueActionNotice
 import com.lilybloom.music.ui.components.QueueActionNoticeHost
 import com.lilybloom.music.ui.components.TopBarAccountButton
+import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.screens.SegmentedControl
 import com.lilybloom.music.ui.components.SearchField
 import com.lilybloom.music.sharedui.resources.Res as SharedRes
@@ -1035,6 +1036,7 @@ private fun LilyBloomApp(
     val player = rememberPlayerState(controller)
 
     val studioFullScreen = route is AppRoute.Poster || route is AppRoute.LyricVideo
+    val roomFullScreen = route == AppRoute.ListenTogether && partyState.inParty
     var pausedByStudio by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(studioFullScreen, controller) {
         val c = controller ?: return@LaunchedEffect
@@ -2874,14 +2876,14 @@ private fun LilyBloomApp(
                     onShowAccountSelector = { showAccountSelector = true },
                 )
 
-                if (!studioFullScreen) BottomFadeScrim(
+                if (!studioFullScreen && !roomFullScreen) BottomFadeScrim(
                     withMiniPlayer = player.song != null,
                     pageColor = chromePageColor,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
 
                 val floatingBarsHeight = remember { mutableIntStateOf(0) }
-                if (!studioFullScreen) FloatingBarsTapGuard(
+                if (!studioFullScreen && !roomFullScreen) FloatingBarsTapGuard(
                     barsHeight = { floatingBarsHeight.intValue },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -2912,7 +2914,7 @@ private fun LilyBloomApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (studioFullScreen) {
+                if (studioFullScreen || roomFullScreen) {
                 } else if (glassActive) Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -5312,6 +5314,9 @@ private fun BoxScope.TopChromeHost(
     onShowAccountSelector: () -> Unit,
 ) {
     val context = LocalContext.current
+    val partyState by ListenTogether.state.collectAsStateWithLifecycle()
+    val partyUnread by ListenTogether.unreadChatCount.collectAsStateWithLifecycle()
+    if (route == AppRoute.ListenTogether && partyState.inParty) return
     val artistListState = detail
         ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
         ?.let { detailListStates.getOrPut(it.browseId) { LazyListState() } }
@@ -5620,16 +5625,56 @@ private fun BoxScope.TopChromeHost(
                 if (route != AppRoute.Downloads && route !is AppRoute.Poster) {
                     TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
                 }
-                if (!isReleaseDetail) TopBarAccountButton(
-                    account = account,
-                    onClick = {
-                        if (signedIn) {
-                            viewModel.loadChannels()
-                            onShowAccountSelector()
-                        } else navigator.push(AppRoute.Settings)
-                    },
-                    onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
-                )
+                if (!isReleaseDetail) {
+                    val accountButton: @Composable () -> Unit = {
+                        TopBarAccountButton(
+                            account = account,
+                            onClick = {
+                                if (signedIn) {
+                                    viewModel.loadChannels()
+                                    onShowAccountSelector()
+                                } else navigator.push(AppRoute.Settings)
+                            },
+                            onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
+                        )
+                    }
+                    if (route == null && detail == null && selectedTab == TAB_HOME && partyState.inParty) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(start = 4.dp),
+                        ) {
+                            Box {
+                                IconButton(onClick = { navigator.push(AppRoute.ListenTogether) }) {
+                                    Icon(
+                                        SfIcons.Groups,
+                                        contentDescription = stringResource(R.string.listen_together_back_to_room),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                if (partyUnread > 0) {
+                                    Box(
+                                        Modifier.align(Alignment.TopEnd)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.error)
+                                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                                    ) {
+                                        Text(
+                                            text = partyUnread.coerceAtMost(99).toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onError,
+                                        )
+                                    }
+                                }
+                            }
+                            accountButton()
+                        }
+                    } else {
+                        accountButton()
+                    }
+                }
             }
         },
     )
@@ -5696,6 +5741,7 @@ private fun ServiceRoutesPage(
                 navigator.clear()
                 onWebSessionChange(WebSessionMode.SIGN_IN)
             },
+            onBack = { navigator.pop() },
             contentPadding = contentPadding,
             onEditServer = onEditingPartyServer,
         )

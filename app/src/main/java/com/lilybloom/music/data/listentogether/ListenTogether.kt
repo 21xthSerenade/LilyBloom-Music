@@ -138,7 +138,7 @@ object ListenTogether {
 
         /** Whether this device may not drive the music. */
         val controlsLocked: Boolean
-            get() = inParty && hostOnlyControl && you?.isHost != true
+            get() = inParty && hostOnlyControl && you?.isHost != true && you?.isCoHost != true
     }
 
     /** A refusal from the server, carrying the machine-readable half. */
@@ -1049,6 +1049,12 @@ object ListenTogether {
     })
 
     fun kick(memberId: String) = control("kick") { put("memberId", memberId) }
+
+    /** Host only: appoints the room's single co-host, replacing any previous one. */
+    fun setCoHost(memberId: String, enabled: Boolean) = control("setCoHost") {
+        put("memberId", memberId)
+        put("enabled", enabled)
+    }
 
     fun setAutoplay(enabled: Boolean) = control("setAutoplay") { put("enabled", enabled) }
 

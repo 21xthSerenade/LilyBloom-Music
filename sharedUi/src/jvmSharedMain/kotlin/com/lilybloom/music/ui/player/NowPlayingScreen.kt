@@ -710,6 +710,9 @@ fun NowPlayingScreen(
     val syncedLyricsEnabled by PlayerSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by PlayerSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val showPlayerVolume by PlayerSettings.showPlayerVolume.collectAsStateWithLifecycle()
+    // Without the volume slider the compact codec line sits under the artist, so the
+    // title block needs a third line of height or the codec is clipped by the header.
+    val headerHeight = if (showPlayerVolume) HEADER_HEIGHT else HEADER_HEIGHT + 18.dp
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val lyricsPlayhead = rememberLyricPlayhead(position)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
@@ -2332,7 +2335,7 @@ fun NowPlayingScreen(
                                     if (panelUp) {
                                         bandTop = space?.positionInRoot()?.y ?: 0f
                                         bandBottom = bandTop +
-                                            (ART_BOX_TOP_PAD + HEADER_HEIGHT).toPx()
+                                            (ART_BOX_TOP_PAD + headerHeight).toPx()
                                     } else {
                                         bandTop = dismissBandTop
                                         bandBottom = dismissBandBottom
@@ -2342,7 +2345,7 @@ fun NowPlayingScreen(
                                             dragQueueIn(
                                                 down = down,
                                                 travel = bandBottom - bandTop -
-                                                    HEADER_HEIGHT.toPx(),
+                                                    headerHeight.toPx(),
                                                 slide = queueSlide,
                                                 onHold = { dragging ->
                                                     if (dragging && !queueOpen) queueVisit++
@@ -2385,13 +2388,13 @@ fun NowPlayingScreen(
                         val roomy = maxHeight + controlSpread
                         val wantArt = minOf(
                             maxWidth,
-                            roomy - ART_TITLE_GAP - HEADER_HEIGHT,
+                            roomy - ART_TITLE_GAP - headerHeight,
                         )
                         val fullArt = minOf(
                             wantArt,
-                            maxHeight - ART_TITLE_GAP - HEADER_HEIGHT,
+                            maxHeight - ART_TITLE_GAP - headerHeight,
                         ).coerceAtLeast(THUMB_SIZE)
-                        val slack = (roomy - wantArt - ART_TITLE_GAP - HEADER_HEIGHT)
+                        val slack = (roomy - wantArt - ART_TITLE_GAP - headerHeight)
                             .coerceAtLeast(0.dp)
                         val controlDeckIsMeasured = !spotifyCanvasPresentation || playerDeckSettledOpen
                         if (!lyricsOpen && !queueOpen && !queueDragging && collapseAtRest && controlDeckIsMeasured) {
@@ -2417,7 +2420,7 @@ fun NowPlayingScreen(
                             }
                         }
                         val groupTop = (
-                            maxHeight - fullArt - ART_TITLE_GAP - HEADER_HEIGHT
+                            maxHeight - fullArt - ART_TITLE_GAP - headerHeight
                             ).coerceAtLeast(0.dp) / 2
                         val expandedArtTop = groupTop + SLEEVE_DROP
                         fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, p())
@@ -2425,7 +2428,7 @@ fun NowPlayingScreen(
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
                         fun regularTitleTop(): Dp = lerp(
                             if (spotifyCanvasFullscreen) {
-                                (maxHeight - HEADER_HEIGHT).coerceAtLeast(0.dp)
+                                (maxHeight - headerHeight).coerceAtLeast(0.dp)
                             } else {
                                 groupTop + fullArt + ART_TITLE_GAP
                             },
@@ -2969,7 +2972,7 @@ fun NowPlayingScreen(
                                         x = 0,
                                         y = (
                                             currentTitleTop() -
-                                                lerp(0.dp, (HEADER_HEIGHT - THUMB_SIZE) / 2, p())
+                                                lerp(0.dp, (headerHeight - THUMB_SIZE) / 2, p())
                                         ).roundToPx(),
                                     )
                                 }
@@ -2981,7 +2984,7 @@ fun NowPlayingScreen(
                                         constraints.constrainHeight(placeable.height),
                                     ) { placeable.placeRelative(start, 0) }
                                 }
-                                .height(HEADER_HEIGHT)
+                                .height(headerHeight)
                                 .onGloballyPositioned { dismissBandBottom = it.boundsInRoot().bottom },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -3053,7 +3056,7 @@ fun NowPlayingScreen(
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
-                                        .padding(bottom = HEADER_HEIGHT + 6.dp)
+                                        .padding(bottom = headerHeight + 6.dp)
                                         .graphicsLayer {
                                             alpha = (1f - p() * 2f).coerceIn(0f, 1f) *
                                                 spotifyChromeAlpha
@@ -3078,7 +3081,7 @@ fun NowPlayingScreen(
                                     reduceMotion = lyricsTranslation.reduceMotion,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(top = HEADER_HEIGHT)
+                                        .padding(top = headerHeight)
                                         .offset {
                                             if (lyricsPanelVisible) IntOffset.Zero else IntOffset(100_000, 0)
                                         }
@@ -3167,7 +3170,7 @@ fun NowPlayingScreen(
                                             placeable.placeRelative(0, 0)
                                         }
                                     }
-                                    .padding(top = HEADER_HEIGHT)
+                                    .padding(top = headerHeight)
                                     .offset {
                                         if (queuePanelVisible) IntOffset.Zero else IntOffset(100_000, 0)
                                     }

@@ -25,6 +25,7 @@ data class PartyMember(
     val displayName: String = "",
     val avatarUrl: String? = null,
     val isHost: Boolean = false,
+    val isCoHost: Boolean = false,
     /** Whether they are currently holding a socket — not whether they are still in. */
     val connected: Boolean = false,
     val joinedAtMs: Long = 0,

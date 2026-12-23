@@ -973,7 +973,8 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 			hubInst.Broadcast(p.Code, stateFrame(p), "")
 			if action == protocol.ActionKick ||
 				action == protocol.ActionSetMaxMembers ||
-				action == protocol.ActionSetHostOnlyControl {
+				action == protocol.ActionSetHostOnlyControl ||
+				action == protocol.ActionSetCoHost {
 				hubInst.Broadcast(p.Code, membersFrame(p), "")
 			}
 			hubInst.Broadcast(p.Code, activityFrame(member, action, frame), "")
@@ -1254,12 +1255,24 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 		}
 		return true, "", ""
 
+	case protocol.ActionSetCoHost:
+		targetID, _ := frame["memberId"].(string)
+		enabled, _ := frame["enabled"].(bool)
+		if _, present := frame["enabled"]; !present {
+			enabled = true
+		}
+		if err := p.SetCoHost(member, targetID, enabled); err != nil {
+			pe := err.(*party.PartyError)
+			return false, pe.Code, pe.Message
+		}
+		return true, "", ""
+
 	case protocol.ActionKick:
 		targetID, _ := frame["memberId"].(string)
-		if !member.IsHost {
-			return false, "host_only", "Only the host can remove listeners."
+		if !member.IsHost && !member.IsCoHost {
+			return false, "host_only", "Only the host or co-host can remove listeners."
 		}
-		if targetID == "" || targetID == member.MemberId {
+		if target := p.Members[targetID]; targetID == "" || targetID == member.MemberId || (target != nil && target.IsHost) {
 			return false, "invalid_member", "Choose another listener to remove."
 		}
 		if p.Remove(targetID) == nil {

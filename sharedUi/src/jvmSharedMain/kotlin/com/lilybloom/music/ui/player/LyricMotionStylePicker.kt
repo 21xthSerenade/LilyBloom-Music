@@ -126,7 +126,7 @@ internal val LyricMotionStyle.labelRes: StringResource
 
 /** The motion style's disc, sized and lit like the translate disc beside it. */
 @Composable
-internal fun LyricMotionStyleButton(
+fun LyricMotionStyleButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     discSize: Dp = 34.dp,
