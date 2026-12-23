@@ -6,6 +6,7 @@ on:
     branches: [feature-windows]
     paths:
       - '.github/workflows/desktop-screenshot.yml'
+      - 'windows/src/main/kotlin/com/lilybloom/music/windows/Main.kt'
 
 jobs:
   screenshot:
