@@ -5,8 +5,11 @@ it, and signed-in devices listen to the same thing at the same time in an
 unlimited room with group chat. Anyone in the party can control the music
 unless the host locks playback control.
 
-Go + a WebSocket per device, no database, deployed as a single Render web
-service.
+Two interchangeable implementations of the same wire protocol: the Go
+server in this directory for self-hosting or a VPS, and the Cloudflare
+Workers + Durable Objects port in `cloudflare/` that LilyBloom ships as its
+default server. One party room is one Durable Object; chat history lives with
+the room and ends with it.
 
 ```bash
 go run .
@@ -262,6 +265,26 @@ To keep memory, bandwidth, and latency strictly bounded:
   waiting after the current one (or repeated in the batch). A batch that is
   entirely such tracks succeeds without changing the queue. Hand-queued tracks
   are never filtered.
+
+## Deploying to Cloudflare Workers
+
+The default LilyBloom server is the Worker in `cloudflare/`, deployed as
+`lilybloom-party` on the project's Cloudflare account:
+
+```bash
+cd cloudflare
+node --test worker.test.mjs
+```
+
+`wrangler.jsonc` binds one `PartyRoom` Durable Object per party code and one
+`Registry` object for create rate limits, the party ceiling, and presence
+counts. Both classes are SQLite-backed, which is what the Workers Free plan
+supports. WebSockets use the hibernation API, and a five-second alarm restates
+playback state and sweeps expired members while a room is alive.
+
+The Go server below remains the self-hosting path. Moving between Cloudflare,
+Render, Oracle, or a VPS only changes the server address the app points at;
+rooms and chat history are in-memory room state and do not migrate.
 
 ## Deploying to Oracle Cloud (Always Free)
 

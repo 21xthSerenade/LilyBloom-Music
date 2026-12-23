@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PartyRoom, normaliseCode } from "./worker.js";
+
+function fakeCtx() {
+  const store = new Map();
+  const sockets = [];
+  return {
+    storage: {
+      async get(key) { return store.get(key); },
+      async put(key, value) { store.set(key, structuredClone(value)); },
+      async deleteAll() { store.clear(); },
+      async setAlarm() {},
+    },
+    blockConcurrencyWhile(fn) { return fn(); },
+    getWebSockets() { return sockets; },
+    acceptWebSocket(ws) { sockets.push(ws); },
+    sockets,
+  };
+}
+
+function fakeSocket() {
+  return {
+    sent: [],
+    attachment: null,
+    serializeAttachment(value) { this.attachment = value; },
+    deserializeAttachment() { return this.attachment; },
+    send(text) { this.sent.push(JSON.parse(text)); },
+    close() {},
+  };
+}
+
+async function createRoom() {
+  const ctx = fakeCtx();
+  const room = new PartyRoom(ctx, {});
+  const response = await room.fetch(new Request("https://party.internal/internal/create", {
+    method: "POST",
+    body: JSON.stringify({
+      code: "ABC123",
+      request: { userId: "u1", deviceId: "d1", displayName: "Host", maxMembers: 10 },
+    }),
+  }));
+  assert.equal(response.status, 201);
+  const created = await response.json();
+  assert.equal(created.party.maxMembers, 0);
+  return { ctx, room, created };
+}
+
+test("normaliseCode matches the Go backend", () => {
+  assert.equal(normaliseCode("o 1 l i"), "0111");
+  assert.equal(normaliseCode("abc-def"), "ABCDEF");
+});
+
+test("party has no member limit", async () => {
+  const { room } = await createRoom();
+  for (let i = 2; i <= 25; i++) {
+    const response = await room.fetch(new Request("https://party.internal/internal/join", {
+      method: "POST",
+      body: JSON.stringify({
+        request: { userId: `u${i}`, deviceId: `d${i}`, displayName: `User ${i}` },
+        rejoinToken: "",
+      }),
+    }));
+    assert.equal(response.status, 200, `join ${i}`);
+  }
+  const preview = await room.fetch(new Request("https://party.internal/internal/preview"));
+  const body = await preview.json();
+  assert.equal(body.memberCount, 25);
+  assert.equal(body.maxMembers, 0);
+  assert.equal(body.isFull, false);
+});
+
+test("chat lifecycle with reply, reaction, mute, and host delete", async () => {
+  const { ctx, room, created } = await createRoom();
+  const joinResponse = await room.fetch(new Request("https://party.internal/internal/join", {
+    method: "POST",
+    body: JSON.stringify({
+      request: { userId: "u2", deviceId: "d2", displayName: "Listener" },
+      rejoinToken: "",
+    }),
+  }));
+  const joined = await joinResponse.json();
+  const host = room.state.members[created.you.memberId];
+  const listener = room.state.members[joined.you.memberId];
+
+  const hostSocket = fakeSocket();
+  const listenerSocket = fakeSocket();
+  ctx.acceptWebSocket(hostSocket);
+  ctx.acceptWebSocket(listenerSocket);
+  hostSocket.serializeAttachment({ memberId: host.memberId });
+  listenerSocket.serializeAttachment({ memberId: listener.memberId });
+
+  await room.webSocketMessage(listenerSocket, JSON.stringify({
+    type: "chat", action: "send", clientId: "c1", text: " hello room ",
+  }));
+  const chatFrame = listenerSocket.sent.find((f) => f.type === "chat" && f.message);
+  assert.ok(chatFrame);
+  assert.equal(chatFrame.message.text, "hello room");
+  assert.equal(room.state.chatMessages.length, 1);
+
+  await room.webSocketMessage(listenerSocket, JSON.stringify({
+    type: "chat", action: "send", clientId: "c1", text: "hello room",
+  }));
+  assert.equal(room.state.chatMessages.length, 1, "clientId dedupe");
+
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "chat", action: "send", clientId: "c2", text: "welcome",
+    replyToId: chatFrame.message.id,
+  }));
+  assert.equal(room.state.chatMessages.length, 2);
+  assert.equal(room.state.chatMessages[1].replyToId, chatFrame.message.id);
+
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "chat", action: "react", messageId: chatFrame.message.id, emoji: "❤️",
+  }));
+  assert.deepEqual(room.state.chatMessages[0].reactions["❤️"], [host.memberId]);
+
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "chat", action: "mute", memberId: listener.memberId, muted: true,
+  }));
+  assert.equal(listener.chatMuted, true);
+  await room.webSocketMessage(listenerSocket, JSON.stringify({
+    type: "chat", action: "send", clientId: "c3", text: "muted",
+  }));
+  assert.equal(room.state.chatMessages.length, 2);
+  assert.ok(listenerSocket.sent.some((f) => f.type === "error" && f.error === "chat_muted"));
+
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "chat", action: "delete", messageId: chatFrame.message.id,
+  }));
+  assert.equal(room.state.chatMessages[0].deleted, true);
+  assert.equal(room.state.chatMessages[0].text, "");
+});
+
+test("playback control and queue frames", async () => {
+  const { ctx, room, created } = await createRoom();
+  const host = room.state.members[created.you.memberId];
+  const socket = fakeSocket();
+  ctx.acceptWebSocket(socket);
+  socket.serializeAttachment({ memberId: host.memberId });
+
+  await room.webSocketMessage(socket, JSON.stringify({
+    type: "control",
+    action: "setQueue",
+    queue: [
+      { videoId: "a", title: "A", artist: "One" },
+      { videoId: "b", title: "B", artist: "Two" },
+    ],
+    queueIndex: 0,
+  }));
+  await room.webSocketMessage(socket, JSON.stringify({
+    type: "control",
+    action: "setTrack",
+    track: { videoId: "a", title: "A", artist: "One", durationMs: 180000 },
+    positionMs: 0,
+    isPlaying: true,
+    queueIndex: 0,
+  }));
+  assert.equal(room.state.playback.track.videoId, "a");
+  assert.equal(room.state.playback.isPlaying, true);
+  assert.ok(socket.sent.some((f) => f.type === "queue"));
+  assert.ok(socket.sent.some((f) => f.type === "state"));
+
+  await room.webSocketMessage(socket, JSON.stringify({ type: "control", action: "next" }));
+  assert.equal(room.state.playback.track.videoId, "b");
+  assert.equal(room.state.playback.queueIndex, 1);
+});
