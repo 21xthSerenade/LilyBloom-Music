@@ -73,7 +73,6 @@ func IsAllowedOrigin(origin string) bool {
 }
 
 var (
-	MaxMembers           = getInt("JAM_MAX_MEMBERS", 5)
 	StateHeartbeatMs     = getInt("JAM_STATE_HEARTBEAT_MS", 5000)
 	PlayLeadMs           = getInt("JAM_PLAY_LEAD_MS", 350)
 	DisconnectGraceMs    = int64(getInt("JAM_DISCONNECT_GRACE_MS", 45000))
@@ -89,6 +88,8 @@ var (
 	WebSocketMaxBytes    = int64(getInt("JAM_WEBSOCKET_MAX_BYTES", 16*1024))
 	ConnectionIdleMs     = int64(getInt("JAM_CONNECTION_IDLE_MS", 15*60*1000))
 	FrameRatePerSecond   = float64(getInt("JAM_FRAME_RATE_PER_SECOND", 30))
+	ChatRatePerSecond    = float64(getInt("JAM_CHAT_RATE_PER_SECOND", 5))
+	ChatHistoryLimit     = getInt("JAM_CHAT_HISTORY_LIMIT", 300)
 	AllowedOrigins       = getCSV("JAM_ALLOWED_ORIGINS", "")
 	TrustProxy           = getBool("JAM_TRUST_PROXY", false)
 	PublicOrigin         = getOrigin("JAM_PUBLIC_ORIGIN")

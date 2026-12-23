@@ -7,14 +7,15 @@ import (
 
 // Server -> Client frame types
 const (
-	FrameWelcome = "welcome"
-	FrameState   = "state"
-	FrameQueue   = "queue"
-	FrameMembers = "members"
-	FramePong    = "pong"
-	FrameError   = "error"
-	FrameBye     = "bye"
+	FrameWelcome  = "welcome"
+	FrameState    = "state"
+	FrameQueue    = "queue"
+	FrameMembers  = "members"
+	FramePong     = "pong"
+	FrameError    = "error"
+	FrameBye      = "bye"
 	FrameActivity = "activity"
+	FrameChat     = "chat"
 )
 
 // Client -> Server frame types
@@ -24,25 +25,35 @@ const (
 	FrameSync      = "sync"
 	FrameSyncQueue = "syncQueue"
 	FrameReport    = "report"
+	FrameChatIn    = "chat"
 )
 
 // Control actions
 const (
-	ActionPlay        = "play"
-	ActionPause       = "pause"
-	ActionSeek        = "seek"
-	ActionSetTrack    = "setTrack"
-	ActionSetQueue    = "setQueue"
-	ActionQueueAdd    = "queueAdd"
-	ActionQueueRemove = "queueRemove"
-	ActionQueueClear  = "queueClear"
-	ActionQueueMove   = "queueMove"
-	ActionNext        = "next"
-	ActionPrevious    = "previous"
-	ActionKick        = "kick"
-	ActionSetMaxMembers = "setMaxMembers"
-	ActionSetAutoplay = "setAutoplay"
+	ActionPlay               = "play"
+	ActionPause              = "pause"
+	ActionSeek               = "seek"
+	ActionSetTrack           = "setTrack"
+	ActionSetQueue           = "setQueue"
+	ActionQueueAdd           = "queueAdd"
+	ActionQueueRemove        = "queueRemove"
+	ActionQueueClear         = "queueClear"
+	ActionQueueMove          = "queueMove"
+	ActionNext               = "next"
+	ActionPrevious           = "previous"
+	ActionKick               = "kick"
+	ActionSetMaxMembers      = "setMaxMembers"
+	ActionSetAutoplay        = "setAutoplay"
 	ActionSetHostOnlyControl = "setHostOnlyControl"
+)
+
+// Chat actions
+const (
+	ChatSend   = "send"
+	ChatDelete = "delete"
+	ChatReact  = "react"
+	ChatTyping = "typing"
+	ChatMute   = "mute"
 )
 
 var ControlActions = map[string]bool{
@@ -61,12 +72,12 @@ var ControlActions = map[string]bool{
 }
 
 type JoinRequest struct {
-	UserId      string  `json:"userId"`
-	DeviceId    string  `json:"deviceId"`
-	DisplayName string  `json:"displayName"`
-	AvatarUrl   *string `json:"avatarUrl,omitempty"`
-	MaxMembers  *int    `json:"maxMembers,omitempty"`
-	AutoplayEnabled *bool `json:"autoplayEnabled,omitempty"`
+	UserId          string  `json:"userId"`
+	DeviceId        string  `json:"deviceId"`
+	DisplayName     string  `json:"displayName"`
+	AvatarUrl       *string `json:"avatarUrl,omitempty"`
+	MaxMembers      *int    `json:"maxMembers,omitempty"`
+	AutoplayEnabled *bool   `json:"autoplayEnabled,omitempty"`
 }
 
 func (r *JoinRequest) Validate() error {
@@ -97,8 +108,13 @@ func (r *JoinRequest) Validate() error {
 			r.AvatarUrl = &trimmed
 		}
 	}
-	if r.MaxMembers != nil && (*r.MaxMembers < 2 || *r.MaxMembers > 10) {
-		return errors.New("maxMembers must be between 2 and 10")
+	if r.MaxMembers != nil {
+		if *r.MaxMembers < 0 {
+			return errors.New("maxMembers must not be negative")
+		}
+		// Older clients sent a party size. Rooms are unlimited now, and zero
+		// is the wire value for that, so every accepted request normalizes to it.
+		*r.MaxMembers = 0
 	}
 	return nil
 }

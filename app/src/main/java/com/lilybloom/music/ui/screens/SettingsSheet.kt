@@ -292,6 +292,7 @@ fun SettingsScreen(
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
+    val showPlayerVolume by AppSettings.showPlayerVolume.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
@@ -2222,6 +2223,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setHidePlayerHandle(!hidePlayerHandle) },
+                )
+            }
+            val playerVolumeTitle = stringResource(R.string.show_player_volume)
+            row(playerVolumeTitle, "volume", "slider", "speaker", "player") {
+                SettingsRow(
+                    icon = SfIcons.VolumeUp,
+                    title = playerVolumeTitle,
+                    subtitle = stringResource(R.string.show_player_volume_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = showPlayerVolume,
+                            onCheckedChange = AppSettings::setShowPlayerVolume,
+                        )
+                    },
+                    onClick = { AppSettings.setShowPlayerVolume(!showPlayerVolume) },
                 )
             }
             val listenTogetherButtonTitle = stringResource(R.string.show_listen_together_button)

@@ -222,10 +222,6 @@ private val THUMB_SIZE = 54.dp
 private val HEADER_HEIGHT = 60.dp
 private val ART_TITLE_GAP = 20.dp
 
-/** The expanded lyrics preview's reserved height between sleeve and title. */
-private val LYRICS_PREVIEW_HEIGHT = 198.dp
-private val LYRICS_PREVIEW_STRETCH_MAX = 80.dp
-
 /** How much lower the sleeve's foot (Best Part) sits over full-screen art than on the card. */
 private val BANNER_FOOT_DROP = 26.dp
 
@@ -234,7 +230,6 @@ private val BEST_PART_DROP = 54.dp
 
 /** Extra breathing room below the header for the sleeve and lyrics. */
 private val SLEEVE_DROP = 8.dp
-private val LYRICS_DROP = 22.dp
 /** How long the sleeve takes to travel the whole way between the full player and the. */
 private const val QUEUE_TRAVEL_MS = 420
 /** How far up the sleeve has to have been dragged for a release to carry on opening the. */
@@ -714,6 +709,7 @@ fun NowPlayingScreen(
 
     val syncedLyricsEnabled by PlayerSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by PlayerSettings.hideLyricsPreview.collectAsStateWithLifecycle()
+    val showPlayerVolume by PlayerSettings.showPlayerVolume.collectAsStateWithLifecycle()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val lyricsPlayhead = rememberLyricPlayhead(position)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
@@ -1818,8 +1814,6 @@ fun NowPlayingScreen(
                                 null
                             },
                             scrubber = {
-                                Column {
-                                StreamStatsLine(song)
                                 PlayerScrubber(
                                     shown = shown,
                                     durationMs = durationMs,
@@ -1841,7 +1835,6 @@ fun NowPlayingScreen(
                                             .padding(horizontal = 8.dp),
                                     )
                                 }
-                                }
                             },
                             transport = {
                                 TransportRow(
@@ -1857,7 +1850,17 @@ fun NowPlayingScreen(
                                     animationsActive = !panelOpen,
                                 )
                             },
-                            volume = null,
+                            volume = if (showPlayerVolume) {
+                                {
+                                    Column {
+                                        StreamStatsLine(song)
+                                        Spacer(Modifier.height(4.dp))
+                                        PlayerVolumeBar()
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                         )
                     },
                     lyricsPane = {
@@ -2380,54 +2383,20 @@ fun NowPlayingScreen(
                             .padding(top = ART_BOX_TOP_PAD, bottom = 18.dp),
                     ) {
                         val roomy = maxHeight + controlSpread
-                        val lyricsPreviewBase = if (
-                            syncedLyricsEnabled && !hideLyricsPreview && !spotifyCanvasPresentation &&
-                            !lyricsUnavailable
-                        ) {
-                            LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
-                        } else {
-                            0.dp
-                        }
                         val wantArt = minOf(
                             maxWidth,
-                            roomy - ART_TITLE_GAP - lyricsPreviewBase - HEADER_HEIGHT,
+                            roomy - ART_TITLE_GAP - HEADER_HEIGHT,
                         )
                         val fullArt = minOf(
                             wantArt,
-                            maxHeight - ART_TITLE_GAP - lyricsPreviewBase - HEADER_HEIGHT,
+                            maxHeight - ART_TITLE_GAP - HEADER_HEIGHT,
                         ).coerceAtLeast(THUMB_SIZE)
-                        val slackRaw = (roomy - wantArt - ART_TITLE_GAP - lyricsPreviewBase - HEADER_HEIGHT)
-                            .coerceAtLeast(0.dp)
-                        val lyricsPreviewHeight = if (lyricsPreviewBase > 0.dp) {
-                            LYRICS_PREVIEW_HEIGHT + slackRaw.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX)
-                        } else {
-                            0.dp
-                        }
-                        val lyricsPreviewBlock = if (lyricsPreviewBase > 0.dp) {
-                            lyricsPreviewHeight + ART_TITLE_GAP
-                        } else {
-                            0.dp
-                        }
-                        val slack = (slackRaw - (lyricsPreviewBlock - lyricsPreviewBase))
+                        val slack = (roomy - wantArt - ART_TITLE_GAP - HEADER_HEIGHT)
                             .coerceAtLeast(0.dp)
                         val controlDeckIsMeasured = !spotifyCanvasPresentation || playerDeckSettledOpen
-                        val spreadSlack = if (lyricsPreviewBase == 0.dp && !spotifyCanvasPresentation) {
-                            val refBase = LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
-                            val refWantArt = minOf(
-                                maxWidth,
-                                roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
-                            )
-                            val refSlackRaw = (
-                                roomy - refWantArt - ART_TITLE_GAP - refBase - HEADER_HEIGHT
-                                ).coerceAtLeast(0.dp)
-                            (refSlackRaw - refSlackRaw.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX))
-                                .coerceAtLeast(0.dp)
-                        } else {
-                            slack
-                        }
                         if (!lyricsOpen && !queueOpen && !queueDragging && collapseAtRest && controlDeckIsMeasured) {
                             val target = with(density) {
-                                val half = spreadSlack
+                                val half = slack
                                     .coerceAtMost(CONTROL_GAP_SPREAD_MAX * 2)
                                     .toPx()
                                     .div(2f)
@@ -2448,60 +2417,9 @@ fun NowPlayingScreen(
                             }
                         }
                         val groupTop = (
-                            maxHeight - fullArt - ART_TITLE_GAP - lyricsPreviewBlock - HEADER_HEIGHT
+                            maxHeight - fullArt - ART_TITLE_GAP - HEADER_HEIGHT
                             ).coerceAtLeast(0.dp) / 2
-                        val noLyrics = lyricsPreviewBase == 0.dp && !spotifyCanvasPresentation
-                        var refArtTop: Dp? = null
-                        val lockedTitleTop = if (noLyrics) {
-                            val refBase = LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
-                            val refArt = minOf(
-                                maxWidth,
-                                roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
-                                maxHeight - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
-                            ).coerceAtLeast(THUMB_SIZE)
-                            val refWantArt = minOf(
-                                maxWidth,
-                                roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
-                            )
-                            val refSlack = (roomy - refWantArt - ART_TITLE_GAP - refBase - HEADER_HEIGHT)
-                                .coerceAtLeast(0.dp)
-                            val refBlock = LYRICS_PREVIEW_HEIGHT +
-                                refSlack.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX) + ART_TITLE_GAP
-                            val refGroupTop = (
-                                maxHeight - refArt - ART_TITLE_GAP - refBlock - HEADER_HEIGHT
-                                ).coerceAtLeast(0.dp) / 2
-                            refArtTop = refGroupTop + SLEEVE_DROP
-                            refGroupTop + refArt + ART_TITLE_GAP + refBlock
-                        } else {
-                            null
-                        }
-                        val refTitleTop = run {
-                            val refBase = LYRICS_PREVIEW_HEIGHT + ART_TITLE_GAP
-                            val refWant = minOf(
-                                maxWidth,
-                                roomy - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
-                            )
-                            val refSlackRaw = (roomy - refWant - ART_TITLE_GAP - refBase - HEADER_HEIGHT)
-                                .coerceAtLeast(0.dp)
-                            val refBlock = LYRICS_PREVIEW_HEIGHT +
-                                refSlackRaw.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX) + ART_TITLE_GAP
-                            val refSpread = (refSlackRaw - refSlackRaw.coerceAtMost(LYRICS_PREVIEW_STRETCH_MAX))
-                                .coerceIn(0.dp, CONTROL_GAP_SPREAD_MAX * 2)
-                            val refMaxHeight = roomy - refSpread
-                            val refArt = minOf(
-                                refWant,
-                                refMaxHeight - ART_TITLE_GAP - refBase - HEADER_HEIGHT,
-                            ).coerceAtLeast(THUMB_SIZE)
-                            val refGroupTop = (
-                                refMaxHeight - refArt - ART_TITLE_GAP - refBlock - HEADER_HEIGHT
-                                ).coerceAtLeast(0.dp) / 2
-                            refGroupTop + refArt + ART_TITLE_GAP + refBlock
-                        }
-                        val expandedArtTop = if (lockedTitleTop != null && refArtTop != null) {
-                            refArtTop!! + 87.dp
-                        } else {
-                            groupTop + SLEEVE_DROP
-                        }
+                        val expandedArtTop = groupTop + SLEEVE_DROP
                         fun artSize(): Dp = lerp(fullArt, THUMB_SIZE, p())
                         fun artTop(): Dp = lerp(expandedArtTop, 0.dp, p())
                         fun artStart(): Dp = lerp((maxWidth - fullArt) / 2, 0.dp, p())
@@ -2509,12 +2427,10 @@ fun NowPlayingScreen(
                             if (spotifyCanvasFullscreen) {
                                 (maxHeight - HEADER_HEIGHT).coerceAtLeast(0.dp)
                             } else {
-                                refTitleTop
+                                groupTop + fullArt + ART_TITLE_GAP
                             },
                             0.dp, p(),
                         )
-                        fun lyricsPreviewTop(): Dp =
-                            lerp(groupTop + fullArt + ART_TITLE_GAP + LYRICS_DROP, 0.dp, p())
                         fun currentTitleTop(): Dp = regularTitleTop()
                         val thumbWidth = if (videoMode && !squareVideo) THUMB_SIZE * (16f / 9f) else THUMB_SIZE
                         fun titleStart(): Dp = lerp(0.dp, thumbWidth + 12.dp, p())
@@ -3043,27 +2959,6 @@ fun NowPlayingScreen(
                         }
 
 
-                        if (lyricsPreviewHeight > 0.dp) {
-                            WhileShown({ !collapsePastHalf }) {
-                                ExpandedLyricsPreview(
-                                    lines = lyricsTranslation.displayedLyrics,
-                                    subLines = lyricsTranslation.subLines,
-                                    trackKey = song.videoId,
-                                    playhead = lyricsPlayhead,
-                                    isPlaying = isPlaying && position.advancing,
-                                    lyricsUnavailable = lyricsUnavailable,
-                                    loadingText = lyricsLoadingText,
-                                    onClick = openLyrics,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height((lyricsPreviewHeight - LYRICS_DROP).coerceAtLeast(0.dp))
-                                        .offset { IntOffset(0, lyricsPreviewTop().roundToPx()) }
-                                        .graphicsLayer {
-                                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) * spotifyChromeAlpha
-                                        },
-                                )
-                            }
-                        }
 
                         // ---- Title + menu ----
                         Row(
@@ -3145,6 +3040,9 @@ fun NowPlayingScreen(
                                             startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
                                             onOpenArtist = onOpenArtist,
                                         )
+                                        if (!showPlayerVolume) {
+                                            CompactStreamStatsLine(song)
+                                        }
                                     }
                                 }
                             }
@@ -3361,27 +3259,19 @@ fun NowPlayingScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(2.dp + controlSpread / 2))
-                    TransportDock(
-                        isPlaying = isPlaying,
-                        isLoading = isLoading || audioVersionSwitching,
-                        previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
-                        nextEnabled = !controlsLocked && hasNext,
-                        shuffleEnabled = shuffleEnabled,
-                        repeatMode = repeatMode,
-                        onPrevious = onPrevious,
-                        onPlayPause = onPlayPause,
-                        onNext = onNext,
-                        onToggleShuffle = onToggleShuffle,
-                        onCycleRepeat = onCycleRepeat,
-                        showLyricStyleButton = !lyricsOpen,
-                        animationsActive = !lyricPicker.picking &&
-                            (!lyricsOpen || lyricsControlsOpen) &&
-                            (!queueOpen || queueControlsOpen) &&
-                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    StreamStatsLine(song)
+                    if (!lyricsOpen && !queueOpen && syncedLyricsEnabled && !hideLyricsPreview) {
+                        CurrentLyricStrip(
+                            lines = lyricsTranslation.displayedLyrics,
+                            trackKey = song.videoId,
+                            playhead = lyricsPlayhead,
+                            isPlaying = isPlaying && position.advancing,
+                            durationMs = durationMs,
+                            lyricsUnavailable = lyricsUnavailable,
+                            loadingText = lyricsLoadingText,
+                            onClick = openLyrics,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
                     PlayerScrubber(
                         shown = shown,
@@ -3404,7 +3294,32 @@ fun NowPlayingScreen(
                                 .padding(horizontal = 8.dp),
                         )
                     }
-                    Spacer(Modifier.height(10.dp + controlSpread / 2))
+                    Spacer(Modifier.height(4.dp + controlSpread / 2))
+                    TransportDock(
+                        isPlaying = isPlaying,
+                        isLoading = isLoading || audioVersionSwitching,
+                        previousEnabled = !controlsLocked && (hasPrevious || pastRestartPoint),
+                        nextEnabled = !controlsLocked && hasNext,
+                        shuffleEnabled = shuffleEnabled,
+                        repeatMode = repeatMode,
+                        onPrevious = onPrevious,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onToggleShuffle = onToggleShuffle,
+                        onCycleRepeat = onCycleRepeat,
+                        animationsActive = !lyricPicker.picking &&
+                            (!lyricsOpen || lyricsControlsOpen) &&
+                            (!queueOpen || queueControlsOpen) &&
+                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                    )
+                    if (showPlayerVolume) {
+                        StreamStatsLine(song)
+                        Spacer(Modifier.height(4.dp))
+                        PlayerVolumeBar()
+                        Spacer(Modifier.height(10.dp + controlSpread / 2))
+                    } else {
+                        Spacer(Modifier.height(10.dp + controlSpread / 2))
+                    }
 
                     playerActions()
                     Spacer(Modifier.height(14.dp))

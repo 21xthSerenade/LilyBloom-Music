@@ -509,158 +509,6 @@ internal fun CurrentLyricStrip(
     }
 }
 
-/** The expanded lyrics preview between the sleeve and the title: the line being sung, lit. */
-@Composable
-internal fun ExpandedLyricsPreview(
-    lines: List<LyricLine>,
-    subLines: List<LyricLine>? = null,
-    trackKey: String,
-    playhead: LyricPlayhead,
-    isPlaying: Boolean,
-    lyricsUnavailable: Boolean,
-    loadingText: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val haptics = rememberHaptics()
-    val openDescription = stringResource(Res.string.open_lyrics)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                haptics.play(Haptic.Select)
-                onClick()
-            }
-            .semantics { contentDescription = openDescription }
-            .additiveChrome(LocalPlayerChrome.current),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        if (lines.isEmpty()) {
-            Text(
-                text = if (lyricsUnavailable) {
-                    stringResource(Res.string.lyrics_not_available)
-                } else {
-                    loadingText
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = chromeWhite(0.55f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            return@Box
-        }
-        val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
-        val clock = rememberLyricClock(trackKey, playhead, isPlaying)
-        val currentIndex by remember(lines, isSynced) {
-            derivedStateOf {
-                if (!isSynced) {
-                    lines.indexOfFirst { !it.isGap }.coerceAtLeast(0)
-                } else {
-                    val sung = lyricActiveLineIndex(
-                        lines, clock.longValue, { it.timeMs }, { !it.isGap },
-                    )
-                    if (sung >= 0 && lines.getOrNull(sung + 1)?.isGap != true) {
-                        sung
-                    } else {
-                        var previousStartMs: Long? = null
-                        var next = -1
-                        for ((index, line) in lines.withIndex()) {
-                            if (line.isGap) continue
-                            if (next < 0 && lyricLineActivationMs(
-                                    previousStartMs, line.timeMs,
-                                ) > clock.longValue
-                            ) {
-                                next = index
-                            }
-                            previousStartMs = line.timeMs
-                        }
-                        if (next >= 0 && (sung < 0 || lines.getOrNull(sung + 1)?.isGap == true)) next else sung.coerceAtLeast(0)
-                    }
-                }
-            }
-        }
-        AnimatedContent(
-            targetState = currentIndex,
-            transitionSpec = {
-                (slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(320)))
-                    .togetherWith(
-                        slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { -it / 3 } + fadeOut(tween(220)),
-                    )
-            },
-            label = "expandedLyricsPreview",
-        ) { index ->
-            val prev = (index - 1 downTo 0).firstOrNull { !lines[it].isGap } ?: -1
-            val next = (index + 1 until lines.size).firstOrNull { !lines[it].isGap } ?: -1
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                PreviewLyricLine(lines.getOrNull(prev)?.text, current = false)
-                val currentLine = lines.getOrNull(index)?.takeIf { !it.isGap }
-                if (isSynced && currentLine != null) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(64.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        SweptLyricLine(
-                            line = currentLine,
-                            clock = clock,
-                            nextLineStartMs = lines.getOrNull(next)?.timeMs,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 26.sp,
-                                lineHeight = 32.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            dimAlpha = UNSUNG_ALPHA,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            feather = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                } else {
-                    PreviewLyricLine(currentLine?.text, current = true)
-                }
-                subLines?.getOrNull(index)?.text?.takeIf { it.isNotBlank() }?.let { sub ->
-                    Text(
-                        text = sub,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = chromeWhite(0.6f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                PreviewLyricLine(lines.getOrNull(next)?.text, current = false)
-            }
-        }
-    }
-}
-
-/** One preview row; a missing neighbour keeps its slot so the block never jumps. */
-@Composable
-private fun PreviewLyricLine(text: String?, current: Boolean) {
-    Box(
-        modifier = Modifier.fillMaxWidth().height(if (current) 64.dp else 28.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = text.orEmpty(),
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = if (current) 26.sp else 21.sp,
-                lineHeight = if (current) 32.sp else 28.sp,
-                fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold,
-            ),
-            color = if (current) Color.White else chromeWhite(0.42f),
-            maxLines = if (current) 2 else 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
 /** What the lyrics read the playhead through: the player's latest reading. */
 @Stable
 internal class LyricPlayhead(
@@ -2600,7 +2448,7 @@ private fun LyricLine.withoutBracketPunctuation(): LyricLine = copy(
 private fun String.stripParens(): String = replace("(", "").replace(")", "").trim()
 
 /** The strip's fixed line box — about what Latin type at 16sp makes of itself. */
-private val STRIP_LINE_HEIGHT = 20.sp
+private val STRIP_LINE_HEIGHT = 24.sp
 
 /** How much of a line's own length it spends fading out at the end, clamped to this range. */
 private const val LYRIC_FADE_FRACTION = 0.28f
@@ -2697,6 +2545,8 @@ private fun CurrentLyricLine(
     val lyricsFont = PlayerPlatform.host.rememberLyricsFontFamily()
     val stripStyle = MaterialTheme.typography.titleMedium.copy(
         fontFamily = lyricsFont ?: MaterialTheme.typography.titleMedium.fontFamily,
+        fontSize = 19.sp,
+        fontWeight = FontWeight.SemiBold,
         lineHeight = STRIP_LINE_HEIGHT,
         lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center,

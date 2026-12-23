@@ -348,9 +348,9 @@ internal fun LandscapeMainPane(
         credits()
         Spacer(Modifier.height(if (compact) 2.dp else 10.dp))
         lyricStrip?.invoke()
-        transport()
-        Spacer(Modifier.height(if (compact) 0.dp else 8.dp))
         scrubber()
+        Spacer(Modifier.height(if (compact) 0.dp else 4.dp))
+        transport()
         if (volume != null) {
             Spacer(Modifier.height(if (compact) 0.dp else 12.dp))
             volume()
@@ -408,6 +408,10 @@ internal fun LandscapeCredits(
                     startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
                     onOpenArtist = onOpenArtist,
                 )
+                val showPlayerVolume by PlayerSettings.showPlayerVolume.collectAsStateWithLifecycle()
+                if (!showPlayerVolume) {
+                    CompactStreamStatsLine(song)
+                }
             }
         }
         Spacer(Modifier.width(10.dp))

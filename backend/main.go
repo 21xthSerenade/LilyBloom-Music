@@ -28,15 +28,15 @@ import (
 )
 
 var (
-	store    = party.NewPartyStore()
-	hubInst  = hub.NewHub()
-	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
+	store           = party.NewPartyStore()
+	hubInst         = hub.NewHub()
+	createLimiter   = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
 	presenceTracker = presence.NewTracker(
 		time.Duration(config.PresenceIntervalSec+config.PresenceGraceSec)*time.Second,
 		config.PresenceMaxEntries,
 	)
 	presenceLimiter = newIPRateLimiter(time.Minute, config.PresencePingsPerMinute, config.PresenceRateLimitMaxIPs)
-	upgrader = websocket.Upgrader{
+	upgrader        = websocket.Upgrader{
 		Subprotocols: []string{socketProtocol},
 		CheckOrigin: func(r *http.Request) bool {
 			origin := r.Header.Get("Origin")
@@ -257,10 +257,10 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
-		"service":    "lilybloom-listen-together",
-		"members":    store.MemberCount(),
-		"parties":    store.Len(),
-		"serverMs":   clock.NowMs(),
+		"service":  "lilybloom-listen-together",
+		"members":  store.MemberCount(),
+		"parties":  store.Len(),
+		"serverMs": clock.NowMs(),
 	})
 }
 
@@ -350,9 +350,7 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	maxMembers := 5
-	if req.MaxMembers != nil { maxMembers = *req.MaxMembers }
-	p, err := store.CreateWithLimits(config.MaxParties, maxMembers)
+	p, err := store.CreateWithLimits(config.MaxParties, 0)
 	if err != nil {
 		if pe, ok := err.(*party.PartyError); ok {
 			jsonError(w, pe.Status, pe.Code, pe.Message)
@@ -474,7 +472,7 @@ func handlePreviewParty(w http.ResponseWriter, r *http.Request) {
 		"hostName":    hostName,
 		"memberCount": len(p.Members),
 		"maxMembers":  p.MaxMembers,
-		"isFull":      len(p.Members) >= p.MaxMembers,
+		"isFull":      false,
 		"members":     members,
 	}
 	p.Unlock()
@@ -950,6 +948,9 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 			}
 		}
 
+	case protocol.FrameChatIn:
+		handleChatFrame(p, member, sc, frame)
+
 	case protocol.FrameControl:
 		if !p.SpendControlBudget(member) {
 			_ = sc.WriteJSON(map[string]interface{}{
@@ -983,6 +984,85 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 				"message": errMsg,
 			})
 		}
+	}
+}
+
+func handleChatFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
+	action, _ := frame["action"].(string)
+	sendError := func(err error) {
+		if pe, ok := err.(*party.PartyError); ok {
+			_ = sc.WriteJSON(map[string]interface{}{
+				"type": protocol.FrameError, "error": pe.Code, "message": pe.Message,
+			})
+			return
+		}
+		_ = sc.WriteJSON(map[string]interface{}{
+			"type": protocol.FrameError, "error": "chat_error", "message": err.Error(),
+		})
+	}
+	broadcastMessage := func(message *party.ChatMessage) {
+		hubInst.Broadcast(p.Code, map[string]interface{}{
+			"type": protocol.FrameChat, "message": message, "serverMs": clock.NowMs(),
+		}, "")
+	}
+
+	switch action {
+	case protocol.ChatSend:
+		clientId, _ := frame["clientId"].(string)
+		text, _ := frame["text"].(string)
+		var replyToId *string
+		if reply, ok := frame["replyToId"].(string); ok && reply != "" {
+			replyToId = &reply
+		}
+		message, err := p.SendChat(member, clientId, text, replyToId)
+		if err != nil {
+			sendError(err)
+			return
+		}
+		broadcastMessage(message)
+	case protocol.ChatDelete:
+		messageId, _ := frame["messageId"].(string)
+		message, err := p.DeleteChat(member, messageId)
+		if err != nil {
+			sendError(err)
+			return
+		}
+		broadcastMessage(message)
+	case protocol.ChatReact:
+		messageId, _ := frame["messageId"].(string)
+		emoji, _ := frame["emoji"].(string)
+		message, err := p.ReactToChat(member, messageId, emoji)
+		if err != nil {
+			sendError(err)
+			return
+		}
+		broadcastMessage(message)
+	case protocol.ChatTyping:
+		if member.ChatMuted {
+			return
+		}
+		hubInst.Broadcast(p.Code, map[string]interface{}{
+			"type":        protocol.FrameChat,
+			"action":      protocol.ChatTyping,
+			"memberId":    member.MemberId,
+			"displayName": member.DisplayName,
+			"expiresAtMs": clock.NowMs() + 4000,
+			"serverMs":    clock.NowMs(),
+		}, member.MemberId)
+	case protocol.ChatMute:
+		targetId, _ := frame["memberId"].(string)
+		muted, ok := frame["muted"].(bool)
+		if !ok {
+			sendError(party.NewPartyError(422, "invalid_mute", "Chat mute must be enabled or disabled."))
+			return
+		}
+		if err := p.SetChatMuted(member, targetId, muted); err != nil {
+			sendError(err)
+			return
+		}
+		hubInst.Broadcast(p.Code, membersFrame(p), "")
+	default:
+		sendError(party.NewPartyError(422, "unknown_chat_action", "Unknown chat action."))
 	}
 }
 
@@ -1129,8 +1209,7 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 		return true, "", ""
 
 	case protocol.ActionSetMaxMembers:
-		value, ok := frame["maxMembers"].(float64)
-		if !ok { return false, "invalid_capacity", "Choose a party size between 2 and 10." }
+		value, _ := frame["maxMembers"].(float64)
 		if err := p.SetMaxMembers(member, int(value)); err != nil {
 			pe := err.(*party.PartyError)
 			return false, pe.Code, pe.Message
@@ -1158,9 +1237,15 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 
 	case protocol.ActionKick:
 		targetID, _ := frame["memberId"].(string)
-		if !member.IsHost { return false, "host_only", "Only the host can remove listeners." }
-		if targetID == "" || targetID == member.MemberId { return false, "invalid_member", "Choose another listener to remove." }
-		if p.Remove(targetID) == nil { return false, "not_found", "That listener is no longer in this party." }
+		if !member.IsHost {
+			return false, "host_only", "Only the host can remove listeners."
+		}
+		if targetID == "" || targetID == member.MemberId {
+			return false, "invalid_member", "Choose another listener to remove."
+		}
+		if p.Remove(targetID) == nil {
+			return false, "not_found", "That listener is no longer in this party."
+		}
 		hubInst.Send(p.Code, targetID, map[string]interface{}{
 			"type":    protocol.FrameBye,
 			"reason":  "kicked",
@@ -1193,27 +1278,46 @@ func activityFrame(member *party.Member, action string, frame map[string]interfa
 	}
 	switch action {
 	case protocol.ActionSetTrack:
-		if title := trackTitle(frame["track"]); title != "" { detail = "Changed the song to \"" + title + "\"" }
+		if title := trackTitle(frame["track"]); title != "" {
+			detail = "Changed the song to \"" + title + "\""
+		}
 	case protocol.ActionQueueAdd:
 		if tracks, ok := frame["tracks"].([]interface{}); ok && len(tracks) > 0 {
 			title := trackTitle(tracks[0])
 			if title != "" {
-				if len(tracks) == 1 { detail = "Added \"" + title + "\" to the queue" } else { detail = fmt.Sprintf("Added \"%s\" and %d more to the queue", title, len(tracks)-1) }
+				if len(tracks) == 1 {
+					detail = "Added \"" + title + "\" to the queue"
+				} else {
+					detail = fmt.Sprintf("Added \"%s\" and %d more to the queue", title, len(tracks)-1)
+				}
 			}
 		}
 	case protocol.ActionSetQueue:
-		if tracks, ok := frame["queue"].([]interface{}); ok { detail = fmt.Sprintf("Replaced the queue with %d tracks", len(tracks)) }
-	case protocol.ActionQueueRemove: detail = "Removed a track from the queue"
-	case protocol.ActionQueueClear: detail = "Cleared upcoming tracks"
-	case protocol.ActionQueueMove: detail = "Reordered the upcoming queue"
-	case protocol.ActionNext: detail = "Skipped to the next song"
-	case protocol.ActionPrevious: detail = "Went back to the previous song"
-	case protocol.ActionPlay: detail = "Started playback"
-	case protocol.ActionPause: detail = "Paused playback"
-	case protocol.ActionSeek: detail = "Changed the playback position"
-	case protocol.ActionKick: detail = "Removed a listener from the party"
-	case protocol.ActionSetMaxMembers: detail = "Changed the party size"
-	case protocol.ActionSetAutoplay: detail = "Changed AutoPlay"
+		if tracks, ok := frame["queue"].([]interface{}); ok {
+			detail = fmt.Sprintf("Replaced the queue with %d tracks", len(tracks))
+		}
+	case protocol.ActionQueueRemove:
+		detail = "Removed a track from the queue"
+	case protocol.ActionQueueClear:
+		detail = "Cleared upcoming tracks"
+	case protocol.ActionQueueMove:
+		detail = "Reordered the upcoming queue"
+	case protocol.ActionNext:
+		detail = "Skipped to the next song"
+	case protocol.ActionPrevious:
+		detail = "Went back to the previous song"
+	case protocol.ActionPlay:
+		detail = "Started playback"
+	case protocol.ActionPause:
+		detail = "Paused playback"
+	case protocol.ActionSeek:
+		detail = "Changed the playback position"
+	case protocol.ActionKick:
+		detail = "Removed a listener from the party"
+	case protocol.ActionSetMaxMembers:
+		detail = "Kept the party unlimited"
+	case protocol.ActionSetAutoplay:
+		detail = "Changed AutoPlay"
 	}
 	return map[string]interface{}{"type": protocol.FrameActivity, "action": action, "by": member.DisplayName, "detail": detail, "atMs": clock.NowMs()}
 }

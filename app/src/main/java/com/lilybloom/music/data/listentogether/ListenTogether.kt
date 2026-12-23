@@ -110,7 +110,7 @@ val ServerConnectionState.health: ListenTogether.Health
         ServerConnectionState.Offline -> ListenTogether.Health.OFFLINE
     }
 
-/** Listen together: one party, shared by up to five signed-in devices. */
+/** Listen together: one unlimited party room with shared playback and chat. */
 object ListenTogether {
 
     enum class Connection { OFFLINE, CONNECTING, LIVE }
@@ -119,7 +119,8 @@ object ListenTogether {
         val code: String? = null,
         val you: PartyMember? = null,
         val members: List<PartyMember> = emptyList(),
-        val maxMembers: Int = 5,
+        /** Zero means the room has no member limit. */
+        val maxMembers: Int = 0,
         /** @see controlsLocked */
         val hostOnlyControl: Boolean = false,
         val playback: PartyPlayback = PartyPlayback(),
@@ -133,7 +134,7 @@ object ListenTogether {
         val error: String? = null,
     ) {
         val inParty: Boolean get() = code != null
-        val isFull: Boolean get() = members.size >= maxMembers
+        val isFull: Boolean get() = maxMembers > 0 && members.size >= maxMembers
 
         /** Whether this device may not drive the music. */
         val controlsLocked: Boolean
@@ -181,6 +182,21 @@ object ListenTogether {
     private val _activity = MutableStateFlow<List<PartyActivity>>(emptyList())
     /** Last 100 actions for this app session only. */
     val activity: StateFlow<List<PartyActivity>> = _activity.asStateFlow()
+
+    private val _chatMessages = MutableStateFlow<List<PartyChatMessage>>(emptyList())
+    /** The room chat for the current party, oldest first. */
+    val chatMessages: StateFlow<List<PartyChatMessage>> = _chatMessages.asStateFlow()
+
+    private val _typingNames = MutableStateFlow<List<String>>(emptyList())
+    val typingNames: StateFlow<List<String>> = _typingNames.asStateFlow()
+    private val typingUntilMs = mutableMapOf<String, Pair<String, Long>>()
+
+    private val _unreadChatCount = MutableStateFlow(0)
+    val unreadChatCount: StateFlow<Int> = _unreadChatCount.asStateFlow()
+
+    fun markChatRead() {
+        _unreadChatCount.value = 0
+    }
 
     /** A server the user has pointed this install at instead of the built-in one. */
     fun parseAndNormalizeServerUrl(raw: String): ServerUrlValidationResult {
@@ -363,6 +379,7 @@ object ListenTogether {
 
     fun setScreenActive(active: Boolean) {
         isScreenActive = active
+        if (active) markChatRead()
         if (active && !shouldSkipIdleProbe(
                 screenActive = true,
                 connectionLive = _state.value.connection == Connection.LIVE,
@@ -684,11 +701,11 @@ object ListenTogether {
         connect()
     }
 
-    suspend fun createParty(nickname: String = nickname(), maxMembers: Int = 5): Result<String> = switchMutex.withLock {
+    suspend fun createParty(nickname: String = nickname()): Result<String> = switchMutex.withLock {
         val primary = effectiveIdleServerBase()
         val primaryNormalized = resolveHttpBase(primary)
         val attempt = runCatching {
-            doCreateOnServer(primaryNormalized, nickname, maxMembers)
+            doCreateOnServer(primaryNormalized, nickname)
         }
 
         if (attempt.isSuccess) {
@@ -701,7 +718,7 @@ object ListenTogether {
             Log.w(TAG, "createParty failed on custom server, falling back to default: ${redact(failure.message)}")
             val fallbackNormalized = resolveHttpBase(defaultServer)
             val fallbackAttempt = runCatching {
-                doCreateOnServer(fallbackNormalized, nickname, maxMembers)
+                doCreateOnServer(fallbackNormalized, nickname)
             }
             if (fallbackAttempt.isSuccess) {
                 return@withLock Result.success(fallbackAttempt.getOrThrow())
@@ -715,13 +732,13 @@ object ListenTogether {
         Result.failure(failure)
     }
 
-    private suspend fun doCreateOnServer(serverBase: String, nickname: String, maxMembers: Int): String {
+    private suspend fun doCreateOnServer(serverBase: String, nickname: String): String {
         val who = identity(nickname, serverBase) ?: throw PartyException("not_signed_in", "Sign in to listen together.")
         if (serverBase.isBlank()) throw PartyException("no_server", "Set the party server address first.")
         val membership = post(
             "$serverBase/api/parties",
             JoinRequest(
-                who.userId, who.deviceId, who.name, who.avatar, maxMembers,
+                who.userId, who.deviceId, who.name, who.avatar, null,
                 autoplayEnabled = AppSettings.autoplay.value,
             ),
         )
@@ -742,6 +759,7 @@ object ListenTogether {
                 connection = Connection.CONNECTING,
             )
         }
+        replaceChatHistory(membership.party.chatMessages)
         connect()
         return membership.code
     }
@@ -787,6 +805,7 @@ object ListenTogether {
                 connection = Connection.CONNECTING,
             )
         }
+        replaceChatHistory(membership.party.chatMessages)
         connect()
         return membership.code
     }
@@ -897,6 +916,7 @@ object ListenTogether {
                 )
             }
 
+            replaceChatHistory(membership.party.chatMessages)
             connect()
 
             SwitchPartyResult.Success(membership.code)
@@ -918,6 +938,7 @@ object ListenTogether {
             prefs.edit().remove(KEY_CODE).apply()
             writeStoredToken(null)
             _state.value = State()
+            replaceChatHistory(emptyList())
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
             }
@@ -963,7 +984,59 @@ object ListenTogether {
         if (videoId != null) put("videoId", videoId)
     }
 
-    fun setMaxMembers(value: Int) = control("setMaxMembers") { put("maxMembers", value) }
+    fun sendChat(text: String, replyToId: String? = null) {
+        val cleaned = text.trim().take(1000)
+        if (cleaned.isEmpty() || _state.value.you?.chatMuted == true) return
+        val clientId = UUID.randomUUID().toString()
+        val you = _state.value.you
+        if (you != null) {
+            upsertChatMessage(
+                PartyChatMessage(
+                    id = "pending:$clientId",
+                    clientId = clientId,
+                    memberId = you.memberId,
+                    displayName = you.displayName,
+                    avatarUrl = you.avatarUrl,
+                    text = cleaned,
+                    atMs = System.currentTimeMillis(),
+                    replyToId = replyToId,
+                ),
+                countUnread = false,
+            )
+        }
+        send(buildJsonObject {
+            put("type", "chat")
+            put("action", "send")
+            put("clientId", clientId)
+            put("text", cleaned)
+            replyToId?.let { put("replyToId", it) }
+        })
+    }
+
+    fun deleteChat(messageId: String) = send(buildJsonObject {
+        put("type", "chat")
+        put("action", "delete")
+        put("messageId", messageId)
+    })
+
+    fun reactToChat(messageId: String, emoji: String) = send(buildJsonObject {
+        put("type", "chat")
+        put("action", "react")
+        put("messageId", messageId)
+        put("emoji", emoji)
+    })
+
+    fun sendChatTyping() = send(buildJsonObject {
+        put("type", "chat")
+        put("action", "typing")
+    })
+
+    fun setChatMuted(memberId: String, muted: Boolean) = send(buildJsonObject {
+        put("type", "chat")
+        put("action", "mute")
+        put("memberId", memberId)
+        put("muted", muted)
+    })
 
     fun kick(memberId: String) = control("kick") { put("memberId", memberId) }
 
@@ -1121,6 +1194,7 @@ object ListenTogether {
                     connection = Connection.LIVE,
                     error = null,
                 ) }
+                replaceChatHistory(party.chatMessages)
             }
 
             "pong" -> {
@@ -1173,6 +1247,34 @@ object ListenTogether {
                             ?.let { mine -> members.firstOrNull { it.memberId == mine.memberId } }
                             ?: current.you,
                     )
+                }
+            }
+
+            "chat" -> {
+                val action = frame["action"]?.jsonPrimitive?.content
+                if (action == "typing") {
+                    val memberId = frame["memberId"]?.jsonPrimitive?.content ?: return
+                    if (memberId == _state.value.you?.memberId) return
+                    val name = frame["displayName"]?.jsonPrimitive?.content.orEmpty()
+                    val until = System.currentTimeMillis() + 4_000L
+                    synchronized(typingUntilMs) {
+                        typingUntilMs[memberId] = name to until
+                        _typingNames.value = typingUntilMs.values.map { it.first }.filter { it.isNotBlank() }
+                    }
+                    scope.launch {
+                        delay(4_100L)
+                        synchronized(typingUntilMs) {
+                            if ((typingUntilMs[memberId]?.second ?: 0L) <= System.currentTimeMillis()) {
+                                typingUntilMs.remove(memberId)
+                                _typingNames.value = typingUntilMs.values.map { it.first }.filter { it.isNotBlank() }
+                            }
+                        }
+                    }
+                } else {
+                    val message = frame["message"]?.let {
+                        runCatching { json.decodeFromJsonElement(PartyChatMessage.serializer(), it) }.getOrNull()
+                    } ?: return
+                    upsertChatMessage(message, countUnread = true)
                 }
             }
 
@@ -1312,6 +1414,34 @@ object ListenTogether {
     /** Verified pseudonym key; null until first read, and never cached as a failure. */
     @Volatile private var cachedPseudonymSecret: String? = null
     private val pseudonymSecretLock = Any()
+
+    private fun replaceChatHistory(messages: List<PartyChatMessage>) {
+        _chatMessages.value = messages
+            .distinctBy { it.id }
+            .sortedBy { it.atMs }
+            .takeLast(300)
+        _unreadChatCount.value = 0
+        synchronized(typingUntilMs) {
+            typingUntilMs.clear()
+            _typingNames.value = emptyList()
+        }
+    }
+
+    private fun upsertChatMessage(message: PartyChatMessage, countUnread: Boolean) {
+        val existing = _chatMessages.value
+        val known = existing.any { it.id == message.id }
+        val withoutPending = if (message.clientId.isNotBlank()) {
+            existing.filterNot { it.id == "pending:${message.clientId}" }
+        } else {
+            existing
+        }
+        _chatMessages.value = (withoutPending.filterNot { it.id == message.id } + message)
+            .sortedBy { it.atMs }
+            .takeLast(300)
+        if (countUnread && !known && !isScreenActive && message.memberId != _state.value.you?.memberId) {
+            _unreadChatCount.value += 1
+        }
+    }
 
     private fun recordActivity(entry: PartyActivity) {
         val next = (listOf(entry) + _activity.value).take(100)

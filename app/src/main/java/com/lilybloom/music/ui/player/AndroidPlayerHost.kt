@@ -97,6 +97,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val hideLyricsPreview get() = AppSettings.hideLyricsPreview
+        override val showPlayerVolume get() = AppSettings.showPlayerVolume
         override val showQueueHistory get() = AppSettings.showQueueHistory
         override val hidePlayerHandle get() = AppSettings.hidePlayerHandle
         override val hideStatusBar get() = AppSettings.hideStatusBarInPlayer
@@ -230,9 +231,13 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     }
 
     override val party: StateFlow<PartyUi> by lazy {
-        ListenTogether.state
-            .map { it.toPartyUi() }
-            .stateIn(scope, SharingStarted.Eagerly, ListenTogether.state.value.toPartyUi())
+        combine(ListenTogether.state, ListenTogether.unreadChatCount) { state, unread ->
+            state.toPartyUi(unread)
+        }.stateIn(
+            scope,
+            SharingStarted.Eagerly,
+            ListenTogether.state.value.toPartyUi(ListenTogether.unreadChatCount.value),
+        )
     }
 
     override suspend fun translateLyrics(
@@ -325,12 +330,13 @@ private fun AudioOutputStatus.Snapshot.toOutputFormat(bitPerfect: BitPerfectOutp
     )
 }
 
-private fun ListenTogether.State.toPartyUi() = PartyUi(
+private fun ListenTogether.State.toPartyUi(unreadChatCount: Int = 0) = PartyUi(
     inParty = inParty,
     controlsLocked = controlsLocked,
     members = members,
     you = you,
     code = code,
+    unreadChatCount = unreadChatCount,
 )
 
 /** The volume bar's level: the receiver's while the music is on one. */

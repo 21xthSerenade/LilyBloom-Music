@@ -11,7 +11,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +37,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -45,6 +53,9 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +68,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +100,7 @@ import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
+import com.lilybloom.music.data.listentogether.PartyChatMessage
 import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.data.listentogether.ServerConnectionState
 import com.lilybloom.music.data.listentogether.ServerUrlError
@@ -110,7 +121,7 @@ internal fun ServerUrlError.toMessageRes(): Int = when (this) {
     ServerUrlError.Malformed -> R.string.listen_together_invalid_server_url
 }
 
-/** Listen together: one party, one code, up to five signed-in devices. */
+/** Listen together: one unlimited party room, one code, shared playback and chat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListenTogetherScreen(
@@ -132,12 +143,13 @@ fun ListenTogetherScreen(
     val customServer by ListenTogether.customServerUrl.collectAsStateWithLifecycle()
     val connectionState by ListenTogether.serverConnectionState.collectAsStateWithLifecycle()
     val activity by ListenTogether.activity.collectAsStateWithLifecycle()
+    val chatMessages by ListenTogether.chatMessages.collectAsStateWithLifecycle()
+    val typingNames by ListenTogether.typingNames.collectAsStateWithLifecycle()
 
     var codeInput by remember(inviteCode) { mutableStateOf(inviteCode.orEmpty()) }
     var busy by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
     var nickname by remember { mutableStateOf(ListenTogether.nickname()) }
-    var maxMembers by remember { mutableIntStateOf(5) }
     var pendingServerSwitchInvite by remember { mutableStateOf<Pair<String, String>?>(null) }
     var sheet by remember { mutableStateOf<PartySheet?>(null) }
 
@@ -299,8 +311,6 @@ fun ListenTogetherScreen(
                         nickname = it.take(80)
                         ListenTogether.setNickname(nickname)
                     },
-                    maxMembers = maxMembers,
-                    onMaxMembersChange = { maxMembers = it.coerceIn(2, 10) },
                     busy = busy,
                     enabled = signedIn && ListenTogether.hasServer,
                     error = failure,
@@ -308,7 +318,7 @@ fun ListenTogetherScreen(
                         busy = true
                         failure = null
                         scope.launch {
-                            failure = ListenTogether.createParty(nickname, maxMembers)
+                            failure = ListenTogether.createParty(nickname)
                                 .exceptionOrNull()?.message
                             busy = false
                             if (failure == null) showInviteAfterCreate()
@@ -436,11 +446,11 @@ fun ListenTogetherScreen(
                 onShare = { sheet = PartySheet.Invite },
                 onShareLink = shareInvite,
                 onLeave = { scope.launch { ListenTogether.leaveParty() } },
-                onSetCapacity = ListenTogether::setMaxMembers,
                 onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
                 onKick = ListenTogether::kick,
+                onToggleChatMute = ListenTogether::setChatMuted,
             )
-            PartyActivityList(activity)
+            PartyChat(state, chatMessages, activity, typingNames)
         }
 
         if (sheet == null) {
@@ -678,9 +688,9 @@ private fun InAParty(
     onShare: () -> Unit,
     onShareLink: () -> Unit,
     onLeave: () -> Unit,
-    onSetCapacity: (Int) -> Unit,
     onSetHostOnlyControl: (Boolean) -> Unit,
     onKick: (String) -> Unit,
+    onToggleChatMute: (String, Boolean) -> Unit,
 ) {
     SettingsGroup(
         header = stringResource(R.string.listen_together_code),
@@ -714,30 +724,12 @@ private fun InAParty(
 
     SettingsGroup(
         header = stringResource(
-            R.string.listen_together_listening,
+            R.string.listen_together_listening_count,
             state.members.size,
-            state.maxMembers,
         ),
-        footer = stringResource(R.string.listen_together_members_footer, state.maxMembers),
+        footer = stringResource(R.string.listen_together_members_unlimited_footer),
     ) {
         if (state.you?.isHost == true) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.listen_together_party_size),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(stringResource(R.string.listen_together_host_controls), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
-                Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
-            }
-            RowDivider()
             SettingsRow(
                 icon = SfIcons.Lock,
                 title = stringResource(R.string.listen_together_host_only),
@@ -754,7 +746,7 @@ private fun InAParty(
         }
         state.members.forEachIndexed { index, member ->
             if (index > 0) RowDivider()
-            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) })
+            MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) }, onToggleChatMute = { onToggleChatMute(member.memberId, !member.chatMuted) })
         }
     }
 
@@ -839,7 +831,7 @@ private fun PartyAvatar(url: String?, size: Dp = ICON_SIZE) {
 }
 
 @Composable
-private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}) {
+private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = false, onKick: () -> Unit = {}, onToggleChatMute: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -890,41 +882,350 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (member.chatMuted) {
+                Text(
+                    text = stringResource(R.string.listen_together_chat_muted),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
         if (member.isHost) {
             Spacer(Modifier.width(8.dp))
             Badge(stringResource(R.string.listen_together_host))
         } else if (canKick) {
+            IconButton(onClick = onToggleChatMute) {
+                Icon(
+                    imageVector = if (member.chatMuted) SfIcons.VolumeUp else SfIcons.VolumeOff,
+                    contentDescription = stringResource(
+                        if (member.chatMuted) R.string.listen_together_chat_unmute else R.string.listen_together_chat_mute,
+                    ),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             TextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
         }
     }
 }
 
+private sealed interface PartyChatEntry {
+    val atMs: Long
+    val key: String
+
+    data class Message(val message: PartyChatMessage) : PartyChatEntry {
+        override val atMs: Long get() = message.atMs
+        override val key: String get() = "message:${message.id}"
+    }
+
+    data class Activity(val activity: PartyActivity) : PartyChatEntry {
+        override val atMs: Long get() = activity.atMs
+        override val key: String get() = "activity:${activity.atMs}:${activity.by}:${activity.action}:${activity.detail}"
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PartyActivityList(entries: List<PartyActivity>) {
-    if (entries.isEmpty()) return
-    SettingsGroup(
-        header = stringResource(R.string.listen_together_activity),
-        footer = stringResource(R.string.listen_together_activity_footer),
-    ) {
-        val logScroll = rememberScrollState()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(156.dp)
-                .background(MaterialTheme.colorScheme.surface)
-                .verticalScroll(logScroll)
-                .padding(horizontal = ROW_INSET, vertical = 8.dp),
-        ) {
-            entries.forEach { entry ->
-                val timestamp = DateFormat.format("HH:mm:ss", entry.atMs)
+private fun PartyChat(
+    state: ListenTogether.State,
+    messages: List<PartyChatMessage>,
+    activity: List<PartyActivity>,
+    typingNames: List<String>,
+) {
+    var draft by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<PartyChatMessage?>(null) }
+    var lastTypingAtMs by remember { mutableLongStateOf(0L) }
+    val listState = rememberLazyListState()
+    val entries = remember(messages, activity) {
+        (messages.map(PartyChatEntry::Message) + activity.map(PartyChatEntry::Activity))
+            .sortedBy { it.atMs }
+    }
+    val muted = state.you?.chatMuted == true
+
+    LaunchedEffect(entries.size) {
+        if (entries.isNotEmpty()) listState.animateScrollToItem(entries.lastIndex)
+    }
+    LaunchedEffect(Unit) { ListenTogether.markChatRead() }
+
+    SettingsGroup(header = stringResource(R.string.listen_together_chat)) {
+        Column(Modifier.fillMaxWidth()) {
+            if (entries.isEmpty()) {
+                Box(
+                    Modifier.fillMaxWidth().height(180.dp).padding(horizontal = ROW_INSET),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.listen_together_chat_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth().height(420.dp),
+                    contentPadding = PaddingValues(horizontal = ROW_INSET, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(entries, key = { it.key }) { entry ->
+                        when (entry) {
+                            is PartyChatEntry.Activity -> Text(
+                                text = "${entry.activity.by} · ${entry.activity.detail.ifBlank { entry.activity.action }}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            is PartyChatEntry.Message -> PartyChatBubble(
+                                message = entry.message,
+                                own = entry.message.memberId == state.you?.memberId,
+                                canDelete = entry.message.memberId == state.you?.memberId || state.you?.isHost == true,
+                                replied = messages.firstOrNull { it.id == entry.message.replyToId },
+                                youMemberId = state.you?.memberId,
+                                onReply = { replyTo = entry.message },
+                            )
+                        }
+                    }
+                }
+            }
+            if (typingNames.isNotEmpty()) {
                 Text(
-                    text = "[$timestamp] ${entry.by}: ${entry.detail.ifBlank { entry.action }}",
+                    text = if (typingNames.size == 1) {
+                        stringResource(R.string.listen_together_chat_typing, typingNames.first())
+                    } else {
+                        stringResource(R.string.listen_together_chat_typing_many)
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = ROW_INSET, vertical = 4.dp),
+                )
+            }
+            replyTo?.let { target ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.listen_together_chat_replying_to, target.displayName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    IconButton(onClick = { replyTo = null }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cancel), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    if (draft.isEmpty()) {
+                        Text(
+                            text = stringResource(
+                                if (muted) R.string.listen_together_chat_muted else R.string.listen_together_chat_hint,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = draft,
+                        onValueChange = { value ->
+                            draft = value.take(1000)
+                            val now = System.currentTimeMillis()
+                            if (value.isNotBlank() && now - lastTypingAtMs > 2_000L) {
+                                lastTypingAtMs = now
+                                ListenTogether.sendChatTyping()
+                            }
+                        },
+                        enabled = !muted,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Send,
+                        ),
+                        keyboardActions = KeyboardActions(onSend = {
+                            if (draft.isNotBlank() && !muted) {
+                                ListenTogether.sendChat(draft, replyTo?.id)
+                                draft = ""
+                                replyTo = null
+                            }
+                        }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                IconButton(
+                    onClick = {
+                        ListenTogether.sendChat(draft, replyTo?.id)
+                        draft = ""
+                        replyTo = null
+                    },
+                    enabled = draft.isNotBlank() && !muted,
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = stringResource(R.string.listen_together_chat_send),
+                        tint = if (draft.isNotBlank() && !muted) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PartyChatBubble(
+    message: PartyChatMessage,
+    own: Boolean,
+    canDelete: Boolean,
+    replied: PartyChatMessage?,
+    youMemberId: String?,
+    onReply: () -> Unit,
+) {
+    var menuOpen by remember(message.id) { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = if (own) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Top,
+    ) {
+        if (!own) {
+            PartyAvatar(message.avatarUrl, size = 32.dp)
+            Spacer(Modifier.width(8.dp))
+        }
+        Column(
+            Modifier.fillMaxWidth(if (own) 0.82f else 0.88f),
+            horizontalAlignment = if (own) Alignment.End else Alignment.Start,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = message.displayName,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = DateFormat.format("HH:mm", message.atMs).toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(3.dp))
+            Box {
+                Column(
+                    Modifier
+                        .clip(
+                            RoundedCornerShape(
+                                topStart = 18.dp,
+                                topEnd = 18.dp,
+                                bottomStart = if (own) 18.dp else 6.dp,
+                                bottomEnd = if (own) 6.dp else 18.dp,
+                            ),
+                        )
+                        .background(
+                            if (own) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                        .combinedClickable(
+                            onClick = {},
+                            onLongClick = { if (!message.deleted) menuOpen = true },
+                        )
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    if (replied != null && !message.deleted) {
+                        Text(
+                            text = "${replied.displayName}: ${replied.text}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    Text(
+                        text = if (message.deleted) {
+                            stringResource(R.string.listen_together_chat_deleted)
+                        } else {
+                            message.text
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (message.deleted) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else if (own) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.listen_together_chat_reply)) },
+                        onClick = {
+                            menuOpen = false
+                            onReply()
+                        },
+                    )
+                    listOf("❤️", "😂", "🔥", "👏").forEach { emoji ->
+                        DropdownMenuItem(
+                            text = { Text(emoji) },
+                            onClick = {
+                                menuOpen = false
+                                ListenTogether.reactToChat(message.id, emoji)
+                            },
+                        )
+                    }
+                    if (canDelete) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.listen_together_chat_delete)) },
+                            onClick = {
+                                menuOpen = false
+                                ListenTogether.deleteChat(message.id)
+                            },
+                        )
+                    }
+                }
+            }
+            if (message.reactions.isNotEmpty()) {
+                Spacer(Modifier.height(5.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    message.reactions.entries.sortedBy { it.key }.forEach { (emoji, memberIds) ->
+                        val selected = youMemberId != null && memberIds.contains(youMemberId)
+                        Text(
+                            text = "$emoji ${memberIds.size}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                )
+                                .combinedClickable(onClick = { ListenTogether.reactToChat(message.id, emoji) })
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
         }
     }

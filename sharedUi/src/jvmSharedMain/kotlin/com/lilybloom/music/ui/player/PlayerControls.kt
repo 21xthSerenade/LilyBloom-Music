@@ -71,6 +71,9 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
@@ -370,6 +373,62 @@ internal fun StreamStatsLine(song: Song, modifier: Modifier = Modifier) {
     }
 }
 
+/** The measured stream line in small type, for under the artist when volume is hidden. */
+@Composable
+internal fun CompactStreamStatsLine(song: Song, modifier: Modifier = Modifier) {
+    val showNerdStats by PlayerSettings.showNerdStats.collectAsStateWithLifecycle()
+    val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
+    if (!showNerdStats) return
+    nerdStats?.describe()?.let { stats ->
+        Text(
+            text = stats,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+            color = chromeWhite(0.55f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier.additiveChrome(LocalPlayerChrome.current),
+        )
+    }
+}
+
+/** The player's volume slider, driving the current output route. */
+@Composable
+internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
+    val volume = rememberPlayerVolume()
+    val level = volume.level.value.coerceIn(0f, 1f)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (level <= 0f) {
+                Icons.AutoMirrored.Rounded.VolumeOff
+            } else {
+                Icons.AutoMirrored.Rounded.VolumeDown
+            },
+            contentDescription = null,
+            tint = chromeWhite(0.62f),
+            modifier = Modifier.size(19.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        ThinSlider(
+            value = level,
+            onValueChange = volume::drag,
+            onValueChangeFinished = volume::release,
+            idleHeight = 6.dp,
+            activeHeight = 10.dp,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(10.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = null,
+            tint = chromeWhite(0.78f),
+            modifier = Modifier.size(21.dp),
+        )
+    }
+}
+
 /** Stats for nerds: the measured stream, and under it what Automix's analysis is doing. */
 @Composable
 private fun NerdStatsLines(song: Song) {
@@ -613,7 +672,7 @@ internal fun TransportRow(
 private val DOCK_HEIGHT = 64.dp
 
 /** The play/pause touch target, the row's largest. */
-private val DOCK_PLAY_DISC_SIZE = 52.dp
+private val DOCK_PLAY_DISC_SIZE = 58.dp
 
 /** Previous/next in the transport row, between the mode glyphs and play/pause. */
 private val DOCK_SKIP_GLYPH_SIZE = 36.dp
@@ -653,7 +712,6 @@ internal fun TransportDock(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     animationsActive: Boolean = true,
-    showLyricStyleButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val ink = Color.White
@@ -715,7 +773,7 @@ internal fun TransportDock(
             TransportGlyph(
                 icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
                 contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = 40.dp,
+                size = 46.dp,
                 touchSize = DOCK_PLAY_DISC_SIZE,
                 onClick = onPlayPause,
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
@@ -760,14 +818,6 @@ internal fun TransportDock(
             modifier = Modifier.size(DOCK_HEIGHT),
         )
     }
-    if (showLyricStyleButton) LyricMotionStyleButton(
-        modifier = Modifier
-            .align(Alignment.TopEnd)
-            .offset(y = (-46).dp)
-            .padding(end = 16.dp),
-        discSize = 40.dp,
-        iconSize = 23.dp,
-    )
     }
 }
 
@@ -1510,7 +1560,11 @@ private fun OutputPartyPill(
             },
             onClick = if (badge.inParty) onOpenMembers else onParty,
             highlighted = badge.inParty,
-            trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
+            trailingLabel = when {
+                !badge.inParty -> null
+                badge.unreadChatCount > 0 -> badge.unreadChatCount.toString()
+                else -> badge.members.toString()
+            },
         )
     }
 }
@@ -1685,6 +1739,7 @@ private data class PartyBadge(
     val inParty: Boolean,
     val members: Int,
     val hostFirstName: String?,
+    val unreadChatCount: Int,
 )
 
 private fun PartyUi.badge(): PartyBadge = PartyBadge(
@@ -1696,6 +1751,7 @@ private fun PartyUi.badge(): PartyBadge = PartyBadge(
         ?.split(Regex("\\s+"))
         ?.firstOrNull()
         ?.takeIf { it.isNotBlank() },
+    unreadChatCount = unreadChatCount,
 )
 
 /** Whether the host has taken control of the party this device is listening in. */

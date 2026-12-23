@@ -247,14 +247,12 @@ private fun SheetError(message: String?) {
     )
 }
 
-/** Name and size, asked once, before a party exists. */
+/** Name, asked once, before a party exists. */
 @Composable
 internal fun CreatePartySheet(
     avatarUrl: String?,
     nickname: String,
     onNicknameChange: (String) -> Unit,
-    maxMembers: Int,
-    onMaxMembersChange: (Int) -> Unit,
     busy: Boolean,
     enabled: Boolean,
     error: String?,
@@ -266,7 +264,7 @@ internal fun CreatePartySheet(
     ) {
         SheetHeader(
             title = stringResource(R.string.listen_together_create),
-            subtitle = stringResource(R.string.listen_together_create_sheet_subtitle),
+            subtitle = stringResource(R.string.listen_together_create_room_subtitle),
         )
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -280,37 +278,6 @@ internal fun CreatePartySheet(
                 enabled = enabled,
                 keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
             )
-        }
-        Spacer(Modifier.height(18.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.listen_together_party_size),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    stringResource(R.string.listen_together_party_size_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            StepperButton("−", enabled = enabled && maxMembers > 2) {
-                onMaxMembersChange(maxMembers - 1)
-            }
-            Text(
-                "$maxMembers",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.width(32.dp),
-                textAlign = TextAlign.Center,
-            )
-            StepperButton("+", enabled = enabled && maxMembers < 10) {
-                onMaxMembersChange(maxMembers + 1)
-            }
         }
         Spacer(Modifier.height(24.dp))
         Button(
@@ -329,13 +296,6 @@ internal fun CreatePartySheet(
         }
         SheetError(error)
         Spacer(Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun StepperButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
-        Text(label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -514,9 +474,8 @@ internal fun JoinConfirmSheet(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = stringResource(
-                        R.string.listen_together_listening,
+                        R.string.listen_together_listening_count,
                         preview.memberCount,
-                        preview.maxMembers,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary,
@@ -539,16 +498,16 @@ internal fun JoinConfirmSheet(
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = onJoin,
-            enabled = !busy && !preview.isFull,
+            enabled = !busy,
             shape = RoundedCornerShape(percent = 50),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
                 text = stringResource(
-                    when {
-                        preview.isFull -> R.string.listen_together_full
-                        busy -> R.string.listen_together_joining
-                        else -> R.string.listen_together_join_action
+                    if (busy) {
+                        R.string.listen_together_joining
+                    } else {
+                        R.string.listen_together_join_action
                     },
                 ),
                 style = MaterialTheme.typography.titleMedium,

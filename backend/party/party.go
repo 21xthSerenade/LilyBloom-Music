@@ -4,9 +4,10 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
-	"fmt"
 	"sort"
+	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/clock"
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/codes"
@@ -85,19 +86,19 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 }
 
 type PlaybackState struct {
-	Track         *Track   `json:"track"`
-	Queue         []*Track `json:"-"`
-	QueueIndex    int      `json:"queueIndex"`
-	IsPlaying     bool     `json:"isPlaying"`
-	PositionMs    int64    `json:"positionMs"`
-	AnchorMs      int64    `json:"anchorMs"`
-	Seq           int      `json:"seq"`
-	QueueSeq      int      `json:"queueSeq"`
-	UpdatedBy     *string  `json:"updatedBy"`
-	UpdatedAtMs   int64    `json:"updatedAtMs"`
-	StartedBy     *string  `json:"startedBy"`
-	StartedByName *string  `json:"startedByName"`
-	AutoplayEnabled bool   `json:"autoplayEnabled"`
+	Track           *Track   `json:"track"`
+	Queue           []*Track `json:"-"`
+	QueueIndex      int      `json:"queueIndex"`
+	IsPlaying       bool     `json:"isPlaying"`
+	PositionMs      int64    `json:"positionMs"`
+	AnchorMs        int64    `json:"anchorMs"`
+	Seq             int      `json:"seq"`
+	QueueSeq        int      `json:"queueSeq"`
+	UpdatedBy       *string  `json:"updatedBy"`
+	UpdatedAtMs     int64    `json:"updatedAtMs"`
+	StartedBy       *string  `json:"startedBy"`
+	StartedByName   *string  `json:"startedByName"`
+	AutoplayEnabled bool     `json:"autoplayEnabled"`
 }
 
 func NewPlaybackState() *PlaybackState {
@@ -462,20 +463,23 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 }
 
 type Member struct {
-	MemberId           string  `json:"memberId"`
-	UserId             string  `json:"userId"`
-	DeviceId           string  `json:"-"`
-	DisplayName        string  `json:"displayName"`
-	AvatarUrl          *string `json:"avatarUrl,omitempty"`
-	Token              string  `json:"-"`
-	IsHost             bool    `json:"isHost"`
-	Connected          bool    `json:"connected"`
-	JoinedAtMs         int64   `json:"joinedAtMs"`
-	LastSeenMs         int64   `json:"lastSeenMs"`
-	ControlBudget      float64 `json:"-"`
-	ControlBudgetAtMs  int64   `json:"-"`
-	FrameBudget        float64 `json:"-"`
-	FrameBudgetAtMs    int64   `json:"-"`
+	MemberId          string  `json:"memberId"`
+	UserId            string  `json:"userId"`
+	DeviceId          string  `json:"-"`
+	DisplayName       string  `json:"displayName"`
+	AvatarUrl         *string `json:"avatarUrl,omitempty"`
+	Token             string  `json:"-"`
+	IsHost            bool    `json:"isHost"`
+	Connected         bool    `json:"connected"`
+	JoinedAtMs        int64   `json:"joinedAtMs"`
+	LastSeenMs        int64   `json:"lastSeenMs"`
+	ControlBudget     float64 `json:"-"`
+	ControlBudgetAtMs int64   `json:"-"`
+	FrameBudget       float64 `json:"-"`
+	FrameBudgetAtMs   int64   `json:"-"`
+	ChatMuted         bool    `json:"chatMuted"`
+	ChatBudget        float64 `json:"-"`
+	ChatBudgetAtMs    int64   `json:"-"`
 }
 
 func (m *Member) ToWire() map[string]interface{} {
@@ -488,36 +492,71 @@ func (m *Member) ToWire() map[string]interface{} {
 		"connected":   m.Connected,
 		"joinedAtMs":  m.JoinedAtMs,
 		"lastSeenMs":  m.LastSeenMs,
+		"chatMuted":   m.ChatMuted,
 	}
 }
 
+type ChatMessage struct {
+	Id          string              `json:"id"`
+	ClientId    string              `json:"clientId"`
+	MemberId    string              `json:"memberId"`
+	DisplayName string              `json:"displayName"`
+	AvatarUrl   *string             `json:"avatarUrl,omitempty"`
+	Text        string              `json:"text"`
+	AtMs        int64               `json:"atMs"`
+	ReplyToId   *string             `json:"replyToId,omitempty"`
+	Deleted     bool                `json:"deleted"`
+	Reactions   map[string][]string `json:"reactions"`
+}
+
+func (m *ChatMessage) clone() *ChatMessage {
+	if m == nil {
+		return nil
+	}
+	out := *m
+	if m.AvatarUrl != nil {
+		avatar := *m.AvatarUrl
+		out.AvatarUrl = &avatar
+	}
+	if m.ReplyToId != nil {
+		reply := *m.ReplyToId
+		out.ReplyToId = &reply
+	}
+	out.Reactions = make(map[string][]string, len(m.Reactions))
+	for emoji, members := range m.Reactions {
+		out.Reactions[emoji] = append([]string(nil), members...)
+	}
+	return &out
+}
+
 type Party struct {
-	mu         sync.Mutex
-	Code       string
-	Members    map[string]*Member
-	Playback   *PlaybackState
-	MaxMembers int
+	mu              sync.Mutex
+	Code            string
+	Members         map[string]*Member
+	Playback        *PlaybackState
+	MaxMembers      int
 	HostOnlyControl bool
+	ChatMessages    []*ChatMessage
 	CreatedAtMs     int64
 	TouchedAtMs     int64
 	EmptySinceMs    *int64
 }
 
 func NewParty(code string) *Party {
-	return NewPartyWithMaxMembers(code, config.MaxMembers)
+	return NewPartyWithMaxMembers(code, 0)
 }
 
+// NewPartyWithMaxMembers keeps the old constructor shape for compatibility.
+// The value is ignored: zero on the wire means the room is unlimited.
 func NewPartyWithMaxMembers(code string, maxMembers int) *Party {
-	if maxMembers < 2 || maxMembers > 10 {
-		maxMembers = 5
-	}
 	now := clock.NowMs()
 	empty := now
 	return &Party{
 		Code:         code,
 		Members:      make(map[string]*Member),
 		Playback:     NewPlaybackState(),
-		MaxMembers:   maxMembers,
+		MaxMembers:   0,
+		ChatMessages: make([]*ChatMessage, 0),
 		CreatedAtMs:  now,
 		TouchedAtMs:  now,
 		EmptySinceMs: &empty,
@@ -557,10 +596,6 @@ func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, re
 		}
 	}
 
-	if len(p.Members) >= p.MaxMembers {
-		return nil, NewPartyError(409, "party_full", fmt.Sprintf("This party is full (%d devices).", p.MaxMembers))
-	}
-
 	m := &Member{
 		MemberId:          randomHex(8),
 		UserId:            userId,
@@ -576,25 +611,178 @@ func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, re
 		ControlBudgetAtMs: now,
 		FrameBudget:       config.FrameRatePerSecond,
 		FrameBudgetAtMs:   now,
+		ChatBudget:        config.ChatRatePerSecond,
+		ChatBudgetAtMs:    now,
 	}
 	p.Members[m.MemberId] = m
 	p.Touch()
 	return m, nil
 }
 
+// SetMaxMembers is retained for older clients. It can no longer restore a
+// member limit; every room stays unlimited and reports zero.
 func (p *Party) SetMaxMembers(member *Member, maxMembers int) error {
 	if !member.IsHost {
 		return NewPartyError(403, "host_only", "Only the host can change the party size.")
 	}
-	if maxMembers < 2 || maxMembers > 10 {
-		return NewPartyError(422, "invalid_capacity", "Party size must be between 2 and 10.")
-	}
-	if maxMembers < len(p.Members) {
-		return NewPartyError(409, "party_too_small", "Party size cannot be smaller than the current member count.")
-	}
-	p.MaxMembers = maxMembers
+	p.MaxMembers = 0
 	p.Touch()
 	return nil
+}
+
+func (p *Party) SpendChatBudget(member *Member) bool {
+	now := clock.NowMs()
+	elapsedS := float64(now-member.ChatBudgetAtMs) / 1000.0
+	if elapsedS < 0 {
+		elapsedS = 0
+	}
+	member.ChatBudget += elapsedS * config.ChatRatePerSecond
+	if member.ChatBudget > config.ChatRatePerSecond {
+		member.ChatBudget = config.ChatRatePerSecond
+	}
+	member.ChatBudgetAtMs = now
+	if member.ChatBudget < 1.0 {
+		return false
+	}
+	member.ChatBudget -= 1.0
+	return true
+}
+
+func (p *Party) SendChat(member *Member, clientId, text string, replyToId *string) (*ChatMessage, error) {
+	if member.ChatMuted {
+		return nil, NewPartyError(403, "chat_muted", "You are muted in this room.")
+	}
+	clientId = strings.TrimSpace(clientId)
+	if len(clientId) > 128 {
+		return nil, NewPartyError(422, "invalid_chat", "Chat clientId is too long.")
+	}
+	if clientId != "" {
+		for _, existing := range p.ChatMessages {
+			if existing.MemberId == member.MemberId && existing.ClientId == clientId {
+				return existing.clone(), nil
+			}
+		}
+	}
+	text = strings.TrimSpace(text)
+	if text == "" || utf8.RuneCountInString(text) > 1000 {
+		return nil, NewPartyError(422, "invalid_chat", "Chat messages must be between 1 and 1000 characters.")
+	}
+	if replyToId != nil {
+		reply := strings.TrimSpace(*replyToId)
+		if reply == "" {
+			replyToId = nil
+		} else {
+			found := false
+			for _, existing := range p.ChatMessages {
+				if existing.Id == reply {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, NewPartyError(404, "chat_not_found", "The message being replied to is no longer in this room.")
+			}
+			replyToId = &reply
+		}
+	}
+	if !p.SpendChatBudget(member) {
+		return nil, NewPartyError(429, "chat_rate_limited", "Too many chat messages at once.")
+	}
+	message := &ChatMessage{
+		Id:          randomHex(12),
+		ClientId:    clientId,
+		MemberId:    member.MemberId,
+		DisplayName: member.DisplayName,
+		AvatarUrl:   member.AvatarUrl,
+		Text:        text,
+		AtMs:        clock.NowMs(),
+		ReplyToId:   replyToId,
+		Reactions:   make(map[string][]string),
+	}
+	p.ChatMessages = append(p.ChatMessages, message)
+	if limit := config.ChatHistoryLimit; limit > 0 && len(p.ChatMessages) > limit {
+		p.ChatMessages = append([]*ChatMessage(nil), p.ChatMessages[len(p.ChatMessages)-limit:]...)
+	}
+	p.Touch()
+	return message.clone(), nil
+}
+
+func (p *Party) DeleteChat(member *Member, messageId string) (*ChatMessage, error) {
+	for _, message := range p.ChatMessages {
+		if message.Id != messageId {
+			continue
+		}
+		if message.MemberId != member.MemberId && !member.IsHost {
+			return nil, NewPartyError(403, "chat_delete_forbidden", "Only the sender or host can delete this message.")
+		}
+		message.Deleted = true
+		message.Text = ""
+		message.Reactions = make(map[string][]string)
+		p.Touch()
+		return message.clone(), nil
+	}
+	return nil, NewPartyError(404, "chat_not_found", "That message is no longer in this room.")
+}
+
+func (p *Party) ReactToChat(member *Member, messageId, emoji string) (*ChatMessage, error) {
+	switch emoji {
+	case "❤️", "😂", "🔥", "👏":
+	default:
+		return nil, NewPartyError(422, "invalid_reaction", "That reaction is not available.")
+	}
+	for _, message := range p.ChatMessages {
+		if message.Id != messageId {
+			continue
+		}
+		if message.Deleted {
+			return nil, NewPartyError(409, "chat_deleted", "That message was deleted.")
+		}
+		members := message.Reactions[emoji]
+		found := false
+		next := members[:0]
+		for _, id := range members {
+			if id == member.MemberId {
+				found = true
+				continue
+			}
+			next = append(next, id)
+		}
+		if !found {
+			next = append(next, member.MemberId)
+		}
+		if len(next) == 0 {
+			delete(message.Reactions, emoji)
+		} else {
+			message.Reactions[emoji] = next
+		}
+		p.Touch()
+		return message.clone(), nil
+	}
+	return nil, NewPartyError(404, "chat_not_found", "That message is no longer in this room.")
+}
+
+func (p *Party) SetChatMuted(member *Member, targetId string, muted bool) error {
+	if !member.IsHost {
+		return NewPartyError(403, "host_only", "Only the host can mute chat members.")
+	}
+	target := p.Members[targetId]
+	if target == nil {
+		return NewPartyError(404, "not_found", "That listener is no longer in this party.")
+	}
+	if target.IsHost {
+		return NewPartyError(409, "invalid_member", "The host cannot be muted in chat.")
+	}
+	target.ChatMuted = muted
+	p.Touch()
+	return nil
+}
+
+func (p *Party) ChatHistory() []*ChatMessage {
+	out := make([]*ChatMessage, 0, len(p.ChatMessages))
+	for _, message := range p.ChatMessages {
+		out = append(out, message.clone())
+	}
+	return out
 }
 
 func (p *Party) SetHostOnlyControl(member *Member, enabled bool) error {
@@ -741,6 +929,7 @@ func (p *Party) ToWire() map[string]interface{} {
 		"members":         membersWire,
 		"playback":        p.Playback.ToWire(now),
 		"queue":           p.Playback.QueueToWire(),
+		"chatMessages":    p.ChatHistory(),
 		"serverMs":        now,
 	}
 }
@@ -783,7 +972,7 @@ func (s *PartyStore) Create() (*Party, error) {
 }
 
 func (s *PartyStore) CreateWithLimit(maxParties int) (*Party, error) {
-	return s.CreateWithLimits(maxParties, config.MaxMembers)
+	return s.CreateWithLimits(maxParties, 0)
 }
 
 func (s *PartyStore) CreateWithLimits(maxParties, maxMembers int) (*Party, error) {
@@ -796,7 +985,7 @@ func (s *PartyStore) CreateWithLimits(maxParties, maxMembers int) (*Party, error
 	for i := 0; i < 12; i++ {
 		code := codes.NewCode()
 		if _, exists := s.parties[code]; !exists {
-		p := NewPartyWithMaxMembers(code, maxMembers)
+			p := NewPartyWithMaxMembers(code, maxMembers)
 			s.parties[code] = p
 			return p, nil
 		}

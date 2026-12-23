@@ -291,6 +291,8 @@ interface PlayerSettingsSource {
     val hideSongStatus: StateFlow<Boolean>
     /** Hides the lyrics preview strip on the main and mini player screens. */
     val hideLyricsPreview: StateFlow<Boolean>
+    /** Shows the volume slider on the main player. */
+    val showPlayerVolume: StateFlow<Boolean> get() = defaultPlayerVolumeOn
     val showQueueHistory: StateFlow<Boolean>
     /** Hides the drag handle at the top of the main player. */
     val hidePlayerHandle: StateFlow<Boolean>
@@ -372,6 +374,8 @@ private val defaultVinylOff: StateFlow<Boolean> = MutableStateFlow(false)
 
 private val defaultLiquidGlassOff: StateFlow<Boolean> = MutableStateFlow(false)
 
+private val defaultPlayerVolumeOn: StateFlow<Boolean> = MutableStateFlow(true)
+
 private val defaultLyricMotionStyle =
     MutableStateFlow(LyricMotionStyle.KaraokeSweep)
 
@@ -420,6 +424,7 @@ data class PartyUi(
     val members: List<PartyMember> = emptyList(),
     val you: PartyMember? = null,
     val code: String? = null,
+    val unreadChatCount: Int = 0,
 )
 
 sealed interface LyricsTranslationResult {

@@ -1,8 +1,9 @@
 # LilyBloom Music — Listen Together
 
 The party server behind **Listen together**: create a six-character code, share
-it, and up to five signed-in devices listen to the same thing at the same time.
-Anyone in the party can control the music.
+it, and signed-in devices listen to the same thing at the same time in an
+unlimited room with group chat. Anyone in the party can control the music
+unless the host locks playback control.
 
 Go + a WebSocket per device, no database, deployed as a single Render web
 service.
@@ -87,11 +88,13 @@ verify it there. Nothing above that function would need to move.
 
 ## Capacity and lifecycle
 
-- **Five devices** (`JAM_MAX_MEMBERS`), counted per device rather than per
-  account — the same person on a phone and a tablet is two streams.
-- **Rejoining reclaims a slot.** Reinstall, force-stop, a socket the grace
-  period outlived: all come back through the same path, so a party of five does
-  not fill with ghosts of the same five devices.
+- **No member limit.** `maxMembers` remains on the wire for older clients and
+  is always `0`, which means unlimited. Older create requests carrying a party
+  size are accepted and normalized to `0`; the legacy `setMaxMembers` control
+  is a successful no-op and cannot restore a limit.
+- **Rejoining reclaims the same member.** Reinstall, force-stop, a socket the
+  grace period outlived: all come back through the same path, so reconnects do
+  not duplicate a device in the room.
 - **A dropped socket is not a departure.** The membership survives
   `JAM_DISCONNECT_GRACE_MS` (default 45 s), which is what makes a tunnel or a
   screen-off invisible to everyone else.
@@ -116,7 +119,7 @@ matching Kotlin's naming keeps `@SerialName` off every field.
 | `GET /healthz` | Render's health check. |
 | `GET /api/time` | `{"serverMs":…}` — a clock sample before the socket exists. |
 | `POST /api/parties` | Create a party and join it as host. Body: `userId`, `deviceId`, `displayName`, `avatarUrl?`. → `201` with `code`, `token`, `you`, `party`. Creation is capped per IP and by the service-wide party limit. |
-| `POST /api/parties/{code}/join` | Same body. `404` unknown code, `409` full, `422` no identity. The code is normalised first, so lower case, spaces, and `O`/`I`/`L` typed for `0`/`1` all work. |
+| `POST /api/parties/{code}/join` | Same body. `404` unknown code, `422` no identity. The code is normalised first, so lower case, spaces, and `O`/`I`/`L` typed for `0`/`1` all work. |
 | `GET /api/parties/{code}` | Full snapshot. Needs `Authorization: Bearer <token>`. |
 | `POST /api/parties/{code}/leave` | Give up the slot. Needs the bearer token. |
 
@@ -150,7 +153,21 @@ Client → server:
 {"type": "control", "action": "next"}
 {"type": "control", "action": "previous"}
 {"type": "control", "action": "setHostOnlyControl", "enabled": true}   // host only
+{"type": "chat", "action": "send", "clientId": "…", "text": "hello", "replyToId": "…"}
+{"type": "chat", "action": "delete", "messageId": "…"}
+{"type": "chat", "action": "react", "messageId": "…", "emoji": "❤️"}
+{"type": "chat", "action": "typing"}
+{"type": "chat", "action": "mute", "memberId": "…", "muted": true}       // host only
 ```
+
+Chat lives for the life of the room. The latest `JAM_CHAT_HISTORY_LIMIT`
+messages (default 300) travel in the party snapshot as `chatMessages`, so join
+and reconnect catch up without a separate history request. Sending is deduped
+by member plus `clientId`; the sender or host may delete a message; reactions
+toggle per member; typing is broadcast with an expiry and is not stored; the
+host may mute a member's chat without removing them or changing playback
+control. Chat has its own per-member rate limit
+(`JAM_CHAT_RATE_PER_SECOND`, default 5).
 
 `setMaxMembers`, `kick` and `setHostOnlyControl` are host-only and answer
 `403 host_only` to anybody else. While `hostOnlyControl` is on, so is every
@@ -187,7 +204,9 @@ Server → client:
 {"type": "pong",    "clientMs": …, "serverMs": …}
 {"type": "state",   "playback": {…}, "serverMs": …}
 {"type": "queue",   "queue": {"seq": 3, "index": 1, "items": [{…}]}, "serverMs": …}
-{"type": "members", "members": [{…}], "maxMembers": 5, "serverMs": …}
+{"type": "members", "members": [{…}], "maxMembers": 0, "serverMs": …}
+{"type": "chat", "message": {"id": "…", "clientId": "…", "memberId": "…", "displayName": "…", "text": "hello", "atMs": …, "deleted": false, "reactions": {}}, "serverMs": …}
+{"type": "chat", "action": "typing", "memberId": "…", "displayName": "…", "expiresAtMs": …, "serverMs": …}
 {"type": "error",   "error": "rate_limited", "message": "…"}
 {"type": "bye",     "reason": "left"}
 ```
@@ -319,7 +338,6 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 
 | Variable | Default | |
 |---|---|---|
-| `JAM_MAX_MEMBERS` | `5` | Devices per party. |
 | `JAM_STATE_HEARTBEAT_MS` | `5000` | How often the truth is re-stated. |
 | `JAM_PLAY_LEAD_MS` | `350` | How far ahead a resume is scheduled. |
 | `JAM_MAX_UPCOMING_QUEUE` | `25` | Maximum upcoming tracks in shared queue. |
@@ -329,7 +347,9 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_PARTY_MAX_AGE_MS` | `43200000` | Hard ceiling on a party's life. |
 | `JAM_CONTROL_RATE_PER_SECOND` | `25` | Per-member control ceiling. |
 | `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member WebSocket frame ceiling, including ping and sync frames. |
-| `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
+| `JAM_CHAT_RATE_PER_SECOND` | `5` | Per-member chat send ceiling, separate from playback controls. |
+| `JAM_CHAT_HISTORY_LIMIT` | `300` | Latest room-chat messages retained in memory and sent in snapshots. |
+| `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. This bounds server resources; it is not a per-room member limit. |
 | `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
 | `JAM_REQUEST_MAX_BYTES` | `16384` | Maximum REST request size. |
@@ -351,5 +371,5 @@ party/party.go        Party, Member, PlaybackState — the sync rule, in-memory 
 protocol/protocol.go  Action and frame-type names
 main.go               REST routes, the socket loop, the heartbeat ticker
 main_test.go          REST endpoints and WebSocket integration tests
-party/party_test.go   Capacity limits, queue limits, delta moves, step
+party/party_test.go   Unlimited rooms, chat, queue limits, delta moves, step
 ```
