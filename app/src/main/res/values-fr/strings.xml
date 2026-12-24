@@ -2591,13 +2591,13 @@
     <string name="glass_stage_classic">Classique</string>
     <string name="glass_stage_queue">File d\'attente</string>
     <string name="glass_stage_cover">Pochette</string>
-    <string name="glass_stage_own_photo">Votre photo</string>
+    <string name="glass_stage_own_photo">Photo</string>
     <string name="glass_stage_remove_photo">Retirer la photo</string>
     <string name="glass_stage_depth_effect">Effet de profondeur</string>
-    <string name="glass_stage_motion_3d">Mouvement 3D</string>
+    <string name="glass_stage_motion_3d">Style d\'effet 3D</string>
     <string name="glass_stage_audio">Audio</string>
     <string name="glass_stage_video">Vidéo</string>
-    <string name="glass_stage_separating_subject">Séparation du sujet… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Traitement des calques… %1$d%%</string>
     <string name="glass_stage_skip">Passer</string>
     <string name="glass_stage_favorite">Favori</string>
     <string name="glass_stage_edit_framing">Modifier le cadrage</string>

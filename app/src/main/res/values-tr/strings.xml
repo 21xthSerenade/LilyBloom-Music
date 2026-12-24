@@ -2542,13 +2542,13 @@
     <string name="glass_stage_classic">Klasik</string>
     <string name="glass_stage_queue">Sıra</string>
     <string name="glass_stage_cover">Kapak</string>
-    <string name="glass_stage_own_photo">Kendi fotoğrafın</string>
+    <string name="glass_stage_own_photo">Fotoğraf</string>
     <string name="glass_stage_remove_photo">Fotoğrafı kaldır</string>
     <string name="glass_stage_depth_effect">Derinlik efekti</string>
-    <string name="glass_stage_motion_3d">3D hareket</string>
+    <string name="glass_stage_motion_3d">3D efekt stili</string>
     <string name="glass_stage_audio">Ses</string>
     <string name="glass_stage_video">Video</string>
-    <string name="glass_stage_separating_subject">Kişi ayrılıyor… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Katmanlar işleniyor… %1$d%%</string>
     <string name="glass_stage_skip">Atla</string>
     <string name="glass_stage_favorite">Favori</string>
     <string name="glass_stage_edit_framing">Kadrajı düzenle</string>

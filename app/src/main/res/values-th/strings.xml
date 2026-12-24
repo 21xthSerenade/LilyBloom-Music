@@ -2562,13 +2562,13 @@
     <string name="glass_stage_classic">คลาสสิก</string>
     <string name="glass_stage_queue">คิว</string>
     <string name="glass_stage_cover">ปก</string>
-    <string name="glass_stage_own_photo">รูปของคุณ</string>
+    <string name="glass_stage_own_photo">รูปภาพ</string>
     <string name="glass_stage_remove_photo">ลบรูป</string>
     <string name="glass_stage_depth_effect">เอฟเฟกต์ความลึก</string>
-    <string name="glass_stage_motion_3d">การเคลื่อนไหว 3D</string>
+    <string name="glass_stage_motion_3d">สไตล์เอฟเฟกต์ 3D</string>
     <string name="glass_stage_audio">เสียง</string>
     <string name="glass_stage_video">วิดีโอ</string>
-    <string name="glass_stage_separating_subject">กำลังแยกบุคคล… %1$d%%</string>
+    <string name="glass_stage_separating_subject">กำลังประมวลผลเลเยอร์… %1$d%%</string>
     <string name="glass_stage_skip">ข้าม</string>
     <string name="glass_stage_favorite">รายการโปรด</string>
     <string name="glass_stage_edit_framing">แก้ไขการจัดเฟรม</string>

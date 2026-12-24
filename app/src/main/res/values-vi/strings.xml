@@ -2496,13 +2496,13 @@
     <string name="glass_stage_classic">Cổ điển</string>
     <string name="glass_stage_queue">Hàng đợi</string>
     <string name="glass_stage_cover">Bìa</string>
-    <string name="glass_stage_own_photo">Ảnh của bạn</string>
+    <string name="glass_stage_own_photo">Ảnh</string>
     <string name="glass_stage_remove_photo">Xóa ảnh</string>
     <string name="glass_stage_depth_effect">Hiệu ứng chiều sâu</string>
-    <string name="glass_stage_motion_3d">Chuyển động 3D</string>
+    <string name="glass_stage_motion_3d">Kiểu hiệu ứng 3D</string>
     <string name="glass_stage_audio">Âm thanh</string>
     <string name="glass_stage_video">Video</string>
-    <string name="glass_stage_separating_subject">Đang tách người… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Đang xử lý lớp… %1$d%%</string>
     <string name="glass_stage_skip">Bỏ qua</string>
     <string name="glass_stage_favorite">Yêu thích</string>
     <string name="glass_stage_edit_framing">Chỉnh khung hình</string>

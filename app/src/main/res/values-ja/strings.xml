@@ -2574,13 +2574,13 @@
     <string name="glass_stage_classic">クラシック</string>
     <string name="glass_stage_queue">キュー</string>
     <string name="glass_stage_cover">カバー</string>
-    <string name="glass_stage_own_photo">自分の写真</string>
+    <string name="glass_stage_own_photo">写真</string>
     <string name="glass_stage_remove_photo">写真を削除</string>
     <string name="glass_stage_depth_effect">奥行き効果</string>
-    <string name="glass_stage_motion_3d">3Dモーション</string>
+    <string name="glass_stage_motion_3d">3Dエフェクトスタイル</string>
     <string name="glass_stage_audio">オーディオ</string>
     <string name="glass_stage_video">ビデオ</string>
-    <string name="glass_stage_separating_subject">人物を分離中… %1$d%%</string>
+    <string name="glass_stage_separating_subject">レイヤーを処理中… %1$d%%</string>
     <string name="glass_stage_skip">スキップ</string>
     <string name="glass_stage_favorite">お気に入り</string>
     <string name="glass_stage_edit_framing">フレーミングを編集</string>

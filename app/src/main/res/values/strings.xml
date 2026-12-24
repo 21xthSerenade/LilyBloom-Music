@@ -2479,13 +2479,13 @@
     <string name="glass_stage_classic">Classic</string>
     <string name="glass_stage_queue">Queue</string>
     <string name="glass_stage_cover">Cover</string>
-    <string name="glass_stage_own_photo">Your photo</string>
+    <string name="glass_stage_own_photo">Photo</string>
     <string name="glass_stage_remove_photo">Remove photo</string>
     <string name="glass_stage_depth_effect">Depth effect</string>
-    <string name="glass_stage_motion_3d">3D motion</string>
+    <string name="glass_stage_motion_3d">3D effect style</string>
     <string name="glass_stage_audio">Audio</string>
     <string name="glass_stage_video">Video</string>
-    <string name="glass_stage_separating_subject">Separating subject… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Processing layers… %1$d%%</string>
     <string name="glass_stage_skip">Skip</string>
     <string name="glass_stage_favorite">Favorite</string>
     <string name="glass_stage_edit_framing">Edit framing</string>

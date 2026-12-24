@@ -2556,13 +2556,13 @@
     <string name="glass_stage_classic">經典</string>
     <string name="glass_stage_queue">佇列</string>
     <string name="glass_stage_cover">封面</string>
-    <string name="glass_stage_own_photo">自己的相片</string>
+    <string name="glass_stage_own_photo">相片</string>
     <string name="glass_stage_remove_photo">移除相片</string>
     <string name="glass_stage_depth_effect">景深效果</string>
-    <string name="glass_stage_motion_3d">3D 動態</string>
+    <string name="glass_stage_motion_3d">3D 效果樣式</string>
     <string name="glass_stage_audio">音訊</string>
     <string name="glass_stage_video">影片</string>
-    <string name="glass_stage_separating_subject">正在分離人物… %1$d%%</string>
+    <string name="glass_stage_separating_subject">正在處理圖層… %1$d%%</string>
     <string name="glass_stage_skip">跳過</string>
     <string name="glass_stage_favorite">收藏</string>
     <string name="glass_stage_edit_framing">編輯取景</string>

@@ -2529,13 +2529,13 @@
     <string name="glass_stage_classic">Classico</string>
     <string name="glass_stage_queue">Coda</string>
     <string name="glass_stage_cover">Copertina</string>
-    <string name="glass_stage_own_photo">La tua foto</string>
+    <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Rimuovi foto</string>
     <string name="glass_stage_depth_effect">Effetto profondità</string>
-    <string name="glass_stage_motion_3d">Movimento 3D</string>
+    <string name="glass_stage_motion_3d">Stile effetto 3D</string>
     <string name="glass_stage_audio">Audio</string>
     <string name="glass_stage_video">Video</string>
-    <string name="glass_stage_separating_subject">Separazione del soggetto… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Elaborazione livelli… %1$d%%</string>
     <string name="glass_stage_skip">Salta</string>
     <string name="glass_stage_favorite">Preferito</string>
     <string name="glass_stage_edit_framing">Modifica inquadratura</string>

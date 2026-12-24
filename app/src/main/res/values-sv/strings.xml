@@ -2450,13 +2450,13 @@
     <string name="glass_stage_classic">Klassisk</string>
     <string name="glass_stage_queue">Kö</string>
     <string name="glass_stage_cover">Omslag</string>
-    <string name="glass_stage_own_photo">Ditt foto</string>
+    <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Ta bort foto</string>
     <string name="glass_stage_depth_effect">Djupeffekt</string>
-    <string name="glass_stage_motion_3d">3D-rörelse</string>
+    <string name="glass_stage_motion_3d">3D-effektstil</string>
     <string name="glass_stage_audio">Ljud</string>
     <string name="glass_stage_video">Video</string>
-    <string name="glass_stage_separating_subject">Separerar personen… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Bearbetar lager… %1$d%%</string>
     <string name="glass_stage_skip">Hoppa över</string>
     <string name="glass_stage_favorite">Favorit</string>
     <string name="glass_stage_edit_framing">Redigera inramning</string>

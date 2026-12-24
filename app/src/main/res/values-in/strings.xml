@@ -2572,13 +2572,13 @@
     <string name="glass_stage_classic">Klasik</string>
     <string name="glass_stage_queue">Antrean</string>
     <string name="glass_stage_cover">Sampul</string>
-    <string name="glass_stage_own_photo">Foto sendiri</string>
+    <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Hapus foto</string>
     <string name="glass_stage_depth_effect">Efek kedalaman</string>
-    <string name="glass_stage_motion_3d">Gerak 3D</string>
+    <string name="glass_stage_motion_3d">Gaya efek 3D</string>
     <string name="glass_stage_audio">Audio</string>
     <string name="glass_stage_video">Video</string>
-    <string name="glass_stage_separating_subject">Memisahkan orang… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Proses layer… %1$d%%</string>
     <string name="glass_stage_skip">Lewati</string>
     <string name="glass_stage_favorite">Favorit</string>
     <string name="glass_stage_edit_framing">Edit framing</string>

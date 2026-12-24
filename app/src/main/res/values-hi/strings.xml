@@ -2585,13 +2585,13 @@
     <string name="glass_stage_classic">क्लासिक</string>
     <string name="glass_stage_queue">कतार</string>
     <string name="glass_stage_cover">कवर</string>
-    <string name="glass_stage_own_photo">आपकी फ़ोटो</string>
+    <string name="glass_stage_own_photo">फ़ोटो</string>
     <string name="glass_stage_remove_photo">फ़ोटो हटाएँ</string>
     <string name="glass_stage_depth_effect">गहराई प्रभाव</string>
-    <string name="glass_stage_motion_3d">3D गति</string>
+    <string name="glass_stage_motion_3d">3D प्रभाव शैली</string>
     <string name="glass_stage_audio">ऑडियो</string>
     <string name="glass_stage_video">वीडियो</string>
-    <string name="glass_stage_separating_subject">व्यक्ति अलग किया जा रहा है… %1$d%%</string>
+    <string name="glass_stage_separating_subject">लेयर प्रोसेस हो रही हैं… %1$d%%</string>
     <string name="glass_stage_skip">छोड़ें</string>
     <string name="glass_stage_favorite">पसंदीदा</string>
     <string name="glass_stage_edit_framing">फ़्रेमिंग बदलें</string>

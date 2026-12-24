@@ -2630,13 +2630,13 @@
     <string name="glass_stage_classic">Классический</string>
     <string name="glass_stage_queue">Очередь</string>
     <string name="glass_stage_cover">Обложка</string>
-    <string name="glass_stage_own_photo">Ваше фото</string>
+    <string name="glass_stage_own_photo">Фото</string>
     <string name="glass_stage_remove_photo">Удалить фото</string>
     <string name="glass_stage_depth_effect">Эффект глубины</string>
-    <string name="glass_stage_motion_3d">3D-движение</string>
+    <string name="glass_stage_motion_3d">Стиль 3D-эффекта</string>
     <string name="glass_stage_audio">Аудио</string>
     <string name="glass_stage_video">Видео</string>
-    <string name="glass_stage_separating_subject">Отделение человека… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Обработка слоёв… %1$d%%</string>
     <string name="glass_stage_skip">Пропустить</string>
     <string name="glass_stage_favorite">Избранное</string>
     <string name="glass_stage_edit_framing">Изменить кадрирование</string>

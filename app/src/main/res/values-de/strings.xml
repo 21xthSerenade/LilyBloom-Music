@@ -2585,13 +2585,13 @@
     <string name="glass_stage_classic">Klassisch</string>
     <string name="glass_stage_queue">Warteschlange</string>
     <string name="glass_stage_cover">Cover</string>
-    <string name="glass_stage_own_photo">Eigenes Foto</string>
+    <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Foto entfernen</string>
     <string name="glass_stage_depth_effect">Tiefeneffekt</string>
-    <string name="glass_stage_motion_3d">3D-Bewegung</string>
+    <string name="glass_stage_motion_3d">3D-Effektstil</string>
     <string name="glass_stage_audio">Audio</string>
     <string name="glass_stage_video">Video</string>
-    <string name="glass_stage_separating_subject">Person wird getrennt… %1$d%%</string>
+    <string name="glass_stage_separating_subject">Ebenen werden verarbeitet… %1$d%%</string>
     <string name="glass_stage_skip">Überspringen</string>
     <string name="glass_stage_favorite">Favorit</string>
     <string name="glass_stage_edit_framing">Bildausschnitt bearbeiten</string>
