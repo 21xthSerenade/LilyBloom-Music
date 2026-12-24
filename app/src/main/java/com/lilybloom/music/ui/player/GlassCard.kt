@@ -479,8 +479,8 @@ fun GlassCardHost(
                             liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
                             compact = false,
                             modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                                rotationY = 11f + tilt.x * -5f
-                                rotationX = -tilt.y * 3f
+                                rotationY = 11f + tilt.x * -7f
+                                rotationX = -tilt.y * 5f
                                 translationX = tilt.x * 8f
                                 translationY = tilt.y * 6f
                                 cameraDistance = 12f * density
@@ -492,8 +492,8 @@ fun GlassCardHost(
                             onJumpTo, onSeekFraction, style, panelTab,
                             { panelTab = it },
                             modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                                rotationY = -11f + tilt.x * 4f
-                                rotationX = -tilt.y * 3f
+                                rotationY = -11f + tilt.x * 6f
+                                rotationX = -tilt.y * 5f
                                 translationX = tilt.x * 10f
                                 translationY = tilt.y * 6f
                                 cameraDistance = 12f * density
@@ -514,7 +514,7 @@ fun GlassCardHost(
                             liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
                             compact = true,
                             modifier = Modifier.fillMaxWidth().graphicsLayer {
-                                rotationX = -tilt.y * 3f
+                                rotationX = -tilt.y * 5f
                                 translationX = tilt.x * 6f
                                 cameraDistance = 18f * density
                             },
@@ -578,13 +578,17 @@ private fun rememberGlassCardTilt(enabled: Boolean): Offset {
                     gx to gy
                 }
                 if (baseX == null) { baseX = x; baseY = y }
-                val target = Offset(
-                    ((x - (baseX ?: x)) / 4.5f).coerceIn(-1f, 1f),
-                    ((y - (baseY ?: y)) / 4.5f).coerceIn(-1f, 1f),
-                )
+                // Slow recentre so the resting pose stays the neutral pose.
+                baseX = (baseX ?: x) + (x - (baseX ?: x)) * 0.002f
+                baseY = (baseY ?: y) + (y - (baseY ?: y)) * 0.002f
+                fun axis(delta: Float): Float {
+                    val value = (delta / 2.0f).coerceIn(-1f, 1f)
+                    return if (kotlin.math.abs(value) < 0.015f) 0f else value
+                }
+                val target = Offset(axis(x - (baseX ?: x)), axis(y - (baseY ?: y)))
                 tilt = Offset(
-                    tilt.x + (target.x - tilt.x) * 0.12f,
-                    tilt.y + (target.y - tilt.y) * 0.12f,
+                    tilt.x + (target.x - tilt.x) * 0.30f,
+                    tilt.y + (target.y - tilt.y) * 0.30f,
                 )
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -721,8 +725,8 @@ private fun GlassCardBase(
                 .featherEdges()
                 .graphicsLayer {
                     scaleX = photo.scale; scaleY = photo.scale
-                    translationX = photo.offsetX * boxW + tilt.x * -18f
-                    translationY = photo.offsetY * boxH + tilt.y * -14f
+                    translationX = photo.offsetX * boxW + tilt.x * -22f
+                    translationY = photo.offsetY * boxH + tilt.y * -16f
                 },
         )
     }
@@ -737,9 +741,12 @@ private fun GlassCardSubject(photo: GlassCardPhoto, tilt: Offset, modifier: Modi
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = photo.scale; scaleY = photo.scale
-                translationX = tilt.x * 26f
-                translationY = tilt.y * 20f
+                scaleX = photo.scale * 1.03f; scaleY = photo.scale * 1.03f
+                rotationY = tilt.x * 4f
+                rotationX = -tilt.y * 3f
+                translationX = tilt.x * 36f
+                translationY = tilt.y * 27f
+                cameraDistance = 14f * density
             },
         )
     }
