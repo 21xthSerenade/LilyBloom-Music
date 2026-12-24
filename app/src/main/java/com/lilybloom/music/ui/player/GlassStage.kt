@@ -1221,22 +1221,63 @@ private fun GlassStageLyricsColumn(
         animationSpec = spring(dampingRatio = 0.92f, stiffness = 140f),
         label = "glassStageLyricIndex",
     )
-    val hasSub = pairs.any { it.second != null }
-    val rowHeight = if (hasSub) 68.dp else 54.dp
-    BoxWithConstraints(modifier) {
-        val topPad = ((maxHeight - rowHeight * 4) / 2).coerceAtLeast(0.dp)
-        val first = (animatedIndex.toInt() - 2).coerceAtLeast(0)
-        val last = (animatedIndex.toInt() + 4).coerceAtMost(pairs.lastIndex)
+    BoxWithConstraints(modifier.clip(RoundedCornerShape(12.dp))) {
+        val charsPerLine = (maxWidth.value / 10.5f).coerceIn(18f, 42f)
+        fun wrappedLines(text: String, factor: Float, max: Int): Int =
+            kotlin.math.ceil(text.length / (charsPerLine * factor)).toInt()
+                .coerceIn(1, max)
+        // Row height follows wrapped original and sub-line length.
+        val heights = remember(pairs, maxWidth) {
+            pairs.map { (line, sub) ->
+                val originalLines = wrappedLines(line.text, 0.82f, 3)
+                val subLines = sub?.let { wrappedLines(it, 1.08f, 2) } ?: 0
+                (originalLines * 27f + subLines * 20f + 12f).dp
+            }
+        }
+        val prefix = remember(heights) {
+            FloatArray(heights.size + 1).also { sums ->
+                heights.forEachIndexed { index, height ->
+                    sums[index + 1] = sums[index] + height.value
+                }
+            }
+        }
+        val aboveHeight = heights.getOrNull(currentIndex - 1) ?: 54.dp
+        val animatedAbove by animateFloatAsState(
+            targetValue = aboveHeight.value,
+            animationSpec = spring(dampingRatio = 0.92f, stiffness = 140f),
+            label = "glassStageLyricAbove",
+        )
+        // Highlight is second from top; rows below fill what remains.
+        val firstVisible = (currentIndex - 1).coerceAtLeast(0)
+        var lastVisible = currentIndex
+        var used = aboveHeight.value + heights[currentIndex].value
+        while (lastVisible + 1 <= pairs.lastIndex &&
+            used + heights[lastVisible + 1].value <= maxHeight.value
+        ) {
+            lastVisible++
+            used += heights[lastVisible].value
+        }
+        val floorIndex = animatedIndex.toInt().coerceIn(0, pairs.lastIndex)
+        val ceilIndex = (floorIndex + 1).coerceAtMost(pairs.lastIndex)
+        val fraction = animatedIndex - floorIndex
+        val animatedPrefix = prefix[floorIndex] +
+            (prefix[ceilIndex] - prefix[floorIndex]) * fraction
+        val first = (floorIndex - 2).coerceAtLeast(0)
+        val last = (ceilIndex + 6).coerceAtMost(pairs.lastIndex)
         for (index in first..last) {
             val (line, sub) = pairs[index]
-            val slot = index - animatedIndex + 1f
-            if (slot < -0.6f || slot > 3.6f) continue
-            val distance = kotlin.math.abs(slot - 1f).coerceIn(0f, 2f)
-            val alpha = (1f - distance * 0.34f).coerceIn(0.30f, 1f)
-            val scale = 1f - distance * 0.07f
+            val rowHeight = heights[index]
+            val y = animatedAbove + prefix[index] - animatedPrefix
+            if (y + rowHeight.value < -8f || y > maxHeight.value + 8f) continue
+            val distance = kotlin.math.abs(index - animatedIndex).coerceIn(0f, 3f)
+            val edge = index == firstVisible || index == lastVisible
+            val alpha = ((1f - distance * 0.28f).coerceIn(0.28f, 1f) *
+                if (edge) 0.48f else 1f)
+            val scale = 1f - distance.coerceAtMost(2f) * 0.05f
             Column(
                 Modifier.fillMaxWidth().height(rowHeight)
-                    .offset(y = topPad + rowHeight * slot)
+                    .offset(y = y.dp)
+                    .then(if (edge) Modifier.blur(2.5.dp) else Modifier)
                     .graphicsLayer {
                         this.alpha = alpha
                         scaleX = scale
@@ -1255,15 +1296,28 @@ private fun GlassStageLyricsColumn(
                 verticalArrangement = Arrangement.Center,
             ) {
                 val current = index == currentIndex
+                val longLine = line.text.length > charsPerLine * 2.2f
                 Text(
                     line.text,
                     color = Color.White,
                     style = (if (current) MaterialTheme.typography.titleLarge
                     else MaterialTheme.typography.bodyLarge)
-                        .copy(shadow = glassStageTextShadow),
+                        .copy(
+                            shadow = glassStageTextShadow,
+                            fontSize = when {
+                                current && longLine ->
+                                    MaterialTheme.typography.titleMedium.fontSize
+                                !current && longLine ->
+                                    MaterialTheme.typography.bodyMedium.fontSize
+                                current -> MaterialTheme.typography.titleLarge.fontSize
+                                else -> MaterialTheme.typography.bodyLarge.fontSize
+                            },
+                        ),
                     fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 3,
+                    softWrap = true,
+                    overflow = TextOverflow.Visible,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
                 if (sub != null) {
                     Text(
@@ -1271,8 +1325,10 @@ private fun GlassStageLyricsColumn(
                         color = Color.White.copy(alpha = 0.78f),
                         style = MaterialTheme.typography.bodyMedium
                             .copy(shadow = glassStageTextShadow),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Visible,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
             }
