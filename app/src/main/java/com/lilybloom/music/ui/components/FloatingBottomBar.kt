@@ -195,9 +195,11 @@ fun FloatingBottomBar(
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = NAV_BAR_LIFT)
             .fillMaxWidth()
-            .shadow(elevation = 14.dp, shape = pillShape, clip = false)
-            .clip(pillShape)
-            .then(
+            .shadow(elevation = 14.dp, shape = pillShape, clip = false),
+    ) {
+        // Glass clips itself; the bubble grows past it unclipped, corners intact.
+        Box(
+            Modifier.matchParentSize().clip(pillShape).then(
                 if (reduceDynamicBlur) {
                     Modifier.background(container)
                 } else if (useGlass) {
@@ -208,14 +210,13 @@ fun FloatingBottomBar(
                         style = HazeMaterials.regular(container),
                     )
                 },
-            )
-            .border(
+            ).border(
                 GLASS_EDGE_WIDTH,
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
                 pillShape,
-            )
-            .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
-    ) {
+            ),
+        )
+        Box(Modifier.padding(horizontal = PILL_INSET, vertical = PILL_INSET)) {
         if (tabWidthPx > 0f) {
             Box(
                 modifier = Modifier
@@ -238,6 +239,8 @@ fun FloatingBottomBar(
                         val grow = bubbleGrow.value
                         scaleX = 1f + lag * STRETCH + grow * 0.05f
                         scaleY = 1f - lag * STRETCH * SQUASH + grow * 0.12f
+                        clip = true
+                        shape = pillShape
                     }
                     .clip(pillShape)
                     .background(Color.White)
@@ -332,6 +335,7 @@ fun FloatingBottomBar(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
         }
     }
 }

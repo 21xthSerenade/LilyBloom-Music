@@ -117,6 +117,7 @@ import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.data.listentogether.PartyTrack
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
+import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
@@ -568,6 +569,16 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
     }
 }
 
+private fun roomTranslationTarget(): String {
+    val configured = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales()
+        .get(0)?.toLanguageTag()?.takeIf { it.isNotBlank() }
+        ?: java.util.Locale.getDefault().toLanguageTag()
+    return AppSettings.translationLanguage.value.ifBlank {
+        if (LocaleTags.isChineseTag(configured)) LocaleTags.translationWireTarget(configured)
+        else java.util.Locale.forLanguageTag(configured).language.ifBlank { "en" }
+    }
+}
+
 @Composable
 private fun RoomLyrics(state: ListenTogether.State) {
     val track = state.playback.track
@@ -575,6 +586,7 @@ private fun RoomLyrics(state: ListenTogether.State) {
     var subLines by remember(track?.videoId) { mutableStateOf<List<LyricLine>?>(null) }
     var subMode by remember(track?.videoId) { mutableStateOf<String?>(null) }
     var subJob by remember(track?.videoId) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var subLoading by remember(track?.videoId) { mutableStateOf(false) }
     var looking by remember(track?.videoId) { mutableStateOf(track != null) }
     val position = remember { PlaybackPosition() }
     val scope = rememberCoroutineScope()
@@ -622,9 +634,7 @@ private fun RoomLyrics(state: ListenTogether.State) {
         val current = track ?: return@LaunchedEffect
         val source = lines.orEmpty()
         if (source.isEmpty()) return@LaunchedEffect
-        val target = AppSettings.translationLanguage.value.ifBlank {
-            java.util.Locale.getDefault().language.ifBlank { "en" }
-        }
+        val target = roomTranslationTarget()
         coroutineScope {
             launch { runCatching { LyricsTranslation.romanize(current.videoId, source, target) } }
             launch { runCatching { LyricsTranslation.translate(current.videoId, source, target) } }
@@ -666,15 +676,15 @@ private fun RoomLyrics(state: ListenTogether.State) {
             subJob?.cancel()
             subMode = null
             subLines = null
+            subLoading = false
             return
         }
         subMode = mode
         subLines = null
+        subLoading = true
         subJob?.cancel()
         subJob = scope.launch {
-            val target = AppSettings.translationLanguage.value.ifBlank {
-                java.util.Locale.getDefault().language.ifBlank { "en" }
-            }
+            val target = roomTranslationTarget()
             val result = when (mode) {
                 "roman" -> (LyricsTranslation.romanize(current.videoId, source, target)
                     as? LyricsTranslation.RomanizationResult.Romanized)?.lines
@@ -683,6 +693,7 @@ private fun RoomLyrics(state: ListenTogether.State) {
             }
             if (track?.videoId == current.videoId && subMode == mode) {
                 subLines = result
+                subLoading = false
                 if (result == null) subMode = null
             }
         }
@@ -723,7 +734,8 @@ private fun RoomLyrics(state: ListenTogether.State) {
                 ).clickable(enabled = track != null && !lines.isNullOrEmpty()) { toggleSub("roman") },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Language, contentDescription = "Romanization", tint = if (subMode == "roman") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                if (subLoading && subMode == "roman") CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Language, contentDescription = "Romanization", tint = if (subMode == "roman") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
             Box(
                 Modifier.size(40.dp).clip(CircleShape).background(
@@ -732,7 +744,8 @@ private fun RoomLyrics(state: ListenTogether.State) {
                 ).clickable(enabled = track != null && !lines.isNullOrEmpty()) { toggleSub("translate") },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = if (subMode == "translate") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                if (subLoading && subMode == "translate") CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = if (subMode == "translate") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
             LyricMotionStyleButton(enabled = track != null, discSize = 40.dp, iconSize = 20.dp, themeAware = true)
         }
