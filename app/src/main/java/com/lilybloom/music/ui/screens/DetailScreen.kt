@@ -1268,7 +1268,7 @@ private fun ReleaseHeader(
 /** A playlist's create shortcut: one circle right of the plus. */
 @Composable
 private fun PlaylistShortcutButton(shortcut: PlaylistShortcutUi) {
-    Box(Modifier.menuAnchor()) {
+    Box(Modifier.menuAnchor(onHold = shortcut.onOpenMenu)) {
         CircleIconButton(
             icon = SfIcons.AutoAwesome,
             contentDescription = stringResource(R.string.playlist_shortcut_title),

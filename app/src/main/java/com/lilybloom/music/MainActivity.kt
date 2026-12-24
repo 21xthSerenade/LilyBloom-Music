@@ -5646,9 +5646,7 @@ private fun BoxScope.TopChromeHost(
                         )
                     }
                     if (isReleaseDetail && releaseSongs.isNotEmpty()) {
-                        IconButton(
-                            modifier = Modifier.menuAnchor(),
-                            onClick = {
+                        val openReleaseMenu = {
                                 openBrowseMenu(BrowseTarget(
                                     browseId = detail.browseId,
                                     title = detail.title,
@@ -5665,7 +5663,10 @@ private fun BoxScope.TopChromeHost(
                                     fromCard = false,
                                     downloadId = downloadIdFor(detail.browseId),
                                 ))
-                            },
+                        }
+                        IconButton(
+                            modifier = Modifier.menuAnchor(onHold = openReleaseMenu),
+                            onClick = openReleaseMenu,
                         ) {
                             Icon(
                                 Icons.Rounded.MoreHoriz,

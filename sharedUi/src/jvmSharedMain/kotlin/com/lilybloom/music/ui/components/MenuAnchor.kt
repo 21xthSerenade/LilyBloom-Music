@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
@@ -69,10 +71,17 @@ object MenuAnchor {
     private const val FRESH_NANOS = 3_000_000_000L
 }
 
-/** Marks this — a ⋮ or ⋯ button — as what a menu hangs off. */
+/**
+ * Marks this — a ⋮ or ⋯ button — as what a menu hangs off. With [onHold],
+ * holding the button opens the menu under the finger (the upstream
+ * long-press opening), the drag highlights rows through [MenuAnchor], and
+ * releasing picks the highlighted row; the button's own click is swallowed
+ * so it cannot reopen the menu after a held pick.
+ */
 @Composable
-fun Modifier.menuAnchor(): Modifier {
+fun Modifier.menuAnchor(onHold: (() -> Unit)? = null): Modifier {
     val anchor = remember { AnchorCoordinates() }
+    val currentOnHold by rememberUpdatedState(onHold)
     return this
         .onPlaced { anchor.coordinates = it }
         .pointerInput(Unit) {
@@ -89,11 +98,29 @@ fun Modifier.menuAnchor(): Modifier {
                     button?.let { it.topLeft + local }
                 MenuAnchor.updateDrag(windowPosition(down.position))
                 val downAt = System.nanoTime()
+                var holdOpened = false
                 while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val remainingMs = if (currentOnHold != null && !holdOpened) {
+                        HELD_MS - (System.nanoTime() - downAt) / 1_000_000L
+                    } else {
+                        null
+                    }
+                    val event = if (remainingMs != null) {
+                        if (remainingMs <= 0L) {
+                            holdOpened = true
+                            currentOnHold?.invoke()
+                            continue
+                        }
+                        kotlinx.coroutines.withTimeoutOrNull(remainingMs) {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                        } ?: continue
+                    } else {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                    }
                     val change = event.changes.firstOrNull { it.id == down.id }
                         ?: event.changes.firstOrNull()
                     if (change == null) break
+                    if (holdOpened) change.consume()
                     if (!change.pressed) {
                         if (System.nanoTime() - downAt >= HELD_NANOS) {
                             windowPosition(change.position)?.let {
@@ -111,6 +138,7 @@ fun Modifier.menuAnchor(): Modifier {
 
 /** A hold this long has opened the menu under the finger (long press). */
 private const val HELD_NANOS = 280_000_000L
+private const val HELD_MS = 280L
 
 private class AnchorCoordinates {
     var coordinates: LayoutCoordinates? = null
