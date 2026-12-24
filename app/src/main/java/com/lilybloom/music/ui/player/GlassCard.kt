@@ -2,6 +2,7 @@ package com.lilybloom.music.ui.player
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -126,13 +127,22 @@ private enum class GlassCardLayer { Above, Behind }
 private enum class GlassCardSource { Cover, Photo }
 private enum class GlassCardPlayerBackground { CoverFog, SolidColor }
 private enum class GlassCardPanelTab { Lyrics, UpNext }
+private enum class GlassCardDepthState { Idle, Loading, Success, Failed, Cancelled }
+
+private tailrec fun Context.findGlassCardActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findGlassCardActivity()
+    else -> null
+}
 
 private class GlassCardPhoto {
     var bitmap by mutableStateOf<Bitmap?>(null)
     var cutout by mutableStateOf<PosterSubjectCutout?>(null)
-    var processing by mutableStateOf(false)
+    var depthState by mutableStateOf(GlassCardDepthState.Idle)
+    val processing: Boolean get() = depthState == GlassCardDepthState.Loading
     var progress by mutableFloatStateOf(0f)
     var job: Job? = null
+    var generation = 0
     var scale by mutableFloatStateOf(1f)
     var offsetX by mutableFloatStateOf(0f)
     var offsetY by mutableFloatStateOf(0f)
@@ -162,17 +172,39 @@ fun GlassCardHost(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("glass_card", Context.MODE_PRIVATE) }
     var stage by remember { mutableStateOf(GlassCardStage.Display) }
-    var orientation by remember { mutableStateOf(GlassCardOrientation.Landscape) }
-    var style by remember { mutableStateOf(GlassCardStyle.Liquid) }
-    var layer by remember { mutableStateOf(GlassCardLayer.Above) }
-    var source by remember { mutableStateOf(GlassCardSource.Cover) }
-    var playerBackground by remember { mutableStateOf(GlassCardPlayerBackground.CoverFog) }
-    var depth by remember { mutableStateOf(true) }
-    var motion3d by remember { mutableStateOf(true) }
-    val portraitPhoto = remember { GlassCardPhoto() }
-    val landscapePhoto = remember { GlassCardPhoto() }
-    val photo = if (orientation == GlassCardOrientation.Portrait) portraitPhoto else landscapePhoto
+    var orientation by remember { mutableStateOf(
+        runCatching { GlassCardOrientation.valueOf(prefs.getString("orientation", null) ?: "") }
+            .getOrDefault(GlassCardOrientation.Landscape)) }
+    var style by remember { mutableStateOf(
+        runCatching { GlassCardStyle.valueOf(prefs.getString("style", null) ?: "") }
+            .getOrDefault(GlassCardStyle.Liquid)) }
+    var layer by remember { mutableStateOf(
+        runCatching { GlassCardLayer.valueOf(prefs.getString("layer", null) ?: "") }
+            .getOrDefault(GlassCardLayer.Above)) }
+    var source by remember { mutableStateOf(
+        runCatching { GlassCardSource.valueOf(prefs.getString("source", null) ?: "") }
+            .getOrDefault(GlassCardSource.Cover)) }
+    var playerBackground by remember { mutableStateOf(
+        runCatching { GlassCardPlayerBackground.valueOf(prefs.getString("player_background", null) ?: "") }
+            .getOrDefault(GlassCardPlayerBackground.CoverFog)) }
+    var depth by remember { mutableStateOf(prefs.getBoolean("depth", true)) }
+    var motion3d by remember { mutableStateOf(prefs.getBoolean("motion3d", true)) }
+    var panelTab by remember { mutableStateOf(
+        runCatching { GlassCardPanelTab.valueOf(prefs.getString("panel_tab", null) ?: "") }
+            .getOrDefault(GlassCardPanelTab.Lyrics)) }
+    val photo = remember { GlassCardPhoto().apply {
+        scale = prefs.getFloat("photo_scale", 1f)
+        offsetX = prefs.getFloat("photo_offset_x", 0f)
+        offsetY = prefs.getFloat("photo_offset_y", 0f)
+    } }
+    LaunchedEffect(orientation, style, layer, source, playerBackground, depth, motion3d, panelTab) {
+        prefs.edit().putString("orientation", orientation.name).putString("style", style.name)
+            .putString("layer", layer.name).putString("source", source.name)
+            .putString("player_background", playerBackground.name).putBoolean("depth", depth)
+            .putBoolean("motion3d", motion3d).putString("panel_tab", panelTab.name).apply()
+    }
 
     fun photoKey(bitmap: Bitmap): String {
         var hash = bitmap.width * 31 + bitmap.height
@@ -192,7 +224,8 @@ fun GlassCardHost(
     fun startDepth(target: GlassCardPhoto) {
         val bitmap = target.bitmap ?: return
         target.job?.cancel()
-        target.processing = true
+        val generation = ++target.generation
+        target.depthState = GlassCardDepthState.Loading
         target.progress = 0f
         target.job = scope.launch {
             val ticker = launch {
@@ -204,24 +237,25 @@ fun GlassCardHost(
             try {
                 val dir = File(context.cacheDir, "glass-card").apply { mkdirs() }
                 val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-person.png")
-                val backgroundFile = File(dir, "$key-background.png")
+                val personFile = File(dir, "$key-v2-person.png")
+                val backgroundFile = File(dir, "$key-v2-background.png")
+                val boundsFile = File(dir, "$key-v2-bounds.txt")
                 val cached = withContext(Dispatchers.IO) {
-                    if (personFile.exists() && backgroundFile.exists()) {
+                    if (personFile.exists() && backgroundFile.exists() && boundsFile.exists()) {
+                        val parts = runCatching {
+                            boundsFile.readText().split(",").map { it.toFloat() }
+                        }.getOrNull()
                         val person = BitmapFactory.decodeFile(personFile.path)
                         val background = BitmapFactory.decodeFile(backgroundFile.path)
-                        if (person != null && background != null) {
-                            PosterSubjectCutout(
-                                person,
+                        if (parts?.size == 4 && person != null && background != null) {
+                            PosterSubjectCutout(person,
                                 com.lilybloom.music.ui.poster.PosterSubjectBounds(
-                                    0f, 0f, 1f, 1f,
-                                ),
-                                background,
-                            )
+                                    parts[0], parts[1], parts[2], parts[3]), background)
                         } else null
                     } else null
                 }
                 val result = cached ?: runCatching { cutOutPerson(bitmap) }.getOrNull()
+                if (generation != target.generation || !isActive) return@launch
                 if (result != null && cached == null) {
                     withContext(Dispatchers.IO) {
                         runCatching {
@@ -233,69 +267,117 @@ fun GlassCardHost(
                                     bg.compress(Bitmap.CompressFormat.PNG, 100, it)
                                 }
                             }
+                            val b = result.bounds
+                            boundsFile.writeText("${b.left},${b.top},${b.right},${b.bottom}")
                         }
                     }
                 }
+                if (generation != target.generation || !isActive) return@launch
                 target.cutout = result
-                target.progress = 1f
+                if (result != null) {
+                    target.progress = 1f
+                    target.depthState = GlassCardDepthState.Success
+                } else {
+                    target.progress = 0f
+                    target.depthState = GlassCardDepthState.Failed
+                }
             } finally {
                 ticker.cancel()
-                target.processing = false
+                if (generation == target.generation &&
+                    target.depthState == GlassCardDepthState.Loading) {
+                    target.depthState = GlassCardDepthState.Cancelled
+                    target.progress = 0f
+                }
             }
         }
     }
     fun skipDepth(target: GlassCardPhoto) {
+        target.generation++
         target.job?.cancel()
         target.job = null
-        target.processing = false
+        target.depthState = GlassCardDepthState.Cancelled
         target.progress = 0f
         target.cutout = null
     }
+    fun persistPhoto(bitmap: Bitmap) {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val file = File(context.filesDir, "glass-card-photo.jpg")
+                FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                prefs.edit().putString("photo_path", file.absolutePath)
+                    .putFloat("photo_scale", photo.scale)
+                    .putFloat("photo_offset_x", photo.offsetX)
+                    .putFloat("photo_offset_y", photo.offsetY).apply()
+            }
+        }
+    }
     fun pickInto(target: GlassCardPhoto, uri: android.net.Uri?) {
         if (uri == null) return
+        target.generation++
         target.job?.cancel()
         scope.launch {
             val bitmap = loadPosterPhoto(context, uri, 2048) ?: return@launch
             target.bitmap = bitmap
             target.cutout = null
+            target.depthState = GlassCardDepthState.Idle
             target.scale = 1f
             target.offsetX = 0f
             target.offsetY = 0f
-            startDepth(target)
+            persistPhoto(bitmap)
+            if (depth) startDepth(target)
         }
     }
-    val pickPortrait = rememberLauncherForActivityResult(
+    val pickPhoto = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
-    ) { pickInto(portraitPhoto, it) }
-    val pickLandscape = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
-    ) { pickInto(landscapePhoto, it) }
+    ) { pickInto(photo, it) }
     fun launchPicker() {
-        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        if (orientation == GlassCardOrientation.Landscape) {
-            pickLandscape.launch(request)
-        } else {
-            pickPortrait.launch(request)
+        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    LaunchedEffect(Unit) {
+        if (photo.bitmap == null) {
+            val path = prefs.getString("photo_path", null)
+            val bitmap = withContext(Dispatchers.IO) {
+                path?.let { BitmapFactory.decodeFile(it) }
+            }
+            if (bitmap != null && photo.bitmap == null) {
+                photo.bitmap = bitmap
+                if (depth && source == GlassCardSource.Photo) startDepth(photo)
+            }
         }
     }
 
-    val activity = context as? Activity
+    val activity = remember(context) { context.findGlassCardActivity() }
+    val originalOrientation = remember(activity) { activity?.requestedOrientation }
+    var exiting by remember { mutableStateOf(false) }
+    fun forceOrientation(landscape: Boolean) {
+        activity?.requestedOrientation = if (landscape) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
     fun exitToPortrait() {
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        activity?.window?.decorView?.postDelayed({
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }, 900)
+        exiting = true
+        forceOrientation(landscape = false)
         onClose()
+    }
+    fun classicLandscape() {
+        exiting = true
+        forceOrientation(landscape = true)
+        onClassic()
     }
     DisposableEffect(stage, orientation) {
         if (stage != GlassCardStage.Display) {
-            activity?.requestedOrientation = if (orientation == GlassCardOrientation.Landscape) {
-                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            }
+            forceOrientation(orientation == GlassCardOrientation.Landscape)
         }
         onDispose { }
+    }
+    DisposableEffect(activity) {
+        onDispose {
+            if (!exiting) {
+                originalOrientation?.let { activity?.requestedOrientation = it }
+            }
+        }
     }
 
     BackHandler {
@@ -311,7 +393,7 @@ fun GlassCardHost(
             GlassCardDisplaySheet(
                 song = song,
                 onUpright = { exitToPortrait() },
-                onClassic = onClassic,
+                onClassic = { classicLandscape() },
                 playerBackground = playerBackground,
                 onPlayerBackground = { playerBackground = it },
                 onGlassCard = { stage = GlassCardStage.Setup },
@@ -343,6 +425,10 @@ fun GlassCardHost(
                     skipDepth(photo)
                     photo.bitmap = null
                     photo.cutout = null
+                    prefs.edit().remove("photo_path").apply()
+                    scope.launch(Dispatchers.IO) {
+                        runCatching { File(context.filesDir, "glass-card-photo.jpg").delete() }
+                    }
                 },
                 onCancel = { stage = GlassCardStage.Display },
                 onStart = { stage = GlassCardStage.Active },
@@ -363,11 +449,61 @@ fun GlassCardHost(
             GlassCardBase(song, photo, usePhoto, depthOn, orientation, tilt, playerBackground)
         }
         CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
-            val content: @Composable () -> Unit = {
-                if (orientation == GlassCardOrientation.Portrait) {
+            BoxWithConstraints(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 16.dp),
+            ) {
+                val landscapeWide = orientation == GlassCardOrientation.Landscape &&
+                    maxWidth >= 640.dp
+                if (landscapeWide) {
+                    var cardWidth = (maxWidth * 0.30f).coerceIn(200.dp, 300.dp)
+                    var panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
+                    val available = maxWidth - 32.dp
+                    if (cardWidth + panelWidth > available) {
+                        val scale = available / (cardWidth + panelWidth)
+                        cardWidth *= scale
+                        panelWidth *= scale
+                    }
+                    val subjectArea = Modifier.fillMaxSize()
+                        .padding(start = cardWidth + 16.dp, end = panelWidth + 16.dp)
+                    if (depthOn && layer == GlassCardLayer.Behind) {
+                        GlassCardSubject(photo, tilt, subjectArea)
+                    }
+                    Row(
+                        Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        GlassCardSongCard(
+                            song, style, isPlaying, position, durationMs,
+                            onPlayPause, onNext, onPrevious, onSeekFraction,
+                            liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
+                            compact = false,
+                            modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
+                                rotationY = tilt.x * -5f
+                                rotationX = -tilt.y * 3f
+                                translationX = tilt.x * 8f
+                                translationY = tilt.y * 6f
+                                cameraDistance = 18f * density
+                            },
+                        )
+                        Spacer(Modifier.weight(1f))
+                        GlassCardPanel(
+                            queue, queueIndex, lyrics, position, durationMs,
+                            onJumpTo, onSeekFraction, style, panelTab,
+                            { panelTab = it },
+                            modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
+                                rotationY = tilt.x * 4f
+                                translationX = tilt.x * 10f
+                                cameraDistance = 18f * density
+                            },
+                        )
+                    }
+                    if (depthOn && layer == GlassCardLayer.Above) {
+                        GlassCardSubject(photo, tilt, subjectArea)
+                    }
+                } else {
                     Column(
-                        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 16.dp),
+                        Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         GlassCardSongCard(
@@ -381,53 +517,17 @@ fun GlassCardHost(
                                 cameraDistance = 18f * density
                             },
                         )
-                        Spacer(Modifier.height(56.dp))
+                        Box(Modifier.fillMaxWidth().weight(0.8f)) {
+                            if (depthOn) GlassCardSubject(photo, tilt, Modifier.fillMaxSize())
+                        }
                         GlassCardPanel(
                             queue, queueIndex, lyrics, position, durationMs,
-                            onJumpTo, onSeekFraction, style,
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                        )
-                    }
-                } else {
-                    BoxWithConstraints(
-                        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 16.dp),
-                    ) {
-                        val cardWidth = (maxWidth * 0.30f).coerceIn(248.dp, 300.dp)
-                        val panelWidth = (maxWidth * 0.34f).coerceIn(272.dp, 372.dp)
-                        GlassCardSongCard(
-                            song, style, isPlaying, position, durationMs,
-                            onPlayPause, onNext, onPrevious, onSeekFraction,
-                            liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
-                            compact = false,
-                            modifier = Modifier.align(Alignment.CenterStart)
-                                .width(cardWidth).fillMaxHeight().graphicsLayer {
-                                    rotationY = tilt.x * -5f
-                                    rotationX = -tilt.y * 3f
-                                    translationX = tilt.x * 8f
-                                    translationY = tilt.y * 6f
-                                    cameraDistance = 18f * density
-                                },
-                        )
-                        GlassCardPanel(
-                            queue, queueIndex, lyrics, position, durationMs,
-                            onJumpTo, onSeekFraction, style,
-                            modifier = Modifier.align(Alignment.CenterEnd)
-                                .width(panelWidth).fillMaxHeight().graphicsLayer {
-                                    rotationY = tilt.x * 4f
-                                    translationX = tilt.x * 10f
-                                    cameraDistance = 18f * density
-                                },
+                            onJumpTo, onSeekFraction, style, panelTab,
+                            { panelTab = it },
+                            modifier = Modifier.fillMaxWidth().weight(1.2f),
                         )
                     }
                 }
-            }
-            if (depthOn && layer == GlassCardLayer.Behind) {
-                content()
-                GlassCardSubject(photo, orientation, tilt)
-            } else {
-                if (depthOn) GlassCardSubject(photo, orientation, tilt)
-                content()
             }
             GlassCardPill(
                 icon = { Icon(Icons.AutoMirrored.Rounded.ExitToApp, null, Modifier.size(18.dp)) },
@@ -573,13 +673,7 @@ private fun GlassCardBase(
                 )
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             } else {
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF2A2A2E), Color(0xFF101012)),
-                        ),
-                    ),
-                )
+                Box(Modifier.fillMaxSize().background(Color(0xFF17171A)))
             }
             val artSize = if (orientation == GlassCardOrientation.Landscape) {
                 minOf(maxHeight * 0.78f, maxWidth * 0.40f)
@@ -633,53 +727,19 @@ private fun GlassCardBase(
 }
 
 @Composable
-private fun GlassCardSubject(photo: GlassCardPhoto, orientation: GlassCardOrientation, tilt: Offset) {
-    val bitmap = photo.bitmap ?: return
+private fun GlassCardSubject(photo: GlassCardPhoto, tilt: Offset, modifier: Modifier = Modifier) {
     val cutout = photo.cutout ?: return
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val boxW = with(density) { maxWidth.toPx() }
-        val boxH = with(density) { maxHeight.toPx() }
-        val rect = fitRect(bitmap, boxW, boxH, orientation)
-        val bounds = cutout.bounds
-        val subjectW = (bounds.right - bounds.left) * rect.width
-        val subjectH = (bounds.bottom - bounds.top) * rect.height
-        // Portrait: clipped to the middle band, never over title or tabs.
-        val clipModifier = if (orientation == GlassCardOrientation.Portrait) {
-            Modifier
-                .offset { IntOffset(0, (boxH * 0.42f).roundToInt()) }
-                .size(maxWidth, with(density) { (boxH * 0.24f).toDp() })
-                .clip(RoundedCornerShape(0.dp))
-        } else {
-            Modifier.fillMaxSize()
-        }
-        Box(clipModifier) {
-            Image(
-                bitmap = cutout.person.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier
-                    .offset {
-                        val topShift = if (orientation == GlassCardOrientation.Portrait) {
-                            boxH * 0.42f
-                        } else {
-                            0f
-                        }
-                        IntOffset(
-                            (rect.left + bounds.left * rect.width).roundToInt(),
-                            (rect.top + bounds.top * rect.height - topShift).roundToInt(),
-                        )
-                    }
-                    .size(
-                        with(density) { subjectW.toDp() },
-                        with(density) { subjectH.toDp() },
-                    )
-                    .graphicsLayer {
-                        scaleX = photo.scale; scaleY = photo.scale
-                        translationX = photo.offsetX * boxW + tilt.x * 26f
-                        translationY = photo.offsetY * boxH + tilt.y * 20f
-                    },
-            )
-        }
+    Box(modifier, contentAlignment = Alignment.BottomCenter) {
+        Image(
+            bitmap = cutout.person.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = photo.scale; scaleY = photo.scale
+                translationX = tilt.x * 26f
+                translationY = tilt.y * 20f
+            },
+        )
     }
 }
 
@@ -920,9 +980,10 @@ private fun GlassCardPanel(
     onJumpTo: (Int) -> Unit,
     onSeekFraction: (Float) -> Unit,
     style: GlassCardStyle,
+    tab: GlassCardPanelTab,
+    onTab: (GlassCardPanelTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var tab by remember { mutableStateOf(GlassCardPanelTab.Lyrics) }
     val ink = glassCardInk(style)
     Column(
         modifier.glassCardSurface(style, RoundedCornerShape(26.dp)).padding(16.dp),
@@ -936,11 +997,11 @@ private fun GlassCardPanel(
             GlassCardSegment(
                 stringResource(R.string.glass_card_lyrics),
                 tab == GlassCardPanelTab.Lyrics, ink, Modifier.weight(1f),
-            ) { tab = GlassCardPanelTab.Lyrics }
+            ) { onTab(GlassCardPanelTab.Lyrics) }
             GlassCardSegment(
                 stringResource(R.string.glass_card_up_next),
                 tab == GlassCardPanelTab.UpNext, ink, Modifier.weight(1f),
-            ) { tab = GlassCardPanelTab.UpNext }
+            ) { onTab(GlassCardPanelTab.UpNext) }
         }
         when (tab) {
             GlassCardPanelTab.Lyrics -> GlassCardLyricsColumn(
