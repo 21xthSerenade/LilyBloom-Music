@@ -171,13 +171,13 @@ internal fun PartyRoomScreen(
     // the live IME inset alone lifts the composer, tracking keyboard resize
     // and any DPI with no fixed numbers.
     val context = LocalContext.current
-    val activity = remember(context) {
+    val hostActivity = remember(context) {
         var ctx: android.content.Context? = context
         while (ctx is android.content.ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
         ctx as? Activity
     }
-    DisposableEffect(activity) {
-        val window = activity?.window
+    DisposableEffect(hostActivity) {
+        val window = hostActivity?.window
         val previous = window?.attributes?.softInputMode
         window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         onDispose {
