@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,6 +71,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -127,6 +129,9 @@ import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.player.LyricMotionStyleButton
 import com.lilybloom.music.ui.player.SyncedLyricsPanel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.app.Activity
+import android.view.WindowManager
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
@@ -154,27 +159,32 @@ internal fun PartyRoomScreen(
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val roomBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val keyboardOpen = imeBottomPx > 0
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // The window may already resize for the keyboard (adjustResize) or
-        // stay full height behind it (edge to edge), and configuration
-        // height follows the resize, so it cannot tell the two apart. The
-        // tallest height this room has had can: whatever the window shrank
-        // by is already keyboard space, only the rest is padded. This
-        // tracks keyboard resize and any DPI with no fixed numbers.
-        var tallestRoot by remember(configuration.orientation) { mutableStateOf(maxHeight) }
-        if (maxHeight > tallestRoot) {
-            SideEffect { tallestRoot = maxHeight }
+    // The manifest leaves soft input unspecified, so the system resizes the
+    // window for the keyboard and Compose still reports the full IME inset:
+    // padding by that inset inside the already-shrunk window doubles the
+    // keyboard height and floats the composer far above it. Guessing the
+    // resize from layout height failed here because this screen sits inside
+    // AnimatedContent, whose content constraints stay full height. Pin the
+    // room to adjustNothing instead: the window never resizes or pans, and
+    // the live IME inset alone lifts the composer, tracking keyboard resize
+    // and any DPI with no fixed numbers.
+    val context = LocalContext.current
+    val activity = remember(context) {
+        var ctx: android.content.Context? = context
+        while (ctx is android.content.ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
+        ctx as? Activity
+    }
+    DisposableEffect(activity) {
+        val window = activity?.window
+        val previous = window?.attributes?.softInputMode
+        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        onDispose {
+            if (window != null && previous != null) window.setSoftInputMode(previous)
         }
-        val resizedBy = (tallestRoot - maxHeight).coerceAtLeast(0.dp)
-        val imeDp = with(density) { imeBottomPx.toDp() }
-        val navDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
-        val imePaddingDp = maxOf(
-            (imeDp - resizedBy).coerceAtLeast(0.dp),
-            if (keyboardOpen) 0.dp else navDp,
-        )
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         if (glassOn) {
             Box(
                 Modifier.fillMaxSize().layerBackdrop(roomBackdrop)
@@ -196,7 +206,7 @@ internal fun PartyRoomScreen(
         Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(bottom = imePaddingDp)
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             .padding(horizontal = 16.dp, vertical = if (keyboardOpen) 6.dp else 10.dp),
     ) {
         RoomSongCard(state, onBack, compact = keyboardOpen)
@@ -660,7 +670,9 @@ private fun RoomLyrics(state: ListenTogether.State) {
     LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
         while (true) {
             position.report(
-                ListenTogether.partyPositionMs() ?: 0L,
+                // Party anchor runs ahead of audible local playback; half
+                // the old 350ms cut lands between late and early.
+                ((ListenTogether.partyPositionMs() ?: 0L) - 175L).coerceAtLeast(0L),
                 isPlaying = state.playback.isPlaying,
             )
             delay(50)

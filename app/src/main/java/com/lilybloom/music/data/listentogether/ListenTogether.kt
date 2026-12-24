@@ -977,6 +977,7 @@ object ListenTogether {
             writeStoredToken(null)
             _state.value = State()
             replaceChatHistory(emptyList(), null)
+            _activity.value = emptyList()
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
             }

@@ -1285,8 +1285,7 @@ export class PartyRoom {
         // A vote cast on the previous song can arrive after the skip it
         // helped cause. Counting it on the new song revives the vote UI
         // there, so a vote bound to another track is dropped quietly.
-        if (typeof frame.videoId === "string" && frame.videoId &&
-            frame.videoId !== playback.track.videoId) {
+        if (frame.videoId !== playback.track.videoId) {
           return [true, null, null, true];
         }
         playback.skipVotes = playback.skipVotes || [];

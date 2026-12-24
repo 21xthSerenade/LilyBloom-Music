@@ -1256,7 +1256,7 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 		if p.Playback.Track == nil {
 			return false, "no_track", "Nothing is playing."
 		}
-		if videoId, _ := frame["videoId"].(string); videoId != "" && videoId != p.Playback.Track.VideoId {
+		if videoId, _ := frame["videoId"].(string); videoId != p.Playback.Track.VideoId {
 			return true, "", ""
 		}
 		if p.Playback.SkipVoteEndsAtMs <= clock.NowMs() {

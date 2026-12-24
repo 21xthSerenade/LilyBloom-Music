@@ -295,10 +295,9 @@ class PartySync(
         if (SystemClock.elapsedRealtime() < reconcileQuietUntilMs) return
         if (focusLost) return
         val target = party.playback
-        val track = target.track ?: run {
-            seedEmptyParty(party)
-            return
-        }
+        // An empty room stays empty: the local player's song is never
+        // seeded into it. Music starts only from the room queue.
+        val track = target.track ?: return
         val exo = player() ?: return
 
         // The party is the only repeat authority. The local player's persisted
@@ -627,30 +626,12 @@ class PartySync(
         if (playbackControls == 0 && queueControls == 0) reconcileQuietUntilMs = 0L
     }
 
-    /** Hands a party with nothing in it the music this device is already playing. */
-    private fun seedEmptyParty(party: ListenTogether.State) {
-        if (party.connection != ListenTogether.Connection.LIVE) return
-        if (party.you?.isHost != true) return
-        val exo = player() ?: return
-        val song = exo.currentMediaItem?.toSong() ?: return
-        if (song.isDeviceFile()) return
-        Log.i(TAG, "seeding the new party with what this device is already playing")
-        val currentIndex = exo.currentMediaItemIndex
-        if (currentIndex >= 0 && currentIndex + 1 < exo.mediaItemCount) {
-            val toKeep = (currentIndex + 1 until exo.mediaItemCount)
-                .map { exo.getMediaItemAt(it) }
-                .filter { it.queueTier != QueueTier.CONTEXT && it.queueTier != QueueTier.AUTOPLAY && !it.fromAutoplay }
-            if (toKeep.size != exo.mediaItemCount - (currentIndex + 1)) {
-                exo.replaceMediaItems(currentIndex + 1, exo.mediaItemCount, toKeep)
-            }
-        }
-        publish()
-    }
-
     private fun onEnteredParty() {
         val exo = player() ?: return
         Log.i(TAG, "entered party, stashing personal queue")
         PartyPersonalQueueStash.stashFromPlayer(exo)
+        // The room starts empty; personal playback does not follow in.
+        if (ListenTogether.state.value.playback.track == null) exo.pause()
     }
 
     private fun onLeftParty() {

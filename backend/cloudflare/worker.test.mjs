@@ -245,17 +245,20 @@ test("vote skip opens a 30 second window and resets on expiry", async () => {
     isPlaying: true,
   });
   const before = Date.now();
-  const [ok] = room.applyControl(host, "voteSkip", {});
+  const [ok] = room.applyControl(host, "voteSkip", { videoId: "a" });
   assert.equal(ok, true);
   assert.equal(room.state.playback.skipVotes.length, 1);
   const ends = room.state.playback.skipVoteEndsAtMs;
   assert.ok(ends >= before + 29_000 && ends <= Date.now() + 30_000, `ends ${ends}`);
   // Duplicate vote does not double count.
-  room.applyControl(host, "voteSkip", {});
+  room.applyControl(host, "voteSkip", { videoId: "a" });
   assert.equal(room.state.playback.skipVotes.length, 1);
   // Expiry resets votes and the window.
   room.state.playback.skipVoteEndsAtMs = Date.now() - 1;
   await room.alarm();
   assert.equal(room.state.playback.skipVotes.length, 0);
   assert.equal(room.state.playback.skipVoteEndsAtMs, 0);
+  // A vote with no track binding is stale by definition and dropped.
+  room.applyControl(host, "voteSkip", {});
+  assert.equal(room.state.playback.skipVotes.length, 0);
 });

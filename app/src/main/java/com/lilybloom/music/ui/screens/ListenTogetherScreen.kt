@@ -768,7 +768,7 @@ internal fun PartyChat(
     LaunchedEffect(activity.isNotEmpty()) {
         while (activity.isNotEmpty()) {
             nowMs = System.currentTimeMillis()
-            kotlinx.coroutines.delay(500L)
+            kotlinx.coroutines.delay(250L)
         }
     }
     DisposableEffect(Unit) {
@@ -777,7 +777,7 @@ internal fun PartyChat(
     }
     val entries = remember(messages, activity, dismissedActivity, nowMs) {
         (messages.map(PartyChatEntry::Message) + activity
-            .filter { it.atMs > nowMs - 45_650L }
+            .filter { it.atMs > nowMs - 3_650L }
             .map(PartyChatEntry::Activity))
             .filter { it.key !in dismissedActivity }
             .sortedBy { it.atMs }
@@ -1256,7 +1256,7 @@ private fun PartyActivityLine(activity: PartyActivity, onGone: () -> Unit = {}) 
     var bursting by remember(activity.atMs, activity.by, activity.action) { mutableStateOf(false) }
     LaunchedEffect(activity.atMs) {
         val age = System.currentTimeMillis() - activity.atMs
-        val wait = (45_000L - age).coerceAtLeast(0L)
+        val wait = (3_000L - age).coerceAtLeast(0L)
         if (wait > 0L) kotlinx.coroutines.delay(wait)
         bursting = true
         kotlinx.coroutines.delay(650L)
