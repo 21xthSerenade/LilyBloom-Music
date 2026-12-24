@@ -354,4 +354,5 @@
     <string name="lyric_motion_beat_shake">Guncangan beat</string>
     <string name="lyric_motion_split_letters">Huruf terpisah</string>
     <string name="lyric_motion_code_editor">Editor kode</string>
+    <string name="lyric_motion_save">Simpan</string>
 </resources>

@@ -354,4 +354,5 @@
     <string name="lyric_motion_beat_shake">สั่นตามจังหวะ</string>
     <string name="lyric_motion_split_letters">แยกตัวอักษร</string>
     <string name="lyric_motion_code_editor">ตัวแก้ไขโค้ด</string>
+    <string name="lyric_motion_save">บันทึก</string>
 </resources>

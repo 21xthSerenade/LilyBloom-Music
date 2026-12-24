@@ -2544,4 +2544,5 @@
     <string name="glass_stage_move_vertical">Sposta su/giù</string>
     <string name="glass_stage_romanization">Romanizzazione</string>
     <string name="glass_stage_translate">Traduci</string>
+    <string name="lyric_motion_save">Salva</string>
 </resources>

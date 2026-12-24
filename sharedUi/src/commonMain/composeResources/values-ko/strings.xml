@@ -355,4 +355,5 @@
     <string name="lyric_motion_beat_shake">비트 흔들림</string>
     <string name="lyric_motion_split_letters">글자 분리</string>
     <string name="lyric_motion_code_editor">코드 편집기</string>
+    <string name="lyric_motion_save">저장</string>
 </resources>

@@ -354,4 +354,5 @@
     <string name="lyric_motion_beat_shake">Rung theo nhịp</string>
     <string name="lyric_motion_split_letters">Chia chữ</string>
     <string name="lyric_motion_code_editor">Trình chỉnh sửa mã</string>
+    <string name="lyric_motion_save">Lưu</string>
 </resources>

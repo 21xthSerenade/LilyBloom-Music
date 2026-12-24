@@ -2557,4 +2557,5 @@
     <string name="glass_stage_move_vertical">Yukarı/aşağı kaydır</string>
     <string name="glass_stage_romanization">Romanizasyon</string>
     <string name="glass_stage_translate">Çevir</string>
+    <string name="lyric_motion_save">Kaydet</string>
 </resources>

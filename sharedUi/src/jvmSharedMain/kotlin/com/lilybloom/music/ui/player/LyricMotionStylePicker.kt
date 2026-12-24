@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -68,6 +69,7 @@ import com.lilybloom.music.sharedui.resources.lyric_motion_glitch
 import com.lilybloom.music.sharedui.resources.lyric_motion_karaoke_sweep
 import com.lilybloom.music.sharedui.resources.lyric_motion_particles
 import com.lilybloom.music.sharedui.resources.lyric_motion_preview_text
+import com.lilybloom.music.sharedui.resources.lyric_motion_save
 import com.lilybloom.music.sharedui.resources.lyric_motion_rotate
 import com.lilybloom.music.sharedui.resources.lyric_motion_split_letters
 import com.lilybloom.music.sharedui.resources.lyric_motion_style
@@ -200,15 +202,16 @@ fun LyricMotionStylePickerDialog(
     val clock = rememberPreviewClock()
     val previewLine = remember(previewText) { previewLine(previewText) }
     val codeLine = remember { codePreviewLine() }
+    var pending by remember(selected) { mutableStateOf(selected) }
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f),
         ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(Res.string.lyric_motion_style),
@@ -256,7 +259,7 @@ fun LyricMotionStylePickerDialog(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.heightIn(max = 520.dp),
+                    modifier = Modifier.weight(1f, fill = false).heightIn(max = 520.dp),
                 ) {
                     items(LyricMotionStyle.entries) { style ->
                         MotionStyleCell(
@@ -267,10 +270,10 @@ fun LyricMotionStylePickerDialog(
                                 previewLine
                             },
                             clock = clock,
-                            selected = style == selected,
+                            selected = style == pending,
                             onSelect = {
                                 haptics.play(Haptic.Select)
-                                onSelect(style)
+                                pending = style
                             },
                         )
                     }
@@ -286,13 +289,16 @@ fun LyricMotionStylePickerDialog(
                                 MutableInteractionSource()
                             },
                             indication = null,
-                            onClick = onDismiss,
+                            onClick = {
+                                onSelect(pending)
+                                onDismiss()
+                            },
                         )
                         .padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(Res.string.lyric_motion_done),
+                        text = stringResource(Res.string.lyric_motion_save),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.surface,

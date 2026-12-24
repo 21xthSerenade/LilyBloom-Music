@@ -354,4 +354,5 @@
     <string name="lyric_motion_beat_shake">Тряска в такт</string>
     <string name="lyric_motion_split_letters">Разделённые буквы</string>
     <string name="lyric_motion_code_editor">Редактор кода</string>
+    <string name="lyric_motion_save">Сохранить</string>
 </resources>

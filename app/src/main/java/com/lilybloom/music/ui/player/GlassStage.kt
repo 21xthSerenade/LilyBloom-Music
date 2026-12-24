@@ -12,6 +12,16 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -92,7 +103,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -562,25 +577,25 @@ fun GlassStageHost(
                         liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
                         onModeMenu = { showModeMenu = true },
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = 11f + tilt.x * -7f
-                            rotationX = -tilt.y * 5f
-                            translationX = tilt.x * 10f
-                            translationY = tilt.y * 8f
+                            rotationY = 11f + tilt.x * -13f
+                            rotationX = -tilt.y * 9f
+                            translationX = tilt.x * 20f
+                            translationY = tilt.y * 15f
                             cameraDistance = 12f * density
                         },
                     )
                     Spacer(Modifier.weight(1f))
                     GlassStagePanel(
-                        queue, queueIndex, lyricSubLines ?: lyrics, position, durationMs,
+                        queue, queueIndex, lyrics, lyricSubLines, position, durationMs,
                         onJumpTo, onSeekFraction, style, panelTab,
                         { panelTab = it },
                         lyricSubMode, lyricSubLoading, ::toggleLyricSub,
                         onSettings = { stage = GlassStageStage.Setup },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = -11f + tilt.x * 6f
-                            rotationX = -tilt.y * 5f
-                            translationX = tilt.x * 12f
-                            translationY = tilt.y * 8f
+                            rotationY = -11f + tilt.x * 12f
+                            rotationX = -tilt.y * 9f
+                            translationX = tilt.x * 22f
+                            translationY = tilt.y * 15f
                             cameraDistance = 12f * density
                         },
                     )
@@ -653,11 +668,11 @@ devicePitch to -deviceRoll
                     calibrationSamples++
                     return
                 }
-                baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.002f
-                basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.002f
+                baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.0005f
+                basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.0005f
                 fun axis(delta: Float): Float {
-                    val value = (delta / 0.42f).coerceIn(-1f, 1f)
-                    return if (kotlin.math.abs(value) < 0.015f) 0f else value
+                    val value = (delta / 0.20f).coerceIn(-1f, 1f)
+                    return if (kotlin.math.abs(value) < 0.01f) 0f else value
                 }
                 val target = Offset(
                     axis(roll - (baseRoll ?: roll)),
@@ -665,8 +680,8 @@ devicePitch to -deviceRoll
                 )
                 // Low-pass smoothing: responsive, no jitter at rest.
                 tilt = Offset(
-                    tilt.x + (target.x - tilt.x) * 0.28f,
-                    tilt.y + (target.y - tilt.y) * 0.28f,
+                    tilt.x + (target.x - tilt.x) * 0.48f,
+                    tilt.y + (target.y - tilt.y) * 0.48f,
                 )
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -743,8 +758,10 @@ private fun GlassStageBase(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(30.dp)
                     .graphicsLayer {
-                        translationX = tilt.x * -14f
-                        translationY = tilt.y * -10f
+                        translationX = tilt.x * -26f
+                        translationY = tilt.y * -18f
+                        scaleX = 1.08f
+                        scaleY = 1.08f
                     },
             )
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
@@ -756,8 +773,8 @@ private fun GlassStageBase(
                 modifier = Modifier.align(Alignment.Center).offset(x = (-24).dp)
                     .size(artSize).clip(RoundedCornerShape(20.dp))
                     .graphicsLayer {
-                        translationX = tilt.x * -18f
-                        translationY = tilt.y * -12f
+                        translationX = tilt.x * -30f
+                        translationY = tilt.y * -20f
                     },
             )
         }
@@ -773,7 +790,7 @@ private fun GlassStageBase(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().blur(34.dp)
-                .graphicsLayer { translationX = tilt.x * -12f; translationY = tilt.y * -9f },
+                .graphicsLayer { translationX = tilt.x * -26f; translationY = tilt.y * -18f; scaleX = 1.10f; scaleY = 1.10f },
         )
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
@@ -793,8 +810,8 @@ private fun GlassStageBase(
                 .size(with(dens) { rect.width.toDp() }, with(dens) { rect.height.toDp() })
                 .featherEdges(0.08f)
                 .graphicsLayer {
-                    translationX = tilt.x * -8f
-                    translationY = tilt.y * -6f
+                    translationX = tilt.x * -18f
+                    translationY = tilt.y * -13f
                 },
         )
         val cutout = photo.cutout
@@ -816,10 +833,12 @@ private fun GlassStageBase(
                         with(dens) { (rect.height * (b.bottom - b.top)).toDp() },
                     )
                     .graphicsLayer {
-                        rotationY = tilt.x * 3f
-                        rotationX = -tilt.y * 2f
-                        translationX = tilt.x * 14f
-                        translationY = tilt.y * 10f
+                        rotationY = tilt.x * 7f
+                        rotationX = -tilt.y * 5f
+                        translationX = tilt.x * 38f
+                        translationY = tilt.y * 27f
+                        scaleX = 1.03f
+                        scaleY = 1.03f
                         cameraDistance = 14f * density
                     },
             )
@@ -892,7 +911,7 @@ private fun GlassStageSongCard(
         modifier.glassStageSurface(style, RoundedCornerShape(26.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp))) {
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp))) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
@@ -1011,6 +1030,18 @@ private fun GlassStageVolume(ink: Color) {
             } ?: 0.5f,
         )
     }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(audio) {
+        while (isActive) {
+            if (!dragging) {
+                audio?.let {
+                    val max = it.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                    level = it.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+                }
+            }
+            delay(250)
+        }
+    }
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1020,6 +1051,7 @@ private fun GlassStageVolume(ink: Color) {
         ThinSlider(
             value = level,
             onValueChange = { value ->
+                dragging = true
                 level = value
                 audio?.let {
                     val max = it.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -1030,6 +1062,7 @@ private fun GlassStageVolume(ink: Color) {
                     )
                 }
             },
+            onValueChangeFinished = { dragging = false },
             idleHeight = 10.dp,
             activeHeight = 10.dp,
             activeColor = ink,
@@ -1046,6 +1079,7 @@ private fun GlassStagePanel(
     queue: List<Song>,
     queueIndex: Int,
     lyrics: List<LyricLine>?,
+    lyricSubLines: List<LyricLine>?,
     position: PlaybackPosition,
     durationMs: Long,
     onJumpTo: (Int) -> Unit,
@@ -1078,15 +1112,29 @@ private fun GlassStagePanel(
                 tab == GlassStagePanelTab.UpNext, ink, Modifier.width(104.dp),
             ) { onTab(GlassStagePanelTab.UpNext) }
         }
-        when (tab) {
-            GlassStagePanelTab.Lyrics -> GlassStageLyricsColumn(
-                lyrics, position, durationMs, onSeekFraction,
-                Modifier.fillMaxWidth().weight(1f),
-            )
-            GlassStagePanelTab.UpNext -> GlassStageQueueColumn(
-                queue, queueIndex, onJumpTo,
-                Modifier.fillMaxWidth().weight(1f),
-            )
+        AnimatedContent(
+            targetState = tab,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            transitionSpec = {
+                val direction = if (targetState == GlassStagePanelTab.UpNext) 1 else -1
+                (slideInHorizontally(tween(300)) { direction * it / 3 } + fadeIn(tween(300)))
+                    .togetherWith(
+                        slideOutHorizontally(tween(300)) { -direction * it / 3 } +
+                            fadeOut(tween(220)),
+                    )
+            },
+            label = "glassStageTab",
+        ) { currentTab ->
+            when (currentTab) {
+                GlassStagePanelTab.Lyrics -> GlassStageLyricsColumn(
+                    lyrics, lyricSubLines, position, durationMs, onSeekFraction,
+                    Modifier.fillMaxSize(),
+                )
+                GlassStagePanelTab.UpNext -> GlassStageQueueColumn(
+                    queue, queueIndex, onJumpTo,
+                    Modifier.fillMaxSize(),
+                )
+            }
         }
         Row(
             Modifier.glassStageSurface(style, RoundedCornerShape(50))
@@ -1142,13 +1190,21 @@ private val glassStageTextShadow = Shadow(Color.Black.copy(alpha = 0.38f), Offse
 @Composable
 private fun GlassStageLyricsColumn(
     lyrics: List<LyricLine>?,
+    lyricSubLines: List<LyricLine>?,
     position: PlaybackPosition,
     durationMs: Long,
     onSeekFraction: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val lines = lyrics.orEmpty().filter { it.text.isNotBlank() }
-    if (lines.isEmpty()) {
+    val pairs = remember(lyrics, lyricSubLines) {
+        val original = lyrics.orEmpty()
+        original.mapIndexed { index, line ->
+            val sub = lyricSubLines?.getOrNull(index)?.text
+                ?.takeIf { it.isNotBlank() && it != line.text }
+            line to sub
+        }.filter { it.first.text.isNotBlank() }
+    }
+    if (pairs.isEmpty()) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Text(
                 stringResource(R.string.glass_stage_no_lyrics),
@@ -1158,40 +1214,65 @@ private fun GlassStageLyricsColumn(
         }
         return
     }
-    val currentIndex = lines.indexOfLast { it.timeMs <= position.positionMs }
+    val currentIndex = pairs.indexOfLast { it.first.timeMs <= position.positionMs }
         .coerceAtLeast(0)
-    Column(
-        modifier,
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Five lines, the sung line is the third.
-        for (offset in -2..2) {
-            val index = currentIndex + offset
-            val line = lines.getOrNull(index)
-            Box(
-                Modifier.fillMaxWidth().height(44.dp),
-                contentAlignment = Alignment.Center,
+    val animatedIndex by animateFloatAsState(
+        targetValue = currentIndex.toFloat(),
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = 140f),
+        label = "glassStageLyricIndex",
+    )
+    val hasSub = pairs.any { it.second != null }
+    val rowHeight = if (hasSub) 68.dp else 54.dp
+    BoxWithConstraints(modifier) {
+        val topPad = ((maxHeight - rowHeight * 4) / 2).coerceAtLeast(0.dp)
+        val first = (animatedIndex.toInt() - 2).coerceAtLeast(0)
+        val last = (animatedIndex.toInt() + 4).coerceAtMost(pairs.lastIndex)
+        for (index in first..last) {
+            val (line, sub) = pairs[index]
+            val slot = index - animatedIndex + 1f
+            if (slot < -0.6f || slot > 3.6f) continue
+            val distance = kotlin.math.abs(slot - 1f).coerceIn(0f, 2f)
+            val alpha = (1f - distance * 0.34f).coerceIn(0.30f, 1f)
+            val scale = 1f - distance * 0.07f
+            Column(
+                Modifier.fillMaxWidth().height(rowHeight)
+                    .offset(y = topPad + rowHeight * slot)
+                    .graphicsLayer {
+                        this.alpha = alpha
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                        if (durationMs > 0L) {
+                            onSeekFraction(
+                                (line.timeMs.toFloat() / durationMs).coerceIn(0f, 1f),
+                            )
+                        }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                if (line != null) {
-                    val current = offset == 0
+                val current = index == currentIndex
+                Text(
+                    line.text,
+                    color = Color.White,
+                    style = (if (current) MaterialTheme.typography.titleLarge
+                    else MaterialTheme.typography.bodyLarge)
+                        .copy(shadow = glassStageTextShadow),
+                    fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (sub != null) {
                     Text(
-                        line.text,
-                        color = if (current) Color.White else Color.White.copy(alpha = 0.62f),
-                        style = (if (current) MaterialTheme.typography.titleLarge
-                        else MaterialTheme.typography.bodyLarge).copy(shadow = glassStageTextShadow),
-                        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 2,
+                        sub,
+                        color = Color.White.copy(alpha = 0.78f),
+                        style = MaterialTheme.typography.bodyMedium
+                            .copy(shadow = glassStageTextShadow),
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                if (durationMs > 0L) {
-                                    onSeekFraction(
-                                        (line.timeMs.toFloat() / durationMs).coerceIn(0f, 1f),
-                                    )
-                                }
-                            }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -1361,8 +1442,23 @@ private fun GlassStageSetup(
     onStart: () -> Unit,
 ) {
     val ink = glassStageSheetInk()
+    val consumeOverscroll = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset = available
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity,
+            ): Velocity = available
+        }
+    }
+    var dragDown by remember { mutableFloatStateOf(0f) }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
+            .nestedScroll(consumeOverscroll)
             .statusBarsPadding().navigationBarsPadding().padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -1372,7 +1468,21 @@ private fun GlassStageSetup(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().pointerInput(onCancel) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { dragDown = 0f },
+                        onDragCancel = { dragDown = 0f },
+                    ) { _, amount ->
+                        dragDown += amount
+                        if (dragDown > 90f) {
+                            dragDown = 0f
+                            onCancel()
+                        }
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, null, tint = ink) }
                 Text(
                     stringResource(R.string.glass_stage_name),
@@ -1620,9 +1730,14 @@ private fun GlassStageSegment(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val segmentColor by animateColorAsState(
+        if (selected) ink.copy(alpha = 0.22f) else Color.Transparent,
+        animationSpec = tween(280),
+        label = "glassStageSegment",
+    )
     Box(
         modifier.clip(RoundedCornerShape(50))
-            .background(if (selected) ink.copy(alpha = 0.22f) else Color.Transparent)
+            .background(segmentColor)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,

@@ -354,4 +354,5 @@
     <string name="lyric_motion_beat_shake">節拍震動</string>
     <string name="lyric_motion_split_letters">字母拆分</string>
     <string name="lyric_motion_code_editor">程式碼編輯器</string>
+    <string name="lyric_motion_save">儲存</string>
 </resources>

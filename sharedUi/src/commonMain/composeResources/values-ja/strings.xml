@@ -354,4 +354,5 @@
     <string name="lyric_motion_beat_shake">ビートシェイク</string>
     <string name="lyric_motion_split_letters">文字分割</string>
     <string name="lyric_motion_code_editor">コードエディター</string>
+    <string name="lyric_motion_save">保存</string>
 </resources>

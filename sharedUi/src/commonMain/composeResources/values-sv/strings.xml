@@ -354,4 +354,5 @@
     <string name="lyric_motion_beat_shake">Beatsakning</string>
     <string name="lyric_motion_split_letters">Delade bokstäver</string>
     <string name="lyric_motion_code_editor">Kodredigerare</string>
+    <string name="lyric_motion_save">Spara</string>
 </resources>

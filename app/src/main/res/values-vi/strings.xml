@@ -2511,4 +2511,5 @@
     <string name="glass_stage_move_vertical">Di chuyển lên/xuống</string>
     <string name="glass_stage_romanization">Phiên âm Latinh</string>
     <string name="glass_stage_translate">Dịch</string>
+    <string name="lyric_motion_save">Lưu</string>
 </resources>

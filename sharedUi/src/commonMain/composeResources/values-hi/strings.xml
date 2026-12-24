@@ -354,4 +354,5 @@
     <string name="lyric_motion_beat_shake">बीट कंपन</string>
     <string name="lyric_motion_split_letters">विभाजित अक्षर</string>
     <string name="lyric_motion_code_editor">कोड संपादक</string>
+    <string name="lyric_motion_save">सहेजें</string>
 </resources>
