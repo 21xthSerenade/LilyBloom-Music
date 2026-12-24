@@ -105,7 +105,7 @@ fun Modifier.glassSource(backdrop: LayerGlassBackdrop): Modifier = this
             drawContent()
             return@drawWithContent
         }
-        backdrop.layer.record(density = this, size = IntSize(size.width.roundToInt(), size.height.roundToInt())) {
+        backdrop.layer.record(density = this, layoutDirection = layoutDirection, size = IntSize(size.width.roundToInt(), size.height.roundToInt())) {
             backdrop.onDraw(this@drawWithContent)
         }
         backdrop.recorded()
@@ -181,6 +181,7 @@ fun Modifier.snapshotGlassSource(
             val layer = graphicsContext.createGraphicsLayer()
             layer.record(
                 density = this,
+                layoutDirection = layoutDirection,
                 size = IntSize(
                     (size.width * scale).roundToInt().coerceAtLeast(1),
                     (size.height * scale).roundToInt().coerceAtLeast(1),
@@ -415,7 +416,7 @@ fun Modifier.lilyGlass(
     exported: LayerGlassBackdrop? = null,
 ): Modifier {
     rememberGlassGovernorSurface()
-    val quality by androidx.lifecycle.compose.collectAsStateWithLifecycle(GlassGovernor.quality)
+    val quality by androidx.compose.runtime.collectAsState(GlassGovernor.quality)
     val cropLayer = rememberGraphicsLayer()
     val shader = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -448,7 +449,7 @@ fun Modifier.lilyGlass(
                     val margin = with(density) { 28.dp.toPx() }
                     val cropWidth = ((size.width + margin * 2f) * scale).roundToInt().coerceAtLeast(1)
                     val cropHeight = ((size.height + margin * 2f) * scale).roundToInt().coerceAtLeast(1)
-                    cropLayer.record(density = this, size = IntSize(cropWidth, cropHeight)) {
+                    cropLayer.record(density = this, layoutDirection = layoutDirection, size = IntSize(cropWidth, cropHeight)) {
                         scale(scale, pivot = Offset.Zero) {
                             translate(margin, margin) {
                                 with(backdrop) { drawInto(coordinates) }
@@ -493,6 +494,7 @@ fun Modifier.lilyGlass(
             if (exported != null && size.width >= 1f && size.height >= 1f) {
                 exported.layer.record(
                     density = this,
+                    layoutDirection = layoutDirection,
                     size = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 ) {
                     clipPath(path) {

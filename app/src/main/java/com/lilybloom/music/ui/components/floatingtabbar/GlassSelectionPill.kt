@@ -461,10 +461,10 @@ internal fun GlassSelectionPill(
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
-        CombinedGlassBackdrop(listOf(page, barGlass, tabRow)) {
+        CombinedGlassBackdrop(listOf(page, barGlass, tabRow), fillAfterFirst = {
             if (glassPerformance) fillColor
             else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
-        }
+        })
     }
     Box(
         modifier.lilyGlass(
