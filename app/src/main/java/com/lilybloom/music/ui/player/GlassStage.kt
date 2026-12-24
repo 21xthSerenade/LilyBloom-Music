@@ -587,9 +587,9 @@ fun GlassStageHost(
         CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                    .padding(start = 22.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
             ) {
-                var cardWidth = (maxWidth * 0.27f).coerceIn(196.dp, 264.dp)
+                var cardWidth = (maxWidth * 0.23f).coerceIn(176.dp, 224.dp)
                 var panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
                 val available = maxWidth - 32.dp
                 if (cardWidth + panelWidth > available) {
@@ -940,7 +940,7 @@ private fun GlassStageSongCard(
     BoxWithConstraints(
         modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
     ) {
-        val artworkHeight = (maxHeight * 0.34f).coerceIn(92.dp, 128.dp)
+        val artworkHeight = (maxHeight * 0.30f).coerceIn(84.dp, 116.dp)
         Column(
             Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
