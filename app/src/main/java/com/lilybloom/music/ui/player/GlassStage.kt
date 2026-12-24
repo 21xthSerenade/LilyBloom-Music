@@ -683,11 +683,11 @@ private fun rememberGlassStageTilt(enabled: Boolean): Offset {
                     SensorManager.getOrientation(matrix, angles)
                     val devicePitch = angles[1]
                     val deviceRoll = angles[2]
-devicePitch to -deviceRoll
+-devicePitch to deviceRoll
                 } else {
                     val gx = event.values.getOrNull(0) ?: return
                     val gy = event.values.getOrNull(1) ?: return
-(gy / 9.81f) to (-gx / 9.81f)
+(-gy / 9.81f) to (gx / 9.81f)
                 }
                 if (calibrationSamples < 8) {
                     // Neutral calibration from the first stable samples.
