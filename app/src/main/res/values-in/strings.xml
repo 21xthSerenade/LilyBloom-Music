@@ -767,6 +767,7 @@
     <string name="listen_together_chat_hint">Kirim pesan ke room…</string>
     <string name="listen_together_chat_empty">Belum ada pesan. Sapa room ini dulu.</string>
     <string name="listen_together_chat_deleted">Pesan dihapus</string>
+    <string name="listen_together_chat_muted_other">%1$s sedang dibisukan</string>
     <string name="listen_together_chat_muted">Kamu dibisukan di room ini</string>
     <string name="listen_together_chat_typing">%1$s sedang mengetik…</string>
     <string name="listen_together_chat_typing_many">Beberapa orang sedang mengetik…</string>
@@ -2492,7 +2493,7 @@
     <string name="listen_together_make_co_host">Jadikan co-host</string>
     <string name="listen_together_remove_co_host">Turunkan co-host</string>
     <string name="listen_together_queue_count">Antrean · %1$d</string>
-    <string name="listen_together_invite_code">Kode undangan: %1$s</string>
+    <string name="listen_together_invite_code">Kode: %1$s</string>
     <string name="listen_together_add_song">Tambah lagu</string>
     <string name="listen_together_search_song_hint">Cari lagu untuk ditambah</string>
     <string name="listen_together_play_now">Putar sekarang</string>

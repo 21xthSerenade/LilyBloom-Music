@@ -96,6 +96,12 @@ class PartySync(
             while (true) {
                 delay(TICK_MS)
                 if (ListenTogether.state.value.inParty) ListenTogether.ensureConnected()
+                player()?.let { exo ->
+                    ListenTogether.reportLocalTrackDuration(
+                        exo.currentMediaItem?.mediaId,
+                        exo.duration.takeIf { it > 0L } ?: 0L,
+                    )
+                }
                 reconcile()
             }
         }

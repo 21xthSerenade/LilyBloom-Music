@@ -1223,7 +1223,15 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 		return true, "", ""
 
 	case protocol.ActionShuffleQueue:
+		p.Playback.ShuffleEnabled = !p.Playback.ShuffleEnabled
+		if !p.Playback.ShuffleEnabled {
+			p.Playback.Touch(&member.MemberId)
+			return true, "", ""
+		}
 		start := p.Playback.QueueIndex + 1
+		if start < 0 {
+			start = 0
+		}
 		for i := len(p.Playback.Queue) - 1; i > start; i-- {
 			j := start + int(clock.NowMs())%(i-start+1)
 			if j < start {
@@ -1232,6 +1240,7 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 			p.Playback.Queue[i], p.Playback.Queue[j] = p.Playback.Queue[j], p.Playback.Queue[i]
 		}
 		p.Playback.TouchQueue(&member.MemberId)
+		p.Playback.Touch(&member.MemberId)
 		return true, "", ""
 
 	case protocol.ActionSetRepeat:

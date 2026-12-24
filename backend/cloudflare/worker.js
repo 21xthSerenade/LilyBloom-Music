@@ -207,6 +207,7 @@ function newPlayback() {
     startedByName: null,
     autoplayEnabled: false,
     repeatMode: "off",
+    shuffleEnabled: false,
     skipVotes: [],
   };
 }
@@ -254,6 +255,17 @@ function nearestIndexOf(queue, videoId, around) {
 }
 
 function setTrack(playback, member, track, positionMs, isPlaying, queueIndex) {
+  playback.skipVotes = [];
+  if (track && !(Number.isInteger(queueIndex) && playback.queue[queueIndex]?.videoId === track.videoId)) {
+    const existing = nearestIndexOf(playback.queue, track.videoId, playback.queueIndex);
+    if (existing === -1) {
+      const insertAt = Math.min(playback.queueIndex + 1, playback.queue.length);
+      const queued = { ...track, addedBy: track.addedBy || member.displayName };
+      playback.queue.splice(Math.max(0, insertAt), 0, queued);
+      queueIndex = Math.max(0, insertAt);
+      touchQueue(playback, member.memberId);
+    }
+  }
   playback.track = track;
   playback.positionMs = Math.max(0, positionMs || 0);
   playback.isPlaying = Boolean(isPlaying && track);
@@ -274,6 +286,8 @@ function setTrack(playback, member, track, positionMs, isPlaying, queueIndex) {
 }
 
 function setQueue(playback, member, queue, queueIndex) {
+  const knownAddedBy = new Map(playback.queue.filter((t) => t.addedBy).map((t) => [t.videoId, t.addedBy]));
+  queue = queue.map((t) => (t.addedBy || !knownAddedBy.has(t.videoId) ? t : { ...t, addedBy: knownAddedBy.get(t.videoId) }));
   if (playback.track) {
     if (queueIndex < 0 || queueIndex >= queue.length || queue[queueIndex].videoId !== playback.track.videoId) {
       queueIndex = nearestIndexOf(queue, playback.track.videoId, queueIndex);
@@ -352,6 +366,8 @@ function playbackWire(playback, serverMs) {
     autoplayEnabled: playback.autoplayEnabled,
     repeatMode: playback.repeatMode || "off",
     skipVotes: (playback.skipVotes || []).length,
+    skipVoters: playback.skipVotes || [],
+    shuffleEnabled: Boolean(playback.shuffleEnabled),
     updatedAtMs: playback.updatedAtMs,
   };
 }
@@ -968,7 +984,7 @@ export class PartyRoom {
   }
 
   reactToChat(member, messageId, emoji) {
-    if (!REACTIONS.has(emoji)) {
+    if (!emoji || emoji.length > 16 || /[A-Za-z0-9]/.test(emoji)) {
       throw new PartyError(422, "invalid_reaction", "That reaction is not available.");
     }
     const message = this.state.chatMessages.find((m) => m.id === messageId);
@@ -1221,12 +1237,16 @@ export class PartyRoom {
         return [true];
       }
       case "shuffleQueue": {
-        const start = playback.queueIndex + 1;
-        for (let i = playback.queue.length - 1; i > start; i--) {
-          const j = start + Math.floor(Math.random() * (i - start + 1));
-          [playback.queue[i], playback.queue[j]] = [playback.queue[j], playback.queue[i]];
+        playback.shuffleEnabled = !playback.shuffleEnabled;
+        if (playback.shuffleEnabled) {
+          const start = Math.max(0, playback.queueIndex + 1);
+          for (let i = playback.queue.length - 1; i > start; i--) {
+            const j = start + Math.floor(Math.random() * (i - start + 1));
+            [playback.queue[i], playback.queue[j]] = [playback.queue[j], playback.queue[i]];
+          }
+          touchQueue(playback, member.memberId);
         }
-        touchQueue(playback, member.memberId);
+        touchPlayback(playback, member.memberId);
         return [true];
       }
       case "setRepeat": {
@@ -1240,14 +1260,16 @@ export class PartyRoom {
       case "voteSkip": {
         if (!playback.track) return [false, "no_track", "Nothing is playing."];
         playback.skipVotes = playback.skipVotes || [];
-        if (!playback.skipVotes.includes(member.memberId)) {
-          playback.skipVotes.push(member.memberId);
+        if (playback.skipVotes.includes(member.memberId)) {
+          return [true, null, null, true];
         }
+        playback.skipVotes.push(member.memberId);
         const connected = Math.max(1, this.connectedMemberIds().size);
         const needed = Math.floor(connected / 2) + 1;
         if (playback.skipVotes.length >= needed) {
           playback.skipVotes = [];
           let target = playback.queueIndex + 1;
+          if (target < 0) target = 0;
           if (target >= playback.queue.length && playback.repeatMode === "all" && playback.queue.length) target = 0;
           if (target >= 0 && target < playback.queue.length) {
             setTrack(playback, member, playback.queue[target], 0, true, target);
@@ -1328,7 +1350,7 @@ export class PartyRoom {
     }
     const queueBefore = this.state.playback.queueSeq;
     const action = String(frame.action || "");
-    const [success, errorCode, errorMessage] = this.applyControl(member, action, frame);
+    const [success, errorCode, errorMessage, quiet] = this.applyControl(member, action, frame);
     if (!success) {
       if (errorCode) {
         ws.send(JSON.stringify({ type: "error", error: errorCode, message: errorMessage }));
@@ -1344,7 +1366,7 @@ export class PartyRoom {
     if (["kick", "setMaxMembers", "setHostOnlyControl", "setCoHost"].includes(action)) {
       this.broadcast(this.membersFrame());
     }
-    this.broadcast(this.activityFrame(member, action, frame));
+    if (!quiet) this.broadcast(this.activityFrame(member, action, frame));
   }
 }
 

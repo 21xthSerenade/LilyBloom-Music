@@ -1,6 +1,8 @@
 package com.lilybloom.music.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.offset
@@ -47,6 +49,9 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.HowToVote
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -78,6 +83,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.iosMenuPanel
@@ -91,6 +99,7 @@ import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.data.listentogether.PartyTrack
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
+import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
@@ -100,6 +109,7 @@ import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.player.LyricMotionStyleButton
 import com.lilybloom.music.ui.player.SyncedLyricsPanel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -137,8 +147,10 @@ internal fun PartyRoomScreen(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+                .lightweightLiquidGlass(
+                    RoundedCornerShape(24.dp),
+                    fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                ),
         ) {
             when (tab) {
                 RoomTab.Chat -> PartyChat(
@@ -153,6 +165,7 @@ internal fun PartyRoomScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
     val track = state.playback.track
@@ -165,7 +178,11 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
             delay(250)
         }
     }
-    val durationMs = track?.durationMs ?: 0L
+    val localDurationMs by ListenTogether.localTrackDurationMs.collectAsStateWithLifecycle()
+    val durationMs = track?.durationMs?.takeIf { it > 0L }
+        ?: state.queue.items.firstOrNull { it.videoId == track?.videoId }?.durationMs?.takeIf { it > 0L }
+        ?: localDurationMs
+    val voted = state.you?.memberId != null && state.you?.memberId in state.playback.skipVoters
     Column(
         Modifier
             .fillMaxWidth()
@@ -209,6 +226,7 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(),
                 )
                 Text(
                     text = track?.artist.orEmpty(),
@@ -217,34 +235,17 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { ListenTogether.previous() }, enabled = !locked) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-                    }
-                    IconButton(
-                        onClick = {
-                            if (state.playback.isPlaying) ListenTogether.pause() else ListenTogether.play()
-                        },
-                        enabled = !locked && track != null,
-                    ) {
-                        Icon(
-                            if (state.playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(30.dp),
-                        )
-                    }
-                    IconButton(onClick = { ListenTogether.next() }, enabled = !locked) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
             }
         }
-        if (durationMs > 0L) {
+        run {
             Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 PlayerScrubber(
                     shown = {
-                        scrubbing ?: (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                        scrubbing ?: if (durationMs > 0L) {
+                            (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
                     },
                     durationMs = durationMs,
                     loading = false,
@@ -266,11 +267,41 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             IconButton(onClick = { ListenTogether.shuffleQueue() }, enabled = !locked) {
-                Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.listen_together_shuffle), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(
+                    Icons.Rounded.Shuffle,
+                    contentDescription = stringResource(R.string.listen_together_shuffle),
+                    tint = if (state.playback.shuffleEnabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(if (state.playback.shuffleEnabled) 26.dp else 22.dp),
+                )
+            }
+            IconButton(onClick = { ListenTogether.previous() }, enabled = !locked) {
+                Icon(Icons.Rounded.SkipPrevious, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(30.dp))
+            }
+            IconButton(
+                onClick = {
+                    if (state.playback.isPlaying) ListenTogether.pause() else ListenTogether.play()
+                },
+                enabled = !locked && track != null,
+                modifier = Modifier.size(56.dp),
+            ) {
+                Icon(
+                    if (state.playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+            IconButton(onClick = { ListenTogether.next() }, enabled = !locked) {
+                Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(30.dp))
             }
             IconButton(
                 onClick = {
@@ -290,14 +321,13 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
                     tint = if (state.playback.repeatMode == "off") {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
-                        MaterialTheme.colorScheme.primary
+                        MaterialTheme.colorScheme.onSurface
                     },
                 )
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { ListenTogether.voteSkip() }, enabled = track != null) {
+            TextButton(onClick = { ListenTogether.voteSkip() }, enabled = track != null && !voted) {
                 Icon(Icons.Rounded.HowToVote, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
                     if (state.playback.skipVotes > 0) {
                         stringResource(R.string.listen_together_vote_skip_count, state.playback.skipVotes)
@@ -318,8 +348,9 @@ private fun RoomInfoPill(state: ListenTogether.State, onShareInvite: () -> Unit)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RoomInfoChip(
-            text = stringResource(R.string.listen_together_listening_count, state.members.size),
-            modifier = Modifier.weight(1f),
+            text = state.members.size.toString(),
+            modifier = Modifier.weight(0.7f),
+            icon = true,
         )
         RoomInfoChip(
             text = stringResource(R.string.listen_together_queue_count, state.queue.items.size),
@@ -339,6 +370,7 @@ private fun RoomInfoChip(
     text: String,
     modifier: Modifier = Modifier,
     accent: Boolean = false,
+    icon: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     Box(
@@ -351,7 +383,17 @@ private fun RoomInfoChip(
             .padding(horizontal = 10.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon) {
+                Icon(
+                    Icons.Rounded.Groups,
+                    contentDescription = stringResource(R.string.listen_together_listening_count, text.toIntOrNull() ?: 0),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal,
@@ -362,7 +404,8 @@ private fun RoomInfoChip(
             },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
+            )
+        }
     }
 }
 
@@ -388,10 +431,16 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
             Box(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceVariant,
+                    .then(
+                        if (active) {
+                            Modifier.lightweightLiquidGlass(
+                                RoundedCornerShape(percent = 50),
+                                fallbackColor = MaterialTheme.colorScheme.primaryContainer,
+                                glassAlpha = 0.55f,
+                            )
+                        } else {
+                            Modifier.clip(RoundedCornerShape(percent = 50))
+                        },
                     )
                     .clickable { onSelect(tab) }
                     .padding(vertical = 9.dp),
@@ -402,7 +451,7 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (active) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        MaterialTheme.colorScheme.onSurface
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
@@ -417,23 +466,48 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
 private fun RoomLyrics(state: ListenTogether.State) {
     val track = state.playback.track
     var lines by remember(track?.videoId) { mutableStateOf<List<LyricLine>?>(null) }
+    var subLines by remember(track?.videoId) { mutableStateOf<List<LyricLine>?>(null) }
+    var subMode by remember(track?.videoId) { mutableStateOf<String?>(null) }
     var looking by remember(track?.videoId) { mutableStateOf(track != null) }
     val position = remember { PlaybackPosition() }
+    val scope = rememberCoroutineScope()
+    val localDurationMs by ListenTogether.localTrackDurationMs.collectAsStateWithLifecycle()
     LaunchedEffect(track?.videoId) {
         val current = track ?: return@LaunchedEffect
+        lines = null
+        subLines = null
+        subMode = null
         looking = true
         val sources = if (AppSettings.syncedLyrics.value) AppSettings.lyricsSources.value else emptySet()
-        val found = if (sources.isEmpty() || (current.durationMs ?: 0L) <= 0L) {
-            null
-        } else {
-            LyricsRepository.lyrics(
-                current.videoId, current.title, current.artist,
-                current.durationMs ?: 0L, null, sources,
-                AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
-            )
+        var attempt = 0
+        while (true) {
+            val duration = current.durationMs?.takeIf { it > 0L }
+                ?: ListenTogether.localTrackDurationMs.value.takeIf { it > 0L }
+                ?: state.queue.items.firstOrNull { it.videoId == current.videoId }?.durationMs ?: 0L
+            val found = if (sources.isEmpty() || duration <= 0L) {
+                null
+            } else {
+                runCatching {
+                    LyricsRepository.lyrics(
+                        current.videoId, current.title, current.artist,
+                        duration, null, sources,
+                        AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+                    )
+                }.getOrNull()
+            }
+            if (!found?.lines.isNullOrEmpty()) {
+                lines = found?.lines
+                looking = false
+                break
+            }
+            attempt++
+            if (attempt >= 6) {
+                lines = found?.lines
+                looking = false
+                break
+            }
+            delay(if (duration <= 0L) 700L else 1_500L * attempt)
         }
-        lines = found?.lines
-        looking = false
     }
     LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
         while (true) {
@@ -442,6 +516,29 @@ private fun RoomLyrics(state: ListenTogether.State) {
                 isPlaying = state.playback.isPlaying,
             )
             delay(250)
+        }
+    }
+    fun toggleSub(mode: String) {
+        val current = track ?: return
+        val source = lines.orEmpty()
+        if (source.isEmpty()) return
+        if (subMode == mode) {
+            subMode = null
+            subLines = null
+            return
+        }
+        subMode = mode
+        scope.launch {
+            val target = AppSettings.translationLanguage.value.ifBlank {
+                java.util.Locale.getDefault().language.ifBlank { "en" }
+            }
+            subLines = when (mode) {
+                "roman" -> (LyricsTranslation.romanize(current.videoId, source, target)
+                    as? LyricsTranslation.RomanizationResult.Romanized)?.lines
+                else -> (LyricsTranslation.translate(current.videoId, source, target)
+                    as? LyricsTranslation.Result.Translated)?.lines
+            }
+            if (subLines == null && subMode == mode) subMode = null
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -456,19 +553,44 @@ private fun RoomLyrics(state: ListenTogether.State) {
         } else {
             SyncedLyricsPanel(
                 lines = lines.orEmpty(),
+                subLines = subLines,
                 trackKey = track.videoId,
                 position = position,
                 looking = looking,
                 isPlaying = state.playback.isPlaying,
                 onSeekToLine = { if (!state.controlsLocked) ListenTogether.seek(it) },
                 centerFocus = true,
+                focusFraction = 0.38f,
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        LyricMotionStyleButton(
-            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-            enabled = track != null,
-        )
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = { toggleSub("roman") },
+                enabled = track != null && !lines.isNullOrEmpty(),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(
+                    if (subMode == "roman") MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                ),
+            ) {
+                Icon(Icons.Rounded.Language, contentDescription = "Romanization", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+            }
+            IconButton(
+                onClick = { toggleSub("translate") },
+                enabled = track != null && !lines.isNullOrEmpty(),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(
+                    if (subMode == "translate") MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                ),
+            ) {
+                Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+            }
+            LyricMotionStyleButton(enabled = track != null)
+        }
     }
 }
 
@@ -478,7 +600,47 @@ private fun RoomQueue(state: ListenTogether.State) {
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Song>?>(null) }
     var searching by remember { mutableStateOf(false) }
+    var sourceSongs by remember { mutableStateOf<List<Song>?>(null) }
+    var sourceLoading by remember { mutableStateOf(false) }
     val locked = state.controlsLocked
+    val context = LocalContext.current
+    LaunchedEffect(state.queue.items.map { it.thumbnailUrl }) {
+        state.queue.items.mapNotNull { it.thumbnailUrl }.distinct().take(30).forEach { url ->
+            context.imageLoader.enqueue(
+                ImageRequest.Builder(context).data(url.artworkAt(128)).build(),
+            )
+        }
+    }
+    fun songToTrack(song: Song) = PartyTrack(
+        videoId = song.videoId,
+        title = song.title,
+        artist = song.artist,
+        thumbnailUrl = song.thumbnailUrl,
+        durationMs = song.durationText?.split(':')
+            ?.mapNotNull { it.toLongOrNull() }
+            ?.takeIf { it.isNotEmpty() }
+            ?.fold(0L) { acc, part -> acc * 60 + part }
+            ?.times(1000L),
+    )
+    fun loadSource(kind: String) {
+        if (sourceLoading) return
+        sourceLoading = true
+        scope.launch {
+            sourceSongs = when (kind) {
+                "library" -> YtMusicRepository.library().getOrNull()
+                    ?.let { (it.librarySongs + it.likedSongs).distinctBy { song -> song.videoId } }
+                    .orEmpty()
+                "playlist" -> {
+                    val playlists = YtMusicRepository.userPlaylists().getOrNull().orEmpty()
+                    playlists.flatMap { playlist ->
+                        YtMusicRepository.browseSongs(playlist.browseId).getOrNull()?.songs.orEmpty()
+                    }.distinctBy { it.videoId }
+                }
+                else -> YtMusicRepository.history().getOrNull().orEmpty()
+            }
+            sourceLoading = false
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -534,7 +696,41 @@ private fun RoomQueue(state: ListenTogether.State) {
                 }
             }
         }
-        val shown = results
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                "library" to R.string.library,
+                "playlist" to R.string.playlists,
+                "history" to R.string.history,
+            ).forEach { (kind, label) ->
+                Box(
+                    Modifier.weight(1f)
+                        .lightweightLiquidGlass(
+                            RoundedCornerShape(percent = 50),
+                            fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                        .clickable(enabled = !locked && !sourceLoading) { loadSource(kind) }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (sourceLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            if (sourceSongs != null) {
+                TextButton(onClick = { sourceSongs = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
+        val shown = results ?: sourceSongs
         if (shown != null) {
             if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -573,6 +769,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                                         ),
                                     )
                                     results = null
+                                    sourceSongs = null
                                     query = ""
                                 }
                             },
@@ -596,6 +793,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                                             playNext = true,
                                         )
                                         results = null
+                                        sourceSongs = null
                                         query = ""
                                     }) {
                                         Icon(

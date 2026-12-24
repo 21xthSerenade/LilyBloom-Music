@@ -1124,6 +1124,7 @@
     <string name="listen_together_chat_hint">Message the room…</string>
     <string name="listen_together_chat_empty">No messages yet. Say hello to the room.</string>
     <string name="listen_together_chat_deleted">Message deleted</string>
+    <string name="listen_together_chat_muted_other">%1$s is muted</string>
     <string name="listen_together_chat_muted">You are muted in this room</string>
     <string name="listen_together_chat_typing">%1$s is typing…</string>
     <string name="listen_together_chat_typing_many">Several people are typing…</string>
@@ -2399,7 +2400,7 @@
     <string name="listen_together_make_co_host">Make co-host</string>
     <string name="listen_together_remove_co_host">Remove co-host</string>
     <string name="listen_together_queue_count">Queue · %1$d</string>
-    <string name="listen_together_invite_code">Invite code: %1$s</string>
+    <string name="listen_together_invite_code">Code: %1$s</string>
     <string name="listen_together_add_song">Add a song</string>
     <string name="listen_together_search_song_hint">Search songs to add</string>
     <string name="listen_together_play_now">Play now</string>

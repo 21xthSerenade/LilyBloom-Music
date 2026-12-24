@@ -102,6 +102,7 @@ type PlaybackState struct {
 	AutoplayEnabled bool     `json:"autoplayEnabled"`
 	RepeatMode      string   `json:"repeatMode"`
 	SkipVotes       []string `json:"-"`
+	ShuffleEnabled  bool     `json:"shuffleEnabled"`
 }
 
 func NewPlaybackState() *PlaybackState {
@@ -194,6 +195,28 @@ func (p *PlaybackState) SetTrack(
 	queueIndex *int,
 	memberName *string,
 ) {
+	p.SkipVotes = nil
+	if track != nil && !(queueIndex != nil && *queueIndex >= 0 && *queueIndex < len(p.Queue) && p.Queue[*queueIndex].VideoId == track.VideoId) {
+		if nearestIndexOf(p.Queue, track.VideoId, p.QueueIndex) == -1 {
+			insertAt := p.QueueIndex + 1
+			if insertAt < 0 {
+				insertAt = 0
+			}
+			if insertAt > len(p.Queue) {
+				insertAt = len(p.Queue)
+			}
+			queued := *track
+			if queued.AddedBy == "" && memberName != nil {
+				queued.AddedBy = *memberName
+			}
+			p.Queue = append(p.Queue, nil)
+			copy(p.Queue[insertAt+1:], p.Queue[insertAt:])
+			p.Queue[insertAt] = &queued
+			idx := insertAt
+			queueIndex = &idx
+			p.TouchQueue(memberId)
+		}
+	}
 	p.Track = track
 	if positionMs < 0 {
 		positionMs = 0
@@ -221,6 +244,17 @@ func (p *PlaybackState) SetTrack(
 }
 
 func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex int) {
+	knownAddedBy := map[string]string{}
+	for _, t := range p.Queue {
+		if t.AddedBy != "" {
+			knownAddedBy[t.VideoId] = t.AddedBy
+		}
+	}
+	for _, t := range queue {
+		if t.AddedBy == "" {
+			t.AddedBy = knownAddedBy[t.VideoId]
+		}
+	}
 	if p.Track != nil {
 		if queueIndex < 0 || queueIndex >= len(queue) || queue[queueIndex].VideoId != p.Track.VideoId {
 			queueIndex = nearestIndexOf(queue, p.Track.VideoId, queueIndex)
@@ -478,6 +512,8 @@ func (p *PlaybackState) ToWire(serverMs int64) map[string]interface{} {
 		"autoplayEnabled":     p.AutoplayEnabled,
 		"repeatMode":          p.RepeatMode,
 		"skipVotes":           len(p.SkipVotes),
+		"skipVoters":          p.SkipVotes,
+		"shuffleEnabled":      p.ShuffleEnabled,
 		"updatedAtMs":         p.UpdatedAtMs,
 	}
 }
@@ -782,10 +818,13 @@ func (p *Party) DeleteChat(member *Member, messageId string) (*ChatMessage, erro
 }
 
 func (p *Party) ReactToChat(member *Member, messageId, emoji string) (*ChatMessage, error) {
-	switch emoji {
-	case "❤️", "😂", "🔥", "👏":
-	default:
+	if emoji == "" || len([]rune(emoji)) > 8 {
 		return nil, NewPartyError(422, "invalid_reaction", "That reaction is not available.")
+	}
+	for _, r := range emoji {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return nil, NewPartyError(422, "invalid_reaction", "That reaction is not available.")
+		}
 	}
 	for _, message := range p.ChatMessages {
 		if message.Id != messageId {

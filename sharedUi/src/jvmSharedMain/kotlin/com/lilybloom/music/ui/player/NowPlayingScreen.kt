@@ -3316,10 +3316,11 @@ fun NowPlayingScreen(
                             (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
                     )
                     if (showPlayerVolume) {
+                        Spacer(Modifier.height(10.dp))
                         StreamStatsLine(song)
                         Spacer(Modifier.height(4.dp))
                         PlayerVolumeBar()
-                        Spacer(Modifier.height(10.dp + controlSpread))
+                        Spacer(Modifier.height(controlSpread))
                     } else {
                         Spacer(Modifier.height(10.dp + controlSpread))
                     }

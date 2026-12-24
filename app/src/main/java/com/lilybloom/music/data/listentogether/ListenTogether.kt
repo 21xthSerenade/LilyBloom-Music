@@ -194,6 +194,16 @@ object ListenTogether {
     val typingNames: StateFlow<List<String>> = _typingNames.asStateFlow()
     private val typingUntilMs = mutableMapOf<String, Pair<String, Long>>()
 
+    private val _localTrackDurationMs = MutableStateFlow(0L)
+    /** Duration of the party track as this device's player knows it. */
+    val localTrackDurationMs: StateFlow<Long> = _localTrackDurationMs.asStateFlow()
+
+    fun reportLocalTrackDuration(videoId: String?, durationMs: Long) {
+        if (videoId != null && videoId == _state.value.playback.track?.videoId && durationMs > 0L) {
+            _localTrackDurationMs.value = durationMs
+        }
+    }
+
     private val _unreadChatCount = MutableStateFlow(0)
     val unreadChatCount: StateFlow<Int> = _unreadChatCount.asStateFlow()
 

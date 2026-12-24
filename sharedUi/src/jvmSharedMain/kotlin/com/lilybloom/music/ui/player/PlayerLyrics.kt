@@ -1734,6 +1734,7 @@ internal fun LyricsPanel(
     onTogglePick: (Int) -> Unit = {},
     /** Holds the sung line in the middle of the panel rather than at its top. */
     centerFocus: Boolean = false,
+    focusFraction: Float = 0.5f,
     modifier: Modifier = Modifier,
 ) {
     val panelPlaying = isPlaying && active
@@ -1832,7 +1833,7 @@ internal fun LyricsPanel(
             0
         } else {
             val info = listState.layoutInfo
-            (info.viewportStartOffset + info.viewportEndOffset) / 2 - size / 2
+            (info.viewportStartOffset + (info.viewportEndOffset - info.viewportStartOffset) * focusFraction).toInt() - size / 2
         }
     }
     LaunchedEffect(focusLine, browsing, controlsOpen, active) {
@@ -1905,7 +1906,7 @@ internal fun LyricsPanel(
             .fadingEdges(),
         contentPadding = PaddingValues(
             top = if (centered) {
-                with(LocalDensity.current) { viewportHeight.toDp() } * 0.5f
+                with(LocalDensity.current) { viewportHeight.toDp() } * focusFraction
             } else {
                 40.dp - GLOW_ROOM
             },
