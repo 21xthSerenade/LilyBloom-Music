@@ -1549,7 +1549,7 @@ private fun GlassStageSetup(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.fillMaxWidth().widthIn(max = 760.dp)
+            Modifier.widthIn(max = 580.dp).fillMaxWidth(0.82f)
                 .glassStageSheet(RoundedCornerShape(28.dp))
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1583,7 +1583,8 @@ private fun GlassStageSetup(
                 }) { Icon(Icons.Rounded.Check, null, tint = ink) }
             }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+                Modifier.align(Alignment.CenterHorizontally).width(340.dp)
+                    .clip(RoundedCornerShape(50))
                     .background(ink.copy(alpha = 0.08f)).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -1597,13 +1598,13 @@ private fun GlassStageSetup(
                 ) { pendingSource = GlassStageSource.Photo }
             }
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.align(Alignment.CenterHorizontally),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_change_photo),
                     ink, filled = true, enabled = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(150.dp),
                     onClick = {
                         pendingSource = GlassStageSource.Photo
                         onPickPhoto()
@@ -1612,13 +1613,13 @@ private fun GlassStageSetup(
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_remove_photo),
                     ink, filled = false, enabled = photo.bitmap != null,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(130.dp),
                     onClick = onRemovePhoto,
                 )
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_edit_framing),
                     ink, filled = false, enabled = photo.bitmap != null,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(150.dp),
                     onClick = onEditFraming,
                 )
             }
@@ -1680,7 +1681,7 @@ private fun GlassStageSetupButton(
     onClick: () -> Unit,
 ) {
     Box(
-        modifier.height(50.dp)
+        modifier.height(46.dp)
             .clip(RoundedCornerShape(50))
             .then(
                 if (filled) Modifier.background(ink.copy(alpha = if (enabled) 1f else 0.35f))
