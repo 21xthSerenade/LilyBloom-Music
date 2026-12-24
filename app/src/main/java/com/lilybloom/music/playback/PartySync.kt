@@ -7,6 +7,7 @@ import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyTrack
 import com.lilybloom.music.data.listentogether.partyQueueIndexOf
 import com.lilybloom.music.data.model.QueueTier
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.sources.TrackMatcher
 import kotlinx.coroutines.CoroutineScope
@@ -70,8 +71,25 @@ class PartySync(
 
     private var lastPartyCode: String? = null
 
-    /** Party seq whose end this device already advanced past. */
+    /** Party seq whose end this device last tried to advance past, and when. */
     private var endedSeq = -1L
+    private var endedAttemptAtMs = 0L
+
+    /** True once per retry window, so a lost advance is retried instead of latched. */
+    private fun claimEndAdvance(seq: Long): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (endedSeq == seq && now - endedAttemptAtMs < END_ADVANCE_RETRY_MS) return false
+        endedSeq = seq
+        endedAttemptAtMs = now
+        return true
+    }
+
+    /** The local player reached the end: check now instead of on the next tick. */
+    fun onTrackEnded() {
+        if (!ListenTogether.state.value.inParty) return
+        reconcileQuietUntilMs = 0L
+        reconcile()
+    }
 
     fun start() {
         jobs += scope.launch {
@@ -255,6 +273,14 @@ class PartySync(
         }
         val exo = player() ?: return
 
+        // The party is the only repeat authority. The local player's persisted
+        // repeat mode must never loop or wrap a party track on its own: party
+        // repeat one/all are performed by advancing the party at the end, so
+        // every member moves together and repeat off really means off.
+        if (exo.repeatMode != Player.REPEAT_MODE_OFF) {
+            exo.repeatMode = Player.REPEAT_MODE_OFF
+        }
+
         // Suppressed, not stopped: a notification chime or a short clip holds the audio for a
         // moment and hands it straight back, with `playWhenReady` never going false.
         if (exo.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE) return
@@ -271,9 +297,12 @@ class PartySync(
             val duration = track.durationMs ?: 0L
             val partyPos = ListenTogether.partyPositionMs() ?: 0L
             val atEnd = duration > 0L && partyPos >= duration - 2_000L
-            if (!party.controlsLocked && nextTrack != null && localId == nextTrack.videoId && atEnd) {
-                if (endedSeq != target.seq) {
-                    endedSeq = target.seq
+            if (nextTrack != null && localId == nextTrack.videoId && atEnd) {
+                // Rolled into the next track at the end. A locked member keeps
+                // playing it locally and waits for the host to advance the
+                // party; reloading the finished track at its clamped end is
+                // what replayed the ending. The driver publishes the advance.
+                if (!party.controlsLocked && claimEndAdvance(target.seq)) {
                     ListenTogether.setTrack(nextTrack, exo.currentPosition.coerceAtLeast(0L), true)
                 }
                 return
@@ -281,11 +310,21 @@ class PartySync(
             load(party)
             return
         }
-        // End of track with nowhere local to roll to: advance the party once
-        // instead of seeking back to the clamped end position forever.
-        if (target.isPlaying && !party.controlsLocked && exo.playbackState == Player.STATE_ENDED) {
-            if (endedSeq != target.seq) {
-                endedSeq = target.seq
+        // End of track with nowhere local to roll to. The driver advances the
+        // party (next, repeat-all wrap, or repeat-one restart performed as a
+        // party setTrack so members restart together); repeat off at the last
+        // track pauses the party. A locked member just stops locally and
+        // waits for the host instead of seeking back to the clamped end.
+        val localDuration = exo.duration.takeIf { it > 0L } ?: track.durationMs ?: 0L
+        val atLocalEnd = exo.playbackState == Player.STATE_ENDED ||
+            (localDuration > 0L && exo.currentPosition >= localDuration - END_EPSILON_MS &&
+                (ListenTogether.partyPositionMs() ?: 0L) >= localDuration - END_EPSILON_MS)
+        if (target.isPlaying && atLocalEnd) {
+            if (party.controlsLocked) {
+                if (exo.playWhenReady) exo.pause()
+                return
+            }
+            if (claimEndAdvance(target.seq)) {
                 val partyIndex = partyQueueIndexOf(party.queue, party.playback, track.videoId)
                 val nextTrack = party.queue.items.getOrNull(partyIndex + 1)
                     ?: if (target.repeatMode == "all") party.queue.items.firstOrNull() else null
@@ -327,6 +366,14 @@ class PartySync(
                     delay(wait)
                     reconcile()
                 }
+                return
+            }
+            // Party playhead clamped at the end and this device already there:
+            // playing again would replay the tail. Wait for the advance.
+            val endDuration = track.durationMs ?: exo.duration.takeIf { it > 0L } ?: 0L
+            if (want != null && endDuration > 0L && want >= endDuration - END_EPSILON_MS &&
+                exo.currentPosition >= endDuration - END_EPSILON_MS
+            ) {
                 return
             }
             if (want != null) exo.seekTo(want)
@@ -546,6 +593,9 @@ class PartySync(
 
     private fun onLeftParty() {
         Log.i(TAG, "left party, restoring personal queue if stashed")
+        // Party forced local repeat off; hand the personal setting back.
+        player()?.repeatMode = AppSettings.repeatMode.value
+        endedSeq = -1L
         loadingVideoId = null
         focusLost = false
         rejoining = false
@@ -637,6 +687,12 @@ class PartySync(
 
         /** How often the playhead is checked against the party's. */
         const val TICK_MS = 700L
+
+        /** How close to the duration counts as the end of the track. */
+        const val END_EPSILON_MS = 750L
+
+        /** A lost end-of-track advance may be retried after this long. */
+        const val END_ADVANCE_RETRY_MS = 3_000L
 
         /** How far out of step is worth an audible seek. */
         const val DRIFT_LIMIT_MS = 1_200L

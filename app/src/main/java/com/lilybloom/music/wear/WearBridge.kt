@@ -34,6 +34,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.ACTION_TOGGLE_FAVORITE
 import com.lilybloom.music.playback.ACTION_TOGGLE_SHUFFLE
@@ -617,13 +618,26 @@ class WearCommandService : WearableListenerService() {
                 Bundle.EMPTY,
             )
             P.CMD_REPEAT -> {
-                val next = when (controller.repeatMode) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
+                val party = ListenTogether.state.value
+                if (party.inParty) {
+                    if (!party.controlsLocked) {
+                        ListenTogether.setRepeat(
+                            when (party.playback.repeatMode) {
+                                "off" -> "all"
+                                "all" -> "one"
+                                else -> "off"
+                            },
+                        )
+                    }
+                } else {
+                    val next = when (controller.repeatMode) {
+                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                        else -> Player.REPEAT_MODE_OFF
+                    }
+                    AppSettings.setRepeatMode(next)
+                    controller.repeatMode = next
                 }
-                AppSettings.setRepeatMode(next)
-                controller.repeatMode = next
             }
             P.CMD_SPEAKER_WATCH -> {
                 WearBridge.speaker?.start()

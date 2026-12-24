@@ -981,7 +981,9 @@ object ListenTogether {
             current.copy(
                 playback = current.playback.copy(
                     track = track, isPlaying = true, positionMs = 0L,
+                    anchorMs = clock.serverNowMs() ?: current.playback.anchorMs,
                     queueIndex = target, skipVotes = 0, skipVoters = emptyList(),
+                    skipVoteEndsAtMs = 0L,
                 ),
                 queue = current.queue.copy(index = target),
             )
@@ -996,9 +998,11 @@ object ListenTogether {
                     track = track,
                     isPlaying = isPlaying,
                     positionMs = positionMs,
+                    anchorMs = clock.serverNowMs() ?: current.playback.anchorMs,
                     queueIndex = if (index >= 0) index else current.playback.queueIndex,
                     skipVotes = 0,
                     skipVoters = emptyList(),
+                    skipVoteEndsAtMs = 0L,
                 ),
                 queue = if (index >= 0) current.queue.copy(index = index) else current.queue,
             )
@@ -1109,7 +1113,10 @@ object ListenTogether {
 
     fun shuffleQueue() = control("shuffleQueue") {}
 
-    fun setRepeat(mode: String) = control("setRepeat") { put("mode", mode) }
+    fun setRepeat(mode: String) {
+        _state.update { it.copy(playback = it.playback.copy(repeatMode = mode)) }
+        control("setRepeat") { put("mode", mode) }
+    }
 
     fun voteSkip() {
         val me = _state.value.you?.memberId

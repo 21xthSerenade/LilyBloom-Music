@@ -1116,7 +1116,9 @@ class PlaybackService : MediaLibraryService() {
             )
             if (!isQueueUndoRestoring(exoPlayer)) QueueCoordinator.consumePlayedUserQueue(exoPlayer)
 
-            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+            ) {
                 partySync?.onLocalIntent()
             }
             autoplayLoadJob?.cancel()
@@ -1139,6 +1141,7 @@ class PlaybackService : MediaLibraryService() {
             if (state == Player.STATE_IDLE) crossfade?.cancelAutoMixVisual()
             val exoPlayer = player ?: return
             if (state == Player.STATE_ENDED) {
+                partySync?.onTrackEnded()
                 SleepTimer.cancel()
                 PlaybackTracker.onPlaybackFinished(lastPositionSeconds)
                 lastPositionSeconds = 0

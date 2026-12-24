@@ -470,10 +470,9 @@ private fun RoomInfoChip(
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
             .then(
-                if (onClick != null || onLongClick != null) {
+                if (onClick != null) {
                     Modifier.combinedClickable(
-                        onClick = { onClick?.invoke() },
-                        onLongClick = { onLongClick?.invoke() },
+                        onClick = { onClick.invoke() },
                     )
                 } else {
                     Modifier
@@ -1288,7 +1287,7 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
             } else {
                 listOfNotNull(role, muted).joinToString(" · ")
             }
-            if (subtitle.isNotBlank()) {
+            if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,

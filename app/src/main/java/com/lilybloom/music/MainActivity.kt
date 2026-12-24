@@ -1961,7 +1961,15 @@ private fun LilyBloomApp(
             queueIndex = player.queueIndex,
             hasPrevious = player.hasPrevious,
             hasNext = player.hasNext,
-            repeatMode = player.repeatMode,
+            repeatMode = if (partyState.inParty) {
+                when (partyState.playback.repeatMode) {
+                    "all" -> Player.REPEAT_MODE_ALL
+                    "one" -> Player.REPEAT_MODE_ONE
+                    else -> Player.REPEAT_MODE_OFF
+                }
+            } else {
+                player.repeatMode
+            },
             queueRepeatMode = player.queueRepeatMode,
             queuePresentationPending = player.queuePresentationPending,
             shuffleEnabled = shuffleEnabled,
@@ -1971,14 +1979,30 @@ private fun LilyBloomApp(
             onToggleLike = { toggleLikeOf(song) },
             onToggleShuffle = { if (!refusedByHost()) controller?.toggleShuffle() },
             onCycleRepeat = {
-                controller?.let {
-                    val next = when (it.repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
+                val party = ListenTogether.state.value
+                if (party.inParty) {
+                    // In a party the repeat button drives the party repeat,
+                    // never the persisted local mode, which PartySync holds
+                    // off so a track cannot loop behind the room's back.
+                    if (!refusedByHost()) {
+                        ListenTogether.setRepeat(
+                            when (party.playback.repeatMode) {
+                                "off" -> "all"
+                                "all" -> "one"
+                                else -> "off"
+                            },
+                        )
                     }
-                    AppSettings.setRepeatMode(next)
-                    it.repeatMode = next
+                } else {
+                    controller?.let {
+                        val next = when (it.repeatMode) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                            else -> Player.REPEAT_MODE_OFF
+                        }
+                        AppSettings.setRepeatMode(next)
+                        it.repeatMode = next
+                    }
                 }
             },
             onToggleAutoplay = {
