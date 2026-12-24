@@ -2,6 +2,9 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -111,6 +114,8 @@ import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.player.exportLyricsVideo
 import com.lilybloom.music.ui.player.saveVideoToGallery
 import com.lilybloom.music.ui.player.shareVideoIntent
+import com.lilybloom.music.ui.poster.MAX_BACKGROUND_PHOTO_SIDE
+import com.lilybloom.music.ui.poster.loadPosterPhoto
 import com.lilybloom.music.ui.replay.ShareAction
 import com.lilybloom.music.ui.screens.SegmentedControl
 import com.lilybloom.music.ui.watermark.WatermarkPosition
@@ -299,6 +304,21 @@ internal fun LyricVideoStudio(
     var silent by remember(request) { mutableStateOf(false) }
     var exported by remember(request) { mutableStateOf<Pair<Any, File>?>(null) }
     var exportJob by remember(request) { mutableStateOf<Job?>(null) }
+    val customImagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val loaded = loadPosterPhoto(context, uri, MAX_BACKGROUND_PHOTO_SIDE)
+            if (loaded != null) {
+                options = options.copy(
+                    background = LyricVideoBackground.CUSTOM_IMAGE,
+                    customImage = loaded,
+                )
+                saved = false
+            }
+        }
+    }
 
     suspend fun videoFile(): File? {
         val look = listOf(options, selected, videoDark)
@@ -778,6 +798,69 @@ internal fun LyricVideoStudio(
                                     }
                                 }
                             }
+                        }
+                    }
+                    if (options.background == LyricVideoBackground.CUSTOM_IMAGE) {
+                        val imageChoices = listOf(
+                            LyricVideoCustomImageStyle.BLUR to
+                                stringResource(R.string.lyric_video_custom_image_blur),
+                            LyricVideoCustomImageStyle.SHARP to
+                                stringResource(R.string.lyric_video_custom_image_sharp),
+                            LyricVideoCustomImageStyle.MONO to
+                                stringResource(R.string.lyric_video_custom_image_mono),
+                        )
+                        StylePickerRow(
+                            title = stringResource(
+                                R.string.lyric_video_custom_image_style,
+                            ),
+                            choices = imageChoices,
+                            selectedIndex = imageChoices.indexOfFirst {
+                                it.first == options.customImageStyle
+                            },
+                            placeholder = stringResource(
+                                R.string.lyric_video_custom_image_style_hint,
+                            ),
+                            onSelect = { index ->
+                                haptics.play(Haptic.Tap)
+                                options = options.copy(
+                                    customImageStyle = imageChoices[index].first,
+                                )
+                                saved = false
+                            },
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .lightweightLiquidGlass(
+                                    shape = RoundedCornerShape(14.dp),
+                                    fallbackColor = MaterialTheme.colorScheme
+                                        .surfaceVariant.copy(alpha = 0.55f),
+                                    glassAlpha = 0.42f,
+                                )
+                                .clickable(role = Role.Button) {
+                                    haptics.play(Haptic.Tap)
+                                    customImagePicker.launch(
+                                        PickVisualMediaRequest(
+                                            ActivityResultContracts
+                                                .PickVisualMedia.ImageOnly,
+                                        ),
+                                    )
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (options.customImage == null) {
+                                        R.string.lyric_video_custom_image_pick
+                                    } else {
+                                        R.string.lyric_video_custom_image_change
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
                 }
@@ -1736,6 +1819,8 @@ private fun backgroundChoices(): List<Pair<LyricVideoBackground, String>> = list
     LyricVideoBackground.NOIR to stringResource(R.string.poster_bg_noir),
     LyricVideoBackground.PLAIN to stringResource(R.string.lyric_video_background_plain),
     LyricVideoBackground.CUSTOM to stringResource(R.string.lyric_video_background_custom),
+    LyricVideoBackground.CUSTOM_IMAGE to
+        stringResource(R.string.lyric_video_background_custom_image),
 )
 
 /** The sung-word effects on offer. */
@@ -1820,6 +1905,7 @@ private fun <T> StylePickerRow(
     choices: List<Pair<T, String>>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    placeholder: String = "",
 ) {
     val haptics = rememberHaptics()
     var open by remember { mutableStateOf(false) }
@@ -1840,7 +1926,7 @@ private fun <T> StylePickerRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = choices.getOrNull(selectedIndex)?.second.orEmpty(),
+            text = choices.getOrNull(selectedIndex)?.second ?: placeholder,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,

@@ -2001,6 +2001,14 @@
     <string name="lyric_video_clear_selection">Clear</string>
     <string name="lyric_video_background_dominant">Dominant colour</string>
     <string name="lyric_video_background_custom">Custom colour</string>
+    <string name="lyric_video_background_custom_image">Custom image</string>
+    <string name="lyric_video_custom_image_style">Custom image style</string>
+    <string name="lyric_video_custom_image_style_hint">Choose a style</string>
+    <string name="lyric_video_custom_image_blur">Blurred image</string>
+    <string name="lyric_video_custom_image_sharp">Sharp image</string>
+    <string name="lyric_video_custom_image_mono">Monochrome image</string>
+    <string name="lyric_video_custom_image_pick">Choose image</string>
+    <string name="lyric_video_custom_image_change">Change image</string>
     <string name="lyric_video_card_style">Card style</string>
     <string name="lyric_video_card_glass">Glass</string>
     <string name="lyric_video_card_solid">Solid</string>

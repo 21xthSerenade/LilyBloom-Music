@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.lyricvideo
 
+import android.graphics.Bitmap
+
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
@@ -892,6 +894,9 @@ internal enum class LyricVideoBackground {
     /** A colour the listener picked. */
     CUSTOM,
 
+    /** An image the listener picked. */
+    CUSTOM_IMAGE,
+
     /** One flat colour, following the app's light or dark theme. */
     PLAIN,
 
@@ -916,6 +921,9 @@ internal enum class LyricVideoBackground {
     /** Pale neutral pools of the palette, light in both themes. */
     MESH,
 }
+
+/** How a picked background image is treated; none until the listener chooses. */
+internal enum class LyricVideoCustomImageStyle { BLUR, SHARP, MONO }
 
 /** How the card or panel the words sit in is surfaced. */
 internal enum class LyricVideoCardStyle {
@@ -1124,6 +1132,10 @@ internal data class LyricVideoOptions(
     val frameRate: LyricVideoFrameRate = LyricVideoFrameRate.FPS60,
     /** The picked ground colour, when [background] is CUSTOM. */
     val customColor: Int = LYRIC_VIDEO_CUSTOM_COLORS.first(),
+    /** The picked ground image, when [background] is CUSTOM_IMAGE. */
+    val customImage: Bitmap? = null,
+    /** Its treatment, deliberately unchosen by default. */
+    val customImageStyle: LyricVideoCustomImageStyle? = null,
     /** Where the mandatory LilyBloom Music watermark pill stands. */
     val watermarkPosition: WatermarkPosition = WatermarkPosition.BOTTOM_CENTER,
 ) {

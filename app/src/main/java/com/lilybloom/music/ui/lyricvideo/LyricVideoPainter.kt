@@ -331,7 +331,9 @@ internal class LyricVideoPainter(
     /** Whether the ground is a picture rather than a colour. */
     private val groundBusy: Boolean = options.background == LyricVideoBackground.ARTWORK_BLUR ||
         options.background == LyricVideoBackground.ARTWORK_SHARP ||
-        options.background == LyricVideoBackground.ARTWORK_MONO
+        options.background == LyricVideoBackground.ARTWORK_MONO ||
+        (options.background == LyricVideoBackground.CUSTOM_IMAGE &&
+            options.customImage != null && options.customImageStyle != null)
 
     /** Whether white words contrast more than near-black ones here. */
     private val groundDark: Boolean =
@@ -3583,6 +3585,15 @@ internal class LyricVideoPainter(
                 drawArtworkGround(canvas, blur = false, mono = false)
             LyricVideoBackground.ARTWORK_MONO ->
                 drawArtworkGround(canvas, blur = false, mono = true)
+            LyricVideoBackground.CUSTOM_IMAGE -> when (options.customImageStyle) {
+                LyricVideoCustomImageStyle.BLUR ->
+                    drawImageGround(canvas, options.customImage, blur = true, mono = false)
+                LyricVideoCustomImageStyle.SHARP ->
+                    drawImageGround(canvas, options.customImage, blur = false, mono = false)
+                LyricVideoCustomImageStyle.MONO ->
+                    drawImageGround(canvas, options.customImage, blur = false, mono = true)
+                null -> drawImageGround(canvas, null, blur = false, mono = false)
+            }
             LyricVideoBackground.NOIR -> {
                 canvas.drawColor(0xFF0A0A0C.toInt())
                 drawPalettePools(canvas, alpha = 52)
@@ -3615,8 +3626,16 @@ internal class LyricVideoPainter(
     }
 
     /** The sleeve across the whole frame, centre-cropped to the frame's shape. */
-    private fun drawArtworkGround(canvas: Canvas, blur: Boolean, mono: Boolean) {
-        val cover = coverBitmap
+    private fun drawArtworkGround(canvas: Canvas, blur: Boolean, mono: Boolean) =
+        drawImageGround(canvas, coverBitmap, blur, mono)
+
+    private fun drawImageGround(
+        canvas: Canvas,
+        image: Bitmap?,
+        blur: Boolean,
+        mono: Boolean,
+    ) {
+        val cover = image
         if (cover == null || cover.width <= 0 || cover.height <= 0) {
             val dominant = tuned(palette.first(), dark = darkTheme, deep = false)
             canvas.drawColor(dominant)

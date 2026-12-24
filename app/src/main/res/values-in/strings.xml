@@ -2066,6 +2066,14 @@
     <string name="lyric_video_clear_selection">Hapus pilihan</string>
     <string name="lyric_video_background_dominant">Warna dominan</string>
     <string name="lyric_video_background_custom">Warna khusus</string>
+    <string name="lyric_video_background_custom_image">Gambar khusus</string>
+    <string name="lyric_video_custom_image_style">Gaya gambar khusus</string>
+    <string name="lyric_video_custom_image_style_hint">Pilih gaya</string>
+    <string name="lyric_video_custom_image_blur">Gambar blur</string>
+    <string name="lyric_video_custom_image_sharp">Gambar tajam</string>
+    <string name="lyric_video_custom_image_mono">Gambar monokrom</string>
+    <string name="lyric_video_custom_image_pick">Pilih gambar</string>
+    <string name="lyric_video_custom_image_change">Ganti gambar</string>
     <string name="lyric_video_card_style">Gaya kartu</string>
     <string name="lyric_video_card_glass">Kaca</string>
     <string name="lyric_video_card_solid">Padat</string>
