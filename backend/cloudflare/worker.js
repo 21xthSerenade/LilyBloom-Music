@@ -391,6 +391,12 @@ export class PartyRoom {
     if (this.state) await this.ctx.storage.put("state", this.state);
   }
 
+  saveSoon() {
+    const saving = this.save();
+    if (this.ctx.waitUntil) this.ctx.waitUntil(saving);
+    else saving.catch(() => {});
+  }
+
   connectedMemberIds() {
     const ids = new Set();
     for (const ws of this.ctx.getWebSockets()) {
@@ -609,7 +615,6 @@ export class PartyRoom {
       return;
     }
     if (changed) {
-      await this.save();
       this.broadcast(this.membersFrame());
     }
     if (connectedIds.size > 0) {
@@ -856,11 +861,9 @@ export class PartyRoom {
       const action = frame.action;
       if (action === "send") {
         const message = this.sendChat(member, frame);
-        await this.save();
         this.broadcast({ type: "chat", message, serverMs: nowMs() });
       } else if (action === "delete") {
         const message = this.deleteChat(member, String(frame.messageId || ""));
-        await this.save();
         this.broadcast({ type: "chat", message, serverMs: nowMs() });
         this.broadcast({
           type: "chat",
@@ -870,14 +873,12 @@ export class PartyRoom {
         });
       } else if (action === "react") {
         const message = this.reactToChat(member, String(frame.messageId || ""), String(frame.emoji || ""));
-        await this.save();
         this.broadcast({ type: "chat", message, serverMs: nowMs() });
       } else if (action === "pin") {
         if (typeof frame.pinned !== "boolean") {
           throw new PartyError(422, "invalid_pin", "Pin must be enabled or disabled.");
         }
         this.pinChat(member, String(frame.messageId || ""), frame.pinned);
-        await this.save();
         this.broadcast({
           type: "chat",
           action: "pinned",
@@ -899,11 +900,11 @@ export class PartyRoom {
           throw new PartyError(422, "invalid_mute", "Chat mute must be enabled or disabled.");
         }
         this.setChatMuted(member, String(frame.memberId || ""), frame.muted);
-        await this.save();
         this.broadcast(this.membersFrame());
       } else {
         throw new PartyError(422, "unknown_chat_action", "Unknown chat action.");
       }
+      if (action !== "typing") this.saveSoon();
     } catch (error) {
       if (error instanceof PartyError) sendError(error);
       else throw error;
@@ -1358,7 +1359,6 @@ export class PartyRoom {
       return;
     }
     this.state.touchedAtMs = nowMs();
-    await this.save();
     if (this.state.playback.queueSeq !== queueBefore) {
       this.broadcast(this.queueFrame());
     }
@@ -1367,6 +1367,7 @@ export class PartyRoom {
       this.broadcast(this.membersFrame());
     }
     if (!quiet) this.broadcast(this.activityFrame(member, action, frame));
+    this.saveSoon();
   }
 }
 

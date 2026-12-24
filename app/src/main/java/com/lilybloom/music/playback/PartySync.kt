@@ -398,10 +398,10 @@ class PartySync(
         val localItems = if (rawTrackIndex >= 0) {
             val pastAndCurrent = rawLocalItems.subList(0, rawTrackIndex + 1)
             val upcoming = rawLocalItems.subList(rawTrackIndex + 1, rawLocalItems.size)
-                .filter { it.queueTier != QueueTier.CONTEXT }
+                .filter { it.queueTier != QueueTier.CONTEXT && it.queueTier != QueueTier.AUTOPLAY && !it.fromAutoplay }
             pastAndCurrent + upcoming
         } else {
-            rawLocalItems.filter { it.queueTier != QueueTier.CONTEXT }
+            rawLocalItems.filter { it.queueTier != QueueTier.CONTEXT && it.queueTier != QueueTier.AUTOPLAY && !it.fromAutoplay }
         }
 
         val localIds = localItems.map { it.mediaId }
@@ -493,7 +493,7 @@ class PartySync(
         if (currentIndex >= 0 && currentIndex + 1 < exo.mediaItemCount) {
             val toKeep = (currentIndex + 1 until exo.mediaItemCount)
                 .map { exo.getMediaItemAt(it) }
-                .filter { it.queueTier != QueueTier.CONTEXT }
+                .filter { it.queueTier != QueueTier.CONTEXT && it.queueTier != QueueTier.AUTOPLAY && !it.fromAutoplay }
             if (toKeep.size != exo.mediaItemCount - (currentIndex + 1)) {
                 exo.replaceMediaItems(currentIndex + 1, exo.mediaItemCount, toKeep)
             }

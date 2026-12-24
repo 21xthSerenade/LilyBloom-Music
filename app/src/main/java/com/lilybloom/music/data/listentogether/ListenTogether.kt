@@ -964,16 +964,51 @@ object ListenTogether {
 
     fun seek(positionMs: Long) = control("seek") { put("positionMs", positionMs) }
 
-    fun next() = control("next") {}
+    fun next() {
+        optimisticStep(1)
+        control("next") {}
+    }
 
-    fun previous() = control("previous") {}
+    fun previous() {
+        optimisticStep(-1)
+        control("previous") {}
+    }
 
-    fun setTrack(track: PartyTrack, positionMs: Long = 0, isPlaying: Boolean = true) =
+    private fun optimisticStep(delta: Int) {
+        _state.update { current ->
+            val target = current.queue.index + delta
+            val track = current.queue.items.getOrNull(target) ?: return@update current
+            current.copy(
+                playback = current.playback.copy(
+                    track = track, isPlaying = true, positionMs = 0L,
+                    queueIndex = target, skipVotes = 0, skipVoters = emptyList(),
+                ),
+                queue = current.queue.copy(index = target),
+            )
+        }
+    }
+
+    fun setTrack(track: PartyTrack, positionMs: Long = 0, isPlaying: Boolean = true) {
+        _state.update { current ->
+            val index = current.queue.items.indexOfFirst { it.videoId == track.videoId }
+            current.copy(
+                playback = current.playback.copy(
+                    track = track,
+                    isPlaying = isPlaying,
+                    positionMs = positionMs,
+                    queueIndex = if (index >= 0) index else current.playback.queueIndex,
+                    skipVotes = 0,
+                    skipVoters = emptyList(),
+                ),
+                queue = if (index >= 0) current.queue.copy(index = index) else current.queue,
+            )
+        }
         control("setTrack") {
             put("track", json.encodeToJsonElement(PartyTrack.serializer(), track))
             put("positionMs", positionMs)
             put("isPlaying", isPlaying)
         }
+    }
 
     fun setQueue(queue: List<PartyTrack>, index: Int) = control("setQueue") {
         put("queue", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(PartyTrack.serializer()), queue))
@@ -990,7 +1025,10 @@ object ListenTogether {
         if (index != null) put("index", index)
     }
 
-    fun queueClear() = control("queueClear") {}
+    fun queueClear() {
+        control("queueClear") {}
+        setAutoplay(false)
+    }
 
     fun queueMove(fromIndex: Int, toIndex: Int, videoId: String? = null) = control("queueMove") {
         put("fromIndex", fromIndex)

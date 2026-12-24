@@ -16,7 +16,7 @@ const val MAX_QUEUED_AUTOPLAY = 10
 
 /** Whether AutoPlay is on for the music this device is playing. */
 fun autoplayEnabledFor(party: ListenTogether.State, localPreference: Boolean): Boolean =
-    if (party.inParty) party.playback.autoplayEnabled else localPreference
+    if (party.inParty) false else localPreference
 
 /** The one device in a party that tops the queue up, or null if there is none. */
 fun autoplaySupplierId(party: ListenTogether.State): String? {
