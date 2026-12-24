@@ -1376,9 +1376,10 @@ private fun PartyChatBubble(
                     }
                 }
             }
-            if (imageViewerOpen && !message.deleted && message.image != null) {
+            val viewerImage = message.image
+            if (imageViewerOpen && !message.deleted && viewerImage != null) {
                 PartyImageViewer(
-                    imageData = message.image,
+                    imageData = viewerImage,
                     onDismiss = { imageViewerOpen = false },
                 )
             }
