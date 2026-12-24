@@ -2590,7 +2590,7 @@
     <string name="glass_stage_exit">Sair</string>
     <string name="glass_stage_lyrics">Letra</string>
     <string name="glass_stage_no_lyrics">Ainda não há letra para esta música.</string>
-    <string name="glass_stage_player_display">Vista do leitor</string>
+    <string name="glass_stage_player_display">Modo do reprodutor</string>
     <string name="glass_stage_upright">Vertical</string>
     <string name="glass_stage_classic">Clássico</string>
     <string name="glass_stage_queue">Fila</string>

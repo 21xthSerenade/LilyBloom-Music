@@ -2580,7 +2580,7 @@
     <string name="glass_stage_exit">बाहर निकलें</string>
     <string name="glass_stage_lyrics">गीत</string>
     <string name="glass_stage_no_lyrics">इस गाने के लिए अभी गीत नहीं हैं।</string>
-    <string name="glass_stage_player_display">प्लेयर दृश्य</string>
+    <string name="glass_stage_player_display">प्लेयर मोड</string>
     <string name="glass_stage_upright">सीधा</string>
     <string name="glass_stage_classic">क्लासिक</string>
     <string name="glass_stage_queue">कतार</string>

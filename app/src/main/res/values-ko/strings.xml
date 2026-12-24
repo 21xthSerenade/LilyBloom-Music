@@ -2427,7 +2427,7 @@
     <string name="glass_stage_exit">나가기</string>
     <string name="glass_stage_lyrics">가사</string>
     <string name="glass_stage_no_lyrics">이 곡의 가사가 아직 없습니다.</string>
-    <string name="glass_stage_player_display">플레이어 화면</string>
+    <string name="glass_stage_player_display">플레이어 모드</string>
     <string name="glass_stage_upright">세로</string>
     <string name="glass_stage_classic">클래식</string>
     <string name="glass_stage_queue">대기열</string>

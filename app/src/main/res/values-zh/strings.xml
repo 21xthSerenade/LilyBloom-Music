@@ -2551,7 +2551,7 @@
     <string name="glass_stage_exit">退出</string>
     <string name="glass_stage_lyrics">歌词</string>
     <string name="glass_stage_no_lyrics">这首歌暂无歌词。</string>
-    <string name="glass_stage_player_display">播放器显示</string>
+    <string name="glass_stage_player_display">播放器模式</string>
     <string name="glass_stage_upright">竖屏</string>
     <string name="glass_stage_classic">经典</string>
     <string name="glass_stage_queue">队列</string>

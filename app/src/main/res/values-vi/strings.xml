@@ -2491,7 +2491,7 @@
     <string name="glass_stage_exit">Thoát</string>
     <string name="glass_stage_lyrics">Lời bài hát</string>
     <string name="glass_stage_no_lyrics">Chưa có lời cho bài hát này.</string>
-    <string name="glass_stage_player_display">Hiển thị trình phát</string>
+    <string name="glass_stage_player_display">Chế độ trình phát</string>
     <string name="glass_stage_upright">Dọc</string>
     <string name="glass_stage_classic">Cổ điển</string>
     <string name="glass_stage_queue">Hàng đợi</string>

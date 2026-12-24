@@ -2557,7 +2557,7 @@
     <string name="glass_stage_exit">ออก</string>
     <string name="glass_stage_lyrics">เนื้อเพลง</string>
     <string name="glass_stage_no_lyrics">ยังไม่มีเนื้อเพลงสำหรับเพลงนี้</string>
-    <string name="glass_stage_player_display">มุมมองเครื่องเล่น</string>
+    <string name="glass_stage_player_display">โหมดเครื่องเล่น</string>
     <string name="glass_stage_upright">แนวตั้ง</string>
     <string name="glass_stage_classic">คลาสสิก</string>
     <string name="glass_stage_queue">คิว</string>

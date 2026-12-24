@@ -2580,7 +2580,7 @@
     <string name="glass_stage_exit">Beenden</string>
     <string name="glass_stage_lyrics">Songtext</string>
     <string name="glass_stage_no_lyrics">Noch kein Songtext für diesen Titel.</string>
-    <string name="glass_stage_player_display">Player-Ansicht</string>
+    <string name="glass_stage_player_display">Wiedergabemodus</string>
     <string name="glass_stage_upright">Hochformat</string>
     <string name="glass_stage_classic">Klassisch</string>
     <string name="glass_stage_queue">Warteschlange</string>

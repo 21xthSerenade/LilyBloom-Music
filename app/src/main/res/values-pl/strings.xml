@@ -2633,7 +2633,7 @@
     <string name="glass_stage_exit">Wyjdź</string>
     <string name="glass_stage_lyrics">Tekst</string>
     <string name="glass_stage_no_lyrics">Brak tekstu dla tego utworu.</string>
-    <string name="glass_stage_player_display">Widok odtwarzacza</string>
+    <string name="glass_stage_player_display">Tryb odtwarzacza</string>
     <string name="glass_stage_upright">Pionowy</string>
     <string name="glass_stage_classic">Klasyczny</string>
     <string name="glass_stage_queue">Kolejka</string>

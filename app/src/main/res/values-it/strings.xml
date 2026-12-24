@@ -2524,7 +2524,7 @@
     <string name="glass_stage_exit">Esci</string>
     <string name="glass_stage_lyrics">Testo</string>
     <string name="glass_stage_no_lyrics">Nessun testo ancora per questa canzone.</string>
-    <string name="glass_stage_player_display">Vista lettore</string>
+    <string name="glass_stage_player_display">Modalità lettore</string>
     <string name="glass_stage_upright">Verticale</string>
     <string name="glass_stage_classic">Classico</string>
     <string name="glass_stage_queue">Coda</string>

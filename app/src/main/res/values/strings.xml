@@ -2474,7 +2474,7 @@
     <string name="glass_stage_exit">Exit</string>
     <string name="glass_stage_lyrics">Lyrics</string>
     <string name="glass_stage_no_lyrics">No lyrics for this song yet.</string>
-    <string name="glass_stage_player_display">Player display</string>
+    <string name="glass_stage_player_display">Player mode</string>
     <string name="glass_stage_upright">Upright</string>
     <string name="glass_stage_classic">Classic</string>
     <string name="glass_stage_queue">Queue</string>

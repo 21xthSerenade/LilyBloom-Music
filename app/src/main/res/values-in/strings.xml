@@ -2567,7 +2567,7 @@
     <string name="glass_stage_exit">Exit</string>
     <string name="glass_stage_lyrics">Lirik</string>
     <string name="glass_stage_no_lyrics">Belum ada lirik untuk lagu ini.</string>
-    <string name="glass_stage_player_display">Tampilan pemutar</string>
+    <string name="glass_stage_player_display">Mode pemutar</string>
     <string name="glass_stage_upright">Tegak</string>
     <string name="glass_stage_classic">Klasik</string>
     <string name="glass_stage_queue">Antrean</string>

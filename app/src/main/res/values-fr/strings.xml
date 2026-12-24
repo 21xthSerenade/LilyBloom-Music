@@ -2586,7 +2586,7 @@
     <string name="glass_stage_exit">Quitter</string>
     <string name="glass_stage_lyrics">Paroles</string>
     <string name="glass_stage_no_lyrics">Pas encore de paroles pour cette chanson.</string>
-    <string name="glass_stage_player_display">Affichage du lecteur</string>
+    <string name="glass_stage_player_display">Mode lecteur</string>
     <string name="glass_stage_upright">Portrait</string>
     <string name="glass_stage_classic">Classique</string>
     <string name="glass_stage_queue">File d\'attente</string>

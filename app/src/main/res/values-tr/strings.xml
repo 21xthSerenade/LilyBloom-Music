@@ -2537,7 +2537,7 @@
     <string name="glass_stage_exit">Çıkış</string>
     <string name="glass_stage_lyrics">Şarkı sözü</string>
     <string name="glass_stage_no_lyrics">Bu şarkı için henüz söz yok.</string>
-    <string name="glass_stage_player_display">Oynatıcı görünümü</string>
+    <string name="glass_stage_player_display">Oynatıcı modu</string>
     <string name="glass_stage_upright">Dikey</string>
     <string name="glass_stage_classic">Klasik</string>
     <string name="glass_stage_queue">Sıra</string>

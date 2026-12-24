@@ -2445,7 +2445,7 @@
     <string name="glass_stage_exit">Avsluta</string>
     <string name="glass_stage_lyrics">Text</string>
     <string name="glass_stage_no_lyrics">Ingen text för den här låten ännu.</string>
-    <string name="glass_stage_player_display">Spelarvy</string>
+    <string name="glass_stage_player_display">Spelarläge</string>
     <string name="glass_stage_upright">Stående</string>
     <string name="glass_stage_classic">Klassisk</string>
     <string name="glass_stage_queue">Kö</string>

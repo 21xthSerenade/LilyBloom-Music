@@ -2625,7 +2625,7 @@
     <string name="glass_stage_exit">Выход</string>
     <string name="glass_stage_lyrics">Текст</string>
     <string name="glass_stage_no_lyrics">Для этой песни пока нет текста.</string>
-    <string name="glass_stage_player_display">Вид плеера</string>
+    <string name="glass_stage_player_display">Режим плеера</string>
     <string name="glass_stage_upright">Вертикальный</string>
     <string name="glass_stage_classic">Классический</string>
     <string name="glass_stage_queue">Очередь</string>

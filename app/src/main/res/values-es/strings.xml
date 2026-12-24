@@ -2557,7 +2557,7 @@
     <string name="glass_stage_exit">Salir</string>
     <string name="glass_stage_lyrics">Letra</string>
     <string name="glass_stage_no_lyrics">Aún no hay letra para esta canción.</string>
-    <string name="glass_stage_player_display">Vista del reproductor</string>
+    <string name="glass_stage_player_display">Modo de reproductor</string>
     <string name="glass_stage_upright">Vertical</string>
     <string name="glass_stage_classic">Clásico</string>
     <string name="glass_stage_queue">Cola</string>
