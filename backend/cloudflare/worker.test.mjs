@@ -114,6 +114,11 @@ test("chat lifecycle with reply, reaction, mute, and host delete", async () => {
     type: "chat", action: "react", messageId: chatFrame.message.id, emoji: "❤️",
   }));
   assert.deepEqual(room.state.chatMessages[0].reactions["❤️"], [host.memberId]);
+  await room.webSocketMessage(hostSocket, JSON.stringify({
+    type: "chat", action: "react", messageId: chatFrame.message.id, emoji: "🔥",
+  }));
+  assert.deepEqual(room.state.chatMessages[0].reactions, { "🔥": [host.memberId] },
+    "one reaction per member, picking another moves it");
 
   await room.webSocketMessage(hostSocket, JSON.stringify({
     type: "chat", action: "mute", memberId: listener.memberId, muted: true,

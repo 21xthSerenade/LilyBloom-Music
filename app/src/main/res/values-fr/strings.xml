@@ -937,7 +937,7 @@
 
     <string name="liquid_glass_subtitle">Effet de verre réfracté sur la barre flottante. Android 12+ uniquement.</string>
 
-    <string name="liquid_glass_unavailable">Nécessite Android 13 ou plus récent</string>
+    <string name="liquid_glass_unavailable">Nécessite Android 12 ou plus récent</string>
 
     <string name="listen_as">Écouter en tant que</string>
 

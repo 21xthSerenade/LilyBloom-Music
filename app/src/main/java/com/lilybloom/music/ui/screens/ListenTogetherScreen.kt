@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -133,8 +134,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.components.iosMenuPanel
-import com.lilybloom.music.ui.components.IosMenuDragProvider
-import com.lilybloom.music.ui.components.IosMenuRow
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
 import com.lilybloom.music.data.listentogether.PartyChatMessage
@@ -841,7 +840,13 @@ internal fun PartyChat(
     // Reply is typing: focus again once the menu popup has actually gone,
     // in case the first request landed while it still held window focus.
     LaunchedEffect(replyTo?.id) {
-        if (replyTo != null && !muted) focusComposer()
+        if (replyTo != null && !muted) {
+            // Let the menu popup finish handing window focus back and the
+            // room re-pin soft input before the IME opens, or the window
+            // resizes under the inset and the composer floats far away.
+            kotlinx.coroutines.delay(160L)
+            focusComposer()
+        }
     }
     val pinnedMessage = messages.firstOrNull { it.id == pinnedMessageId && !it.deleted }
     val scope = rememberCoroutineScope()
@@ -1514,7 +1519,6 @@ private fun PartyChatBubble(
                     menuOpen = false
                     onPopupAction()
                 }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
-IosMenuDragProvider {
                     DropdownMenuItem(
                         text = {
                             Row(
@@ -1542,16 +1546,24 @@ IosMenuDragProvider {
                         },
                         onClick = {},
                     )
-                    IosMenuRow(label = stringResource(R.string.listen_together_chat_reply), icon = null, onClick = {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.listen_together_chat_reply)) },
+                        onClick = {
                             menuOpen = false
                             onReply()
                         },
                     )
                     if (canPin) {
-                        IosMenuRow(label = stringResource(
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
                                         if (pinned) R.string.listen_together_chat_unpin
                                         else R.string.listen_together_chat_pin,
-                                    ), icon = null, onClick = {
+                                    ),
+                                )
+                            },
+                            onClick = {
                                 onPopupAction()
                                 menuOpen = false
                                 ListenTogether.pinChat(message.id, !pinned)
@@ -1559,16 +1571,16 @@ IosMenuDragProvider {
                         )
                     }
                     if (canDelete) {
-                        IosMenuRow(label = stringResource(R.string.listen_together_chat_delete), icon = null, onClick = {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.listen_together_chat_delete)) },
+                            onClick = {
                                 onPopupAction()
                                 menuOpen = false
                                 ListenTogether.deleteChat(message.id)
                             },
                         )
                     }
-
-}
-}
+                }
             }
             val viewerImage = message.image
             if (imageViewerOpen && !message.deleted && viewerImage != null) {
@@ -1622,25 +1634,44 @@ IosMenuDragProvider {
                 }
             }
             if (message.reactions.isNotEmpty()) {
-                Spacer(Modifier.height(5.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // One combined pill overlapping the bubble's lower edge,
+                // WhatsApp style, in a colour distinct from the bubble.
+                Row(
+                    Modifier
+                        .offset(y = (-10).dp)
+                        .padding(start = if (own) 0.dp else 10.dp, end = if (own) 10.dp else 0.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                            RoundedCornerShape(percent = 50),
+                        )
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     message.reactions.entries.sortedBy { it.key }.forEach { (emoji, memberIds) ->
                         val selected = youMemberId != null && memberIds.contains(youMemberId)
                         Text(
-                            text = "$emoji ${memberIds.size}",
+                            text = if (memberIds.size > 1) "$emoji ${memberIds.size}" else emoji,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
                             modifier = Modifier
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(
                                     if (selected) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    else Color.Transparent,
                                 )
                                 .combinedClickable(onClick = {
                                     onPopupAction()
                                     ListenTogether.reactToChat(message.id, emoji)
                                 })
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }

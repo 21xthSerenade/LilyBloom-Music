@@ -4,9 +4,10 @@ import android.provider.Settings
 import com.lilybloom.music.ui.player.PlayerBackHandler
 import com.lilybloom.music.ui.player.additiveChrome
 import com.lilybloom.music.ui.utils.containSheetGestures
-import com.lilybloom.music.ui.components.glass.GlassBackdrop
-import com.lilybloom.music.ui.components.glass.SnapshotGlassBackdrop
-import com.lilybloom.music.ui.components.glass.lilyGlass
+import com.lilybloom.music.ui.components.backdrop.Backdrop
+import com.lilybloom.music.ui.components.backdrop.drawBackdrop
+import com.lilybloom.music.ui.components.backdrop.effects.blur
+import com.lilybloom.music.ui.components.backdrop.effects.colorControls
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -82,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -158,17 +160,6 @@ internal class MenuDragRegistry {
 }
 
 internal val LocalMenuDragRegistry = compositionLocalOf<MenuDragRegistry?> { null }
-
-/**
- * Gives plain dropdown menus the same tap-hold-drag bubble as the iOS
- * popover: hold an item, slide across items, release to pick, release
- * outside to cancel.
- */
-@Composable
-fun IosMenuDragProvider(content: @Composable () -> Unit) {
-    val registry = remember { MenuDragRegistry() }
-    CompositionLocalProvider(LocalMenuDragRegistry provides registry, content = content)
-}
 
 /** One row's registration with the open menu's [MenuDragRegistry]. */
 internal class MenuDragTargetState {
@@ -272,7 +263,7 @@ val IosMenuWidth = 256.dp
 fun Modifier.iosMenuPanel(
     colors: IosMenuColors = iosMenuColors(),
     translucent: Boolean = false,
-    backdrop: GlassBackdrop? = null,
+    backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
     /** Paints the slab in this instead, as the held-item menu does to match its item's plate. */
     fillOverride: Color? = null,
@@ -313,16 +304,21 @@ fun Modifier.iosMenuShadow(shape: Shape = IosMenuShape): Modifier = shadow(
 )
 
 /** The menu panel's frost drawn from a recorded [backdrop], in [shape] under [fill]. */
-@Composable
-fun Modifier.menuBackdropFrost(backdrop: GlassBackdrop, shape: Shape, fill: Color): Modifier =
-    lilyGlass(
-        backdrop = backdrop,
-        shape = shape,
-        surfaceTint = fill,
-        weakTier = rememberWeakGlassTier(),
-        frost = true,
-        lensScale = 0f,
-    )
+fun Modifier.menuBackdropFrost(backdrop: Backdrop, shape: Shape, fill: Color): Modifier = drawBackdrop(
+    backdrop = backdrop,
+    shape = { shape },
+    effects = {
+        colorControls(saturation = 1.8f)
+        blur(MENU_BLUR.toPx() * MENU_BACKDROP_SCALE)
+    },
+    highlight = null,
+    shadow = null,
+    onDrawSurface = { drawRect(fill) },
+    backdropScale = MENU_BACKDROP_SCALE,
+)
+
+private val MENU_BLUR = 24.dp
+private const val MENU_BACKDROP_SCALE = 0.16f
 
 /** The longest a menu waits for its frost's still before growing without it. */
 private const val STILL_WAIT_MS = 150L
@@ -379,7 +375,6 @@ fun RowScope.IosMenuQuickAction(
         modifier = Modifier
             .weight(1f)
             .fillMaxHeight()
-            .liquidBubblePress(pressed || dragHighlighted, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .background(
                 if (pressed || dragHighlighted) colors.pressed else Color.Transparent,
@@ -436,7 +431,6 @@ fun IosMenuRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
-            .liquidBubblePress(pressed || dragHighlighted, RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (pressed || dragHighlighted) colors.pressed else Color.Transparent,
@@ -511,7 +505,7 @@ fun <T : Any> IosMenuPopover(
     item: T?,
     anchor: Rect?,
     onDismiss: () -> Unit,
-    backdrop: GlassBackdrop? = null,
+    backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
     content: @Composable (T) -> Unit,
 ) {
@@ -561,7 +555,7 @@ fun <T : Any> IosMenuPopover(
             if (progress.value == 0f) {
                 withFrameNanos { }
                 withFrameNanos { }
-                (backdrop as? SnapshotGlassBackdrop)?.takeIf {
+                (backdrop as? SnapshotBackdrop)?.takeIf {
                     isGlassSupported() && !AppSettings.reduceDynamicBlur.value
                 }?.let { still ->
                     withTimeoutOrNull(STILL_WAIT_MS) { snapshotFlow { still.hasStill }.first { it } }

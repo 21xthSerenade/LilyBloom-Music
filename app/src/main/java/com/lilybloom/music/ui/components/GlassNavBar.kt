@@ -295,7 +295,6 @@ private fun GlassNowPlaying(
                 scaleY = pressScale
             }
             .then(modifier)
-            .liquidBubblePress(isPressed, RoundedCornerShape(percent = 50), grow = 1f)
             .clickable(
                 interactionSource = pressSource,
                 indication = null,

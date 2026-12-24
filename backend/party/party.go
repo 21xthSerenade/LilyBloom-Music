@@ -837,23 +837,29 @@ func (p *Party) ReactToChat(member *Member, messageId, emoji string) (*ChatMessa
 		if message.Deleted {
 			return nil, NewPartyError(409, "chat_deleted", "That message was deleted.")
 		}
-		members := message.Reactions[emoji]
-		found := false
-		next := members[:0]
-		for _, id := range members {
+		// One reaction per member per message: another emoji moves it,
+		// the same emoji again removes it.
+		hadSame := false
+		for _, id := range message.Reactions[emoji] {
 			if id == member.MemberId {
-				found = true
-				continue
+				hadSame = true
 			}
-			next = append(next, id)
 		}
-		if !found {
-			next = append(next, member.MemberId)
+		for key, members := range message.Reactions {
+			next := members[:0]
+			for _, id := range members {
+				if id != member.MemberId {
+					next = append(next, id)
+				}
+			}
+			if len(next) == 0 {
+				delete(message.Reactions, key)
+			} else {
+				message.Reactions[key] = next
+			}
 		}
-		if len(next) == 0 {
-			delete(message.Reactions, emoji)
-		} else {
-			message.Reactions[emoji] = next
+		if !hadSame {
+			message.Reactions[emoji] = append(message.Reactions[emoji], member.MemberId)
 		}
 		p.Touch()
 		return message.clone(), nil

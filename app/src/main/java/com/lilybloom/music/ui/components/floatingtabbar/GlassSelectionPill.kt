@@ -5,11 +5,13 @@
  * LiquidGlassLensMotion (pub.dev/packages/liquid_glass_easy, 4.3.4).
  * Copyright (c) 2025 Ahmed Gamil, MIT License.
  *
- * The rendering is LilyBloom Music's own glass engine: the lens refracts the
- * tab bar's exported glass and its recorded tab row rather than a screen capture.
+ * The rendering is LilyBloom Music's own, on the vendored backdrop library: the lens
+ * refracts the tab bar's exported glass and its recorded tab row rather than a
+ * screen capture.
  */
 package com.lilybloom.music.ui.components.floatingtabbar
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,15 +27,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.LocalAppBackdrop
-import com.lilybloom.music.ui.components.glass.CombinedGlassBackdrop
-import com.lilybloom.music.ui.components.glass.LayerGlassBackdrop
-import com.lilybloom.music.ui.components.glass.lilyGlass
+import com.lilybloom.music.ui.components.backdrop.Backdrop
+import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
+import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
+import com.lilybloom.music.ui.components.backdrop.drawBackdrop
+import com.lilybloom.music.ui.components.backdrop.effects.lens
+import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
+import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
 import com.lilybloom.music.ui.components.rememberWeakGlassTier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -453,27 +464,102 @@ internal fun FlatSelectionPill(
 internal fun GlassSelectionPill(
     motion: GlassPillMotion,
     fillColor: Color,
-    barGlass: LayerGlassBackdrop,
-    tabRow: LayerGlassBackdrop,
+    barGlass: LayerBackdrop,
+    tabRow: LayerBackdrop,
     modifier: Modifier,
 ) {
     val page = LocalAppBackdrop.current
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
-        CombinedGlassBackdrop(listOf(page, barGlass, tabRow), fillAfterFirst = {
+        SelectionPillBackdrop(page, barGlass, tabRow) {
             if (glassPerformance) fillColor
             else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
-        })
+        }
+    }
+    val weakTier = rememberWeakGlassTier()
+    val backdropScale = if (weakTier) WEAK_PILL_BACKDROP_SCALE else PILL_BACKDROP_SCALE
+    val shapeLambda = remember(shape) { { shape } }
+    val effects: BackdropEffectScope.() -> Unit =
+        remember(glassPerformance, backdropScale) {
+            {
+                if (!glassPerformance &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                ) {
+                    lens(
+                        refractionHeight = LENS_HEIGHT.toPx() *
+                            motion.glassPresence * backdropScale,
+                        refractionAmount = LENS_AMOUNT.toPx() *
+                            motion.material * backdropScale,
+                        chromaticAberration = true,
+                    )
+                }
+            }
+        }
+    val highlight = remember {
+        {
+            val alpha = motion.material * rimOf(motion.glassPresence)
+            if (alpha > 0f) Highlight.Default.copy(alpha = alpha) else null
+        }
+    }
+    val shadow = remember {
+        {
+            val alpha = motion.material * rimOf(motion.glassPresence)
+            if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
+        }
     }
     Box(
-        modifier.lilyGlass(
+        modifier.drawBackdrop(
             backdrop = backdrop,
-            shape = shape,
-            surfaceTint = Color.Transparent,
-            weakTier = rememberWeakGlassTier(),
-            frost = glassPerformance,
-            lensScale = motion.material * motion.glassPresence,
+            shape = shapeLambda,
+            effects = effects,
+            highlight = highlight,
+            shadow = shadow,
+            backdropScale = backdropScale,
         ),
     )
+}
+
+/** The rim and its shadow are gone by the time the hand-off is 55% through. */
+private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
+
+private const val PILL_BACKDROP_SCALE = 0.25f
+private const val WEAK_PILL_BACKDROP_SCALE = 0.18f
+
+private val LENS_HEIGHT = 12.dp
+private val LENS_AMOUNT = 14.dp
+
+private val PILL_SHADOW = Shadow(
+    radius = 12.dp,
+    offset = DpOffset(0.dp, 2.dp),
+    color = Color.Black.copy(alpha = 0.3f),
+)
+
+/** What the pill refracts, bottom to top: the page, the bar's glass, the selection fill. */
+private class SelectionPillBackdrop(
+    private val page: Backdrop,
+    private val bar: Backdrop,
+    private val tabs: Backdrop,
+    private val fill: () -> Color,
+) : Backdrop {
+
+    override val isCoordinatesDependent: Boolean = true
+
+    override fun DrawScope.drawBackdrop(
+        density: Density,
+        coordinates: LayoutCoordinates?,
+        layerBlock: (GraphicsLayerScope.() -> Unit)?,
+    ) {
+        with(page) { drawBackdrop(density, coordinates, layerBlock) }
+        with(bar) { drawBackdrop(density, coordinates, layerBlock) }
+        val color = fill()
+        if (color.alpha > 0f) {
+            drawRect(
+                color = color,
+                topLeft = Offset(-size.width, -size.height),
+                size = Size(size.width * 3, size.height * 3),
+            )
+        }
+        with(tabs) { drawBackdrop(density, coordinates, layerBlock) }
+    }
 }

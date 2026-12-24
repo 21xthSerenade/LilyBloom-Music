@@ -318,9 +318,6 @@ import com.lilybloom.music.ui.components.LongPressOrigin
 import com.lilybloom.music.ui.components.MenuAnchor
 import com.lilybloom.music.ui.components.menuAnchor
 import com.lilybloom.music.ui.components.IosMenuPopover
-import com.lilybloom.music.ui.components.IosMenuDragProvider
-import com.lilybloom.music.ui.components.IosMenuRow
-import com.lilybloom.music.ui.components.iosMenuPanel
 import com.lilybloom.music.ui.components.SongActionsMenu
 import com.lilybloom.music.ui.components.HeldContextMenu
 import com.lilybloom.music.ui.components.HeldItem
@@ -344,11 +341,11 @@ import com.lilybloom.music.ui.components.FrostedTopBar
 import com.lilybloom.music.ui.components.LastfmLoginAlert
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.glass.LayerGlassBackdrop
-import com.lilybloom.music.ui.components.glass.glassSource
-import com.lilybloom.music.ui.components.glass.rememberLayerGlassBackdrop
-import com.lilybloom.music.ui.components.glass.rememberSnapshotGlassBackdrop
-import com.lilybloom.music.ui.components.glass.snapshotGlassSource
+import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.data.sources.SourceConfig
 import com.lilybloom.music.data.sources.SourceKind
@@ -553,7 +550,7 @@ class MainActivity : AppCompatActivity() {
                             drawContent()
                         }
                     }
-                val appBackdrop = rememberLayerGlassBackdrop(onDraw = paintBackdrop)
+                val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
@@ -665,7 +662,7 @@ private fun LilyBloomApp(
     windowWidth: Dp,
     /** The window's height, measured the same way and for the same reason as [windowWidth]. */
     windowHeight: Dp,
-    appBackdrop: LayerGlassBackdrop,
+    appBackdrop: LayerBackdrop,
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -770,12 +767,12 @@ private fun LilyBloomApp(
     /** The ⋮ or ⋯ the track menu was opened from, for [IosMenuPopover] to hang off. */
     var songMenuAnchor by remember { mutableStateOf<Rect?>(null) }
     /** A still of the player for its ⋯ menu to blur — see the player's sheet below. */
-    val playerBackdrop = rememberSnapshotGlassBackdrop()
+    val playerBackdrop = rememberSnapshotBackdrop()
     /** The player live instead, while it is a full-screen Spotify Canvas. */
-    val livePlayerBackdrop = rememberLayerGlassBackdrop()
+    val livePlayerBackdrop = rememberLayerBackdrop()
     var playerLiveCanvas by remember { mutableStateOf(false) }
     /** The same for a ⋮ or ⋯ menu over a page: a still of everything under it. */
-    val pageBackdrop = rememberSnapshotGlassBackdrop()
+    val pageBackdrop = rememberSnapshotBackdrop()
     /** Holding a row anywhere but the player — the menu without the player's rows. */
     val openSongMenu: (Song) -> Unit = { song ->
         menuFromPlayer = false
@@ -2246,7 +2243,7 @@ private fun LilyBloomApp(
         Row(
             Modifier
                 .fillMaxSize()
-                .snapshotGlassSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
+                .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
@@ -2294,7 +2291,7 @@ private fun LilyBloomApp(
                                 Modifier
                                     .then(
                                         if (glassSamplesBackdrop) {
-                                            Modifier.glassSource(appBackdrop)
+                                            Modifier.layerBackdrop(appBackdrop)
                                         } else {
                                             Modifier
                                         },
@@ -2801,7 +2798,7 @@ private fun LilyBloomApp(
                             )
                             else -> LibraryScreen(
                                 signedIn = signedIn,
-                                state = libraryStateWithCovers,
+                                state = libraryState,
                                 listState = libraryListState,
                                 onShelfItemClick = onLibraryItemClick,
                                 onShelfItemLongPress = onBrowseLongPress,
@@ -3615,8 +3612,8 @@ private fun LilyBloomApp(
                     Box(
                         when {
                             reduceDynamicBlur -> Modifier
-                            playerLiveCanvas -> Modifier.glassSource(livePlayerBackdrop)
-                            else -> Modifier.snapshotGlassSource(playerBackdrop)
+                            playerLiveCanvas -> Modifier.layerBackdrop(livePlayerBackdrop)
+                            else -> Modifier.snapshotBackdropSource(playerBackdrop)
                         }.then(
                             if (reduceDynamicBlur) Modifier else Modifier.hazeSource(playerMenuHaze),
                         ),
@@ -3862,7 +3859,6 @@ private fun LilyBloomApp(
             }
             PlaylistPickerSheet(
                 playlists = choices,
-                coverKeyOf = { playlist -> OfflinePlaylists.PREFIX + playlist.playlistId },
                 loading = false,
                 song = target,
                 startCreating = target == null,
@@ -5609,25 +5605,18 @@ private fun BoxScope.TopChromeHost(
                         DropdownMenu(
                             expanded = librarySortMenuOpen,
                             onDismissRequest = { onLibrarySortMenuOpenChange(false) },
-                            modifier = Modifier.iosMenuPanel(),
-                            containerColor = Color.Transparent,
-                            tonalElevation = 0.dp,
-                            shadowElevation = 0.dp,
                         ) {
-                            IosMenuDragProvider {
-                                LibrarySort.entries.forEach { option ->
-                                    IosMenuRow(
-                                        label = option.localizedLabel(),
-                                        icon = null,
-                                        onClick = {
-                                            AppSettings.setLibrarySort(option)
-                                            onLibrarySortMenuOpenChange(false)
-                                        },
-                                        trailing = if (option == librarySort) {
-                                            { Icon(Icons.Rounded.Check, contentDescription = null) }
-                                        } else null,
-                                    )
-                                }
+                            LibrarySort.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.localizedLabel()) },
+                                    trailingIcon = if (option == librarySort) {
+                                        { Icon(Icons.Rounded.Check, contentDescription = null) }
+                                    } else null,
+                                    onClick = {
+                                        AppSettings.setLibrarySort(option)
+                                        onLibrarySortMenuOpenChange(false)
+                                    },
+                                )
                             }
                         }
                     }

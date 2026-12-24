@@ -1043,7 +1043,7 @@
 
     <string name="liquid_glass_subtitle">フローティング ナビゲーション バーの屈折ガラス効果。Android 12 以降のみ。</string>
 
-    <string name="liquid_glass_unavailable">Android 13 以降が必要です</string>
+    <string name="liquid_glass_unavailable">Android 12 以降が必要です</string>
 
 
     <string name="playlist_action">プレイリスト</string>

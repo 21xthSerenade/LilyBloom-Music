@@ -1532,16 +1532,18 @@ fun SettingsScreen(
                             R.string.liquid_glass_unavailable
                         },
                     ),
+                    enabled = liquidGlassSupported,
                     trailing = {
                         IosSwitch(
                             checked = liquidGlass,
                             onCheckedChange = AppSettings::setLiquidGlass,
+                            enabled = liquidGlassSupported,
                         )
                     },
                     onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
                 )
             }
-            if (liquidGlass) {
+            if (liquidGlass && liquidGlassSupported) {
                 val glassPerformanceTitle = stringResource(R.string.glass_performance)
                 row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
                     SettingsSubRow(

@@ -68,7 +68,6 @@ import com.lilybloom.music.playback.EqLayout
 import com.lilybloom.music.playback.EqualizerPreset
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
-import com.lilybloom.music.ui.components.glass.rainbowRimBrush
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -323,12 +322,6 @@ private fun TonePad(
     val latestX by rememberUpdatedState(x)
     val latestY by rememberUpdatedState(y)
     val currentOnChange by rememberUpdatedState(onChange)
-    var held by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(
-        targetValue = if (held && enabled) 1.35f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "tonePadBubble",
-    )
 
     val animatedX by animateFloatAsState(
         targetValue = x.toFloat(),
@@ -351,7 +344,6 @@ private fun TonePad(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
-                    held = true
                     var lastX = latestX
                     var lastY = latestY
                     fun report(offset: Offset) {
@@ -369,7 +361,6 @@ private fun TonePad(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             change.consume()
-                            held = false
                             break
                         }
                         if (change.positionChanged()) {
@@ -411,15 +402,7 @@ private fun TonePad(
                 center = puckCentre.copy(y = puckCentre.y + ring),
             )
         }
-        drawCircle(color = puckColor, radius = inset * grow, center = puckCentre)
-        if (held) {
-            drawCircle(
-                brush = rainbowRimBrush(0.9f),
-                radius = inset * grow,
-                center = puckCentre,
-                style = Stroke(width = 1.6.dp.toPx()),
-            )
-        }
+        drawCircle(color = puckColor, radius = inset, center = puckCentre)
     }
 }
 
@@ -576,12 +559,6 @@ private fun BandFader(
     val range = EqLayout.MANUAL_RANGE_DB
     val latest by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onChange)
-    var held by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(
-        targetValue = if (held && enabled) 1.35f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "eqSliderBubble",
-    )
 
     Canvas(
         modifier = Modifier
@@ -592,7 +569,6 @@ private fun BandFader(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
-                    held = true
                     var last = latest
                     fun report(offset: Offset) {
                         val inset = KNOB_RADIUS.toPx()
@@ -612,7 +588,6 @@ private fun BandFader(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             change.consume()
-                            held = false
                             break
                         }
                         if (change.positionChanged()) {
@@ -655,8 +630,8 @@ private fun BandFader(
             radius = inset + 1.5f,
             center = Offset(centreX, knobY + 1.5f),
         )
-        drawCircle(color = knobColor, radius = inset * grow, center = Offset(centreX, knobY))
-        drawCircle(brush = if (held) rainbowRimBrush(0.9f) else androidx.compose.ui.graphics.SolidColor(trackColor), radius = inset * grow, center = Offset(centreX, knobY), style = Stroke(width = if (held) 1.6.dp.toPx() else 1.dp.toPx()))
+        drawCircle(color = knobColor, radius = inset, center = Offset(centreX, knobY))
+        drawCircle(color = trackColor, radius = inset, center = Offset(centreX, knobY), style = Stroke(width = 1.dp.toPx()))
     }
 }
 
@@ -713,12 +688,6 @@ private fun PercentSliderRow(
     val range = EqLayout.TONE_PERCENT_RANGE
     val latest by rememberUpdatedState(percent)
     val currentOnChange by rememberUpdatedState(onChange)
-    var held by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(
-        targetValue = if (held && enabled) 1.35f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "eqSliderBubble",
-    )
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -749,7 +718,6 @@ private fun PercentSliderRow(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        held = true
                         var last = latest
                         fun report(offset: Offset) {
                             val inset = KNOB_RADIUS.toPx()
@@ -769,7 +737,6 @@ private fun PercentSliderRow(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 change.consume()
-                                held = false
                                 break
                             }
                             if (change.positionChanged()) {
@@ -812,8 +779,8 @@ private fun PercentSliderRow(
                 radius = inset + 1.5f,
                 center = Offset(knobX, centreY + 1.5f),
             )
-            drawCircle(color = knobColor, radius = inset * grow, center = Offset(knobX, centreY))
-            drawCircle(brush = if (held) rainbowRimBrush(0.9f) else androidx.compose.ui.graphics.SolidColor(trackColor), radius = inset * grow, center = Offset(knobX, centreY), style = Stroke(width = if (held) 1.6.dp.toPx() else 1.dp.toPx()))
+            drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
+            drawCircle(color = trackColor, radius = inset, center = Offset(knobX, centreY), style = Stroke(width = 1.dp.toPx()))
         }
     }
 }
@@ -834,12 +801,6 @@ private fun KnobControl(
     val rimColor = MaterialTheme.colorScheme.onSurfaceVariant
     val latest by rememberUpdatedState(fraction)
     val currentOnChange by rememberUpdatedState(onFractionChange)
-    var held by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(
-        targetValue = if (held && enabled) 1.35f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "eqSliderBubble",
-    )
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -851,7 +812,6 @@ private fun KnobControl(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        held = true
                         val startFraction = latest
                         var last = startFraction
                         fun report(offset: Offset) {
@@ -870,7 +830,6 @@ private fun KnobControl(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 change.consume()
-                                held = false
                                 break
                             }
                             if (change.positionChanged()) {
@@ -915,10 +874,10 @@ private fun KnobControl(
                     radius = knobRadius + 1.5f,
                     center = centre.copy(y = centre.y + 1.5f),
                 )
-                drawCircle(color = knobColor, radius = knobRadius * (1f + (grow - 1f) * 0.25f), center = centre)
+                drawCircle(color = knobColor, radius = knobRadius, center = centre)
                 drawCircle(
-                    brush = if (held) rainbowRimBrush(0.9f) else androidx.compose.ui.graphics.SolidColor(rimColor.copy(alpha = 0.35f)),
-                    radius = knobRadius * (1f + (grow - 1f) * 0.25f),
+                    color = rimColor.copy(alpha = 0.35f),
+                    radius = knobRadius,
                     center = centre,
                     style = Stroke(width = 1.dp.toPx()),
                 )
@@ -962,12 +921,6 @@ private fun BalanceControl(
     val knobColor = Color.White
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
-    var held by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(
-        targetValue = if (held && enabled) 1.35f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
-        label = "eqSliderBubble",
-    )
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -999,7 +952,6 @@ private fun BalanceControl(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        held = true
                         var last = latest
                         fun report(offset: Offset) {
                             val inset = KNOB_RADIUS.toPx()
@@ -1019,7 +971,6 @@ private fun BalanceControl(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 change.consume()
-                                held = false
                                 break
                             }
                             if (change.positionChanged()) {
@@ -1056,8 +1007,8 @@ private fun BalanceControl(
                 radius = inset + 1.5f,
                 center = Offset(knobX, centreY + 1.5f),
             )
-            drawCircle(color = knobColor, radius = inset * grow, center = Offset(knobX, centreY))
-            drawCircle(brush = if (held) rainbowRimBrush(0.9f) else androidx.compose.ui.graphics.SolidColor(trackColor), radius = inset * grow, center = Offset(knobX, centreY), style = Stroke(width = if (held) 1.6.dp.toPx() else 1.dp.toPx()))
+            drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
+            drawCircle(color = trackColor, radius = inset, center = Offset(knobX, centreY), style = Stroke(width = 1.dp.toPx()))
         }
     }
 }

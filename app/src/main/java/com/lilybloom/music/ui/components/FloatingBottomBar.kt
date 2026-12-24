@@ -299,16 +299,6 @@ fun FloatingBottomBar(
                                     dragTargetPx = Float.NaN
                                 }
                             }
-                            if (dragging && !cancelled &&
-                                (change.position.x < -viewConfiguration.touchSlop ||
-                                    change.position.x > size.width + viewConfiguration.touchSlop ||
-                                    change.position.y < -viewConfiguration.touchSlop ||
-                                    change.position.y > size.height + viewConfiguration.touchSlop)
-                            ) {
-                                cancelled = true
-                                bubblePressed = false
-                                dragTargetPx = Float.NaN
-                            }
                             if (dragging && !cancelled) {
                                 change.consume()
                                 dragTargetPx = targetFor(change.position.x)

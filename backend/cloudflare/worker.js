@@ -1016,11 +1016,16 @@ export class PartyRoom {
     if (message.deleted) {
       throw new PartyError(409, "chat_deleted", "That message was deleted.");
     }
-    const members = message.reactions[emoji] || [];
-    message.reactions[emoji] = members.includes(member.memberId)
-      ? members.filter((id) => id !== member.memberId)
-      : [...members, member.memberId];
-    if (message.reactions[emoji].length === 0) delete message.reactions[emoji];
+    // One reaction per member per message: picking another emoji moves
+    // the member's reaction, picking the same one again removes it.
+    const hadSame = (message.reactions[emoji] || []).includes(member.memberId);
+    for (const key of Object.keys(message.reactions)) {
+      message.reactions[key] = message.reactions[key].filter((id) => id !== member.memberId);
+      if (message.reactions[key].length === 0) delete message.reactions[key];
+    }
+    if (!hadSame) {
+      message.reactions[emoji] = [...(message.reactions[emoji] || []), member.memberId];
+    }
     this.state.touchedAtMs = nowMs();
     return message;
   }

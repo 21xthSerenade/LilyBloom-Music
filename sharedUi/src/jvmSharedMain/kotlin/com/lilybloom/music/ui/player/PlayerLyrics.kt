@@ -140,7 +140,7 @@ import com.lilybloom.music.data.lyrics.isGeniusSectionHeader
 import com.lilybloom.music.data.lyrics.GrowingWord
 import com.lilybloom.music.data.lyrics.LyricAlignment
 import com.lilybloom.music.data.lyrics.LyricLine
-import com.lilybloom.music.data.lyrics.LYRIC_LEAD_MS
+import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
 import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
@@ -341,8 +341,9 @@ private val GAP_DOT_GAP = 5.dp
 private const val GAP_DOT_REST = 0.25f
 private const val GAP_REST_SCALE = 0.76f
 
-/** How long the panel takes to settle on a new line: the one global lyric lead. */
-private const val SCROLL_LEAD_MS = LYRIC_LEAD_MS
+/** How long the panel takes to settle on a new line, and how far ahead it starts. */
+private const val SCROLL_LEAD_MIN_MS = 450L
+private const val SCROLL_LEAD_MAX_MS = 600L
 
 /** The curve every handover runs on: away quickly, in slowly and softly. */
 private val LYRIC_EASING = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
@@ -359,7 +360,13 @@ private class ScrollRun(val id: Int, val delta: Float, val durationMs: Int) {
 }
 
 /** How long before a line lands the panel starts moving to it. */
-private fun scrollLead(): Long = SCROLL_LEAD_MS
+private fun scrollLead(lines: List<LyricLine>, positionMs: Long): Long {
+    val current = lines.indexOfLast { it.timeMs <= positionMs }
+    if (current < 0) return SCROLL_LEAD_MIN_MS
+    val next = lines.getOrNull(current + 1) ?: return SCROLL_LEAD_MIN_MS
+    val gap = next.timeMs - lines[current].endMs
+    return gap.coerceIn(SCROLL_LEAD_MIN_MS, SCROLL_LEAD_MAX_MS)
+}
 
 /** How far a finger has to carry the lyric list before the player below it gets out of the. */
 private val CONTROLS_SCROLL_SLOP = 20.dp
@@ -1851,7 +1858,7 @@ internal fun LyricsPanel(
                     placed = true
                 }
                 visible != null -> {
-                    val span = scrollLead().toInt()
+                    val span = scrollLead(lines, clock.longValue + LYRIC_LINE_LEAD_BEYOND_WORD_MS).toInt()
                     val distance = (visible.offset - focusOffset(visible.size)).toFloat()
                     run = ScrollRun(run.id + 1, distance, span)
                     listState.animateScrollBy(

@@ -388,7 +388,7 @@
     <string name="disable_blend_effects_subtitle">플레이어 아이콘, 텍스트, 어두운 메뉴를 앨범 아트 색으로 물들이지 않고 흰색으로 표시합니다</string>
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">플로팅 탐색 막대에 사실적인 유리 질감을 적용합니다. Android 12 이상, GPU 사용량 증가.</string>
-    <string name="liquid_glass_unavailable">Android 13 이상 필요</string>
+    <string name="liquid_glass_unavailable">Android 12 이상 필요</string>
     <string name="full_screen_cover_art">전체화면 앨범 아트</string>
     <string name="player_theme">플레이어 테마</string>
     <string name="player_theme_default">기본</string>

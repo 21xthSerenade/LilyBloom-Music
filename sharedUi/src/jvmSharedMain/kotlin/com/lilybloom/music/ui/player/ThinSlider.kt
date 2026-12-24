@@ -271,30 +271,6 @@ fun ThinSlider(
                     )
                 }
             }
-            if (dragging) {
-                val bubbleCentre = Offset(
-                    filled.coerceIn(size.height / 2f, size.width - size.height / 2f),
-                    size.height / 2f,
-                )
-                val bubbleRadius = size.height * 0.52f
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.18f),
-                    radius = bubbleRadius,
-                    center = bubbleCentre,
-                )
-                drawCircle(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(
-                            Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFF7CFFB2),
-                            Color(0xFF4FC3F7), Color(0xFFB388FF), Color(0xFFFF5F6D),
-                        ),
-                        center = bubbleCentre,
-                    ),
-                    radius = bubbleRadius,
-                    center = bubbleCentre,
-                    style = Stroke(width = 1.6.dp.toPx()),
-                )
-            }
         }
         AnimatedVisibility(
             visible = sheenVisible,

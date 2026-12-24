@@ -946,7 +946,7 @@
 
     <string name="liquid_glass_subtitle">Efek kaca pada bilah navigasi. Khusus Android 12+.</string>
 
-    <string name="liquid_glass_unavailable">Memerlukan Android 13 atau yang lebih baru</string>
+    <string name="liquid_glass_unavailable">Memerlukan Android 12 atau yang lebih baru</string>
 
     <string name="listen_as">Dengarkan sebagai</string>
 

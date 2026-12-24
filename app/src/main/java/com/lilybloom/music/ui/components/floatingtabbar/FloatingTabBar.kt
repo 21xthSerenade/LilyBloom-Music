@@ -120,9 +120,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.GlassSpring
 import com.lilybloom.music.ui.components.LocalGlassExport
-import com.lilybloom.music.ui.components.glass.GlassGovernor
-import com.lilybloom.music.ui.components.glass.glassSource
-import com.lilybloom.music.ui.components.glass.rememberLayerGlassBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
@@ -254,7 +253,6 @@ class FloatingTabBarScrollConnection(
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (available.y != 0f) GlassGovernor.reportScroll()
         // If behavior is Never, don't change state
         if (inlineBehavior == FloatingTabBarInlineBehavior.Never) {
             return Offset.Zero
@@ -699,8 +697,8 @@ private fun SharedTransitionScope.ExpandedTabs(
     val pill = remember { GlassPillMotion(coroutineScope, selectedTabIndex.coerceAtLeast(0)) }
     pill.reduceMotion = reduceAnimation
     val glassPill = isGlassSupported() && !reduceDynamicBlur
-    val barGlass = rememberLayerGlassBackdrop()
-    val tabRow = rememberLayerGlassBackdrop()
+    val barGlass = rememberLayerBackdrop()
+    val tabRow = rememberLayerBackdrop()
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticTab by remember { mutableIntStateOf(selectedTabIndex) }
@@ -800,7 +798,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
-                        .glassSource(tabRow)
+                        .layerBackdrop(tabRow)
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -831,13 +829,6 @@ private fun SharedTransitionScope.ExpandedTabs(
                                         ?: event.changes.firstOrNull()
                                     if (change == null) break
                                     if (!change.pressed) {
-                                        if (change.position.x < -viewConfiguration.touchSlop ||
-                                            change.position.x > size.width + viewConfiguration.touchSlop ||
-                                            change.position.y < -viewConfiguration.touchSlop ||
-                                            change.position.y > size.height + viewConfiguration.touchSlop
-                                        ) {
-                                            cancelled = true
-                                        }
                                         val newIndex = indexFloatFor(change.position.x)
                                             .roundToInt()
                                         if (cancelled) {
@@ -869,16 +860,6 @@ private fun SharedTransitionScope.ExpandedTabs(
                                             pill.release(currentSelectedTabIndex)
                                             previewTabIndex = currentSelectedTabIndex
                                         }
-                                    }
-                                    if (dragging && !cancelled &&
-                                        (change.position.x < -viewConfiguration.touchSlop ||
-                                            change.position.x > size.width + viewConfiguration.touchSlop ||
-                                            change.position.y < -viewConfiguration.touchSlop ||
-                                            change.position.y > size.height + viewConfiguration.touchSlop)
-                                    ) {
-                                        cancelled = true
-                                        pill.release(currentSelectedTabIndex)
-                                        previewTabIndex = currentSelectedTabIndex
                                     }
                                     if (dragging && !cancelled) {
                                         change.consume()

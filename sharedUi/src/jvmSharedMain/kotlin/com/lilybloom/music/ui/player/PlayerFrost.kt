@@ -39,7 +39,6 @@ interface PlayerFrost {
     fun release()
 
     /** Paints this — a drawer, a popup card — in [shape]. */
-    @Composable
     fun Modifier.frostPanel(shape: Shape, fill: Color): Modifier
 }
 
