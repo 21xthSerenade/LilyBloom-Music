@@ -16,7 +16,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -1023,31 +1022,20 @@ private fun GlassStageSongCard(
                 )
                 Box(Modifier.fillMaxSize().clickable { videoControls = !videoControls })
             }
-            AnimatedVisibility(
-                visible = !isVideo || videoControls,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(180)),
-                modifier = Modifier.align(Alignment.TopEnd),
-            ) {
             Box(
-                Modifier.padding(8.dp).size(30.dp)
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp)
+                    .graphicsLayer { alpha = if (!isVideo || videoControls) 1f else 0f }
                     .glassStageSurface(style, CircleShape)
-                    .clickable(onClick = onModeMenu),
+                    .clickable(enabled = !isVideo || videoControls, onClick = onModeMenu),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.MoreVert,
                     stringResource(R.string.glass_stage_player_display),
                     tint = ink, modifier = Modifier.size(17.dp))
             }
-            }
-            AnimatedVisibility(
-                visible = !isVideo || videoControls,
-                enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(180)),
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
             Row(
-                Modifier.padding(bottom = 6.dp)
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+                    .graphicsLayer { alpha = if (!isVideo || videoControls) 1f else 0f }
                     .glassStageSurface(style, RoundedCornerShape(50))
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1058,7 +1046,7 @@ private fun GlassStageSongCard(
                     fontWeight = if (!isVideo) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (!isVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
-                        .clickable { videoControls = true; onSelectAudio() }
+                        .clickable(enabled = !isVideo || videoControls) { videoControls = true; onSelectAudio() }
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
                 Text("|", color = ink.copy(alpha = 0.6f),
@@ -1069,10 +1057,9 @@ private fun GlassStageSongCard(
                     fontWeight = if (isVideo) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (isVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
-                        .clickable { videoControls = false; onSelectVideo() }
+                        .clickable(enabled = !isVideo || videoControls) { videoControls = false; onSelectVideo() }
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
-            }
             }
         }
         Spacer(Modifier.weight(1f))
