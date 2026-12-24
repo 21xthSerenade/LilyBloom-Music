@@ -2494,4 +2494,14 @@
     <string name="kartu_playlist">Danh sách phát</string>
     <string name="kartu_lyrics">Lời bài hát</string>
     <string name="kartu_no_lyrics">Chưa có lời cho bài hát này.</string>
+    <string name="kartu_player_display">Hiển thị trình phát</string>
+    <string name="kartu_upright">Dọc</string>
+    <string name="kartu_classic">Cổ điển</string>
+    <string name="kartu_up_next">Tiếp theo</string>
+    <string name="kartu_card_background">Nền thẻ</string>
+    <string name="kartu_cover">Bìa</string>
+    <string name="kartu_own_photo">Ảnh của bạn</string>
+    <string name="kartu_remove_photo">Xóa ảnh</string>
+    <string name="kartu_depth_effect">Hiệu ứng chiều sâu</string>
+    <string name="kartu_motion_3d">Chuyển động 3D</string>
 </resources>

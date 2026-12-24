@@ -2554,4 +2554,14 @@
     <string name="kartu_playlist">播放列表</string>
     <string name="kartu_lyrics">歌词</string>
     <string name="kartu_no_lyrics">这首歌暂无歌词。</string>
+    <string name="kartu_player_display">播放器显示</string>
+    <string name="kartu_upright">竖屏</string>
+    <string name="kartu_classic">经典</string>
+    <string name="kartu_up_next">接下来</string>
+    <string name="kartu_card_background">卡片背景</string>
+    <string name="kartu_cover">封面</string>
+    <string name="kartu_own_photo">自己的照片</string>
+    <string name="kartu_remove_photo">移除照片</string>
+    <string name="kartu_depth_effect">景深效果</string>
+    <string name="kartu_motion_3d">3D 动态</string>
 </resources>

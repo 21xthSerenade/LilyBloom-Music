@@ -2560,4 +2560,14 @@
     <string name="kartu_playlist">เพลย์ลิสต์</string>
     <string name="kartu_lyrics">เนื้อเพลง</string>
     <string name="kartu_no_lyrics">ยังไม่มีเนื้อเพลงสำหรับเพลงนี้</string>
+    <string name="kartu_player_display">มุมมองเครื่องเล่น</string>
+    <string name="kartu_upright">แนวตั้ง</string>
+    <string name="kartu_classic">คลาสสิก</string>
+    <string name="kartu_up_next">ถัดไป</string>
+    <string name="kartu_card_background">พื้นหลังการ์ด</string>
+    <string name="kartu_cover">ปก</string>
+    <string name="kartu_own_photo">รูปของคุณ</string>
+    <string name="kartu_remove_photo">ลบรูป</string>
+    <string name="kartu_depth_effect">เอฟเฟกต์ความลึก</string>
+    <string name="kartu_motion_3d">การเคลื่อนไหว 3D</string>
 </resources>

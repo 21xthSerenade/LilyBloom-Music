@@ -2560,4 +2560,14 @@
     <string name="kartu_playlist">Lista de reproducción</string>
     <string name="kartu_lyrics">Letra</string>
     <string name="kartu_no_lyrics">Aún no hay letra para esta canción.</string>
+    <string name="kartu_player_display">Vista del reproductor</string>
+    <string name="kartu_upright">Vertical</string>
+    <string name="kartu_classic">Clásico</string>
+    <string name="kartu_up_next">A continuación</string>
+    <string name="kartu_card_background">Fondo de la tarjeta</string>
+    <string name="kartu_cover">Portada</string>
+    <string name="kartu_own_photo">Tu foto</string>
+    <string name="kartu_remove_photo">Quitar foto</string>
+    <string name="kartu_depth_effect">Efecto de profundidad</string>
+    <string name="kartu_motion_3d">Movimiento 3D</string>
 </resources>

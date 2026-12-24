@@ -2570,4 +2570,14 @@
     <string name="kartu_playlist">Playlist</string>
     <string name="kartu_lyrics">Lirik</string>
     <string name="kartu_no_lyrics">Belum ada lirik untuk lagu ini.</string>
+    <string name="kartu_player_display">Tampilan pemutar</string>
+    <string name="kartu_upright">Tegak</string>
+    <string name="kartu_classic">Klasik</string>
+    <string name="kartu_up_next">Berikutnya</string>
+    <string name="kartu_card_background">Latar kartu</string>
+    <string name="kartu_cover">Sampul</string>
+    <string name="kartu_own_photo">Foto sendiri</string>
+    <string name="kartu_remove_photo">Hapus foto</string>
+    <string name="kartu_depth_effect">Efek kedalaman</string>
+    <string name="kartu_motion_3d">Gerak 3D</string>
 </resources>

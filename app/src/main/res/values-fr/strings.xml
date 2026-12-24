@@ -2589,4 +2589,14 @@
     <string name="kartu_playlist">Playlist</string>
     <string name="kartu_lyrics">Paroles</string>
     <string name="kartu_no_lyrics">Pas encore de paroles pour cette chanson.</string>
+    <string name="kartu_player_display">Affichage du lecteur</string>
+    <string name="kartu_upright">Portrait</string>
+    <string name="kartu_classic">Classique</string>
+    <string name="kartu_up_next">À suivre</string>
+    <string name="kartu_card_background">Fond de la carte</string>
+    <string name="kartu_cover">Pochette</string>
+    <string name="kartu_own_photo">Votre photo</string>
+    <string name="kartu_remove_photo">Retirer la photo</string>
+    <string name="kartu_depth_effect">Effet de profondeur</string>
+    <string name="kartu_motion_3d">Mouvement 3D</string>
 </resources>

@@ -2430,4 +2430,14 @@
     <string name="kartu_playlist">재생 목록</string>
     <string name="kartu_lyrics">가사</string>
     <string name="kartu_no_lyrics">이 곡의 가사가 아직 없습니다.</string>
+    <string name="kartu_player_display">플레이어 화면</string>
+    <string name="kartu_upright">세로</string>
+    <string name="kartu_classic">클래식</string>
+    <string name="kartu_up_next">다음 곡</string>
+    <string name="kartu_card_background">카드 배경</string>
+    <string name="kartu_cover">커버</string>
+    <string name="kartu_own_photo">내 사진</string>
+    <string name="kartu_remove_photo">사진 삭제</string>
+    <string name="kartu_depth_effect">깊이 효과</string>
+    <string name="kartu_motion_3d">3D 모션</string>
 </resources>

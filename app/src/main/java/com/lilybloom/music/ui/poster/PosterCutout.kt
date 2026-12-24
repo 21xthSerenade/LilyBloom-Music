@@ -166,6 +166,7 @@ internal suspend fun loadPosterVideo(context: Context, uri: Uri): PosterVideoInf
 internal data class PosterSubjectCutout(
     val person: Bitmap,
     val bounds: PosterSubjectBounds,
+    val background: Bitmap? = null,
 )
 
 /** The person in [photo] with the background removed, trimmed to their bounds. */
@@ -181,7 +182,10 @@ internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
         val exact = runCatching {
             subjectColoursFromPhoto(photo, separated)
         }.getOrDefault(separated)
-        trimToSubject(exact)
+        val trimmed = trimToSubject(exact)
+        trimmed.copy(
+            background = runCatching { cleanBackground(photo, exact) }.getOrNull(),
+        )
     }
 }
 
@@ -470,4 +474,100 @@ private fun boxBlurAlpha(alpha: IntArray, width: Int, height: Int, radius: Int):
         }
     }
     return out
+}
+
+/** The photo with the subject removed: subject pixels are filled from the
+ * surrounding background, edges feathered, so depth layers never double. */
+private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
+    if (subject.width != photo.width || subject.height != photo.height) return null
+    val width = photo.width
+    val height = photo.height
+    val pixels = IntArray(width * height)
+    photo.getPixels(pixels, 0, width, 0, 0, width, height)
+    val subjectPixels = IntArray(width * height)
+    subject.getPixels(subjectPixels, 0, width, 0, 0, width, height)
+    val alpha = IntArray(pixels.size) { Color.alpha(subjectPixels[it]) }
+
+    // Push-pull fill on a coarse grid of background-only averages.
+    val cell = 16
+    val gridW = (width + cell - 1) / cell
+    val gridH = (height + cell - 1) / cell
+    val sums = LongArray(gridW * gridH * 3)
+    val counts = IntArray(gridW * gridH)
+    for (y in 0 until height) {
+        val row = y * width
+        val gridRow = (y / cell) * gridW
+        for (x in 0 until width) {
+            if (alpha[row + x] > 96) continue
+            val g = gridRow + x / cell
+            val colour = pixels[row + x]
+            sums[g * 3] += Color.red(colour)
+            sums[g * 3 + 1] += Color.green(colour)
+            sums[g * 3 + 2] += Color.blue(colour)
+            counts[g]++
+        }
+    }
+    val filled = BooleanArray(gridW * gridH) { counts[it] > 0 }
+    var remaining = filled.count { !it }
+    var guard = 0
+    while (remaining > 0 && guard++ < gridW + gridH) {
+        val next = filled.copyOf()
+        for (gy in 0 until gridH) {
+            for (gx in 0 until gridW) {
+                val g = gy * gridW + gx
+                if (filled[g]) continue
+                var r = 0L; var gg = 0L; var b = 0L; var n = 0
+                for ((dx, dy) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+                    val nx = gx + dx; val ny = gy + dy
+                    if (nx !in 0 until gridW || ny !in 0 until gridH) continue
+                    val ng = ny * gridW + nx
+                    if (!filled[ng] || counts[ng] == 0) continue
+                    r += sums[ng * 3] / counts[ng]
+                    gg += sums[ng * 3 + 1] / counts[ng]
+                    b += sums[ng * 3 + 2] / counts[ng]
+                    n++
+                }
+                if (n > 0) {
+                    sums[g * 3] = r / n; sums[g * 3 + 1] = gg / n; sums[g * 3 + 2] = b / n
+                    counts[g] = 1
+                    next[g] = true
+                    remaining--
+                }
+            }
+        }
+        next.copyInto(filled)
+    }
+    val coarse = Bitmap.createBitmap(gridW, gridH, Bitmap.Config.ARGB_8888)
+    val coarsePixels = IntArray(gridW * gridH) { g ->
+        if (counts[g] == 0) Color.BLACK else Color.rgb(
+            (sums[g * 3] / counts[g]).toInt().coerceIn(0, 255),
+            (sums[g * 3 + 1] / counts[g]).toInt().coerceIn(0, 255),
+            (sums[g * 3 + 2] / counts[g]).toInt().coerceIn(0, 255),
+        )
+    }
+    coarse.setPixels(coarsePixels, 0, gridW, 0, 0, gridW, gridH)
+    val fill = Bitmap.createScaledBitmap(coarse, width, height, true)
+    val fillPixels = IntArray(width * height)
+    fill.getPixels(fillPixels, 0, width, 0, 0, width, height)
+
+    val radius = (minOf(width, height) / 160).coerceIn(2, 24)
+    val feather = boxBlurAlpha(alpha, width, height, radius)
+    val out = IntArray(pixels.size)
+    for (i in pixels.indices) {
+        val t = (feather[i] / 255f).coerceIn(0f, 1f)
+        if (t <= 0f) {
+            out[i] = pixels[i]
+            continue
+        }
+        val from = pixels[i]
+        val to = fillPixels[i]
+        fun channel(a: Int, b: Int): Int =
+            (a + (b - a) * t).roundToInt().coerceIn(0, 255)
+        out[i] = Color.rgb(
+            channel(Color.red(from), Color.red(to)),
+            channel(Color.green(from), Color.green(to)),
+            channel(Color.blue(from), Color.blue(to)),
+        )
+    }
+    return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
 }

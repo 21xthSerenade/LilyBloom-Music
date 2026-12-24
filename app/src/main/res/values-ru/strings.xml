@@ -2628,4 +2628,14 @@
     <string name="kartu_playlist">Плейлист</string>
     <string name="kartu_lyrics">Текст</string>
     <string name="kartu_no_lyrics">Для этой песни пока нет текста.</string>
+    <string name="kartu_player_display">Вид плеера</string>
+    <string name="kartu_upright">Вертикальный</string>
+    <string name="kartu_classic">Классический</string>
+    <string name="kartu_up_next">Далее</string>
+    <string name="kartu_card_background">Фон карточки</string>
+    <string name="kartu_cover">Обложка</string>
+    <string name="kartu_own_photo">Ваше фото</string>
+    <string name="kartu_remove_photo">Удалить фото</string>
+    <string name="kartu_depth_effect">Эффект глубины</string>
+    <string name="kartu_motion_3d">3D-движение</string>
 </resources>

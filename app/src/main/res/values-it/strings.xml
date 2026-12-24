@@ -2527,4 +2527,14 @@
     <string name="kartu_playlist">Playlist</string>
     <string name="kartu_lyrics">Testo</string>
     <string name="kartu_no_lyrics">Nessun testo ancora per questa canzone.</string>
+    <string name="kartu_player_display">Vista lettore</string>
+    <string name="kartu_upright">Verticale</string>
+    <string name="kartu_classic">Classico</string>
+    <string name="kartu_up_next">In coda</string>
+    <string name="kartu_card_background">Sfondo scheda</string>
+    <string name="kartu_cover">Copertina</string>
+    <string name="kartu_own_photo">La tua foto</string>
+    <string name="kartu_remove_photo">Rimuovi foto</string>
+    <string name="kartu_depth_effect">Effetto profondità</string>
+    <string name="kartu_motion_3d">Movimento 3D</string>
 </resources>

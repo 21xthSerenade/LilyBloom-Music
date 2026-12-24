@@ -2448,4 +2448,14 @@
     <string name="kartu_playlist">Spellista</string>
     <string name="kartu_lyrics">Text</string>
     <string name="kartu_no_lyrics">Ingen text för den här låten ännu.</string>
+    <string name="kartu_player_display">Spelarvy</string>
+    <string name="kartu_upright">Stående</string>
+    <string name="kartu_classic">Klassisk</string>
+    <string name="kartu_up_next">Näst på tur</string>
+    <string name="kartu_card_background">Kortbakgrund</string>
+    <string name="kartu_cover">Omslag</string>
+    <string name="kartu_own_photo">Ditt foto</string>
+    <string name="kartu_remove_photo">Ta bort foto</string>
+    <string name="kartu_depth_effect">Djupeffekt</string>
+    <string name="kartu_motion_3d">3D-rörelse</string>
 </resources>

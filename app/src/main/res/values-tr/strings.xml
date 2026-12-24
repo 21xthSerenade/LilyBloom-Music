@@ -2540,4 +2540,14 @@
     <string name="kartu_playlist">Çalma listesi</string>
     <string name="kartu_lyrics">Şarkı sözü</string>
     <string name="kartu_no_lyrics">Bu şarkı için henüz söz yok.</string>
+    <string name="kartu_player_display">Oynatıcı görünümü</string>
+    <string name="kartu_upright">Dikey</string>
+    <string name="kartu_classic">Klasik</string>
+    <string name="kartu_up_next">Sıradaki</string>
+    <string name="kartu_card_background">Kart arka planı</string>
+    <string name="kartu_cover">Kapak</string>
+    <string name="kartu_own_photo">Kendi fotoğrafın</string>
+    <string name="kartu_remove_photo">Fotoğrafı kaldır</string>
+    <string name="kartu_depth_effect">Derinlik efekti</string>
+    <string name="kartu_motion_3d">3D hareket</string>
 </resources>

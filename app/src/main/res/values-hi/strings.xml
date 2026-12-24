@@ -2583,4 +2583,14 @@
     <string name="kartu_playlist">प्लेलिस्ट</string>
     <string name="kartu_lyrics">गीत</string>
     <string name="kartu_no_lyrics">इस गाने के लिए अभी गीत नहीं हैं।</string>
+    <string name="kartu_player_display">प्लेयर दृश्य</string>
+    <string name="kartu_upright">सीधा</string>
+    <string name="kartu_classic">क्लासिक</string>
+    <string name="kartu_up_next">आगे</string>
+    <string name="kartu_card_background">कार्ड पृष्ठभूमि</string>
+    <string name="kartu_cover">कवर</string>
+    <string name="kartu_own_photo">आपकी फ़ोटो</string>
+    <string name="kartu_remove_photo">फ़ोटो हटाएँ</string>
+    <string name="kartu_depth_effect">गहराई प्रभाव</string>
+    <string name="kartu_motion_3d">3D गति</string>
 </resources>

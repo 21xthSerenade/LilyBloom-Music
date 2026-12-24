@@ -2234,6 +2234,11 @@ private fun LilyBloomApp(
                     }
                 },
                 onClose = { showKartuKaca = false },
+                onClassic = {
+                    showKartuKaca = false
+                    (context as? android.app.Activity)?.requestedOrientation =
+                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                },
             )
         }
     }
