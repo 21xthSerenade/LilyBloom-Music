@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -50,6 +51,10 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -58,6 +63,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -97,7 +103,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
+import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.lyrics.LyricsTranslation
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.playback.PlaybackPosition
 import com.lilybloom.music.ui.components.GlassMaterial
@@ -120,26 +129,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private enum class GlassCardStage { Display, Setup, Active }
-private enum class GlassCardOrientation { Portrait, Landscape }
-private enum class GlassCardStyle { Default, Liquid, DarkLiquid }
-private enum class GlassCardLayer { Above, Behind }
-private enum class GlassCardSource { Cover, Photo }
-private enum class GlassCardPlayerBackground { CoverFog, SolidColor }
-private enum class GlassCardPanelTab { Lyrics, UpNext }
-private enum class GlassCardDepthState { Idle, Loading, Success, Failed, Cancelled }
+private enum class GlassStageStage { Display, Setup, Framing, Active }
+private enum class GlassStageStyle { Default, Liquid, DarkLiquid }
+private enum class GlassStageSource { Cover, Photo }
+private enum class GlassStageMode { Portrait, Classic, GlassStage }
+private enum class GlassStagePanelTab { Lyrics, UpNext }
+private enum class GlassStageDepthState { Idle, Loading, Success, Failed, Cancelled }
 
-private tailrec fun Context.findGlassCardActivity(): Activity? = when (this) {
+private tailrec fun Context.findGlassStageActivity(): Activity? = when (this) {
     is Activity -> this
-    is ContextWrapper -> baseContext.findGlassCardActivity()
+    is ContextWrapper -> baseContext.findGlassStageActivity()
     else -> null
 }
 
-private class GlassCardPhoto {
+private class GlassStagePhoto {
     var bitmap by mutableStateOf<Bitmap?>(null)
     var cutout by mutableStateOf<PosterSubjectCutout?>(null)
-    var depthState by mutableStateOf(GlassCardDepthState.Idle)
-    val processing: Boolean get() = depthState == GlassCardDepthState.Loading
+    var depthState by mutableStateOf(GlassStageDepthState.Idle)
+    val processing: Boolean get() = depthState == GlassStageDepthState.Loading
     var progress by mutableFloatStateOf(0f)
     var job: Job? = null
     var generation = 0
@@ -149,7 +156,7 @@ private class GlassCardPhoto {
 }
 
 @Composable
-fun GlassCardHost(
+fun GlassStageHost(
     song: Song,
     queue: List<Song>,
     queueIndex: Int,
@@ -169,39 +176,98 @@ fun GlassCardHost(
     onSelectVideo: () -> Unit = {},
     onClose: () -> Unit,
     onClassic: () -> Unit = onClose,
+    startActive: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val prefs = remember { context.getSharedPreferences("glass_card", Context.MODE_PRIVATE) }
-    var stage by remember { mutableStateOf(GlassCardStage.Display) }
-    var orientation by remember { mutableStateOf(GlassCardOrientation.Landscape) }
-    var style by remember { mutableStateOf(
-        runCatching { GlassCardStyle.valueOf(prefs.getString("style", null) ?: "") }
-            .getOrDefault(GlassCardStyle.Liquid)) }
-    var layer by remember { mutableStateOf(
-        runCatching { GlassCardLayer.valueOf(prefs.getString("layer", null) ?: "") }
-            .getOrDefault(GlassCardLayer.Above)) }
+    val prefs = remember {
+        val current = context.getSharedPreferences("glass_stage", Context.MODE_PRIVATE)
+        if (!current.contains("source")) {
+            val old = context.getSharedPreferences("glass_card", Context.MODE_PRIVATE)
+            if (old.all.isNotEmpty()) {
+                val editor = current.edit()
+                old.all.forEach { (key, value) ->
+                    when (value) {
+                        is String -> editor.putString(key, value)
+                        is Boolean -> editor.putBoolean(key, value)
+                        is Float -> editor.putFloat(key, value)
+                        is Int -> editor.putInt(key, value)
+                        is Long -> editor.putLong(key, value)
+                    }
+                }
+                editor.apply()
+            }
+        }
+        current
+    }
+    var stage by remember {
+        mutableStateOf(if (startActive) GlassStageStage.Active else GlassStageStage.Display)
+    }
+    var lastMode by remember { mutableStateOf(
+        runCatching { GlassStageMode.valueOf(prefs.getString("last_mode", null) ?: "") }
+            .getOrDefault(GlassStageMode.Portrait)) }
+    val style = GlassStageStyle.Liquid
     var source by remember { mutableStateOf(
-        runCatching { GlassCardSource.valueOf(prefs.getString("source", null) ?: "") }
-            .getOrDefault(GlassCardSource.Cover)) }
-    var playerBackground by remember { mutableStateOf(
-        runCatching { GlassCardPlayerBackground.valueOf(prefs.getString("player_background", null) ?: "") }
-            .getOrDefault(GlassCardPlayerBackground.CoverFog)) }
+        runCatching { GlassStageSource.valueOf(prefs.getString("source", null) ?: "") }
+            .getOrDefault(GlassStageSource.Cover)) }
     var depth by remember { mutableStateOf(prefs.getBoolean("depth", true)) }
     var motion3d by remember { mutableStateOf(prefs.getBoolean("motion3d", true)) }
     var panelTab by remember { mutableStateOf(
-        runCatching { GlassCardPanelTab.valueOf(prefs.getString("panel_tab", null) ?: "") }
-            .getOrDefault(GlassCardPanelTab.Lyrics)) }
-    val photo = remember { GlassCardPhoto().apply {
+        runCatching { GlassStagePanelTab.valueOf(prefs.getString("panel_tab", null) ?: "") }
+            .getOrDefault(GlassStagePanelTab.Lyrics)) }
+    var showModeMenu by remember { mutableStateOf(false) }
+    var lyricSubMode by remember(song.videoId) { mutableStateOf<String?>(null) }
+    var lyricSubLines by remember(song.videoId) { mutableStateOf<List<LyricLine>?>(null) }
+    var lyricSubLoading by remember(song.videoId) { mutableStateOf(false) }
+    var lyricSubJob by remember { mutableStateOf<Job?>(null) }
+    val photo = remember { GlassStagePhoto().apply {
         scale = prefs.getFloat("photo_scale", 1f)
         offsetX = prefs.getFloat("photo_offset_x", 0f)
         offsetY = prefs.getFloat("photo_offset_y", 0f)
     } }
-    LaunchedEffect(orientation, style, layer, source, playerBackground, depth, motion3d, panelTab) {
-        prefs.edit().putString("orientation", orientation.name).putString("style", style.name)
-            .putString("layer", layer.name).putString("source", source.name)
-            .putString("player_background", playerBackground.name).putBoolean("depth", depth)
-            .putBoolean("motion3d", motion3d).putString("panel_tab", panelTab.name).apply()
+    LaunchedEffect(lastMode, source, depth, motion3d, panelTab) {
+        prefs.edit().putString("last_mode", lastMode.name).putString("source", source.name)
+            .putBoolean("depth", depth).putBoolean("motion3d", motion3d)
+            .putString("panel_tab", panelTab.name).apply()
+    }
+    fun translationTarget(): String {
+        val configured = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales()
+            .get(0)?.toLanguageTag()?.takeIf { it.isNotBlank() }
+            ?: java.util.Locale.getDefault().toLanguageTag()
+        return AppSettings.translationLanguage.value.ifBlank {
+            if (LocaleTags.isChineseTag(configured)) LocaleTags.translationWireTarget(configured)
+            else java.util.Locale.forLanguageTag(configured).language.ifBlank { "en" }
+        }
+    }
+    LaunchedEffect(song.videoId, lyrics) {
+        val sourceLines = lyrics.orEmpty()
+        if (sourceLines.isEmpty()) return@LaunchedEffect
+        val target = translationTarget()
+        launch { runCatching { LyricsTranslation.romanize(song.videoId, sourceLines, target) } }
+        launch { runCatching { LyricsTranslation.translate(song.videoId, sourceLines, target) } }
+    }
+    fun toggleLyricSub(mode: String) {
+        val sourceLines = lyrics.orEmpty()
+        if (sourceLines.isEmpty()) return
+        if (lyricSubMode == mode) {
+            lyricSubJob?.cancel(); lyricSubMode = null; lyricSubLines = null
+            lyricSubLoading = false; return
+        }
+        lyricSubMode = mode; lyricSubLines = null; lyricSubLoading = true
+        lyricSubJob?.cancel()
+        lyricSubJob = scope.launch {
+            val target = translationTarget()
+            val result = when (mode) {
+                "roman" -> (LyricsTranslation.romanize(song.videoId, sourceLines, target)
+                    as? LyricsTranslation.RomanizationResult.Romanized)?.lines
+                else -> (LyricsTranslation.translate(song.videoId, sourceLines, target)
+                    as? LyricsTranslation.Result.Translated)?.lines
+            }
+            if (lyricSubMode == mode) {
+                lyricSubLines = result; lyricSubLoading = false
+                if (result == null) lyricSubMode = null
+            }
+        }
     }
 
     fun photoKey(bitmap: Bitmap): String {
@@ -219,11 +285,11 @@ fun GlassCardHost(
         }
         return Integer.toHexString(hash)
     }
-    fun startDepth(target: GlassCardPhoto) {
+    fun startDepth(target: GlassStagePhoto) {
         val bitmap = target.bitmap ?: return
         target.job?.cancel()
         val generation = ++target.generation
-        target.depthState = GlassCardDepthState.Loading
+        target.depthState = GlassStageDepthState.Loading
         target.progress = 0f
         target.job = scope.launch {
             val ticker = launch {
@@ -233,7 +299,7 @@ fun GlassCardHost(
                 }
             }
             try {
-                val dir = File(context.cacheDir, "glass-card").apply { mkdirs() }
+                val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
                 val key = photoKey(bitmap)
                 val personFile = File(dir, "$key-v3-person.png")
                 val backgroundFile = File(dir, "$key-v3-background.png")
@@ -274,33 +340,33 @@ fun GlassCardHost(
                 target.cutout = result
                 if (result != null) {
                     target.progress = 1f
-                    target.depthState = GlassCardDepthState.Success
+                    target.depthState = GlassStageDepthState.Success
                 } else {
                     target.progress = 0f
-                    target.depthState = GlassCardDepthState.Failed
+                    target.depthState = GlassStageDepthState.Failed
                 }
             } finally {
                 ticker.cancel()
                 if (generation == target.generation &&
-                    target.depthState == GlassCardDepthState.Loading) {
-                    target.depthState = GlassCardDepthState.Cancelled
+                    target.depthState == GlassStageDepthState.Loading) {
+                    target.depthState = GlassStageDepthState.Cancelled
                     target.progress = 0f
                 }
             }
         }
     }
-    fun skipDepth(target: GlassCardPhoto) {
+    fun skipDepth(target: GlassStagePhoto) {
         target.generation++
         target.job?.cancel()
         target.job = null
-        target.depthState = GlassCardDepthState.Cancelled
+        target.depthState = GlassStageDepthState.Cancelled
         target.progress = 0f
         target.cutout = null
     }
     fun persistPhoto(bitmap: Bitmap) {
         scope.launch(Dispatchers.IO) {
             runCatching {
-                val file = File(context.filesDir, "glass-card-photo.jpg")
+                val file = File(context.filesDir, "glass-stage-photo.jpg")
                 FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
                 prefs.edit().putString("photo_path", file.absolutePath)
                     .putFloat("photo_scale", photo.scale)
@@ -309,7 +375,7 @@ fun GlassCardHost(
             }
         }
     }
-    fun pickInto(target: GlassCardPhoto, uri: android.net.Uri?) {
+    fun pickInto(target: GlassStagePhoto, uri: android.net.Uri?) {
         if (uri == null) return
         target.generation++
         target.job?.cancel()
@@ -317,11 +383,13 @@ fun GlassCardHost(
             val bitmap = loadPosterPhoto(context, uri, 2048) ?: return@launch
             target.bitmap = bitmap
             target.cutout = null
-            target.depthState = GlassCardDepthState.Idle
+            target.depthState = GlassStageDepthState.Idle
             target.scale = 1f
             target.offsetX = 0f
             target.offsetY = 0f
+            source = GlassStageSource.Photo
             persistPhoto(bitmap)
+            stage = GlassStageStage.Framing
             if (depth) startDepth(target)
         }
     }
@@ -339,12 +407,12 @@ fun GlassCardHost(
             }
             if (bitmap != null && photo.bitmap == null) {
                 photo.bitmap = bitmap
-                if (depth && source == GlassCardSource.Photo) startDepth(photo)
+                if (depth && source == GlassStageSource.Photo) startDepth(photo)
             }
         }
     }
 
-    val activity = remember(context) { context.findGlassCardActivity() }
+    val activity = remember(context) { context.findGlassStageActivity() }
     val originalOrientation = remember(activity) { activity?.requestedOrientation }
     var exiting by remember { mutableStateOf(false) }
     fun forceOrientation(landscape: Boolean) {
@@ -355,19 +423,19 @@ fun GlassCardHost(
         }
     }
     fun exitToPortrait() {
+        lastMode = GlassStageMode.Portrait
         exiting = true
         forceOrientation(landscape = false)
         onClose()
     }
     fun classicLandscape() {
+        lastMode = GlassStageMode.Classic
         exiting = true
         forceOrientation(landscape = true)
         onClassic()
     }
-    DisposableEffect(stage, orientation) {
-        if (stage != GlassCardStage.Display) {
-            forceOrientation(orientation == GlassCardOrientation.Landscape)
-        }
+    DisposableEffect(stage) {
+        if (stage != GlassStageStage.Display) forceOrientation(landscape = true)
         onDispose { }
     }
     DisposableEffect(activity) {
@@ -380,44 +448,55 @@ fun GlassCardHost(
 
     BackHandler {
         when (stage) {
-            GlassCardStage.Active -> exitToPortrait()
-            GlassCardStage.Setup -> stage = GlassCardStage.Active
-            GlassCardStage.Display -> exitToPortrait()
+            GlassStageStage.Active -> exitToPortrait()
+            GlassStageStage.Setup -> stage = GlassStageStage.Active
+            GlassStageStage.Framing -> stage = GlassStageStage.Setup
+            GlassStageStage.Display -> exitToPortrait()
         }
     }
 
+    val sheetBackdrop = rememberLayerBackdrop()
+    if (stage != GlassStageStage.Active) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Box(Modifier.fillMaxSize().layerBackdrop(sheetBackdrop)) {
+                val sheetBitmap = if (source == GlassStageSource.Photo) photo.bitmap else null
+                if (sheetBitmap != null) {
+                    Image(sheetBitmap.asImageBitmap(), null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().blur(28.dp))
+                } else {
+                    AsyncImage(song.thumbnailUrl, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().blur(28.dp))
+                }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            }
+            CompositionLocalProvider(LocalAppBackdrop provides sheetBackdrop) {
     when (stage) {
-        GlassCardStage.Display -> {
-            GlassCardDisplaySheet(
+        GlassStageStage.Display -> {
+            GlassStageDisplaySheet(
                 song = song,
+                selectedMode = lastMode,
                 onUpright = { exitToPortrait() },
                 onClassic = { classicLandscape() },
-                playerBackground = playerBackground,
-                onPlayerBackground = { playerBackground = it },
-                onGlassCard = { stage = GlassCardStage.Active },
+                onGlassStage = {
+                    lastMode = GlassStageMode.GlassStage
+                    stage = GlassStageStage.Active
+                },
                 onDismiss = { exitToPortrait() },
             )
             return
         }
-        GlassCardStage.Setup -> {
-            GlassCardSetup(
-                song = song,
-                orientation = orientation,
-                style = style,
-                layer = layer,
+        GlassStageStage.Setup -> {
+            GlassStageSetup(
                 source = source,
                 depth = depth,
                 motion3d = motion3d,
                 photo = photo,
-                onOrientation = { orientation = it },
-                onStyle = { style = it },
-                onLayer = { layer = it },
                 onSource = { source = it },
                 onDepth = { depth = it; if (it && photo.bitmap != null && photo.cutout == null) startDepth(photo) },
                 onMotion3d = { motion3d = it },
                 onPickPhoto = { launchPicker() },
-                playerBackground = playerBackground,
-                onPlayerBackground = { playerBackground = it },
+                onEditFraming = { stage = GlassStageStage.Framing },
                 onSkipDepth = { skipDepth(photo) },
                 onRemovePhoto = {
                     skipDepth(photo)
@@ -425,33 +504,50 @@ fun GlassCardHost(
                     photo.cutout = null
                     prefs.edit().remove("photo_path").apply()
                     scope.launch(Dispatchers.IO) {
-                        runCatching { File(context.filesDir, "glass-card-photo.jpg").delete() }
+                        runCatching { File(context.filesDir, "glass-stage-photo.jpg").delete() }
                     }
                 },
-                onCancel = { stage = GlassCardStage.Active },
-                onStart = { stage = GlassCardStage.Active },
+                onCancel = { stage = GlassStageStage.Active },
+                onStart = { stage = GlassStageStage.Active },
             )
             return
         }
-        GlassCardStage.Active -> Unit
+        GlassStageStage.Framing -> {
+            GlassStageFraming(
+                photo = photo,
+                onCancel = { stage = GlassStageStage.Setup },
+                onDone = { scale, offsetX, offsetY ->
+                    photo.scale = scale; photo.offsetX = offsetX; photo.offsetY = offsetY
+                    prefs.edit().putFloat("photo_scale", scale)
+                        .putFloat("photo_offset_x", offsetX)
+                        .putFloat("photo_offset_y", offsetY).apply()
+                    stage = GlassStageStage.Active
+                },
+            )
+            return
+        }
+        GlassStageStage.Active -> Unit
+    }
+            }
+        }
+        return
     }
 
-
-    val tilt = rememberGlassCardTilt(motion3d, orientation)
+    val tilt = rememberGlassStageTilt(motion3d)
     val backdrop = rememberLayerBackdrop()
-    val usePhoto = source == GlassCardSource.Photo && photo.bitmap != null
+    val usePhoto = source == GlassStageSource.Photo && photo.bitmap != null
     val depthOn = usePhoto && depth && photo.cutout?.background != null
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-            GlassCardBase(song, photo, usePhoto, depthOn, orientation, tilt, playerBackground)
+            GlassStageBase(song, photo, usePhoto, depthOn, tilt)
         }
         CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 16.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
             ) {
-                var cardWidth = (maxWidth * 0.30f).coerceIn(200.dp, 300.dp)
+                var cardWidth = (maxWidth * 0.27f).coerceIn(196.dp, 264.dp)
                 var panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
                 val available = maxWidth - 32.dp
                 if (cardWidth + panelWidth > available) {
@@ -459,76 +555,69 @@ fun GlassCardHost(
                     cardWidth *= scale
                     panelWidth *= scale
                 }
-                val subjectArea = Modifier.fillMaxSize()
-                    .padding(start = cardWidth + 16.dp, end = panelWidth + 16.dp)
-                if (depthOn && layer == GlassCardLayer.Behind) {
-                    GlassCardSubject(photo, tilt, subjectArea)
-                }
                 Row(
                     Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    GlassCardSongCard(
+                    GlassStageSongCard(
                         song, style, isPlaying, position, durationMs,
                         onPlayPause, onNext, onPrevious, onSeekFraction,
                         liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
-                        compact = false,
+                        onModeMenu = { showModeMenu = true },
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
                             rotationY = 11f + tilt.x * -7f
                             rotationX = -tilt.y * 5f
                             translationX = tilt.x * 10f
                             translationY = tilt.y * 8f
-                            scaleX = 1f + kotlin.math.abs(tilt.x) * 0.012f
-                            scaleY = 1f + kotlin.math.abs(tilt.y) * 0.012f
                             cameraDistance = 12f * density
                         },
                     )
                     Spacer(Modifier.weight(1f))
-                    GlassCardPanel(
-                        queue, queueIndex, lyrics, position, durationMs,
+                    GlassStagePanel(
+                        queue, queueIndex, lyricSubLines ?: lyrics, position, durationMs,
                         onJumpTo, onSeekFraction, style, panelTab,
                         { panelTab = it },
+                        lyricSubMode, lyricSubLoading, ::toggleLyricSub,
+                        onSettings = { stage = GlassStageStage.Setup },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
                             rotationY = -11f + tilt.x * 6f
                             rotationX = -tilt.y * 5f
                             translationX = tilt.x * 12f
                             translationY = tilt.y * 8f
-                            scaleX = 1f + kotlin.math.abs(tilt.x) * 0.012f
-                            scaleY = 1f + kotlin.math.abs(tilt.y) * 0.012f
                             cameraDistance = 12f * density
                         },
                     )
                 }
-                if (depthOn && layer == GlassCardLayer.Above) {
-                    GlassCardSubject(photo, tilt, subjectArea)
-                }
             }
-            GlassCardPill(
-                icon = { Icon(Icons.AutoMirrored.Rounded.ExitToApp, null, Modifier.size(18.dp)) },
-                text = stringResource(R.string.glass_card_exit),
-                style = style,
-                onClick = { exitToPortrait() },
-                modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp),
-            )
-            GlassCardPill(
-                icon = { Icon(Icons.Rounded.Settings, null, Modifier.size(18.dp)) },
-                text = stringResource(R.string.settings),
-                style = style,
-                onClick = { stage = GlassCardStage.Setup },
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp),
-            )
+            Box(
+                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
+                    .glassStageSurface(style, RoundedCornerShape(50))
+                    .clickable { exitToPortrait() }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.ExitToApp,
+                    stringResource(R.string.glass_stage_exit),
+                    tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+            if (showModeMenu) {
+                GlassStageDisplaySheet(
+                    song = song,
+                    selectedMode = GlassStageMode.GlassStage,
+                    onUpright = { showModeMenu = false; exitToPortrait() },
+                    onClassic = { showModeMenu = false; classicLandscape() },
+                    onGlassStage = { showModeMenu = false },
+                    onDismiss = { showModeMenu = false },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun rememberGlassCardTilt(
-    enabled: Boolean,
-    orientation: GlassCardOrientation,
-): Offset {
+private fun rememberGlassStageTilt(enabled: Boolean): Offset {
     val context = LocalContext.current
     var tilt by remember { mutableStateOf(Offset.Zero) }
-    DisposableEffect(enabled, orientation) {
+    DisposableEffect(enabled) {
         if (!enabled) {
             tilt = Offset.Zero
             return@DisposableEffect onDispose { }
@@ -552,19 +641,11 @@ private fun rememberGlassCardTilt(
                     SensorManager.getOrientation(matrix, angles)
                     val devicePitch = angles[1]
                     val deviceRoll = angles[2]
-                    if (orientation == GlassCardOrientation.Landscape) {
-                        devicePitch to -deviceRoll
-                    } else {
-                        deviceRoll to devicePitch
-                    }
+devicePitch to -deviceRoll
                 } else {
                     val gx = event.values.getOrNull(0) ?: return
                     val gy = event.values.getOrNull(1) ?: return
-                    if (orientation == GlassCardOrientation.Landscape) {
-                        (gy / 9.81f) to (-gx / 9.81f)
-                    } else {
-                        (gx / 9.81f) to (gy / 9.81f)
-                    }
+(gy / 9.81f) to (-gx / 9.81f)
                 }
                 if (calibrationSamples < 8) {
                     // Neutral calibration from the first stable samples.
@@ -604,12 +685,7 @@ private fun rememberGlassCardTilt(
 /** Fitted photo rect inside the scene; portrait keeps to the middle band. */
 private data class FitRect(val left: Float, val top: Float, val width: Float, val height: Float)
 
-private fun fitRect(
-    bitmap: Bitmap,
-    boxW: Float,
-    boxH: Float,
-    orientation: GlassCardOrientation,
-): FitRect {
+private fun fitRect(bitmap: Bitmap, boxW: Float, boxH: Float): FitRect {
     val bandTop = 0f
     val bandH = boxH
     val scale = minOf(boxW / bitmap.width, bandH / bitmap.height)
@@ -654,46 +730,34 @@ private fun Modifier.featherEdges(fraction: Float = 0.14f): Modifier =
         }
 
 @Composable
-private fun GlassCardBase(
+private fun GlassStageBase(
     song: Song,
-    photo: GlassCardPhoto,
+    photo: GlassStagePhoto,
     usePhoto: Boolean,
     depthOn: Boolean,
-    orientation: GlassCardOrientation,
     tilt: Offset,
-    playerBackground: GlassCardPlayerBackground = GlassCardPlayerBackground.CoverFog,
 ) {
     val bitmap = photo.bitmap
     if (!usePhoto || bitmap == null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (playerBackground == GlassCardPlayerBackground.CoverFog) {
-                AsyncImage(
-                    model = song.thumbnailUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(30.dp)
-                        .graphicsLayer {
-                            translationX = tilt.x * -14f
-                            translationY = tilt.y * -10f
-                        },
-                )
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
-            } else {
-                Box(Modifier.fillMaxSize().background(Color(0xFF17171A)))
-            }
-            val artSize = if (orientation == GlassCardOrientation.Landscape) {
-                minOf(maxHeight * 0.78f, maxWidth * 0.40f)
-            } else {
-                minOf(maxWidth * 0.86f, maxHeight * 0.42f)
-            }
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.align(Alignment.Center)
-                    .offset(x = if (orientation == GlassCardOrientation.Landscape) (-24).dp else 0.dp)
-                    .size(artSize)
-                    .clip(RoundedCornerShape(20.dp))
+                modifier = Modifier.fillMaxSize().blur(30.dp)
+                    .graphicsLayer {
+                        translationX = tilt.x * -14f
+                        translationY = tilt.y * -10f
+                    },
+            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            val artSize = minOf(maxHeight * 0.78f, maxWidth * 0.40f)
+            AsyncImage(
+                model = song.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.align(Alignment.Center).offset(x = (-24).dp)
+                    .size(artSize).clip(RoundedCornerShape(20.dp))
                     .graphicsLayer {
                         translationX = tilt.x * -18f
                         translationY = tilt.y * -12f
@@ -706,6 +770,7 @@ private fun GlassCardBase(
         val density = LocalDensity.current
         val boxW = with(density) { maxWidth.toPx() }
         val boxH = with(density) { maxHeight.toPx() }
+        // Blurred fill covers every leftover side; the sharp photo stays whole.
         Image(
             bitmap = bitmap.asImageBitmap(),
             contentDescription = null,
@@ -713,57 +778,70 @@ private fun GlassCardBase(
             modifier = Modifier.fillMaxSize().blur(34.dp)
                 .graphicsLayer { translationX = tilt.x * -12f; translationY = tilt.y * -9f },
         )
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
-        val rect = fitRect(bitmap, boxW, boxH, orientation)
+        val base = fitRect(bitmap, boxW, boxH)
+        // Framing moves the whole canvas, background and subject together.
+        val rect = FitRect(
+            left = boxW / 2f - base.width * photo.scale / 2f + photo.offsetX * boxW,
+            top = boxH / 2f - base.height * photo.scale / 2f + photo.offsetY * boxH,
+            width = base.width * photo.scale,
+            height = base.height * photo.scale,
+        )
         Image(
             bitmap = fitted.asImageBitmap(),
             contentDescription = null,
             modifier = Modifier
                 .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
                 .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
-                .featherEdges()
+                .featherEdges(0.08f)
                 .graphicsLayer {
-                    scaleX = photo.scale; scaleY = photo.scale
-                    translationX = photo.offsetX * boxW + tilt.x * -22f
-                    translationY = photo.offsetY * boxH + tilt.y * -16f
+                    translationX = tilt.x * -8f
+                    translationY = tilt.y * -6f
                 },
         )
+        val cutout = photo.cutout
+        if (depthOn && cutout != null) {
+            // Subject at its original place and size on the same photo canvas.
+            val b = cutout.bounds
+            Image(
+                bitmap = cutout.person.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (rect.left + b.left * rect.width).roundToInt(),
+                            (rect.top + b.top * rect.height).roundToInt(),
+                        )
+                    }
+                    .size(
+                        with(density) { (rect.width * (b.right - b.left)).toDp() },
+                        with(density) { (rect.height * (b.bottom - b.top)).toDp() },
+                    )
+                    .graphicsLayer {
+                        rotationY = tilt.x * 3f
+                        rotationX = -tilt.y * 2f
+                        translationX = tilt.x * 14f
+                        translationY = tilt.y * 10f
+                        cameraDistance = 14f * density
+                    },
+            )
+        }
     }
 }
 
 @Composable
-private fun GlassCardSubject(photo: GlassCardPhoto, tilt: Offset, modifier: Modifier = Modifier) {
-    val cutout = photo.cutout ?: return
-    Box(modifier, contentAlignment = Alignment.BottomCenter) {
-        Image(
-            bitmap = cutout.person.asImageBitmap(),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = photo.scale * 1.03f; scaleY = photo.scale * 1.03f
-                rotationY = tilt.x * 4f
-                rotationX = -tilt.y * 3f
-                translationX = tilt.x * 36f
-                translationY = tilt.y * 27f
-                cameraDistance = 14f * density
-            },
-        )
-    }
-}
-
-@Composable
-private fun Modifier.glassCardSurface(style: GlassCardStyle, shape: RoundedCornerShape): Modifier {
+private fun Modifier.glassStageSurface(style: GlassStageStyle, shape: RoundedCornerShape): Modifier {
     val glassOn = LocalLiquidGlassEnabled.current
     return when {
-        style == GlassCardStyle.Liquid && glassOn ->
+        style == GlassStageStyle.Liquid && glassOn ->
             liquidGlass(shape, surfaceTint = Color.White.copy(alpha = 0.16f))
-        style == GlassCardStyle.DarkLiquid && glassOn ->
+        style == GlassStageStyle.DarkLiquid && glassOn ->
             liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.42f), material = GlassMaterial.Clear)
-        style == GlassCardStyle.DarkLiquid ->
+        style == GlassStageStyle.DarkLiquid ->
             background(Color.Black.copy(alpha = 0.72f), shape)
                 .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
-        style == GlassCardStyle.Liquid ->
+        style == GlassStageStyle.Liquid ->
             background(Color.White.copy(alpha = 0.20f), shape)
                 .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
         else ->
@@ -773,37 +851,29 @@ private fun Modifier.glassCardSurface(style: GlassCardStyle, shape: RoundedCorne
 }
 
 @Composable
-private fun glassCardInk(style: GlassCardStyle): Color =
-    if (style == GlassCardStyle.Default) MaterialTheme.colorScheme.onSurface else Color.White
+private fun glassStageInk(style: GlassStageStyle): Color =
+    if (style == GlassStageStyle.Default) MaterialTheme.colorScheme.onSurface else Color.White
 
+/** Sheet glass follows Appearance; off is flat surface. */
 @Composable
-private fun GlassCardPill(
-    icon: @Composable () -> Unit,
-    text: String,
-    style: GlassCardStyle,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier.glassCardSurface(style, RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides glassCardInk(style),
-        ) {
-            icon()
-            Text(text, style = MaterialTheme.typography.labelLarge, color = glassCardInk(style))
-        }
+private fun Modifier.glassStageSheet(shape: RoundedCornerShape): Modifier {
+    val glassOn = LocalLiquidGlassEnabled.current
+    return if (glassOn) {
+        liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f))
+    } else {
+        background(MaterialTheme.colorScheme.surface, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), shape)
     }
 }
 
 @Composable
-private fun GlassCardSongCard(
+private fun glassStageSheetInk(): Color =
+    if (LocalLiquidGlassEnabled.current) Color.White else MaterialTheme.colorScheme.onSurface
+
+@Composable
+private fun GlassStageSongCard(
     song: Song,
-    style: GlassCardStyle,
+    style: GlassStageStyle,
     isPlaying: Boolean,
     position: PlaybackPosition,
     durationMs: Long,
@@ -816,43 +886,77 @@ private fun GlassCardSongCard(
     isVideo: Boolean = false,
     onSelectAudio: () -> Unit = {},
     onSelectVideo: () -> Unit = {},
-    compact: Boolean,
+    onModeMenu: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val ink = glassCardInk(style)
+    val ink = glassStageInk(style)
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     Column(
-        modifier.glassCardSurface(style, RoundedCornerShape(26.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier.glassStageSurface(style, RoundedCornerShape(26.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp))) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(if (compact) 104.dp else 120.dp)
-                    .clip(RoundedCornerShape(28.dp)),
+                modifier = Modifier.fillMaxSize(),
             )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(song.title, style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold, color = ink, maxLines = 2,
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp)
+                    .glassStageSurface(style, CircleShape)
+                    .clickable(onClick = onModeMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.MoreVert,
+                    stringResource(R.string.glass_stage_player_display),
+                    tint = ink, modifier = Modifier.size(20.dp))
+            }
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)
+                    .glassStageSurface(style, RoundedCornerShape(50))
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.glass_stage_audio),
+                    color = ink, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (!isVideo) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (!isVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
+                        .clickable(onClick = onSelectAudio)
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+                Text("|", color = ink.copy(alpha = 0.6f),
+                    style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.glass_stage_video),
+                    color = ink, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (isVideo) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (isVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
+                        .clickable(onClick = onSelectVideo)
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(song.title, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 Text(song.artist, style = MaterialTheme.typography.bodyMedium,
                     color = ink.copy(alpha = 0.75f), maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = onToggleLike, modifier = Modifier.size(44.dp)) {
+            IconButton(onClick = onToggleLike, modifier = Modifier.size(40.dp)) {
                 Icon(
                     if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    stringResource(R.string.glass_card_favorite),
-                    tint = ink, modifier = Modifier.size(26.dp),
+                    stringResource(R.string.glass_stage_favorite),
+                    tint = ink, modifier = Modifier.size(24.dp),
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
         PlayerScrubber(
             shown = {
                 scrubbing ?: if (durationMs > 0L) {
@@ -879,25 +983,25 @@ private fun GlassCardSongCard(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onPrevious, modifier = Modifier.size(52.dp)) {
-                Icon(Icons.Rounded.SkipPrevious, null, tint = ink, modifier = Modifier.size(34.dp))
+            IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.SkipPrevious, null, tint = ink, modifier = Modifier.size(32.dp))
             }
-            IconButton(onClick = onPlayPause, modifier = Modifier.size(64.dp)) {
+            IconButton(onClick = onPlayPause, modifier = Modifier.size(58.dp)) {
                 Icon(
                     if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    null, tint = ink, modifier = Modifier.size(42.dp),
+                    null, tint = ink, modifier = Modifier.size(40.dp),
                 )
             }
-            IconButton(onClick = onNext, modifier = Modifier.size(52.dp)) {
-                Icon(Icons.Rounded.SkipNext, null, tint = ink, modifier = Modifier.size(34.dp))
+            IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.SkipNext, null, tint = ink, modifier = Modifier.size(32.dp))
             }
         }
-        GlassCardVolume(ink)
+        GlassStageVolume(ink)
     }
 }
 
 @Composable
-private fun GlassCardVolume(ink: Color) {
+private fun GlassStageVolume(ink: Color) {
     val context = LocalContext.current
     val audio = remember {
         context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -915,8 +1019,8 @@ private fun GlassCardVolume(ink: Color) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(Icons.Rounded.VolumeUp, null, tint = ink, modifier = Modifier.size(20.dp))
-        Slider(
+        Icon(Icons.Rounded.VolumeDown, null, tint = ink, modifier = Modifier.size(18.dp))
+        ThinSlider(
             value = level,
             onValueChange = { value ->
                 level = value
@@ -929,24 +1033,19 @@ private fun GlassCardVolume(ink: Color) {
                     )
                 }
             },
+            idleHeight = 10.dp,
+            activeHeight = 10.dp,
+            activeColor = ink,
+            inactiveColor = ink.copy(alpha = 0.30f),
             modifier = Modifier.weight(1f),
-            colors = SliderDefaults.colors(
-                thumbColor = ink,
-                activeTrackColor = ink,
-                inactiveTrackColor = ink.copy(alpha = 0.30f),
-            ),
         )
-        Text(
-            "${(level * 100).roundToInt()}%",
-            color = ink.copy(alpha = 0.8f),
-            style = MaterialTheme.typography.labelMedium,
-        )
+        Icon(Icons.Rounded.VolumeUp, null, tint = ink, modifier = Modifier.size(20.dp))
     }
 }
 
-/** One panel, Lyrics and Up next tabs alternate. */
+/** No card: lyrics and queue sit on the photo with a thin shadow. */
 @Composable
-private fun GlassCardPanel(
+private fun GlassStagePanel(
     queue: List<Song>,
     queueIndex: Int,
     lyrics: List<LyricLine>?,
@@ -954,79 +1053,140 @@ private fun GlassCardPanel(
     durationMs: Long,
     onJumpTo: (Int) -> Unit,
     onSeekFraction: (Float) -> Unit,
-    style: GlassCardStyle,
-    tab: GlassCardPanelTab,
-    onTab: (GlassCardPanelTab) -> Unit,
+    style: GlassStageStyle,
+    tab: GlassStagePanelTab,
+    onTab: (GlassStagePanelTab) -> Unit,
+    lyricSubMode: String?,
+    lyricSubLoading: Boolean,
+    onToggleLyricSub: (String) -> Unit,
+    onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ink = glassCardInk(style)
+    val ink = Color.White
     Column(
-        modifier.glassCardSurface(style, RoundedCornerShape(26.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier.padding(top = 44.dp, start = 8.dp, end = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
-                .background(ink.copy(alpha = 0.10f)).padding(4.dp),
+            Modifier.glassStageSurface(style, RoundedCornerShape(50)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            GlassCardSegment(
-                stringResource(R.string.glass_card_lyrics),
-                tab == GlassCardPanelTab.Lyrics, ink, Modifier.weight(1f),
-            ) { onTab(GlassCardPanelTab.Lyrics) }
-            GlassCardSegment(
-                stringResource(R.string.glass_card_up_next),
-                tab == GlassCardPanelTab.UpNext, ink, Modifier.weight(1f),
-            ) { onTab(GlassCardPanelTab.UpNext) }
+            GlassStageSegment(
+                stringResource(R.string.glass_stage_lyrics),
+                tab == GlassStagePanelTab.Lyrics, ink, Modifier.width(104.dp),
+            ) { onTab(GlassStagePanelTab.Lyrics) }
+            GlassStageSegment(
+                stringResource(R.string.glass_stage_queue),
+                tab == GlassStagePanelTab.UpNext, ink, Modifier.width(104.dp),
+            ) { onTab(GlassStagePanelTab.UpNext) }
         }
         when (tab) {
-            GlassCardPanelTab.Lyrics -> GlassCardLyricsColumn(
+            GlassStagePanelTab.Lyrics -> GlassStageLyricsColumn(
                 lyrics, position, durationMs, onSeekFraction,
                 Modifier.fillMaxWidth().weight(1f),
             )
-            GlassCardPanelTab.UpNext -> GlassCardQueueColumn(
+            GlassStagePanelTab.UpNext -> GlassStageQueueColumn(
                 queue, queueIndex, onJumpTo,
                 Modifier.fillMaxWidth().weight(1f),
             )
         }
+        Row(
+            Modifier.glassStageSurface(style, RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassStageIconButton(
+                active = lyricSubMode == "roman",
+                loading = lyricSubLoading && lyricSubMode == "roman",
+                description = stringResource(R.string.glass_stage_romanization),
+                onClick = { onToggleLyricSub("roman") },
+            ) { Icon(Icons.Rounded.Language, null, tint = ink, modifier = Modifier.size(20.dp)) }
+            GlassStageIconButton(
+                active = lyricSubMode == "translate",
+                loading = lyricSubLoading && lyricSubMode == "translate",
+                description = stringResource(R.string.glass_stage_translate),
+                onClick = { onToggleLyricSub("translate") },
+            ) { Icon(Icons.Rounded.Translate, null, tint = ink, modifier = Modifier.size(20.dp)) }
+            LyricMotionStyleButton(enabled = true, discSize = 40.dp, iconSize = 20.dp)
+            GlassStageIconButton(
+                active = false,
+                loading = false,
+                description = stringResource(R.string.settings),
+                onClick = onSettings,
+            ) { Icon(Icons.Rounded.Settings, null, tint = ink, modifier = Modifier.size(20.dp)) }
+        }
     }
 }
 
-private val glassCardTextShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), 8f)
+@Composable
+private fun GlassStageIconButton(
+    active: Boolean,
+    loading: Boolean,
+    description: String,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape)
+            .background(if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+        } else icon()
+    }
+}
+
+private val glassStageTextShadow = Shadow(Color.Black.copy(alpha = 0.38f), Offset(0f, 1f), 5f)
 
 @Composable
-private fun GlassCardLyricsColumn(
+private fun GlassStageLyricsColumn(
     lyrics: List<LyricLine>?,
     position: PlaybackPosition,
     durationMs: Long,
     onSeekFraction: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val lines = lyrics.orEmpty().filter { it.text.isNotBlank() }
-        if (lines.isEmpty()) {
+    val lines = lyrics.orEmpty().filter { it.text.isNotBlank() }
+    if (lines.isEmpty()) {
+        Box(modifier, contentAlignment = Alignment.Center) {
             Text(
-                stringResource(R.string.glass_card_no_lyrics),
-                color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.bodyLarge.copy(shadow = glassCardTextShadow),
+                stringResource(R.string.glass_stage_no_lyrics),
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.bodyLarge.copy(shadow = glassStageTextShadow),
             )
-        } else {
-            val currentIndex = lines.indexOfLast { it.timeMs <= position.positionMs }
-            val listState = rememberLazyListState()
-            LaunchedEffect(currentIndex) {
-                if (currentIndex >= 0) {
-                    listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
-                }
-            }
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                itemsIndexed(lines, key = { index, line -> "$index-${line.timeMs}" }) { index, line ->
-                    val current = index == currentIndex
+        }
+        return
+    }
+    val currentIndex = lines.indexOfLast { it.timeMs <= position.positionMs }
+        .coerceAtLeast(0)
+    Column(
+        modifier,
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Five lines, the sung line is the third.
+        for (offset in -2..2) {
+            val index = currentIndex + offset
+            val line = lines.getOrNull(index)
+            Box(
+                Modifier.fillMaxWidth().height(44.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (line != null) {
+                    val current = offset == 0
                     Text(
                         line.text,
                         color = if (current) Color.White else Color.White.copy(alpha = 0.62f),
-                        style = (if (current) MaterialTheme.typography.titleMedium
-                        else MaterialTheme.typography.bodyLarge).copy(shadow = glassCardTextShadow),
+                        style = (if (current) MaterialTheme.typography.titleLarge
+                        else MaterialTheme.typography.bodyLarge).copy(shadow = glassStageTextShadow),
                         fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
                             .clickable {
                                 if (durationMs > 0L) {
                                     onSeekFraction(
@@ -1034,7 +1194,7 @@ private fun GlassCardLyricsColumn(
                                     )
                                 }
                             }
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -1043,7 +1203,7 @@ private fun GlassCardLyricsColumn(
 }
 
 @Composable
-private fun GlassCardQueueColumn(
+private fun GlassStageQueueColumn(
     queue: List<Song>,
     queueIndex: Int,
     onJumpTo: (Int) -> Unit,
@@ -1071,11 +1231,11 @@ private fun GlassCardQueueColumn(
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = Color.White, maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyLarge.copy(shadow = glassCardTextShadow),
+                            style = MaterialTheme.typography.bodyLarge.copy(shadow = glassStageTextShadow),
                             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
                         Text(item.artist, color = Color.White.copy(alpha = 0.72f), maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall.copy(shadow = glassCardTextShadow))
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = glassStageTextShadow))
                     }
                 }
             }
@@ -1084,28 +1244,15 @@ private fun GlassCardQueueColumn(
 }
 
 @Composable
-private fun GlassCardChip(label: String, selected: Boolean, ink: Color, onClick: () -> Unit) {
-    Box(
-        Modifier.clip(RoundedCornerShape(50))
-            .background(if (selected) ink.copy(alpha = 0.22f) else ink.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-    ) {
-        Text(label, color = ink, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun GlassCardDisplaySheet(
+private fun GlassStageDisplaySheet(
     song: Song,
-    playerBackground: GlassCardPlayerBackground,
-    onPlayerBackground: (GlassCardPlayerBackground) -> Unit,
+    selectedMode: GlassStageMode,
     onUpright: () -> Unit,
     onClassic: () -> Unit,
-    onGlassCard: () -> Unit,
+    onGlassStage: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val ink = MaterialTheme.colorScheme.onSurface
+    val ink = glassStageSheetInk()
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
             .clickable(onClick = onDismiss)
@@ -1114,13 +1261,13 @@ private fun GlassCardDisplaySheet(
     ) {
         Column(
             Modifier.fillMaxWidth().widthIn(max = 720.dp)
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(30.dp))
+                .glassStageSheet(RoundedCornerShape(30.dp))
                 .clickable(enabled = false) {}
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                stringResource(R.string.glass_card_player_display),
+                stringResource(R.string.glass_stage_player_display),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold, color = ink,
             )
@@ -1128,49 +1275,28 @@ private fun GlassCardDisplaySheet(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                GlassCardDisplayOption(
-                    song, stringResource(R.string.glass_card_upright), selected = true,
+                GlassStageDisplayOption(
+                    song, stringResource(R.string.glass_stage_upright), selected = selectedMode == GlassStageMode.Portrait,
                     landscape = false, ink = ink, modifier = Modifier.weight(1f),
                     onClick = onUpright,
                 )
-                GlassCardDisplayOption(
-                    song, stringResource(R.string.glass_card_classic), selected = false,
+                GlassStageDisplayOption(
+                    song, stringResource(R.string.glass_stage_classic), selected = selectedMode == GlassStageMode.Classic,
                     landscape = true, ink = ink, modifier = Modifier.weight(1f),
                     onClick = onClassic,
                 )
-                GlassCardDisplayOption(
-                    song, stringResource(R.string.glass_card_kaca), selected = false,
+                GlassStageDisplayOption(
+                    song, stringResource(R.string.glass_stage_name), selected = selectedMode == GlassStageMode.GlassStage,
                     landscape = true, ink = ink, modifier = Modifier.weight(1f),
-                    onClick = onGlassCard,
+                    onClick = onGlassStage,
                 )
-            }
-            Text(
-                stringResource(R.string.glass_card_player_background),
-                color = ink, style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
-                    .background(ink.copy(alpha = 0.08f)).padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                GlassCardSegment(
-                    stringResource(R.string.glass_card_cover_fog),
-                    playerBackground == GlassCardPlayerBackground.CoverFog, ink,
-                    Modifier.weight(1f),
-                ) { onPlayerBackground(GlassCardPlayerBackground.CoverFog) }
-                GlassCardSegment(
-                    stringResource(R.string.glass_card_solid_color),
-                    playerBackground == GlassCardPlayerBackground.SolidColor, ink,
-                    Modifier.weight(1f),
-                ) { onPlayerBackground(GlassCardPlayerBackground.SolidColor) }
             }
         }
     }
 }
 
 @Composable
-private fun GlassCardDisplayOption(
+private fun GlassStageDisplayOption(
     song: Song,
     label: String,
     selected: Boolean,
@@ -1222,30 +1348,22 @@ private fun GlassCardDisplayOption(
 }
 
 @Composable
-private fun GlassCardSetup(
-    song: Song,
-    orientation: GlassCardOrientation,
-    style: GlassCardStyle,
-    layer: GlassCardLayer,
-    source: GlassCardSource,
+private fun GlassStageSetup(
+    source: GlassStageSource,
     depth: Boolean,
     motion3d: Boolean,
-    photo: GlassCardPhoto,
-    onOrientation: (GlassCardOrientation) -> Unit,
-    onStyle: (GlassCardStyle) -> Unit,
-    onLayer: (GlassCardLayer) -> Unit,
-    onSource: (GlassCardSource) -> Unit,
+    photo: GlassStagePhoto,
+    onSource: (GlassStageSource) -> Unit,
     onDepth: (Boolean) -> Unit,
     onMotion3d: (Boolean) -> Unit,
-    playerBackground: GlassCardPlayerBackground,
-    onPlayerBackground: (GlassCardPlayerBackground) -> Unit,
     onSkipDepth: () -> Unit,
     onPickPhoto: () -> Unit,
+    onEditFraming: () -> Unit,
     onRemovePhoto: () -> Unit,
     onCancel: () -> Unit,
     onStart: () -> Unit,
 ) {
-    val ink = MaterialTheme.colorScheme.onSurface
+    val ink = glassStageSheetInk()
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
             .statusBarsPadding().navigationBarsPadding().padding(16.dp),
@@ -1253,14 +1371,14 @@ private fun GlassCardSetup(
     ) {
         Column(
             Modifier.fillMaxWidth().widthIn(max = 680.dp)
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(30.dp))
+                .glassStageSheet(RoundedCornerShape(30.dp))
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, null, tint = ink) }
                 Text(
-                    stringResource(R.string.glass_card_kaca),
+                    stringResource(R.string.glass_stage_name),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold, color = ink,
                     modifier = Modifier.weight(1f),
@@ -1271,55 +1389,34 @@ private fun GlassCardSetup(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(stringResource(R.string.glass_card_player_background), color = ink,
-                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
                         .background(ink.copy(alpha = 0.08f)).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    GlassCardSegment(stringResource(R.string.glass_card_cover_fog),
-                        playerBackground == GlassCardPlayerBackground.CoverFog, ink,
-                        Modifier.weight(1f)) {
-                        onPlayerBackground(GlassCardPlayerBackground.CoverFog)
+                    GlassStageSegment(stringResource(R.string.glass_stage_cover),
+                        source == GlassStageSource.Cover, ink, Modifier.weight(1f)) {
+                        onSource(GlassStageSource.Cover)
                     }
-                    GlassCardSegment(stringResource(R.string.glass_card_solid_color),
-                        playerBackground == GlassCardPlayerBackground.SolidColor, ink,
-                        Modifier.weight(1f)) {
-                        onPlayerBackground(GlassCardPlayerBackground.SolidColor)
+                    GlassStageSegment(stringResource(R.string.glass_stage_own_photo),
+                        source == GlassStageSource.Photo, ink, Modifier.weight(1f)) {
+                        onSource(GlassStageSource.Photo)
                     }
                 }
-                Text(stringResource(R.string.glass_card_card_background), color = ink,
-                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
-                        .background(ink.copy(alpha = 0.08f)).padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    GlassCardSegment(stringResource(R.string.glass_card_cover),
-                        source == GlassCardSource.Cover, ink, Modifier.weight(1f)) {
-                        onSource(GlassCardSource.Cover)
-                    }
-                    GlassCardSegment(stringResource(R.string.glass_card_own_photo),
-                        source == GlassCardSource.Photo, ink, Modifier.weight(1f)) {
-                        onSource(GlassCardSource.Photo)
-                    }
-                }
-                if (source == GlassCardSource.Photo) {
+                if (source == GlassStageSource.Photo) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(
                             Modifier.weight(1f).height(54.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(ink)
+                                .clip(RoundedCornerShape(50)).background(ink)
                                 .clickable(onClick = onPickPhoto),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                stringResource(R.string.glass_card_change_photo),
-                                color = MaterialTheme.colorScheme.surface,
+                                stringResource(R.string.glass_stage_change_photo),
+                                color = if (ink == Color.White) Color.Black else MaterialTheme.colorScheme.surface,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -1333,7 +1430,7 @@ private fun GlassCardSetup(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    stringResource(R.string.glass_card_remove_photo),
+                                    stringResource(R.string.glass_stage_remove_photo),
                                     color = ink,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
@@ -1342,38 +1439,22 @@ private fun GlassCardSetup(
                         }
                     }
                     if (photo.bitmap != null) {
-                        Text(stringResource(R.string.glass_card_pinch_note),
-                            color = ink.copy(alpha = 0.7f),
-                            style = MaterialTheme.typography.bodySmall)
                         Box(
-                            Modifier.fillMaxWidth()
-                                .height(if (orientation == GlassCardOrientation.Portrait) 280.dp else 190.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(Color.Black)
-                                .pointerInput(photo) {
-                                    detectTransformGestures { _, pan, zoom, _ ->
-                                        photo.scale = (photo.scale * zoom).coerceIn(1f, 3f)
-                                        photo.offsetX = (photo.offsetX + pan.x / size.width)
-                                            .coerceIn(-0.6f, 0.6f)
-                                        photo.offsetY = (photo.offsetY + pan.y / size.height)
-                                            .coerceIn(-0.6f, 0.6f)
-                                    }
-                                },
+                            Modifier.fillMaxWidth().height(54.dp)
+                                .clip(RoundedCornerShape(50))
+                                .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(50))
+                                .clickable(onClick = onEditFraming),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Image(
-                                bitmap = photo.bitmap!!.asImageBitmap(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    scaleX = photo.scale
-                                    scaleY = photo.scale
-                                    translationX = photo.offsetX * size.width
-                                    translationY = photo.offsetY * size.height
-                                },
+                            Text(
+                                stringResource(R.string.glass_stage_edit_framing),
+                                color = ink,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
-                    GlassCardToggleRow(stringResource(R.string.glass_card_depth_effect), depth, ink, onDepth)
+                    GlassStageToggleRow(stringResource(R.string.glass_stage_depth_effect), depth, ink, onDepth)
                     if (photo.processing) {
                         Row(
                             Modifier.fillMaxWidth(),
@@ -1383,7 +1464,7 @@ private fun GlassCardSetup(
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     stringResource(
-                                        R.string.glass_card_separating_subject,
+                                        R.string.glass_stage_separating_subject,
                                         (photo.progress * 100).roundToInt(),
                                     ),
                                     color = ink, style = MaterialTheme.typography.bodyMedium,
@@ -1396,7 +1477,7 @@ private fun GlassCardSetup(
                                 )
                             }
                             Text(
-                                stringResource(R.string.glass_card_skip),
+                                stringResource(R.string.glass_stage_skip),
                                 color = ink, style = MaterialTheme.typography.labelLarge,
                                 modifier = Modifier.clickable(onClick = onSkipDepth)
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1404,22 +1485,8 @@ private fun GlassCardSetup(
                         }
                     }
                 }
-                GlassCardToggleRow(stringResource(R.string.glass_card_motion_3d), motion3d, ink, onMotion3d)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassCardChip(stringResource(R.string.glass_card_style_default),
-                        style == GlassCardStyle.Default, ink) { onStyle(GlassCardStyle.Default) }
-                    GlassCardChip(stringResource(R.string.glass_card_style_liquid),
-                        style == GlassCardStyle.Liquid, ink) { onStyle(GlassCardStyle.Liquid) }
-                    GlassCardChip(stringResource(R.string.glass_card_style_dark_liquid),
-                        style == GlassCardStyle.DarkLiquid, ink) { onStyle(GlassCardStyle.DarkLiquid) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassCardChip(stringResource(R.string.glass_card_layer_above),
-                        layer == GlassCardLayer.Above, ink) { onLayer(GlassCardLayer.Above) }
-                    GlassCardChip(stringResource(R.string.glass_card_layer_behind),
-                        layer == GlassCardLayer.Behind, ink) { onLayer(GlassCardLayer.Behind) }
-                }
-                Text(stringResource(R.string.glass_card_landscape_note),
+                GlassStageToggleRow(stringResource(R.string.glass_stage_motion_3d), motion3d, ink, onMotion3d)
+                Text(stringResource(R.string.glass_stage_landscape_note),
                     color = ink.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -1428,7 +1495,128 @@ private fun GlassCardSetup(
 }
 
 @Composable
-private fun GlassCardSegment(
+private fun GlassStageFraming(
+    photo: GlassStagePhoto,
+    onCancel: () -> Unit,
+    onDone: (Float, Float, Float) -> Unit,
+) {
+    val ink = glassStageSheetInk()
+    var scale by remember(photo) { mutableFloatStateOf(photo.scale) }
+    var offsetX by remember(photo) { mutableFloatStateOf(photo.offsetX) }
+    var offsetY by remember(photo) { mutableFloatStateOf(photo.offsetY) }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .statusBarsPadding().navigationBarsPadding(),
+    ) {
+        val bitmap = photo.bitmap
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(34.dp),
+            )
+            BoxWithConstraints(
+                Modifier.fillMaxSize().padding(bottom = 132.dp)
+                    .pointerInput(photo) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(0.5f, 3f)
+                            offsetX = (offsetX + pan.x / size.width).coerceIn(-0.6f, 0.6f)
+                            offsetY = (offsetY + pan.y / size.height).coerceIn(-0.6f, 0.6f)
+                        }
+                    },
+            ) {
+                val density = LocalDensity.current
+                val boxW = with(density) { maxWidth.toPx() }
+                val boxH = with(density) { maxHeight.toPx() }
+                val base = fitRect(bitmap, boxW, boxH)
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                (boxW / 2f - base.width * scale / 2f + offsetX * boxW).roundToInt(),
+                                (boxH / 2f - base.height * scale / 2f + offsetY * boxH).roundToInt(),
+                            )
+                        }
+                        .size(
+                            with(density) { (base.width * scale).toDp() },
+                            with(density) { (base.height * scale).toDp() },
+                        )
+                        .featherEdges(0.08f),
+                )
+            }
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .glassStageSheet(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.glass_stage_edit_framing), color = ink,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.cancel), color = ink,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clickable(onClick = onCancel)
+                        .padding(horizontal = 12.dp, vertical = 8.dp))
+                Text(stringResource(R.string.done), color = ink,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onDone(scale, offsetX, offsetY) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp))
+            }
+            GlassStageFramingSlider(
+                stringResource(R.string.glass_stage_zoom), scale, 0.5f..3f, ink,
+            ) { scale = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.weight(1f)) {
+                    GlassStageFramingSlider(
+                        stringResource(R.string.glass_stage_move_horizontal),
+                        offsetX, -0.6f..0.6f, ink,
+                    ) { offsetX = it }
+                }
+                Box(Modifier.weight(1f)) {
+                    GlassStageFramingSlider(
+                        stringResource(R.string.glass_stage_move_vertical),
+                        offsetY, -0.6f..0.6f, ink,
+                    ) { offsetY = it }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassStageFramingSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    ink: Color,
+    onValueChange: (Float) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = ink, style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.width(92.dp), maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = range,
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(
+                thumbColor = ink,
+                activeTrackColor = ink,
+                inactiveTrackColor = ink.copy(alpha = 0.30f),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun GlassStageSegment(
     label: String,
     selected: Boolean,
     ink: Color,
@@ -1447,7 +1635,7 @@ private fun GlassCardSegment(
 }
 
 @Composable
-private fun GlassCardToggleRow(
+private fun GlassStageToggleRow(
     label: String,
     checked: Boolean,
     ink: Color,

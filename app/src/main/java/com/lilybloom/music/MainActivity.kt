@@ -387,7 +387,7 @@ import com.lilybloom.music.data.model.TopPickKind
 import com.lilybloom.music.data.model.TopPickMood
 import com.lilybloom.music.ui.screens.MoodGridPage
 import com.lilybloom.music.ui.player.NowPlayingScreen
-import com.lilybloom.music.ui.player.GlassCardHost
+import com.lilybloom.music.ui.player.GlassStageHost
 import com.lilybloom.music.ui.player.rememberArtworkColors
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.player.QueueAutoMixPill
@@ -1897,7 +1897,18 @@ private fun LilyBloomApp(
         }
     }
 
-    var showGlassCard by remember { mutableStateOf(false) }
+    var showGlassStage by remember { mutableStateOf(false) }
+    var glassStageDirect by remember { mutableStateOf(false) }
+    LaunchedEffect(showNowPlaying) {
+        if (showNowPlaying) {
+            val lastMode = context.getSharedPreferences("glass_stage", android.content.Context.MODE_PRIVATE)
+                .getString("last_mode", null)
+            if (lastMode == "GlassStage") {
+                glassStageDirect = true
+                showGlassStage = true
+            }
+        }
+    }
     val nowPlaying: @Composable (Song) -> Unit = { song ->
         val effectiveSong = optimisticVersionSong?.takeIf {
             it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
@@ -1934,7 +1945,7 @@ private fun LilyBloomApp(
             windowHeight = windowHeight,
             menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
             onLiveCanvasChanged = { playerLiveCanvas = it },
-            onArtworkLongPress = { showGlassCard = true },
+            onArtworkLongPress = { glassStageDirect = false; showGlassStage = true },
             isPlaying = player.isPlaying,
             isLoading = playPauseBusy,
             position = player.position,
@@ -2204,8 +2215,8 @@ private fun LilyBloomApp(
                 }
             },
         )
-        if (showGlassCard) {
-            GlassCardHost(
+        if (showGlassStage) {
+            GlassStageHost(
                 song = displayedSong,
                 queue = player.queue,
                 queueIndex = player.queueIndex,
@@ -2242,9 +2253,10 @@ private fun LilyBloomApp(
                 onSelectVideo = {
                     scope.launch { switchToVideo(displayedSong, pauseWhileResolving = false) }
                 },
-                onClose = { showGlassCard = false },
+                startActive = glassStageDirect,
+                onClose = { showGlassStage = false },
                 onClassic = {
-                    showGlassCard = false
+                    showGlassStage = false
                     (context as? android.app.Activity)?.requestedOrientation =
                         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 },
