@@ -382,8 +382,8 @@ fun GlassCardHost(
 
     BackHandler {
         when (stage) {
-            GlassCardStage.Active -> stage = GlassCardStage.Setup
-            GlassCardStage.Setup -> stage = GlassCardStage.Display
+            GlassCardStage.Active -> exitToPortrait()
+            GlassCardStage.Setup -> stage = GlassCardStage.Active
             GlassCardStage.Display -> exitToPortrait()
         }
     }
@@ -396,7 +396,7 @@ fun GlassCardHost(
                 onClassic = { classicLandscape() },
                 playerBackground = playerBackground,
                 onPlayerBackground = { playerBackground = it },
-                onGlassCard = { stage = GlassCardStage.Setup },
+                onGlassCard = { stage = GlassCardStage.Active },
                 onDismiss = { exitToPortrait() },
             )
             return
@@ -430,7 +430,7 @@ fun GlassCardHost(
                         runCatching { File(context.filesDir, "glass-card-photo.jpg").delete() }
                     }
                 },
-                onCancel = { stage = GlassCardStage.Display },
+                onCancel = { stage = GlassCardStage.Active },
                 onStart = { stage = GlassCardStage.Active },
             )
             return
