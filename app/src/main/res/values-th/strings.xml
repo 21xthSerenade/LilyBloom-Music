@@ -2570,4 +2570,12 @@
     <string name="glass_card_remove_photo">ลบรูป</string>
     <string name="glass_card_depth_effect">เอฟเฟกต์ความลึก</string>
     <string name="glass_card_motion_3d">การเคลื่อนไหว 3D</string>
+    <string name="glass_card_player_background">พื้นหลังเครื่องเล่น</string>
+    <string name="glass_card_cover_fog">หมอกปก</string>
+    <string name="glass_card_solid_color">สีทึบ</string>
+    <string name="glass_card_audio">เสียง</string>
+    <string name="glass_card_video">วิดีโอ</string>
+    <string name="glass_card_separating_subject">กำลังแยกบุคคล… %1$d%%</string>
+    <string name="glass_card_skip">ข้าม</string>
+    <string name="glass_card_favorite">รายการโปรด</string>
 </resources>

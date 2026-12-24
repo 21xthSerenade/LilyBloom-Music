@@ -2638,4 +2638,12 @@
     <string name="glass_card_remove_photo">Удалить фото</string>
     <string name="glass_card_depth_effect">Эффект глубины</string>
     <string name="glass_card_motion_3d">3D-движение</string>
+    <string name="glass_card_player_background">Фон плеера</string>
+    <string name="glass_card_cover_fog">Туман обложки</string>
+    <string name="glass_card_solid_color">Сплошной цвет</string>
+    <string name="glass_card_audio">Аудио</string>
+    <string name="glass_card_video">Видео</string>
+    <string name="glass_card_separating_subject">Отделение человека… %1$d%%</string>
+    <string name="glass_card_skip">Пропустить</string>
+    <string name="glass_card_favorite">Избранное</string>
 </resources>

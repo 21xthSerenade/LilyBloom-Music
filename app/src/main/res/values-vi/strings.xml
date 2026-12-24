@@ -2504,4 +2504,12 @@
     <string name="glass_card_remove_photo">Xóa ảnh</string>
     <string name="glass_card_depth_effect">Hiệu ứng chiều sâu</string>
     <string name="glass_card_motion_3d">Chuyển động 3D</string>
+    <string name="glass_card_player_background">Nền trình phát</string>
+    <string name="glass_card_cover_fog">Sương bìa</string>
+    <string name="glass_card_solid_color">Màu đặc</string>
+    <string name="glass_card_audio">Âm thanh</string>
+    <string name="glass_card_video">Video</string>
+    <string name="glass_card_separating_subject">Đang tách người… %1$d%%</string>
+    <string name="glass_card_skip">Bỏ qua</string>
+    <string name="glass_card_favorite">Yêu thích</string>
 </resources>

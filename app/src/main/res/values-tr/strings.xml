@@ -2550,4 +2550,12 @@
     <string name="glass_card_remove_photo">Fotoğrafı kaldır</string>
     <string name="glass_card_depth_effect">Derinlik efekti</string>
     <string name="glass_card_motion_3d">3D hareket</string>
+    <string name="glass_card_player_background">Oynatıcı arka planı</string>
+    <string name="glass_card_cover_fog">Kapak sisi</string>
+    <string name="glass_card_solid_color">Düz renk</string>
+    <string name="glass_card_audio">Ses</string>
+    <string name="glass_card_video">Video</string>
+    <string name="glass_card_separating_subject">Kişi ayrılıyor… %1$d%%</string>
+    <string name="glass_card_skip">Atla</string>
+    <string name="glass_card_favorite">Favori</string>
 </resources>

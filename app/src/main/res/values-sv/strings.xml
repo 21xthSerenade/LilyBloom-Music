@@ -2458,4 +2458,12 @@
     <string name="glass_card_remove_photo">Ta bort foto</string>
     <string name="glass_card_depth_effect">Djupeffekt</string>
     <string name="glass_card_motion_3d">3D-rörelse</string>
+    <string name="glass_card_player_background">Spelarens bakgrund</string>
+    <string name="glass_card_cover_fog">Omslagsdimma</string>
+    <string name="glass_card_solid_color">Enfärgad</string>
+    <string name="glass_card_audio">Ljud</string>
+    <string name="glass_card_video">Video</string>
+    <string name="glass_card_separating_subject">Separerar personen… %1$d%%</string>
+    <string name="glass_card_skip">Hoppa över</string>
+    <string name="glass_card_favorite">Favorit</string>
 </resources>

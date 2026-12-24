@@ -2580,4 +2580,12 @@
     <string name="glass_card_remove_photo">Hapus foto</string>
     <string name="glass_card_depth_effect">Efek kedalaman</string>
     <string name="glass_card_motion_3d">Gerak 3D</string>
+    <string name="glass_card_player_background">Latar pemutar</string>
+    <string name="glass_card_cover_fog">Kabut sampul</string>
+    <string name="glass_card_solid_color">Warna polos</string>
+    <string name="glass_card_audio">Audio</string>
+    <string name="glass_card_video">Video</string>
+    <string name="glass_card_separating_subject">Memisahkan orang… %1$d%%</string>
+    <string name="glass_card_skip">Lewati</string>
+    <string name="glass_card_favorite">Favorit</string>
 </resources>

@@ -2440,4 +2440,12 @@
     <string name="glass_card_remove_photo">사진 삭제</string>
     <string name="glass_card_depth_effect">깊이 효과</string>
     <string name="glass_card_motion_3d">3D 모션</string>
+    <string name="glass_card_player_background">플레이어 배경</string>
+    <string name="glass_card_cover_fog">커버 안개</string>
+    <string name="glass_card_solid_color">단색</string>
+    <string name="glass_card_audio">오디오</string>
+    <string name="glass_card_video">동영상</string>
+    <string name="glass_card_separating_subject">인물 분리 중… %1$d%%</string>
+    <string name="glass_card_skip">건너뛰기</string>
+    <string name="glass_card_favorite">즐겨찾기</string>
 </resources>

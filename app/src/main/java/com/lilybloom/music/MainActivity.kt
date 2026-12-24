@@ -2233,11 +2233,20 @@ private fun LilyBloomApp(
                         c.play()
                     }
                 },
+                liked = likeStatusOf(displayedSong) == LikeStatus.LIKE,
+                onToggleLike = { toggleLikeOf(displayedSong) },
+                isVideo = displayedSong.isVideo,
+                onSelectAudio = {
+                    scope.launch { switchToMusicOnly(displayedSong, pauseWhileResolving = false) }
+                },
+                onSelectVideo = {
+                    scope.launch { switchToVideo(displayedSong, pauseWhileResolving = false) }
+                },
                 onClose = { showGlassCard = false },
                 onClassic = {
                     showGlassCard = false
                     (context as? android.app.Activity)?.requestedOrientation =
-                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 },
             )
         }

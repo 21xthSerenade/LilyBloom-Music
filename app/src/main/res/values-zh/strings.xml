@@ -2564,4 +2564,12 @@
     <string name="glass_card_remove_photo">移除照片</string>
     <string name="glass_card_depth_effect">景深效果</string>
     <string name="glass_card_motion_3d">3D 动态</string>
+    <string name="glass_card_player_background">播放器背景</string>
+    <string name="glass_card_cover_fog">封面雾化</string>
+    <string name="glass_card_solid_color">纯色</string>
+    <string name="glass_card_audio">音频</string>
+    <string name="glass_card_video">视频</string>
+    <string name="glass_card_separating_subject">正在分离人物… %1$d%%</string>
+    <string name="glass_card_skip">跳过</string>
+    <string name="glass_card_favorite">收藏</string>
 </resources>

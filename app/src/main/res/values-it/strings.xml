@@ -2537,4 +2537,12 @@
     <string name="glass_card_remove_photo">Rimuovi foto</string>
     <string name="glass_card_depth_effect">Effetto profondità</string>
     <string name="glass_card_motion_3d">Movimento 3D</string>
+    <string name="glass_card_player_background">Sfondo del lettore</string>
+    <string name="glass_card_cover_fog">Nebbia copertina</string>
+    <string name="glass_card_solid_color">Colore pieno</string>
+    <string name="glass_card_audio">Audio</string>
+    <string name="glass_card_video">Video</string>
+    <string name="glass_card_separating_subject">Separazione del soggetto… %1$d%%</string>
+    <string name="glass_card_skip">Salta</string>
+    <string name="glass_card_favorite">Preferito</string>
 </resources>

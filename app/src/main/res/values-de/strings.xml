@@ -2593,4 +2593,12 @@
     <string name="glass_card_remove_photo">Foto entfernen</string>
     <string name="glass_card_depth_effect">Tiefeneffekt</string>
     <string name="glass_card_motion_3d">3D-Bewegung</string>
+    <string name="glass_card_player_background">Player-Hintergrund</string>
+    <string name="glass_card_cover_fog">Cover-Nebel</string>
+    <string name="glass_card_solid_color">Vollfarbe</string>
+    <string name="glass_card_audio">Audio</string>
+    <string name="glass_card_video">Video</string>
+    <string name="glass_card_separating_subject">Person wird getrennt… %1$d%%</string>
+    <string name="glass_card_skip">Überspringen</string>
+    <string name="glass_card_favorite">Favorit</string>
 </resources>

@@ -2599,4 +2599,12 @@
     <string name="glass_card_remove_photo">Retirer la photo</string>
     <string name="glass_card_depth_effect">Effet de profondeur</string>
     <string name="glass_card_motion_3d">Mouvement 3D</string>
+    <string name="glass_card_player_background">Arrière-plan du lecteur</string>
+    <string name="glass_card_cover_fog">Brume de pochette</string>
+    <string name="glass_card_solid_color">Couleur unie</string>
+    <string name="glass_card_audio">Audio</string>
+    <string name="glass_card_video">Vidéo</string>
+    <string name="glass_card_separating_subject">Séparation du sujet… %1$d%%</string>
+    <string name="glass_card_skip">Passer</string>
+    <string name="glass_card_favorite">Favori</string>
 </resources>

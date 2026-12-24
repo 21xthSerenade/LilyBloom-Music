@@ -2593,4 +2593,12 @@
     <string name="glass_card_remove_photo">फ़ोटो हटाएँ</string>
     <string name="glass_card_depth_effect">गहराई प्रभाव</string>
     <string name="glass_card_motion_3d">3D गति</string>
+    <string name="glass_card_player_background">प्लेयर पृष्ठभूमि</string>
+    <string name="glass_card_cover_fog">कवर धुंध</string>
+    <string name="glass_card_solid_color">ठोस रंग</string>
+    <string name="glass_card_audio">ऑडियो</string>
+    <string name="glass_card_video">वीडियो</string>
+    <string name="glass_card_separating_subject">व्यक्ति अलग किया जा रहा है… %1$d%%</string>
+    <string name="glass_card_skip">छोड़ें</string>
+    <string name="glass_card_favorite">पसंदीदा</string>
 </resources>

@@ -2646,4 +2646,12 @@
     <string name="glass_card_remove_photo">Usuń zdjęcie</string>
     <string name="glass_card_depth_effect">Efekt głębi</string>
     <string name="glass_card_motion_3d">Ruch 3D</string>
+    <string name="glass_card_player_background">Tło odtwarzacza</string>
+    <string name="glass_card_cover_fog">Mgła okładki</string>
+    <string name="glass_card_solid_color">Jednolity kolor</string>
+    <string name="glass_card_audio">Audio</string>
+    <string name="glass_card_video">Wideo</string>
+    <string name="glass_card_separating_subject">Oddzielanie osoby… %1$d%%</string>
+    <string name="glass_card_skip">Pomiń</string>
+    <string name="glass_card_favorite">Ulubione</string>
 </resources>

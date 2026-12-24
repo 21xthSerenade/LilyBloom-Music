@@ -2570,4 +2570,12 @@
     <string name="glass_card_remove_photo">Quitar foto</string>
     <string name="glass_card_depth_effect">Efecto de profundidad</string>
     <string name="glass_card_motion_3d">Movimiento 3D</string>
+    <string name="glass_card_player_background">Fondo del reproductor</string>
+    <string name="glass_card_cover_fog">Niebla de portada</string>
+    <string name="glass_card_solid_color">Color sólido</string>
+    <string name="glass_card_audio">Audio</string>
+    <string name="glass_card_video">Video</string>
+    <string name="glass_card_separating_subject">Separando a la persona… %1$d%%</string>
+    <string name="glass_card_skip">Omitir</string>
+    <string name="glass_card_favorite">Favorito</string>
 </resources>

@@ -2487,4 +2487,12 @@
     <string name="glass_card_remove_photo">Remove photo</string>
     <string name="glass_card_depth_effect">Depth effect</string>
     <string name="glass_card_motion_3d">3D motion</string>
+    <string name="glass_card_player_background">Player background</string>
+    <string name="glass_card_cover_fog">Cover fog</string>
+    <string name="glass_card_solid_color">Solid color</string>
+    <string name="glass_card_audio">Audio</string>
+    <string name="glass_card_video">Video</string>
+    <string name="glass_card_separating_subject">Separating subject… %1$d%%</string>
+    <string name="glass_card_skip">Skip</string>
+    <string name="glass_card_favorite">Favorite</string>
 </resources>

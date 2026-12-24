@@ -2582,4 +2582,12 @@
     <string name="glass_card_remove_photo">写真を削除</string>
     <string name="glass_card_depth_effect">奥行き効果</string>
     <string name="glass_card_motion_3d">3Dモーション</string>
+    <string name="glass_card_player_background">プレーヤーの背景</string>
+    <string name="glass_card_cover_fog">カバーの霧</string>
+    <string name="glass_card_solid_color">単色</string>
+    <string name="glass_card_audio">オーディオ</string>
+    <string name="glass_card_video">ビデオ</string>
+    <string name="glass_card_separating_subject">人物を分離中… %1$d%%</string>
+    <string name="glass_card_skip">スキップ</string>
+    <string name="glass_card_favorite">お気に入り</string>
 </resources>
