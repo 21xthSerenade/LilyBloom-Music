@@ -1,8 +1,14 @@
 package com.lilybloom.music.data.lyrics
 
-/** The house lyric timing, shared by every surface. */
-const val LYRIC_LINE_LEAD_MS = 600L
-const val LYRIC_WORD_LEAD_MS = 200L
+/**
+ * The house lyric timing, shared by every surface: player, Dynamic Island,
+ * floating lyrics, ambient, Listen Together room, karaoke sweep and lyric
+ * video render all read this one lead. Line selection and the word sweep
+ * derive from it, so no surface carries its own cut.
+ */
+const val LYRIC_LEAD_MS = 500L
+const val LYRIC_LINE_LEAD_MS = LYRIC_LEAD_MS
+const val LYRIC_WORD_LEAD_MS = LYRIC_LEAD_MS
 
 /** Extra line lead beyond the word clock, for line selection. */
 const val LYRIC_LINE_LEAD_BEYOND_WORD_MS = LYRIC_LINE_LEAD_MS - LYRIC_WORD_LEAD_MS
