@@ -2459,4 +2459,22 @@
     <string name="listen_together_emoji_objects">Objects</string>
     <string name="listen_together_emoji_symbols">Symbols</string>
     <string name="listen_together_emoji_flags">Flags</string>
+    <string name="kartu_kaca">Glass Card</string>
+    <string name="kartu_portrait">Portrait</string>
+    <string name="kartu_landscape">Landscape</string>
+    <string name="kartu_style_default">Default</string>
+    <string name="kartu_style_liquid">Liquid glass</string>
+    <string name="kartu_style_dark_liquid">Dark liquid glass</string>
+    <string name="kartu_layer_above">Card above image</string>
+    <string name="kartu_layer_behind">Card behind image</string>
+    <string name="kartu_photo_portrait">Portrait photo</string>
+    <string name="kartu_photo_landscape">Landscape photo</string>
+    <string name="kartu_choose_photo">Choose photo</string>
+    <string name="kartu_change_photo">Change photo</string>
+    <string name="kartu_landscape_note">Landscape looks best with a landscape photo. A portrait photo stays whole in the centre with a blurred fill.</string>
+    <string name="kartu_pinch_note">Pinch and drag the preview to fit the photo.</string>
+    <string name="kartu_exit">Exit</string>
+    <string name="kartu_playlist">Playlist</string>
+    <string name="kartu_lyrics">Lyrics</string>
+    <string name="kartu_no_lyrics">No lyrics for this song yet.</string>
 </resources>

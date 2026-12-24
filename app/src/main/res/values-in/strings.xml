@@ -2552,4 +2552,22 @@
     <string name="listen_together_emoji_objects">Benda</string>
     <string name="listen_together_emoji_symbols">Simbol</string>
     <string name="listen_together_emoji_flags">Bendera</string>
+    <string name="kartu_kaca">Kartu Kaca</string>
+    <string name="kartu_portrait">Portrait</string>
+    <string name="kartu_landscape">Landscape</string>
+    <string name="kartu_style_default">Bawaan</string>
+    <string name="kartu_style_liquid">Liquid glass</string>
+    <string name="kartu_style_dark_liquid">Dark liquid glass</string>
+    <string name="kartu_layer_above">Kartu di atas gambar</string>
+    <string name="kartu_layer_behind">Kartu di belakang gambar</string>
+    <string name="kartu_photo_portrait">Foto portrait</string>
+    <string name="kartu_photo_landscape">Foto landscape</string>
+    <string name="kartu_choose_photo">Pilih foto</string>
+    <string name="kartu_change_photo">Ganti foto</string>
+    <string name="kartu_landscape_note">Landscape paling bagus dengan foto landscape. Foto portrait tetap utuh di tengah dengan isian blur.</string>
+    <string name="kartu_pinch_note">Cubit dan geser pratinjau untuk mengatur foto.</string>
+    <string name="kartu_exit">Exit</string>
+    <string name="kartu_playlist">Playlist</string>
+    <string name="kartu_lyrics">Lirik</string>
+    <string name="kartu_no_lyrics">Belum ada lirik untuk lagu ini.</string>
 </resources>

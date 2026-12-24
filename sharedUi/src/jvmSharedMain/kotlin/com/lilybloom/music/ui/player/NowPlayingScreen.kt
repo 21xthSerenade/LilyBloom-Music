@@ -42,6 +42,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -682,6 +683,7 @@ fun NowPlayingScreen(
     menuOpen: () -> Boolean = { false },
     /** Whether a full-screen Spotify Canvas is the player's picture. */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
+    onArtworkLongPress: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -1283,6 +1285,10 @@ fun NowPlayingScreen(
         )
     }
 
+    val artworkLongPressGesture = Modifier.pointerInput(onArtworkLongPress) {
+        detectTapGestures(onLongPress = { onArtworkLongPress() })
+    }
+
     val scrubControlsLocked = rememberUpdatedState(controlsLocked)
     val onScrub: (Float) -> Unit = { fraction ->
         if (!scrubControlsLocked.value) PlayerPlatform.host.onAutoMixScrubIntent()
@@ -1722,6 +1728,7 @@ fun NowPlayingScreen(
                                     }
                                 }
                                 .then(skipSwipeGesture)
+                                .then(artworkLongPressGesture)
                                 .graphicsLayer {
                                     val t = dockT()
                                     val scale = if (t >= 1f) landscapeArtScale else 1f + (landscapeArtScale - 1f) * t
@@ -2645,7 +2652,8 @@ fun NowPlayingScreen(
                                         CompositingStrategy.Auto
                                     }
                                 }
-                                .artworkBottomFade(::sleeveShown, ::stillFadeFraction),
+                                .artworkBottomFade(::sleeveShown, ::stillFadeFraction)
+                                .then(artworkLongPressGesture),
                         ) {
                             Box(
                                 modifier = Modifier

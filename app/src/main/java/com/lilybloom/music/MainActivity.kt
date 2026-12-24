@@ -387,6 +387,7 @@ import com.lilybloom.music.data.model.TopPickKind
 import com.lilybloom.music.data.model.TopPickMood
 import com.lilybloom.music.ui.screens.MoodGridPage
 import com.lilybloom.music.ui.player.NowPlayingScreen
+import com.lilybloom.music.ui.player.KartuKacaHost
 import com.lilybloom.music.ui.player.rememberArtworkColors
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.player.QueueAutoMixPill
@@ -1896,6 +1897,7 @@ private fun LilyBloomApp(
         }
     }
 
+    var showKartuKaca by remember { mutableStateOf(false) }
     val nowPlaying: @Composable (Song) -> Unit = { song ->
         val effectiveSong = optimisticVersionSong?.takeIf {
             it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
@@ -1932,6 +1934,7 @@ private fun LilyBloomApp(
             windowHeight = windowHeight,
             menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
             onLiveCanvasChanged = { playerLiveCanvas = it },
+            onArtworkLongPress = { showKartuKaca = true },
             isPlaying = player.isPlaying,
             isLoading = playPauseBusy,
             position = player.position,
@@ -2201,6 +2204,38 @@ private fun LilyBloomApp(
                 }
             },
         )
+        if (showKartuKaca) {
+            KartuKacaHost(
+                song = displayedSong,
+                queue = player.queue,
+                queueIndex = player.queueIndex,
+                lyrics = lyrics,
+                isPlaying = player.isPlaying,
+                position = player.position,
+                durationMs = player.durationMs,
+                onPlayPause = { togglePlayPause() },
+                onNext = { controller?.seekToNextMediaItem() },
+                onPrevious = { controller?.seekToPrevious() },
+                onSeekFraction = { fraction ->
+                    controller?.let { c ->
+                        val duration = c.duration
+                        if (duration > 0) {
+                            c.seekTo(
+                                (fraction * duration).toLong()
+                                    .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
+                            )
+                        }
+                    }
+                },
+                onJumpTo = { index ->
+                    controller?.let { c ->
+                        c.seekTo(index, 0L)
+                        c.play()
+                    }
+                },
+                onClose = { showKartuKaca = false },
+            )
+        }
     }
 
     var appearanceSubPageBack by remember {
