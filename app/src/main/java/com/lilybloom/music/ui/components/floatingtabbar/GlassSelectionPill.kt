@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -47,7 +46,6 @@ import com.lilybloom.music.ui.components.GlassLight
 import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
-import com.lilybloom.music.ui.components.rememberWeakGlassTier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -479,18 +477,16 @@ internal fun GlassSelectionPill(
             else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
         }
     }
-    val weakTier = rememberWeakGlassTier()
-    val backdropScale = if (weakTier) WEAK_PILL_BACKDROP_SCALE else PILL_BACKDROP_SCALE
     val shapeLambda = remember(shape) { { shape } }
     val effects: BackdropEffectScope.() -> Unit =
-        remember(glassPerformance, backdropScale) {
+        remember(glassPerformance) {
             {
                 if (!glassPerformance &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ) {
                     qwea0Lens(
-                        bevel = LENS_HEIGHT.toPx() * backdropScale,
-                        refract = LENS_AMOUNT.toPx() * motion.material * backdropScale,
+                        bevel = LENS_HEIGHT.toPx(),
+                        refract = LENS_AMOUNT.toPx() * motion.material,
                         dispersion = 0.45f * motion.material,
                         lightDir = GlassLight.dir,
                         specStrength = 1.2f * motion.material,
@@ -519,22 +515,20 @@ internal fun GlassSelectionPill(
         }
     }
     Box(
-        modifier.clip(shape).drawBackdrop(
+        modifier.drawBackdrop(
             backdrop = backdrop,
             shape = shapeLambda,
             effects = effects,
             highlight = highlight,
             shadow = shadow,
-            backdropScale = backdropScale,
+            backdropScale = 1f,
+            recordEveryDraw = !motion.isFlat,
         ),
     )
 }
 
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
-
-private const val PILL_BACKDROP_SCALE = 0.25f
-private const val WEAK_PILL_BACKDROP_SCALE = 0.18f
 
 private val LENS_HEIGHT = 12.dp
 private val LENS_AMOUNT = 22.dp

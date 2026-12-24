@@ -61,6 +61,9 @@ val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdro
 /** Where a [liquidGlass] surface composed under it also records the glass it draws. */
 internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 
+/** Live export while the selection pill moves: no governor or shared blur. */
+internal val LocalGlassLiveExport = compositionLocalOf { false }
+
 /** The backdrop blur pipeline requires [android.graphics.RenderEffect] on a. */
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
 
@@ -336,6 +339,7 @@ fun Modifier.liquidGlass(
     val weakTier = rememberWeakGlassTier()
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
+    val liveExport = LocalGlassLiveExport.current && exportedBackdrop != null
     val density = LocalDensity.current
     val baseResolutionScale = when {
         glassPerformance && weakTier -> WEAK_FROST_RESOLUTION_SCALE
@@ -343,7 +347,11 @@ fun Modifier.liquidGlass(
         weakTier -> WEAK_RESOLUTION_SCALE
         else -> GLASS_RESOLUTION_SCALE
     }
-    val resolutionScale = baseResolutionScale * GlassGovernor.scaleMultiplier()
+    val resolutionScale = if (liveExport) {
+        baseResolutionScale
+    } else {
+        baseResolutionScale * GlassGovernor.scaleMultiplier()
+    }
     val blurRadiusDp = when {
         glassPerformance && weakTier -> WEAK_FROST_BLUR_RADIUS_DP
         glassPerformance -> FROST_BLUR_RADIUS_DP
@@ -369,10 +377,10 @@ fun Modifier.liquidGlass(
             blur(blurPx)
         }
     }
-    val governorDispersion = GlassGovernor.dispersion()
+    val governorDispersion = if (liveExport) 0.32f else GlassGovernor.dispersion()
     val effects: BackdropEffectScope.() -> Unit =
         remember(lensHeightPx, lensAmountPx, hasLens, lightDir, material, press,
-            touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier, governorQuality) {
+            touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier, governorQuality, liveExport) {
         {
             if (hasLens) {
                 qwea0Lens(
@@ -380,7 +388,8 @@ fun Modifier.liquidGlass(
                     refract = lensAmountPx * 2f,
                     dispersion = if (weakTier) governorDispersion / 2f else governorDispersion,
                     lightDir = lightDir,
-                    specStrength = material.specBoost * GlassGovernor.specMultiplier(),
+                    specStrength = material.specBoost *
+                        if (liveExport) 1f else GlassGovernor.specMultiplier(),
                     adaptiveTint = material.adaptiveTint,
                     dimAmount = material.dimAmount,
                     press = press.coerceIn(0f, 1f),
@@ -426,6 +435,7 @@ fun Modifier.liquidGlass(
         onDrawSurface = onDrawSurface,
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,
-        sharedBlur = sharedBlur,
+        sharedBlur = if (liveExport) null else sharedBlur,
+        recordEveryDraw = liveExport,
     )
 }

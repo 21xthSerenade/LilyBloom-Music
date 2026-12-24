@@ -125,7 +125,8 @@ fun Modifier.drawBackdrop(
     onDrawSurface: (DrawScope.() -> Unit)? = null,
     onDrawFront: (DrawScope.() -> Unit)? = null,
     backdropScale: Float = 1f,
-    sharedBlur: SharedBlurSpec? = null
+    sharedBlur: SharedBlurSpec? = null,
+    recordEveryDraw: Boolean = false
 ): Modifier {
     val shapeProvider = ShapeProvider(shape)
     return this
@@ -178,7 +179,8 @@ fun Modifier.drawBackdrop(
                 onDrawSurface = onDrawSurface,
                 onDrawFront = onDrawFront,
                 backdropScale = backdropScale.coerceIn(0.05f, 1f),
-                sharedBlur = sharedBlur
+                sharedBlur = sharedBlur,
+                recordEveryDraw = recordEveryDraw
             )
         )
 }
@@ -194,7 +196,8 @@ private class DrawBackdropElement(
     val onDrawSurface: (DrawScope.() -> Unit)?,
     val onDrawFront: (DrawScope.() -> Unit)?,
     val backdropScale: Float,
-    val sharedBlur: SharedBlurSpec?
+    val sharedBlur: SharedBlurSpec?,
+    val recordEveryDraw: Boolean = false
 ) : ModifierNodeElement<DrawBackdropNode>() {
 
     override fun create(): DrawBackdropNode {
@@ -209,7 +212,8 @@ private class DrawBackdropElement(
             onDrawSurface = onDrawSurface,
             onDrawFront = onDrawFront,
             backdropScale = backdropScale,
-            sharedBlur = sharedBlur
+            sharedBlur = sharedBlur,
+            recordEveryDraw = recordEveryDraw
         )
     }
 
@@ -235,6 +239,10 @@ private class DrawBackdropElement(
         node.onDrawSurface = onDrawSurface
         node.onDrawFront = onDrawFront
         node.backdropScale = backdropScale
+        if (node.recordEveryDraw != recordEveryDraw) {
+            node.recordEveryDraw = recordEveryDraw
+            if (recordEveryDraw) node.forceRecord = true
+        }
         if (effectsChanged) node.refreshEffects()
     }
 
@@ -267,6 +275,7 @@ private class DrawBackdropElement(
         if (onDrawFront != other.onDrawFront) return false
         if (backdropScale != other.backdropScale) return false
         if (sharedBlur !== other.sharedBlur) return false
+        if (recordEveryDraw != other.recordEveryDraw) return false
 
         return true
     }
@@ -283,6 +292,7 @@ private class DrawBackdropElement(
         result = 31 * result + (onDrawFront?.hashCode() ?: 0)
         result = 31 * result + backdropScale.hashCode()
         result = 31 * result + (sharedBlur?.hashCode() ?: 0)
+        result = 31 * result + recordEveryDraw.hashCode()
         return result
     }
 }
@@ -298,7 +308,8 @@ private class DrawBackdropNode(
     var onDrawSurface: (DrawScope.() -> Unit)?,
     var onDrawFront: (DrawScope.() -> Unit)?,
     var backdropScale: Float,
-    var sharedBlur: SharedBlurSpec?
+    var sharedBlur: SharedBlurSpec?,
+    var recordEveryDraw: Boolean = false
 ) : LayoutModifierNode, DrawModifierNode, GlobalPositionAwareModifierNode, ObserverModifierNode, Modifier.Node() {
 
     private val effectScope =
@@ -394,7 +405,7 @@ private class DrawBackdropNode(
             }
             val cadenceDue = sourceChanged && elapsedMs >= CACHE_REFRESH_MS &&
                 now - lastAnyRecordNanos >= CACHE_STAGGER_NS
-            val shouldRecord = forceRecord ||
+            val shouldRecord = recordEveryDraw || forceRecord ||
                 recordedSize != targetSize ||
                 lastRecordNanos == 0L ||
                 cadenceDue ||
@@ -413,7 +424,7 @@ private class DrawBackdropNode(
                 recordedPosition = position
                 recordedVersion = backdrop.contentVersion
                 forceRecord = false
-            } else if (!refreshPending) {
+            } else if (!recordEveryDraw && !refreshPending) {
                 scheduleRefresh(
                     if (sourceChanged) {
                         (CACHE_REFRESH_MS - elapsedMs).coerceIn(16, CACHE_REFRESH_MS)
@@ -502,6 +513,7 @@ private class DrawBackdropNode(
 
     /** Draw from the shared blurred copy, recording it first when this surface is not covered. */
     private fun DrawScope.drawSharedBackdrop(): Boolean {
+        if (recordEveryDraw) return false
         val spec = sharedBlur ?: return false
         val layerBackdrop = backdrop as? LayerBackdrop ?: return false
         if (layerBlock != null) return false
