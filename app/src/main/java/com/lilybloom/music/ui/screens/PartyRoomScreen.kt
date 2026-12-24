@@ -398,7 +398,7 @@ private fun RoomInfoChip(
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal,
             color = if (accent) {
-                MaterialTheme.colorScheme.primary
+                MaterialTheme.colorScheme.onSurface
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -435,7 +435,7 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
                         if (active) {
                             Modifier.lightweightLiquidGlass(
                                 RoundedCornerShape(percent = 50),
-                                fallbackColor = MaterialTheme.colorScheme.primaryContainer,
+                                fallbackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                                 glassAlpha = 0.55f,
                             )
                         } else {
@@ -573,21 +573,21 @@ private fun RoomLyrics(state: ListenTogether.State) {
                 onClick = { toggleSub("roman") },
                 enabled = track != null && !lines.isNullOrEmpty(),
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(
-                    if (subMode == "roman") MaterialTheme.colorScheme.primaryContainer
+                    if (subMode == "roman") MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                 ),
             ) {
-                Icon(Icons.Rounded.Language, contentDescription = "Romanization", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Language, contentDescription = "Romanization", tint = if (subMode == "roman") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
             IconButton(
                 onClick = { toggleSub("translate") },
                 enabled = track != null && !lines.isNullOrEmpty(),
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(
-                    if (subMode == "translate") MaterialTheme.colorScheme.primaryContainer
+                    if (subMode == "translate") MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                 ),
             ) {
-                Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = if (subMode == "translate") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
             LyricMotionStyleButton(enabled = track != null)
         }
@@ -664,7 +664,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                     onValueChange = { query = it },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
                         if (query.isNotBlank() && !searching) {
@@ -946,7 +946,7 @@ private fun QueueTrackRow(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(
-                if (current) MaterialTheme.colorScheme.primaryContainer
+                if (current) MaterialTheme.colorScheme.onSurface
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f),
             )
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
@@ -975,14 +975,18 @@ private fun QueueTrackRow(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (current) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = if (subtitle != null) "$artist · $subtitle" else artist,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (current) {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1100,7 +1104,7 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
             Text(
                 text = stringResource(R.string.listen_together_you),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         if (canModerate || (you?.isHost == true && !member.isHost && !isYou)) {

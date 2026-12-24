@@ -701,7 +701,7 @@ private fun CodeCell(
                 Modifier
                     .size(width = 2.dp, height = 22.dp)
                     .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = alpha),
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
                         RoundedCornerShape(1.dp),
                     ),
             )
@@ -816,7 +816,7 @@ internal fun PartyChat(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = ROW_INSET, vertical = 8.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .background(MaterialTheme.colorScheme.onSurface)
                         .combinedClickable(onClick = {
                             val index = entries.indexOfFirst {
                                 it is PartyChatEntry.Message && it.message.id == pinned.id
@@ -836,12 +836,12 @@ internal fun PartyChat(
                         Text(
                             text = stringResource(R.string.listen_together_chat_pinned),
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.surface,
                         )
                         Text(
                             text = "${pinned.displayName}: ${pinned.text}",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.surface,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -930,7 +930,7 @@ internal fun PartyChat(
                     Text(
                         text = stringResource(R.string.listen_together_chat_replying_to, target.displayName),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1002,7 +1002,7 @@ internal fun PartyChat(
                         },
                         enabled = !muted,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
                             imeAction = ImeAction.Send,
@@ -1255,7 +1255,7 @@ private fun PartyChatBubble(
                             ),
                         )
                         .background(
-                            if (own) MaterialTheme.colorScheme.primaryContainer
+                            if (own) MaterialTheme.colorScheme.onSurface
                             else MaterialTheme.colorScheme.surfaceVariant,
                         )
                         .combinedClickable(
@@ -1308,7 +1308,7 @@ private fun PartyChatBubble(
                         color = if (message.deleted) {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         } else if (own) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MaterialTheme.colorScheme.surface
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
@@ -1393,7 +1393,7 @@ private fun PartyChatBubble(
                             value = custom,
                             onValueChange = { custom = it.take(8) },
                             textStyle = MaterialTheme.typography.headlineMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     },
@@ -1424,7 +1424,7 @@ private fun PartyChatBubble(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(
-                                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    if (selected) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.surfaceVariant,
                                 )
                                 .combinedClickable(onClick = { ListenTogether.reactToChat(message.id, emoji) })
@@ -1441,7 +1441,7 @@ private fun PartyChatBubble(
 private fun Spinner(modifier: Modifier = Modifier.size(18.dp)) {
     CircularProgressIndicator(
         strokeWidth = 2.dp,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier,
     )
 }
@@ -1489,7 +1489,7 @@ private fun PartyEmojiPanel(onEmoji: (String) -> Unit, onSticker: (String) -> Un
                     Modifier.clip(RoundedCornerShape(percent = 50))
                         .background(
                             if (tab == index) {
-                                MaterialTheme.colorScheme.primaryContainer
+                                MaterialTheme.colorScheme.onSurface
                             } else {
                                 Color.Transparent
                             },
@@ -1501,7 +1501,7 @@ private fun PartyEmojiPanel(onEmoji: (String) -> Unit, onSticker: (String) -> Un
                         text = label,
                         style = MaterialTheme.typography.labelLarge,
                         color = if (tab == index) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MaterialTheme.colorScheme.surface
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
