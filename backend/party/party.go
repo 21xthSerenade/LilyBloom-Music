@@ -741,7 +741,7 @@ func (p *Party) SendChat(member *Member, clientId, text string, replyToId *strin
 		}
 	}
 	text = strings.TrimSpace(text)
-	if image != "" && (!strings.HasPrefix(image, "data:image/jpeg;base64,") || len(image) > 400000) {
+	if image != "" && (!strings.HasPrefix(image, "data:image/jpeg;base64,") || len(image) > 1000000) {
 		return nil, NewPartyError(422, "invalid_chat_image", "Chat images must be a JPEG under 300 KB.")
 	}
 	if (text == "" && image == "") || utf8.RuneCountInString(text) > 1000 {

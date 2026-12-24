@@ -14,6 +14,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.os.Build
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +48,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Keyboard
@@ -768,7 +777,7 @@ internal fun PartyChat(
                             ?: return@runCatching null
                         var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                             ?: return@runCatching null
-                        val maxSide = 900
+                        val maxSide = 1600
                         if (bitmap.width > maxSide || bitmap.height > maxSide) {
                             val scale = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
                             bitmap = Bitmap.createScaledBitmap(
@@ -778,11 +787,11 @@ internal fun PartyChat(
                                 true,
                             )
                         }
-                        var quality = 80
+                        var quality = 88
                         var out = ByteArrayOutputStream()
                         bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                        while (out.size() > 280_000 && quality > 30) {
-                            quality -= 15
+                        while (out.size() > 700_000 && quality > 55) {
+                            quality -= 8
                             out = ByteArrayOutputStream()
                             bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
                         }
@@ -1048,6 +1057,101 @@ internal fun PartyChat(
     }
 }
 
+/** Full-screen chat image viewer with pinch zoom, save, and back. */
+@Composable
+private fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val bitmap = remember(imageData) {
+        runCatching {
+            val raw = Base64.decode(imageData.substringAfter("base64,"), Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(raw, 0, raw.size)
+        }.getOrNull()
+    } ?: return
+    var scale by remember { mutableStateOf(1f) }
+    var offsetX by remember { mutableStateOf(0f) }
+    var offsetY by remember { mutableStateOf(0f) }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 600.dp).background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            ComposeImage(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 6f)
+                            if (scale > 1f) {
+                                offsetX += pan.x
+                                offsetY += pan.y
+                            } else {
+                                offsetX = 0f
+                                offsetY = 0f
+                            }
+                        }
+                    }
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offsetX
+                        translationY = offsetY
+                    },
+            )
+            Row(
+                Modifier.align(Alignment.TopStart).fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(44.dp).clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f)),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = Color.White,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                TextButton(
+                    onClick = {
+                        val name = "LilyBloom-room-${System.currentTimeMillis()}.jpg"
+                        val values = ContentValues().apply {
+                            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/LilyBloom Music")
+                            }
+                        }
+                        val uri = context.contentResolver.insert(
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values,
+                        )
+                        val saved = uri != null && runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { out ->
+                                bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                            } != null
+                        }.getOrDefault(false)
+                        Toast.makeText(
+                            context,
+                            if (saved) "Saved to gallery" else "Could not save image",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                    modifier = Modifier.clip(RoundedCornerShape(percent = 50))
+                        .background(Color.White.copy(alpha = 0.16f)),
+                ) {
+                    Text("Save to gallery", color = Color.White)
+                }
+            }
+        }
+    }
+}
+
 /** Activity line that bursts into particles and disappears once stale. */
 @Composable
 private fun PartyActivityLine(activity: PartyActivity) {
@@ -1109,6 +1213,7 @@ private fun PartyChatBubble(
 ) {
     var menuOpen by remember(message.id) { mutableStateOf(false) }
     var customEmojiOpen by remember(message.id) { mutableStateOf(false) }
+    var imageViewerOpen by remember(message.id) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = if (own) Arrangement.End else Arrangement.Start,
@@ -1187,7 +1292,8 @@ private fun PartyChatBubble(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(width = 220.dp, height = 220.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { imageViewerOpen = true },
                             )
                             if (message.text.isNotBlank()) Spacer(Modifier.height(6.dp))
                         }
@@ -1269,6 +1375,12 @@ private fun PartyChatBubble(
                         )
                     }
                 }
+            }
+            if (imageViewerOpen && !message.deleted && message.image != null) {
+                PartyImageViewer(
+                    imageData = message.image,
+                    onDismiss = { imageViewerOpen = false },
+                )
             }
             if (customEmojiOpen) {
                 var custom by remember(message.id) { mutableStateOf("") }

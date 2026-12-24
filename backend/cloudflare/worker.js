@@ -926,7 +926,7 @@ export class PartyRoom {
     }
     const text = String(frame.text || "").trim();
     const image = typeof frame.image === "string" ? frame.image : "";
-    if (image && (!image.startsWith("data:image/jpeg;base64,") || image.length > 400000)) {
+    if (image && (!image.startsWith("data:image/jpeg;base64,") || image.length > 1000000)) {
       throw new PartyError(422, "invalid_chat_image", "Chat images must be a JPEG under 300 KB.");
     }
     if ((!text && !image) || [...text].length > 1000) {
