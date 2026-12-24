@@ -1119,7 +1119,7 @@ class PlaybackService : MediaLibraryService() {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
                 reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
             ) {
-                partySync?.onLocalIntent()
+                partySync?.onLocalIntent(userInitiated = false)
             }
             autoplayLoadJob?.cancel()
             autoplayLoadJob = null

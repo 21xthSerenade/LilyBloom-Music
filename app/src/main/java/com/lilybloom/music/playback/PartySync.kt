@@ -79,10 +79,23 @@ class PartySync(
     private fun claimEndAdvance(seq: Long): Boolean {
         val now = SystemClock.elapsedRealtime()
         if (endedSeq == seq && now - endedAttemptAtMs < END_ADVANCE_RETRY_MS) return false
+        // Cascade breaker: genuine tracks do not end seconds apart. A second
+        // automatic advance inside the window waits instead of skipping
+        // through the queue; the retry window lets it through afterwards.
+        if (endedSeq != seq && now - lastEndAdvanceAtMs < END_ADVANCE_MIN_GAP_MS) return false
         endedSeq = seq
         endedAttemptAtMs = now
+        lastEndAdvanceAtMs = now
         return true
     }
+
+    /** A reconcile seek target, kept out of the final moments of the track. */
+    private fun safeSeekTarget(want: Long, durationMs: Long): Long =
+        if (durationMs > SEEK_END_GUARD_MS) {
+            want.coerceAtMost(durationMs - SEEK_END_GUARD_MS)
+        } else {
+            want
+        }
 
     /** The local player reached the end: check now instead of on the next tick. */
     fun onTrackEnded() {
@@ -135,8 +148,23 @@ class PartySync(
         startJob?.cancel()
     }
 
-    /** The user did something to playback on this device. */
-    fun onLocalIntent() {
+    /** Whether the pending publish came from the user, not an automatic transition. */
+    private var lastIntentUserInitiated = true
+
+    /** Last automatic end-of-track advance, for the cascade breaker below. */
+    private var lastEndAdvanceAtMs = 0L
+
+    /** Last track this device published, and when, for the flip-flop breaker. */
+    private var lastPublishedTrackId: String? = null
+    private var lastPublishedTrackAtMs = 0L
+
+    /**
+     * Something did something to playback on this device. Automatic media
+     * transitions pass [userInitiated] false so a reconcile/publish loop
+     * cannot impersonate the user tapping through the queue.
+     */
+    fun onLocalIntent(userInitiated: Boolean = true) {
+        lastIntentUserInitiated = userInitiated
         val party = ListenTogether.state.value
         if (!party.inParty) return
         if (party.controlsLocked) return
@@ -376,7 +404,7 @@ class PartySync(
             ) {
                 return
             }
-            if (want != null) exo.seekTo(want)
+            if (want != null) exo.seekTo(safeSeekTarget(want, endDuration))
             deferredPlayPending = false
             startJob?.cancel()
             exo.play()
@@ -407,8 +435,16 @@ class PartySync(
             lastIsPlaying = target.isPlaying
 
             if (isPlaybackAnchorChanged && abs(drift) > ALIGN_TOLERANCE_MS) {
+                // A stale anchor or clock jump can put want at the clamped
+                // end; seeking there ends the track and cascades advances.
+                val seekDuration = track.durationMs ?: exo.duration.takeIf { it > 0L } ?: 0L
+                if (seekDuration > 0L && want >= seekDuration - END_EPSILON_MS &&
+                    exo.currentPosition < seekDuration - SEEK_END_GUARD_MS
+                ) {
+                    return
+                }
                 Log.i(TAG, "aligning ${drift}ms onto party control ${target.seq}")
-                exo.seekTo(want)
+                exo.seekTo(safeSeekTarget(want, seekDuration))
                 return
             }
         }
@@ -419,10 +455,17 @@ class PartySync(
         val now = SystemClock.elapsedRealtime()
         if (now < driftCooldownUntilMs) return
         if (++driftStrikes < DRIFT_STRIKES) return
+        val seekDuration = track.durationMs ?: exo.duration.takeIf { it > 0L } ?: 0L
+        if (seekDuration > 0L && want >= seekDuration - END_EPSILON_MS &&
+            exo.currentPosition < seekDuration - SEEK_END_GUARD_MS
+        ) {
+            driftStrikes = 0
+            return
+        }
         Log.i(TAG, "correcting ${drift}ms of drift against the party")
         driftStrikes = 0
         driftCooldownUntilMs = now + DRIFT_COOLDOWN_MS
-        exo.seekTo(want)
+        exo.seekTo(safeSeekTarget(want, seekDuration))
     }
 
     /** Puts the party's running order on this player and starts at its position. */
@@ -442,7 +485,8 @@ class PartySync(
                 loadingVideoId = null
                 return@launch
             }
-            val startAt = ListenTogether.partyPositionMs() ?: party.playback.positionMs
+            val rawStartAt = ListenTogether.partyPositionMs() ?: party.playback.positionMs
+            val startAt = safeSeekTarget(rawStartAt, track.durationMs ?: 0L)
             exo.setMediaItems(items, startIndex, startAt)
             exo.prepare()
             if (party.playback.isPlaying &&
@@ -544,8 +588,22 @@ class PartySync(
 
         when {
             party.playback.track?.videoId != track.videoId -> {
-                ListenTogether.setTrack(track, position, wantsPlaying)
-                playbackControls++
+                val nowMs = SystemClock.elapsedRealtime()
+                val flipFlop = !lastIntentUserInitiated &&
+                    lastPublishedTrackId == track.videoId &&
+                    nowMs - lastPublishedTrackAtMs < FLIP_FLOP_WINDOW_MS
+                if (flipFlop) {
+                    // Automatic transition bouncing back to a track this
+                    // device just published: a loop, not a user skip. Drop
+                    // the publish and let reconcile pull us to the party.
+                    Log.w(TAG, "suppressing automatic setTrack flip-flop to ${track.videoId}")
+                    reconcileQuietUntilMs = 0L
+                } else {
+                    lastPublishedTrackId = track.videoId
+                    lastPublishedTrackAtMs = nowMs
+                    ListenTogether.setTrack(track, position, wantsPlaying)
+                    playbackControls++
+                }
             }
             party.playback.isPlaying != wantsPlaying -> {
                 if (wantsPlaying) ListenTogether.play(position) else ListenTogether.pause(position)
@@ -553,7 +611,11 @@ class PartySync(
             }
             else -> {
                 val partyPosition = ListenTogether.partyPositionMs()
-                if (partyPosition == null || abs(position - partyPosition) > SEEK_REPORT_FLOOR_MS) {
+                val seekDuration = exo.duration.takeIf { it > 0L } ?: track.durationMs ?: 0L
+                val nearEnd = seekDuration > 0L && position >= seekDuration - SEEK_END_GUARD_MS
+                if (!nearEnd &&
+                    (partyPosition == null || abs(position - partyPosition) > SEEK_REPORT_FLOOR_MS)
+                ) {
                     ListenTogether.seek(position)
                     playbackControls++
                 }
@@ -693,6 +755,15 @@ class PartySync(
 
         /** A lost end-of-track advance may be retried after this long. */
         const val END_ADVANCE_RETRY_MS = 3_000L
+
+        /** Automatic end-of-track advances closer together than this wait. */
+        const val END_ADVANCE_MIN_GAP_MS = 8_000L
+
+        /** Reconcile never seeks into this final stretch of a track. */
+        const val SEEK_END_GUARD_MS = 1_500L
+
+        /** Automatic setTrack back to a just-published track inside this is a loop. */
+        const val FLIP_FLOP_WINDOW_MS = 15_000L
 
         /** How far out of step is worth an audible seek. */
         const val DRIFT_LIMIT_MS = 1_200L
