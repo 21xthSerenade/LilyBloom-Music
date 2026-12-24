@@ -259,10 +259,10 @@ fun Modifier.lightweightLiquidGlass(
     val glassTint = if (light) Color(0xFFFAFAFA) else Color(0xFF121212)
     val edgeColor = if (light) Color.Black.copy(alpha = 0.10f) else GLASS_EDGE_COLOR
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
-    val light = GlassLight.dir
-    val highlight = remember(light) {
+    val lightDir = GlassLight.dir
+    val highlight = remember(lightDir) {
         Highlight(style = HighlightStyle.Default(
-            angle = Math.toDegrees(atan2(light.y.toDouble(), light.x.toDouble())).toFloat(),
+            angle = Math.toDegrees(atan2(lightDir.y.toDouble(), lightDir.x.toDouble())).toFloat(),
             falloff = 4.5f))
     }
 
