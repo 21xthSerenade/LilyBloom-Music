@@ -743,6 +743,14 @@
     <string name="pause_countdown">%1$s until playback pauses</string>
     <string name="play_to_preview">Play something to fill in the preview.</string>
     <string name="playlist_name">Playlist name</string>
+    <string name="change_playlist_cover">Change cover</string>
+    <string name="playlist_cover">Playlist cover</string>
+    <string name="choose_from_gallery">Choose from gallery</string>
+    <string name="use_default_cover">Use default cover</string>
+    <string name="playlist_cover_hint">Drag to move, pinch to zoom</string>
+    <string name="playlist_cover_saved">Cover saved on this device</string>
+    <string name="playlist_cover_reset">Default cover restored</string>
+    <string name="playlist_cover_failed">Couldn\'t use that image</string>
     <string name="presence">Presence</string>
     <string name="preview">Preview</string>
     <string name="prioritize_syllable_lyrics">Prioritize syllable lyrics</string>

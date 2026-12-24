@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Image
 import com.lilybloom.music.ui.icons.SfIcons
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -61,6 +63,8 @@ fun BrowseActionsMenu(
     onRename: ((String) -> Unit)? = null,
     /** Opens the reorder page for one of the account's own playlists. */
     onReorder: (() -> Unit)? = null,
+    /** Changes this playlist's cover on this device; null where it isn't the user's. */
+    onChangeCover: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     /** Removes the files this release was downloaded as, when it was downloaded whole. */
     onDeleteDownload: (() -> Unit)? = null,
@@ -174,6 +178,9 @@ fun BrowseActionsMenu(
             }
             onReorder?.let {
                 ActionRow(SfIcons.Reorder, stringResource(R.string.reorder_songs), onClick = it)
+            }
+            onChangeCover?.let {
+                ActionRow(Icons.Rounded.Image, stringResource(R.string.change_playlist_cover), onClick = it)
             }
             if (onDelete != null) {
                 if (confirmingDelete) {

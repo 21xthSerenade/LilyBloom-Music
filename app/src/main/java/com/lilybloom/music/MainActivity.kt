@@ -306,7 +306,12 @@ import com.lilybloom.music.ui.components.ArtistPickerDialog
 import com.lilybloom.music.ui.components.ConfirmationAlert
 import com.lilybloom.music.ui.components.InfoAlert
 import com.lilybloom.music.ui.components.DownloadManagerPage
+import com.lilybloom.music.data.PlaylistCoverStore
+import com.lilybloom.music.ui.components.PlaylistCoverFlow
+import com.lilybloom.music.ui.components.PlaylistCoverTarget
 import com.lilybloom.music.ui.components.PlaylistPickerSheet
+import com.lilybloom.music.ui.components.withPlaylistCover
+import com.lilybloom.music.ui.components.withPlaylistCovers
 import com.lilybloom.music.ui.components.QueuePlaylistPicker
 import com.lilybloom.music.ui.components.ReorderPlaylistPage
 import com.lilybloom.music.ui.components.LongPressOrigin
@@ -793,6 +798,8 @@ private fun LilyBloomApp(
     var browseMenuAnchor by remember { mutableStateOf<Rect?>(null) }
     /** Rename asked for from the menu, which hands it on to a sheet holding only the form. */
     var browseRenameInSheet by remember { mutableStateOf(false) }
+    /** The playlist whose local cover is being changed, or null. */
+    var coverTarget by remember { mutableStateOf<PlaylistCoverTarget?>(null) }
     /** The playlist being rearranged, or null when the reorder page is shut. */
     var reorderTarget by remember { mutableStateOf<UserPlaylist?>(null) }
     /** Its entries as YouTube has them now — fetched fresh when the sheet opens. */
@@ -975,6 +982,10 @@ private fun LilyBloomApp(
     val qualityUpgradesInFlight by NerdStats.racingLossless.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val playlistsLoading by viewModel.playlistsLoading.collectAsStateWithLifecycle()
+    val coverVersions by PlaylistCoverStore.versions.collectAsStateWithLifecycle()
+    val libraryStateWithCovers = remember(libraryState, coverVersions) {
+        libraryState.withPlaylistCovers()
+    }
 
     val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
@@ -987,14 +998,19 @@ private fun LilyBloomApp(
         Downloads.savedReleases()
     }
     val localPlaylists by com.lilybloom.music.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
-    val localPlaylistItems = localPlaylists.map { playlist ->
-        ShelfItem(
-            title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
-            thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
-            videoId = null,
-            browseId = playlist.browseId,
-        )
+    val localPlaylistSubtitles = localPlaylists.map { playlist ->
+        stringResource(R.string.local_playlist_subtitle, playlist.songs.size)
+    }
+    val localPlaylistItems = remember(localPlaylists, localPlaylistSubtitles, coverVersions) {
+        localPlaylists.mapIndexed { index, playlist ->
+            ShelfItem(
+                title = playlist.title,
+                subtitle = localPlaylistSubtitles[index],
+                thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
+                videoId = null,
+                browseId = playlist.browseId,
+            ).withPlaylistCover()
+        }
     }
     val downloadIdFor: (String?) -> String? = { id ->
         id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { it in savedCollections }
@@ -1816,7 +1832,8 @@ private fun LilyBloomApp(
             ?.let { AppleArtistArtRepository.cached(it.browseId) }
     }
     val detailPalette = rememberArtworkPalette(
-        imageUrl = detailApple?.heroUrl ?: topDetail?.thumbnailUrl,
+        imageUrl = detailApple?.heroUrl
+            ?: PlaylistCoverStore.modelFor(topDetail?.browseId, topDetail?.thumbnailUrl),
         keyColors = if (disableArtistVideo) detailApple?.stillKeyColors else detailApple?.keyColors(),
     )
 
@@ -2826,7 +2843,8 @@ private fun LilyBloomApp(
                                 links = libraryLinks(
                                     historyCount = (historyState as? UiState.Success)?.data?.size,
                                 ),
-                                deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                deviceItems = libraryDeviceItems(downloadedReleases)
+                                    .map { it.withPlaylistCover() } + localPlaylistItems,
                             )
                         }
                     }
@@ -4061,22 +4079,37 @@ private fun LilyBloomApp(
                         }
                     }
                 },
+                onChangeCover = target.browseId
+                    ?.takeIf { playlist != null || offlineEditable != null || importEditable != null }
+                    ?.let { browseId ->
+                        {
+                            browseActions = null
+                            coverTarget = PlaylistCoverTarget(
+                                rawId = browseId,
+                                title = target.title,
+                                fallbackThumbnailUrl = target.thumbnailUrl,
+                            )
+                        }
+                    },
                 onDelete = playlist?.let { p ->
                     {
                         browseActions = null
                         viewModel.deletePlaylist(p)
+                        scope.launch { PlaylistCoverStore.reset(context, p.browseId) }
                     }
                 } ?: offlineEditable?.let { p ->
                     {
                         browseActions = null
                         if (detail?.browseId == p.browseId) viewModel.closeDetail()
                         OfflinePlaylists.delete(p.browseId)
+                        scope.launch { PlaylistCoverStore.reset(context, p.browseId) }
                     }
                 } ?: importEditable?.let { p ->
                     {
                         browseActions = null
                         if (detail?.browseId == p.browseId) viewModel.closeDetail()
                         com.lilybloom.music.data.spotify.LocalPlaylistStore.deletePlaylist(p.browseId)
+                        scope.launch { PlaylistCoverStore.reset(context, p.browseId) }
                     }
                 },
                 onDeleteDownload = target.downloadId?.let { id ->
@@ -4132,6 +4165,14 @@ private fun LilyBloomApp(
                     browseRenameInSheet = false
                 }
             }
+        }
+
+        coverTarget?.let { target ->
+            PlaylistCoverFlow(
+                target = target,
+                onDismiss = { coverTarget = null },
+                onNotice = showQueueNotice,
+            )
         }
 
         RootOverlaysHost(
@@ -4924,7 +4965,11 @@ private fun LibraryRoutesPage(
         )
         }
     } else if (pageRoute is AppRoute.LibraryShowAll) {
-        pageRoute.shelf.let { shelf ->
+        val coverVersions by PlaylistCoverStore.versions.collectAsStateWithLifecycle()
+        val shelfWithCovers = remember(pageRoute.shelf, coverVersions) {
+            pageRoute.shelf.withPlaylistCovers()
+        }
+        shelfWithCovers.let { shelf ->
             LibraryGridPage(
                 shelf = shelf,
                 gridState = libraryShowAllGridState,
@@ -5179,8 +5224,14 @@ private fun DetailRoutePage(
         )
     }
     val reordering = reorderTarget?.takeIf { it.browseId == page.browseId }
+    val coverVersions by PlaylistCoverStore.versions.collectAsStateWithLifecycle()
+    val pageWithCover = remember(page, coverVersions) {
+        page.copy(
+            thumbnailUrl = PlaylistCoverStore.modelFor(page.browseId, page.thumbnailUrl),
+        )
+    }
     DetailScreen(
-        page = page,
+        page = pageWithCover,
         currentSong = player.song,
         isPlaying = player.isPlaying,
         listState = pageDetailListState,

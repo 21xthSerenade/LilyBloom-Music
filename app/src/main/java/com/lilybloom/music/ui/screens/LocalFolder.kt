@@ -597,7 +597,10 @@ private fun LocalGroup.albumSubtitle(): String {
 @Composable
 private fun LocalGroup.coverArt(): String? {
     val fetched = rememberRemoteArtworkUrl(songs.firstOrNull())
-    return thumbnailUrl ?: fetched
+    return com.lilybloom.music.ui.components.rememberPlaylistCoverModel(
+        browseId,
+        thumbnailUrl ?: fetched,
+    )
 }
 
 private fun LocalGroup.placeholderIcon(): ImageVector = when {

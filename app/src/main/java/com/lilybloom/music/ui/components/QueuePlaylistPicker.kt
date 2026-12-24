@@ -77,6 +77,9 @@ fun QueuePlaylistPicker(
 
     PlaylistPickerSheet(
         playlists = choices,
+        coverKeyOf = { playlist ->
+            if (device) OfflinePlaylists.PREFIX + playlist.playlistId else playlist.browseId
+        },
         loading = loading,
         songs = selected,
         offline = device,

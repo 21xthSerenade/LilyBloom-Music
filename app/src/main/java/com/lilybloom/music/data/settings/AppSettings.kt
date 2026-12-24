@@ -651,6 +651,7 @@ object AppSettings {
         this.authStore = authStore
         moveSecretsOutOfSettings()
         com.lilybloom.music.data.spotify.LocalPlaylistStore.init(context)
+        com.lilybloom.music.data.PlaylistCoverStore.init(context)
         com.lilybloom.music.data.OfflinePlaylists.init(
             context,
             likedTitle = context.getString(com.lilybloom.music.R.string.auto_liked),

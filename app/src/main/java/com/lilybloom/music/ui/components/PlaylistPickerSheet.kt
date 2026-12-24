@@ -95,6 +95,9 @@ fun PlaylistPickerSheet(
     offline: Boolean = false,
     headerTitle: String? = null,
     songs: List<Song> = emptyList(),
+    /** The id a row's custom cover is keyed by; device playlists override it,
+     * since their [UserPlaylist.playlistId] is not a YouTube playlist id. */
+    coverKeyOf: (UserPlaylist) -> String = { it.browseId },
 ) {
     var creating by remember { mutableStateOf(startCreating) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
@@ -214,6 +217,7 @@ fun PlaylistPickerSheet(
                                 val ticked = playlist.playlistId in selected
                                 PlaylistRow(
                                     playlist = playlist,
+                                    coverKey = coverKeyOf(playlist),
                                     selected = ticked,
                                     onClick = {
                                         selected = if (ticked) selected - playlist.playlistId else selected + playlist.playlistId
@@ -317,7 +321,12 @@ private fun SheetTopBar(
 }
 
 @Composable
-private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -> Unit) {
+private fun PlaylistRow(
+    playlist: UserPlaylist,
+    coverKey: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -326,7 +335,8 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
-            model = playlist.thumbnailUrl.artworkAt(ROW_ART_PX),
+            model = rememberPlaylistCoverModel(coverKey, playlist.thumbnailUrl)
+                .artworkAt(ROW_ART_PX),
             contentDescription = null,
             modifier = Modifier
                 .size(44.dp)

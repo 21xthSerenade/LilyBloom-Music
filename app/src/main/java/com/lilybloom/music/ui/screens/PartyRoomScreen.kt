@@ -1082,7 +1082,8 @@ private fun RoomQueue(state: ListenTogether.State) {
                         QueueTrackRow(
                             title = playlist.title,
                             artist = playlist.subtitle,
-                            thumbnailUrl = playlist.thumbnailUrl,
+                            thumbnailUrl = com.lilybloom.music.ui.components
+                                .rememberPlaylistCoverModel(playlist.browseId, playlist.thumbnailUrl),
                             current = false,
                             onClick = if (locked || sourceLoading) null else {
                                 {

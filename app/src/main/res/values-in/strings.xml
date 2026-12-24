@@ -442,6 +442,14 @@
     <string name="remove_from_liked">Hapus dari Musik yang Disukai</string>
     <string name="remove_from_playlist">Hapus dari playlist ini</string>
     <string name="rename_playlist">Ganti nama playlist</string>
+    <string name="change_playlist_cover">Ganti sampul</string>
+    <string name="playlist_cover">Sampul playlist</string>
+    <string name="choose_from_gallery">Pilih dari galeri</string>
+    <string name="use_default_cover">Pakai sampul default</string>
+    <string name="playlist_cover_hint">Seret untuk menggeser, cubit untuk memperbesar</string>
+    <string name="playlist_cover_saved">Sampul tersimpan di perangkat ini</string>
+    <string name="playlist_cover_reset">Sampul default dipulihkan</string>
+    <string name="playlist_cover_failed">Gambar itu tidak bisa dipakai</string>
     <string name="reorder_songs">Atur ulang urutan lagu</string>
     <string name="reorder_failed">Tidak dapat menyimpan urutan baru</string>
     <string name="playlist_reordered">Urutan playlist disimpan</string>
