@@ -937,11 +937,18 @@ private fun GlassStageSongCard(
 ) {
     val ink = glassStageInk(style)
     var scrubbing by remember { mutableStateOf<Float?>(null) }
-    Column(
-        modifier.glassStageSurface(style, RoundedCornerShape(26.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    BoxWithConstraints(
+        modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
     ) {
-        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp))) {
+        val artworkHeight = (maxHeight * 0.34f).coerceIn(92.dp, 128.dp)
+        Column(
+            Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+        Box(
+            Modifier.fillMaxWidth().height(artworkHeight)
+                .clip(RoundedCornerShape(18.dp)),
+        ) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
@@ -988,14 +995,14 @@ private fun GlassStageSongCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(song.title, style = MaterialTheme.typography.titleMedium,
+                Text(song.title, style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
-                Text(song.artist, style = MaterialTheme.typography.bodyMedium,
+                Text(song.artist, style = MaterialTheme.typography.bodySmall,
                     color = ink.copy(alpha = 0.75f), maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = onToggleLike, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onToggleLike, modifier = Modifier.size(36.dp)) {
                 Icon(
                     if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     stringResource(R.string.glass_stage_favorite),
@@ -1029,20 +1036,21 @@ private fun GlassStageSongCard(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onPrevious, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.SkipPrevious, null, tint = ink, modifier = Modifier.size(32.dp))
+            IconButton(onClick = onPrevious, modifier = Modifier.size(42.dp)) {
+                Icon(Icons.Rounded.SkipPrevious, null, tint = ink, modifier = Modifier.size(28.dp))
             }
-            IconButton(onClick = onPlayPause, modifier = Modifier.size(58.dp)) {
+            IconButton(onClick = onPlayPause, modifier = Modifier.size(50.dp)) {
                 Icon(
                     if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    null, tint = ink, modifier = Modifier.size(40.dp),
+                    null, tint = ink, modifier = Modifier.size(36.dp),
                 )
             }
-            IconButton(onClick = onNext, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.SkipNext, null, tint = ink, modifier = Modifier.size(32.dp))
+            IconButton(onClick = onNext, modifier = Modifier.size(42.dp)) {
+                Icon(Icons.Rounded.SkipNext, null, tint = ink, modifier = Modifier.size(28.dp))
             }
         }
         GlassStageVolume(ink)
+        }
     }
 }
 
