@@ -479,11 +479,11 @@ fun GlassCardHost(
                             liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
                             compact = false,
                             modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                                rotationY = tilt.x * -5f
+                                rotationY = 11f + tilt.x * -5f
                                 rotationX = -tilt.y * 3f
                                 translationX = tilt.x * 8f
                                 translationY = tilt.y * 6f
-                                cameraDistance = 18f * density
+                                cameraDistance = 12f * density
                             },
                         )
                         Spacer(Modifier.weight(1f))
@@ -492,9 +492,11 @@ fun GlassCardHost(
                             onJumpTo, onSeekFraction, style, panelTab,
                             { panelTab = it },
                             modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                                rotationY = tilt.x * 4f
+                                rotationY = -11f + tilt.x * 4f
+                                rotationX = -tilt.y * 3f
                                 translationX = tilt.x * 10f
-                                cameraDistance = 18f * density
+                                translationY = tilt.y * 6f
+                                cameraDistance = 12f * density
                             },
                         )
                     }
