@@ -323,6 +323,12 @@ private fun TonePad(
     val latestX by rememberUpdatedState(x)
     val latestY by rememberUpdatedState(y)
     val currentOnChange by rememberUpdatedState(onChange)
+    var held by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(
+        targetValue = if (held && enabled) 1.35f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "tonePadBubble",
+    )
 
     val animatedX by animateFloatAsState(
         targetValue = x.toFloat(),
@@ -405,7 +411,15 @@ private fun TonePad(
                 center = puckCentre.copy(y = puckCentre.y + ring),
             )
         }
-        drawCircle(color = puckColor, radius = inset, center = puckCentre)
+        drawCircle(color = puckColor, radius = inset * grow, center = puckCentre)
+        if (held) {
+            drawCircle(
+                brush = rainbowRimBrush(0.9f),
+                radius = inset * grow,
+                center = puckCentre,
+                style = Stroke(width = 1.6.dp.toPx()),
+            )
+        }
     }
 }
 

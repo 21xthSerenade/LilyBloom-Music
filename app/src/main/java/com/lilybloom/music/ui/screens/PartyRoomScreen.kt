@@ -107,6 +107,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.iosMenuPanel
+import com.lilybloom.music.ui.components.IosMenuDragProvider
+import com.lilybloom.music.ui.components.IosMenuRow
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.glass.glassSource
@@ -1386,39 +1388,34 @@ private fun RoomQueue(state: ListenTogether.State) {
                                         )
                                     }
                                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.listen_together_play_now)) },
-                                            onClick = {
+IosMenuDragProvider {
+                                        IosMenuRow(label = stringResource(R.string.listen_together_play_now), icon = null, onClick = {
                                                 menuOpen = false
                                                 ListenTogether.setTrack(track, 0L, true)
                                             },
                                         )
                                         if (index > 0) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.listen_together_move_up)) },
-                                                onClick = {
+                                            IosMenuRow(label = stringResource(R.string.listen_together_move_up), icon = null, onClick = {
                                                     menuOpen = false
                                                     ListenTogether.queueMove(index, if (index <= state.queue.index) state.queue.index + 1 else index - 1, track.videoId)
                                                 },
                                             )
                                         }
                                         if (index < state.queue.items.lastIndex) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.listen_together_move_down)) },
-                                                onClick = {
+                                            IosMenuRow(label = stringResource(R.string.listen_together_move_down), icon = null, onClick = {
                                                     menuOpen = false
                                                     ListenTogether.queueMove(index, index + 1, track.videoId)
                                                 },
                                             )
                                         }
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.listen_together_remove_from_queue)) },
-                                            onClick = {
+                                        IosMenuRow(label = stringResource(R.string.listen_together_remove_from_queue), icon = null, onClick = {
                                                 menuOpen = false
                                                 ListenTogether.queueRemove(track.videoId, index)
                                             },
                                         )
-                                    }
+
+}
+}
                                 }
                             }
                         },
@@ -1658,44 +1655,33 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
                     )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
+IosMenuDragProvider {
                     if (you?.isHost == true) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
+                        IosMenuRow(label = stringResource(
                                         if (member.isCoHost) R.string.listen_together_remove_co_host
                                         else R.string.listen_together_make_co_host,
-                                    ),
-                                )
-                            },
-                            onClick = {
+                                    ), icon = null, onClick = {
                                 menuOpen = false
                                 ListenTogether.setCoHost(member.memberId, !member.isCoHost)
                             },
                         )
                     }
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
+                    IosMenuRow(label = stringResource(
                                     if (member.chatMuted) R.string.listen_together_chat_unmute
                                     else R.string.listen_together_chat_mute,
-                                ),
-                            )
-                        },
-                        onClick = {
+                                ), icon = null, onClick = {
                             menuOpen = false
                             ListenTogether.setChatMuted(member.memberId, !member.chatMuted)
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.listen_together_remove)) },
-                        onClick = {
+                    IosMenuRow(label = stringResource(R.string.listen_together_remove), icon = null, onClick = {
                             menuOpen = false
                             ListenTogether.kick(member.memberId)
                         },
                     )
-                }
+
+}
+}
             }
         }
     }

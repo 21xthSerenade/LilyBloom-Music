@@ -133,6 +133,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.components.iosMenuPanel
+import com.lilybloom.music.ui.components.IosMenuDragProvider
+import com.lilybloom.music.ui.components.IosMenuRow
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
 import com.lilybloom.music.data.listentogether.PartyChatMessage
@@ -1512,6 +1514,7 @@ private fun PartyChatBubble(
                     menuOpen = false
                     onPopupAction()
                 }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
+IosMenuDragProvider {
                     DropdownMenuItem(
                         text = {
                             Row(
@@ -1539,24 +1542,16 @@ private fun PartyChatBubble(
                         },
                         onClick = {},
                     )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.listen_together_chat_reply)) },
-                        onClick = {
+                    IosMenuRow(label = stringResource(R.string.listen_together_chat_reply), icon = null, onClick = {
                             menuOpen = false
                             onReply()
                         },
                     )
                     if (canPin) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
+                        IosMenuRow(label = stringResource(
                                         if (pinned) R.string.listen_together_chat_unpin
                                         else R.string.listen_together_chat_pin,
-                                    ),
-                                )
-                            },
-                            onClick = {
+                                    ), icon = null, onClick = {
                                 onPopupAction()
                                 menuOpen = false
                                 ListenTogether.pinChat(message.id, !pinned)
@@ -1564,16 +1559,16 @@ private fun PartyChatBubble(
                         )
                     }
                     if (canDelete) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.listen_together_chat_delete)) },
-                            onClick = {
+                        IosMenuRow(label = stringResource(R.string.listen_together_chat_delete), icon = null, onClick = {
                                 onPopupAction()
                                 menuOpen = false
                                 ListenTogether.deleteChat(message.id)
                             },
                         )
                     }
-                }
+
+}
+}
             }
             val viewerImage = message.image
             if (imageViewerOpen && !message.deleted && viewerImage != null) {

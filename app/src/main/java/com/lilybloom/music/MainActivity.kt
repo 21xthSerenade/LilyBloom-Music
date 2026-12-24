@@ -318,6 +318,9 @@ import com.lilybloom.music.ui.components.LongPressOrigin
 import com.lilybloom.music.ui.components.MenuAnchor
 import com.lilybloom.music.ui.components.menuAnchor
 import com.lilybloom.music.ui.components.IosMenuPopover
+import com.lilybloom.music.ui.components.IosMenuDragProvider
+import com.lilybloom.music.ui.components.IosMenuRow
+import com.lilybloom.music.ui.components.iosMenuPanel
 import com.lilybloom.music.ui.components.SongActionsMenu
 import com.lilybloom.music.ui.components.HeldContextMenu
 import com.lilybloom.music.ui.components.HeldItem
@@ -5606,18 +5609,25 @@ private fun BoxScope.TopChromeHost(
                         DropdownMenu(
                             expanded = librarySortMenuOpen,
                             onDismissRequest = { onLibrarySortMenuOpenChange(false) },
+                            modifier = Modifier.iosMenuPanel(),
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                         ) {
-                            LibrarySort.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.localizedLabel()) },
-                                    trailingIcon = if (option == librarySort) {
-                                        { Icon(Icons.Rounded.Check, contentDescription = null) }
-                                    } else null,
-                                    onClick = {
-                                        AppSettings.setLibrarySort(option)
-                                        onLibrarySortMenuOpenChange(false)
-                                    },
-                                )
+                            IosMenuDragProvider {
+                                LibrarySort.entries.forEach { option ->
+                                    IosMenuRow(
+                                        label = option.localizedLabel(),
+                                        icon = null,
+                                        onClick = {
+                                            AppSettings.setLibrarySort(option)
+                                            onLibrarySortMenuOpenChange(false)
+                                        },
+                                        trailing = if (option == librarySort) {
+                                            { Icon(Icons.Rounded.Check, contentDescription = null) }
+                                        } else null,
+                                    )
+                                }
                             }
                         }
                     }

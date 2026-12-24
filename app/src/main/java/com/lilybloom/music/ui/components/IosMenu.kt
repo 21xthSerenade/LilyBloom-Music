@@ -159,6 +159,17 @@ internal class MenuDragRegistry {
 
 internal val LocalMenuDragRegistry = compositionLocalOf<MenuDragRegistry?> { null }
 
+/**
+ * Gives plain dropdown menus the same tap-hold-drag bubble as the iOS
+ * popover: hold an item, slide across items, release to pick, release
+ * outside to cancel.
+ */
+@Composable
+fun IosMenuDragProvider(content: @Composable () -> Unit) {
+    val registry = remember { MenuDragRegistry() }
+    CompositionLocalProvider(LocalMenuDragRegistry provides registry, content = content)
+}
+
 /** One row's registration with the open menu's [MenuDragRegistry]. */
 internal class MenuDragTargetState {
     val id = Any()
