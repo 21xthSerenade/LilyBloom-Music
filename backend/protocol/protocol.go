@@ -46,6 +46,9 @@ const (
 	ActionSetAutoplay        = "setAutoplay"
 	ActionSetHostOnlyControl = "setHostOnlyControl"
 	ActionSetCoHost          = "setCoHost"
+	ActionShuffleQueue       = "shuffleQueue"
+	ActionSetRepeat          = "setRepeat"
+	ActionVoteSkip           = "voteSkip"
 )
 
 // Chat actions
@@ -72,6 +75,8 @@ var ControlActions = map[string]bool{
 	ActionNext:        true,
 	ActionPrevious:    true,
 	ActionSetAutoplay: true,
+	ActionShuffleQueue: true,
+	ActionSetRepeat:    true,
 }
 
 type JoinRequest struct {

@@ -15,6 +15,7 @@ data class PartyTrack(
     val durationMs: Long? = null,
     /** Preserves the queue's shared manual/AutoPlay section boundary. */
     val fromAutoplay: Boolean = false,
+    val addedBy: String? = null,
 )
 
 /** One signed-in device in the party, as every other device sees it. */
@@ -55,6 +56,8 @@ data class PartyPlayback(
     val startedByName: String? = null,
     /** Party-wide setting so a connected listener can refill AutoPlay on host loss. */
     val autoplayEnabled: Boolean = false,
+    val repeatMode: String = "off",
+    val skipVotes: Int = 0,
     val updatedAtMs: Long = 0,
 )
 
@@ -124,6 +127,7 @@ data class PartyChatMessage(
     val replyToId: String? = null,
     val deleted: Boolean = false,
     val reactions: Map<String, List<String>> = emptyMap(),
+    val image: String? = null,
 )
 
 /** A compact local-only record of a live party action. */

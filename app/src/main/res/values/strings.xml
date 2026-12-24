@@ -2405,6 +2405,13 @@
     <string name="listen_together_play_now">Play now</string>
     <string name="listen_together_move_up">Move up</string>
     <string name="listen_together_move_down">Move down</string>
+    <string name="listen_together_shuffle">Shuffle queue</string>
+    <string name="listen_together_repeat">Repeat</string>
+    <string name="listen_together_vote_skip">Vote skip</string>
+    <string name="listen_together_vote_skip_count">Vote skip · %1$d</string>
+    <string name="listen_together_play_next">Play next</string>
+    <string name="listen_together_added_by">Added by %1$s</string>
+    <string name="listen_together_send_image">Send image</string>
     <string name="listen_together_remove_from_queue">Remove from queue</string>
     <string name="listen_together_clear_queue">Clear queue</string>
     <string name="listen_together_queue_empty">The queue is empty. Search above to add a song.</string>

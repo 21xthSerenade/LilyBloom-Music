@@ -26,7 +26,7 @@ const SOCKET_TOKEN_PREFIX = "lilybloom.token.";
 const REACTIONS = new Set(["❤️", "😂", "🔥", "👏"]);
 const CONTROL_ACTIONS = new Set([
   "play", "pause", "seek", "setTrack", "setQueue", "queueAdd", "queueRemove",
-  "queueClear", "queueMove", "next", "previous", "setAutoplay",
+  "queueClear", "queueMove", "next", "previous", "setAutoplay", "shuffleQueue", "setRepeat",
 ]);
 
 function nowMs() {
@@ -184,6 +184,9 @@ function trackFromWire(raw) {
   if (typeof raw.durationMs === "number" && raw.durationMs > 0) {
     track.durationMs = Math.floor(raw.durationMs);
   }
+  if (typeof raw.addedBy === "string" && raw.addedBy) {
+    track.addedBy = raw.addedBy.slice(0, 80);
+  }
   return track;
 }
 
@@ -203,6 +206,8 @@ function newPlayback() {
     startedBy: null,
     startedByName: null,
     autoplayEnabled: false,
+    repeatMode: "off",
+    skipVotes: [],
   };
 }
 
@@ -345,6 +350,8 @@ function playbackWire(playback, serverMs) {
     startedBy: playback.startedBy,
     startedByName: playback.startedByName,
     autoplayEnabled: playback.autoplayEnabled,
+    repeatMode: playback.repeatMode || "off",
+    skipVotes: (playback.skipVotes || []).length,
     updatedAtMs: playback.updatedAtMs,
   };
 }
@@ -902,7 +909,11 @@ export class PartyRoom {
       if (existing) return existing;
     }
     const text = String(frame.text || "").trim();
-    if (!text || [...text].length > 1000) {
+    const image = typeof frame.image === "string" ? frame.image : "";
+    if (image && (!image.startsWith("data:image/jpeg;base64,") || image.length > 400000)) {
+      throw new PartyError(422, "invalid_chat_image", "Chat images must be a JPEG under 300 KB.");
+    }
+    if ((!text && !image) || [...text].length > 1000) {
       throw new PartyError(422, "invalid_chat", "Chat messages must be between 1 and 1000 characters.");
     }
     let replyToId = null;
@@ -926,6 +937,7 @@ export class PartyRoom {
       reactions: {},
     };
     if (member.avatarUrl) message.avatarUrl = member.avatarUrl;
+    if (image) message.image = image;
     if (replyToId) message.replyToId = replyToId;
     this.state.chatMessages.push(message);
     if (this.state.chatMessages.length > CHAT_HISTORY_LIMIT) {
@@ -948,6 +960,7 @@ export class PartyRoom {
     }
     message.deleted = true;
     message.text = "";
+    delete message.image;
     message.reactions = {};
     if (this.state.pinnedMessageId === message.id) this.state.pinnedMessageId = null;
     this.state.touchedAtMs = nowMs();
@@ -1042,6 +1055,9 @@ export class PartyRoom {
       case "kick": detail = "Removed a listener from the party"; break;
       case "setMaxMembers": detail = "Kept the party unlimited"; break;
       case "setAutoplay": detail = "Changed AutoPlay"; break;
+      case "shuffleQueue": detail = "Shuffled the upcoming queue"; break;
+      case "setRepeat": detail = "Changed repeat"; break;
+      case "voteSkip": detail = "Voted to skip"; break;
       default: break;
     }
     return {
@@ -1110,6 +1126,7 @@ export class PartyRoom {
         } else if (Array.isArray(frame.tracks)) {
           tracks = frame.tracks.map(trackFromWire).filter(Boolean);
         }
+        tracks.forEach((t) => { if (!t.addedBy) t.addedBy = member.displayName; });
         const [ok, reason] = addUpcoming(playback, member, tracks, frame.playNext === true);
         if (!ok) {
           return [false, reason, reason === "queue_full"
@@ -1187,12 +1204,57 @@ export class PartyRoom {
       }
       case "next":
       case "previous": {
-        const target = playback.queueIndex + (action === "next" ? 1 : -1);
+        let target = playback.queueIndex + (action === "next" ? 1 : -1);
+        if (action === "next" && playback.repeatMode === "one" && playback.track) {
+          target = playback.queueIndex;
+        } else if (target >= playback.queue.length && playback.repeatMode === "all" && playback.queue.length) {
+          target = 0;
+        } else if (target < 0 && playback.repeatMode === "all" && playback.queue.length) {
+          target = playback.queue.length - 1;
+        }
         if (target < 0 || target >= playback.queue.length) {
           return [false, action === "next" ? "end_of_queue" : "start_of_queue",
             action === "next" ? "Already at the end of the queue." : "Already at the beginning of the queue."];
         }
+        playback.skipVotes = [];
         setTrack(playback, member, playback.queue[target], 0, true, target);
+        return [true];
+      }
+      case "shuffleQueue": {
+        const start = playback.queueIndex + 1;
+        for (let i = playback.queue.length - 1; i > start; i--) {
+          const j = start + Math.floor(Math.random() * (i - start + 1));
+          [playback.queue[i], playback.queue[j]] = [playback.queue[j], playback.queue[i]];
+        }
+        touchQueue(playback, member.memberId);
+        return [true];
+      }
+      case "setRepeat": {
+        if (!["off", "one", "all"].includes(frame.mode)) {
+          return [false, "invalid_repeat", "Repeat mode must be off, one, or all."];
+        }
+        playback.repeatMode = frame.mode;
+        touchPlayback(playback, member.memberId);
+        return [true];
+      }
+      case "voteSkip": {
+        if (!playback.track) return [false, "no_track", "Nothing is playing."];
+        playback.skipVotes = playback.skipVotes || [];
+        if (!playback.skipVotes.includes(member.memberId)) {
+          playback.skipVotes.push(member.memberId);
+        }
+        const connected = Math.max(1, this.connectedMemberIds().size);
+        const needed = Math.floor(connected / 2) + 1;
+        if (playback.skipVotes.length >= needed) {
+          playback.skipVotes = [];
+          let target = playback.queueIndex + 1;
+          if (target >= playback.queue.length && playback.repeatMode === "all" && playback.queue.length) target = 0;
+          if (target >= 0 && target < playback.queue.length) {
+            setTrack(playback, member, playback.queue[target], 0, true, target);
+          }
+        } else {
+          touchPlayback(playback, member.memberId);
+        }
         return [true];
       }
       case "setMaxMembers": {

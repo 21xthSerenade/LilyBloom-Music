@@ -1059,6 +1059,40 @@ object ListenTogether {
 
     fun setAutoplay(enabled: Boolean) = control("setAutoplay") { put("enabled", enabled) }
 
+    fun shuffleQueue() = control("shuffleQueue") {}
+
+    fun setRepeat(mode: String) = control("setRepeat") { put("mode", mode) }
+
+    fun voteSkip() = control("voteSkip") {}
+
+    fun sendChatImage(imageDataUrl: String) {
+        if (_state.value.you?.chatMuted == true) return
+        val clientId = UUID.randomUUID().toString()
+        val you = _state.value.you
+        if (you != null) {
+            upsertChatMessage(
+                PartyChatMessage(
+                    id = "pending:$clientId",
+                    clientId = clientId,
+                    memberId = you.memberId,
+                    displayName = you.displayName,
+                    avatarUrl = you.avatarUrl,
+                    text = "",
+                    atMs = System.currentTimeMillis(),
+                    image = imageDataUrl,
+                ),
+                countUnread = false,
+            )
+        }
+        send(buildJsonObject {
+            put("type", "chat")
+            put("action", "send")
+            put("clientId", clientId)
+            put("text", "")
+            put("image", imageDataUrl)
+        })
+    }
+
     /** Host only, and refused by the server from anybody else. @see State.controlsLocked */
     fun setHostOnlyControl(enabled: Boolean) =
         control("setHostOnlyControl") { put("enabled", enabled) }

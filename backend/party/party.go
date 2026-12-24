@@ -35,6 +35,7 @@ type Track struct {
 	ThumbnailUrl *string `json:"thumbnailUrl,omitempty"`
 	DurationMs   *int64  `json:"durationMs,omitempty"`
 	FromAutoplay bool    `json:"fromAutoplay"`
+	AddedBy      string  `json:"addedBy,omitempty"`
 }
 
 func TrackFromWire(raw map[string]interface{}) *Track {
@@ -99,6 +100,8 @@ type PlaybackState struct {
 	StartedBy       *string  `json:"startedBy"`
 	StartedByName   *string  `json:"startedByName"`
 	AutoplayEnabled bool     `json:"autoplayEnabled"`
+	RepeatMode      string   `json:"repeatMode"`
+	SkipVotes       []string `json:"-"`
 }
 
 func NewPlaybackState() *PlaybackState {
@@ -128,13 +131,13 @@ func (p *PlaybackState) PositionAt(serverMs int64) int64 {
 	return pos
 }
 
-func (p *PlaybackState) touch(memberId *string) {
+func (p *PlaybackState) Touch(memberId *string) {
 	p.Seq++
 	p.UpdatedBy = memberId
 	p.UpdatedAtMs = clock.NowMs()
 }
 
-func (p *PlaybackState) touchQueue(memberId *string) {
+func (p *PlaybackState) TouchQueue(memberId *string) {
 	p.QueueSeq++
 	p.UpdatedBy = memberId
 	p.UpdatedAtMs = clock.NowMs()
@@ -152,7 +155,7 @@ func (p *PlaybackState) Play(memberId *string, positionMs *int64) {
 	p.PositionMs = startAt
 	p.IsPlaying = true
 	p.AnchorMs = now + int64(config.PlayLeadMs)
-	p.touch(memberId)
+	p.Touch(memberId)
 }
 
 func (p *PlaybackState) Pause(memberId *string, positionMs *int64) {
@@ -167,7 +170,7 @@ func (p *PlaybackState) Pause(memberId *string, positionMs *int64) {
 	p.PositionMs = pauseAt
 	p.IsPlaying = false
 	p.AnchorMs = now
-	p.touch(memberId)
+	p.Touch(memberId)
 }
 
 func (p *PlaybackState) Seek(memberId *string, positionMs int64) {
@@ -180,7 +183,7 @@ func (p *PlaybackState) Seek(memberId *string, positionMs int64) {
 		lead = int64(config.PlayLeadMs)
 	}
 	p.AnchorMs = clock.NowMs() + lead
-	p.touch(memberId)
+	p.Touch(memberId)
 }
 
 func (p *PlaybackState) SetTrack(
@@ -214,7 +217,7 @@ func (p *PlaybackState) SetTrack(
 
 	p.StartedBy = memberId
 	p.StartedByName = memberName
-	p.touch(memberId)
+	p.Touch(memberId)
 }
 
 func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex int) {
@@ -248,7 +251,7 @@ func (p *PlaybackState) SetQueue(memberId *string, queue []*Track, queueIndex in
 			p.QueueIndex = -1
 		}
 	}
-	p.touchQueue(memberId)
+	p.TouchQueue(memberId)
 }
 
 func nearestIndexOf(queue []*Track, videoId string, around int) int {
@@ -337,7 +340,7 @@ func (p *PlaybackState) AddUpcoming(memberId *string, tracks []*Track, playNext 
 		p.Queue = append(p.Queue, toAdd...)
 	}
 
-	p.touchQueue(memberId)
+	p.TouchQueue(memberId)
 	return true, ""
 }
 
@@ -366,7 +369,7 @@ func (p *PlaybackState) RemoveUpcoming(memberId *string, videoId string) bool {
 	if p.QueueIndex > match {
 		p.QueueIndex--
 	}
-	p.touchQueue(memberId)
+	p.TouchQueue(memberId)
 	return true
 }
 
@@ -382,7 +385,7 @@ func (p *PlaybackState) ClearUpcoming(memberId *string) bool {
 		}
 		p.Queue = p.Queue[:0]
 	}
-	p.touchQueue(memberId)
+	p.TouchQueue(memberId)
 	return true
 }
 
@@ -432,15 +435,23 @@ func (p *PlaybackState) MoveUpcoming(memberId *string, fromIdx, toIdx int, video
 		}
 	}
 
-	p.touchQueue(memberId)
+	p.TouchQueue(memberId)
 	return true
 }
 
 func (p *PlaybackState) Step(memberId *string, delta int, memberName *string) bool {
 	target := p.QueueIndex + delta
+	if delta > 0 && p.RepeatMode == "one" && p.Track != nil {
+		target = p.QueueIndex
+	} else if target >= len(p.Queue) && p.RepeatMode == "all" && len(p.Queue) > 0 {
+		target = 0
+	} else if target < 0 && p.RepeatMode == "all" && len(p.Queue) > 0 {
+		target = len(p.Queue) - 1
+	}
 	if target < 0 || target >= len(p.Queue) {
 		return false
 	}
+	p.SkipVotes = nil
 	p.SetTrack(memberId, p.Queue[target], 0, true, &target, memberName)
 	return true
 }
@@ -465,6 +476,8 @@ func (p *PlaybackState) ToWire(serverMs int64) map[string]interface{} {
 		"startedBy":           p.StartedBy,
 		"startedByName":       p.StartedByName,
 		"autoplayEnabled":     p.AutoplayEnabled,
+		"repeatMode":          p.RepeatMode,
+		"skipVotes":           len(p.SkipVotes),
 		"updatedAtMs":         p.UpdatedAtMs,
 	}
 }
@@ -529,6 +542,7 @@ type ChatMessage struct {
 	DisplayName string              `json:"displayName"`
 	AvatarUrl   *string             `json:"avatarUrl,omitempty"`
 	Text        string              `json:"text"`
+	Image       string              `json:"image,omitempty"`
 	AtMs        int64               `json:"atMs"`
 	ReplyToId   *string             `json:"replyToId,omitempty"`
 	Deleted     bool                `json:"deleted"`
@@ -675,7 +689,7 @@ func (p *Party) SpendChatBudget(member *Member) bool {
 	return true
 }
 
-func (p *Party) SendChat(member *Member, clientId, text string, replyToId *string) (*ChatMessage, error) {
+func (p *Party) SendChat(member *Member, clientId, text string, replyToId *string, image string) (*ChatMessage, error) {
 	if member.ChatMuted {
 		return nil, NewPartyError(403, "chat_muted", "You are muted in this room.")
 	}
@@ -691,7 +705,10 @@ func (p *Party) SendChat(member *Member, clientId, text string, replyToId *strin
 		}
 	}
 	text = strings.TrimSpace(text)
-	if text == "" || utf8.RuneCountInString(text) > 1000 {
+	if image != "" && (!strings.HasPrefix(image, "data:image/jpeg;base64,") || len(image) > 400000) {
+		return nil, NewPartyError(422, "invalid_chat_image", "Chat images must be a JPEG under 300 KB.")
+	}
+	if (text == "" && image == "") || utf8.RuneCountInString(text) > 1000 {
 		return nil, NewPartyError(422, "invalid_chat", "Chat messages must be between 1 and 1000 characters.")
 	}
 	if replyToId != nil {
@@ -722,6 +739,7 @@ func (p *Party) SendChat(member *Member, clientId, text string, replyToId *strin
 		DisplayName: member.DisplayName,
 		AvatarUrl:   member.AvatarUrl,
 		Text:        text,
+		Image:       image,
 		AtMs:        clock.NowMs(),
 		ReplyToId:   replyToId,
 		Reactions:   make(map[string][]string),

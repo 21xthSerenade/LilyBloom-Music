@@ -43,6 +43,19 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Image
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image as ComposeImage
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -143,6 +156,44 @@ fun ListenTogetherScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val dataUrl = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: return@runCatching null
+                        var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            ?: return@runCatching null
+                        val maxSide = 900
+                        if (bitmap.width > maxSide || bitmap.height > maxSide) {
+                            val scale = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
+                            bitmap = Bitmap.createScaledBitmap(
+                                bitmap,
+                                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                                (bitmap.height * scale).toInt().coerceAtLeast(1),
+                                true,
+                            )
+                        }
+                        var quality = 80
+                        var out = ByteArrayOutputStream()
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                        while (out.size() > 280_000 && quality > 30) {
+                            quality -= 15
+                            out = ByteArrayOutputStream()
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                        }
+                        "data:image/jpeg;base64," +
+                            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                    }.getOrNull()
+                }
+                if (dataUrl != null) ListenTogether.sendChatImage(dataUrl)
+            }
+        }
+    }
 
     val state by ListenTogether.state.collectAsStateWithLifecycle()
     val customServer by ListenTogether.customServerUrl.collectAsStateWithLifecycle()
@@ -870,6 +921,18 @@ internal fun PartyChat(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(
+                    onClick = { imagePicker.launch("image/*") },
+                    enabled = !muted,
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.Image,
+                        contentDescription = stringResource(R.string.listen_together_send_image),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(
                     onClick = { emojiOpen = !emojiOpen },
                     enabled = !muted,
                     modifier = Modifier.size(42.dp),
@@ -1039,7 +1102,29 @@ private fun PartyChatBubble(
                         )
                         Spacer(Modifier.height(6.dp))
                     }
-                    Text(
+                    if (!message.deleted && message.image != null) {
+                        val bitmap = remember(message.id) {
+                            runCatching {
+                                val raw = Base64.decode(
+                                    message.image.substringAfter("base64,"),
+                                    Base64.DEFAULT,
+                                )
+                                BitmapFactory.decodeByteArray(raw, 0, raw.size)
+                            }.getOrNull()
+                        }
+                        if (bitmap != null) {
+                            ComposeImage(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(width = 220.dp, height = 220.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                            )
+                            if (message.text.isNotBlank()) Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                    if (message.deleted || message.text.isNotBlank()) Text(
                         text = if (message.deleted) {
                             stringResource(R.string.listen_together_chat_deleted)
                         } else {

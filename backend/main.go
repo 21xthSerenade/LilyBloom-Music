@@ -1017,11 +1017,12 @@ func handleChatFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, fra
 	case protocol.ChatSend:
 		clientId, _ := frame["clientId"].(string)
 		text, _ := frame["text"].(string)
+		image, _ := frame["image"].(string)
 		var replyToId *string
 		if reply, ok := frame["replyToId"].(string); ok && reply != "" {
 			replyToId = &reply
 		}
-		message, err := p.SendChat(member, clientId, text, replyToId)
+		message, err := p.SendChat(member, clientId, text, replyToId, image)
 		if err != nil {
 			sendError(err)
 			return
@@ -1168,6 +1169,11 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 			}
 		}
 		playNext, _ := frame["playNext"].(bool)
+		for _, tr := range tracksToAdd {
+			if tr.AddedBy == "" {
+				tr.AddedBy = member.DisplayName
+			}
+		}
 		ok, reason := p.Playback.AddUpcoming(&member.MemberId, tracksToAdd, playNext)
 		if !ok {
 			if reason == "queue_full" {
@@ -1213,6 +1219,57 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 		}
 		if !p.Playback.MoveUpcoming(&member.MemberId, int(fromNum), int(toNum), videoId) {
 			return false, "invalid_move", "Invalid queue move indices"
+		}
+		return true, "", ""
+
+	case protocol.ActionShuffleQueue:
+		start := p.Playback.QueueIndex + 1
+		for i := len(p.Playback.Queue) - 1; i > start; i-- {
+			j := start + int(clock.NowMs())%(i-start+1)
+			if j < start {
+				j = start
+			}
+			p.Playback.Queue[i], p.Playback.Queue[j] = p.Playback.Queue[j], p.Playback.Queue[i]
+		}
+		p.Playback.TouchQueue(&member.MemberId)
+		return true, "", ""
+
+	case protocol.ActionSetRepeat:
+		mode, _ := frame["mode"].(string)
+		if mode != "off" && mode != "one" && mode != "all" {
+			return false, "invalid_repeat", "Repeat mode must be off, one, or all."
+		}
+		p.Playback.RepeatMode = mode
+		p.Playback.Touch(&member.MemberId)
+		return true, "", ""
+
+	case protocol.ActionVoteSkip:
+		if p.Playback.Track == nil {
+			return false, "no_track", "Nothing is playing."
+		}
+		found := false
+		for _, id := range p.Playback.SkipVotes {
+			if id == member.MemberId {
+				found = true
+			}
+		}
+		if !found {
+			p.Playback.SkipVotes = append(p.Playback.SkipVotes, member.MemberId)
+		}
+		connected := 0
+		for _, mem := range p.Members {
+			if mem.Connected {
+				connected++
+			}
+		}
+		if connected < 1 {
+			connected = 1
+		}
+		if len(p.Playback.SkipVotes) >= connected/2+1 {
+			p.Playback.SkipVotes = nil
+			p.Playback.Step(&member.MemberId, 1, &member.DisplayName)
+		} else {
+			p.Playback.Touch(&member.MemberId)
 		}
 		return true, "", ""
 

@@ -2498,6 +2498,13 @@
     <string name="listen_together_play_now">Putar sekarang</string>
     <string name="listen_together_move_up">Pindah ke atas</string>
     <string name="listen_together_move_down">Pindah ke bawah</string>
+    <string name="listen_together_shuffle">Acak antrean</string>
+    <string name="listen_together_repeat">Ulangi</string>
+    <string name="listen_together_vote_skip">Vote skip</string>
+    <string name="listen_together_vote_skip_count">Vote skip · %1$d</string>
+    <string name="listen_together_play_next">Putar berikutnya</string>
+    <string name="listen_together_added_by">Ditambah %1$s</string>
+    <string name="listen_together_send_image">Kirim gambar</string>
     <string name="listen_together_remove_from_queue">Hapus dari antrean</string>
     <string name="listen_together_clear_queue">Bersihkan antrean</string>
     <string name="listen_together_queue_empty">Antrean kosong. Cari di atas untuk menambah lagu.</string>
