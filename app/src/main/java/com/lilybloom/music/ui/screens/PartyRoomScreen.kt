@@ -129,7 +129,10 @@ import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.player.LyricMotionStyleButton
 import com.lilybloom.music.ui.player.SyncedLyricsPanel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import android.app.Activity
+import android.view.Window
 import android.view.WindowManager
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
@@ -139,6 +142,55 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 private enum class RoomTab { Chat, Lyrics, Queue, Members }
+
+/**
+ * The room's soft-input pin, reference counted across overlapping room
+ * compositions. AnimatedContent keeps the exiting room composed while the
+ * entering one starts, so a plain capture-and-restore lets the old room's
+ * dispose restore a stale mode over the new room's pin and the composer
+ * relapses until the room is left and re-entered. The first acquire captures
+ * the mode to restore, later acquires only deepen the count, and the restore
+ * happens once, when the last room leaves. Main thread only, like the
+ * composition and lifecycle callbacks that call it.
+ */
+internal object RoomSoftInputPin {
+    private var depth = 0
+    private var previousMode: Int? = null
+
+    fun acquire(window: Window?) {
+        if (window == null) return
+        if (depth == 0) {
+            val current = window.attributes.softInputMode
+            // A mode already pinned with nobody holding it is a leak from an
+            // earlier room, not a mode worth restoring to the rest of the app.
+            previousMode = current.takeIf {
+                it and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST !=
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            } ?: WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED
+        }
+        depth++
+        apply(window)
+    }
+
+    /** Re-pin if anything reset the window mode while a room is composed. */
+    fun apply(window: Window?) {
+        if (window == null || depth == 0) return
+        if (window.attributes.softInputMode !=
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        ) {
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        }
+    }
+
+    fun release(window: Window?) {
+        if (window == null || depth == 0) return
+        depth--
+        if (depth == 0) {
+            previousMode?.let(window::setSoftInputMode)
+            previousMode = null
+        }
+    }
+}
 
 /**
  * The room as one full screen: song card, info pill, and four tabs whose panels
@@ -670,9 +722,9 @@ private fun RoomLyrics(state: ListenTogether.State) {
     LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
         while (true) {
             position.report(
-                // Party anchor runs ahead of audible local playback; half
-                // the old 350ms cut lands between late and early.
-                ((ListenTogether.partyPositionMs() ?: 0L) - 175L).coerceAtLeast(0L),
+                // The party position as-is: the shared lyric lead in
+                // LyricTiming is the only cut, same as every other surface.
+                (ListenTogether.partyPositionMs() ?: 0L).coerceAtLeast(0L),
                 isPlaying = state.playback.isPlaying,
             )
             delay(50)

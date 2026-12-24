@@ -101,11 +101,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
@@ -762,6 +767,23 @@ internal fun PartyChat(
     var lastTypingAtMs by remember { mutableLongStateOf(0L) }
     var emojiOpen by remember { mutableStateOf(false) }
     var pendingImage by remember { mutableStateOf<String?>(null) }
+    // Popup windows (message menu, custom emoji dialog, image viewer) take
+    // window focus and hand it back on dismiss; if the composer still holds
+    // focus from an earlier tap, the IME resurrects with it, so reacting or
+    // deleting popped the keyboard up. Every chat action except reply
+    // clears composer focus and hides the keyboard first; reply is the one
+    // action that is typing, so it focuses the composer on purpose.
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val composerFocus = remember { FocusRequester() }
+    fun dismissComposerKeyboard() {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
+    fun focusComposer() {
+        composerFocus.requestFocus()
+        keyboardController?.show()
+    }
     val listState = rememberLazyListState()
     var dismissedActivity by remember { mutableStateOf<Set<String>>(emptySet()) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -775,17 +797,63 @@ internal fun PartyChat(
         ListenTogether.setChatVisible(true)
         onDispose { ListenTogether.setChatVisible(false) }
     }
-    val entries = remember(messages, activity, dismissedActivity, nowMs) {
+    // A vote notice stays for the whole 30 second vote, not the usual
+    // 3 seconds. The end is remembered past the state resetting it (track
+    // skipped, vote expired) so the line can burst out at expiry instead of
+    // vanishing mid-frame; the dismissed set then keeps it from reviving,
+    // and returning to the tab after expiry finds no live vote to revive.
+    val voteEndsAtMs = state.playback.skipVoteEndsAtMs
+    var lastVoteEndsAtMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(voteEndsAtMs) {
+        if (voteEndsAtMs > 0L) lastVoteEndsAtMs = voteEndsAtMs
+    }
+    val voteHoldEndMs = maxOf(voteEndsAtMs, lastVoteEndsAtMs)
+    fun PartyActivity.voteHoldUntilMs(): Long =
+        if (action == "voteSkip" &&
+            voteHoldEndMs > 0L &&
+            atMs >= voteHoldEndMs - 32_000L &&
+            atMs <= voteHoldEndMs + 5_000L
+        ) {
+            voteHoldEndMs
+        } else {
+            0L
+        }
+    val entries = remember(messages, activity, dismissedActivity, nowMs, voteHoldEndMs) {
         (messages.map(PartyChatEntry::Message) + activity
-            .filter { it.atMs > nowMs - 3_650L }
+            .filter { entry ->
+                val holdUntilMs = entry.voteHoldUntilMs()
+                if (holdUntilMs > 0L) {
+                    // Kept through the burst grace after the timer ends;
+                    // PartyActivityLine dismisses itself when it finishes.
+                    nowMs <= holdUntilMs + 3_650L
+                } else {
+                    entry.atMs > nowMs - 3_650L
+                }
+            }
             .map(PartyChatEntry::Activity))
             .filter { it.key !in dismissedActivity }
+            .distinctBy { it.key }
             .sortedBy { it.atMs }
     }
     val muted = state.you?.chatMuted == true
+    // Reply is typing: focus again once the menu popup has actually gone,
+    // in case the first request landed while it still held window focus.
+    LaunchedEffect(replyTo?.id) {
+        if (replyTo != null && !muted) focusComposer()
+    }
     val pinnedMessage = messages.firstOrNull { it.id == pinnedMessageId && !it.deleted }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    // Emoji panel, gallery return and draft edits recompose the chat, not
+    // the room around it, so the room's soft-input pin is reapplied here
+    // too. No-op while the pin already holds.
+    SideEffect {
+        var ctx: android.content.Context? = context
+        while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
+            ctx = ctx.baseContext
+        }
+        RoomSoftInputPin.apply((ctx as? android.app.Activity)?.window)
+    }
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -902,7 +970,10 @@ internal fun PartyChat(
                 ) {
                     items(entries, key = { it.key }) { entry ->
                         when (entry) {
-                            is PartyChatEntry.Activity -> PartyActivityLine(entry.activity) {
+                            is PartyChatEntry.Activity -> PartyActivityLine(
+                                entry.activity,
+                                holdUntilMs = entry.activity.voteHoldUntilMs(),
+                            ) {
                                 dismissedActivity = dismissedActivity + entry.key
                             }
                             is PartyChatEntry.Message -> PartyChatBubble(
@@ -913,7 +984,11 @@ internal fun PartyChat(
                                 pinned = entry.message.id == pinnedMessageId,
                                 replied = messages.firstOrNull { it.id == entry.message.replyToId },
                                 youMemberId = state.you?.memberId,
-                                onReply = { replyTo = entry.message },
+                                onReply = {
+                                    replyTo = entry.message
+                                    if (!muted) focusComposer()
+                                },
+                                onPopupAction = { dismissComposerKeyboard() },
                             )
                         }
                     }
@@ -1015,7 +1090,7 @@ internal fun PartyChat(
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Bottom,
             ) {
                 Row(
                     Modifier.clip(RoundedCornerShape(percent = 50))
@@ -1024,6 +1099,7 @@ internal fun PartyChat(
                 ) {
                     IconButton(
                         onClick = {
+                            dismissComposerKeyboard()
                             imagePicker.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                             )
@@ -1039,7 +1115,10 @@ internal fun PartyChat(
                         )
                     }
                     IconButton(
-                        onClick = { emojiOpen = !emojiOpen },
+                        onClick = {
+                            emojiOpen = !emojiOpen
+                            if (emojiOpen) dismissComposerKeyboard() else focusComposer()
+                        },
                         enabled = !muted,
                         modifier = Modifier.size(42.dp),
                     ) {
@@ -1054,7 +1133,7 @@ internal fun PartyChat(
                 Spacer(Modifier.width(4.dp))
                 Box(
                     Modifier.weight(1f)
-                        .clip(RoundedCornerShape(percent = 50))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
@@ -1082,24 +1161,17 @@ internal fun PartyChat(
                         enabled = !muted,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                        // Enter is a newline, never send: the send button is
+                        // the only way out. The field grows to five lines,
+                        // then scrolls inside its own cap.
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Send,
+                            imeAction = ImeAction.Default,
                         ),
-                        keyboardActions = KeyboardActions(onSend = {
-                            if ((draft.isNotBlank() || pendingImage != null) && !muted) {
-                                val image = pendingImage
-                                if (image != null) {
-                                    ListenTogether.sendChatImage(image, draft, replyTo?.id)
-                                } else {
-                                    ListenTogether.sendChat(draft, replyTo?.id)
-                                }
-                                draft = ""
-                                replyTo = null
-                                pendingImage = null
-                            }
-                        }),
-                        modifier = Modifier.fillMaxWidth(),
+                        keyboardActions = KeyboardActions(),
+                        singleLine = false,
+                        maxLines = 5,
+                        modifier = Modifier.fillMaxWidth().focusRequester(composerFocus),
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -1249,15 +1321,30 @@ private fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
     }
 }
 
-/** Activity line that bursts into particles and disappears once stale. */
+/**
+ * Activity line that bursts into particles and disappears once stale.
+ * [holdUntilMs] keeps a vote notice up until the vote timer ends; other
+ * activity bursts after 3 seconds.
+ */
 @Composable
-private fun PartyActivityLine(activity: PartyActivity, onGone: () -> Unit = {}) {
+private fun PartyActivityLine(
+    activity: PartyActivity,
+    holdUntilMs: Long = 0L,
+    onGone: () -> Unit = {},
+) {
     var visible by remember(activity.atMs, activity.by, activity.action) { mutableStateOf(true) }
     var bursting by remember(activity.atMs, activity.by, activity.action) { mutableStateOf(false) }
-    LaunchedEffect(activity.atMs) {
-        val age = System.currentTimeMillis() - activity.atMs
-        val wait = (3_000L - age).coerceAtLeast(0L)
-        if (wait > 0L) kotlinx.coroutines.delay(wait)
+    LaunchedEffect(activity.atMs, holdUntilMs) {
+        val goneAtMs = maxOf(activity.atMs + 3_000L, holdUntilMs)
+        val wait = (goneAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
+        if (wait > 0L) {
+            // The vote end can land after the line first composed; a hold
+            // that arrives mid-burst calls the burst off instead of
+            // letting the notice die before the timer does.
+            visible = true
+            bursting = false
+            kotlinx.coroutines.delay(wait)
+        }
         bursting = true
         kotlinx.coroutines.delay(650L)
         visible = false
@@ -1308,6 +1395,7 @@ private fun PartyChatBubble(
     replied: PartyChatMessage?,
     youMemberId: String?,
     onReply: () -> Unit,
+    onPopupAction: () -> Unit,
 ) {
     var menuOpen by remember(message.id) { mutableStateOf(false) }
     var customEmojiOpen by remember(message.id) { mutableStateOf(false) }
@@ -1358,7 +1446,12 @@ private fun PartyChatBubble(
                         )
                         .combinedClickable(
                             onClick = {},
-                            onLongClick = { if (!message.deleted) menuOpen = true },
+                            onLongClick = {
+                                if (!message.deleted) {
+                                    onPopupAction()
+                                    menuOpen = true
+                                }
+                            },
                         )
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
@@ -1391,7 +1484,10 @@ private fun PartyChatBubble(
                                 modifier = Modifier
                                     .size(width = 220.dp, height = 220.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable { imageViewerOpen = true },
+                                    .clickable {
+                                        onPopupAction()
+                                        imageViewerOpen = true
+                                    },
                             )
                             if (message.text.isNotBlank()) Spacer(Modifier.height(6.dp))
                         }
@@ -1412,7 +1508,10 @@ private fun PartyChatBubble(
                         },
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = {
+                    menuOpen = false
+                    onPopupAction()
+                }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
                     DropdownMenuItem(
                         text = {
                             Row(
@@ -1423,6 +1522,7 @@ private fun PartyChatBubble(
                                     Box(
                                         Modifier.size(40.dp).clip(CircleShape)
                                             .clickable {
+                                                onPopupAction()
                                                 menuOpen = false
                                                 if (emoji == "+") {
                                                     customEmojiOpen = true
@@ -1457,6 +1557,7 @@ private fun PartyChatBubble(
                                 )
                             },
                             onClick = {
+                                onPopupAction()
                                 menuOpen = false
                                 ListenTogether.pinChat(message.id, !pinned)
                             },
@@ -1466,6 +1567,7 @@ private fun PartyChatBubble(
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.listen_together_chat_delete)) },
                             onClick = {
+                                onPopupAction()
                                 menuOpen = false
                                 ListenTogether.deleteChat(message.id)
                             },
@@ -1477,11 +1579,17 @@ private fun PartyChatBubble(
             if (imageViewerOpen && !message.deleted && viewerImage != null) {
                 PartyImageViewer(
                     imageData = viewerImage,
-                    onDismiss = { imageViewerOpen = false },
+                    onDismiss = {
+                        imageViewerOpen = false
+                        onPopupAction()
+                    },
                 )
             }
             if (customEmojiOpen) {
-                Dialog(onDismissRequest = { customEmojiOpen = false }) {
+                Dialog(onDismissRequest = {
+                    customEmojiOpen = false
+                    onPopupAction()
+                }) {
                     Column(
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(24.dp))
@@ -1496,7 +1604,10 @@ private fun PartyChatBubble(
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(
-                                onClick = { customEmojiOpen = false },
+                                onClick = {
+                                    customEmojiOpen = false
+                                    onPopupAction()
+                                },
                                 modifier = Modifier.size(36.dp),
                             ) {
                                 Icon(
@@ -1508,6 +1619,7 @@ private fun PartyChatBubble(
                             }
                         }
                         PartyEmojiPanel(onEmoji = { emoji ->
+                            onPopupAction()
                             ListenTogether.reactToChat(message.id, emoji)
                             customEmojiOpen = false
                         })
@@ -1529,7 +1641,10 @@ private fun PartyChatBubble(
                                     if (selected) MaterialTheme.colorScheme.onSurface
                                     else MaterialTheme.colorScheme.surfaceVariant,
                                 )
-                                .combinedClickable(onClick = { ListenTogether.reactToChat(message.id, emoji) })
+                                .combinedClickable(onClick = {
+                                    onPopupAction()
+                                    ListenTogether.reactToChat(message.id, emoji)
+                                })
                                 .padding(horizontal = 9.dp, vertical = 4.dp),
                         )
                     }
