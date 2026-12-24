@@ -761,7 +761,13 @@ internal fun PartyChat(
                             val index = entries.indexOfFirst {
                                 it is PartyChatEntry.Message && it.message.id == pinned.id
                             }
-                            if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+                            if (index >= 0) scope.launch {
+                                val distance = index - listState.firstVisibleItemIndex
+                                if (distance > 8 || distance < -8) {
+                                    listState.scrollToItem((index - 4).coerceAtLeast(0))
+                                }
+                                listState.animateScrollToItem(index)
+                            }
                         })
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

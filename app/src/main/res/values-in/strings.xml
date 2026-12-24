@@ -2497,6 +2497,7 @@
     <string name="listen_together_search_song_hint">Cari lagu untuk ditambah</string>
     <string name="listen_together_play_now">Putar sekarang</string>
     <string name="listen_together_move_up">Pindah ke atas</string>
+    <string name="listen_together_move_down">Pindah ke bawah</string>
     <string name="listen_together_remove_from_queue">Hapus dari antrean</string>
     <string name="listen_together_clear_queue">Bersihkan antrean</string>
     <string name="listen_together_queue_empty">Antrean kosong. Cari di atas untuk menambah lagu.</string>

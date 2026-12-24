@@ -580,6 +580,15 @@ private fun RoomQueue(state: ListenTogether.State) {
                                                 },
                                             )
                                         }
+                                        if (index < state.queue.items.lastIndex) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.listen_together_move_down)) },
+                                                onClick = {
+                                                    menuOpen = false
+                                                    ListenTogether.queueMove(index, index + 1, track.videoId)
+                                                },
+                                            )
+                                        }
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.listen_together_remove_from_queue)) },
                                             onClick = {

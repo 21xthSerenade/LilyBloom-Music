@@ -2404,6 +2404,7 @@
     <string name="listen_together_search_song_hint">Search songs to add</string>
     <string name="listen_together_play_now">Play now</string>
     <string name="listen_together_move_up">Move up</string>
+    <string name="listen_together_move_down">Move down</string>
     <string name="listen_together_remove_from_queue">Remove from queue</string>
     <string name="listen_together_clear_queue">Clear queue</string>
     <string name="listen_together_queue_empty">The queue is empty. Search above to add a song.</string>
