@@ -975,8 +975,9 @@ object ListenTogether {
         put("playNext", playNext)
     }
 
-    fun queueRemove(videoId: String) = control("queueRemove") {
+    fun queueRemove(videoId: String, index: Int? = null) = control("queueRemove") {
         put("videoId", videoId)
+        if (index != null) put("index", index)
     }
 
     fun queueClear() = control("queueClear") {}

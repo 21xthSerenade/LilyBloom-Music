@@ -69,6 +69,7 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.iosMenuPanel
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
+import com.lilybloom.music.ui.player.PlayerScrubber
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
@@ -227,17 +228,29 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
             }
         }
         if (durationMs > 0L) {
-            val fraction = scrubbing ?: (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
-            Slider(
-                value = fraction,
-                onValueChange = { scrubbing = it },
-                onValueChangeFinished = {
-                    scrubbing?.let { ListenTogether.seek((it * durationMs).toLong()) }
-                    scrubbing = null
-                },
-                enabled = !locked,
-                modifier = Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 8.dp),
-            )
+            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                PlayerScrubber(
+                    shown = {
+                        scrubbing ?: (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                    },
+                    durationMs = durationMs,
+                    loading = false,
+                    mixing = false,
+                    transitionWindow = null,
+                    onScrub = { if (!locked) scrubbing = it },
+                    onScrubFinished = {
+                        if (!locked) {
+                            scrubbing?.let { ListenTogether.seek((it * durationMs).toLong()) }
+                        }
+                        scrubbing = null
+                    },
+                    wavy = true,
+                    isPlaying = state.playback.isPlaying,
+                    activeColor = MaterialTheme.colorScheme.onSurface,
+                    inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.26f),
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -552,7 +565,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                                             text = { Text(stringResource(R.string.listen_together_play_now)) },
                                             onClick = {
                                                 menuOpen = false
-                                                ListenTogether.setQueue(state.queue.items, index)
+                                                ListenTogether.setTrack(track, 0L, true)
                                             },
                                         )
                                         if (index > 0) {
@@ -560,7 +573,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                                                 text = { Text(stringResource(R.string.listen_together_move_up)) },
                                                 onClick = {
                                                     menuOpen = false
-                                                    ListenTogether.queueMove(index, index - 1, track.videoId)
+                                                    ListenTogether.queueMove(index, if (index <= state.queue.index) state.queue.index + 1 else index - 1, track.videoId)
                                                 },
                                             )
                                         }
@@ -568,7 +581,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                                             text = { Text(stringResource(R.string.listen_together_remove_from_queue)) },
                                             onClick = {
                                                 menuOpen = false
-                                                ListenTogether.queueRemove(track.videoId)
+                                                ListenTogether.queueRemove(track.videoId, index)
                                             },
                                         )
                                     }

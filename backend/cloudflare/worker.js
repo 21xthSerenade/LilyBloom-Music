@@ -1124,8 +1124,16 @@ export class PartyRoom {
           videoId = playback.queue[frame.index]?.videoId || "";
         }
         if (!videoId) return [false, "missing_track", "queueRemove requires videoId or index"];
-        const match = upcomingIndexOf(playback, videoId);
-        if (match === -1) return [false, "not_found", "Track is not in the upcoming queue"];
+        let match = Number.isInteger(frame.index) &&
+          playback.queue[frame.index]?.videoId === videoId ? frame.index : -1;
+        if (match === -1) {
+          match = playback.queue.findIndex(
+            (track, i) => i !== playback.queueIndex && track.videoId === videoId,
+          );
+        }
+        if (match === -1 || match === playback.queueIndex) {
+          return [false, "not_found", "Track cannot be removed from the queue"];
+        }
         playback.queue.splice(match, 1);
         if (playback.queueIndex > match) playback.queueIndex -= 1;
         touchQueue(playback, member.memberId);
@@ -1151,20 +1159,28 @@ export class PartyRoom {
           return [false, "missing_indices", "queueMove requires fromIndex and toIndex"];
         }
         const videoId = String(frame.videoId || "");
-        if (videoId && !(fromIndex > playback.queueIndex && fromIndex < playback.queue.length &&
+        if (videoId && !(fromIndex >= 0 && fromIndex < playback.queue.length &&
             playback.queue[fromIndex].videoId === videoId)) {
-          const match = upcomingIndexOf(playback, videoId);
+          const match = playback.queue.findIndex(
+            (track, i) => i !== playback.queueIndex && track.videoId === videoId,
+          );
           if (match === -1) return [false, "invalid_move", "Invalid queue move indices"];
           fromIndex = match;
         }
         if (fromIndex < 0 || fromIndex >= playback.queue.length ||
             toIndex < 0 || toIndex >= playback.queue.length ||
-            fromIndex <= playback.queueIndex || toIndex <= playback.queueIndex) {
+            fromIndex === playback.queueIndex) {
           return [false, "invalid_move", "Invalid queue move indices"];
         }
         if (fromIndex !== toIndex) {
+          const currentId = playback.queue[playback.queueIndex]?.videoId;
           const [item] = playback.queue.splice(fromIndex, 1);
           playback.queue.splice(toIndex, 0, item);
+          if (currentId) {
+            playback.queueIndex = playback.queue.findIndex(
+              (track) => track.videoId === currentId,
+            );
+          }
           touchQueue(playback, member.memberId);
         }
         return [true];

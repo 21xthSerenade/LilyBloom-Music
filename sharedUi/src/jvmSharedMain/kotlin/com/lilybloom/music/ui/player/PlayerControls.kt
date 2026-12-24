@@ -201,7 +201,7 @@ internal val SCRUBBER_LABEL_LIFT = 9.dp
 
 /** The seek bar, with elapsed and remaining either side under it and [centerLabel]. */
 @Composable
-internal fun PlayerScrubber(
+fun PlayerScrubber(
     /** Where the handle is, read in here so the playhead's tick recomposes the bar and its two. */
     shown: () -> Float,
     durationMs: Long,
@@ -215,6 +215,9 @@ internal fun PlayerScrubber(
     /** The media-notification wave on the played stretch; see [ThinSlider.wavy]. */
     wavy: Boolean = false,
     isPlaying: Boolean = false,
+    activeColor: Color? = null,
+    inactiveColor: Color? = null,
+    labelColor: Color? = null,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -234,9 +237,9 @@ internal fun PlayerScrubber(
             mixPulse = mixPulse,
             transitionWindow = transitionWindow,
             vibrant = ink != null,
-            activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
-            markerColor = ink?.marker ?: Color.White.copy(alpha = 0.5f),
+            activeColor = activeColor ?: ink?.active ?: Color.White.copy(alpha = 0.92f),
+            inactiveColor = inactiveColor ?: ink?.inactive ?: Color.White.copy(alpha = 0.26f),
+            markerColor = activeColor?.copy(alpha = 0.5f) ?: ink?.marker ?: Color.White.copy(alpha = 0.5f),
             idleHeight = if (wavy) 16.dp else 7.dp,
             activeHeight = if (wavy) 18.dp else 12.dp,
             wavy = wavy,
@@ -249,7 +252,7 @@ internal fun PlayerScrubber(
         ) {
             val chrome = LocalPlayerChrome.current
             val dodged = chrome && SCRUBBER_LABELS_DODGED
-            val timeColor = if (dodged) brightRowInk() else chromeWhite(0.55f)
+            val timeColor = labelColor ?: if (dodged) brightRowInk() else chromeWhite(0.55f)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

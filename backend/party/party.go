@@ -351,7 +351,13 @@ func (p *PlaybackState) upcomingIndexOf(videoId string) int {
 }
 
 func (p *PlaybackState) RemoveUpcoming(memberId *string, videoId string) bool {
-	match := p.upcomingIndexOf(videoId)
+	match := -1
+	for i, track := range p.Queue {
+		if i != p.QueueIndex && track.VideoId == videoId {
+			match = i
+			break
+		}
+	}
 	if match == -1 {
 		return false
 	}
@@ -381,8 +387,14 @@ func (p *PlaybackState) ClearUpcoming(memberId *string) bool {
 }
 
 func (p *PlaybackState) MoveUpcoming(memberId *string, fromIdx, toIdx int, videoId string) bool {
-	if videoId != "" && !(fromIdx > p.QueueIndex && fromIdx < len(p.Queue) && p.Queue[fromIdx].VideoId == videoId) {
-		match := p.upcomingIndexOf(videoId)
+	if videoId != "" && !(fromIdx >= 0 && fromIdx < len(p.Queue) && p.Queue[fromIdx].VideoId == videoId) {
+		match := -1
+		for i, track := range p.Queue {
+			if i != p.QueueIndex && track.VideoId == videoId {
+				match = i
+				break
+			}
+		}
 		if match == -1 {
 			return false
 		}
@@ -392,13 +404,17 @@ func (p *PlaybackState) MoveUpcoming(memberId *string, fromIdx, toIdx int, video
 	if fromIdx < 0 || fromIdx >= len(p.Queue) || toIdx < 0 || toIdx >= len(p.Queue) {
 		return false
 	}
-	if fromIdx <= p.QueueIndex || toIdx <= p.QueueIndex {
+	if fromIdx == p.QueueIndex {
 		return false
 	}
 	if fromIdx == toIdx {
 		return true
 	}
 
+	var current *Track
+	if p.QueueIndex >= 0 && p.QueueIndex < len(p.Queue) {
+		current = p.Queue[p.QueueIndex]
+	}
 	item := p.Queue[fromIdx]
 	p.Queue = append(p.Queue[:fromIdx], p.Queue[fromIdx+1:]...)
 	// Insert at toIdx
@@ -407,6 +423,14 @@ func (p *PlaybackState) MoveUpcoming(memberId *string, fromIdx, toIdx int, video
 	newQ = append(newQ, item)
 	newQ = append(newQ, p.Queue[toIdx:]...)
 	p.Queue = newQ
+	if current != nil {
+		for i, track := range p.Queue {
+			if track == current {
+				p.QueueIndex = i
+				break
+			}
+		}
+	}
 
 	p.touchQueue(memberId)
 	return true
