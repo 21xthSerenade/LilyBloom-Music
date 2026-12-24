@@ -103,13 +103,13 @@ import com.lilybloom.music.ui.poster.loadPosterPhoto
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private enum class KartuStage { Display, Setup, Active }
-private enum class KartuOrientation { Portrait, Landscape }
-private enum class KartuStyle { Default, Liquid, DarkLiquid }
-private enum class KartuLayer { Above, Behind }
-private enum class KartuSource { Cover, Photo }
+private enum class GlassCardStage { Display, Setup, Active }
+private enum class GlassCardOrientation { Portrait, Landscape }
+private enum class GlassCardStyle { Default, Liquid, DarkLiquid }
+private enum class GlassCardLayer { Above, Behind }
+private enum class GlassCardSource { Cover, Photo }
 
-private class KartuPhoto {
+private class GlassCardPhoto {
     var bitmap by mutableStateOf<Bitmap?>(null)
     var cutout by mutableStateOf<PosterSubjectCutout?>(null)
     var scale by mutableFloatStateOf(1f)
@@ -118,7 +118,7 @@ private class KartuPhoto {
 }
 
 @Composable
-fun KartuKacaHost(
+fun GlassCardHost(
     song: Song,
     queue: List<Song>,
     queueIndex: Int,
@@ -136,18 +136,18 @@ fun KartuKacaHost(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var stage by remember { mutableStateOf(KartuStage.Display) }
-    var orientation by remember { mutableStateOf(KartuOrientation.Landscape) }
-    var style by remember { mutableStateOf(KartuStyle.Liquid) }
-    var layer by remember { mutableStateOf(KartuLayer.Above) }
-    var source by remember { mutableStateOf(KartuSource.Cover) }
+    var stage by remember { mutableStateOf(GlassCardStage.Display) }
+    var orientation by remember { mutableStateOf(GlassCardOrientation.Landscape) }
+    var style by remember { mutableStateOf(GlassCardStyle.Liquid) }
+    var layer by remember { mutableStateOf(GlassCardLayer.Above) }
+    var source by remember { mutableStateOf(GlassCardSource.Cover) }
     var depth by remember { mutableStateOf(true) }
     var motion3d by remember { mutableStateOf(true) }
-    val portraitPhoto = remember { KartuPhoto() }
-    val landscapePhoto = remember { KartuPhoto() }
-    val photo = if (orientation == KartuOrientation.Portrait) portraitPhoto else landscapePhoto
+    val portraitPhoto = remember { GlassCardPhoto() }
+    val landscapePhoto = remember { GlassCardPhoto() }
+    val photo = if (orientation == GlassCardOrientation.Portrait) portraitPhoto else landscapePhoto
 
-    fun pickInto(target: KartuPhoto, uri: android.net.Uri?) {
+    fun pickInto(target: GlassCardPhoto, uri: android.net.Uri?) {
         if (uri == null) return
         scope.launch {
             val bitmap = loadPosterPhoto(context, uri, 2048) ?: return@launch
@@ -167,7 +167,7 @@ fun KartuKacaHost(
     ) { pickInto(landscapePhoto, it) }
     fun launchPicker() {
         val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-        if (orientation == KartuOrientation.Landscape) {
+        if (orientation == GlassCardOrientation.Landscape) {
             pickLandscape.launch(request)
         } else {
             pickPortrait.launch(request)
@@ -176,25 +176,25 @@ fun KartuKacaHost(
 
     BackHandler {
         when (stage) {
-            KartuStage.Active -> stage = KartuStage.Setup
-            KartuStage.Setup -> stage = KartuStage.Display
-            KartuStage.Display -> onClose()
+            GlassCardStage.Active -> stage = GlassCardStage.Setup
+            GlassCardStage.Setup -> stage = GlassCardStage.Display
+            GlassCardStage.Display -> onClose()
         }
     }
 
     when (stage) {
-        KartuStage.Display -> {
-            KartuDisplaySheet(
+        GlassCardStage.Display -> {
+            GlassCardDisplaySheet(
                 song = song,
                 onUpright = onClose,
                 onClassic = onClassic,
-                onKartuKaca = { stage = KartuStage.Setup },
+                onGlassCard = { stage = GlassCardStage.Setup },
                 onDismiss = onClose,
             )
             return
         }
-        KartuStage.Setup -> {
-            KartuSetup(
+        GlassCardStage.Setup -> {
+            GlassCardSetup(
                 song = song,
                 orientation = orientation,
                 style = style,
@@ -214,17 +214,17 @@ fun KartuKacaHost(
                     photo.bitmap = null
                     photo.cutout = null
                 },
-                onCancel = { stage = KartuStage.Display },
-                onStart = { stage = KartuStage.Active },
+                onCancel = { stage = GlassCardStage.Display },
+                onStart = { stage = GlassCardStage.Active },
             )
             return
         }
-        KartuStage.Active -> Unit
+        GlassCardStage.Active -> Unit
     }
 
     val activity = context as? Activity
     DisposableEffect(orientation) {
-        activity?.requestedOrientation = if (orientation == KartuOrientation.Landscape) {
+        activity?.requestedOrientation = if (orientation == GlassCardOrientation.Landscape) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -232,23 +232,23 @@ fun KartuKacaHost(
         onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 
-    val tilt = rememberKartuTilt(motion3d)
+    val tilt = rememberGlassCardTilt(motion3d)
     val backdrop = rememberLayerBackdrop()
-    val usePhoto = source == KartuSource.Photo && photo.bitmap != null
+    val usePhoto = source == GlassCardSource.Photo && photo.bitmap != null
     val depthOn = usePhoto && depth && photo.cutout?.background != null
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-            KartuBase(song, photo, usePhoto, depthOn, orientation, tilt)
+            GlassCardBase(song, photo, usePhoto, depthOn, orientation, tilt)
         }
         CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
             val content: @Composable () -> Unit = {
-                if (orientation == KartuOrientation.Portrait) {
+                if (orientation == GlassCardOrientation.Portrait) {
                     Column(
                         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                             .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 16.dp),
                     ) {
-                        KartuSongCard(
+                        GlassCardSongCard(
                             song, style, isPlaying, position, durationMs,
                             onPlayPause, onNext, onPrevious, onSeekFraction,
                             compact = true,
@@ -259,7 +259,7 @@ fun KartuKacaHost(
                             },
                         )
                         Spacer(Modifier.height(150.dp))
-                        KartuSidePanel(
+                        GlassCardSidePanel(
                             queue, queueIndex, lyrics, position, durationMs,
                             onJumpTo, onSeekFraction,
                             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -271,7 +271,7 @@ fun KartuKacaHost(
                             .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                        KartuSongCard(
+                        GlassCardSongCard(
                             song, style, isPlaying, position, durationMs,
                             onPlayPause, onNext, onPrevious, onSeekFraction,
                             compact = false,
@@ -284,7 +284,7 @@ fun KartuKacaHost(
                             },
                         )
                         Spacer(Modifier.weight(0.55f))
-                        KartuSidePanel(
+                        GlassCardSidePanel(
                             queue, queueIndex, lyrics, position, durationMs,
                             onJumpTo, onSeekFraction,
                             modifier = Modifier.weight(1.45f).fillMaxHeight().graphicsLayer {
@@ -296,25 +296,25 @@ fun KartuKacaHost(
                     }
                 }
             }
-            if (depthOn && layer == KartuLayer.Behind) {
+            if (depthOn && layer == GlassCardLayer.Behind) {
                 content()
-                KartuSubject(photo, orientation, tilt)
+                GlassCardSubject(photo, orientation, tilt)
             } else {
-                if (depthOn) KartuSubject(photo, orientation, tilt)
+                if (depthOn) GlassCardSubject(photo, orientation, tilt)
                 content()
             }
-            KartuPill(
+            GlassCardPill(
                 icon = { Icon(Icons.AutoMirrored.Rounded.ExitToApp, null, Modifier.size(18.dp)) },
-                text = stringResource(R.string.kartu_exit),
+                text = stringResource(R.string.glass_card_exit),
                 style = style,
                 onClick = onClose,
                 modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp),
             )
-            KartuPill(
+            GlassCardPill(
                 icon = { Icon(Icons.Rounded.Settings, null, Modifier.size(18.dp)) },
                 text = stringResource(R.string.settings),
                 style = style,
-                onClick = { stage = KartuStage.Setup },
+                onClick = { stage = GlassCardStage.Setup },
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp),
             )
         }
@@ -322,7 +322,7 @@ fun KartuKacaHost(
 }
 
 @Composable
-private fun rememberKartuTilt(enabled: Boolean): Offset {
+private fun rememberGlassCardTilt(enabled: Boolean): Offset {
     val context = LocalContext.current
     var tilt by remember { mutableStateOf(Offset.Zero) }
     DisposableEffect(enabled) {
@@ -366,10 +366,10 @@ private fun fitRect(
     bitmap: Bitmap,
     boxW: Float,
     boxH: Float,
-    orientation: KartuOrientation,
+    orientation: GlassCardOrientation,
 ): FitRect {
-    val bandTop = if (orientation == KartuOrientation.Portrait) boxH * 0.34f else 0f
-    val bandH = if (orientation == KartuOrientation.Portrait) boxH * 0.34f else boxH
+    val bandTop = if (orientation == GlassCardOrientation.Portrait) boxH * 0.34f else 0f
+    val bandH = if (orientation == GlassCardOrientation.Portrait) boxH * 0.34f else boxH
     val scale = minOf(boxW / bitmap.width, bandH / bitmap.height)
     val w = bitmap.width * scale
     val h = bitmap.height * scale
@@ -412,12 +412,12 @@ private fun Modifier.featherEdges(fraction: Float = 0.14f): Modifier =
         }
 
 @Composable
-private fun KartuBase(
+private fun GlassCardBase(
     song: Song,
-    photo: KartuPhoto,
+    photo: GlassCardPhoto,
     usePhoto: Boolean,
     depthOn: Boolean,
-    orientation: KartuOrientation,
+    orientation: GlassCardOrientation,
     tilt: Offset,
 ) {
     val bitmap = photo.bitmap
@@ -463,7 +463,7 @@ private fun KartuBase(
 }
 
 @Composable
-private fun KartuSubject(photo: KartuPhoto, orientation: KartuOrientation, tilt: Offset) {
+private fun GlassCardSubject(photo: GlassCardPhoto, orientation: GlassCardOrientation, tilt: Offset) {
     val bitmap = photo.bitmap ?: return
     val cutout = photo.cutout ?: return
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -475,7 +475,7 @@ private fun KartuSubject(photo: KartuPhoto, orientation: KartuOrientation, tilt:
         val subjectW = (bounds.right - bounds.left) * rect.width
         val subjectH = (bounds.bottom - bounds.top) * rect.height
         // Portrait: clipped to the middle band, never over title or tabs.
-        val clipModifier = if (orientation == KartuOrientation.Portrait) {
+        val clipModifier = if (orientation == GlassCardOrientation.Portrait) {
             Modifier
                 .offset { IntOffset(0, (boxH * 0.30f).roundToInt()) }
                 .size(maxWidth, with(density) { (boxH * 0.42f).toDp() })
@@ -489,7 +489,7 @@ private fun KartuSubject(photo: KartuPhoto, orientation: KartuOrientation, tilt:
                 contentDescription = null,
                 modifier = Modifier
                     .offset {
-                        val topShift = if (orientation == KartuOrientation.Portrait) {
+                        val topShift = if (orientation == GlassCardOrientation.Portrait) {
                             boxH * 0.30f
                         } else {
                             0f
@@ -514,17 +514,17 @@ private fun KartuSubject(photo: KartuPhoto, orientation: KartuOrientation, tilt:
 }
 
 @Composable
-private fun Modifier.kartuSurface(style: KartuStyle, shape: RoundedCornerShape): Modifier {
+private fun Modifier.glassCardSurface(style: GlassCardStyle, shape: RoundedCornerShape): Modifier {
     val glassOn = LocalLiquidGlassEnabled.current
     return when {
-        style == KartuStyle.Liquid && glassOn ->
+        style == GlassCardStyle.Liquid && glassOn ->
             liquidGlass(shape, surfaceTint = Color.White.copy(alpha = 0.16f))
-        style == KartuStyle.DarkLiquid && glassOn ->
+        style == GlassCardStyle.DarkLiquid && glassOn ->
             liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.42f), material = GlassMaterial.Clear)
-        style == KartuStyle.DarkLiquid ->
+        style == GlassCardStyle.DarkLiquid ->
             background(Color.Black.copy(alpha = 0.72f), shape)
                 .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
-        style == KartuStyle.Liquid ->
+        style == GlassCardStyle.Liquid ->
             background(Color.White.copy(alpha = 0.20f), shape)
                 .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
         else ->
@@ -534,37 +534,37 @@ private fun Modifier.kartuSurface(style: KartuStyle, shape: RoundedCornerShape):
 }
 
 @Composable
-private fun kartuInk(style: KartuStyle): Color =
-    if (style == KartuStyle.Default) MaterialTheme.colorScheme.onSurface else Color.White
+private fun glassCardInk(style: GlassCardStyle): Color =
+    if (style == GlassCardStyle.Default) MaterialTheme.colorScheme.onSurface else Color.White
 
 @Composable
-private fun KartuPill(
+private fun GlassCardPill(
     icon: @Composable () -> Unit,
     text: String,
-    style: KartuStyle,
+    style: GlassCardStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.kartuSurface(style, RoundedCornerShape(50))
+        modifier.glassCardSurface(style, RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides kartuInk(style),
+            androidx.compose.material3.LocalContentColor provides glassCardInk(style),
         ) {
             icon()
-            Text(text, style = MaterialTheme.typography.labelLarge, color = kartuInk(style))
+            Text(text, style = MaterialTheme.typography.labelLarge, color = glassCardInk(style))
         }
     }
 }
 
 @Composable
-private fun KartuSongCard(
+private fun GlassCardSongCard(
     song: Song,
-    style: KartuStyle,
+    style: GlassCardStyle,
     isPlaying: Boolean,
     position: PlaybackPosition,
     durationMs: Long,
@@ -575,10 +575,10 @@ private fun KartuSongCard(
     compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val ink = kartuInk(style)
+    val ink = glassCardInk(style)
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     Column(
-        modifier.kartuSurface(style, RoundedCornerShape(26.dp)).padding(16.dp),
+        modifier.glassCardSurface(style, RoundedCornerShape(26.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (compact) {
@@ -660,7 +660,7 @@ private fun KartuSongCard(
 
 /** Right side, no big glass panel: lyrics left, queue right, plain on the photo. */
 @Composable
-private fun KartuSidePanel(
+private fun GlassCardSidePanel(
     queue: List<Song>,
     queueIndex: Int,
     lyrics: List<LyricLine>?,
@@ -671,13 +671,13 @@ private fun KartuSidePanel(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        KartuLyricsColumn(lyrics, position, durationMs, onSeekFraction, Modifier.weight(1.1f).fillMaxHeight())
-        KartuQueueColumn(queue, queueIndex, onJumpTo, Modifier.weight(1f).fillMaxHeight())
+        GlassCardLyricsColumn(lyrics, position, durationMs, onSeekFraction, Modifier.weight(1.1f).fillMaxHeight())
+        GlassCardQueueColumn(queue, queueIndex, onJumpTo, Modifier.weight(1f).fillMaxHeight())
     }
 }
 
 @Composable
-private fun KartuColumnHeader(text: String) {
+private fun GlassCardColumnHeader(text: String) {
     Box(
         Modifier.clip(RoundedCornerShape(50))
             .background(Color.White.copy(alpha = 0.22f))
@@ -688,10 +688,10 @@ private fun KartuColumnHeader(text: String) {
     }
 }
 
-private val kartuTextShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), 8f)
+private val glassCardTextShadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), 8f)
 
 @Composable
-private fun KartuLyricsColumn(
+private fun GlassCardLyricsColumn(
     lyrics: List<LyricLine>?,
     position: PlaybackPosition,
     durationMs: Long,
@@ -699,13 +699,13 @@ private fun KartuLyricsColumn(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        KartuColumnHeader(stringResource(R.string.kartu_lyrics))
+        GlassCardColumnHeader(stringResource(R.string.glass_card_lyrics))
         val lines = lyrics.orEmpty().filter { it.text.isNotBlank() }
         if (lines.isEmpty()) {
             Text(
-                stringResource(R.string.kartu_no_lyrics),
+                stringResource(R.string.glass_card_no_lyrics),
                 color = Color.White.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.bodyLarge.copy(shadow = kartuTextShadow),
+                style = MaterialTheme.typography.bodyLarge.copy(shadow = glassCardTextShadow),
             )
         } else {
             val currentIndex = lines.indexOfLast { it.timeMs <= position.positionMs }
@@ -722,7 +722,7 @@ private fun KartuLyricsColumn(
                         line.text,
                         color = if (current) Color.White else Color.White.copy(alpha = 0.62f),
                         style = (if (current) MaterialTheme.typography.titleMedium
-                        else MaterialTheme.typography.bodyLarge).copy(shadow = kartuTextShadow),
+                        else MaterialTheme.typography.bodyLarge).copy(shadow = glassCardTextShadow),
                         fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                             .clickable {
@@ -741,14 +741,14 @@ private fun KartuLyricsColumn(
 }
 
 @Composable
-private fun KartuQueueColumn(
+private fun GlassCardQueueColumn(
     queue: List<Song>,
     queueIndex: Int,
     onJumpTo: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        KartuColumnHeader(stringResource(R.string.kartu_up_next))
+        GlassCardColumnHeader(stringResource(R.string.glass_card_up_next))
         val listState = rememberLazyListState()
         LaunchedEffect(queueIndex) {
             if (queueIndex in queue.indices) listState.scrollToItem(queueIndex)
@@ -770,11 +770,11 @@ private fun KartuQueueColumn(
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = Color.White, maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyLarge.copy(shadow = kartuTextShadow),
+                            style = MaterialTheme.typography.bodyLarge.copy(shadow = glassCardTextShadow),
                             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
                         Text(item.artist, color = Color.White.copy(alpha = 0.72f), maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall.copy(shadow = kartuTextShadow))
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = glassCardTextShadow))
                     }
                 }
             }
@@ -783,7 +783,7 @@ private fun KartuQueueColumn(
 }
 
 @Composable
-private fun KartuChip(label: String, selected: Boolean, ink: Color, onClick: () -> Unit) {
+private fun GlassCardChip(label: String, selected: Boolean, ink: Color, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(50))
             .background(if (selected) ink.copy(alpha = 0.22f) else ink.copy(alpha = 0.08f))
@@ -795,11 +795,11 @@ private fun KartuChip(label: String, selected: Boolean, ink: Color, onClick: () 
 }
 
 @Composable
-private fun KartuDisplaySheet(
+private fun GlassCardDisplaySheet(
     song: Song,
     onUpright: () -> Unit,
     onClassic: () -> Unit,
-    onKartuKaca: () -> Unit,
+    onGlassCard: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val ink = MaterialTheme.colorScheme.onSurface
@@ -817,7 +817,7 @@ private fun KartuDisplaySheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                stringResource(R.string.kartu_player_display),
+                stringResource(R.string.glass_card_player_display),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold, color = ink,
             )
@@ -825,20 +825,20 @@ private fun KartuDisplaySheet(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                KartuDisplayOption(
-                    song, stringResource(R.string.kartu_upright), selected = true,
+                GlassCardDisplayOption(
+                    song, stringResource(R.string.glass_card_upright), selected = true,
                     landscape = false, ink = ink, modifier = Modifier.weight(1f),
                     onClick = onUpright,
                 )
-                KartuDisplayOption(
-                    song, stringResource(R.string.kartu_classic), selected = false,
+                GlassCardDisplayOption(
+                    song, stringResource(R.string.glass_card_classic), selected = false,
                     landscape = true, ink = ink, modifier = Modifier.weight(1f),
                     onClick = onClassic,
                 )
-                KartuDisplayOption(
-                    song, stringResource(R.string.kartu_kaca), selected = false,
+                GlassCardDisplayOption(
+                    song, stringResource(R.string.glass_card_kaca), selected = false,
                     landscape = true, ink = ink, modifier = Modifier.weight(1f),
-                    onClick = onKartuKaca,
+                    onClick = onGlassCard,
                 )
             }
         }
@@ -846,7 +846,7 @@ private fun KartuDisplaySheet(
 }
 
 @Composable
-private fun KartuDisplayOption(
+private fun GlassCardDisplayOption(
     song: Song,
     label: String,
     selected: Boolean,
@@ -898,19 +898,19 @@ private fun KartuDisplayOption(
 }
 
 @Composable
-private fun KartuSetup(
+private fun GlassCardSetup(
     song: Song,
-    orientation: KartuOrientation,
-    style: KartuStyle,
-    layer: KartuLayer,
-    source: KartuSource,
+    orientation: GlassCardOrientation,
+    style: GlassCardStyle,
+    layer: GlassCardLayer,
+    source: GlassCardSource,
     depth: Boolean,
     motion3d: Boolean,
-    photo: KartuPhoto,
-    onOrientation: (KartuOrientation) -> Unit,
-    onStyle: (KartuStyle) -> Unit,
-    onLayer: (KartuLayer) -> Unit,
-    onSource: (KartuSource) -> Unit,
+    photo: GlassCardPhoto,
+    onOrientation: (GlassCardOrientation) -> Unit,
+    onStyle: (GlassCardStyle) -> Unit,
+    onLayer: (GlassCardLayer) -> Unit,
+    onSource: (GlassCardSource) -> Unit,
     onDepth: (Boolean) -> Unit,
     onMotion3d: (Boolean) -> Unit,
     onPickPhoto: () -> Unit,
@@ -933,7 +933,7 @@ private fun KartuSetup(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, null, tint = ink) }
                 Text(
-                    stringResource(R.string.kartu_kaca),
+                    stringResource(R.string.glass_card_kaca),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold, color = ink,
                     modifier = Modifier.weight(1f),
@@ -945,42 +945,42 @@ private fun KartuSetup(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KartuChip(stringResource(R.string.kartu_portrait),
-                        orientation == KartuOrientation.Portrait, ink) {
-                        onOrientation(KartuOrientation.Portrait)
+                    GlassCardChip(stringResource(R.string.glass_card_portrait),
+                        orientation == GlassCardOrientation.Portrait, ink) {
+                        onOrientation(GlassCardOrientation.Portrait)
                     }
-                    KartuChip(stringResource(R.string.kartu_landscape),
-                        orientation == KartuOrientation.Landscape, ink) {
-                        onOrientation(KartuOrientation.Landscape)
+                    GlassCardChip(stringResource(R.string.glass_card_landscape),
+                        orientation == GlassCardOrientation.Landscape, ink) {
+                        onOrientation(GlassCardOrientation.Landscape)
                     }
                 }
-                Text(stringResource(R.string.kartu_card_background), color = ink,
+                Text(stringResource(R.string.glass_card_card_background), color = ink,
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
                         .background(ink.copy(alpha = 0.08f)).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    KartuSegment(stringResource(R.string.kartu_cover),
-                        source == KartuSource.Cover, ink, Modifier.weight(1f)) {
-                        onSource(KartuSource.Cover)
+                    GlassCardSegment(stringResource(R.string.glass_card_cover),
+                        source == GlassCardSource.Cover, ink, Modifier.weight(1f)) {
+                        onSource(GlassCardSource.Cover)
                     }
-                    KartuSegment(stringResource(R.string.kartu_own_photo),
-                        source == KartuSource.Photo, ink, Modifier.weight(1f)) {
-                        onSource(KartuSource.Photo)
+                    GlassCardSegment(stringResource(R.string.glass_card_own_photo),
+                        source == GlassCardSource.Photo, ink, Modifier.weight(1f)) {
+                        onSource(GlassCardSource.Photo)
                     }
                 }
-                if (source == KartuSource.Photo) {
+                if (source == GlassCardSource.Photo) {
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         Text(
-                            stringResource(R.string.kartu_change_photo),
+                            stringResource(R.string.glass_card_change_photo),
                             color = ink, style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.clickable(onClick = onPickPhoto)
                                 .padding(vertical = 6.dp),
                         )
                         if (photo.bitmap != null) {
                             Text(
-                                stringResource(R.string.kartu_remove_photo),
+                                stringResource(R.string.glass_card_remove_photo),
                                 color = ink.copy(alpha = 0.75f),
                                 style = MaterialTheme.typography.labelLarge,
                                 modifier = Modifier.clickable(onClick = onRemovePhoto)
@@ -989,12 +989,12 @@ private fun KartuSetup(
                         }
                     }
                     if (photo.bitmap != null) {
-                        Text(stringResource(R.string.kartu_pinch_note),
+                        Text(stringResource(R.string.glass_card_pinch_note),
                             color = ink.copy(alpha = 0.7f),
                             style = MaterialTheme.typography.bodySmall)
                         Box(
                             Modifier.fillMaxWidth()
-                                .height(if (orientation == KartuOrientation.Portrait) 280.dp else 190.dp)
+                                .height(if (orientation == GlassCardOrientation.Portrait) 280.dp else 190.dp)
                                 .clip(RoundedCornerShape(22.dp))
                                 .background(Color.Black)
                                 .pointerInput(photo) {
@@ -1020,24 +1020,24 @@ private fun KartuSetup(
                             )
                         }
                     }
-                    KartuToggleRow(stringResource(R.string.kartu_depth_effect), depth, ink, onDepth)
+                    GlassCardToggleRow(stringResource(R.string.glass_card_depth_effect), depth, ink, onDepth)
                 }
-                KartuToggleRow(stringResource(R.string.kartu_motion_3d), motion3d, ink, onMotion3d)
+                GlassCardToggleRow(stringResource(R.string.glass_card_motion_3d), motion3d, ink, onMotion3d)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KartuChip(stringResource(R.string.kartu_style_default),
-                        style == KartuStyle.Default, ink) { onStyle(KartuStyle.Default) }
-                    KartuChip(stringResource(R.string.kartu_style_liquid),
-                        style == KartuStyle.Liquid, ink) { onStyle(KartuStyle.Liquid) }
-                    KartuChip(stringResource(R.string.kartu_style_dark_liquid),
-                        style == KartuStyle.DarkLiquid, ink) { onStyle(KartuStyle.DarkLiquid) }
+                    GlassCardChip(stringResource(R.string.glass_card_style_default),
+                        style == GlassCardStyle.Default, ink) { onStyle(GlassCardStyle.Default) }
+                    GlassCardChip(stringResource(R.string.glass_card_style_liquid),
+                        style == GlassCardStyle.Liquid, ink) { onStyle(GlassCardStyle.Liquid) }
+                    GlassCardChip(stringResource(R.string.glass_card_style_dark_liquid),
+                        style == GlassCardStyle.DarkLiquid, ink) { onStyle(GlassCardStyle.DarkLiquid) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KartuChip(stringResource(R.string.kartu_layer_above),
-                        layer == KartuLayer.Above, ink) { onLayer(KartuLayer.Above) }
-                    KartuChip(stringResource(R.string.kartu_layer_behind),
-                        layer == KartuLayer.Behind, ink) { onLayer(KartuLayer.Behind) }
+                    GlassCardChip(stringResource(R.string.glass_card_layer_above),
+                        layer == GlassCardLayer.Above, ink) { onLayer(GlassCardLayer.Above) }
+                    GlassCardChip(stringResource(R.string.glass_card_layer_behind),
+                        layer == GlassCardLayer.Behind, ink) { onLayer(GlassCardLayer.Behind) }
                 }
-                Text(stringResource(R.string.kartu_landscape_note),
+                Text(stringResource(R.string.glass_card_landscape_note),
                     color = ink.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -1046,7 +1046,7 @@ private fun KartuSetup(
 }
 
 @Composable
-private fun KartuSegment(
+private fun GlassCardSegment(
     label: String,
     selected: Boolean,
     ink: Color,
@@ -1065,7 +1065,7 @@ private fun KartuSegment(
 }
 
 @Composable
-private fun KartuToggleRow(
+private fun GlassCardToggleRow(
     label: String,
     checked: Boolean,
     ink: Color,

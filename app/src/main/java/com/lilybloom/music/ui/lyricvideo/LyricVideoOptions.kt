@@ -42,7 +42,7 @@ internal enum class LyricCodeLanguage(val label: String, val fileName: String) {
 }
 
 
-/** How the code editor's camera moves, chosen in the studio's Kartu tab and persisted. */
+/** How the code editor's camera moves, chosen in the studio's GlassCard tab and persisted. */
 enum class LyricCodeCamera {
     /** Twenty chained camera patterns, one per line. */
     FLEXIBLE,

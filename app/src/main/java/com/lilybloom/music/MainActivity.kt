@@ -387,7 +387,7 @@ import com.lilybloom.music.data.model.TopPickKind
 import com.lilybloom.music.data.model.TopPickMood
 import com.lilybloom.music.ui.screens.MoodGridPage
 import com.lilybloom.music.ui.player.NowPlayingScreen
-import com.lilybloom.music.ui.player.KartuKacaHost
+import com.lilybloom.music.ui.player.GlassCardHost
 import com.lilybloom.music.ui.player.rememberArtworkColors
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.player.QueueAutoMixPill
@@ -1897,7 +1897,7 @@ private fun LilyBloomApp(
         }
     }
 
-    var showKartuKaca by remember { mutableStateOf(false) }
+    var showGlassCard by remember { mutableStateOf(false) }
     val nowPlaying: @Composable (Song) -> Unit = { song ->
         val effectiveSong = optimisticVersionSong?.takeIf {
             it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
@@ -1934,7 +1934,7 @@ private fun LilyBloomApp(
             windowHeight = windowHeight,
             menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
             onLiveCanvasChanged = { playerLiveCanvas = it },
-            onArtworkLongPress = { showKartuKaca = true },
+            onArtworkLongPress = { showGlassCard = true },
             isPlaying = player.isPlaying,
             isLoading = playPauseBusy,
             position = player.position,
@@ -2204,8 +2204,8 @@ private fun LilyBloomApp(
                 }
             },
         )
-        if (showKartuKaca) {
-            KartuKacaHost(
+        if (showGlassCard) {
+            GlassCardHost(
                 song = displayedSong,
                 queue = player.queue,
                 queueIndex = player.queueIndex,
@@ -2233,9 +2233,9 @@ private fun LilyBloomApp(
                         c.play()
                     }
                 },
-                onClose = { showKartuKaca = false },
+                onClose = { showGlassCard = false },
                 onClassic = {
-                    showKartuKaca = false
+                    showGlassCard = false
                     (context as? android.app.Activity)?.requestedOrientation =
                         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 },
