@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -66,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.iosMenuPanel
+import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
@@ -107,7 +110,7 @@ internal fun PartyRoomScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars).union(WindowInsets.ime))
+            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars))
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         RoomSongCard(state, onBack)
@@ -152,8 +155,10 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .lightweightLiquidGlass(
+                RoundedCornerShape(24.dp),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
             .padding(horizontal = 8.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,30 +245,55 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
 @Composable
 private fun RoomInfoPill(state: ListenTogether.State, onShareInvite: () -> Unit) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(percent = 50))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        RoomInfoChip(
+            text = stringResource(R.string.listen_together_listening_count, state.members.size),
+            modifier = Modifier.weight(1f),
+        )
+        RoomInfoChip(
+            text = stringResource(R.string.listen_together_queue_count, state.queue.items.size),
+            modifier = Modifier.weight(1f),
+        )
+        RoomInfoChip(
+            text = stringResource(R.string.listen_together_invite_code, state.code.orEmpty()),
+            modifier = Modifier.weight(1.2f),
+            accent = true,
+            onClick = onShareInvite,
+        )
+    }
+}
+
+@Composable
+private fun RoomInfoChip(
+    text: String,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    Box(
+        modifier
+            .lightweightLiquidGlass(
+                RoundedCornerShape(percent = 50),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = stringResource(R.string.listen_together_listening_count, state.members.size),
+            text = text,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(R.string.listen_together_queue_count, state.queue.items.size),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(R.string.listen_together_invite_code, state.code.orEmpty()),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable { onShareInvite() },
+            fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (accent) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -279,8 +309,10 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(percent = 50))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .lightweightLiquidGlass(
+                RoundedCornerShape(percent = 50),
+                fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
             .padding(4.dp),
     ) {
         labels.forEach { (tab, label) ->
@@ -515,7 +547,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.listen_together_play_now)) },
                                             onClick = {
@@ -729,7 +761,7 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
                     if (you?.isHost == true) {
                         DropdownMenuItem(
                             text = {

@@ -3297,7 +3297,7 @@ fun NowPlayingScreen(
                                 .padding(horizontal = 8.dp),
                         )
                     }
-                    Spacer(Modifier.height(4.dp + controlSpread / 2))
+                    Spacer(Modifier.height(2.dp))
                     TransportDock(
                         isPlaying = isPlaying,
                         isLoading = isLoading || audioVersionSwitching,
@@ -3319,9 +3319,9 @@ fun NowPlayingScreen(
                         StreamStatsLine(song)
                         Spacer(Modifier.height(4.dp))
                         PlayerVolumeBar()
-                        Spacer(Modifier.height(10.dp + controlSpread / 2))
+                        Spacer(Modifier.height(10.dp + controlSpread))
                     } else {
-                        Spacer(Modifier.height(10.dp + controlSpread / 2))
+                        Spacer(Modifier.height(10.dp + controlSpread))
                     }
 
                     playerActions()

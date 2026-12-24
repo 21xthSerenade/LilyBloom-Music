@@ -13,6 +13,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -98,6 +101,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
+import com.lilybloom.music.ui.components.iosMenuPanel
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
 import com.lilybloom.music.data.listentogether.PartyChatMessage
@@ -731,6 +735,7 @@ internal fun PartyChat(
     var draft by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<PartyChatMessage?>(null) }
     var lastTypingAtMs by remember { mutableLongStateOf(0L) }
+    var emojiOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val entries = remember(messages, activity) {
         (messages.map(PartyChatEntry::Message) + activity.map(PartyChatEntry::Activity))
@@ -858,6 +863,19 @@ internal fun PartyChat(
                 Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                IconButton(
+                    onClick = { emojiOpen = !emojiOpen },
+                    enabled = !muted,
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Icon(
+                        if (emojiOpen) Icons.Rounded.Keyboard else Icons.Rounded.EmojiEmotions,
+                        contentDescription = stringResource(R.string.listen_together_emoji),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
                 Box(
                     Modifier.weight(1f)
                         .clip(RoundedCornerShape(percent = 50))
@@ -910,17 +928,34 @@ internal fun PartyChat(
                         replyTo = null
                     },
                     enabled = draft.isNotBlank() && !muted,
+                    modifier = Modifier.size(44.dp).clip(CircleShape).background(
+                        if (draft.isNotBlank() && !muted) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                    ),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.Send,
                         contentDescription = stringResource(R.string.listen_together_chat_send),
                         tint = if (draft.isNotBlank() && !muted) {
-                            MaterialTheme.colorScheme.primary
+                            Color.Black
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        modifier = Modifier.size(20.dp),
                     )
                 }
+            }
+            if (emojiOpen && !muted) {
+                PartyEmojiPanel(
+                    onEmoji = { emoji -> draft = (draft + emoji).take(1000) },
+                    onSticker = { emoji ->
+                        ListenTogether.sendChat(emoji, replyTo?.id)
+                        replyTo = null
+                    },
+                )
             }
     }
 }
@@ -1014,7 +1049,7 @@ private fun PartyChatBubble(
                         },
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.listen_together_chat_reply)) },
                         onClick = {
@@ -1097,4 +1132,115 @@ private fun elapsed(ms: Long): String {
     val minutes = total / 60
     val seconds = total % 60
     return "%d:%02d".format(minutes, seconds)
+}
+
+private val PARTY_EMOJIS = listOf(
+    "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
+    "🤔", "😴", "😭", "😱", "🥺", "😤", "🙄", "😏",
+    "❤️", "🔥", "👏", "👍", "👎", "🙏", "💯", "✨",
+    "🎵", "🎶", "🎧", "🎤", "🎸", "🥁", "🎹", "🎺",
+    "🌸", "🌙", "⭐", "☀️", "🌧️", "❄️", "🍀", "🦋",
+    "🐱", "🐶", "🐰", "🦊", "🐼", "🐸", "🦄", "🐳",
+)
+
+private val PARTY_KAOMOJI = listOf(
+    "(≧▽≦)", "(◕‿◕)", "(¬‿¬)", "(╯°□°)╯", "¯\\_(ツ)_/¯", "(；￣Д￣)",
+    "(´；ω；`)", "(≧ω≦)", "(☆▽☆)", "(￣▽￣)ノ", "(ง •̀_•́)ง", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧",
+)
+
+/** Emoji, sticker, and kaomoji picker under the room composer. */
+@Composable
+private fun PartyEmojiPanel(onEmoji: (String) -> Unit, onSticker: (String) -> Unit) {
+    var tab by remember { mutableStateOf(0) }
+    val tabs = listOf(
+        stringResource(R.string.listen_together_emoji),
+        stringResource(R.string.listen_together_sticker),
+        stringResource(R.string.listen_together_kaomoji),
+        "GIF",
+    )
+    Column(
+        Modifier.fillMaxWidth().height(248.dp)
+            .padding(horizontal = ROW_INSET, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .padding(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            tabs.forEachIndexed { index, label ->
+                Box(
+                    Modifier.clip(RoundedCornerShape(percent = 50))
+                        .background(
+                            if (tab == index) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                Color.Transparent
+                            },
+                        )
+                        .clickable { tab = index }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (tab == index) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        when (tab) {
+            3 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.listen_together_gif_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+            2 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(PARTY_KAOMOJI.chunked(2)) { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        row.forEach { kaomoji ->
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                    .clickable { onEmoji(kaomoji) }
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(kaomoji, style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
+            }
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(PARTY_EMOJIS.chunked(8)) { row ->
+                    Row {
+                        row.forEach { emoji ->
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        if (tab == 1) onSticker(emoji) else onEmoji(emoji)
+                                    }
+                                    .padding(vertical = if (tab == 1) 10.dp else 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    emoji,
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = if (tab == 1) 34.sp else 26.sp,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

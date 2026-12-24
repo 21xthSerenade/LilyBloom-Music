@@ -669,10 +669,10 @@ internal fun TransportRow(
 }
 
 /** The plain transport row's height, kept from the dock it replaced. */
-private val DOCK_HEIGHT = 64.dp
+private val DOCK_HEIGHT = 72.dp
 
 /** The play/pause touch target, the row's largest. */
-private val DOCK_PLAY_DISC_SIZE = 58.dp
+private val DOCK_PLAY_DISC_SIZE = 68.dp
 
 /** Previous/next in the transport row, between the mode glyphs and play/pause. */
 private val DOCK_SKIP_GLYPH_SIZE = 36.dp
@@ -682,7 +682,7 @@ private val DOCK_SKIP_TOUCH_SIZE = 54.dp
 private val DOCK_MODE_GLYPH_SIZE = 25.dp
 
 /** Press circles in the transport row, held to its height so they never spill out. */
-private val DOCK_PRESS_CIRCLE_DIAMETER = 52.dp
+private val DOCK_PRESS_CIRCLE_DIAMETER = 60.dp
 
 /** The top-right pill's surface: the app's base liquid-glass material. */
 @Composable
@@ -773,7 +773,7 @@ internal fun TransportDock(
             TransportGlyph(
                 icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
                 contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = 46.dp,
+                size = 56.dp,
                 touchSize = DOCK_PLAY_DISC_SIZE,
                 onClick = onPlayPause,
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,

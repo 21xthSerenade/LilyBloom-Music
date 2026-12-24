@@ -2409,4 +2409,8 @@
     <string name="listen_together_queue_empty">The queue is empty. Search above to add a song.</string>
     <string name="listen_together_back_to_room">Back to room</string>
     <string name="listen_together_no_results">No songs found.</string>
+    <string name="listen_together_emoji">Emoji</string>
+    <string name="listen_together_sticker">Sticker</string>
+    <string name="listen_together_kaomoji">Kaomoji</string>
+    <string name="listen_together_gif_note">GIF search needs a GIF provider account. For now, GIFs and stickers from your keyboard still work here.</string>
 </resources>

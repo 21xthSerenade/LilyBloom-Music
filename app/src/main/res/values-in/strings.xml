@@ -2502,4 +2502,8 @@
     <string name="listen_together_queue_empty">Antrean kosong. Cari di atas untuk menambah lagu.</string>
     <string name="listen_together_back_to_room">Kembali ke room</string>
     <string name="listen_together_no_results">Lagu tidak ditemukan.</string>
+    <string name="listen_together_emoji">Emoji</string>
+    <string name="listen_together_sticker">Stiker</string>
+    <string name="listen_together_kaomoji">Kaomoji</string>
+    <string name="listen_together_gif_note">Cari GIF butuh akun penyedia GIF. Sementara ini, GIF dan stiker dari keyboard kamu tetap bisa dipakai di sini.</string>
 </resources>
