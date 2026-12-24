@@ -242,15 +242,7 @@ internal fun PartyRoomScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         RoomSoftInputPin.apply(hostActivity?.window)
     }
-    // Measured truth, not mode trust: on this phone the system resizes the
-    // window for the keyboard despite the adjustNothing pin (targetSdk 36
-    // edge-to-edge), and Compose still reports the full IME inset, so
-    // padding by the inset doubled the keyboard height seven revisions in
-    // a row. Compare the decor height against the maximum window bounds:
-    // whatever the system already took by resizing is subtracted, and only
-    // the remainder is padded. Pin holds: remainder is the full inset.
-    // System resized: remainder is near zero. Either way the composer sits
-    // directly above the keyboard, at any DPI and keyboard height.
+    // Pad only the IME inset the system resize did not already take.
     var decorHeightPx by remember { mutableIntStateOf(0) }
     DisposableEffect(hostActivity) {
         val decor = hostActivity?.window?.decorView
