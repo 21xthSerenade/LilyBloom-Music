@@ -231,6 +231,10 @@ fun GlassStageHost(
         runCatching { GlassStagePanelTab.valueOf(prefs.getString("panel_tab", null) ?: "") }
             .getOrDefault(GlassStagePanelTab.Lyrics)) }
     var showModeMenu by remember { mutableStateOf(false) }
+    var setupSnapshot by remember { mutableStateOf<GlassStagePhoto?>(null) }
+    var setupSource by remember { mutableStateOf(GlassStageSource.Cover) }
+    var setupDepth by remember { mutableStateOf(true) }
+    var setupMotion by remember { mutableStateOf(true) }
     var lyricSubMode by remember(song.videoId) { mutableStateOf<String?>(null) }
     var lyricSubLines by remember(song.videoId) { mutableStateOf<List<LyricLine>?>(null) }
     var lyricSubLoading by remember(song.videoId) { mutableStateOf(false) }
@@ -390,6 +394,25 @@ fun GlassStageHost(
             }
         }
     }
+    fun openSetup() {
+        setupSource = source; setupDepth = depth; setupMotion = motion3d
+        setupSnapshot = GlassStagePhoto().apply {
+            bitmap = photo.bitmap; cutout = photo.cutout
+            scale = photo.scale; offsetX = photo.offsetX; offsetY = photo.offsetY
+        }
+        stage = GlassStageStage.Setup
+    }
+    fun cancelSetup() {
+        source = setupSource; depth = setupDepth; motion3d = setupMotion
+        setupSnapshot?.let { saved ->
+            photo.bitmap = saved.bitmap; photo.cutout = saved.cutout
+            photo.scale = saved.scale; photo.offsetX = saved.offsetX
+            photo.offsetY = saved.offsetY
+            saved.bitmap?.let { persistPhoto(it) }
+        }
+        setupSnapshot = null
+        stage = GlassStageStage.Active
+    }
     fun pickInto(target: GlassStagePhoto, uri: android.net.Uri?) {
         if (uri == null) return
         target.generation++
@@ -464,7 +487,7 @@ fun GlassStageHost(
     BackHandler {
         when (stage) {
             GlassStageStage.Active -> exitToPortrait()
-            GlassStageStage.Setup -> stage = GlassStageStage.Active
+            GlassStageStage.Setup -> cancelSetup()
             GlassStageStage.Framing -> stage = GlassStageStage.Setup
             GlassStageStage.Display -> exitToPortrait()
         }
@@ -506,9 +529,24 @@ fun GlassStageHost(
                 depth = depth,
                 motion3d = motion3d,
                 photo = photo,
-                onSource = { source = it },
-                onDepth = { depth = it; if (it && photo.bitmap != null && photo.cutout == null) startDepth(photo) },
-                onMotion3d = { motion3d = it },
+                onApply = { newSource, newDepth, newMotion ->
+                    source = newSource; depth = newDepth; motion3d = newMotion
+                    setupSnapshot = null
+                    if (photo.bitmap == null) {
+                        prefs.edit().remove("photo_path").apply()
+                        scope.launch(Dispatchers.IO) {
+                            runCatching {
+                                File(context.filesDir, "glass-stage-photo.jpg").delete()
+                            }
+                        }
+                    } else {
+                        persistPhoto(photo.bitmap!!)
+                    }
+                    if (newDepth && photo.bitmap != null && photo.cutout == null) {
+                        startDepth(photo)
+                    }
+                    stage = GlassStageStage.Active
+                },
                 onPickPhoto = { launchPicker() },
                 onEditFraming = { stage = GlassStageStage.Framing },
                 onSkipDepth = { skipDepth(photo) },
@@ -516,13 +554,8 @@ fun GlassStageHost(
                     skipDepth(photo)
                     photo.bitmap = null
                     photo.cutout = null
-                    prefs.edit().remove("photo_path").apply()
-                    scope.launch(Dispatchers.IO) {
-                        runCatching { File(context.filesDir, "glass-stage-photo.jpg").delete() }
-                    }
                 },
-                onCancel = { stage = GlassStageStage.Active },
-                onStart = { stage = GlassStageStage.Active },
+                onCancel = { cancelSetup() },
             )
         }
         GlassStageStage.Framing -> {
@@ -531,10 +564,7 @@ fun GlassStageHost(
                 onCancel = { stage = GlassStageStage.Setup },
                 onDone = { scale, offsetX, offsetY ->
                     photo.scale = scale; photo.offsetX = offsetX; photo.offsetY = offsetY
-                    prefs.edit().putFloat("photo_scale", scale)
-                        .putFloat("photo_offset_x", offsetX)
-                        .putFloat("photo_offset_y", offsetY).apply()
-                    stage = GlassStageStage.Active
+                    stage = GlassStageStage.Setup
                 },
             )
         }
@@ -590,7 +620,7 @@ fun GlassStageHost(
                         onJumpTo, onSeekFraction, style, panelTab,
                         { panelTab = it },
                         lyricSubMode, lyricSubLoading, ::toggleLyricSub,
-                        onSettings = { stage = GlassStageStage.Setup },
+                        onSettings = { openSetup() },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
                             rotationY = -11f + tilt.x * 12f
                             rotationX = -tilt.y * 9f
@@ -1487,17 +1517,17 @@ private fun GlassStageSetup(
     depth: Boolean,
     motion3d: Boolean,
     photo: GlassStagePhoto,
-    onSource: (GlassStageSource) -> Unit,
-    onDepth: (Boolean) -> Unit,
-    onMotion3d: (Boolean) -> Unit,
+    onApply: (GlassStageSource, Boolean, Boolean) -> Unit,
     onSkipDepth: () -> Unit,
     onPickPhoto: () -> Unit,
     onEditFraming: () -> Unit,
     onRemovePhoto: () -> Unit,
     onCancel: () -> Unit,
-    onStart: () -> Unit,
 ) {
     val ink = glassStageSheetInk()
+    var pendingSource by remember(source) { mutableStateOf(source) }
+    var pendingDepth by remember(depth) { mutableStateOf(depth) }
+    var pendingMotion by remember(motion3d) { mutableStateOf(motion3d) }
     val consumeOverscroll = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -1515,14 +1545,14 @@ private fun GlassStageSetup(
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
             .nestedScroll(consumeOverscroll)
-            .statusBarsPadding().navigationBarsPadding().padding(16.dp),
+            .statusBarsPadding().navigationBarsPadding().padding(12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.fillMaxWidth().widthIn(max = 680.dp)
-                .glassStageSheet(RoundedCornerShape(30.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().widthIn(max = 760.dp)
+                .glassStageSheet(RoundedCornerShape(28.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth().pointerInput(onCancel) {
@@ -1539,121 +1569,142 @@ private fun GlassStageSetup(
                 },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, null, tint = ink) }
+                IconButton(onClick = onCancel) {
+                    Icon(Icons.Rounded.Close, null, tint = ink)
+                }
                 Text(
                     stringResource(R.string.glass_stage_name),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold, color = ink,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onStart) { Icon(Icons.Rounded.Check, null, tint = ink) }
+                IconButton(onClick = {
+                    onApply(pendingSource, pendingDepth, pendingMotion)
+                }) { Icon(Icons.Rounded.Check, null, tint = ink) }
             }
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
+                    .background(ink.copy(alpha = 0.08f)).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                GlassStageSegment(
+                    stringResource(R.string.glass_stage_cover),
+                    pendingSource == GlassStageSource.Cover, ink, Modifier.weight(1f),
+                ) { pendingSource = GlassStageSource.Cover }
+                GlassStageSegment(
+                    stringResource(R.string.glass_stage_own_photo),
+                    pendingSource == GlassStageSource.Photo, ink, Modifier.weight(1f),
+                ) { pendingSource = GlassStageSource.Photo }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                GlassStageSetupButton(
+                    stringResource(R.string.glass_stage_change_photo),
+                    ink, filled = true, enabled = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        pendingSource = GlassStageSource.Photo
+                        onPickPhoto()
+                    },
+                )
+                GlassStageSetupButton(
+                    stringResource(R.string.glass_stage_remove_photo),
+                    ink, filled = false, enabled = photo.bitmap != null,
+                    modifier = Modifier.weight(1f),
+                    onClick = onRemovePhoto,
+                )
+                GlassStageSetupButton(
+                    stringResource(R.string.glass_stage_edit_framing),
+                    ink, filled = false, enabled = photo.bitmap != null,
+                    modifier = Modifier.weight(1f),
+                    onClick = onEditFraming,
+                )
+            }
+            if (photo.processing) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(50))
-                        .background(ink.copy(alpha = 0.08f)).padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.fillMaxWidth().height(34.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    GlassStageSegment(stringResource(R.string.glass_stage_cover),
-                        source == GlassStageSource.Cover, ink, Modifier.weight(1f)) {
-                        onSource(GlassStageSource.Cover)
-                    }
-                    GlassStageSegment(stringResource(R.string.glass_stage_own_photo),
-                        source == GlassStageSource.Photo, ink, Modifier.weight(1f)) {
-                        onSource(GlassStageSource.Photo)
-                    }
+                    Text(
+                        stringResource(
+                            R.string.glass_stage_separating_subject,
+                            (photo.progress * 100).roundToInt(),
+                        ),
+                        color = ink, style = MaterialTheme.typography.bodyMedium,
+                    )
+                    LinearProgressIndicator(
+                        progress = { photo.progress },
+                        modifier = Modifier.weight(1f),
+                        color = ink,
+                        trackColor = ink.copy(alpha = 0.18f),
+                    )
+                    Text(
+                        stringResource(R.string.glass_stage_skip),
+                        color = ink, style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.clickable(onClick = onSkipDepth)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
                 }
-                if (source == GlassStageSource.Photo) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            Modifier.weight(1f).height(54.dp)
-                                .clip(RoundedCornerShape(50)).background(ink)
-                                .clickable(onClick = onPickPhoto),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                stringResource(R.string.glass_stage_change_photo),
-                                color = if (ink == Color.White) Color.Black else MaterialTheme.colorScheme.surface,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        if (photo.bitmap != null) {
-                            Box(
-                                Modifier.weight(1f).height(54.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(50))
-                                    .clickable(onClick = onRemovePhoto),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    stringResource(R.string.glass_stage_remove_photo),
-                                    color = ink,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
-                    if (photo.bitmap != null) {
-                        Box(
-                            Modifier.fillMaxWidth().height(54.dp)
-                                .clip(RoundedCornerShape(50))
-                                .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(50))
-                                .clickable(onClick = onEditFraming),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                stringResource(R.string.glass_stage_edit_framing),
-                                color = ink,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                    GlassStageToggleRow(stringResource(R.string.glass_stage_depth_effect), depth, ink, onDepth)
-                    if (photo.processing) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    stringResource(
-                                        R.string.glass_stage_separating_subject,
-                                        (photo.progress * 100).roundToInt(),
-                                    ),
-                                    color = ink, style = MaterialTheme.typography.bodyMedium,
-                                )
-                                LinearProgressIndicator(
-                                    progress = { photo.progress },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = ink,
-                                    trackColor = ink.copy(alpha = 0.18f),
-                                )
-                            }
-                            Text(
-                                stringResource(R.string.glass_stage_skip),
-                                color = ink, style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.clickable(onClick = onSkipDepth)
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(Modifier.weight(1f)) {
+                    GlassStageToggleRow(
+                        stringResource(R.string.glass_stage_depth_effect),
+                        pendingDepth, ink,
+                    ) { pendingDepth = it }
                 }
-                GlassStageToggleRow(stringResource(R.string.glass_stage_motion_3d), motion3d, ink, onMotion3d)
-                Text(stringResource(R.string.glass_stage_landscape_note),
-                    color = ink.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodySmall)
+                Box(Modifier.weight(1f)) {
+                    GlassStageToggleRow(
+                        stringResource(R.string.glass_stage_motion_3d),
+                        pendingMotion, ink,
+                    ) { pendingMotion = it }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun GlassStageSetupButton(
+    label: String,
+    ink: Color,
+    filled: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier.height(50.dp)
+            .clip(RoundedCornerShape(50))
+            .then(
+                if (filled) Modifier.background(ink.copy(alpha = if (enabled) 1f else 0.35f))
+                else Modifier.border(
+                    1.dp, ink.copy(alpha = if (enabled) 0.35f else 0.15f),
+                    RoundedCornerShape(50),
+                ),
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = when {
+                filled && ink == Color.White -> Color.Black
+                filled -> MaterialTheme.colorScheme.surface
+                else -> ink.copy(alpha = if (enabled) 1f else 0.4f)
+            },
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
