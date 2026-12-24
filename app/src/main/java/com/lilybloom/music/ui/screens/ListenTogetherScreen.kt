@@ -1156,7 +1156,6 @@ private fun PartyEmojiPanel(onEmoji: (String) -> Unit, onSticker: (String) -> Un
         stringResource(R.string.listen_together_emoji),
         stringResource(R.string.listen_together_sticker),
         stringResource(R.string.listen_together_kaomoji),
-        "GIF",
     )
     Column(
         Modifier.fillMaxWidth().height(248.dp)
@@ -1193,15 +1192,6 @@ private fun PartyEmojiPanel(onEmoji: (String) -> Unit, onSticker: (String) -> Un
         }
         Spacer(Modifier.height(8.dp))
         when (tab) {
-            3 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(R.string.listen_together_gif_note),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-            }
             2 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(PARTY_KAOMOJI.chunked(2)) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
