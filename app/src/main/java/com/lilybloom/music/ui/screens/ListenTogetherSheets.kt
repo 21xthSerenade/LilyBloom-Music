@@ -78,7 +78,7 @@ internal fun GlowingAvatar(
     url: String?,
     modifier: Modifier = Modifier,
     size: Dp = 104.dp,
-    glow: Color = MaterialTheme.colorScheme.primary,
+    glow: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val breathe = rememberInfiniteTransition(label = "partyGlow")
     val spread by breathe.animateFloat(
@@ -188,6 +188,7 @@ internal fun PartyLanding(
             onClick = onCreate,
             enabled = enabled,
             shape = RoundedCornerShape(percent = 50),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -284,6 +285,7 @@ internal fun CreatePartySheet(
             onClick = onCreate,
             enabled = enabled && !busy,
             shape = RoundedCornerShape(percent = 50),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -356,6 +358,7 @@ internal fun JoinPartySheet(
             onClick = onSubmit,
             enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
             shape = RoundedCornerShape(percent = 50),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -416,7 +419,7 @@ internal fun MemberAvatarStack(
                 modifier = Modifier
                     .size(faceSize)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(MaterialTheme.colorScheme.onSurface)
                     .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -424,7 +427,7 @@ internal fun MemberAvatarStack(
                     text = "+$extra",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = MaterialTheme.colorScheme.surface,
                 )
             }
         }
@@ -468,7 +471,7 @@ internal fun JoinConfirmSheet(
                 Icon(
                     Icons.Rounded.Person,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(6.dp))
@@ -478,7 +481,7 @@ internal fun JoinConfirmSheet(
                         preview.memberCount,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -500,6 +503,7 @@ internal fun JoinConfirmSheet(
             onClick = onJoin,
             enabled = !busy,
             shape = RoundedCornerShape(percent = 50),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(
@@ -554,6 +558,7 @@ internal fun InviteSheet(
         Button(
             onClick = onShareLink,
             shape = RoundedCornerShape(percent = 50),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -593,7 +598,7 @@ internal fun InviteSheet(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 3.sp,
                         ),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }

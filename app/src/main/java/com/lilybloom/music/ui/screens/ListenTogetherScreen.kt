@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +55,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Download
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
@@ -100,6 +103,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -302,7 +306,7 @@ fun ListenTogetherScreen(
                 ) {
                     Text(
                         stringResource(R.string.listen_together_custom_server_switch_and_join),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -569,7 +573,7 @@ private fun ServerConnectionLine(connection: ServerConnectionState) {
         )
         is ServerConnectionState.CustomOnline -> Triple(
             SfIcons.CloudDone,
-            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.onSurface,
             stringResource(R.string.listen_together_status_custom_online, connection.latencyMs),
         )
         is ServerConnectionState.CustomFallback -> Triple(
@@ -664,7 +668,7 @@ private fun CodeCell(
     val ring by animateColorAsState(
         targetValue = when {
             !enabled -> MaterialTheme.colorScheme.outline
-            active -> MaterialTheme.colorScheme.primary
+            active -> MaterialTheme.colorScheme.onSurface
             else -> MaterialTheme.colorScheme.outline
         },
         label = "party code cell ring",
@@ -757,9 +761,12 @@ internal fun PartyChat(
     var replyTo by remember { mutableStateOf<PartyChatMessage?>(null) }
     var lastTypingAtMs by remember { mutableLongStateOf(0L) }
     var emojiOpen by remember { mutableStateOf(false) }
+    var pendingImage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
-    val entries = remember(messages, activity) {
+    var dismissedActivity by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val entries = remember(messages, activity, dismissedActivity) {
         (messages.map(PartyChatEntry::Message) + activity.map(PartyChatEntry::Activity))
+            .filter { it.key !in dismissedActivity }
             .sortedBy { it.atMs }
     }
     val muted = state.you?.chatMuted == true
@@ -799,7 +806,7 @@ internal fun PartyChat(
                             Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
                     }.getOrNull()
                 }
-                if (dataUrl != null) ListenTogether.sendChatImage(dataUrl)
+                if (dataUrl != null) pendingImage = dataUrl
             }
         }
     }
@@ -874,7 +881,9 @@ internal fun PartyChat(
                 ) {
                     items(entries, key = { it.key }) { entry ->
                         when (entry) {
-                            is PartyChatEntry.Activity -> PartyActivityLine(entry.activity)
+                            is PartyChatEntry.Activity -> PartyActivityLine(entry.activity) {
+                                dismissedActivity = dismissedActivity + entry.key
+                            }
                             is PartyChatEntry.Message -> PartyChatBubble(
                                 message = entry.message,
                                 own = entry.message.memberId == state.you?.memberId,
@@ -894,11 +903,20 @@ internal fun PartyChat(
             } else {
                 emptyList()
             }
-            mutedOthers.forEach { member ->
+            if (mutedOthers.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.listen_together_chat_muted_other, member.displayName),
+                    text = if (mutedOthers.size == 1) {
+                        stringResource(
+                            R.string.listen_together_chat_muted_other,
+                            mutedOthers.first().displayName,
+                        )
+                    } else {
+                        stringResource(R.string.listen_together_muted_many, mutedOthers.size)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = ROW_INSET, vertical = 2.dp),
                 )
             }
@@ -937,6 +955,40 @@ internal fun PartyChat(
                     )
                     IconButton(onClick = { replyTo = null }, modifier = Modifier.size(32.dp)) {
                         Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cancel), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+            pendingImage?.let { imageData ->
+                val previewBitmap = remember(imageData) {
+                    runCatching {
+                        val raw = Base64.decode(imageData.substringAfter("base64,"), Base64.DEFAULT)
+                        BitmapFactory.decodeByteArray(raw, 0, raw.size)
+                    }.getOrNull()
+                }
+                if (previewBitmap != null) {
+                    Box(
+                        Modifier.padding(horizontal = ROW_INSET, vertical = 4.dp)
+                            .size(96.dp),
+                    ) {
+                        ComposeImage(
+                            bitmap = previewBitmap.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
+                        )
+                        IconButton(
+                            onClick = { pendingImage = null },
+                            modifier = Modifier.align(Alignment.TopEnd).size(26.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1008,10 +1060,16 @@ internal fun PartyChat(
                             imeAction = ImeAction.Send,
                         ),
                         keyboardActions = KeyboardActions(onSend = {
-                            if (draft.isNotBlank() && !muted) {
-                                ListenTogether.sendChat(draft, replyTo?.id)
+                            if ((draft.isNotBlank() || pendingImage != null) && !muted) {
+                                val image = pendingImage
+                                if (image != null) {
+                                    ListenTogether.sendChatImage(image, draft, replyTo?.id)
+                                } else {
+                                    ListenTogether.sendChat(draft, replyTo?.id)
+                                }
                                 draft = ""
                                 replyTo = null
+                                pendingImage = null
                             }
                         }),
                         modifier = Modifier.fillMaxWidth(),
@@ -1020,14 +1078,20 @@ internal fun PartyChat(
                 Spacer(Modifier.width(8.dp))
                 IconButton(
                     onClick = {
-                        ListenTogether.sendChat(draft, replyTo?.id)
+                        val image = pendingImage
+                        if (image != null) {
+                            ListenTogether.sendChatImage(image, draft, replyTo?.id)
+                        } else {
+                            ListenTogether.sendChat(draft, replyTo?.id)
+                        }
                         draft = ""
                         replyTo = null
+                        pendingImage = null
                     },
-                    enabled = draft.isNotBlank() && !muted,
+                    enabled = (draft.isNotBlank() || pendingImage != null) && !muted,
                     modifier = Modifier.size(44.dp).clip(CircleShape).background(
-                        if (draft.isNotBlank() && !muted) {
-                            Color.White
+                        if ((draft.isNotBlank() || pendingImage != null) && !muted) {
+                            MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant
                         },
@@ -1036,8 +1100,8 @@ internal fun PartyChat(
                     Icon(
                         Icons.AutoMirrored.Rounded.Send,
                         contentDescription = stringResource(R.string.listen_together_chat_send),
-                        tint = if (draft.isNotBlank() && !muted) {
-                            Color.Black
+                        tint = if ((draft.isNotBlank() || pendingImage != null) && !muted) {
+                            MaterialTheme.colorScheme.surface
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -1048,10 +1112,6 @@ internal fun PartyChat(
             if (emojiOpen && !muted) {
                 PartyEmojiPanel(
                     onEmoji = { emoji -> draft = (draft + emoji).take(1000) },
-                    onSticker = { emoji ->
-                        ListenTogether.sendChat(emoji, replyTo?.id)
-                        replyTo = null
-                    },
                 )
             }
     }
@@ -1075,14 +1135,21 @@ private fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 600.dp).background(Color.Black),
+            Modifier.fillMaxSize().background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
             ComposeImage(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(48.dp),
+            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            ComposeImage(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxSize()
                     .pointerInput(Unit) {
                         detectTransformGestures { _, pan, zoom, _ ->
                             scale = (scale * zoom).coerceIn(1f, 6f)
@@ -1102,51 +1169,54 @@ private fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
                         translationY = offsetY
                     },
             )
-            Row(
-                Modifier.align(Alignment.TopStart).fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.TopStart).padding(16.dp).size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f)),
             ) {
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(44.dp).clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f)),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = Color.White,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                TextButton(
-                    onClick = {
-                        val name = "LilyBloom-room-${System.currentTimeMillis()}.jpg"
-                        val values = ContentValues().apply {
-                            put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/LilyBloom Music")
-                            }
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    tint = Color.White,
+                )
+            }
+            IconButton(
+                onClick = {
+                    val name = "LilyBloom-room-${System.currentTimeMillis()}.jpg"
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/LilyBloom Music")
                         }
-                        val uri = context.contentResolver.insert(
-                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values,
-                        )
-                        val saved = uri != null && runCatching {
-                            context.contentResolver.openOutputStream(uri)?.use { out ->
-                                bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
-                            } != null
-                        }.getOrDefault(false)
-                        Toast.makeText(
-                            context,
-                            if (saved) "Saved to gallery" else "Could not save image",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                    modifier = Modifier.clip(RoundedCornerShape(percent = 50))
-                        .background(Color.White.copy(alpha = 0.16f)),
-                ) {
-                    Text("Save to gallery", color = Color.White)
-                }
+                    }
+                    val uri = context.contentResolver.insert(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values,
+                    )
+                    val saved = uri != null && runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+                        } != null
+                    }.getOrDefault(false)
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            if (saved) R.string.listen_together_saved_gallery
+                            else R.string.listen_together_save_failed,
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f)),
+            ) {
+                Icon(
+                    Icons.Rounded.Download,
+                    contentDescription = stringResource(R.string.listen_together_save_gallery),
+                    tint = Color.White,
+                )
             }
         }
     }
@@ -1154,7 +1224,7 @@ private fun PartyImageViewer(imageData: String, onDismiss: () -> Unit) {
 
 /** Activity line that bursts into particles and disappears once stale. */
 @Composable
-private fun PartyActivityLine(activity: PartyActivity) {
+private fun PartyActivityLine(activity: PartyActivity, onGone: () -> Unit = {}) {
     var visible by remember(activity.atMs, activity.by, activity.action) { mutableStateOf(true) }
     var bursting by remember(activity.atMs, activity.by, activity.action) { mutableStateOf(false) }
     LaunchedEffect(activity.atMs) {
@@ -1164,6 +1234,7 @@ private fun PartyActivityLine(activity: PartyActivity) {
         bursting = true
         kotlinx.coroutines.delay(650L)
         visible = false
+        onGone()
     }
     if (!visible) return
     val burst = androidx.compose.animation.core.animateFloatAsState(
@@ -1316,38 +1387,37 @@ private fun PartyChatBubble(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.listen_together_chat_reply)) },
-                        onClick = {
-                            menuOpen = false
-                            onReply()
-                        },
-                    )
-                    DropdownMenuItem(
                         text = {
-                            Column {
-                                (PARTY_EMOJIS.take(15) + "+").chunked(8).forEach { row ->
-                                    Row {
-                                        row.forEach { emoji ->
-                                            Box(
-                                                Modifier.size(40.dp).clip(CircleShape)
-                                                    .clickable {
-                                                        menuOpen = false
-                                                        if (emoji == "+") {
-                                                            customEmojiOpen = true
-                                                        } else {
-                                                            ListenTogether.reactToChat(message.id, emoji)
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(emoji, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                                            }
-                                        }
+                            Row(
+                                Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                (PARTY_EMOJIS.take(7) + "+").forEach { emoji ->
+                                    Box(
+                                        Modifier.size(40.dp).clip(CircleShape)
+                                            .clickable {
+                                                menuOpen = false
+                                                if (emoji == "+") {
+                                                    customEmojiOpen = true
+                                                } else {
+                                                    ListenTogether.reactToChat(message.id, emoji)
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(emoji, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                                     }
                                 }
                             }
                         },
                         onClick = {},
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.listen_together_chat_reply)) },
+                        onClick = {
+                            menuOpen = false
+                            onReply()
+                        },
                     )
                     if (canPin) {
                         DropdownMenuItem(
@@ -1467,13 +1537,49 @@ private val PARTY_KAOMOJI = listOf(
     "(´；ω；`)", "(≧ω≦)", "(☆▽☆)", "(￣▽￣)ノ", "(ง •̀_•́)ง", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧",
 )
 
-/** Emoji, sticker, and kaomoji picker under the room composer. */
+private val PARTY_EMOJI_CATEGORIES: List<Pair<Int, List<String>>> = listOf(
+    R.string.listen_together_emoji_smileys to listOf(
+        "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
+        "🤔", "😴", "😭", "😱", "🥺", "😤", "🙄", "😏",
+        "🫠", "🥳", "😇", "🤯", "🥶", "🥵", "🤢", "😷",
+    ),
+    R.string.listen_together_emoji_people to listOf(
+        "👋", "🙏", "👍", "👎", "👏", "🙌", "🤝", "💪",
+        "🫶", "✌️", "🤟", "👌", "🫰", "👀", "🧠", "💃",
+    ),
+    R.string.listen_together_emoji_animals to listOf(
+        "🐱", "🐶", "🐰", "🦊", "🐼", "🐸", "🦄", "🐳",
+        "🦋", "🐢", "🦉", "🐙", "🌸", "🌙", "⭐", "🍀",
+    ),
+    R.string.listen_together_emoji_food to listOf(
+        "🍎", "🍓", "🍰", "🍩", "🍕", "🍔", "🍜", "🍣",
+        "☕", "🧋", "🍺", "🥑", "🍉", "🧀", "🍫", "🍦",
+    ),
+    R.string.listen_together_emoji_activity to listOf(
+        "⚽", "🏀", "🎮", "🎸", "🎤", "🎧", "🎵", "🎶",
+        "🎬", "📸", "✈️", "🚀", "🏆", "🎲", "🧩", "🎨",
+    ),
+    R.string.listen_together_emoji_objects to listOf(
+        "📱", "💻", "⌚", "📷", "💡", "🔑", "🎁", "📚",
+        "✏️", "🔥", "💎", "🧸", "🪴", "🕯️", "🔮", "🧲",
+    ),
+    R.string.listen_together_emoji_symbols to listOf(
+        "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
+        "💯", "✨", "💫", "⚡", "☀️", "🌧️", "❄️", "♻️",
+    ),
+    R.string.listen_together_emoji_flags to listOf(
+        "🇮🇩", "🇯🇵", "🇰🇷", "🇹🇭", "🇲🇾", "🇸🇬", "🇵🇭", "🇻🇳",
+        "🇺🇸", "🇬🇧", "🇳🇱", "🇩🇪", "🇫🇷", "🇧🇷", "🏳️", "🏴",
+    ),
+)
+
+/** Categorised emoji and kaomoji picker under the room composer. */
 @Composable
-private fun PartyEmojiPanel(onEmoji: (String) -> Unit, onSticker: (String) -> Unit) {
+private fun PartyEmojiPanel(onEmoji: (String) -> Unit) {
     var tab by remember { mutableStateOf(0) }
+    var category by remember { mutableStateOf(0) }
     val tabs = listOf(
         stringResource(R.string.listen_together_emoji),
-        stringResource(R.string.listen_together_sticker),
         stringResource(R.string.listen_together_kaomoji),
     )
     Column(
@@ -1510,8 +1616,8 @@ private fun PartyEmojiPanel(onEmoji: (String) -> Unit, onSticker: (String) -> Un
             }
         }
         Spacer(Modifier.height(8.dp))
-        when (tab) {
-            2 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (tab == 1) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(PARTY_KAOMOJI.chunked(2)) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         row.forEach { kaomoji ->
@@ -1527,26 +1633,57 @@ private fun PartyEmojiPanel(onEmoji: (String) -> Unit, onSticker: (String) -> Un
                     }
                 }
             }
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(PARTY_EMOJIS.chunked(8)) { row ->
+        } else {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PARTY_EMOJI_CATEGORIES.forEachIndexed { index, (labelRes, _) ->
+                    Box(
+                        Modifier.clip(RoundedCornerShape(percent = 50))
+                            .background(
+                                if (category == index) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    Color.Transparent
+                                },
+                            )
+                            .clickable { category = index }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (category == index) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(PARTY_EMOJI_CATEGORIES[category].second.chunked(8)) { row ->
                     Row {
                         row.forEach { emoji ->
                             Box(
                                 Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        if (tab == 1) onSticker(emoji) else onEmoji(emoji)
-                                    }
-                                    .padding(vertical = if (tab == 1) 10.dp else 7.dp),
+                                    .clickable { onEmoji(emoji) }
+                                    .padding(vertical = 7.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     emoji,
                                     style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontSize = if (tab == 1) 34.sp else 26.sp,
+                                        fontSize = 26.sp,
                                     ),
                                 )
                             }
                         }
+                        repeat(8 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

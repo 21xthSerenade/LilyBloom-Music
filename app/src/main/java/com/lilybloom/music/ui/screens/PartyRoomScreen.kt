@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,7 +63,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -72,6 +76,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -89,6 +94,12 @@ import androidx.compose.ui.platform.LocalContext
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.iosMenuPanel
+import com.lilybloom.music.ui.components.LocalAppBackdrop
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.player.PlayerScrubber
 import com.lilybloom.music.data.YtMusicRepository
@@ -103,6 +114,7 @@ import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.playback.PlaybackPosition
 import com.lilybloom.music.ui.components.IosSwitch
@@ -131,15 +143,45 @@ internal fun PartyRoomScreen(
     onLeave: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(RoomTab.Chat) }
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val roomBackdrop = rememberLayerBackdrop()
+    Box(Modifier.fillMaxSize()) {
+        if (glassOn) {
+            Box(
+                Modifier.fillMaxSize().layerBackdrop(roomBackdrop)
+                    .background(MaterialTheme.colorScheme.background),
+            ) {
+                state.playback.track?.thumbnailUrl?.let { url ->
+                    AsyncImage(
+                        model = url.artworkAt(512),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().blur(64.dp),
+                    )
+                }
+                Box(
+                    Modifier.fillMaxSize().background(
+                        MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
+                    ),
+                )
+            }
+        }
+        CompositionLocalProvider(LocalAppBackdrop provides roomBackdrop) {
     Column(
         Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars))
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         RoomSongCard(state, onBack)
         Spacer(Modifier.height(10.dp))
-        RoomInfoPill(state, onShareInvite)
+        RoomInfoPill(
+            state,
+            onShareInvite,
+            onMembers = { tab = RoomTab.Members },
+            onQueue = { tab = RoomTab.Queue },
+        )
         Spacer(Modifier.height(10.dp))
         RoomTabs(tab) { tab = it }
         Spacer(Modifier.height(10.dp))
@@ -147,7 +189,7 @@ internal fun PartyRoomScreen(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .lightweightLiquidGlass(
+                .roomGlass(
                     RoundedCornerShape(24.dp),
                     fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 ),
@@ -162,6 +204,23 @@ internal fun PartyRoomScreen(
                 RoomTab.Members -> RoomMembers(state, onLeave)
             }
         }
+    }
+        }
+    }
+}
+
+/** Real liquid glass when Appearance enables it, flat fallback otherwise. */
+@Composable
+internal fun Modifier.roomGlass(
+    shape: RoundedCornerShape,
+    fallbackColor: Color,
+    glassAlpha: Float = 0.4f,
+): Modifier {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    return if (LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur) {
+        this.liquidGlass(shape)
+    } else {
+        this.lightweightLiquidGlass(shape, fallbackColor, glassAlpha)
     }
 }
 
@@ -186,7 +245,7 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .lightweightLiquidGlass(
+            .roomGlass(
                 RoundedCornerShape(24.dp),
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
@@ -267,7 +326,13 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
             }
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                .roomGlass(
+                    RoundedCornerShape(percent = 50),
+                    fallbackColor = Color.Transparent,
+                    glassAlpha = 0.25f,
+                )
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -325,14 +390,37 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
                     },
                 )
             }
-            TextButton(onClick = { ListenTogether.voteSkip() }, enabled = track != null && !voted) {
+            var voteNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+            LaunchedEffect(state.playback.skipVoteEndsAtMs) {
+                while (state.playback.skipVoteEndsAtMs > System.currentTimeMillis()) {
+                    voteNowMs = System.currentTimeMillis()
+                    delay(500)
+                }
+                voteNowMs = System.currentTimeMillis()
+            }
+            val voteSecondsLeft = ((state.playback.skipVoteEndsAtMs - voteNowMs) / 1000L)
+                .coerceAtLeast(0L).toInt()
+            TextButton(
+                onClick = { ListenTogether.voteSkip() },
+                enabled = track != null && !voted,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                ),
+            ) {
                 Icon(Icons.Rounded.HowToVote, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    if (state.playback.skipVotes > 0) {
-                        stringResource(R.string.listen_together_vote_skip_count, state.playback.skipVotes)
-                    } else {
-                        stringResource(R.string.listen_together_vote_skip)
+                    when {
+                        state.playback.skipVotes > 0 && voteSecondsLeft > 0 ->
+                            stringResource(
+                                R.string.listen_together_vote_skip_timer,
+                                state.playback.skipVotes,
+                                voteSecondsLeft,
+                            )
+                        state.playback.skipVotes > 0 ->
+                            stringResource(R.string.listen_together_vote_skip_count, state.playback.skipVotes)
+                        else -> stringResource(R.string.listen_together_vote_skip)
                     },
                 )
             }
@@ -341,7 +429,7 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
 }
 
 @Composable
-private fun RoomInfoPill(state: ListenTogether.State, onShareInvite: () -> Unit) {
+private fun RoomInfoPill(state: ListenTogether.State, onShareInvite: () -> Unit, onMembers: () -> Unit, onQueue: () -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -351,10 +439,12 @@ private fun RoomInfoPill(state: ListenTogether.State, onShareInvite: () -> Unit)
             text = state.members.size.toString(),
             modifier = Modifier.weight(0.7f),
             icon = true,
+            onClick = onMembers,
         )
         RoomInfoChip(
             text = stringResource(R.string.listen_together_queue_count, state.queue.items.size),
             modifier = Modifier.weight(1f),
+            onClick = onQueue,
         )
         RoomInfoChip(
             text = stringResource(R.string.listen_together_invite_code, state.code.orEmpty()),
@@ -375,11 +465,20 @@ private fun RoomInfoChip(
 ) {
     Box(
         modifier
-            .lightweightLiquidGlass(
+            .roomGlass(
                 RoundedCornerShape(percent = 50),
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .then(
+                if (onClick != null || onLongClick != null) {
+                    Modifier.combinedClickable(
+                        onClick = { onClick?.invoke() },
+                        onLongClick = { onLongClick?.invoke() },
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 10.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -420,7 +519,7 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .lightweightLiquidGlass(
+            .roomGlass(
                 RoundedCornerShape(percent = 50),
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
@@ -433,7 +532,7 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
                     .weight(1f)
                     .then(
                         if (active) {
-                            Modifier.lightweightLiquidGlass(
+                            Modifier.roomGlass(
                                 RoundedCornerShape(percent = 50),
                                 fallbackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
                                 glassAlpha = 0.55f,
@@ -512,7 +611,7 @@ private fun RoomLyrics(state: ListenTogether.State) {
     LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
         while (true) {
             position.report(
-                ListenTogether.partyPositionMs() ?: 0L,
+                ((ListenTogether.partyPositionMs() ?: 0L) - 350L).coerceAtLeast(0L),
                 isPlaying = state.playback.isPlaying,
             )
             delay(250)
@@ -561,6 +660,7 @@ private fun RoomLyrics(state: ListenTogether.State) {
                 onSeekToLine = { if (!state.controlsLocked) ListenTogether.seek(it) },
                 centerFocus = true,
                 focusFraction = 0.38f,
+                compact = true,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -589,11 +689,12 @@ private fun RoomLyrics(state: ListenTogether.State) {
             ) {
                 Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = if (subMode == "translate") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
-            LyricMotionStyleButton(enabled = track != null)
+            LyricMotionStyleButton(enabled = track != null, discSize = 40.dp, iconSize = 20.dp, themeAware = true)
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RoomQueue(state: ListenTogether.State) {
     val scope = rememberCoroutineScope()
@@ -601,7 +702,9 @@ private fun RoomQueue(state: ListenTogether.State) {
     var results by remember { mutableStateOf<List<Song>?>(null) }
     var searching by remember { mutableStateOf(false) }
     var sourceSongs by remember { mutableStateOf<List<Song>?>(null) }
+    var playlists by remember { mutableStateOf<List<UserPlaylist>?>(null) }
     var sourceLoading by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Map<String, Song>>(emptyMap()) }
     val locked = state.controlsLocked
     val context = LocalContext.current
     LaunchedEffect(state.queue.items.map { it.thumbnailUrl }) {
@@ -622,23 +725,42 @@ private fun RoomQueue(state: ListenTogether.State) {
             ?.fold(0L) { acc, part -> acc * 60 + part }
             ?.times(1000L),
     )
+    fun closeSource() {
+        results = null
+        sourceSongs = null
+        playlists = null
+        query = ""
+        selected = emptyMap()
+    }
     fun loadSource(kind: String) {
         if (sourceLoading) return
         sourceLoading = true
+        selected = emptyMap()
         scope.launch {
-            sourceSongs = when (kind) {
-                "library" -> YtMusicRepository.library().getOrNull()
-                    ?.let { (it.librarySongs + it.likedSongs).distinctBy { song -> song.videoId } }
-                    .orEmpty()
-                "playlist" -> {
-                    val playlists = YtMusicRepository.userPlaylists().getOrNull().orEmpty()
-                    playlists.flatMap { playlist ->
-                        YtMusicRepository.browseSongs(playlist.browseId).getOrNull()?.songs.orEmpty()
-                    }.distinctBy { it.videoId }
+            when (kind) {
+                "library" -> {
+                    playlists = null
+                    sourceSongs = YtMusicRepository.library().getOrNull()
+                        ?.let { (it.librarySongs + it.likedSongs).distinctBy { song -> song.videoId } }
+                        .orEmpty()
                 }
-                else -> YtMusicRepository.history().getOrNull().orEmpty()
+                "playlist" -> {
+                    sourceSongs = null
+                    playlists = YtMusicRepository.userPlaylists().getOrNull().orEmpty()
+                }
+                else -> {
+                    playlists = null
+                    sourceSongs = YtMusicRepository.history().getOrNull().orEmpty()
+                }
             }
             sourceLoading = false
+        }
+    }
+    fun toggleSelect(song: Song) {
+        selected = if (song.videoId in selected) {
+            selected - song.videoId
+        } else {
+            selected + (song.videoId to song)
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -669,6 +791,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                     keyboardActions = KeyboardActions(onSearch = {
                         if (query.isNotBlank() && !searching) {
                             searching = true
+                            selected = emptyMap()
                             scope.launch {
                                 val found = YtMusicRepository.search(query.trim(), SearchFilter.SONGS)
                                     .getOrNull().orEmpty()
@@ -688,26 +811,23 @@ private fun RoomQueue(state: ListenTogether.State) {
             }
             if (searching) {
                 Spacer(Modifier.width(10.dp))
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            }
-            if (results != null) {
-                TextButton(onClick = { results = null; query = "" }) {
-                    Text(stringResource(R.string.cancel))
-                }
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurface)
             }
         }
+        val browsing = results != null || sourceSongs != null || playlists != null
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             listOf(
-                "library" to R.string.library,
+                "library" to R.string.listen_together_library,
                 "playlist" to R.string.playlists,
                 "history" to R.string.history,
             ).forEach { (kind, label) ->
                 Box(
                     Modifier.weight(1f)
-                        .lightweightLiquidGlass(
+                        .roomGlass(
                             RoundedCornerShape(percent = 50),
                             fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
                         )
@@ -723,15 +843,98 @@ private fun RoomQueue(state: ListenTogether.State) {
                     )
                 }
             }
-            if (sourceLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            if (sourceSongs != null) {
-                TextButton(onClick = { sourceSongs = null }) {
+            if (sourceLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurface)
+            if (browsing && selected.isEmpty()) {
+                TextButton(
+                    onClick = { closeSource() },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             }
         }
+        if (selected.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.weight(1f)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.onSurface)
+                        .clickable(enabled = !locked) {
+                            ListenTogether.queueAdd(selected.values.map(::songToTrack))
+                            closeSource()
+                        }
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.listen_together_add_selected, selected.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.surface,
+                        maxLines = 1,
+                    )
+                }
+                Box(
+                    Modifier.roomGlass(
+                        RoundedCornerShape(percent = 50),
+                        fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                        .clickable { selected = emptyMap() }
+                        .padding(horizontal = 18.dp, vertical = 11.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.cancel),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        val shownPlaylists = playlists
         val shown = results ?: sourceSongs
-        if (shown != null) {
+        if (shownPlaylists != null && results == null && sourceSongs == null) {
+            if (shownPlaylists.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.listen_together_no_results),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    itemsIndexed(shownPlaylists, key = { _, playlist -> playlist.playlistId }) { _, playlist ->
+                        QueueTrackRow(
+                            title = playlist.title,
+                            artist = playlist.subtitle,
+                            thumbnailUrl = playlist.thumbnailUrl,
+                            current = false,
+                            onClick = if (locked || sourceLoading) null else {
+                                {
+                                    sourceLoading = true
+                                    scope.launch {
+                                        sourceSongs = YtMusicRepository
+                                            .browseSongs(playlist.browseId)
+                                            .getOrNull()?.songs.orEmpty()
+                                        playlists = null
+                                        sourceLoading = false
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        } else if (shown != null) {
             if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -746,55 +949,33 @@ private fun RoomQueue(state: ListenTogether.State) {
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     itemsIndexed(shown, key = { index, song -> "${song.videoId}:$index" }) { _, song ->
+                        val isSelected = song.videoId in selected
                         QueueTrackRow(
                             title = song.title,
                             artist = song.artist,
                             thumbnailUrl = song.thumbnailUrl,
-                            current = false,
+                            current = isSelected,
                             onClick = if (locked) null else {
                                 {
-                                    ListenTogether.queueAdd(
-                                        listOf(
-                                            PartyTrack(
-                                                videoId = song.videoId,
-                                                title = song.title,
-                                                artist = song.artist,
-                                                thumbnailUrl = song.thumbnailUrl,
-                                                durationMs = song.durationText?.split(':')
-                                                    ?.mapNotNull { it.toLongOrNull() }
-                                                    ?.takeIf { it.isNotEmpty() }
-                                                    ?.fold(0L) { acc, part -> acc * 60 + part }
-                                                    ?.times(1000L),
-                                            ),
-                                        ),
-                                    )
-                                    results = null
-                                    sourceSongs = null
-                                    query = ""
+                                    if (selected.isNotEmpty()) {
+                                        toggleSelect(song)
+                                    } else {
+                                        ListenTogether.queueAdd(listOf(songToTrack(song)))
+                                        closeSource()
+                                    }
                                 }
                             },
-                            trailing = if (locked) null else {
+                            onLongClick = if (locked) null else {
+                                { toggleSelect(song) }
+                            },
+                            trailing = if (locked || selected.isNotEmpty()) null else {
                                 {
                                     IconButton(onClick = {
                                         ListenTogether.queueAdd(
-                                            listOf(
-                                                PartyTrack(
-                                                    videoId = song.videoId,
-                                                    title = song.title,
-                                                    artist = song.artist,
-                                                    thumbnailUrl = song.thumbnailUrl,
-                                                    durationMs = song.durationText?.split(':')
-                                                        ?.mapNotNull { it.toLongOrNull() }
-                                                        ?.takeIf { it.isNotEmpty() }
-                                                        ?.fold(0L) { acc, part -> acc * 60 + part }
-                                                        ?.times(1000L),
-                                                ),
-                                            ),
+                                            listOf(songToTrack(song)),
                                             playNext = true,
                                         )
-                                        results = null
-                                        sourceSongs = null
-                                        query = ""
+                                        closeSource()
                                     }) {
                                         Icon(
                                             Icons.Rounded.PlaylistPlay,
@@ -932,6 +1113,7 @@ private fun RoomQueue(state: ListenTogether.State) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QueueTrackRow(
     title: String,
@@ -940,6 +1122,7 @@ private fun QueueTrackRow(
     current: Boolean,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -1032,7 +1215,12 @@ private fun RoomMembers(state: ListenTogether.State, onLeave: () -> Unit) {
         }
         TextButton(
             onClick = onLeave,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                .roomGlass(
+                    RoundedCornerShape(percent = 50),
+                    fallbackColor = Color.Transparent,
+                    glassAlpha = 0.25f,
+                ),
         ) {
             Text(
                 text = stringResource(R.string.listen_together_leave),
@@ -1086,8 +1274,20 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
                 !member.connected -> stringResource(R.string.listen_together_away)
                 else -> null
             }
-            val muted = if (member.chatMuted) stringResource(R.string.listen_together_chat_muted) else null
-            val subtitle = listOfNotNull(role, muted).joinToString(" · ")
+            val muted = if (member.chatMuted) {
+                if (isYou) {
+                    stringResource(R.string.listen_together_chat_muted)
+                } else {
+                    stringResource(R.string.listen_together_chat_muted_other, member.displayName)
+                }
+            } else {
+                null
+            }
+            val subtitle = if (member.chatMuted && !isYou) {
+                muted
+            } else {
+                listOfNotNull(role, muted).joinToString(" · ")
+            }
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,

@@ -59,6 +59,7 @@ data class PartyPlayback(
     val repeatMode: String = "off",
     val skipVotes: Int = 0,
     val skipVoters: List<String> = emptyList(),
+    val skipVoteEndsAtMs: Long = 0,
     val shuffleEnabled: Boolean = false,
     val updatedAtMs: Long = 0,
 )

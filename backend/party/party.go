@@ -102,6 +102,7 @@ type PlaybackState struct {
 	AutoplayEnabled bool     `json:"autoplayEnabled"`
 	RepeatMode      string   `json:"repeatMode"`
 	SkipVotes       []string `json:"-"`
+	SkipVoteEndsAtMs int64 `json:"-"`
 	ShuffleEnabled  bool     `json:"shuffleEnabled"`
 }
 
@@ -196,6 +197,7 @@ func (p *PlaybackState) SetTrack(
 	memberName *string,
 ) {
 	p.SkipVotes = nil
+	p.SkipVoteEndsAtMs = 0
 	if track != nil && !(queueIndex != nil && *queueIndex >= 0 && *queueIndex < len(p.Queue) && p.Queue[*queueIndex].VideoId == track.VideoId) {
 		if nearestIndexOf(p.Queue, track.VideoId, p.QueueIndex) == -1 {
 			insertAt := p.QueueIndex + 1
@@ -486,6 +488,7 @@ func (p *PlaybackState) Step(memberId *string, delta int, memberName *string) bo
 		return false
 	}
 	p.SkipVotes = nil
+	p.SkipVoteEndsAtMs = 0
 	p.SetTrack(memberId, p.Queue[target], 0, true, &target, memberName)
 	return true
 }
@@ -513,6 +516,7 @@ func (p *PlaybackState) ToWire(serverMs int64) map[string]interface{} {
 		"repeatMode":          p.RepeatMode,
 		"skipVotes":           len(p.SkipVotes),
 		"skipVoters":          p.SkipVotes,
+		"skipVoteEndsAtMs":    p.SkipVoteEndsAtMs,
 		"shuffleEnabled":      p.ShuffleEnabled,
 		"updatedAtMs":         p.UpdatedAtMs,
 	}

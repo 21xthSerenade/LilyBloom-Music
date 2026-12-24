@@ -223,3 +223,39 @@ test("single co-host can moderate and succeeds the host", async () => {
   assert.equal(coHost.isHost, true, "co-host succeeds host");
   assert.equal(coHost.isCoHost, false);
 });
+
+test("vote skip opens a 30 second window and resets on expiry", async () => {
+  const { ctx, room } = await createRoom();
+  const host = Object.values(room.state.members)[0];
+  for (const id of [host.memberId, "other1", "other2"]) {
+    const ws = fakeSocket();
+    ws.attachment = { memberId: id };
+    ctx.sockets.push(ws);
+  }
+  room.applyControl(host, "setQueue", {
+    queue: [
+      { videoId: "a", title: "A", artist: "X" },
+      { videoId: "b", title: "B", artist: "X" },
+    ],
+    queueIndex: 0,
+  });
+  room.applyControl(host, "setTrack", {
+    track: { videoId: "a", title: "A", artist: "X" },
+    positionMs: 0,
+    isPlaying: true,
+  });
+  const before = Date.now();
+  const [ok] = room.applyControl(host, "voteSkip", {});
+  assert.equal(ok, true);
+  assert.equal(room.state.playback.skipVotes.length, 1);
+  const ends = room.state.playback.skipVoteEndsAtMs;
+  assert.ok(ends >= before + 29_000 && ends <= Date.now() + 30_000, `ends ${ends}`);
+  // Duplicate vote does not double count.
+  room.applyControl(host, "voteSkip", {});
+  assert.equal(room.state.playback.skipVotes.length, 1);
+  // Expiry resets votes and the window.
+  room.state.playback.skipVoteEndsAtMs = Date.now() - 1;
+  await room.alarm();
+  assert.equal(room.state.playback.skipVotes.length, 0);
+  assert.equal(room.state.playback.skipVoteEndsAtMs, 0);
+});

@@ -2422,4 +2422,19 @@
     <string name="listen_together_sticker">Sticker</string>
     <string name="listen_together_kaomoji">Kaomoji</string>
     <string name="listen_together_gif_note">GIF search needs a GIF provider account. For now, GIFs and stickers from your keyboard still work here.</string>
+    <string name="listen_together_library">Library</string>
+    <string name="listen_together_add_selected">Add %1$d songs</string>
+    <string name="listen_together_muted_many">%1$d people are muted</string>
+    <string name="listen_together_save_gallery">Save to gallery</string>
+    <string name="listen_together_saved_gallery">Saved to gallery</string>
+    <string name="listen_together_save_failed">Could not save image</string>
+    <string name="listen_together_vote_skip_timer">Vote skip · %1$d · %2$ds</string>
+    <string name="listen_together_emoji_smileys">Smileys</string>
+    <string name="listen_together_emoji_people">People</string>
+    <string name="listen_together_emoji_animals">Animals</string>
+    <string name="listen_together_emoji_food">Food</string>
+    <string name="listen_together_emoji_activity">Activity</string>
+    <string name="listen_together_emoji_objects">Objects</string>
+    <string name="listen_together_emoji_symbols">Symbols</string>
+    <string name="listen_together_emoji_flags">Flags</string>
 </resources>

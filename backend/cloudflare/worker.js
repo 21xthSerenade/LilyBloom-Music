@@ -8,6 +8,7 @@ const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const CODE_LENGTH = 6;
 const PLAY_LEAD_MS = 350;
 const HEARTBEAT_MS = 5000;
+const SKIP_VOTE_WINDOW_MS = 30000;
 const DISCONNECT_GRACE_MS = 45000;
 const EMPTY_PARTY_TTL_MS = 120000;
 const PARTY_MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -209,6 +210,7 @@ function newPlayback() {
     repeatMode: "off",
     shuffleEnabled: false,
     skipVotes: [],
+    skipVoteEndsAtMs: 0,
   };
 }
 
@@ -256,6 +258,7 @@ function nearestIndexOf(queue, videoId, around) {
 
 function setTrack(playback, member, track, positionMs, isPlaying, queueIndex) {
   playback.skipVotes = [];
+  playback.skipVoteEndsAtMs = 0;
   if (track && !(Number.isInteger(queueIndex) && playback.queue[queueIndex]?.videoId === track.videoId)) {
     const existing = nearestIndexOf(playback.queue, track.videoId, playback.queueIndex);
     if (existing === -1) {
@@ -367,6 +370,7 @@ function playbackWire(playback, serverMs) {
     repeatMode: playback.repeatMode || "off",
     skipVotes: (playback.skipVotes || []).length,
     skipVoters: playback.skipVotes || [],
+    skipVoteEndsAtMs: playback.skipVoteEndsAtMs || 0,
     shuffleEnabled: Boolean(playback.shuffleEnabled),
     updatedAtMs: playback.updatedAtMs,
   };
@@ -571,7 +575,10 @@ export class PartyRoom {
   }
 
   async scheduleAlarm() {
-    await this.ctx.storage.setAlarm(nowMs() + HEARTBEAT_MS);
+    let at = nowMs() + HEARTBEAT_MS;
+    const ends = this.state?.playback?.skipVoteEndsAtMs || 0;
+    if (ends > 0) at = Math.min(at, ends + 50);
+    await this.ctx.storage.setAlarm(at);
   }
 
   async destroyParty() {
@@ -613,6 +620,20 @@ export class PartyRoom {
       }
       await this.destroyParty();
       return;
+    }
+    const playback = this.state.playback;
+    if ((playback.skipVotes || []).length > 0 && playback.skipVoteEndsAtMs > 0 && now >= playback.skipVoteEndsAtMs) {
+      playback.skipVotes = [];
+      playback.skipVoteEndsAtMs = 0;
+      this.broadcast(this.stateFrame());
+      this.broadcast({
+        type: "activity",
+        action: "voteSkipFailed",
+        by: "Room",
+        detail: "Vote skip failed, not enough votes",
+        atMs: now,
+      });
+      this.saveSoon();
     }
     if (changed) {
       this.broadcast(this.membersFrame());
@@ -1234,6 +1255,7 @@ export class PartyRoom {
             action === "next" ? "Already at the end of the queue." : "Already at the beginning of the queue."];
         }
         playback.skipVotes = [];
+        playback.skipVoteEndsAtMs = 0;
         setTrack(playback, member, playback.queue[target], 0, true, target);
         return [true];
       }
@@ -1264,19 +1286,23 @@ export class PartyRoom {
         if (playback.skipVotes.includes(member.memberId)) {
           return [true, null, null, true];
         }
+        if (!playback.skipVoteEndsAtMs || playback.skipVoteEndsAtMs <= nowMs()) {
+          playback.skipVotes = [];
+          playback.skipVoteEndsAtMs = nowMs() + SKIP_VOTE_WINDOW_MS;
+          this.scheduleAlarm().catch(() => {});
+        }
         playback.skipVotes.push(member.memberId);
         const connected = Math.max(1, this.connectedMemberIds().size);
         const needed = Math.floor(connected / 2) + 1;
         if (playback.skipVotes.length >= needed) {
           playback.skipVotes = [];
+          playback.skipVoteEndsAtMs = 0;
           let target = playback.queueIndex + 1;
           if (target < 0) target = 0;
           if (target >= playback.queue.length && playback.repeatMode === "all" && playback.queue.length) target = 0;
           if (target >= 0 && target < playback.queue.length) {
             setTrack(playback, member, playback.queue[target], 0, true, target);
           }
-        } else {
-          touchPlayback(playback, member.memberId);
         }
         return [true];
       }

@@ -1111,9 +1111,27 @@ object ListenTogether {
 
     fun setRepeat(mode: String) = control("setRepeat") { put("mode", mode) }
 
-    fun voteSkip() = control("voteSkip") {}
+    fun voteSkip() {
+        val me = _state.value.you?.memberId
+        if (me != null && me !in _state.value.playback.skipVoters) {
+            _state.update { current ->
+                current.copy(
+                    playback = current.playback.copy(
+                        skipVotes = current.playback.skipVotes + 1,
+                        skipVoters = current.playback.skipVoters + me,
+                        skipVoteEndsAtMs = if (current.playback.skipVoteEndsAtMs > System.currentTimeMillis()) {
+                            current.playback.skipVoteEndsAtMs
+                        } else {
+                            System.currentTimeMillis() + 30_000L
+                        },
+                    ),
+                )
+            }
+        }
+        control("voteSkip") {}
+    }
 
-    fun sendChatImage(imageDataUrl: String) {
+    fun sendChatImage(imageDataUrl: String, caption: String = "", replyToId: String? = null) {
         if (_state.value.you?.chatMuted == true) return
         val clientId = UUID.randomUUID().toString()
         val you = _state.value.you
@@ -1125,8 +1143,9 @@ object ListenTogether {
                     memberId = you.memberId,
                     displayName = you.displayName,
                     avatarUrl = you.avatarUrl,
-                    text = "",
+                    text = caption.trim().take(1000),
                     atMs = System.currentTimeMillis(),
+                    replyToId = replyToId,
                     image = imageDataUrl,
                 ),
                 countUnread = false,
@@ -1136,7 +1155,8 @@ object ListenTogether {
             put("type", "chat")
             put("action", "send")
             put("clientId", clientId)
-            put("text", "")
+            put("text", caption.trim().take(1000))
+            replyToId?.let { put("replyToId", it) }
             put("image", imageDataUrl)
         })
     }

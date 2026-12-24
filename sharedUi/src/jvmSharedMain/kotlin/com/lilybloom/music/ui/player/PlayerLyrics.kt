@@ -1735,8 +1735,11 @@ internal fun LyricsPanel(
     /** Holds the sung line in the middle of the panel rather than at its top. */
     centerFocus: Boolean = false,
     focusFraction: Float = 0.5f,
+    /** Room panel: smaller type, theme colours, no horizontal bleed. */
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val lyricColor = if (compact) MaterialTheme.colorScheme.onSurface else Color.White
     val panelPlaying = isPlaying && active
     val clock = rememberLyricClock(trackKey, playhead, isPlaying, active)
     val subReveal = rememberSubLyricsReveal(subLines, trackKey)
@@ -1889,7 +1892,7 @@ internal fun LyricsPanel(
                 Text(
                     text = stringResource(Res.string.no_lyrics_for_track),
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = lyricColor.copy(alpha = 0.6f),
                 )
             }
         }
@@ -1899,7 +1902,7 @@ internal fun LyricsPanel(
     LazyColumn(
         state = listState,
         modifier = modifier
-            .bleedHorizontally(PLAYER_GUTTER)
+            .then(if (compact) Modifier else Modifier.bleedHorizontally(PLAYER_GUTTER))
             .nestedScroll(controlsOnScroll)
             .nestedScroll(keepScroll)
             .revealLyricsControlsOnTap(!controlsOpen && !picking, onBottomHalfTap)
@@ -1911,8 +1914,8 @@ internal fun LyricsPanel(
                 40.dp - GLOW_ROOM
             },
             bottom = with(LocalDensity.current) { viewportHeight.toDp() } * 0.8f,
-            start = PLAYER_GUTTER - GLOW_ROOM,
-            end = PLAYER_GUTTER - GLOW_ROOM,
+            start = if (compact) 20.dp else PLAYER_GUTTER - GLOW_ROOM,
+            end = if (compact) 20.dp else PLAYER_GUTTER - GLOW_ROOM,
         ),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
@@ -1928,7 +1931,7 @@ internal fun LyricsPanel(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
-                            .background(Color.White.copy(alpha = 0.14f))
+                            .background(lyricColor.copy(alpha = 0.14f))
                             .padding(horizontal = 11.dp, vertical = 4.dp),
                     ) {
                         Text(
@@ -1938,7 +1941,7 @@ internal fun LyricsPanel(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp,
                             ),
-                            color = Color.White.copy(alpha = 0.9f),
+                            color = lyricColor.copy(alpha = 0.9f),
                         )
                     }
                 }
@@ -2026,7 +2029,7 @@ internal fun LyricsPanel(
                             repeat(GAP_DOTS) { dot ->
                                 val lit = (through * GAP_DOTS - dot).coerceIn(0f, 1f)
                                 drawCircle(
-                                    color = Color.White.copy(
+                                    color = lyricColor.copy(
                                         alpha = GAP_DOT_REST + (1f - GAP_DOT_REST) * lit,
                                     ),
                                     radius = radius,
@@ -2042,8 +2045,8 @@ internal fun LyricsPanel(
                 val lyricsFont = PlayerPlatform.host.rememberLyricsFontFamily()
                 val style = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = 34.sp,
-                        lineHeight = 41.sp,
+                        fontSize = if (compact) 24.sp else 34.sp,
+                        lineHeight = if (compact) 31.sp else 41.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = lyricsFont
                             ?: MaterialTheme.typography.headlineLarge.fontFamily,
@@ -2051,8 +2054,8 @@ internal fun LyricsPanel(
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 30.sp,
-                        lineHeight = 38.sp,
+                        fontSize = if (compact) 22.sp else 30.sp,
+                        lineHeight = if (compact) 29.sp else 38.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = lyricsFont
                             ?: MaterialTheme.typography.headlineMedium.fontFamily,
@@ -2111,8 +2114,8 @@ internal fun LyricsPanel(
                     .clip(RoundedCornerShape(10.dp))
                     .background(
                         when {
-                            index in picked -> Color.White.copy(alpha = 0.16f)
-                            picking -> Color.White.copy(alpha = 0.05f)
+                            index in picked -> lyricColor.copy(alpha = 0.16f)
+                            picking -> lyricColor.copy(alpha = 0.05f)
                             else -> Color.Transparent
                         },
                     )
@@ -2188,6 +2191,7 @@ internal fun LyricsPanel(
                         room = GLOW_ROOM,
                         alignEnd = alignEnd,
                         laneLocked = duet,
+                        color = lyricColor,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     sub?.takeIf { it.text.differsFrom(line.text) }?.let { subLine ->
@@ -2206,6 +2210,7 @@ internal fun LyricsPanel(
                             alignEnd = alignEnd,
                             laneLocked = true,
                             rise = false,
+                            color = lyricColor,
                             translationProgress = translationProgress.takeIf {
                                 if (isSynced) abs(index - focusLine) <= 1 else index < 4
                             },
@@ -2239,6 +2244,7 @@ internal fun LyricsPanel(
                                 alignEnd = alignEnd,
                                 laneLocked = duet,
                                 rise = false,
+                                color = lyricColor,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(start = GLOW_ROOM, end = GLOW_ROOM, bottom = GLOW_ROOM)
@@ -2303,6 +2309,7 @@ private fun PanelVoice(
     /** Whether words lift off the line as they are sung. */
     rise: Boolean = true,
     nextLineStartMs: Long? = null,
+    color: Color = Color.White,
     modifier: Modifier = Modifier,
 ) {
     val arabicScript = remember(line.text) { usesArabicScript(line.text) }
@@ -2330,7 +2337,7 @@ private fun PanelVoice(
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = color,
             motionEnabled = rise,
             nextLineStartMs = nextLineStartMs,
         )
@@ -2352,7 +2359,7 @@ private fun PanelVoice(
             alignEnd = alignEnd,
             laneLocked = laneLocked,
             translationProgress = translationProgress,
-            color = Color.White,
+            color = color,
             motionEnabled = rise,
             nextLineStartMs = nextLineStartMs,
         )
@@ -2365,7 +2372,7 @@ private fun PanelVoice(
         Text(
             text = line.text,
             style = lyricStyle,
-            color = Color.White.copy(alpha = lit),
+            color = color.copy(alpha = lit),
             onTextLayout = { layout = it },
             modifier = modifier.lyricParticles(layout, translationProgress, room).padding(room),
         )

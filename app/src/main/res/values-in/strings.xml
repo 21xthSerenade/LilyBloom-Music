@@ -2515,4 +2515,19 @@
     <string name="listen_together_sticker">Stiker</string>
     <string name="listen_together_kaomoji">Kaomoji</string>
     <string name="listen_together_gif_note">Cari GIF butuh akun penyedia GIF. Sementara ini, GIF dan stiker dari keyboard kamu tetap bisa dipakai di sini.</string>
+    <string name="listen_together_library">Pustaka</string>
+    <string name="listen_together_add_selected">Tambahkan %1$d lagu</string>
+    <string name="listen_together_muted_many">%1$d orang sedang dibisukan</string>
+    <string name="listen_together_save_gallery">Simpan ke galeri</string>
+    <string name="listen_together_saved_gallery">Tersimpan ke galeri</string>
+    <string name="listen_together_save_failed">Gagal menyimpan gambar</string>
+    <string name="listen_together_vote_skip_timer">Vote skip · %1$d · %2$dd</string>
+    <string name="listen_together_emoji_smileys">Senyum</string>
+    <string name="listen_together_emoji_people">Orang</string>
+    <string name="listen_together_emoji_animals">Hewan</string>
+    <string name="listen_together_emoji_food">Makanan</string>
+    <string name="listen_together_emoji_activity">Aktivitas</string>
+    <string name="listen_together_emoji_objects">Benda</string>
+    <string name="listen_together_emoji_symbols">Simbol</string>
+    <string name="listen_together_emoji_flags">Bendera</string>
 </resources>

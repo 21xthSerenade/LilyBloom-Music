@@ -1256,6 +1256,10 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 		if p.Playback.Track == nil {
 			return false, "no_track", "Nothing is playing."
 		}
+		if p.Playback.SkipVoteEndsAtMs <= clock.NowMs() {
+			p.Playback.SkipVotes = nil
+			p.Playback.SkipVoteEndsAtMs = clock.NowMs() + 30000
+		}
 		found := false
 		for _, id := range p.Playback.SkipVotes {
 			if id == member.MemberId {
@@ -1276,9 +1280,8 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 		}
 		if len(p.Playback.SkipVotes) >= connected/2+1 {
 			p.Playback.SkipVotes = nil
+			p.Playback.SkipVoteEndsAtMs = 0
 			p.Playback.Step(&member.MemberId, 1, &member.DisplayName)
-		} else {
-			p.Playback.Touch(&member.MemberId)
 		}
 		return true, "", ""
 
@@ -1501,6 +1504,10 @@ func heartbeatPass() {
 			continue
 		}
 		p.Lock()
+		if len(p.Playback.SkipVotes) > 0 && p.Playback.SkipVoteEndsAtMs > 0 && now >= p.Playback.SkipVoteEndsAtMs {
+			p.Playback.SkipVotes = nil
+			p.Playback.SkipVoteEndsAtMs = 0
+		}
 		frames[p.Code] = stateFrame(p)
 		p.Unlock()
 		codes = append(codes, p.Code)

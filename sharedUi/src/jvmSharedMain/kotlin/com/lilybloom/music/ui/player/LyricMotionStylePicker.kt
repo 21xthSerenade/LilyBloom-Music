@@ -131,6 +131,7 @@ fun LyricMotionStyleButton(
     enabled: Boolean = true,
     discSize: Dp = 34.dp,
     iconSize: Dp = 19.dp,
+    themeAware: Boolean = false,
 ) {
     val settings = PlayerSettings
     val selected by settings.lyricMotionStyle.collectAsStateWithLifecycle()
@@ -148,7 +149,10 @@ fun LyricMotionStyleButton(
             .size(discSize)
             .clip(CircleShape)
             .additiveChrome(chrome)
-            .background(Color.White.copy(alpha = discAlpha))
+            .background(
+                if (themeAware) MaterialTheme.colorScheme.onSurface.copy(alpha = discAlpha)
+                else Color.White.copy(alpha = discAlpha),
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
@@ -163,7 +167,9 @@ fun LyricMotionStyleButton(
         Icon(
             imageVector = Icons.Rounded.Animation,
             contentDescription = null,
-            tint = when {
+            tint = if (themeAware) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = if (!enabled) 0.42f else if (active) 1f else 0.78f)
+            } else when {
                 !enabled -> chromeWhite(0.42f)
                 active -> Color.White.copy(
                     alpha = if (chrome) CHROME_FULL_ALPHA else 1f,

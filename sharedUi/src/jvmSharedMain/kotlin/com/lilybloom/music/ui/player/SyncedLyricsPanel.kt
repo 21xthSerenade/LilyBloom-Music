@@ -18,6 +18,7 @@ fun SyncedLyricsPanel(
     centerFocus: Boolean = false,
     subLines: List<LyricLine>? = null,
     focusFraction: Float = 0.5f,
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     LyricsPanel(
@@ -33,6 +34,7 @@ fun SyncedLyricsPanel(
         onHideControls = {},
         centerFocus = centerFocus,
         focusFraction = focusFraction,
+        compact = compact,
         modifier = modifier,
     )
 }
