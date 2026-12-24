@@ -2,13 +2,13 @@ package com.lilybloom.music.data.lyrics
 
 /**
  * The house lyric timing, shared by every surface: player, Dynamic Island,
- * floating lyrics, ambient, Listen Together room, karaoke sweep and lyric
- * video render all read this one lead. Line selection and the word sweep
- * derive from it, so no surface carries its own cut.
+ * floating lyrics, ambient, Listen Together room and lyric video render all
+ * bring the line in by this one lead. Karaoke words carry no lead at all:
+ * the sweep reads their own timestamps exactly as stamped.
  */
-const val LYRIC_LEAD_MS = 500L
+const val LYRIC_LEAD_MS = 200L
 const val LYRIC_LINE_LEAD_MS = LYRIC_LEAD_MS
-const val LYRIC_WORD_LEAD_MS = LYRIC_LEAD_MS
+const val LYRIC_WORD_LEAD_MS = 0L
 
 /** Extra line lead beyond the word clock, for line selection. */
 const val LYRIC_LINE_LEAD_BEYOND_WORD_MS = LYRIC_LINE_LEAD_MS - LYRIC_WORD_LEAD_MS
