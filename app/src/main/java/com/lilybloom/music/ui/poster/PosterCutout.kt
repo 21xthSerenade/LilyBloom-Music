@@ -189,39 +189,33 @@ internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
     }
 }
 
-/** [separated] with its colours replaced by [photo]'s under the same alpha. */
+/** [separated] with photo colours, mask eroded and feathered inward so no halo. */
 private fun subjectColoursFromPhoto(photo: Bitmap, separated: Bitmap): Bitmap {
     if (separated.width != photo.width || separated.height != photo.height) {
         return separated
     }
     val width = photo.width
     val height = photo.height
-    val exact = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val stripRows = 256
-    val photoPixels = IntArray(width * stripRows)
-    val subjectPixels = IntArray(width * stripRows)
-    var top = 0
-    while (top < height) {
-        val rows = minOf(stripRows, height - top)
-        photo.getPixels(photoPixels, 0, width, 0, top, width, rows)
-        separated.getPixels(subjectPixels, 0, width, 0, top, width, rows)
-        for (i in 0 until width * rows) {
-            val alpha = Color.alpha(subjectPixels[i])
-            subjectPixels[i] = if (alpha == 0) {
-                Color.TRANSPARENT
-            } else {
-                Color.argb(
-                    alpha,
-                    Color.red(photoPixels[i]),
-                    Color.green(photoPixels[i]),
-                    Color.blue(photoPixels[i]),
-                )
-            }
+    val photoPixels = IntArray(width * height)
+    val subjectPixels = IntArray(width * height)
+    photo.getPixels(photoPixels, 0, width, 0, 0, width, height)
+    separated.getPixels(subjectPixels, 0, width, 0, 0, width, height)
+    val alpha = IntArray(subjectPixels.size) { Color.alpha(subjectPixels[it]) }
+    val radius = (minOf(width, height) / 400).coerceIn(2, 6)
+    val blurred = boxBlurAlpha(alpha, width, height, radius)
+    val out = IntArray(subjectPixels.size)
+    for (i in out.indices) {
+        // Erode: edge alpha only survives where the neighbourhood is solid.
+        val inner = ((blurred[i] - 32) * 255 / 191).coerceIn(0, 255)
+        val a = minOf(alpha[i], inner)
+        out[i] = if (a == 0) {
+            Color.TRANSPARENT
+        } else {
+            Color.argb(a, Color.red(photoPixels[i]),
+                Color.green(photoPixels[i]), Color.blue(photoPixels[i]))
         }
-        exact.setPixels(subjectPixels, 0, width, 0, top, width, rows)
-        top += rows
     }
-    return exact
+    return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
 }
 
 /** Trims fully transparent borders, so the person fills their own frame. */
@@ -487,9 +481,11 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
     val subjectPixels = IntArray(width * height)
     subject.getPixels(subjectPixels, 0, width, 0, 0, width, height)
     val alpha = IntArray(pixels.size) { Color.alpha(subjectPixels[it]) }
+    val dilateRadius = (minOf(width, height) / 90).coerceIn(6, 32)
+    val dilated = boxBlurAlpha(alpha, width, height, dilateRadius)
 
     // Push-pull fill on a coarse grid of background-only averages.
-    val cell = 16
+    val cell = 8
     val gridW = (width + cell - 1) / cell
     val gridH = (height + cell - 1) / cell
     val sums = LongArray(gridW * gridH * 3)
@@ -498,7 +494,7 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
         val row = y * width
         val gridRow = (y / cell) * gridW
         for (x in 0 until width) {
-            if (alpha[row + x] > 96) continue
+            if (alpha[row + x] > 8 || dilated[row + x] > 8) continue
             val g = gridRow + x / cell
             val colour = pixels[row + x]
             sums[g * 3] += Color.red(colour)
@@ -550,11 +546,12 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
     val fillPixels = IntArray(width * height)
     fill.getPixels(fillPixels, 0, width, 0, 0, width, height)
 
-    val radius = (minOf(width, height) / 160).coerceIn(2, 24)
-    val feather = boxBlurAlpha(alpha, width, height, radius)
     val out = IntArray(pixels.size)
     for (i in pixels.indices) {
-        val t = (feather[i] / 255f).coerceIn(0f, 1f)
+        // Dilated mask fully replaces subject pixels; only a thin outer
+        // band blends, so no residual subject colour survives.
+        val raw = (dilated[i] / 48f).coerceIn(0f, 1f)
+        val t = raw * raw * (3f - 2f * raw)
         if (t <= 0f) {
             out[i] = pixels[i]
             continue

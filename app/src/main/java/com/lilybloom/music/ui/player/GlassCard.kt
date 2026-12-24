@@ -237,9 +237,9 @@ fun GlassCardHost(
             try {
                 val dir = File(context.cacheDir, "glass-card").apply { mkdirs() }
                 val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-v2-person.png")
-                val backgroundFile = File(dir, "$key-v2-background.png")
-                val boundsFile = File(dir, "$key-v2-bounds.txt")
+                val personFile = File(dir, "$key-v3-person.png")
+                val backgroundFile = File(dir, "$key-v3-background.png")
+                val boundsFile = File(dir, "$key-v3-bounds.txt")
                 val cached = withContext(Dispatchers.IO) {
                     if (personFile.exists() && backgroundFile.exists() && boundsFile.exists()) {
                         val parts = runCatching {
