@@ -75,6 +75,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
@@ -212,6 +213,7 @@ internal fun PartyRoomScreen(
     val roomBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
     val keyboardOpen = imeBottomPx > 0
     // The manifest leaves soft input unspecified, so the system resizes the
     // window for the keyboard and Compose still reports the full IME inset:
@@ -240,6 +242,37 @@ internal fun PartyRoomScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         RoomSoftInputPin.apply(hostActivity?.window)
     }
+    // Measured truth, not mode trust: on this phone the system resizes the
+    // window for the keyboard despite the adjustNothing pin (targetSdk 36
+    // edge-to-edge), and Compose still reports the full IME inset, so
+    // padding by the inset doubled the keyboard height seven revisions in
+    // a row. Compare the decor height against the maximum window bounds:
+    // whatever the system already took by resizing is subtracted, and only
+    // the remainder is padded. Pin holds: remainder is the full inset.
+    // System resized: remainder is near zero. Either way the composer sits
+    // directly above the keyboard, at any DPI and keyboard height.
+    var decorHeightPx by remember { mutableIntStateOf(0) }
+    DisposableEffect(hostActivity) {
+        val decor = hostActivity?.window?.decorView
+        decorHeightPx = decor?.height ?: 0
+        val listener = android.view.View.OnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            decorHeightPx = bottom - top
+        }
+        decor?.addOnLayoutChangeListener(listener)
+        onDispose { decor?.removeOnLayoutChangeListener(listener) }
+    }
+    val maxWindowHeightPx = remember(hostActivity, decorHeightPx) {
+        val window = hostActivity?.window
+        if (window != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            val wm = hostActivity.getSystemService(android.view.WindowManager::class.java)
+            wm?.maximumWindowMetrics?.bounds?.height() ?: decorHeightPx
+        } else {
+            decorHeightPx
+        }
+    }
+    val resizedByPx = (maxWindowHeightPx - decorHeightPx).coerceAtLeast(0)
+    val imeRemainderPx = (imeBottomPx - resizedByPx).coerceAtLeast(0)
+    val bottomPadPx = if (keyboardOpen) imeRemainderPx else navBottomPx
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (glassOn) {
             Box(
@@ -262,7 +295,7 @@ internal fun PartyRoomScreen(
         Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+            .padding(bottom = with(density) { bottomPadPx.toDp() })
             .padding(horizontal = 16.dp, vertical = if (keyboardOpen) 6.dp else 10.dp),
     ) {
         RoomSongCard(state, onBack, compact = keyboardOpen)

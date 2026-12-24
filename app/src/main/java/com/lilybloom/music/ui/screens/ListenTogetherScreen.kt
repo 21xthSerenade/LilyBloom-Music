@@ -113,6 +113,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -1641,7 +1642,13 @@ private fun PartyChatBubble(
                         .offset(y = (-10).dp)
                         .padding(start = if (own) 0.dp else 10.dp, end = if (own) 10.dp else 0.dp)
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .background(
+                            if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+                                Color(0xFFE4E4E4)
+                            } else {
+                                Color(0xFF3A3A3A)
+                            },
+                        )
                         .border(
                             1.dp,
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
@@ -1656,16 +1663,19 @@ private fun PartyChatBubble(
                         Text(
                             text = if (memberIds.size > 1) "$emoji ${memberIds.size}" else emoji,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.surface
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(
-                                    if (selected) MaterialTheme.colorScheme.onSurface
-                                    else Color.Transparent,
+                                    if (selected) {
+                                        if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+                                            Color(0xFFC9C9C9)
+                                        } else {
+                                            Color(0xFF555555)
+                                        }
+                                    } else {
+                                        Color.Transparent
+                                    },
                                 )
                                 .combinedClickable(onClick = {
                                     onPopupAction()

@@ -68,15 +68,15 @@ private const val FROST_RESOLUTION_SCALE = 0.10f
 
 /** The weak-phone tier: same glass, same choices. */
 private const val WEAK_BLUR_RADIUS_DP = 6f
-private const val WEAK_RESOLUTION_SCALE = 0.08f
+private const val WEAK_RESOLUTION_SCALE = 0.06f
 private const val WEAK_FROST_BLUR_RADIUS_DP = 12f
-private const val WEAK_FROST_RESOLUTION_SCALE = 0.07f
+private const val WEAK_FROST_RESOLUTION_SCALE = 0.05f
 
 /** Shortest gap between shared-blur re-records while the page keeps moving. */
 private const val GLASS_CADENCE_MS = 64L
-private const val WEAK_GLASS_CADENCE_MS = 128L
+private const val WEAK_GLASS_CADENCE_MS = 192L
 private const val FROST_CADENCE_MS = 160L
-private const val WEAK_FROST_CADENCE_MS = 200L
+private const val WEAK_FROST_CADENCE_MS = 256L
 
 private var weakGlassTierCache: Boolean? = null
 
@@ -128,12 +128,12 @@ private object GlassGovernor {
             if (surfaces <= 0) { lastFrameNs = 0L; return }
             if (lastFrameNs != 0L) {
                 val frameMs = (frameTimeNs - lastFrameNs) / 1_000_000L
-                if (frameMs > 24L) {
+                if (frameMs > 20L) {
                     cleanFrames = 0
-                    if (++slowFrames >= 8 && quality > 0) { quality--; slowFrames = 0 }
+                    if (++slowFrames >= 4 && quality > 0) { quality--; slowFrames = 0 }
                 } else if (frameMs in 1L..20L) {
                     slowFrames = 0
-                    if (++cleanFrames >= 240 && quality < 2) { quality++; cleanFrames = 0 }
+                    if (++cleanFrames >= 360 && quality < 2) { quality++; cleanFrames = 0 }
                 }
             }
             lastFrameNs = frameTimeNs
@@ -152,8 +152,8 @@ private object GlassGovernor {
             Choreographer.getInstance().removeFrameCallback(callback)
         }
     }
-    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.45f; 1 -> 0.7f; else -> 1f }
-    fun cadenceMultiplier(): Long = when (quality) { 0 -> 3L; 1 -> 2L; else -> 1L }
+    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.3f; 1 -> 0.55f; else -> 1f }
+    fun cadenceMultiplier(): Long = when (quality) { 0 -> 4L; 1 -> 2L; else -> 1L }
 }
 
 /** The hairline along a bar's edge, and what stands in for the glass rim wherever the. */
