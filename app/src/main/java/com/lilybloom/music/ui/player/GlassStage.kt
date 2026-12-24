@@ -689,7 +689,7 @@ private fun rememberGlassStageTilt(enabled: Boolean): Offset {
                     val gy = event.values.getOrNull(1) ?: return
 (-gy / 9.81f) to (gx / 9.81f)
                 }
-                if (calibrationSamples < 8) {
+                if (calibrationSamples < 4) {
                     // Neutral calibration from the first stable samples.
                     baseRoll = if (baseRoll == null) roll else
                         (baseRoll!! * calibrationSamples + roll) / (calibrationSamples + 1)
@@ -698,11 +698,11 @@ private fun rememberGlassStageTilt(enabled: Boolean): Offset {
                     calibrationSamples++
                     return
                 }
-                baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.0005f
-                basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.0005f
+                baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.0002f
+                basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.0002f
                 fun axis(delta: Float): Float {
-                    val value = (delta / 0.20f).coerceIn(-1f, 1f)
-                    return if (kotlin.math.abs(value) < 0.01f) 0f else value
+                    val value = (delta / 0.13f).coerceIn(-1f, 1f)
+                    return if (kotlin.math.abs(value) < 0.005f) 0f else value
                 }
                 val target = Offset(
                     axis(roll - (baseRoll ?: roll)),
@@ -710,8 +710,8 @@ private fun rememberGlassStageTilt(enabled: Boolean): Offset {
                 )
                 // Low-pass smoothing: responsive, no jitter at rest.
                 tilt = Offset(
-                    tilt.x + (target.x - tilt.x) * 0.48f,
-                    tilt.y + (target.y - tilt.y) * 0.48f,
+                    tilt.x + (target.x - tilt.x) * 0.65f,
+                    tilt.y + (target.y - tilt.y) * 0.65f,
                 )
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
