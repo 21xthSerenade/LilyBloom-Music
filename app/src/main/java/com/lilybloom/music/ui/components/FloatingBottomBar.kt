@@ -45,6 +45,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -203,7 +205,14 @@ fun FloatingBottomBar(
                 if (reduceDynamicBlur) {
                     Modifier.background(container)
                 } else if (useGlass) {
-                    Modifier.liquidGlass(shape = pillShape)
+                    Modifier.liquidGlass(
+                        shape = pillShape,
+                        press = if (bubblePressed) 1f else 0f,
+                        mergeCenter = Offset(
+                            x = previewIndex * tabStepPx + tabWidthPx / 2f - rowSize.width / 2f,
+                            y = 0f),
+                        mergeSize = Size(tabWidthPx, rowSize.height.toFloat()),
+                    )
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,

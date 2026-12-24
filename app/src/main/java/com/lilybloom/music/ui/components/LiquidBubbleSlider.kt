@@ -147,7 +147,8 @@ fun LiquidBubbleSlider(
                             width = 0.5.dp,
                             color = MaterialTheme.colorScheme.outlineVariant,
                             shape = CircleShape,
-                        ),
+                        )
+                        .liquidGlassRim(CircleShape),
                 )
             }
         },

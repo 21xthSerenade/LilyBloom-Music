@@ -2,8 +2,13 @@ package com.lilybloom.music.ui.components
 
 import android.app.ActivityManager
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.view.Choreographer
+import android.view.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -13,10 +18,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -33,11 +41,16 @@ import com.lilybloom.music.ui.components.backdrop.drawBackdrop
 import com.lilybloom.music.ui.components.backdrop.effects.blur
 import com.lilybloom.music.ui.components.backdrop.effects.colorControls
 import com.lilybloom.music.ui.components.backdrop.effects.lens
+import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
 import com.lilybloom.music.ui.components.backdrop.highlight.HighlightElement
+import com.lilybloom.music.ui.components.backdrop.highlight.HighlightStyle
 import com.lilybloom.music.ui.components.backdrop.internal.ShapeProvider
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.sqrt
 
 /** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
@@ -156,6 +169,62 @@ private object GlassGovernor {
     fun cadenceMultiplier(): Long = when (quality) { 0 -> 4L; 1 -> 2L; else -> 1L }
 }
 
+/** QWEA0 material variants: Regular adaptive tint, Clear dimmed. */
+enum class GlassMaterial(val blurScale: Float, val dimAmount: Float,
+    val adaptiveTint: Boolean, val specBoost: Float) {
+    Regular(1f, 0f, true, 1f),
+    Clear(0.35f, 0.16f, false, 1.2f),
+}
+
+/** QWEA0 gravity light, refcounted with glass surfaces. */
+private object GlassLight : SensorEventListener {
+    var dir by mutableStateOf(Offset(0.866f, 0.5f))
+        private set
+    private var surfaces = 0
+    private var manager: SensorManager? = null
+    private var rotation = Surface.ROTATION_0
+    fun entered(context: Context) {
+        rotation = context.display?.rotation ?: Surface.ROTATION_0
+        if (++surfaces != 1) return
+        val sm = context.applicationContext
+            .getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        manager = sm
+        sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+    }
+    fun left() {
+        if (--surfaces <= 0) {
+            surfaces = 0
+            manager?.unregisterListener(this)
+            manager = null
+        }
+    }
+    override fun onSensorChanged(event: SensorEvent) {
+        val gx = event.values[0]; val gy = event.values[1]
+        val (ux, uy) = when (rotation) {
+            Surface.ROTATION_90 -> -gy to gx
+            Surface.ROTATION_180 -> -gx to -gy
+            Surface.ROTATION_270 -> gy to -gx
+            else -> gx to gy
+        }
+        val planar = sqrt(ux * ux + uy * uy)
+        var tx = 0.866f; var ty = 0.5f
+        if (planar > 0.5f) {
+            val tilt = (planar / SensorManager.GRAVITY_EARTH).coerceIn(0f, 1f)
+            tx = (-ux / planar) * tilt + 0.866f * (1f - tilt)
+            ty = (uy / planar) * tilt + 0.5f * (1f - tilt)
+        }
+        val len = sqrt(tx * tx + ty * ty).coerceAtLeast(1e-4f)
+        val nx = dir.x + (tx / len - dir.x) * 0.14f
+        val ny = dir.y + (ty / len - dir.y) * 0.14f
+        val nLen = sqrt(nx * nx + ny * ny).coerceAtLeast(1e-4f)
+        val next = Offset(nx / nLen, ny / nLen)
+        if (abs(next.x - dir.x) > 0.02f || abs(next.y - dir.y) > 0.02f) dir = next
+    }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+}
+
 /** The hairline along a bar's edge, and what stands in for the glass rim wherever the. */
 internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
@@ -190,6 +259,12 @@ fun Modifier.lightweightLiquidGlass(
     val glassTint = if (light) Color(0xFFFAFAFA) else Color(0xFF121212)
     val edgeColor = if (light) Color.Black.copy(alpha = 0.10f) else GLASS_EDGE_COLOR
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
+    val light = GlassLight.dir
+    val highlight = remember(light) {
+        Highlight(style = HighlightStyle.Default(
+            angle = Math.toDegrees(atan2(light.y.toDouble(), light.x.toDouble())).toFloat(),
+            falloff = 4.5f))
+    }
 
     return clip(shape)
         .background(
@@ -204,7 +279,7 @@ fun Modifier.lightweightLiquidGlass(
             if (useGlass) {
                 HighlightElement(
                     shapeProvider = shapeProvider,
-                    highlight = { Highlight.Default },
+                    highlight = { highlight },
                 )
             } else {
                 Modifier
@@ -218,10 +293,16 @@ fun Modifier.lightweightLiquidGlass(
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
+    val light = GlassLight.dir
+    val highlight = remember(light) {
+        Highlight(style = HighlightStyle.Default(
+            angle = Math.toDegrees(atan2(light.y.toDouble(), light.x.toDouble())).toFloat(),
+            falloff = 4.5f))
+    }
     return then(
         HighlightElement(
             shapeProvider = shapeProvider,
-            highlight = { Highlight.Default },
+            highlight = { highlight },
         ),
     )
 }
@@ -230,8 +311,12 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
 @Composable
 fun Modifier.liquidGlass(
     shape: CornerBasedShape,
-    /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
+    material: GlassMaterial = GlassMaterial.Regular,
+    press: Float = 0f,
+    touch: Offset = Offset.Zero,
+    mergeCenter: Offset = Offset.Zero,
+    mergeSize: Size = Size.Zero,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -240,10 +325,13 @@ fun Modifier.liquidGlass(
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     DisposableEffect(Unit) {
         GlassGovernor.surfaceEntered()
-        onDispose { GlassGovernor.surfaceLeft() }
+        GlassLight.entered(context)
+        onDispose { GlassGovernor.surfaceLeft(); GlassLight.left() }
     }
+    val lightDir = GlassLight.dir
     val governorQuality = GlassGovernor.quality
     val weakTier = rememberWeakGlassTier()
     val backdrop = LocalAppBackdrop.current
@@ -263,7 +351,7 @@ fun Modifier.liquidGlass(
         else -> BLUR_RADIUS_DP
     }
     val blurRadiusPx = with(density) { blurRadiusDp.dp.toPx() }
-    val blurPx = blurRadiusPx * resolutionScale
+    val blurPx = blurRadiusPx * material.blurScale * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val hasLens = !glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -281,15 +369,26 @@ fun Modifier.liquidGlass(
             blur(blurPx)
         }
     }
+    val governorDispersion = when (governorQuality) { 0 -> 0f; 1 -> 0.05f; else -> 0.10f }
     val effects: BackdropEffectScope.() -> Unit =
-        remember(lensHeightPx, lensAmountPx, hasLens) {
+        remember(lensHeightPx, lensAmountPx, hasLens, lightDir, material, press,
+            touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier) {
         {
             if (hasLens) {
-                lens(
-                    refractionHeight = lensHeightPx,
-                    refractionAmount = lensAmountPx,
-                    depthEffect = false,
-                    chromaticAberration = false,
+                qwea0Lens(
+                    bevel = lensHeightPx * 2f,
+                    refract = lensAmountPx * 2f,
+                    dispersion = if (weakTier) governorDispersion / 2f else governorDispersion,
+                    lightDir = lightDir,
+                    specStrength = material.specBoost,
+                    adaptiveTint = material.adaptiveTint,
+                    dimAmount = material.dimAmount,
+                    press = press.coerceIn(0f, 1f),
+                    touch = touch * resolutionScale,
+                    mergeCenter = mergeCenter * resolutionScale,
+                    mergeSize = mergeSize * resolutionScale,
+                    mergeRadius = mergeSize.minDimension / 2f * resolutionScale,
+                    blendK = 24f * resolutionScale,
                 )
             }
         }
@@ -299,7 +398,7 @@ fun Modifier.liquidGlass(
         glassPerformance, weakTier, sharedEffects, effects, governorQuality,
     ) {
         SharedBlurSpec(
-            key = listOf(blurPx, resolutionScale, hasLens),
+            key = listOf(blurPx, resolutionScale, hasLens, material),
             marginPx = blurRadiusPx,
             cadenceMs = GlassGovernor.cadenceMultiplier() * when {
                 glassPerformance && weakTier -> WEAK_FROST_CADENCE_MS

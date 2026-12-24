@@ -889,8 +889,9 @@ internal fun PartyChat(
     }
 
 
-    LaunchedEffect(entries.size) {
-        if (entries.isNotEmpty()) listState.animateScrollToItem(entries.lastIndex)
+    val lastEntryKey = entries.lastOrNull()?.key
+    LaunchedEffect(lastEntryKey) {
+        if (lastEntryKey != null) listState.animateScrollToItem(0)
     }
     LaunchedEffect(Unit) { ListenTogether.markChatRead() }
 
@@ -906,11 +907,12 @@ internal fun PartyChat(
                                 it is PartyChatEntry.Message && it.message.id == pinned.id
                             }
                             if (index >= 0) scope.launch {
-                                val distance = index - listState.firstVisibleItemIndex
+                                val revIndex = entries.lastIndex - index
+                                val distance = revIndex - listState.firstVisibleItemIndex
                                 if (distance > 8 || distance < -8) {
-                                    listState.scrollToItem((index - 4).coerceAtLeast(0))
+                                    listState.scrollToItem((revIndex - 4).coerceAtLeast(0))
                                 }
-                                listState.animateScrollToItem(index)
+                                listState.animateScrollToItem(revIndex)
                             }
                         })
                         .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -963,8 +965,9 @@ internal fun PartyChat(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(horizontal = ROW_INSET, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
+                    reverseLayout = true,
                 ) {
-                    items(entries, key = { it.key }) { entry ->
+                    items(entries.asReversed(), key = { it.key }) { entry ->
                         when (entry) {
                             is PartyChatEntry.Activity -> PartyActivityLine(
                                 entry.activity,
