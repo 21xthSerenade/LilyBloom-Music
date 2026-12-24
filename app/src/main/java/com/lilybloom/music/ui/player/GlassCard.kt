@@ -174,9 +174,7 @@ fun GlassCardHost(
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("glass_card", Context.MODE_PRIVATE) }
     var stage by remember { mutableStateOf(GlassCardStage.Display) }
-    var orientation by remember { mutableStateOf(
-        runCatching { GlassCardOrientation.valueOf(prefs.getString("orientation", null) ?: "") }
-            .getOrDefault(GlassCardOrientation.Landscape)) }
+    var orientation by remember { mutableStateOf(GlassCardOrientation.Landscape) }
     var style by remember { mutableStateOf(
         runCatching { GlassCardStyle.valueOf(prefs.getString("style", null) ?: "") }
             .getOrDefault(GlassCardStyle.Liquid)) }
@@ -453,86 +451,56 @@ fun GlassCardHost(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 16.dp),
             ) {
-                val landscapeWide = orientation == GlassCardOrientation.Landscape &&
-                    maxWidth >= 640.dp
-                if (landscapeWide) {
-                    var cardWidth = (maxWidth * 0.30f).coerceIn(200.dp, 300.dp)
-                    var panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
-                    val available = maxWidth - 32.dp
-                    if (cardWidth + panelWidth > available) {
-                        val scale = available / (cardWidth + panelWidth)
-                        cardWidth *= scale
-                        panelWidth *= scale
-                    }
-                    val subjectArea = Modifier.fillMaxSize()
-                        .padding(start = cardWidth + 16.dp, end = panelWidth + 16.dp)
-                    if (depthOn && layer == GlassCardLayer.Behind) {
-                        GlassCardSubject(photo, tilt, subjectArea)
-                    }
-                    Row(
-                        Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        GlassCardSongCard(
-                            song, style, isPlaying, position, durationMs,
-                            onPlayPause, onNext, onPrevious, onSeekFraction,
-                            liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
-                            compact = false,
-                            modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                                rotationY = 11f + tilt.x * -7f
-                                rotationX = -tilt.y * 5f
-                                translationX = tilt.x * 10f
-                                translationY = tilt.y * 8f
-                                scaleX = 1f + kotlin.math.abs(tilt.x) * 0.012f
-                                scaleY = 1f + kotlin.math.abs(tilt.y) * 0.012f
-                                cameraDistance = 12f * density
-                            },
-                        )
-                        Spacer(Modifier.weight(1f))
-                        GlassCardPanel(
-                            queue, queueIndex, lyrics, position, durationMs,
-                            onJumpTo, onSeekFraction, style, panelTab,
-                            { panelTab = it },
-                            modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                                rotationY = -11f + tilt.x * 6f
-                                rotationX = -tilt.y * 5f
-                                translationX = tilt.x * 12f
-                                translationY = tilt.y * 8f
-                                scaleX = 1f + kotlin.math.abs(tilt.x) * 0.012f
-                                scaleY = 1f + kotlin.math.abs(tilt.y) * 0.012f
-                                cameraDistance = 12f * density
-                            },
-                        )
-                    }
-                    if (depthOn && layer == GlassCardLayer.Above) {
-                        GlassCardSubject(photo, tilt, subjectArea)
-                    }
-                } else {
-                    Column(
-                        Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        GlassCardSongCard(
-                            song, style, isPlaying, position, durationMs,
-                            onPlayPause, onNext, onPrevious, onSeekFraction,
-                            liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
-                            compact = true,
-                            modifier = Modifier.fillMaxWidth().graphicsLayer {
-                                rotationX = -tilt.y * 5f
-                                translationX = tilt.x * 6f
-                                cameraDistance = 18f * density
-                            },
-                        )
-                        Box(Modifier.fillMaxWidth().weight(0.8f)) {
-                            if (depthOn) GlassCardSubject(photo, tilt, Modifier.fillMaxSize())
-                        }
-                        GlassCardPanel(
-                            queue, queueIndex, lyrics, position, durationMs,
-                            onJumpTo, onSeekFraction, style, panelTab,
-                            { panelTab = it },
-                            modifier = Modifier.fillMaxWidth().weight(1.2f),
-                        )
-                    }
+                var cardWidth = (maxWidth * 0.30f).coerceIn(200.dp, 300.dp)
+                var panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
+                val available = maxWidth - 32.dp
+                if (cardWidth + panelWidth > available) {
+                    val scale = available / (cardWidth + panelWidth)
+                    cardWidth *= scale
+                    panelWidth *= scale
+                }
+                val subjectArea = Modifier.fillMaxSize()
+                    .padding(start = cardWidth + 16.dp, end = panelWidth + 16.dp)
+                if (depthOn && layer == GlassCardLayer.Behind) {
+                    GlassCardSubject(photo, tilt, subjectArea)
+                }
+                Row(
+                    Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    GlassCardSongCard(
+                        song, style, isPlaying, position, durationMs,
+                        onPlayPause, onNext, onPrevious, onSeekFraction,
+                        liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
+                        compact = false,
+                        modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
+                            rotationY = 11f + tilt.x * -7f
+                            rotationX = -tilt.y * 5f
+                            translationX = tilt.x * 10f
+                            translationY = tilt.y * 8f
+                            scaleX = 1f + kotlin.math.abs(tilt.x) * 0.012f
+                            scaleY = 1f + kotlin.math.abs(tilt.y) * 0.012f
+                            cameraDistance = 12f * density
+                        },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    GlassCardPanel(
+                        queue, queueIndex, lyrics, position, durationMs,
+                        onJumpTo, onSeekFraction, style, panelTab,
+                        { panelTab = it },
+                        modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
+                            rotationY = -11f + tilt.x * 6f
+                            rotationX = -tilt.y * 5f
+                            translationX = tilt.x * 12f
+                            translationY = tilt.y * 8f
+                            scaleX = 1f + kotlin.math.abs(tilt.x) * 0.012f
+                            scaleY = 1f + kotlin.math.abs(tilt.y) * 0.012f
+                            cameraDistance = 12f * density
+                        },
+                    )
+                }
+                if (depthOn && layer == GlassCardLayer.Above) {
+                    GlassCardSubject(photo, tilt, subjectArea)
                 }
             }
             GlassCardPill(
@@ -1303,16 +1271,6 @@ private fun GlassCardSetup(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassCardChip(stringResource(R.string.glass_card_portrait),
-                        orientation == GlassCardOrientation.Portrait, ink) {
-                        onOrientation(GlassCardOrientation.Portrait)
-                    }
-                    GlassCardChip(stringResource(R.string.glass_card_landscape),
-                        orientation == GlassCardOrientation.Landscape, ink) {
-                        onOrientation(GlassCardOrientation.Landscape)
-                    }
-                }
                 Text(stringResource(R.string.glass_card_player_background), color = ink,
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Row(
