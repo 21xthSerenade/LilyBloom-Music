@@ -764,8 +764,21 @@ internal fun PartyChat(
     var pendingImage by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     var dismissedActivity by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val entries = remember(messages, activity, dismissedActivity) {
-        (messages.map(PartyChatEntry::Message) + activity.map(PartyChatEntry::Activity))
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(activity.isNotEmpty()) {
+        while (activity.isNotEmpty()) {
+            nowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500L)
+        }
+    }
+    DisposableEffect(Unit) {
+        ListenTogether.setChatVisible(true)
+        onDispose { ListenTogether.setChatVisible(false) }
+    }
+    val entries = remember(messages, activity, dismissedActivity, nowMs) {
+        (messages.map(PartyChatEntry::Message) + activity
+            .filter { it.atMs > nowMs - 45_650L }
+            .map(PartyChatEntry::Activity))
             .filter { it.key !in dismissedActivity }
             .sortedBy { it.atMs }
     }
@@ -854,8 +867,16 @@ internal fun PartyChat(
                         )
                     }
                     if (state.you?.isHost == true || state.you?.isCoHost == true) {
-                        TextButton(onClick = { ListenTogether.pinChat(pinned.id, false) }) {
-                            Text(stringResource(R.string.listen_together_chat_unpin))
+                        IconButton(
+                            onClick = { ListenTogether.pinChat(pinned.id, false) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.listen_together_chat_unpin),
+                                tint = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 }
@@ -996,33 +1017,39 @@ internal fun PartyChat(
                 Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
-                    onClick = {
-                        imagePicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                Row(
+                    Modifier.clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = {
+                            imagePicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        enabled = !muted,
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Image,
+                            contentDescription = stringResource(R.string.listen_together_send_image),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(24.dp),
                         )
-                    },
-                    enabled = !muted,
-                    modifier = Modifier.size(42.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.Image,
-                        contentDescription = stringResource(R.string.listen_together_send_image),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                IconButton(
-                    onClick = { emojiOpen = !emojiOpen },
-                    enabled = !muted,
-                    modifier = Modifier.size(42.dp),
-                ) {
-                    Icon(
-                        if (emojiOpen) Icons.Rounded.Keyboard else Icons.Rounded.EmojiEmotions,
-                        contentDescription = stringResource(R.string.listen_together_emoji),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(26.dp),
-                    )
+                    }
+                    IconButton(
+                        onClick = { emojiOpen = !emojiOpen },
+                        enabled = !muted,
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Icon(
+                            if (emojiOpen) Icons.Rounded.Keyboard else Icons.Rounded.EmojiEmotions,
+                            contentDescription = stringResource(R.string.listen_together_emoji),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
                 }
                 Spacer(Modifier.width(4.dp))
                 Box(
@@ -1103,7 +1130,7 @@ internal fun PartyChat(
                         tint = if ((draft.isNotBlank() || pendingImage != null) && !muted) {
                             MaterialTheme.colorScheme.surface
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            MaterialTheme.colorScheme.onSurface
                         },
                         modifier = Modifier.size(20.dp),
                     )
@@ -1454,33 +1481,38 @@ private fun PartyChatBubble(
                 )
             }
             if (customEmojiOpen) {
-                var custom by remember(message.id) { mutableStateOf("") }
-                AlertDialog(
-                    onDismissRequest = { customEmojiOpen = false },
-                    title = { Text(stringResource(R.string.listen_together_emoji)) },
-                    text = {
-                        BasicTextField(
-                            value = custom,
-                            onValueChange = { custom = it.take(8) },
-                            textStyle = MaterialTheme.typography.headlineMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                if (custom.isNotBlank()) ListenTogether.reactToChat(message.id, custom.trim())
-                                customEmojiOpen = false
-                            },
-                        ) { Text(stringResource(R.string.listen_together_chat_send)) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { customEmojiOpen = false }) {
-                            Text(stringResource(R.string.cancel))
+                Dialog(onDismissRequest = { customEmojiOpen = false }) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.listen_together_emoji),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { customEmojiOpen = false },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.cancel),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
-                    },
-                )
+                        PartyEmojiPanel(onEmoji = { emoji ->
+                            ListenTogether.reactToChat(message.id, emoji)
+                            customEmojiOpen = false
+                        })
+                    }
+                }
             }
             if (message.reactions.isNotEmpty()) {
                 Spacer(Modifier.height(5.dp))
@@ -1539,37 +1571,195 @@ private val PARTY_KAOMOJI = listOf(
 
 private val PARTY_EMOJI_CATEGORIES: List<Pair<Int, List<String>>> = listOf(
     R.string.listen_together_emoji_smileys to listOf(
-        "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
-        "🤔", "😴", "😭", "😱", "🥺", "😤", "🙄", "😏",
-        "🫠", "🥳", "😇", "🤯", "🥶", "🥵", "🤢", "😷",
+        "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣",
+        "😊", "😇", "🙂", "🙃", "😉", "😌", "😍", "🥰",
+        "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜",
+        "🤪", "🤨", "🧐", "🤓", "😎", "🥸", "🤩", "🥳",
+        "😏", "😒", "😞", "😔", "😟", "😕", "🙁", "☹️",
+        "😣", "😖", "😫", "😩", "🥺", "😢", "😭", "😤",
+        "😠", "😡", "🤬", "🤯", "😳", "🥵", "🥶", "😱",
+        "😨", "😰", "😥", "😓", "🤗", "🤔", "🤭", "🤫",
+        "🤥", "😶", "😐", "😑", "😬", "🙄", "😯", "😦",
+        "😧", "😮", "😲", "🥱", "😴", "🤤", "😪", "😵",
+        "🤐", "🥴", "🤢", "🤮", "🤧", "😷", "🤒", "🤕",
+        "🤑", "🤠", "😈", "👿", "👹", "👺", "🤡", "💩",
+        "👻", "💀", "☠️", "👽", "👾", "🤖", "🎃", "😺",
+        "😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾",
     ),
     R.string.listen_together_emoji_people to listOf(
-        "👋", "🙏", "👍", "👎", "👏", "🙌", "🤝", "💪",
-        "🫶", "✌️", "🤟", "👌", "🫰", "👀", "🧠", "💃",
+        "👋", "🤚", "🖐️", "✋", "🖖", "👌", "🤌", "🤏",
+        "✌️", "🤞", "🫰", "🤟", "🤘", "🤙", "👈", "👉",
+        "👆", "🖕", "👇", "☝️", "🫵", "👍", "👎", "✊",
+        "👊", "🤛", "🤜", "👏", "🙌", "🫶", "👐", "🤲",
+        "🤝", "🙏", "✍️", "💅", "🤳", "💪", "🦾", "🦿",
+        "🦵", "🦶", "👂", "🦻", "👃", "🧠", "🫀", "🫁",
+        "🦷", "🦴", "👀", "👁️", "👅", "👄", "🫦", "👶",
+        "🧒", "👦", "👧", "🧑", "👱", "👨", "🧔", "👩",
+        "🧓", "👴", "👵", "🙍", "🙎", "🙅", "🙆", "💁",
+        "🙋", "🧏", "🙇", "🤦", "🤷", "👮", "🕵️", "💂",
+        "🥷", "👷", "🫅", "🤴", "👸", "👳", "👲", "🧕",
+        "🤵", "👰", "🤰", "🤱", "👼", "🎅", "🤶", "🦸",
+        "🦹", "🧙", "🧚", "🧛", "🧜", "🧝", "🧞", "🧟",
+        "🧌", "💆", "💇", "🚶", "🧍", "🧎", "🏃", "💃",
+        "🕺", "🕴️", "👯", "🧖", "🧗", "🤺", "🏇", "⛷️",
+        "🏂", "🏌️", "🏄", "🚣", "🏊", "⛹️", "🏋️", "🚴",
+        "🚵", "🤸", "🤼", "🤽", "🤾", "🤹", "🧘", "🛀",
+        "🛌",
     ),
     R.string.listen_together_emoji_animals to listOf(
-        "🐱", "🐶", "🐰", "🦊", "🐼", "🐸", "🦄", "🐳",
-        "🦋", "🐢", "🦉", "🐙", "🌸", "🌙", "⭐", "🍀",
+        "🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼",
+        "🐻‍❄️", "🐨", "🐯", "🦁", "🐮", "🐷", "🐽", "🐸",
+        "🐵", "🙈", "🙉", "🙊", "🐒", "🐔", "🐧", "🐦",
+        "🐤", "🐣", "🐥", "🦆", "🦅", "🦉", "🦇", "🐺",
+        "🐗", "🐴", "🦄", "🐝", "🪱", "🐛", "🦋", "🐌",
+        "🐞", "🐜", "🪰", "🪲", "🪳", "🦟", "🦗", "🕷️",
+        "🕸️", "🦂", "🐢", "🐍", "🦎", "🦖", "🦕", "🐙",
+        "🦑", "🦐", "🦞", "🦀", "🐡", "🐠", "🐟", "🐬",
+        "🐳", "🐋", "🦈", "🦭", "🐊", "🐅", "🐆", "🦓",
+        "🦍", "🦧", "🦣", "🐘", "🦛", "🦏", "🐪", "🐫",
+        "🦒", "🦘", "🦬", "🐃", "🐂", "🐄", "🐎", "🐖",
+        "🐏", "🐑", "🦙", "🐐", "🦌", "🐕", "🐩", "🦮",
+        "🐕‍🦺", "🐈", "🐈‍⬛", "🪶", "🐓", "🦃", "🦤", "🦚",
+        "🦜", "🦢", "🦩", "🕊️", "🐇", "🦝", "🦨", "🦡",
+        "🦫", "🦦", "🦥", "🐁", "🐀", "🐿️", "🦔", "🌵",
+        "🎄", "🌲", "🌳", "🌴", "🪵", "🌱", "🌿", "☘️",
+        "🍀", "🎍", "🪴", "🎋", "🍃", "🍂", "🍁", "🍄",
+        "🐚", "🪨", "🌾", "💐", "🌷", "🌹", "🥀", "🌺",
+        "🌸", "🌼", "🌻",
     ),
     R.string.listen_together_emoji_food to listOf(
-        "🍎", "🍓", "🍰", "🍩", "🍕", "🍔", "🍜", "🍣",
-        "☕", "🧋", "🍺", "🥑", "🍉", "🧀", "🍫", "🍦",
+        "🍏", "🍎", "🍐", "🍊", "🍋", "🍌", "🍉", "🍇",
+        "🍓", "🫐", "🍈", "🍒", "🍑", "🥭", "🍍", "🥥",
+        "🥝", "🍅", "🍆", "🥑", "🥦", "🥬", "🥒", "🌶️",
+        "🫑", "🌽", "🥕", "🫒", "🧄", "🧅", "🥔", "🍠",
+        "🫘", "🥐", "🥯", "🍞", "🥖", "🥨", "🧀", "🥚",
+        "🍳", "🧈", "🥞", "🧇", "🥓", "🥩", "🍗", "🍖",
+        "🦴", "🌭", "🍔", "🍟", "🍕", "🫓", "🥪", "🥙",
+        "🧆", "🌮", "🌯", "🫔", "🥗", "🥘", "🫕", "🥫",
+        "🍝", "🍜", "🍲", "🍛", "🍣", "🍱", "🥟", "🦪",
+        "🍤", "🍙", "🍚", "🍘", "🍥", "🥠", "🥮", "🍢",
+        "🍡", "🍧", "🍨", "🍦", "🥧", "🧁", "🍰", "🎂",
+        "🍮", "🍭", "🍬", "🍫", "🍿", "🍩", "🍪", "🌰",
+        "🥜", "🍯", "🥛", "🍼", "🫖", "☕", "🍵", "🧃",
+        "🥤", "🧋", "🍶", "🍺", "🍻", "🥂", "🍷", "🥃",
+        "🍸", "🍹", "🧉", "🍾", "🧊", "🥄", "🍴", "🍽️",
+        "🥣", "🥡", "🥢", "🧂",
     ),
     R.string.listen_together_emoji_activity to listOf(
-        "⚽", "🏀", "🎮", "🎸", "🎤", "🎧", "🎵", "🎶",
-        "🎬", "📸", "✈️", "🚀", "🏆", "🎲", "🧩", "🎨",
+        "⚽", "🏀", "🏈", "⚾", "🥎", "🎾", "🏐", "🏉",
+        "🥏", "🎱", "🪀", "🏓", "🏸", "🏒", "🏑", "🥍",
+        "🏏", "🪃", "🥅", "⛳", "🪁", "🏹", "🎣", "🤿",
+        "🥊", "🥋", "🎽", "🛹", "🛼", "🛷", "⛸️", "🥌",
+        "🎿", "⛷️", "🏂", "🪂", "🏋️", "🤼", "🤸", "⛹️",
+        "🤺", "🤾", "🏌️", "🏇", "🧘", "🏄", "🏊", "🚣",
+        "🧗", "🚵", "🚴", "🏆", "🥇", "🥈", "🥉", "🏅",
+        "🎖️", "🏵️", "🎗️", "🎫", "🎟️", "🎪", "🤹", "🎭",
+        "🩰", "🎨", "🎬", "🎤", "🎧", "🎼", "🎹", "🥁",
+        "🪘", "🎷", "🎺", "🪗", "🎸", "🪕", "🎻", "🎲",
+        "♟️", "🎯", "🎳", "🎮", "🎰", "🧩",
     ),
     R.string.listen_together_emoji_objects to listOf(
-        "📱", "💻", "⌚", "📷", "💡", "🔑", "🎁", "📚",
-        "✏️", "🔥", "💎", "🧸", "🪴", "🕯️", "🔮", "🧲",
+        "⌚", "📱", "📲", "💻", "⌨️", "🖥️", "🖨️", "🖱️",
+        "🖲️", "🕹️", "🗜️", "💽", "💾", "💿", "📀", "📼",
+        "📷", "📸", "📹", "🎥", "📽️", "🎞️", "📞", "☎️",
+        "📟", "📠", "📺", "📻", "🎙️", "🎚️", "🎛️", "🧭",
+        "⏱️", "⏲️", "⏰", "🕰️", "⌛", "⏳", "📡", "🔋",
+        "🪫", "🔌", "💡", "🔦", "🕯️", "🪔", "🧯", "🛢️",
+        "💸", "💵", "💴", "💶", "💷", "🪙", "💰", "💳",
+        "💎", "⚖️", "🪜", "🧰", "🔧", "🔨", "⚒️", "🛠️",
+        "⛏️", "🪚", "🔩", "⚙️", "🪤", "🧱", "⛓️", "🧲",
+        "🔫", "💣", "🧨", "🪓", "🔪", "🗡️", "⚔️", "🛡️",
+        "🚬", "⚰️", "🪦", "⚱️", "🏺", "🔮", "📿", "🧿",
+        "💈", "⚗️", "🔭", "🔬", "🕳️", "🩹", "🩺", "💊",
+        "💉", "🩸", "🧬", "🦠", "🧫", "🧪", "🌡️", "🧹",
+        "🪠", "🧺", "🧻", "🚽", "🚰", "🚿", "🛁", "🛀",
+        "🧼", "🪥", "🪒", "🧽", "🪣", "🧴", "🛎️", "🔑",
+        "🗝️", "🚪", "🪑", "🛋️", "🛏️", "🧸", "🪆", "🖼️",
+        "🪞", "🪟", "🛍️", "🛒", "🎁", "🎈", "🎏", "🎀",
+        "🪄", "🪅", "🎊", "🎉", "🎎", "🏮", "🎐", "🧧",
+        "✉️", "📩", "📨", "📧", "💌", "📥", "📤", "📦",
+        "🏷️", "🪧", "📪", "📫", "📬", "📭", "📮", "📯",
+        "📜", "📃", "📄", "📑", "🧾", "📊", "📈", "📉",
+        "🗒️", "🗓️", "📆", "📅", "🗑️", "📇", "🗃️", "🗳️",
+        "🗄️", "📋", "📁", "📂", "🗂️", "🗞️", "📰", "📓",
+        "📔", "📒", "📕", "📗", "📘", "📙", "📚", "📖",
+        "🔖", "🧷", "🔗", "📎", "🖇️", "📐", "📏", "🧮",
+        "📌", "📍", "✂️", "🖊️", "🖋️", "✒️", "🖌️", "🖍️",
+        "📝", "✏️", "🔍", "🔎", "🔏", "🔐", "🔒", "🔓",
     ),
     R.string.listen_together_emoji_symbols to listOf(
         "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
-        "💯", "✨", "💫", "⚡", "☀️", "🌧️", "❄️", "♻️",
+        "🤎", "💔", "❣️", "💕", "💞", "💓", "💗", "💖",
+        "💘", "💝", "💟", "☮️", "✝️", "☪️", "🕉️", "☸️",
+        "✡️", "🔯", "🕎", "☯️", "☦️", "🛐", "⛎", "♈",
+        "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐",
+        "♑", "♒", "♓", "🆔", "⚛️", "🉑", "☢️", "☣️",
+        "📴", "📳", "🈶", "🈚", "🈸", "🈺", "🈷️", "✴️",
+        "🆚", "💮", "🉐", "㊙️", "㊗️", "🈴", "🈵", "🈹",
+        "🈲", "🅰️", "🅱️", "🆎", "🆑", "🅾️", "🆘", "❌",
+        "⭕", "🛑", "⛔", "📛", "🚫", "💯", "💢", "♨️",
+        "🚷", "🚯", "🚳", "🚱", "🔞", "📵", "🚭", "❗",
+        "❕", "❓", "❔", "‼️", "⁉️", "🔅", "🔆", "〽️",
+        "⚠️", "🚸", "🔱", "⚜️", "🔰", "♻️", "✅", "🈯",
+        "💹", "❇️", "✳️", "❎", "🌐", "💠", "Ⓜ️", "🌀",
+        "💤", "🏧", "🚾", "♿", "🅿️", "🛗", "🈳", "🈂️",
+        "🛂", "🛃", "🛄", "🛅", "🚹", "🚺", "🚼", "⚧️",
+        "🚻", "🚮", "🎦", "📶", "🈁", "🔣", "ℹ️", "🔤",
+        "🔡", "🔠", "🆖", "🆗", "🆙", "🆒", "🆕", "🆓",
+        "0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣",
+        "8️⃣", "9️⃣", "🔟", "🔢", "#️⃣", "*️⃣", "⏏️", "▶️",
+        "⏸️", "⏯️", "⏹️", "⏺️", "⏭️", "⏮️", "⏩", "⏪",
+        "⏫", "⏬", "◀️", "🔼", "🔽", "➡️", "⬅️", "⬆️",
+        "⬇️", "↗️", "↘️", "↙️", "↖️", "↕️", "↔️", "↪️",
+        "↩️", "⤴️", "⤵️", "🔀", "🔁", "🔂", "🔄", "🔃",
+        "🎵", "🎶", "➕", "➖", "➗", "✖️", "♾️", "💲",
+        "💱", "™️", "©️", "®️", "👁️‍🗨️", "🔚", "🔙", "🔛",
+        "🔝", "🔜", "〰️", "➰", "➿", "✔️", "☑️", "🔘",
+        "🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "⚫", "⚪",
+        "🟤", "🔺", "🔻", "🔸", "🔹", "🔶", "🔷", "🔳",
+        "🔲", "▪️", "▫️", "◾", "◽", "◼️", "◻️", "🟥",
+        "🟧", "🟨", "🟩", "🟦", "🟪", "⬛", "⬜", "🟫",
+        "🔈", "🔇", "🔉", "🔊", "🔔", "🔕", "📣", "📢",
+        "💬", "💭", "🗯️", "♠️", "♣️", "♥️", "♦️", "🃏",
+        "🀄", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖",
+        "🕗", "🕘", "🕙", "🕚", "🕛", "🕜", "🕝", "🕞",
+        "🕟", "🕠", "🕡", "🕢", "🕣", "🕤", "🕥",
     ),
     R.string.listen_together_emoji_flags to listOf(
-        "🇮🇩", "🇯🇵", "🇰🇷", "🇹🇭", "🇲🇾", "🇸🇬", "🇵🇭", "🇻🇳",
-        "🇺🇸", "🇬🇧", "🇳🇱", "🇩🇪", "🇫🇷", "🇧🇷", "🏳️", "🏴",
+        "🏁", "🚩", "🎌", "🏴", "🏳️", "🏳️‍🌈", "🏳️‍⚧️", "🏴‍☠️",
+        "🇦🇨", "🇦🇩", "🇦🇪", "🇦🇫", "🇦🇬", "🇦🇮", "🇦🇱", "🇦🇲",
+        "🇦🇴", "🇦🇶", "🇦🇷", "🇦🇸", "🇦🇹", "🇦🇺", "🇦🇼", "🇦🇽",
+        "🇦🇿", "🇧🇦", "🇧🇧", "🇧🇩", "🇧🇪", "🇧🇫", "🇧🇬", "🇧🇭",
+        "🇧🇮", "🇧🇯", "🇧🇱", "🇧🇲", "🇧🇳", "🇧🇴", "🇧🇶", "🇧🇷",
+        "🇧🇸", "🇧🇹", "🇧🇻", "🇧🇼", "🇧🇾", "🇧🇿", "🇨🇦", "🇨🇨",
+        "🇨🇩", "🇨🇫", "🇨🇬", "🇨🇭", "🇨🇮", "🇨🇰", "🇨🇱", "🇨🇲",
+        "🇨🇳", "🇨🇴", "🇨🇵", "🇨🇷", "🇨🇺", "🇨🇻", "🇨🇼", "🇨🇽",
+        "🇨🇾", "🇨🇿", "🇩🇪", "🇩🇬", "🇩🇯", "🇩🇰", "🇩🇲", "🇩🇴",
+        "🇩🇿", "🇪🇦", "🇪🇨", "🇪🇪", "🇪🇬", "🇪🇭", "🇪🇷", "🇪🇸",
+        "🇪🇹", "🇪🇺", "🇫🇮", "🇫🇯", "🇫🇰", "🇫🇲", "🇫🇴", "🇫🇷",
+        "🇬🇦", "🇬🇧", "🇬🇩", "🇬🇪", "🇬🇫", "🇬🇬", "🇬🇭", "🇬🇮",
+        "🇬🇱", "🇬🇲", "🇬🇳", "🇬🇵", "🇬🇶", "🇬🇷", "🇬🇸", "🇬🇹",
+        "🇬🇺", "🇬🇼", "🇬🇾", "🇭🇰", "🇭🇲", "🇭🇳", "🇭🇷", "🇭🇹",
+        "🇭🇺", "🇮🇨", "🇮🇩", "🇮🇪", "🇮🇱", "🇮🇲", "🇮🇳", "🇮🇴",
+        "🇮🇶", "🇮🇷", "🇮🇸", "🇮🇹", "🇯🇪", "🇯🇲", "🇯🇴", "🇯🇵",
+        "🇰🇪", "🇰🇬", "🇰🇭", "🇰🇮", "🇰🇲", "🇰🇳", "🇰🇵", "🇰🇷",
+        "🇰🇼", "🇰🇾", "🇰🇿", "🇱🇦", "🇱🇧", "🇱🇨", "🇱🇮", "🇱🇰",
+        "🇱🇷", "🇱🇸", "🇱🇹", "🇱🇺", "🇱🇻", "🇱🇾", "🇲🇦", "🇲🇨",
+        "🇲🇩", "🇲🇪", "🇲🇫", "🇲🇬", "🇲🇭", "🇲🇰", "🇲🇱", "🇲🇲",
+        "🇲🇳", "🇲🇴", "🇲🇵", "🇲🇶", "🇲🇷", "🇲🇸", "🇲🇹", "🇲🇺",
+        "🇲🇻", "🇲🇼", "🇲🇽", "🇲🇾", "🇲🇿", "🇳🇦", "🇳🇨", "🇳🇪",
+        "🇳🇫", "🇳🇬", "🇳🇮", "🇳🇱", "🇳🇴", "🇳🇵", "🇳🇷", "🇳🇺",
+        "🇳🇿", "🇴🇲", "🇵🇦", "🇵🇪", "🇵🇫", "🇵🇬", "🇵🇭", "🇵🇰",
+        "🇵🇱", "🇵🇲", "🇵🇳", "🇵🇷", "🇵🇸", "🇵🇹", "🇵🇼", "🇵🇾",
+        "🇶🇦", "🇷🇪", "🇷🇴", "🇷🇸", "🇷🇺", "🇷🇼", "🇸🇦", "🇸🇧",
+        "🇸🇨", "🇸🇩", "🇸🇪", "🇸🇬", "🇸🇭", "🇸🇮", "🇸🇯", "🇸🇰",
+        "🇸🇱", "🇸🇲", "🇸🇳", "🇸🇴", "🇸🇷", "🇸🇸", "🇸🇹", "🇸🇻",
+        "🇸🇽", "🇸🇾", "🇸🇿", "🇹🇦", "🇹🇨", "🇹🇩", "🇹🇫", "🇹🇬",
+        "🇹🇭", "🇹🇯", "🇹🇰", "🇹🇱", "🇹🇲", "🇹🇳", "🇹🇴", "🇹🇷",
+        "🇹🇹", "🇹🇻", "🇹🇼", "🇹🇿", "🇺🇦", "🇺🇬", "🇺🇲", "🇺🇳",
+        "🇺🇸", "🇺🇾", "🇺🇿", "🇻🇦", "🇻🇨", "🇻🇪", "🇻🇬", "🇻🇮",
+        "🇻🇳", "🇻🇺", "🇼🇫", "🇼🇸", "🇽🇰", "🇾🇪", "🇾🇹", "🇿🇦",
+        "🇿🇲", "🇿🇼", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
     ),
 )
 

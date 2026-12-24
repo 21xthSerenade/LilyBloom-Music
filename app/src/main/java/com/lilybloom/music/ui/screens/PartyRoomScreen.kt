@@ -9,6 +9,10 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
@@ -23,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -124,6 +127,9 @@ import com.lilybloom.music.ui.player.SyncedLyricsPanel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 private enum class RoomTab { Chat, Lyrics, Queue, Members }
 
@@ -145,7 +151,21 @@ internal fun PartyRoomScreen(
     var tab by remember { mutableStateOf(RoomTab.Chat) }
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val roomBackdrop = rememberLayerBackdrop()
-    Box(Modifier.fillMaxSize()) {
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val keyboardOpen = imeBottomPx > 0
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenHeightPx = with(density) { configuration.screenHeightDp.dp.roundToPx() }
+        val windowResizedForKeyboard = keyboardOpen &&
+            screenHeightPx - constraints.maxHeight > imeBottomPx / 2
+        val navBottomPx = WindowInsets.navigationBars.getBottom(density)
+        val imePaddingDp = with(density) {
+            maxOf(
+                if (windowResizedForKeyboard) 0 else imeBottomPx,
+                if (keyboardOpen) 0 else navBottomPx,
+            ).toDp()
+        }
         if (glassOn) {
             Box(
                 Modifier.fillMaxSize().layerBackdrop(roomBackdrop)
@@ -156,12 +176,14 @@ internal fun PartyRoomScreen(
                         model = url.artworkAt(512),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().blur(64.dp),
+                        modifier = Modifier.fillMaxSize()
+                            .graphicsLayer { scaleX = 1.25f; scaleY = 1.25f }
+                            .blur(80.dp),
                     )
                 }
                 Box(
                     Modifier.fillMaxSize().background(
-                        MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
+                        MaterialTheme.colorScheme.background.copy(alpha = 0.74f),
                     ),
                 )
             }
@@ -170,21 +192,21 @@ internal fun PartyRoomScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.navigationBars))
-            .imePadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(bottom = imePaddingDp)
+            .padding(horizontal = 16.dp, vertical = if (keyboardOpen) 6.dp else 10.dp),
     ) {
-        RoomSongCard(state, onBack)
-        Spacer(Modifier.height(10.dp))
+        RoomSongCard(state, onBack, compact = keyboardOpen)
+        Spacer(Modifier.height(if (keyboardOpen) 6.dp else 10.dp))
         RoomInfoPill(
             state,
             onShareInvite,
             onMembers = { tab = RoomTab.Members },
             onQueue = { tab = RoomTab.Queue },
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (keyboardOpen) 6.dp else 10.dp))
         RoomTabs(tab) { tab = it }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (keyboardOpen) 6.dp else 10.dp))
         Box(
             Modifier
                 .fillMaxWidth()
@@ -226,7 +248,7 @@ internal fun Modifier.roomGlass(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
+private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit, compact: Boolean = false) {
     val track = state.playback.track
     val locked = state.controlsLocked
     var positionMs by remember { mutableLongStateOf(0L) }
@@ -249,7 +271,7 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
                 RoundedCornerShape(24.dp),
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = if (compact) 6.dp else 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -264,11 +286,11 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit) {
                     model = track.thumbnailUrl.artworkAt(256),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)),
+                    modifier = Modifier.size(if (compact) 48.dp else 64.dp).clip(RoundedCornerShape(14.dp)),
                 )
             } else {
                 Box(
-                    Modifier.size(64.dp).clip(RoundedCornerShape(14.dp))
+                    Modifier.size(if (compact) 48.dp else 64.dp).clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surface),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -572,11 +594,20 @@ private fun RoomLyrics(state: ListenTogether.State) {
     val localDurationMs by ListenTogether.localTrackDurationMs.collectAsStateWithLifecycle()
     LaunchedEffect(track?.videoId) {
         val current = track ?: return@LaunchedEffect
-        lines = null
         subLines = null
         subMode = null
-        looking = true
         val sources = if (AppSettings.syncedLyrics.value) AppSettings.lyricsSources.value else emptySet()
+        val cached = LyricsRepository.cached(
+            current.videoId, sources,
+            AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+        )
+        if (!cached?.lines.isNullOrEmpty()) {
+            lines = cached?.lines
+            looking = false
+            return@LaunchedEffect
+        }
+        lines = null
+        looking = true
         var attempt = 0
         while (true) {
             val duration = current.durationMs?.takeIf { it > 0L }
@@ -604,7 +635,24 @@ private fun RoomLyrics(state: ListenTogether.State) {
                 looking = false
                 break
             }
-            delay(if (duration <= 0L) 700L else 1_500L * attempt)
+            delay(if (duration <= 0L) 400L else 600L * attempt)
+        }
+    }
+    LaunchedEffect(state.queue.index, state.queue.items.map { it.videoId }) {
+        val next = state.queue.items.getOrNull(state.queue.index + 1) ?: return@LaunchedEffect
+        val sources = if (AppSettings.syncedLyrics.value) AppSettings.lyricsSources.value else emptySet()
+        if (sources.isEmpty()) return@LaunchedEffect
+        if (LyricsRepository.cached(
+                next.videoId, sources,
+                AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+            ) != null
+        ) return@LaunchedEffect
+        val duration = next.durationMs?.takeIf { it > 0L } ?: return@LaunchedEffect
+        runCatching {
+            LyricsRepository.lyrics(
+                next.videoId, next.title, next.artist, duration, null, sources,
+                AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+            )
         }
     }
     LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
@@ -693,6 +741,16 @@ private fun RoomLyrics(state: ListenTogether.State) {
     }
 }
 
+private object RoomQueueCache {
+    var library: List<Song>? = null
+    var playlists: List<UserPlaylist>? = null
+    var history: List<Song>? = null
+    val playlistSongs = mutableMapOf<String, List<Song>>()
+    val searches = mutableMapOf<String, List<Song>>()
+    var loadedAtMs: Long = 0L
+    fun fresh(): Boolean = System.currentTimeMillis() - loadedAtMs < 120_000L
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RoomQueue(state: ListenTogether.State) {
@@ -731,27 +789,50 @@ private fun RoomQueue(state: ListenTogether.State) {
         query = ""
         selected = emptyMap()
     }
+    suspend fun fetchSource(kind: String) {
+        when (kind) {
+            "library" -> RoomQueueCache.library = YtMusicRepository.library().getOrNull()
+                ?.let { (it.librarySongs + it.likedSongs).distinctBy { song -> song.videoId } }
+                .orEmpty()
+            "playlist" -> RoomQueueCache.playlists =
+                YtMusicRepository.userPlaylists().getOrNull().orEmpty()
+            else -> RoomQueueCache.history = YtMusicRepository.history().getOrNull().orEmpty()
+        }
+        RoomQueueCache.loadedAtMs = System.currentTimeMillis()
+    }
+    LaunchedEffect(Unit) {
+        if (!RoomQueueCache.fresh()) {
+            coroutineScope {
+                listOf("library", "playlist", "history")
+                    .map { kind -> async { runCatching { fetchSource(kind) } } }
+                    .awaitAll()
+            }
+        }
+    }
     fun loadSource(kind: String) {
+        selected = emptyMap()
+        val cachedSongs = when (kind) {
+            "library" -> RoomQueueCache.library
+            "history" -> RoomQueueCache.history
+            else -> null
+        }
+        val cachedPlaylists = if (kind == "playlist") RoomQueueCache.playlists else null
+        if (cachedSongs != null || cachedPlaylists != null) {
+            playlists = cachedPlaylists
+            sourceSongs = cachedSongs
+            results = null
+            if (RoomQueueCache.fresh()) return
+        }
         if (sourceLoading) return
         sourceLoading = true
-        selected = emptyMap()
         scope.launch {
+            fetchSource(kind)
             when (kind) {
-                "library" -> {
-                    playlists = null
-                    sourceSongs = YtMusicRepository.library().getOrNull()
-                        ?.let { (it.librarySongs + it.likedSongs).distinctBy { song -> song.videoId } }
-                        .orEmpty()
-                }
-                "playlist" -> {
-                    sourceSongs = null
-                    playlists = YtMusicRepository.userPlaylists().getOrNull().orEmpty()
-                }
-                else -> {
-                    playlists = null
-                    sourceSongs = YtMusicRepository.history().getOrNull().orEmpty()
-                }
+                "library" -> { playlists = null; sourceSongs = RoomQueueCache.library.orEmpty() }
+                "playlist" -> { sourceSongs = null; playlists = RoomQueueCache.playlists.orEmpty() }
+                else -> { playlists = null; sourceSongs = RoomQueueCache.history.orEmpty() }
             }
+            results = null
             sourceLoading = false
         }
     }
@@ -761,6 +842,28 @@ private fun RoomQueue(state: ListenTogether.State) {
         } else {
             selected + (song.videoId to song)
         }
+    }
+    LaunchedEffect(query) {
+        val term = query.trim()
+        if (term.length < 2) return@LaunchedEffect
+        RoomQueueCache.searches[term.lowercase()]?.let { cached ->
+            results = cached
+            return@LaunchedEffect
+        }
+        delay(350L)
+        searching = true
+        val found = YtMusicRepository.search(term, SearchFilter.SONGS)
+            .getOrNull().orEmpty()
+            .mapNotNull {
+                when (it) {
+                    is SearchResult.Track -> it.song
+                    is SearchResult.TopTrack -> it.song
+                    is SearchResult.Browse -> null
+                }
+            }
+        RoomQueueCache.searches[term.lowercase()] = found
+        if (query.trim() == term) results = found
+        searching = false
     }
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -919,13 +1022,21 @@ private fun RoomQueue(state: ListenTogether.State) {
                             current = false,
                             onClick = if (locked || sourceLoading) null else {
                                 {
-                                    sourceLoading = true
-                                    scope.launch {
-                                        sourceSongs = YtMusicRepository
-                                            .browseSongs(playlist.browseId)
-                                            .getOrNull()?.songs.orEmpty()
+                                    val cached = RoomQueueCache.playlistSongs[playlist.browseId]
+                                    if (cached != null) {
+                                        sourceSongs = cached
                                         playlists = null
-                                        sourceLoading = false
+                                    } else {
+                                        sourceLoading = true
+                                        scope.launch {
+                                            val songs = YtMusicRepository
+                                                .browseSongs(playlist.browseId)
+                                                .getOrNull()?.songs.orEmpty()
+                                            RoomQueueCache.playlistSongs[playlist.browseId] = songs
+                                            sourceSongs = songs
+                                            playlists = null
+                                            sourceLoading = false
+                                        }
                                     }
                                 }
                             },
@@ -1010,37 +1121,78 @@ private fun RoomQueue(state: ListenTogether.State) {
                     }
                 }
             }
+            val playingVideoId = state.playback.track?.videoId
+            val currentIndex = state.queue.items.indices
+                .filter { state.queue.items[it].videoId == playingVideoId }
+                .minByOrNull { kotlin.math.abs(it - state.queue.index) }
+                ?: state.queue.index
+            var dragOrder by remember(state.queue.items.map { it.videoId }, state.queue.seq) {
+                mutableStateOf(state.queue.items.indices.toList())
+            }
+            var draggingIndex by remember { mutableStateOf<Int?>(null) }
+            var dragOffsetY by remember { mutableFloatStateOf(0f) }
+            val rowHeightPx = with(LocalDensity.current) { 64.dp.toPx() }
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             ) {
                 itemsIndexed(
-                    state.queue.items,
-                    key = { index, track -> "${track.videoId}:$index" },
-                ) { index, track ->
+                    dragOrder,
+                    key = { _, originalIndex ->
+                        "${state.queue.items[originalIndex].videoId}:$originalIndex"
+                    },
+                ) { position, index ->
+                    val track = state.queue.items[index]
                     var menuOpen by remember(track.videoId, index) { mutableStateOf(false) }
-                    var dragY by remember(track.videoId, index) { mutableFloatStateOf(0f) }
-                    val rowHeightPx = with(LocalDensity.current) { 64.dp.toPx() }
+                    val isDragging = draggingIndex == index
                     Box(
                         Modifier
-                            .offset { IntOffset(0, dragY.roundToInt()) }
-                            .zIndex(if (dragY != 0f) 1f else 0f)
+                            .animateItem()
+                            .offset { IntOffset(0, if (isDragging) dragOffsetY.roundToInt() else 0) }
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .graphicsLayer {
+                                if (isDragging) {
+                                    scaleX = 1.02f
+                                    scaleY = 1.02f
+                                    shadowElevation = 12f
+                                }
+                            }
                             .then(
                                 if (locked) Modifier else Modifier.pointerInput(track.videoId, index) {
                                     detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            draggingIndex = index
+                                            dragOffsetY = 0f
+                                        },
                                         onDragEnd = {
-                                            val steps = (dragY / rowHeightPx).roundToInt()
-                                            val target = (index + steps)
-                                                .coerceIn(0, state.queue.items.lastIndex)
-                                            dragY = 0f
-                                            if (target != index) {
+                                            val target = dragOrder.indexOf(index)
+                                            draggingIndex = null
+                                            dragOffsetY = 0f
+                                            if (target >= 0 && target != index) {
                                                 ListenTogether.queueMove(index, target, track.videoId)
                                             }
                                         },
-                                        onDragCancel = { dragY = 0f },
+                                        onDragCancel = {
+                                            draggingIndex = null
+                                            dragOffsetY = 0f
+                                            dragOrder = state.queue.items.indices.toList()
+                                        },
                                         onDrag = { change, dragAmount ->
                                             change.consume()
-                                            dragY += dragAmount.y
+                                            dragOffsetY += dragAmount.y
+                                            val currentPosition = dragOrder.indexOf(index)
+                                            if (currentPosition >= 0) {
+                                                val steps = (dragOffsetY / rowHeightPx).roundToInt()
+                                                val target = (currentPosition + steps)
+                                                    .coerceIn(0, dragOrder.lastIndex)
+                                                if (target != currentPosition) {
+                                                    dragOrder = dragOrder.toMutableList().apply {
+                                                        removeAt(currentPosition)
+                                                        add(target, index)
+                                                    }
+                                                    dragOffsetY -= (target - currentPosition) * rowHeightPx
+                                                }
+                                            }
                                         },
                                     )
                                 },
@@ -1050,7 +1202,7 @@ private fun RoomQueue(state: ListenTogether.State) {
                         title = track.title,
                         artist = track.artist,
                         thumbnailUrl = track.thumbnailUrl,
-                        current = index == state.queue.index,
+                        current = index == currentIndex,
                         subtitle = track.addedBy?.let {
                             stringResource(R.string.listen_together_added_by, it)
                         },
@@ -1131,7 +1283,16 @@ private fun QueueTrackRow(
                 if (current) MaterialTheme.colorScheme.onSurface
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f),
             )
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .then(
+                when {
+                    onLongClick != null -> Modifier.combinedClickable(
+                        onClick = { onClick?.invoke() },
+                        onLongClick = { onLongClick.invoke() },
+                    )
+                    onClick != null -> Modifier.clickable { onClick() }
+                    else -> Modifier
+                },
+            )
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1215,10 +1376,12 @@ private fun RoomMembers(state: ListenTogether.State, onLeave: () -> Unit) {
         TextButton(
             onClick = onLeave,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                .roomGlass(
+                .clip(RoundedCornerShape(percent = 50))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.14f))
+                .border(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
                     RoundedCornerShape(percent = 50),
-                    fallbackColor = Color.Transparent,
-                    glassAlpha = 0.25f,
                 ),
         ) {
             Text(

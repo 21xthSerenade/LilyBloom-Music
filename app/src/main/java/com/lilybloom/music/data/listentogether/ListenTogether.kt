@@ -207,8 +207,34 @@ object ListenTogether {
     private val _unreadChatCount = MutableStateFlow(0)
     val unreadChatCount: StateFlow<Int> = _unreadChatCount.asStateFlow()
 
+    private var chatVisible: Boolean = false
+    private var lastReadChatAtMs: Long = 0L
+
+    fun setChatVisible(visible: Boolean) {
+        chatVisible = visible
+        if (visible) markChatRead()
+    }
+
     fun markChatRead() {
+        lastReadChatAtMs = maxOf(
+            lastReadChatAtMs,
+            _chatMessages.value.maxOfOrNull { it.atMs } ?: 0L,
+        )
         _unreadChatCount.value = 0
+    }
+
+    private fun recountUnread() {
+        if (chatVisible) {
+            markChatRead()
+            return
+        }
+        val you = _state.value.you?.memberId
+        _unreadChatCount.value = _chatMessages.value.count { message ->
+            !message.deleted &&
+                !message.id.startsWith("pending:") &&
+                message.memberId != you &&
+                message.atMs > lastReadChatAtMs
+        }
     }
 
     /** A server the user has pointed this install at instead of the built-in one. */
@@ -392,7 +418,6 @@ object ListenTogether {
 
     fun setScreenActive(active: Boolean) {
         isScreenActive = active
-        if (active) markChatRead()
         if (active && !shouldSkipIdleProbe(
                 screenActive = true,
                 connectionLive = _state.value.connection == Connection.LIVE,
@@ -1551,6 +1576,7 @@ object ListenTogether {
             .takeLast(300)
         _pinnedChatMessageId.value = pinnedMessageId
             ?.takeIf { id -> _chatMessages.value.any { it.id == id && !it.deleted } }
+        lastReadChatAtMs = maxOf(lastReadChatAtMs, _chatMessages.value.maxOfOrNull { it.atMs } ?: 0L)
         _unreadChatCount.value = 0
         synchronized(typingUntilMs) {
             typingUntilMs.clear()
@@ -1569,9 +1595,7 @@ object ListenTogether {
         _chatMessages.value = (withoutPending.filterNot { it.id == message.id } + message)
             .sortedBy { it.atMs }
             .takeLast(300)
-        if (countUnread && !known && !isScreenActive && message.memberId != _state.value.you?.memberId) {
-            _unreadChatCount.value += 1
-        }
+        if (countUnread) recountUnread()
     }
 
     private fun recordActivity(entry: PartyActivity) {

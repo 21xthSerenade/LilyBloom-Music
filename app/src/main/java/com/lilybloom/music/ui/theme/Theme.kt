@@ -41,13 +41,21 @@ import com.lilybloom.music.data.settings.AppFont
 
 val AccentRed = Color(0xFFFA2D48)
 
-val LilyTeal = Color(0xFF39C5BB)
-val LilyPurple = Color(0xFF7C4DFF)
+val LilyTeal = Color(0xFF8E8E93)
+val LilyPurple = Color(0xFF636366)
 private val DarkColors = darkColorScheme(
     primary = Color.White,
     onPrimary = Color.Black,
-    secondary = LilyTeal,
-    tertiary = LilyPurple,
+    primaryContainer = Color.White,
+    onPrimaryContainer = Color.Black,
+    secondary = Color.White,
+    onSecondary = Color.Black,
+    secondaryContainer = Color(0xFF2C2C2E),
+    onSecondaryContainer = Color.White,
+    tertiary = Color(0xFFD1D1D6),
+    onTertiary = Color.Black,
+    tertiaryContainer = Color(0xFF2C2C2E),
+    onTertiaryContainer = Color.White,
     background = Color.Black,
     onBackground = Color.White,
     surface = Color.Black,
@@ -58,10 +66,18 @@ private val DarkColors = darkColorScheme(
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF0B6B64),
+    primary = Color.Black,
     onPrimary = Color.White,
-    secondary = LilyTeal,
-    tertiary = LilyPurple,
+    primaryContainer = Color.Black,
+    onPrimaryContainer = Color.White,
+    secondary = Color.Black,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE5E5EA),
+    onSecondaryContainer = Color.Black,
+    tertiary = Color(0xFF3A3A3C),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE5E5EA),
+    onTertiaryContainer = Color.Black,
     background = Color.White,
     onBackground = Color.Black,
     surface = Color.White,
@@ -304,7 +320,7 @@ private val DRIFT_BLOBS = floatArrayOf(
 )
 
 private val DRIFT_PALETTE = arrayOf(
-    LilyTeal, LilyPurple, Color(0xFFFF7AC6), LilyTeal, LilyPurple,
+    Color(0xFF8E8E93), Color(0xFF636366), Color(0xFFAEAEB2), Color(0xFF8E8E93), Color(0xFF636366),
 )
 
 /** Plain AMOLED black / white backdrop with subtle drifting gradients. */

@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
@@ -49,12 +50,13 @@ object LyricsRepository {
         val searchArtist = artist.artistForLyricsSearch()
 
         val known = isrc?.takeIf { it.isNotBlank() } ?: isrcs[videoId]
-        val hit = if (known == null) {
-            identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
+        val identifyJob = if (known == null) {
+            async(Dispatchers.IO) {
+                identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
+            }
         } else {
             null
         }
-        val recording = known ?: hit?.isrc?.takeIf { it.isNotBlank() }
         val documents = SharedDocuments(this)
 
         val racing: List<Pair<LyricsSource, Deferred<Result?>>> = sequence.map { source ->
@@ -62,6 +64,12 @@ object LyricsRepository {
             source to async(Dispatchers.IO, start = startMode) {
                 onSourceStarted?.invoke(source)
                 try {
+                    val hit = if (source == LyricsSource.BINI_LYRICS) {
+                        identifyJob?.await()
+                    } else {
+                        null
+                    }
+                    val recording = known ?: hit?.isrc?.takeIf { it.isNotBlank() }
                     val found = withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
                         fetch(
                             source,
@@ -88,14 +96,32 @@ object LyricsRepository {
         }
 
         try {
-            pick(
+            val fast = if (prioritizeSyllableSync) {
+                null
+            } else {
+                var winner: Result? = null
+                while (winner == null && racing.any { !it.second.isCompleted }) {
+                    for ((_, job) in racing) {
+                        if (!job.isCompleted || job.isCancelled) continue
+                        val found = runCatching { job.await() }.getOrNull() ?: continue
+                        if (found.lines.any { it.timeMs > 0 } && fitsTrack(found.lines, durationMs)) {
+                            winner = found
+                            break
+                        }
+                    }
+                    if (winner == null) delay(40L)
+                }
+                winner
+            }
+            (fast ?: pick(
                 racing.map { (source, job) -> source to suspend { job.await() } },
                 prioritizeSyllableSync,
                 durationMs,
-            ).also { picked ->
+            )).also { picked ->
                 if (cacheKey != null && picked != null) results[cacheKey] = picked
             }
         } finally {
+            identifyJob?.cancel()
             racing.forEach { it.second.cancel() }
             documents.cancel()
         }
