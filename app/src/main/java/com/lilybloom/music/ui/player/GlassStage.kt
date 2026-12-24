@@ -484,7 +484,6 @@ fun GlassStageHost(
                 },
                 onDismiss = { exitToPortrait() },
             )
-            return
         }
         GlassStageStage.Setup -> {
             GlassStageSetup(
@@ -510,7 +509,6 @@ fun GlassStageHost(
                 onCancel = { stage = GlassStageStage.Active },
                 onStart = { stage = GlassStageStage.Active },
             )
-            return
         }
         GlassStageStage.Framing -> {
             GlassStageFraming(
@@ -524,7 +522,6 @@ fun GlassStageHost(
                     stage = GlassStageStage.Active
                 },
             )
-            return
         }
         GlassStageStage.Active -> Unit
     }
@@ -767,9 +764,9 @@ private fun GlassStageBase(
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val boxW = with(density) { maxWidth.toPx() }
-        val boxH = with(density) { maxHeight.toPx() }
+        val dens = LocalDensity.current
+        val boxW = with(dens) { maxWidth.toPx() }
+        val boxH = with(dens) { maxHeight.toPx() }
         // Blurred fill covers every leftover side; the sharp photo stays whole.
         Image(
             bitmap = bitmap.asImageBitmap(),
@@ -793,7 +790,7 @@ private fun GlassStageBase(
             contentDescription = null,
             modifier = Modifier
                 .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
-                .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
+                .size(with(dens) { rect.width.toDp() }, with(dens) { rect.height.toDp() })
                 .featherEdges(0.08f)
                 .graphicsLayer {
                     translationX = tilt.x * -8f
@@ -815,8 +812,8 @@ private fun GlassStageBase(
                         )
                     }
                     .size(
-                        with(density) { (rect.width * (b.right - b.left)).toDp() },
-                        with(density) { (rect.height * (b.bottom - b.top)).toDp() },
+                        with(dens) { (rect.width * (b.right - b.left)).toDp() },
+                        with(dens) { (rect.height * (b.bottom - b.top)).toDp() },
                     )
                     .graphicsLayer {
                         rotationY = tilt.x * 3f
