@@ -1282,6 +1282,13 @@ export class PartyRoom {
       }
       case "voteSkip": {
         if (!playback.track) return [false, "no_track", "Nothing is playing."];
+        // A vote cast on the previous song can arrive after the skip it
+        // helped cause. Counting it on the new song revives the vote UI
+        // there, so a vote bound to another track is dropped quietly.
+        if (typeof frame.videoId === "string" && frame.videoId &&
+            frame.videoId !== playback.track.videoId) {
+          return [true, null, null, true];
+        }
         playback.skipVotes = playback.skipVotes || [];
         if (playback.skipVotes.includes(member.memberId)) {
           return [true, null, null, true];

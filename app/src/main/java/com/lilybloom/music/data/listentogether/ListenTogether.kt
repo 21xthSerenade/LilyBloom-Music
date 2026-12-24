@@ -1160,7 +1160,8 @@ object ListenTogether {
                 )
             }
         }
-        control("voteSkip") {}
+        val videoId = _state.value.playback.track?.videoId
+        control("voteSkip") { videoId?.let { put("videoId", it) } }
     }
 
     fun sendChatImage(imageDataUrl: String, caption: String = "", replyToId: String? = null) {
