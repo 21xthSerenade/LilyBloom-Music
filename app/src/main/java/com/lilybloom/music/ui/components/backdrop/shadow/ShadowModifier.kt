@@ -95,9 +95,11 @@ internal class ShadowNode(
             val radius = shadow.radius.toPx()
             val offsetX = shadow.offset.x.toPx()
             val offsetY = shadow.offset.y.toPx()
+            val padX = radius * 3f + kotlin.math.abs(offsetX)
+            val padY = radius * 3f + kotlin.math.abs(offsetY)
             val shadowSize = IntSize(
-                ceil(size.width + radius * 4f + offsetX).toInt(),
-                ceil(size.height + radius * 4f + offsetY).toInt()
+                ceil(size.width + padX * 2f).toInt(),
+                ceil(size.height + padY * 2f).toInt()
             )
             val outline = shapeProvider.shape.createOutline(size, layoutDirection, density)
 
@@ -111,7 +113,7 @@ internal class ShadowNode(
                 recordedShape = shapeProvider.shapeBlock
                 configurePaint(shadow)
                 shadowLayer.record(shadowSize) {
-                translate(radius * 2f + offsetX, radius * 2f + offsetY) {
+                translate(padX + offsetX, padY + offsetY) {
                     val canvas = drawContext.canvas
                     canvas.drawOutline(outline, paint)
                     canvas.translate(-offsetX, -offsetY)
@@ -121,7 +123,7 @@ internal class ShadowNode(
                 }
             }
 
-            translate(-radius * 2f, -radius * 2f) {
+            translate(-padX, -padY) {
                 drawLayer(shadowLayer)
             }
         }

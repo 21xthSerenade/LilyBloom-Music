@@ -165,7 +165,7 @@ private object GlassGovernor {
     }
     fun scaleMultiplier(): Float = when (quality) { 0 -> 0.18f; 1 -> 0.4f; else -> 1f }
     fun cadenceMultiplier(): Long = when (quality) { 0 -> 6L; 1 -> 3L; else -> 1L }
-    fun dispersion(): Float = when (quality) { 0 -> 0f; 1 -> 0.03f; else -> 0.10f }
+    fun dispersion(): Float = when (quality) { 0 -> 0.08f; 1 -> 0.18f; else -> 0.32f }
     fun specMultiplier(): Float = when (quality) { 0 -> 0.25f; 1 -> 0.6f; else -> 1f }
 }
 
@@ -177,7 +177,7 @@ enum class GlassMaterial(val blurScale: Float, val dimAmount: Float,
 }
 
 /** QWEA0 gravity light, refcounted with glass surfaces. */
-private object GlassLight : SensorEventListener {
+internal object GlassLight : SensorEventListener {
     var dir by mutableStateOf(Offset(0.866f, 0.5f))
         private set
     private var surfaces = 0

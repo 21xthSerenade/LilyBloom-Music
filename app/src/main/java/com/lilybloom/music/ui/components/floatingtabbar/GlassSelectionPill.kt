@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -42,7 +43,8 @@ import com.lilybloom.music.ui.components.backdrop.Backdrop
 import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
-import com.lilybloom.music.ui.components.backdrop.effects.lens
+import com.lilybloom.music.ui.components.GlassLight
+import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
 import com.lilybloom.music.ui.components.rememberWeakGlassTier
@@ -486,12 +488,20 @@ internal fun GlassSelectionPill(
                 if (!glassPerformance &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ) {
-                    lens(
-                        refractionHeight = LENS_HEIGHT.toPx() *
-                            motion.glassPresence * backdropScale,
-                        refractionAmount = LENS_AMOUNT.toPx() *
-                            motion.material * backdropScale,
-                        chromaticAberration = true,
+                    qwea0Lens(
+                        bevel = LENS_HEIGHT.toPx() * backdropScale,
+                        refract = LENS_AMOUNT.toPx() * motion.material * backdropScale,
+                        dispersion = 0.45f * motion.material,
+                        lightDir = GlassLight.dir,
+                        specStrength = 1.2f * motion.material,
+                        adaptiveTint = false,
+                        dimAmount = 0f,
+                        press = motion.material,
+                        touch = Offset.Zero,
+                        mergeCenter = Offset.Zero,
+                        mergeSize = Size.Zero,
+                        mergeRadius = 0f,
+                        blendK = 0f,
                     )
                 }
             }
@@ -509,7 +519,7 @@ internal fun GlassSelectionPill(
         }
     }
     Box(
-        modifier.drawBackdrop(
+        modifier.clip(shape).drawBackdrop(
             backdrop = backdrop,
             shape = shapeLambda,
             effects = effects,
@@ -527,7 +537,7 @@ private const val PILL_BACKDROP_SCALE = 0.25f
 private const val WEAK_PILL_BACKDROP_SCALE = 0.18f
 
 private val LENS_HEIGHT = 12.dp
-private val LENS_AMOUNT = 14.dp
+private val LENS_AMOUNT = 22.dp
 
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,

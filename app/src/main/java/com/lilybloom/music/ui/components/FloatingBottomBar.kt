@@ -49,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -252,11 +253,15 @@ fun FloatingBottomBar(
                         shape = pillShape
                     }
                     .clip(pillShape)
-                    .background(Color.White)
+                    .background(Color.White.copy(
+                        alpha = 1f - 0.45f * bubbleGrow.value))
                     .border(
-                        GLASS_EDGE_WIDTH,
-                        Color.Black.copy(alpha = 0.10f),
-                        pillShape,
+                        width = (0.5f + 1.5f * bubbleGrow.value).dp,
+                        brush = Brush.sweepGradient(listOf(
+                            Color(0xFFFF5F6D), Color(0xFFFFC371),
+                            Color(0xFF7CFFB2), Color(0xFF5FD4FF),
+                            Color(0xFFB28DFF), Color(0xFFFF5F6D))),
+                        shape = pillShape,
                     ),
             )
         }

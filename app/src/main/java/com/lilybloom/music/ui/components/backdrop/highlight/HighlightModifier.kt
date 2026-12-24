@@ -111,10 +111,12 @@ internal class HighlightNode(
             val density: Density = this
             val layoutDirection = layoutDirection
 
+            val pad = ceil(highlight.blurRadius.toPx() +
+                highlight.width.toPx() * 2f).toInt() + 2
             val safeSize =
                 IntSize(
-                    ceil(size.width).toInt() + 2,
-                    ceil(size.height).toInt() + 2
+                    ceil(size.width).toInt() + pad * 2,
+                    ceil(size.height).toInt() + pad * 2
                 )
 
             val outline = shapeProvider.shape.createOutline(size, layoutDirection, density)
@@ -135,7 +137,7 @@ internal class HighlightNode(
                 recordedShape = shapeProvider.shapeBlock
                 configurePaint(highlight)
                 highlightLayer.record(safeSize) {
-                translate(1f, 1f) {
+                translate(pad.toFloat(), pad.toFloat()) {
                     val canvas = drawContext.canvas
                     canvas.save()
                     canvas.clipOutline(outline, clipPath)
@@ -145,7 +147,7 @@ internal class HighlightNode(
                 }
             }
 
-            translate(-1f, -1f) {
+            translate(-pad.toFloat(), -pad.toFloat()) {
                 drawLayer(highlightLayer)
             }
         }

@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -559,6 +560,8 @@ private fun BandFader(
     val range = EqLayout.MANUAL_RANGE_DB
     val latest by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onChange)
+    var pressed by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(if (pressed) 1f else 0f, spring(), label = "faderGrow")
 
     Canvas(
         modifier = Modifier
@@ -569,6 +572,7 @@ private fun BandFader(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
+                    pressed = true
                     var last = latest
                     fun report(offset: Offset) {
                         val inset = KNOB_RADIUS.toPx()
@@ -588,6 +592,7 @@ private fun BandFader(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             change.consume()
+                            pressed = false
                             break
                         }
                         if (change.positionChanged()) {
@@ -630,8 +635,12 @@ private fun BandFader(
             radius = inset + 1.5f,
             center = Offset(centreX, knobY + 1.5f),
         )
-        drawCircle(color = knobColor, radius = inset, center = Offset(centreX, knobY))
-        drawCircle(color = trackColor, radius = inset, center = Offset(centreX, knobY), style = Stroke(width = 1.dp.toPx()))
+        val knobRadius = inset * (1f + 0.4f * grow)
+        drawCircle(color = knobColor.copy(alpha = 1f - 0.5f * grow),
+            radius = knobRadius, center = Offset(centreX, knobY))
+        drawCircle(brush = dispersionBrush(), radius = knobRadius,
+            center = Offset(centreX, knobY),
+            style = Stroke(width = (1f + 2f * grow).dp.toPx()))
     }
 }
 
@@ -688,6 +697,8 @@ private fun PercentSliderRow(
     val range = EqLayout.TONE_PERCENT_RANGE
     val latest by rememberUpdatedState(percent)
     val currentOnChange by rememberUpdatedState(onChange)
+    var pressed by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(if (pressed) 1f else 0f, spring(), label = "knobGrow")
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -718,6 +729,7 @@ private fun PercentSliderRow(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
+                        pressed = true
                         var last = latest
                         fun report(offset: Offset) {
                             val inset = KNOB_RADIUS.toPx()
@@ -737,6 +749,7 @@ private fun PercentSliderRow(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 change.consume()
+                                pressed = false
                                 break
                             }
                             if (change.positionChanged()) {
@@ -779,8 +792,12 @@ private fun PercentSliderRow(
                 radius = inset + 1.5f,
                 center = Offset(knobX, centreY + 1.5f),
             )
-            drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
-            drawCircle(color = trackColor, radius = inset, center = Offset(knobX, centreY), style = Stroke(width = 1.dp.toPx()))
+            val knobRadius = inset * (1f + 0.4f * grow)
+            drawCircle(color = knobColor.copy(alpha = 1f - 0.5f * grow),
+                radius = knobRadius, center = Offset(knobX, centreY))
+            drawCircle(brush = dispersionBrush(), radius = knobRadius,
+                center = Offset(knobX, centreY),
+                style = Stroke(width = (1f + 2f * grow).dp.toPx()))
         }
     }
 }
@@ -1105,3 +1122,9 @@ private const val KNOB_SWEEP_ANGLE = 270f
 
 /** Top of the arc, where a centred knob points. */
 private const val KNOB_CENTRE_ANGLE = 270f
+
+
+/** QWEA0-style dispersion ring for pressed knobs. */
+private fun dispersionBrush(): Brush = Brush.sweepGradient(
+    listOf(Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFF7CFFB2),
+        Color(0xFF5FD4FF), Color(0xFFB28DFF), Color(0xFFFF5F6D)))
