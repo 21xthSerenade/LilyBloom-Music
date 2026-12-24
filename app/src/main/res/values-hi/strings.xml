@@ -936,7 +936,7 @@
 
     <string name="liquid_glass_subtitle">नेविगेशन बार पर ग्लास प्रभाव। केवल Android 12+।</string>
 
-    <string name="liquid_glass_unavailable">Android 12 या नए की आवश्यकता है</string>
+    <string name="liquid_glass_unavailable">Android 13 या नए की आवश्यकता है</string>
 
     <string name="listen_as">इस रूप में सुनें</string>
 

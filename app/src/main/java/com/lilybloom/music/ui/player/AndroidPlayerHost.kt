@@ -32,9 +32,9 @@ import com.lilybloom.music.playback.AutoMixVisualFeed
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
 import com.lilybloom.music.playback.audio.bitperfect.DacVolume
 import com.lilybloom.music.playback.cast.CastController
-import com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
+import com.lilybloom.music.ui.components.glass.SnapshotGlassBackdrop
+import com.lilybloom.music.ui.components.glass.rememberSnapshotGlassBackdrop
+import com.lilybloom.music.ui.components.glass.snapshotGlassSource
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.components.menuBackdropFrost
@@ -299,7 +299,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun rememberPlayerFrost(): PlayerFrost? {
         if (!isGlassSupported()) return null
-        val backdrop = rememberSnapshotBackdrop()
+        val backdrop = rememberSnapshotGlassBackdrop()
         return remember(backdrop) { BackdropPlayerFrost(backdrop) }
     }
 
@@ -402,13 +402,14 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
     }
 }
 
-private class BackdropPlayerFrost(private val backdrop: SnapshotBackdrop) : PlayerFrost {
+private class BackdropPlayerFrost(private val backdrop: SnapshotGlassBackdrop) : PlayerFrost {
     @Composable
-    override fun Modifier.frostSource(): Modifier = snapshotBackdropSource(backdrop)
+    override fun Modifier.frostSource(): Modifier = snapshotGlassSource(backdrop)
 
     override fun capture() = backdrop.capture()
 
     override fun release() = backdrop.release()
 
+    @Composable
     override fun Modifier.frostPanel(shape: Shape, fill: Color): Modifier = menuBackdropFrost(backdrop, shape, fill)
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import com.lilybloom.music.ui.components.glass.rainbowRimBrush
 
 /** The studios' one slider: the iOS model (thick rounded track. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,8 +114,8 @@ fun LiquidBubbleSlider(
                         .clip(RoundedCornerShape(50))
                         .background(Color.White.copy(alpha = 0.82f))
                         .border(
-                            width = 0.75.dp,
-                            color = Color.White.copy(alpha = 0.9f),
+                            width = 1.25.dp,
+                            brush = rainbowRimBrush(0.85f),
                             shape = RoundedCornerShape(50),
                         )
                         .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -144,8 +145,14 @@ fun LiquidBubbleSlider(
                         .clip(CircleShape)
                         .background(Color.White)
                         .border(
-                            width = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
+                            width = if (held) 1.5.dp else 0.5.dp,
+                            brush = if (held) {
+                                rainbowRimBrush(0.9f)
+                            } else {
+                                androidx.compose.ui.graphics.SolidColor(
+                                    MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            },
                             shape = CircleShape,
                         ),
                 )

@@ -11,72 +11,50 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.backdrop.Backdrop
-import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
-import com.lilybloom.music.ui.components.backdrop.SharedBlurSpec
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.drawBackdrop
-import com.lilybloom.music.ui.components.backdrop.effects.blur
-import com.lilybloom.music.ui.components.backdrop.effects.colorControls
-import com.lilybloom.music.ui.components.backdrop.effects.lens
-import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
-import com.lilybloom.music.ui.components.backdrop.highlight.HighlightElement
-import com.lilybloom.music.ui.components.backdrop.internal.ShapeProvider
-import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
-import androidx.compose.ui.unit.dp
+import com.lilybloom.music.ui.components.glass.GlassBackdrop
+import com.lilybloom.music.ui.components.glass.LayerGlassBackdrop
+import com.lilybloom.music.ui.components.glass.drawRainbowRim
+import com.lilybloom.music.ui.components.glass.lilyGlass
 
-/** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
+/** Whether liquid glass is turned on in Appearance. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 
-/** The backdrop content (app UI) that a liquid glass surface samples from. */
-val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
+/** The recorded page a liquid glass surface samples. */
+val LocalAppBackdrop = staticCompositionLocalOf<GlassBackdrop> {
+    error("No AppBackdrop provided")
+}
 
-/** Where a [liquidGlass] surface composed under it also records the glass it draws. */
-internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
+/** Where a glass surface also records the glass it draws, for the selection pill. */
+internal val LocalGlassExport = compositionLocalOf<LayerGlassBackdrop?> { null }
 
-/** The backdrop blur pipeline requires [android.graphics.RenderEffect] on a. */
-fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
+/** The AGSL stage needs Android 13; below it surfaces render flat and clean. */
+fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
+    sdkInt >= Build.VERSION_CODES.TIRAMISU
 
-/** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
-private const val VIBRANCY = 1f
-private const val BLUR_RADIUS_DP = 8f
-private const val LENS_HEIGHT = 0.5f
-private const val LENS_AMOUNT = 0.5f
-private const val LENS_MAX_DP = 48f
 private const val SURFACE_OPACITY = 0.4f
-
-/** Resolution fraction the glass surface records and processes its backdrop at. */
-private const val GLASS_RESOLUTION_SCALE = 0.12f
-
-/** The blur and resolution under [AppSettings.glassPerformance]. */
-private const val FROST_BLUR_RADIUS_DP = 16f
-private const val FROST_RESOLUTION_SCALE = 0.10f
-
-/** The weak-phone tier: same glass, same choices. */
-private const val WEAK_BLUR_RADIUS_DP = 6f
-private const val WEAK_RESOLUTION_SCALE = 0.08f
-private const val WEAK_FROST_BLUR_RADIUS_DP = 12f
-private const val WEAK_FROST_RESOLUTION_SCALE = 0.07f
-
-/** Shortest gap between shared-blur re-records while the page keeps moving. */
-private const val GLASS_CADENCE_MS = 64L
-private const val WEAK_GLASS_CADENCE_MS = 128L
-private const val FROST_CADENCE_MS = 160L
-private const val WEAK_FROST_CADENCE_MS = 200L
 
 private var weakGlassTierCache: Boolean? = null
 
-/** Whether this phone gets the weak tier above; decided once per process. */
+/** Whether this phone starts from the lighter glass tier; decided once per process. */
 internal fun isWeakGlassTier(context: Context): Boolean {
     weakGlassTierCache?.let { return it }
     val weak = runCatching {
@@ -108,7 +86,6 @@ internal fun rememberWeakGlassTier(): Boolean {
     return remember(context) { isWeakGlassTier(context) }
 }
 
-/** The hairline along a bar's edge, and what stands in for the glass rim wherever the. */
 internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 
@@ -126,7 +103,6 @@ fun glassIndicatorColor(): Color =
         Color.White.copy(alpha = DARK_INDICATOR_OPACITY)
     }
 
-/** The selected tab's pill in dark theme, a step whiter than the bar. */
 private const val DARK_INDICATOR_OPACITY = 0.14f
 
 /** A lightweight visual match for liquid glass over a stable background. */
@@ -137,12 +113,10 @@ fun Modifier.lightweightLiquidGlass(
     glassAlpha: Float = SURFACE_OPACITY,
 ): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
+    val useGlass = LocalLiquidGlassEnabled.current && !reduceDynamicBlur
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val glassTint = if (light) Color(0xFFFAFAFA) else Color(0xFF121212)
     val edgeColor = if (light) Color.Black.copy(alpha = 0.10f) else GLASS_EDGE_COLOR
-    val shapeProvider = remember(shape) { ShapeProvider { shape } }
-
     return clip(shape)
         .background(
             color = if (useGlass) {
@@ -152,127 +126,103 @@ fun Modifier.lightweightLiquidGlass(
             },
             shape = shape,
         )
-        .then(
-            if (useGlass) {
-                HighlightElement(
-                    shapeProvider = shapeProvider,
-                    highlight = { Highlight.Default },
-                )
-            } else {
-                Modifier
-            },
-        )
+        .then(if (useGlass) Modifier.liquidGlassRim(shape) else Modifier)
         .border(GLASS_EDGE_WIDTH, edgeColor, shape)
 }
 
-/** Just the rim of liquid glass — the directional [Highlight] that catches the light along. */
+/** Just the rim of liquid glass: a directional sheen with a chromatic edge. */
 @Composable
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
-    if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
-    val shapeProvider = remember(shape) { ShapeProvider { shape } }
-    return then(
-        HighlightElement(
-            shapeProvider = shapeProvider,
-            highlight = { Highlight.Default },
-        ),
-    )
+    if (!LocalLiquidGlassEnabled.current) return this
+    val layoutDirection = LocalLayoutDirection.current
+    return drawWithContent {
+        drawContent()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val path = Path().apply {
+            when (outline) {
+                is Outline.Rounded -> addRoundRect(outline.roundRect)
+                is Outline.Rectangle -> addRect(outline.rect)
+                is Outline.Generic -> addPath(outline.path)
+            }
+        }
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.28f),
+                    Color.White.copy(alpha = 0.04f),
+                    Color.Black.copy(alpha = 0.10f),
+                ),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height),
+            ),
+            style = Stroke(width = 1f),
+        )
+        drawRainbowRim(path, alpha = 0.14f, widthPx = 1f)
+    }
 }
 
-/** Renders this composable as a liquid glass surface sampling [LocalAppBackdrop]. */
+/** Renders this composable as liquid glass sampling [LocalAppBackdrop]. */
 @Composable
 fun Modifier.liquidGlass(
     shape: CornerBasedShape,
-    /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
 ): Modifier {
-    if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    if (reduceDynamicBlur) {
+    if (reduceDynamicBlur || !LocalLiquidGlassEnabled.current) {
         return background(MaterialTheme.colorScheme.surface, shape)
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val weakTier = rememberWeakGlassTier()
     val backdrop = LocalAppBackdrop.current
-    val exportedBackdrop = LocalGlassExport.current
-    val density = LocalDensity.current
-    val resolutionScale = when {
-        glassPerformance && weakTier -> WEAK_FROST_RESOLUTION_SCALE
-        glassPerformance -> FROST_RESOLUTION_SCALE
-        weakTier -> WEAK_RESOLUTION_SCALE
-        else -> GLASS_RESOLUTION_SCALE
-    }
-    val blurRadiusDp = when {
-        glassPerformance && weakTier -> WEAK_FROST_BLUR_RADIUS_DP
-        glassPerformance -> FROST_BLUR_RADIUS_DP
-        weakTier -> WEAK_BLUR_RADIUS_DP
-        else -> BLUR_RADIUS_DP
-    }
-    val blurRadiusPx = with(density) { blurRadiusDp.dp.toPx() }
-    val blurPx = blurRadiusPx * resolutionScale
-    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val hasLens = !glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val exported = LocalGlassExport.current
     val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
         Color(0xFF121212)
     }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
-
-    val shapeLambda = remember(shape) { { shape } }
-    val sharedEffects: BackdropEffectScope.() -> Unit = remember(blurPx) {
-        {
-            colorControls(saturation = 1f + 0.5f * VIBRANCY)
-            blur(blurPx)
-        }
-    }
-    val effects: BackdropEffectScope.() -> Unit =
-        remember(lensHeightPx, lensAmountPx, hasLens) {
-        {
-            if (hasLens) {
-                lens(
-                    refractionHeight = lensHeightPx,
-                    refractionAmount = lensAmountPx,
-                    depthEffect = false,
-                    chromaticAberration = false,
-                )
-            }
-        }
-        }
-    val sharedBlur = remember(
-        blurPx, blurRadiusPx, resolutionScale, hasLens,
-        glassPerformance, weakTier, sharedEffects, effects,
-    ) {
-        SharedBlurSpec(
-            key = listOf(blurPx, resolutionScale, hasLens),
-            marginPx = blurRadiusPx,
-            cadenceMs = when {
-                glassPerformance && weakTier -> WEAK_FROST_CADENCE_MS
-                glassPerformance -> FROST_CADENCE_MS
-                weakTier -> WEAK_GLASS_CADENCE_MS
-                else -> GLASS_CADENCE_MS
-            },
-            directDraw = !hasLens,
-            effects = sharedEffects,
-            fallbackEffects = { sharedEffects(this); effects(this) },
-        )
-    }
-    val highlight = remember { { Highlight.Default } }
-    val shadow = remember { { Shadow.Default } }
-    val onDrawSurface: DrawScope.() -> Unit = remember(surfaceTintColor) {
-        { drawRect(color = surfaceTintColor, size = size) }
-    }
-
-    return drawBackdrop(
+    return lilyGlass(
         backdrop = backdrop,
-        shape = shapeLambda,
-        effects = effects,
-        highlight = highlight,
-        shadow = shadow,
-        onDrawSurface = onDrawSurface,
-        exportedBackdrop = exportedBackdrop,
-        backdropScale = resolutionScale,
-        sharedBlur = sharedBlur,
+        shape = shape,
+        surfaceTint = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY),
+        weakTier = weakTier,
+        frost = glassPerformance,
+        exported = exported,
     )
+}
+
+/**
+ * Convex bubble press: the surface grows under the finger and carries the
+ * chromatic edge while held, then settles back on release.
+ */
+@Composable
+fun Modifier.liquidBubblePress(
+    held: Boolean,
+    shape: CornerBasedShape,
+    grow: Float = 1.045f,
+): Modifier {
+    val scale by animateFloatAsState(
+        targetValue = if (held) grow else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "liquidBubblePress",
+    )
+    val layoutDirection = LocalLayoutDirection.current
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }.drawWithContent {
+        drawContent()
+        if (held) {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val path = Path().apply {
+                when (outline) {
+                    is Outline.Rounded -> addRoundRect(outline.roundRect)
+                    is Outline.Rectangle -> addRect(outline.rect)
+                    is Outline.Generic -> addPath(outline.path)
+                }
+            }
+            drawRainbowRim(path, alpha = 0.55f, widthPx = 1.6f)
+        }
+    }
 }

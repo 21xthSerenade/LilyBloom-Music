@@ -341,11 +341,11 @@ import com.lilybloom.music.ui.components.FrostedTopBar
 import com.lilybloom.music.ui.components.LastfmLoginAlert
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
+import com.lilybloom.music.ui.components.glass.LayerGlassBackdrop
+import com.lilybloom.music.ui.components.glass.glassSource
+import com.lilybloom.music.ui.components.glass.rememberLayerGlassBackdrop
+import com.lilybloom.music.ui.components.glass.rememberSnapshotGlassBackdrop
+import com.lilybloom.music.ui.components.glass.snapshotGlassSource
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.data.sources.SourceConfig
 import com.lilybloom.music.data.sources.SourceKind
@@ -550,7 +550,7 @@ class MainActivity : AppCompatActivity() {
                             drawContent()
                         }
                     }
-                val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val appBackdrop = rememberLayerGlassBackdrop(onDraw = paintBackdrop)
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
@@ -662,7 +662,7 @@ private fun LilyBloomApp(
     windowWidth: Dp,
     /** The window's height, measured the same way and for the same reason as [windowWidth]. */
     windowHeight: Dp,
-    appBackdrop: LayerBackdrop,
+    appBackdrop: LayerGlassBackdrop,
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -767,12 +767,12 @@ private fun LilyBloomApp(
     /** The ⋮ or ⋯ the track menu was opened from, for [IosMenuPopover] to hang off. */
     var songMenuAnchor by remember { mutableStateOf<Rect?>(null) }
     /** A still of the player for its ⋯ menu to blur — see the player's sheet below. */
-    val playerBackdrop = rememberSnapshotBackdrop()
+    val playerBackdrop = rememberSnapshotGlassBackdrop()
     /** The player live instead, while it is a full-screen Spotify Canvas. */
-    val livePlayerBackdrop = rememberLayerBackdrop()
+    val livePlayerBackdrop = rememberLayerGlassBackdrop()
     var playerLiveCanvas by remember { mutableStateOf(false) }
     /** The same for a ⋮ or ⋯ menu over a page: a still of everything under it. */
-    val pageBackdrop = rememberSnapshotBackdrop()
+    val pageBackdrop = rememberSnapshotGlassBackdrop()
     /** Holding a row anywhere but the player — the menu without the player's rows. */
     val openSongMenu: (Song) -> Unit = { song ->
         menuFromPlayer = false
@@ -2243,7 +2243,7 @@ private fun LilyBloomApp(
         Row(
             Modifier
                 .fillMaxSize()
-                .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
+                .snapshotGlassSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
@@ -2291,7 +2291,7 @@ private fun LilyBloomApp(
                                 Modifier
                                     .then(
                                         if (glassSamplesBackdrop) {
-                                            Modifier.layerBackdrop(appBackdrop)
+                                            Modifier.glassSource(appBackdrop)
                                         } else {
                                             Modifier
                                         },
@@ -2798,7 +2798,7 @@ private fun LilyBloomApp(
                             )
                             else -> LibraryScreen(
                                 signedIn = signedIn,
-                                state = libraryState,
+                                state = libraryStateWithCovers,
                                 listState = libraryListState,
                                 onShelfItemClick = onLibraryItemClick,
                                 onShelfItemLongPress = onBrowseLongPress,
@@ -3612,8 +3612,8 @@ private fun LilyBloomApp(
                     Box(
                         when {
                             reduceDynamicBlur -> Modifier
-                            playerLiveCanvas -> Modifier.layerBackdrop(livePlayerBackdrop)
-                            else -> Modifier.snapshotBackdropSource(playerBackdrop)
+                            playerLiveCanvas -> Modifier.glassSource(livePlayerBackdrop)
+                            else -> Modifier.snapshotGlassSource(playerBackdrop)
                         }.then(
                             if (reduceDynamicBlur) Modifier else Modifier.hazeSource(playerMenuHaze),
                         ),
@@ -3859,6 +3859,7 @@ private fun LilyBloomApp(
             }
             PlaylistPickerSheet(
                 playlists = choices,
+                coverKeyOf = { playlist -> OfflinePlaylists.PREFIX + playlist.playlistId },
                 loading = false,
                 song = target,
                 startCreating = target == null,

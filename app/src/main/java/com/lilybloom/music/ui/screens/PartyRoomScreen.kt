@@ -6,6 +6,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -103,11 +109,12 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.iosMenuPanel
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.lilybloom.music.ui.components.glass.glassSource
+import com.lilybloom.music.ui.components.glass.rememberLayerGlassBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
+import com.lilybloom.music.ui.components.liquidBubblePress
 import com.lilybloom.music.ui.player.PlayerScrubber
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.listentogether.ListenTogether
@@ -209,7 +216,7 @@ internal fun PartyRoomScreen(
 ) {
     var tab by remember { mutableStateOf(RoomTab.Chat) }
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val roomBackdrop = rememberLayerBackdrop()
+    val roomBackdrop = rememberLayerGlassBackdrop()
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val keyboardOpen = imeBottomPx > 0
@@ -230,16 +237,25 @@ internal fun PartyRoomScreen(
     }
     DisposableEffect(hostActivity) {
         val window = hostActivity?.window
-        val previous = window?.attributes?.softInputMode
-        window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-        onDispose {
-            if (window != null && previous != null) window.setSoftInputMode(previous)
-        }
+        RoomSoftInputPin.acquire(window)
+        onDispose { RoomSoftInputPin.release(window) }
+    }
+    // The pin used to be applied once, so anything that reset the window
+    // mode while the room stayed composed (a sheet or dialog window coming
+    // and going, the gallery picker pausing the activity, an overlapping
+    // room copy disposing late) left the composer floating or buried until
+    // the room was left and re-entered. Reapply on every recomposition,
+    // which covers tab switches and the emoji panel, and again on resume,
+    // which covers returning from the gallery with no state change. The
+    // previous mode is restored only when the last room leaves.
+    SideEffect { RoomSoftInputPin.apply(hostActivity?.window) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        RoomSoftInputPin.apply(hostActivity?.window)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (glassOn) {
             Box(
-                Modifier.fillMaxSize().layerBackdrop(roomBackdrop)
+                Modifier.fillMaxSize().glassSource(roomBackdrop)
                     .background(MaterialTheme.colorScheme.background),
             ) {
                 // Uniform backdrop: a blurred artwork layer broke into a
@@ -601,7 +617,16 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
         RoomTab.Queue to stringResource(R.string.queue),
         RoomTab.Members to stringResource(R.string.listen_together_tab_members),
     )
-    Row(
+    val selectedIndex = labels.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    var rowSize by remember { mutableStateOf(IntSize.Zero) }
+    var held by remember { mutableStateOf(false) }
+    var dragIndex by remember { mutableFloatStateOf(Float.NaN) }
+    val bubbleIndex by animateFloatAsState(
+        targetValue = if (dragIndex.isNaN()) selectedIndex.toFloat() else dragIndex,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+        label = "roomTabBubble",
+    )
+    Box(
         Modifier
             .fillMaxWidth()
             .roomGlass(
@@ -610,37 +635,102 @@ private fun RoomTabs(selected: RoomTab, onSelect: (RoomTab) -> Unit) {
             )
             .padding(4.dp),
     ) {
-        labels.forEach { (tab, label) ->
-            val active = tab == selected
+        if (rowSize.width > 0) {
+            val tabWidth = rowSize.width / labels.size
             Box(
                 Modifier
-                    .weight(1f)
-                    .then(
-                        if (active) {
-                            Modifier.roomGlass(
-                                RoundedCornerShape(percent = 50),
-                                fallbackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
-                                glassAlpha = 0.55f,
-                            )
+                    .offset { IntOffset((bubbleIndex * tabWidth).roundToInt(), 0) }
+                    .width(with(LocalDensity.current) { tabWidth.toDp() })
+                    .height(38.dp)
+                    .liquidBubblePress(held, RoundedCornerShape(percent = 50))
+                    .roomGlass(
+                        RoundedCornerShape(percent = 50),
+                        fallbackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                        glassAlpha = 0.55f,
+                    ),
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .onSizeChanged { rowSize = it }
+                .pointerInput(labels.size) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val tabWidth = size.width / labels.size.toFloat()
+                        if (tabWidth <= 0f) return@awaitEachGesture
+                        fun indexFor(x: Float): Float =
+                            (x / tabWidth - 0.5f).coerceIn(0f, labels.lastIndex.toFloat())
+                        held = true
+                        dragIndex = indexFor(down.position.x)
+                        var dragging = false
+                        var cancelled = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                            if (change == null) break
+                            if (!change.pressed) {
+                                if (dragging && !cancelled) {
+                                    change.consume()
+                                    onSelect(labels[indexFor(change.position.x).roundToInt()].first)
+                                }
+                                break
+                            }
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (!dragging && !cancelled) {
+                                if (kotlin.math.abs(dx) > viewConfiguration.touchSlop &&
+                                    kotlin.math.abs(dx) >= kotlin.math.abs(dy)
+                                ) {
+                                    dragging = true
+                                } else if (kotlin.math.abs(dy) > viewConfiguration.touchSlop &&
+                                    kotlin.math.abs(dy) > kotlin.math.abs(dx)
+                                ) {
+                                    cancelled = true
+                                }
+                            }
+                            if (dragging && !cancelled &&
+                                (change.position.x < -viewConfiguration.touchSlop ||
+                                    change.position.x > size.width + viewConfiguration.touchSlop ||
+                                    change.position.y < -viewConfiguration.touchSlop ||
+                                    change.position.y > size.height + viewConfiguration.touchSlop)
+                            ) {
+                                cancelled = true
+                            }
+                            if (dragging && !cancelled) {
+                                change.consume()
+                                dragIndex = indexFor(change.position.x)
+                            }
+                            if (cancelled) dragIndex = Float.NaN
+                        }
+                        held = false
+                        dragIndex = Float.NaN
+                    }
+                },
+        ) {
+            labels.forEach { (tab, label) ->
+                val active = tab == selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable { onSelect(tab) }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (active) {
+                            MaterialTheme.colorScheme.onSurface
                         } else {
-                            Modifier.clip(RoundedCornerShape(percent = 50))
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        maxLines = 1,
                     )
-                    .clickable { onSelect(tab) }
-                    .padding(vertical = 9.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (active) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                )
+                }
             }
         }
     }

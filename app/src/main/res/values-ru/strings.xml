@@ -964,7 +964,7 @@
 
     <string name="liquid_glass_subtitle">Эффект стекла на панели навигации. Только Android 12+.</string>
 
-    <string name="liquid_glass_unavailable">Требуется Android 12 или новее</string>
+    <string name="liquid_glass_unavailable">Требуется Android 13 или новее</string>
 
     <string name="listen_as">Слушать как</string>
 
