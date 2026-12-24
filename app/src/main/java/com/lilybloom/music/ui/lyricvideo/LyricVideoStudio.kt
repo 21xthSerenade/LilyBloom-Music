@@ -801,33 +801,6 @@ internal fun LyricVideoStudio(
                         }
                     }
                     if (options.background == LyricVideoBackground.CUSTOM_IMAGE) {
-                        val imageChoices = listOf(
-                            LyricVideoCustomImageStyle.BLUR to
-                                stringResource(R.string.lyric_video_custom_image_blur),
-                            LyricVideoCustomImageStyle.SHARP to
-                                stringResource(R.string.lyric_video_custom_image_sharp),
-                            LyricVideoCustomImageStyle.MONO to
-                                stringResource(R.string.lyric_video_custom_image_mono),
-                        )
-                        StylePickerRow(
-                            title = stringResource(
-                                R.string.lyric_video_custom_image_style,
-                            ),
-                            choices = imageChoices,
-                            selectedIndex = imageChoices.indexOfFirst {
-                                it.first == options.customImageStyle
-                            },
-                            placeholder = stringResource(
-                                R.string.lyric_video_custom_image_style_hint,
-                            ),
-                            onSelect = { index ->
-                                haptics.play(Haptic.Tap)
-                                options = options.copy(
-                                    customImageStyle = imageChoices[index].first,
-                                )
-                                saved = false
-                            },
-                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -862,6 +835,33 @@ internal fun LyricVideoStudio(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        val imageChoices = listOf(
+                            LyricVideoCustomImageStyle.BLUR to
+                                stringResource(R.string.lyric_video_custom_image_blur),
+                            LyricVideoCustomImageStyle.SHARP to
+                                stringResource(R.string.lyric_video_custom_image_sharp),
+                            LyricVideoCustomImageStyle.MONO to
+                                stringResource(R.string.lyric_video_custom_image_mono),
+                        )
+                        StylePickerRow(
+                            title = stringResource(
+                                R.string.lyric_video_custom_image_style,
+                            ),
+                            choices = imageChoices,
+                            selectedIndex = imageChoices.indexOfFirst {
+                                it.first == options.customImageStyle
+                            },
+                            placeholder = stringResource(
+                                R.string.lyric_video_custom_image_style_hint,
+                            ),
+                            onSelect = { index ->
+                                haptics.play(Haptic.Tap)
+                                options = options.copy(
+                                    customImageStyle = imageChoices[index].first,
+                                )
+                                saved = false
+                            },
+                        )
                     }
                 }
 
