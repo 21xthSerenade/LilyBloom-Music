@@ -659,11 +659,11 @@ fun GlassStageHost(
     }
 }
 
-/** Consume leftover touches so the player below never receives them. */
+/** Consume leftover touches in Main pass; slides never reach the player below. */
 private fun Modifier.glassStageTouchLock(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) {
-            awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
+            awaitPointerEvent(PointerEventPass.Main).changes.forEach { it.consume() }
         }
     }
 }
