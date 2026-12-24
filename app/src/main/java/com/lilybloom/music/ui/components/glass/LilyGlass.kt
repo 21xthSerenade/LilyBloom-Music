@@ -5,6 +5,7 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import android.view.Choreographer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -416,7 +417,7 @@ fun Modifier.lilyGlass(
     exported: LayerGlassBackdrop? = null,
 ): Modifier {
     rememberGlassGovernorSurface()
-    val quality by androidx.compose.runtime.collectAsState(GlassGovernor.quality)
+    val quality by GlassGovernor.quality.collectAsState()
     val cropLayer = rememberGraphicsLayer()
     val shader = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
