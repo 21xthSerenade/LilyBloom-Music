@@ -50,6 +50,8 @@ object AppUpdateChecker {
     )
 
     private const val CACHE_SUBDIR = "updates"
+    private const val PROMPT_PREFS = "app_update"
+    private const val KEY_PROMPTED_VERSION = "prompted_version"
     private const val PARTIAL_SUFFIX = ".part"
     private const val MAX_RETRIES = 5
     private const val RETRY_BASE_DELAY_MS = 1_000L
@@ -108,6 +110,16 @@ object AppUpdateChecker {
                 )
             }
         }
+    }
+
+    /** One automatic prompt per release; manual update entry points stay available. */
+    fun shouldPrompt(context: Context, version: String): Boolean =
+        context.getSharedPreferences(PROMPT_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_PROMPTED_VERSION, null) != version
+
+    fun markPrompted(context: Context, version: String) {
+        context.getSharedPreferences(PROMPT_PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_PROMPTED_VERSION, version).apply()
     }
 
     /** Wipes any APK left over from a previous run. */

@@ -882,16 +882,14 @@ private fun LilyBloomApp(
     val topPicks by viewModel.topPicks.collectAsStateWithLifecycle()
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
 
-    var updateDialogShown by rememberSaveable { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
-
-    /** The single gate both surfaces read, so the icon can't announce the update a beat before. */
     val updateNotice = updateAvailable
 
     LaunchedEffect(updateNotice) {
-        if (updateNotice != null && !updateDialogShown) {
-            updateDialogShown = true
+        val update = updateNotice ?: return@LaunchedEffect
+        if (AppUpdateChecker.shouldPrompt(context, update.version)) {
+            AppUpdateChecker.markPrompted(context, update.version)
             showUpdateDialog = true
         }
     }
@@ -3040,7 +3038,10 @@ private fun LilyBloomApp(
 
         }
 
-        RemoteBannerHost(Modifier.align(Alignment.TopCenter))
+        RemoteBannerHost(
+            Modifier.align(Alignment.TopCenter),
+            enabled = !showUpdateDialog,
+        )
 
         val playerRaised = showNowPlaying && playerSong != null
 

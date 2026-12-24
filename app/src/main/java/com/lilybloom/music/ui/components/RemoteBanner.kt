@@ -32,8 +32,9 @@ import com.lilybloom.music.data.remoteconfig.RemoteConfig
 
 /** Remote announcement, banner or event notice, dismissible per id. */
 @Composable
-fun RemoteBannerHost(modifier: Modifier = Modifier) {
+fun RemoteBannerHost(modifier: Modifier = Modifier, enabled: Boolean = true) {
     val state by RemoteConfig.state.collectAsStateWithLifecycle()
+    if (!enabled) return
     val notice = state.visibleNotice ?: return
     val context = LocalContext.current
     val shape = RoundedCornerShape(20.dp)
