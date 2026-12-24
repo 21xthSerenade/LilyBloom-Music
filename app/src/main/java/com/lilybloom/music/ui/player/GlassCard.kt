@@ -818,61 +818,31 @@ private fun GlassCardSongCard(
         modifier.glassCardSurface(style, RoundedCornerShape(26.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (compact) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AsyncImage(
-                    model = song.thumbnailUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(16.dp)),
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(song.title, style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold, color = ink, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis)
-                    Text(song.artist, style = MaterialTheme.typography.bodyMedium,
-                        color = ink.copy(alpha = 0.75f), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = onToggleLike, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        stringResource(R.string.glass_card_favorite),
-                        tint = ink, modifier = Modifier.size(26.dp),
-                    )
-                }
-            }
-        } else {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
-                    .height(190.dp).clip(RoundedCornerShape(18.dp)),
+                modifier = Modifier.size(if (compact) 104.dp else 120.dp)
+                    .clip(RoundedCornerShape(28.dp)),
             )
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(song.title, style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold, color = ink, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis)
-                    Text(song.artist, style = MaterialTheme.typography.bodyMedium,
-                        color = ink.copy(alpha = 0.75f), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = onToggleLike, modifier = Modifier.size(44.dp)) {
-                    Icon(
-                        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        stringResource(R.string.glass_card_favorite),
-                        tint = ink, modifier = Modifier.size(26.dp),
-                    )
-                }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(song.title, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold, color = ink, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = MaterialTheme.typography.bodyMedium,
+                    color = ink.copy(alpha = 0.75f), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
+            IconButton(onClick = onToggleLike, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    stringResource(R.string.glass_card_favorite),
+                    tint = ink, modifier = Modifier.size(26.dp),
+                )
             }
         }
         Spacer(Modifier.height(10.dp))
