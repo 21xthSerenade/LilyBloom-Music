@@ -126,9 +126,7 @@ internal fun rememberWeakGlassTier(): Boolean {
 }
 
 
-/** Frame governor over the Kyant0 pipeline: slow frames lower the backdrop
- * resolution and re-record cadence, clean frames raise them back. It only
- * runs while a glass surface is composed, so hidden surfaces sleep. */
+/** Governor: slow frames cut resolution, cadence, dispersion, specular. */
 private object GlassGovernor {
     var quality by mutableIntStateOf(2)
         private set
@@ -141,12 +139,12 @@ private object GlassGovernor {
             if (surfaces <= 0) { lastFrameNs = 0L; return }
             if (lastFrameNs != 0L) {
                 val frameMs = (frameTimeNs - lastFrameNs) / 1_000_000L
-                if (frameMs > 20L) {
+                if (frameMs > 18L) {
                     cleanFrames = 0
-                    if (++slowFrames >= 4 && quality > 0) { quality--; slowFrames = 0 }
-                } else if (frameMs in 1L..20L) {
+                    if (++slowFrames >= 2 && quality > 0) { quality--; slowFrames = 0 }
+                } else if (frameMs in 1L..18L) {
                     slowFrames = 0
-                    if (++cleanFrames >= 360 && quality < 2) { quality++; cleanFrames = 0 }
+                    if (++cleanFrames >= 600 && quality < 2) { quality++; cleanFrames = 0 }
                 }
             }
             lastFrameNs = frameTimeNs
@@ -165,8 +163,10 @@ private object GlassGovernor {
             Choreographer.getInstance().removeFrameCallback(callback)
         }
     }
-    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.3f; 1 -> 0.55f; else -> 1f }
-    fun cadenceMultiplier(): Long = when (quality) { 0 -> 4L; 1 -> 2L; else -> 1L }
+    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.18f; 1 -> 0.4f; else -> 1f }
+    fun cadenceMultiplier(): Long = when (quality) { 0 -> 6L; 1 -> 3L; else -> 1L }
+    fun dispersion(): Float = when (quality) { 0 -> 0f; 1 -> 0.03f; else -> 0.10f }
+    fun specMultiplier(): Float = when (quality) { 0 -> 0.25f; 1 -> 0.6f; else -> 1f }
 }
 
 /** QWEA0 material variants: Regular adaptive tint, Clear dimmed. */
@@ -369,10 +369,10 @@ fun Modifier.liquidGlass(
             blur(blurPx)
         }
     }
-    val governorDispersion = when (governorQuality) { 0 -> 0f; 1 -> 0.05f; else -> 0.10f }
+    val governorDispersion = GlassGovernor.dispersion()
     val effects: BackdropEffectScope.() -> Unit =
         remember(lensHeightPx, lensAmountPx, hasLens, lightDir, material, press,
-            touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier) {
+            touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier, governorQuality) {
         {
             if (hasLens) {
                 qwea0Lens(
@@ -380,7 +380,7 @@ fun Modifier.liquidGlass(
                     refract = lensAmountPx * 2f,
                     dispersion = if (weakTier) governorDispersion / 2f else governorDispersion,
                     lightDir = lightDir,
-                    specStrength = material.specBoost,
+                    specStrength = material.specBoost * GlassGovernor.specMultiplier(),
                     adaptiveTint = material.adaptiveTint,
                     dimAmount = material.dimAmount,
                     press = press.coerceIn(0f, 1f),
