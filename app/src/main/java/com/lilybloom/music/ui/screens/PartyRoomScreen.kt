@@ -550,6 +550,9 @@ private fun RoomQueue(state: ListenTogether.State) {
                         artist = track.artist,
                         thumbnailUrl = track.thumbnailUrl,
                         current = index == state.queue.index,
+                        onClick = if (locked) null else {
+                            { ListenTogether.setTrack(track, 0L, true) }
+                        },
                         trailing = if (locked) null else {
                             {
                                 Box {
