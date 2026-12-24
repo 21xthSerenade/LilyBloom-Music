@@ -816,7 +816,7 @@ private fun GlassCardSongCard(
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     Column(
         modifier.glassCardSurface(style, RoundedCornerShape(26.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (compact) {
             Row(
@@ -837,6 +837,13 @@ private fun GlassCardSongCard(
                         color = ink.copy(alpha = 0.75f), maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                 }
+                IconButton(onClick = onToggleLike, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        stringResource(R.string.glass_card_favorite),
+                        tint = ink, modifier = Modifier.size(26.dp),
+                    )
+                }
             }
         } else {
             AsyncImage(
@@ -846,40 +853,29 @@ private fun GlassCardSongCard(
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false)
                     .height(190.dp).clip(RoundedCornerShape(18.dp)),
             )
-            Text(song.title, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold, color = ink, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-            Text(song.artist, style = MaterialTheme.typography.bodyMedium,
-                color = ink.copy(alpha = 0.75f), maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
-        }
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
             Row(
-                Modifier.clip(RoundedCornerShape(50))
-                    .background(ink.copy(alpha = 0.10f)).padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                GlassCardSegment(
-                    stringResource(R.string.glass_card_audio), !isVideo, ink,
-                ) { if (isVideo) onSelectAudio() }
-                GlassCardSegment(
-                    stringResource(R.string.glass_card_video), isVideo, ink,
-                ) { if (!isVideo) onSelectVideo() }
-            }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onToggleLike, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    stringResource(R.string.glass_card_favorite),
-                    tint = ink,
-                    modifier = Modifier.size(24.dp),
-                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(song.title, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold, color = ink, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(song.artist, style = MaterialTheme.typography.bodyMedium,
+                        color = ink.copy(alpha = 0.75f), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = onToggleLike, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        stringResource(R.string.glass_card_favorite),
+                        tint = ink, modifier = Modifier.size(26.dp),
+                    )
+                }
             }
         }
+        Spacer(Modifier.height(10.dp))
         PlayerScrubber(
             shown = {
                 scrubbing ?: if (durationMs > 0L) {
