@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -74,6 +75,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -156,34 +158,35 @@ internal fun PartyRoomScreen(
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val keyboardOpen = imeBottomPx > 0
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val screenHeightPx = with(density) { configuration.screenHeightDp.dp.roundToPx() }
-        val windowResizedForKeyboard = keyboardOpen &&
-            screenHeightPx - constraints.maxHeight > imeBottomPx / 2
-        val navBottomPx = WindowInsets.navigationBars.getBottom(density)
-        val imePaddingDp = with(density) {
-            maxOf(
-                if (windowResizedForKeyboard) 0 else imeBottomPx,
-                if (keyboardOpen) 0 else navBottomPx,
-            ).toDp()
+        // The window may already resize for the keyboard (adjustResize) or
+        // stay full height behind it (edge to edge), and configuration
+        // height follows the resize, so it cannot tell the two apart. The
+        // tallest height this room has had can: whatever the window shrank
+        // by is already keyboard space, only the rest is padded. This
+        // tracks keyboard resize and any DPI with no fixed numbers.
+        var tallestRoot by remember(configuration.orientation) { mutableStateOf(maxHeight) }
+        if (maxHeight > tallestRoot) {
+            SideEffect { tallestRoot = maxHeight }
         }
+        val resizedBy = (tallestRoot - maxHeight).coerceAtLeast(0.dp)
+        val imeDp = with(density) { imeBottomPx.toDp() }
+        val navDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+        val imePaddingDp = maxOf(
+            (imeDp - resizedBy).coerceAtLeast(0.dp),
+            if (keyboardOpen) 0.dp else navDp,
+        )
         if (glassOn) {
             Box(
                 Modifier.fillMaxSize().layerBackdrop(roomBackdrop)
                     .background(MaterialTheme.colorScheme.background),
             ) {
-                state.playback.track?.thumbnailUrl?.let { url ->
-                    AsyncImage(
-                        model = url.artworkAt(512),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                            .graphicsLayer { scaleX = 1.25f; scaleY = 1.25f }
-                            .blur(80.dp),
-                    )
-                }
+                // Uniform backdrop: a blurred artwork layer broke into a
+                // visible horizontal seam where its bright region ended,
+                // in every tab. Glass sampling a flat theme backdrop stays
+                // even across the whole panel.
                 Box(
                     Modifier.fillMaxSize().background(
-                        MaterialTheme.colorScheme.background.copy(alpha = 0.74f),
+                        MaterialTheme.colorScheme.background,
                     ),
                 )
             }
@@ -422,9 +425,10 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit, compac
             }
             val voteSecondsLeft = ((state.playback.skipVoteEndsAtMs - voteNowMs) / 1000L)
                 .coerceAtLeast(0L).toInt()
+            val voteActive = state.playback.skipVotes > 0 && voteSecondsLeft > 0
             TextButton(
                 onClick = { ListenTogether.voteSkip() },
-                enabled = track != null && !voted,
+                enabled = track != null && !(voted && voteActive),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
@@ -433,16 +437,14 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit, compac
                 Icon(Icons.Rounded.HowToVote, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    when {
-                        state.playback.skipVotes > 0 && voteSecondsLeft > 0 ->
-                            stringResource(
-                                R.string.listen_together_vote_skip_timer,
-                                state.playback.skipVotes,
-                                voteSecondsLeft,
-                            )
-                        state.playback.skipVotes > 0 ->
-                            stringResource(R.string.listen_together_vote_skip_count, state.playback.skipVotes)
-                        else -> stringResource(R.string.listen_together_vote_skip)
+                    if (voteActive) {
+                        stringResource(
+                            R.string.listen_together_vote_skip_timer,
+                            state.playback.skipVotes,
+                            voteSecondsLeft,
+                        )
+                    } else {
+                        stringResource(R.string.listen_together_vote_skip)
                     },
                 )
             }
@@ -658,10 +660,10 @@ private fun RoomLyrics(state: ListenTogether.State) {
     LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
         while (true) {
             position.report(
-                ((ListenTogether.partyPositionMs() ?: 0L) - 350L).coerceAtLeast(0L),
+                ListenTogether.partyPositionMs() ?: 0L,
                 isPlaying = state.playback.isPlaying,
             )
-            delay(250)
+            delay(50)
         }
     }
     fun toggleSub(mode: String) {
@@ -716,23 +718,21 @@ private fun RoomLyrics(state: ListenTogether.State) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = { toggleSub("roman") },
-                enabled = track != null && !lines.isNullOrEmpty(),
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(
                     if (subMode == "roman") MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                ),
+                ).clickable(enabled = track != null && !lines.isNullOrEmpty()) { toggleSub("roman") },
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.Language, contentDescription = "Romanization", tint = if (subMode == "roman") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
-            IconButton(
-                onClick = { toggleSub("translate") },
-                enabled = track != null && !lines.isNullOrEmpty(),
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(
                     if (subMode == "translate") MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                ),
+                ).clickable(enabled = track != null && !lines.isNullOrEmpty()) { toggleSub("translate") },
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = if (subMode == "translate") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
@@ -1064,7 +1064,8 @@ private fun RoomQueue(state: ListenTogether.State) {
                             title = song.title,
                             artist = song.artist,
                             thumbnailUrl = song.thumbnailUrl,
-                            current = isSelected,
+                            current = false,
+                            selected = isSelected,
                             onClick = if (locked) null else {
                                 {
                                     if (selected.isNotEmpty()) {
@@ -1155,8 +1156,18 @@ private fun RoomQueue(state: ListenTogether.State) {
                                     scaleX = 1.02f
                                     scaleY = 1.02f
                                     shadowElevation = 12f
+                                    shape = RoundedCornerShape(16.dp)
+                                    clip = true
                                 }
                             }
+                            .then(
+                                if (isDragging) {
+                                    Modifier.clip(RoundedCornerShape(16.dp))
+                                        .background(MaterialTheme.colorScheme.surface)
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .then(
                                 if (locked) Modifier else Modifier.pointerInput(track.videoId, index) {
                                     detectDragGesturesAfterLongPress(
@@ -1271,6 +1282,7 @@ private fun QueueTrackRow(
     artist: String,
     thumbnailUrl: String?,
     current: Boolean,
+    selected: Boolean = false,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -1280,8 +1292,11 @@ private fun QueueTrackRow(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(
-                if (current) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f),
+                when {
+                    current -> MaterialTheme.colorScheme.onSurface
+                    selected -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f)
+                },
             )
             .then(
                 when {
@@ -1334,7 +1349,16 @@ private fun QueueTrackRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        trailing?.invoke()
+        if (selected) {
+            Icon(
+                Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+        } else {
+            trailing?.invoke()
+        }
     }
 }
 
