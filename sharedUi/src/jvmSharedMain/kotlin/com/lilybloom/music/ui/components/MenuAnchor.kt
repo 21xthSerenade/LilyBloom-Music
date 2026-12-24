@@ -99,29 +99,27 @@ fun Modifier.menuAnchor(onHold: (() -> Unit)? = null): Modifier {
                 MenuAnchor.updateDrag(windowPosition(down.position))
                 val downAt = System.nanoTime()
                 var holdOpened = false
-                while (true) {
-                    val remainingMs = if (currentOnHold != null && !holdOpened) {
-                        HELD_MS - (System.nanoTime() - downAt) / 1_000_000L
-                    } else {
-                        null
-                    }
-                    val event = if (remainingMs != null) {
-                        if (remainingMs <= 0L) {
+                var fingerDown = true
+                val holdJob = if (currentOnHold != null) {
+                    kotlinx.coroutines.CoroutineScope(coroutineContext).launch {
+                        kotlinx.coroutines.delay(HELD_MS)
+                        if (fingerDown) {
                             holdOpened = true
                             currentOnHold?.invoke()
-                            continue
                         }
-                        kotlinx.coroutines.withTimeoutOrNull(remainingMs) {
-                            awaitPointerEvent(PointerEventPass.Initial)
-                        } ?: continue
-                    } else {
-                        awaitPointerEvent(PointerEventPass.Initial)
                     }
+                } else {
+                    null
+                }
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == down.id }
                         ?: event.changes.firstOrNull()
                     if (change == null) break
                     if (holdOpened) change.consume()
                     if (!change.pressed) {
+                        fingerDown = false
+                        holdJob?.cancel()
                         if (System.nanoTime() - downAt >= HELD_NANOS) {
                             windowPosition(change.position)?.let {
                                 MenuAnchor.recordHeldRelease(it)
