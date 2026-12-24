@@ -556,7 +556,7 @@ private fun BandFader(
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.onSurface
-    val knobColor = Color.White
+    val knobColor = MaterialTheme.colorScheme.onSurface
     val range = EqLayout.MANUAL_RANGE_DB
     val latest by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onChange)
@@ -636,11 +636,8 @@ private fun BandFader(
             center = Offset(centreX, knobY + 1.5f),
         )
         val knobRadius = inset * (1f + 0.4f * grow)
-        drawCircle(color = knobColor.copy(alpha = 1f - 0.5f * grow),
+        drawCircle(color = knobColor,
             radius = knobRadius, center = Offset(centreX, knobY))
-        drawCircle(brush = dispersionBrush(), radius = knobRadius,
-            center = Offset(centreX, knobY),
-            style = Stroke(width = (1f + 2f * grow).dp.toPx()))
     }
 }
 
@@ -693,7 +690,7 @@ private fun PercentSliderRow(
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.onSurface
-    val knobColor = Color.White
+    val knobColor = MaterialTheme.colorScheme.onSurface
     val range = EqLayout.TONE_PERCENT_RANGE
     val latest by rememberUpdatedState(percent)
     val currentOnChange by rememberUpdatedState(onChange)
@@ -793,11 +790,8 @@ private fun PercentSliderRow(
                 center = Offset(knobX, centreY + 1.5f),
             )
             val knobRadius = inset * (1f + 0.4f * grow)
-            drawCircle(color = knobColor.copy(alpha = 1f - 0.5f * grow),
+            drawCircle(color = knobColor,
                 radius = knobRadius, center = Offset(knobX, centreY))
-            drawCircle(brush = dispersionBrush(), radius = knobRadius,
-                center = Offset(knobX, centreY),
-                style = Stroke(width = (1f + 2f * grow).dp.toPx()))
         }
     }
 }
@@ -814,7 +808,7 @@ private fun KnobControl(
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.onSurface
-    val knobColor = Color.White
+    val knobColor = MaterialTheme.colorScheme.onSurface
     val rimColor = MaterialTheme.colorScheme.onSurfaceVariant
     val latest by rememberUpdatedState(fraction)
     val currentOnChange by rememberUpdatedState(onFractionChange)
@@ -935,7 +929,7 @@ private fun BalanceControl(
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.onSurface
-    val knobColor = Color.White
+    val knobColor = MaterialTheme.colorScheme.onSurface
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
 
@@ -1122,9 +1116,3 @@ private const val KNOB_SWEEP_ANGLE = 270f
 
 /** Top of the arc, where a centred knob points. */
 private const val KNOB_CENTRE_ANGLE = 270f
-
-
-/** QWEA0-style dispersion ring for pressed knobs. */
-private fun dispersionBrush(): Brush = Brush.sweepGradient(
-    listOf(Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFF7CFFB2),
-        Color(0xFF5FD4FF), Color(0xFFB28DFF), Color(0xFFFF5F6D)))

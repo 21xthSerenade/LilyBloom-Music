@@ -34,7 +34,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -80,9 +79,6 @@ fun LiquidBubbleSlider(
         }
     }
     val label = bubbleLabel ?: derivedLabel
-    val dispersion = Brush.sweepGradient(
-        listOf(Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFF7CFFB2),
-            Color(0xFF5FD4FF), Color(0xFFB28DFF), Color(0xFFFF5F6D)))
     Slider(
         value = value,
         onValueChange = onValueChange,
@@ -93,10 +89,10 @@ fun LiquidBubbleSlider(
         interactionSource = interactionSource,
         modifier = modifier,
         colors = SliderDefaults.colors(
-            thumbColor = Color.White,
+            thumbColor = active,
             activeTrackColor = active,
             inactiveTrackColor = inactive,
-            disabledThumbColor = Color.White,
+            disabledThumbColor = active,
             disabledActiveTrackColor = active.copy(alpha = 0.35f),
             disabledInactiveTrackColor = inactive,
         ),
@@ -115,10 +111,10 @@ fun LiquidBubbleSlider(
                         }
                         .shadow(10.dp, RoundedCornerShape(50), clip = false)
                         .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.62f))
+                        .background(MaterialTheme.colorScheme.surface)
                         .border(
-                            width = 1.5.dp,
-                            brush = dispersion,
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                             shape = RoundedCornerShape(50),
                         )
                         .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -130,7 +126,7 @@ fun LiquidBubbleSlider(
                             fontFeatureSettings = "tnum",
                         ),
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111114),
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                     )
                 }
@@ -142,18 +138,10 @@ fun LiquidBubbleSlider(
                             val scale = 1f + 0.52f * grow
                             scaleX = scale
                             scaleY = scale
-                            alpha = 1f - 0.42f * grow
                         }
                         .shadow(8.dp, CircleShape, clip = false)
                         .clip(CircleShape)
-                        .background(Color.White.copy(
-                            alpha = 0.95f - 0.55f * growState.value))
-                        .border(
-                            width = (0.75f + 1.75f * growState.value).dp,
-                            brush = dispersion,
-                            shape = CircleShape,
-                        )
-                        .liquidGlassRim(CircleShape),
+                        .background(active),
                 )
             }
         },

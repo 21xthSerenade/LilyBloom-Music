@@ -277,17 +277,7 @@ fun ThinSlider(
                 val cx = (size.width * value.coerceIn(0f, 1f))
                     .coerceIn(14.dp.toPx(), size.width - 14.dp.toPx())
                 drawCircle(
-                    brush = Brush.sweepGradient(
-                        listOf(Color(0xFFFF5F6D), Color(0xFFFFC371),
-                            Color(0xFF7CFFB2), Color(0xFF5FD4FF),
-                            Color(0xFFB28DFF), Color(0xFFFF5F6D)),
-                        center = Offset(cx, size.height / 2f)),
-                    radius = 13.dp.toPx(),
-                    center = Offset(cx, size.height / 2f),
-                    style = Stroke(width = 2.5.dp.toPx()),
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.45f),
+                    color = activeColor,
                     radius = 12.dp.toPx(),
                     center = Offset(cx, size.height / 2f),
                 )
