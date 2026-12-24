@@ -70,6 +70,9 @@ class PartySync(
 
     private var lastPartyCode: String? = null
 
+    /** Party seq whose end this device already advanced past. */
+    private var endedSeq = -1L
+
     fun start() {
         jobs += scope.launch {
             ListenTogether.state
@@ -259,7 +262,41 @@ class PartySync(
         if (exo.currentMediaItem?.toSong()?.isDeviceFile() == true) return
 
         if (exo.currentMediaItem?.mediaId != track.videoId) {
+            // Local player already rolled into the next queue track at the end
+            // of the party track: publish that instead of reloading the old
+            // track at its end, which looped the ending.
+            val localId = exo.currentMediaItem?.mediaId
+            val partyIndex = partyQueueIndexOf(party.queue, party.playback, track.videoId)
+            val nextTrack = party.queue.items.getOrNull(partyIndex + 1)
+            val duration = track.durationMs ?: 0L
+            val partyPos = ListenTogether.partyPositionMs() ?: 0L
+            val atEnd = duration > 0L && partyPos >= duration - 2_000L
+            if (!party.controlsLocked && nextTrack != null && localId == nextTrack.videoId && atEnd) {
+                if (endedSeq != target.seq) {
+                    endedSeq = target.seq
+                    ListenTogether.setTrack(nextTrack, exo.currentPosition.coerceAtLeast(0L), true)
+                }
+                return
+            }
             load(party)
+            return
+        }
+        // End of track with nowhere local to roll to: advance the party once
+        // instead of seeking back to the clamped end position forever.
+        if (target.isPlaying && !party.controlsLocked && exo.playbackState == Player.STATE_ENDED) {
+            if (endedSeq != target.seq) {
+                endedSeq = target.seq
+                val partyIndex = partyQueueIndexOf(party.queue, party.playback, track.videoId)
+                val nextTrack = party.queue.items.getOrNull(partyIndex + 1)
+                    ?: if (target.repeatMode == "all") party.queue.items.firstOrNull() else null
+                if (nextTrack != null && target.repeatMode != "one") {
+                    ListenTogether.setTrack(nextTrack, 0L, true)
+                } else if (target.repeatMode == "one") {
+                    ListenTogether.setTrack(track, 0L, true)
+                } else {
+                    ListenTogether.pause()
+                }
+            }
             return
         }
         loadingVideoId = null
