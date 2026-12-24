@@ -2571,5 +2571,7 @@
     <string name="glass_stage_move_vertical">上下移動</string>
     <string name="glass_stage_romanization">羅馬音</string>
     <string name="glass_stage_translate">翻譯</string>
+    <string name="glass_stage_calibrate_gyro">校準陀螺儀</string>
+    <string name="glass_stage_gyro_calibrated">陀螺儀已校準</string>
     <string name="lyric_motion_save">儲存</string>
 </resources>

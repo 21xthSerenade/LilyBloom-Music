@@ -134,15 +134,16 @@ fun LyricMotionStyleButton(
     discSize: Dp = 34.dp,
     iconSize: Dp = 19.dp,
     themeAware: Boolean = false,
+    showActiveState: Boolean = true,
 ) {
     val settings = PlayerSettings
     val selected by settings.lyricMotionStyle.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     var open by remember { mutableStateOf(false) }
-    val active = selected != LyricMotionStyle.KaraokeSweep
+    val active = showActiveState && selected != LyricMotionStyle.KaraokeSweep
     val chrome = LocalPlayerChrome.current
     val discAlpha by animateFloatAsState(
-        targetValue = if (active) 0.34f else 0.18f,
+        targetValue = if (!showActiveState) 0f else if (active) 0.34f else 0.18f,
         label = "lyricMotionDisc",
     )
     val description = stringResource(Res.string.lyric_motion_style)

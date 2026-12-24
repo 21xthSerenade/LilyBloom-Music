@@ -2577,5 +2577,7 @@
     <string name="glass_stage_move_vertical">เลื่อนขึ้นลง</string>
     <string name="glass_stage_romanization">ถอดเป็นอักษรโรมัน</string>
     <string name="glass_stage_translate">แปล</string>
+    <string name="glass_stage_calibrate_gyro">ปรับเทียบไจโร</string>
+    <string name="glass_stage_gyro_calibrated">ปรับเทียบไจโรแล้ว</string>
     <string name="lyric_motion_save">บันทึก</string>
 </resources>

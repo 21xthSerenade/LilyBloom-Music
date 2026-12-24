@@ -2557,5 +2557,7 @@
     <string name="glass_stage_move_vertical">Yukarı/aşağı kaydır</string>
     <string name="glass_stage_romanization">Romanizasyon</string>
     <string name="glass_stage_translate">Çevir</string>
+    <string name="glass_stage_calibrate_gyro">Jiroskopu kalibre et</string>
+    <string name="glass_stage_gyro_calibrated">Jiroskop kalibre edildi</string>
     <string name="lyric_motion_save">Kaydet</string>
 </resources>

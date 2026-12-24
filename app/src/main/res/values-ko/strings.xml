@@ -2447,5 +2447,7 @@
     <string name="glass_stage_move_vertical">상하 이동</string>
     <string name="glass_stage_romanization">로마자 표기</string>
     <string name="glass_stage_translate">번역</string>
+    <string name="glass_stage_calibrate_gyro">자이로 보정</string>
+    <string name="glass_stage_gyro_calibrated">자이로 보정됨</string>
     <string name="lyric_motion_save">저장</string>
 </resources>

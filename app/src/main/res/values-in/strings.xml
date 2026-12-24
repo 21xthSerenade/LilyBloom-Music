@@ -2587,5 +2587,7 @@
     <string name="glass_stage_move_vertical">Geser atas/bawah</string>
     <string name="glass_stage_romanization">Romanisasi</string>
     <string name="glass_stage_translate">Terjemahkan</string>
+    <string name="glass_stage_calibrate_gyro">Kalibrasi gyro</string>
+    <string name="glass_stage_gyro_calibrated">Gyro terkalibrasi</string>
     <string name="lyric_motion_save">Simpan</string>
 </resources>

@@ -2465,5 +2465,7 @@
     <string name="glass_stage_move_vertical">Flytta upp/ner</string>
     <string name="glass_stage_romanization">Romanisering</string>
     <string name="glass_stage_translate">Översätt</string>
+    <string name="glass_stage_calibrate_gyro">Kalibrera gyro</string>
+    <string name="glass_stage_gyro_calibrated">Gyro kalibrerad</string>
     <string name="lyric_motion_save">Spara</string>
 </resources>

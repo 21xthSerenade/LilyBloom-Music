@@ -2589,5 +2589,7 @@
     <string name="glass_stage_move_vertical">上下に移動</string>
     <string name="glass_stage_romanization">ローマ字</string>
     <string name="glass_stage_translate">翻訳</string>
+    <string name="glass_stage_calibrate_gyro">ジャイロを校正</string>
+    <string name="glass_stage_gyro_calibrated">ジャイロ校正済み</string>
     <string name="lyric_motion_save">保存</string>
 </resources>

@@ -2653,5 +2653,7 @@
     <string name="glass_stage_move_vertical">Przesuń góra/dół</string>
     <string name="glass_stage_romanization">Romanizacja</string>
     <string name="glass_stage_translate">Tłumacz</string>
+    <string name="glass_stage_calibrate_gyro">Kalibruj żyroskop</string>
+    <string name="glass_stage_gyro_calibrated">Żyroskop skalibrowany</string>
     <string name="lyric_motion_save">Zapisz</string>
 </resources>

@@ -2600,5 +2600,7 @@
     <string name="glass_stage_move_vertical">ऊपर/नीचे खिसकाएँ</string>
     <string name="glass_stage_romanization">रोमनीकरण</string>
     <string name="glass_stage_translate">अनुवाद करें</string>
+    <string name="glass_stage_calibrate_gyro">जायरो कैलिब्रेट करें</string>
+    <string name="glass_stage_gyro_calibrated">जायरो कैलिब्रेट हो गया</string>
     <string name="lyric_motion_save">सहेजें</string>
 </resources>

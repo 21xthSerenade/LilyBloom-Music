@@ -2645,5 +2645,7 @@
     <string name="glass_stage_move_vertical">Сдвинуть вверх/вниз</string>
     <string name="glass_stage_romanization">Романизация</string>
     <string name="glass_stage_translate">Перевести</string>
+    <string name="glass_stage_calibrate_gyro">Калибровать гироскоп</string>
+    <string name="glass_stage_gyro_calibrated">Гироскоп откалиброван</string>
     <string name="lyric_motion_save">Сохранить</string>
 </resources>

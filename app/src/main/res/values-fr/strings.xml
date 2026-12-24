@@ -2606,5 +2606,7 @@
     <string name="glass_stage_move_vertical">Déplacer haut/bas</string>
     <string name="glass_stage_romanization">Romanisation</string>
     <string name="glass_stage_translate">Traduire</string>
+    <string name="glass_stage_calibrate_gyro">Calibrer le gyroscope</string>
+    <string name="glass_stage_gyro_calibrated">Gyroscope calibré</string>
     <string name="lyric_motion_save">Enregistrer</string>
 </resources>

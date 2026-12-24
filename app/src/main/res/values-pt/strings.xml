@@ -2610,5 +2610,7 @@
     <string name="glass_stage_move_vertical">Mover para cima/baixo</string>
     <string name="glass_stage_romanization">Romanização</string>
     <string name="glass_stage_translate">Traduzir</string>
+    <string name="glass_stage_calibrate_gyro">Calibrar giroscópio</string>
+    <string name="glass_stage_gyro_calibrated">Giroscópio calibrado</string>
     <string name="lyric_motion_save">Salvar</string>
 </resources>

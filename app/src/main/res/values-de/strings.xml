@@ -2600,5 +2600,7 @@
     <string name="glass_stage_move_vertical">Hoch/runter verschieben</string>
     <string name="glass_stage_romanization">Romanisierung</string>
     <string name="glass_stage_translate">Übersetzen</string>
+    <string name="glass_stage_calibrate_gyro">Gyro kalibrieren</string>
+    <string name="glass_stage_gyro_calibrated">Gyro kalibriert</string>
     <string name="lyric_motion_save">Speichern</string>
 </resources>

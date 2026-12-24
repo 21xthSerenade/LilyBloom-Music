@@ -2494,5 +2494,7 @@
     <string name="glass_stage_move_vertical">Move up/down</string>
     <string name="glass_stage_romanization">Romanization</string>
     <string name="glass_stage_translate">Translate</string>
+    <string name="glass_stage_calibrate_gyro">Calibrate gyro</string>
+    <string name="glass_stage_gyro_calibrated">Gyro calibrated</string>
     <string name="lyric_motion_save">Save</string>
 </resources>
