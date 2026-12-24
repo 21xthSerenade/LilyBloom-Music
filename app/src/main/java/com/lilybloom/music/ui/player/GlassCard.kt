@@ -1341,21 +1341,39 @@ private fun GlassCardSetup(
                     }
                 }
                 if (source == GlassCardSource.Photo) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Text(
-                            stringResource(R.string.glass_card_change_photo),
-                            color = ink, style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.clickable(onClick = onPickPhoto)
-                                .padding(vertical = 6.dp),
-                        )
-                        if (photo.bitmap != null) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier.weight(1f).height(54.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(ink)
+                                .clickable(onClick = onPickPhoto),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
-                                stringResource(R.string.glass_card_remove_photo),
-                                color = ink.copy(alpha = 0.75f),
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.clickable(onClick = onRemovePhoto)
-                                    .padding(vertical = 6.dp),
+                                stringResource(R.string.glass_card_change_photo),
+                                color = MaterialTheme.colorScheme.surface,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
                             )
+                        }
+                        if (photo.bitmap != null) {
+                            Box(
+                                Modifier.weight(1f).height(54.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(50))
+                                    .clickable(onClick = onRemovePhoto),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    stringResource(R.string.glass_card_remove_photo),
+                                    color = ink,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                     if (photo.bitmap != null) {
