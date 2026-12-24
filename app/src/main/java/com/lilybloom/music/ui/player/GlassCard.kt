@@ -439,7 +439,7 @@ fun GlassCardHost(
     }
 
 
-    val tilt = rememberGlassCardTilt(motion3d)
+    val tilt = rememberGlassCardTilt(motion3d, orientation)
     val backdrop = rememberLayerBackdrop()
     val usePhoto = source == GlassCardSource.Photo && photo.bitmap != null
     val depthOn = usePhoto && depth && photo.cutout?.background != null
@@ -481,8 +481,10 @@ fun GlassCardHost(
                             modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
                                 rotationY = 11f + tilt.x * -7f
                                 rotationX = -tilt.y * 5f
-                                translationX = tilt.x * 8f
-                                translationY = tilt.y * 6f
+                                translationX = tilt.x * 10f
+                                translationY = tilt.y * 8f
+                                scaleX = 1f + kotlin.math.abs(tilt.x) * 0.012f
+                                scaleY = 1f + kotlin.math.abs(tilt.y) * 0.012f
                                 cameraDistance = 12f * density
                             },
                         )
@@ -494,8 +496,10 @@ fun GlassCardHost(
                             modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
                                 rotationY = -11f + tilt.x * 6f
                                 rotationX = -tilt.y * 5f
-                                translationX = tilt.x * 10f
-                                translationY = tilt.y * 6f
+                                translationX = tilt.x * 12f
+                                translationY = tilt.y * 8f
+                                scaleX = 1f + kotlin.math.abs(tilt.x) * 0.012f
+                                scaleY = 1f + kotlin.math.abs(tilt.y) * 0.012f
                                 cameraDistance = 12f * density
                             },
                         )
@@ -550,10 +554,13 @@ fun GlassCardHost(
 }
 
 @Composable
-private fun rememberGlassCardTilt(enabled: Boolean): Offset {
+private fun rememberGlassCardTilt(
+    enabled: Boolean,
+    orientation: GlassCardOrientation,
+): Offset {
     val context = LocalContext.current
     var tilt by remember { mutableStateOf(Offset.Zero) }
-    DisposableEffect(enabled) {
+    DisposableEffect(enabled, orientation) {
         if (!enabled) {
             tilt = Offset.Zero
             return@DisposableEffect onDispose { }
@@ -562,33 +569,58 @@ private fun rememberGlassCardTilt(enabled: Boolean): Offset {
         val sensor = manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
             ?: manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        var baseX: Float? = null
-        var baseY: Float? = null
+        var baseRoll: Float? = null
+        var basePitch: Float? = null
+        var calibrationSamples = 0
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                val (x, y) = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                // Roll drives horizontal parallax, pitch vertical. In
+                // landscape the device axes swap, so map pitch and roll
+                // onto the screen axes of the current orientation.
+                val (roll, pitch) = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
                     val matrix = FloatArray(9)
                     val angles = FloatArray(3)
                     SensorManager.getRotationMatrixFromVector(matrix, event.values)
                     SensorManager.getOrientation(matrix, angles)
-                    (angles[2] * 6f) to (angles[1] * 6f)
+                    val devicePitch = angles[1]
+                    val deviceRoll = angles[2]
+                    if (orientation == GlassCardOrientation.Landscape) {
+                        devicePitch to -deviceRoll
+                    } else {
+                        deviceRoll to devicePitch
+                    }
                 } else {
                     val gx = event.values.getOrNull(0) ?: return
                     val gy = event.values.getOrNull(1) ?: return
-                    gx to gy
+                    if (orientation == GlassCardOrientation.Landscape) {
+                        (gy / 9.81f) to (-gx / 9.81f)
+                    } else {
+                        (gx / 9.81f) to (gy / 9.81f)
+                    }
                 }
-                if (baseX == null) { baseX = x; baseY = y }
-                // Slow recentre so the resting pose stays the neutral pose.
-                baseX = (baseX ?: x) + (x - (baseX ?: x)) * 0.002f
-                baseY = (baseY ?: y) + (y - (baseY ?: y)) * 0.002f
+                if (calibrationSamples < 8) {
+                    // Neutral calibration from the first stable samples.
+                    baseRoll = if (baseRoll == null) roll else
+                        (baseRoll!! * calibrationSamples + roll) / (calibrationSamples + 1)
+                    basePitch = if (basePitch == null) pitch else
+                        (basePitch!! * calibrationSamples + pitch) / (calibrationSamples + 1)
+                    calibrationSamples++
+                    return
+                }
+                baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.002f
+                basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.002f
                 fun axis(delta: Float): Float {
-                    val value = (delta / 2.0f).coerceIn(-1f, 1f)
+                    val value = (delta / 0.42f).coerceIn(-1f, 1f)
                     return if (kotlin.math.abs(value) < 0.015f) 0f else value
                 }
-                val target = Offset(axis(x - (baseX ?: x)), axis(y - (baseY ?: y)))
+                val target = Offset(
+                    axis(roll - (baseRoll ?: roll)),
+                    axis(pitch - (basePitch ?: pitch)),
+                )
+                // Low-pass smoothing: responsive, no jitter at rest.
                 tilt = Offset(
-                    tilt.x + (target.x - tilt.x) * 0.30f,
-                    tilt.y + (target.y - tilt.y) * 0.30f,
+                    tilt.x + (target.x - tilt.x) * 0.28f,
+                    tilt.y + (target.y - tilt.y) * 0.28f,
                 )
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -711,7 +743,7 @@ private fun GlassCardBase(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().blur(34.dp)
-                .graphicsLayer { translationX = tilt.x * -10f; translationY = tilt.y * -8f },
+                .graphicsLayer { translationX = tilt.x * -12f; translationY = tilt.y * -9f },
         )
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f)))
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
