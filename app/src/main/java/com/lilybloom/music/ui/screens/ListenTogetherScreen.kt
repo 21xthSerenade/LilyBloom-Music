@@ -842,9 +842,7 @@ internal fun PartyChat(
     // in case the first request landed while it still held window focus.
     LaunchedEffect(replyTo?.id) {
         if (replyTo != null && !muted) {
-            // Let the menu popup finish handing window focus back and the
-            // room re-pin soft input before the IME opens, or the window
-            // resizes under the inset and the composer floats far away.
+            // Let the menu popup hand window focus back first.
             kotlinx.coroutines.delay(160L)
             focusComposer()
         }
@@ -852,16 +850,6 @@ internal fun PartyChat(
     val pinnedMessage = messages.firstOrNull { it.id == pinnedMessageId && !it.deleted }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    // Emoji panel, gallery return and draft edits recompose the chat, not
-    // the room around it, so the room's soft-input pin is reapplied here
-    // too. No-op while the pin already holds.
-    SideEffect {
-        var ctx: android.content.Context? = context
-        while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) {
-            ctx = ctx.baseContext
-        }
-        RoomSoftInputPin.apply((ctx as? android.app.Activity)?.window)
-    }
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->

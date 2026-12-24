@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -130,12 +129,6 @@ import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.player.LyricMotionStyleButton
 import com.lilybloom.music.ui.player.SyncedLyricsPanel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import android.app.Activity
-import android.view.Window
-import android.view.WindowManager
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
@@ -143,55 +136,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 private enum class RoomTab { Chat, Lyrics, Queue, Members }
-
-/**
- * The room's soft-input pin, reference counted across overlapping room
- * compositions. AnimatedContent keeps the exiting room composed while the
- * entering one starts, so a plain capture-and-restore lets the old room's
- * dispose restore a stale mode over the new room's pin and the composer
- * relapses until the room is left and re-entered. The first acquire captures
- * the mode to restore, later acquires only deepen the count, and the restore
- * happens once, when the last room leaves. Main thread only, like the
- * composition and lifecycle callbacks that call it.
- */
-internal object RoomSoftInputPin {
-    private var depth = 0
-    private var previousMode: Int? = null
-
-    fun acquire(window: Window?) {
-        if (window == null) return
-        if (depth == 0) {
-            val current = window.attributes.softInputMode
-            // A mode already pinned with nobody holding it is a leak from an
-            // earlier room, not a mode worth restoring to the rest of the app.
-            previousMode = current.takeIf {
-                it and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST !=
-                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-            } ?: WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED
-        }
-        depth++
-        apply(window)
-    }
-
-    /** Re-pin if anything reset the window mode while a room is composed. */
-    fun apply(window: Window?) {
-        if (window == null || depth == 0) return
-        if (window.attributes.softInputMode !=
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-        ) {
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-        }
-    }
-
-    fun release(window: Window?) {
-        if (window == null || depth == 0) return
-        depth--
-        if (depth == 0) {
-            previousMode?.let(window::setSoftInputMode)
-            previousMode = null
-        }
-    }
-}
 
 /**
  * The room as one full screen: song card, info pill, and four tabs whose panels
@@ -212,59 +156,8 @@ internal fun PartyRoomScreen(
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val roomBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
-    val imeBottomPx = WindowInsets.ime.getBottom(density)
-    val navBottomPx = WindowInsets.navigationBars.getBottom(density)
-    val keyboardOpen = imeBottomPx > 0
-    // The manifest leaves soft input unspecified, so the system resizes the
-    // window for the keyboard and Compose still reports the full IME inset:
-    // padding by that inset inside the already-shrunk window doubles the
-    // keyboard height and floats the composer far above it. Guessing the
-    // resize from layout height failed here because this screen sits inside
-    // AnimatedContent, whose content constraints stay full height. Pin the
-    // room to adjustNothing instead: the window never resizes or pans, and
-    // the live IME inset alone lifts the composer, tracking keyboard resize
-    // and any DPI with no fixed numbers.
-    val context = LocalContext.current
-    val hostActivity = remember(context) {
-        var ctx: android.content.Context? = context
-        while (ctx is android.content.ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
-        ctx as? Activity
-    }
-    DisposableEffect(hostActivity) {
-        val window = hostActivity?.window
-        RoomSoftInputPin.acquire(window)
-        onDispose { RoomSoftInputPin.release(window) }
-    }
-    // Popup windows (the reply menu) can reset the window mode when they
-    // hand focus back; re-pin on every recomposition and on resume so the
-    // composer never relapses into the doubled-inset float.
-    SideEffect { RoomSoftInputPin.apply(hostActivity?.window) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        RoomSoftInputPin.apply(hostActivity?.window)
-    }
-    // Pad only the IME inset the system resize did not already take.
-    var decorHeightPx by remember { mutableIntStateOf(0) }
-    DisposableEffect(hostActivity) {
-        val decor = hostActivity?.window?.decorView
-        decorHeightPx = decor?.height ?: 0
-        val listener = android.view.View.OnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-            decorHeightPx = bottom - top
-        }
-        decor?.addOnLayoutChangeListener(listener)
-        onDispose { decor?.removeOnLayoutChangeListener(listener) }
-    }
-    val maxWindowHeightPx = remember(hostActivity, decorHeightPx) {
-        val window = hostActivity?.window
-        if (window != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            val wm = hostActivity.getSystemService(android.view.WindowManager::class.java)
-            wm?.maximumWindowMetrics?.bounds?.height() ?: decorHeightPx
-        } else {
-            decorHeightPx
-        }
-    }
-    val resizedByPx = (maxWindowHeightPx - decorHeightPx).coerceAtLeast(0)
-    val imeRemainderPx = (imeBottomPx - resizedByPx).coerceAtLeast(0)
-    val bottomPadPx = if (keyboardOpen) imeRemainderPx else navBottomPx
+    val keyboardOpen = WindowInsets.ime.getBottom(density) > 0
+    // Manifest adjustResize plus this one inset pad: composer sits above IME.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (glassOn) {
             Box(
@@ -287,7 +180,7 @@ internal fun PartyRoomScreen(
         Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(bottom = with(density) { bottomPadPx.toDp() })
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             .padding(horizontal = 16.dp, vertical = if (keyboardOpen) 6.dp else 10.dp),
     ) {
         RoomSongCard(state, onBack, compact = keyboardOpen)
@@ -681,6 +574,7 @@ private fun RoomLyrics(state: ListenTogether.State) {
     var lines by remember(track?.videoId) { mutableStateOf<List<LyricLine>?>(null) }
     var subLines by remember(track?.videoId) { mutableStateOf<List<LyricLine>?>(null) }
     var subMode by remember(track?.videoId) { mutableStateOf<String?>(null) }
+    var subJob by remember(track?.videoId) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var looking by remember(track?.videoId) { mutableStateOf(track != null) }
     val position = remember { PlaybackPosition() }
     val scope = rememberCoroutineScope()
@@ -700,35 +594,40 @@ private fun RoomLyrics(state: ListenTogether.State) {
             return@LaunchedEffect
         }
         lines = null
-        looking = true
-        var attempt = 0
-        while (true) {
-            val duration = current.durationMs?.takeIf { it > 0L }
+        looking = sources.isNotEmpty()
+        if (sources.isEmpty()) return@LaunchedEffect
+        var duration = 0L
+        repeat(8) {
+            duration = current.durationMs?.takeIf { it > 0L }
                 ?: ListenTogether.localTrackDurationMs.value.takeIf { it > 0L }
                 ?: state.queue.items.firstOrNull { it.videoId == current.videoId }?.durationMs ?: 0L
-            val found = if (sources.isEmpty() || duration <= 0L) {
-                null
-            } else {
-                runCatching {
-                    LyricsRepository.lyrics(
-                        current.videoId, current.title, current.artist,
-                        duration, null, sources,
-                        AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
-                    )
-                }.getOrNull()
-            }
-            if (!found?.lines.isNullOrEmpty()) {
-                lines = found?.lines
-                looking = false
-                break
-            }
-            attempt++
-            if (attempt >= 6) {
-                lines = found?.lines
-                looking = false
-                break
-            }
-            delay(if (duration <= 0L) 400L else 600L * attempt)
+            if (duration > 0L) return@repeat
+            delay(400L)
+        }
+        if (duration <= 0L) {
+            looking = false
+            return@LaunchedEffect
+        }
+        val found = runCatching {
+            LyricsRepository.lyrics(
+                current.videoId, current.title, current.artist,
+                duration, null, sources,
+                AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+            )
+        }.getOrNull()
+        lines = found?.lines
+        looking = false
+    }
+    LaunchedEffect(track?.videoId, lines) {
+        val current = track ?: return@LaunchedEffect
+        val source = lines.orEmpty()
+        if (source.isEmpty()) return@LaunchedEffect
+        val target = AppSettings.translationLanguage.value.ifBlank {
+            java.util.Locale.getDefault().language.ifBlank { "en" }
+        }
+        coroutineScope {
+            launch { runCatching { LyricsTranslation.romanize(current.videoId, source, target) } }
+            launch { runCatching { LyricsTranslation.translate(current.videoId, source, target) } }
         }
     }
     LaunchedEffect(state.queue.index, state.queue.items.map { it.videoId }) {
@@ -764,22 +663,28 @@ private fun RoomLyrics(state: ListenTogether.State) {
         val source = lines.orEmpty()
         if (source.isEmpty()) return
         if (subMode == mode) {
+            subJob?.cancel()
             subMode = null
             subLines = null
             return
         }
         subMode = mode
-        scope.launch {
+        subLines = null
+        subJob?.cancel()
+        subJob = scope.launch {
             val target = AppSettings.translationLanguage.value.ifBlank {
                 java.util.Locale.getDefault().language.ifBlank { "en" }
             }
-            subLines = when (mode) {
+            val result = when (mode) {
                 "roman" -> (LyricsTranslation.romanize(current.videoId, source, target)
                     as? LyricsTranslation.RomanizationResult.Romanized)?.lines
                 else -> (LyricsTranslation.translate(current.videoId, source, target)
                     as? LyricsTranslation.Result.Translated)?.lines
             }
-            if (subLines == null && subMode == mode) subMode = null
+            if (track?.videoId == current.videoId && subMode == mode) {
+                subLines = result
+                if (result == null) subMode = null
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {
