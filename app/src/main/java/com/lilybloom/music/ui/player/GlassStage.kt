@@ -16,6 +16,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -84,6 +85,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -115,6 +117,11 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -136,6 +143,7 @@ import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
 import com.lilybloom.music.ui.poster.PosterSubjectCutout
 import com.lilybloom.music.ui.poster.cutOutPerson
 import com.lilybloom.music.ui.poster.loadPosterPhoto
@@ -482,14 +490,27 @@ fun GlassStageHost(
         if (stage != GlassStageStage.Display) forceOrientation(landscape = true)
         onDispose { }
     }
-    DisposableEffect(activity) {
-        val window = activity?.window
-        val insets = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        insets?.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        insets?.hide(WindowInsetsCompat.Type.statusBars())
+    val hostView = LocalView.current
+    DisposableEffect(activity, hostView, stage) {
+        // The player lives in a bottom-sheet dialog window; hiding only the
+        // activity bars leaves that window's status bar visible.
+        val windows = listOfNotNull(
+            activity?.window,
+            (hostView.parent as? DialogWindowProvider)?.window,
+        ).distinct()
+        val controllers = windows.map {
+            WindowCompat.getInsetsController(it, it.decorView).apply {
+                systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
         onDispose {
-            insets?.show(WindowInsetsCompat.Type.statusBars())
+            controllers.forEach { it.show(WindowInsetsCompat.Type.systemBars()) }
+        }
+    }
+    DisposableEffect(activity) {
+        onDispose {
             if (!exiting) {
                 originalOrientation?.let { activity?.requestedOrientation = it }
             }
@@ -520,7 +541,7 @@ fun GlassStageHost(
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             }
-            CompositionLocalProvider(LocalAppBackdrop provides sheetBackdrop) {
+            CompositionLocalProvider(LocalAppBackdrop provides sheetBackdrop, LocalLiquidGlassStaticCache provides true) {
     when (stage) {
         GlassStageStage.Display -> {
             GlassStageDisplaySheet(
@@ -597,10 +618,10 @@ fun GlassStageHost(
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             GlassStageBase(song, photo, usePhoto, depthOn, tilt)
         }
-        CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
+        CompositionLocalProvider(LocalAppBackdrop provides backdrop, LocalLiquidGlassStaticCache provides true) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                    .padding(start = 38.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                    .padding(start = 54.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             ) {
                 var cardWidth = (maxWidth * 0.23f).coerceIn(176.dp, 224.dp)
                 var panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
@@ -620,12 +641,12 @@ fun GlassStageHost(
                         liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
                         onModeMenu = { showModeMenu = true },
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = 11f + tilt.x * -13f
-                            rotationX = -tilt.y * 9f
-                            translationX = tilt.x * 20f
-                            translationY = tilt.y * 15f
+                            rotationY = 11f + tilt.value.x * -13f
+                            rotationX = -tilt.value.y * 9f
+                            translationX = tilt.value.x * 20f
+                            translationY = tilt.value.y * 15f
                             cameraDistance = 12f * density
-                        }.glassStageTouchLock(),
+                        },
                     )
                     Spacer(Modifier.weight(1f))
                     GlassStagePanel(
@@ -635,12 +656,12 @@ fun GlassStageHost(
                         lyricSubMode, lyricSubLoading, ::toggleLyricSub,
                         onSettings = { openSetup() },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = -11f + tilt.x * 12f
-                            rotationX = -tilt.y * 9f
-                            translationX = tilt.x * 22f
-                            translationY = tilt.y * 15f
+                            rotationY = -11f + tilt.value.x * 12f
+                            rotationX = -tilt.value.y * 9f
+                            translationX = tilt.value.x * 22f
+                            translationY = tilt.value.y * 15f
                             cameraDistance = 12f * density
-                        }.glassStageTouchLock(),
+                        },
                     )
                 }
             }
@@ -668,19 +689,32 @@ fun GlassStageHost(
     }
 }
 
-/** Consume leftover touches in Main pass; slides never reach the player below. */
-private fun Modifier.glassStageTouchLock(): Modifier = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) {
-            awaitPointerEvent(PointerEventPass.Main).changes.forEach { it.consume() }
-        }
-    }
+private val GlassStageNestedScroll = object : NestedScrollConnection {
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset = available
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
 }
 
+/** Consume only leftover touches, so queue and sliders keep their drags. */
+private fun Modifier.glassStageTouchLock(): Modifier =
+    nestedScroll(GlassStageNestedScroll).pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Final).changes.forEach {
+                    if (!it.isConsumed) it.consume()
+                }
+            }
+        }
+    }
+
 @Composable
-private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0): Offset {
+private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0): State<Offset> {
     val context = LocalContext.current
-    var tilt by remember { mutableStateOf(Offset.Zero) }
+    val tiltState = remember { mutableStateOf(Offset.Zero) }
+    var tilt by tiltState
     DisposableEffect(enabled, calibrateRequest) {
         if (!enabled) {
             tilt = Offset.Zero
@@ -743,7 +777,8 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
         }
         onDispose { manager?.unregisterListener(listener) }
     }
-    return if (enabled) tilt else Offset.Zero
+    if (!enabled && tilt != Offset.Zero) tilt = Offset.Zero
+    return tiltState
 }
 
 /** Fitted photo rect inside the scene; portrait keeps to the middle band. */
@@ -799,7 +834,7 @@ private fun GlassStageBase(
     photo: GlassStagePhoto,
     usePhoto: Boolean,
     depthOn: Boolean,
-    tilt: Offset,
+    tilt: State<Offset>,
 ) {
     val bitmap = photo.bitmap
     if (!usePhoto || bitmap == null) {
@@ -810,8 +845,8 @@ private fun GlassStageBase(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(30.dp)
                     .graphicsLayer {
-                        translationX = tilt.x * -26f
-                        translationY = tilt.y * -18f
+                        translationX = tilt.value.x * -26f
+                        translationY = tilt.value.y * -18f
                         scaleX = 1.08f
                         scaleY = 1.08f
                     },
@@ -825,8 +860,8 @@ private fun GlassStageBase(
                 modifier = Modifier.align(Alignment.Center).offset(x = (-24).dp)
                     .size(artSize).clip(RoundedCornerShape(20.dp))
                     .graphicsLayer {
-                        translationX = tilt.x * -30f
-                        translationY = tilt.y * -20f
+                        translationX = tilt.value.x * -30f
+                        translationY = tilt.value.y * -20f
                     },
             )
         }
@@ -842,7 +877,7 @@ private fun GlassStageBase(
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().blur(34.dp)
-                .graphicsLayer { translationX = tilt.x * -26f; translationY = tilt.y * -18f; scaleX = 1.10f; scaleY = 1.10f },
+                .graphicsLayer { translationX = tilt.value.x * -26f; translationY = tilt.value.y * -18f; scaleX = 1.10f; scaleY = 1.10f },
         )
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
@@ -862,8 +897,8 @@ private fun GlassStageBase(
                 .size(with(dens) { rect.width.toDp() }, with(dens) { rect.height.toDp() })
                 .featherEdges(0.08f)
                 .graphicsLayer {
-                    translationX = tilt.x * -18f
-                    translationY = tilt.y * -13f
+                    translationX = tilt.value.x * -18f
+                    translationY = tilt.value.y * -13f
                 },
         )
         val cutout = photo.cutout
@@ -885,10 +920,10 @@ private fun GlassStageBase(
                         with(dens) { (rect.height * (b.bottom - b.top)).toDp() },
                     )
                     .graphicsLayer {
-                        rotationY = tilt.x * 7f
-                        rotationX = -tilt.y * 5f
-                        translationX = tilt.x * 38f
-                        translationY = tilt.y * 27f
+                        rotationY = tilt.value.x * 7f
+                        rotationX = -tilt.value.y * 5f
+                        translationX = tilt.value.x * 38f
+                        translationY = tilt.value.y * 27f
                         scaleX = 1.03f
                         scaleY = 1.03f
                         cameraDistance = 14f * density
@@ -959,13 +994,14 @@ private fun GlassStageSongCard(
 ) {
     val ink = glassStageInk(style)
     var scrubbing by remember { mutableStateOf<Float?>(null) }
+    var videoControls by remember(song.videoId) { mutableStateOf(!isVideo) }
     BoxWithConstraints(
         modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
     ) {
-        val artworkHeight = (maxHeight * 0.38f).coerceIn(104.dp, 152.dp)
+        val artworkHeight = (maxHeight * 0.46f).coerceIn(116.dp, 184.dp)
         Column(
             Modifier.fillMaxSize().padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
         Box(
             Modifier.fillMaxWidth().height(artworkHeight)
@@ -977,18 +1013,41 @@ private fun GlassStageSongCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            if (isVideo) {
+                AndroidMusicVideo(
+                    videoId = song.videoId,
+                    fit = false,
+                    onRenderedChanged = {},
+                    modifier = Modifier.fillMaxSize(),
+                    priority = 2,
+                )
+                Box(Modifier.fillMaxSize().clickable { videoControls = !videoControls })
+            }
+            AnimatedVisibility(
+                visible = !isVideo || videoControls,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180)),
+                modifier = Modifier.align(Alignment.TopEnd),
+            ) {
             Box(
-                Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp)
+                Modifier.padding(8.dp).size(30.dp)
                     .glassStageSurface(style, CircleShape)
                     .clickable(onClick = onModeMenu),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.MoreVert,
                     stringResource(R.string.glass_stage_player_display),
-                    tint = ink, modifier = Modifier.size(20.dp))
+                    tint = ink, modifier = Modifier.size(17.dp))
             }
+            }
+            AnimatedVisibility(
+                visible = !isVideo || videoControls,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(180)),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
             Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+                Modifier.padding(bottom = 6.dp)
                     .glassStageSurface(style, RoundedCornerShape(50))
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -999,7 +1058,7 @@ private fun GlassStageSongCard(
                     fontWeight = if (!isVideo) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (!isVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
-                        .clickable(onClick = onSelectAudio)
+                        .clickable { videoControls = true; onSelectAudio() }
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
                 Text("|", color = ink.copy(alpha = 0.6f),
@@ -1010,11 +1069,13 @@ private fun GlassStageSongCard(
                     fontWeight = if (isVideo) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (isVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
-                        .clickable(onClick = onSelectVideo)
+                        .clickable { videoControls = false; onSelectVideo() }
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
+            }
         }
+        Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(song.title, style = MaterialTheme.typography.titleSmall,
@@ -1199,7 +1260,7 @@ private fun GlassStagePanel(
             }
         }
         Row(
-            Modifier.glassStageSurface(style, RoundedCornerShape(50))
+            Modifier.offset(x = (-10).dp).glassStageSurface(style, RoundedCornerShape(50))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1259,9 +1320,15 @@ private fun GlassStageLyricsColumn(
     modifier: Modifier = Modifier,
 ) {
     val pairs = remember(lyrics, lyricSubLines) {
+        val subByTime = lyricSubLines.orEmpty().associateBy { it.timeMs }
         lyrics.orEmpty().mapIndexed { index, line ->
-            val sub = lyricSubLines?.getOrNull(index)?.text
-                ?.takeIf { it.isNotBlank() && it != line.text }
+            val subLine = subByTime[line.timeMs] ?: lyricSubLines?.getOrNull(index)
+            val sub = listOfNotNull(
+                subLine?.text?.takeIf { it.isNotBlank() && it != line.text },
+                subLine?.background?.text?.takeIf {
+                    it.isNotBlank() && it != line.background?.text
+                },
+            ).joinToString("\n").takeIf { it.isNotBlank() }
             line to sub
         }.filter { it.first.text.isNotBlank() }
     }
@@ -1287,29 +1354,47 @@ private fun GlassStageLyricsColumn(
             slide.animateTo(0f, spring(dampingRatio = 0.92f, stiffness = 160f))
         }
     }
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val currentStyle = MaterialTheme.typography.titleLarge.copy(lineHeight = 27.sp)
+    val lineStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp)
+    val subStyle = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp)
     BoxWithConstraints(modifier.clip(RoundedCornerShape(12.dp))) {
-        val charsPerLine = (maxWidth.value / 9.5f).coerceIn(20f, 44f)
-        fun estimate(text: String, factor: Float, lineHeight: Float, max: Int): Float {
-            val lines = kotlin.math.ceil(text.length / (charsPerLine * factor)).toInt()
-                .coerceIn(1, max)
-            return lines * lineHeight
-        }
+        val textWidthPx = with(density) { (maxWidth - 16.dp).toPx() }.toInt().coerceAtLeast(1)
+        fun measured(text: String, style: TextStyle, max: Int): Float =
+            with(density) {
+                textMeasurer.measure(
+                    text = text,
+                    style = style,
+                    maxLines = max,
+                    constraints = Constraints(maxWidth = textWidthPx),
+                ).size.height.toDp().value
+            }
         fun rowHeight(index: Int): Float {
             val (line, sub) = pairs[index]
-            val main = estimate(line.text, if (index == currentIndex) 0.78f else 0.92f,
-                if (index == currentIndex) 27f else 23f, 3)
-            val subHeight = sub?.let { estimate(it, 1.05f, 18f, 2) } ?: 0f
+            val main = measured(
+                line.text,
+                if (index == currentIndex) currentStyle else lineStyle,
+                3,
+            )
+            val subHeight = sub?.let { measured(it, subStyle, 2) } ?: 0f
             return main + subHeight + 6f
         }
+        val heights = remember(pairs, currentIndex, maxWidth) {
+            val from = (currentIndex - 1).coerceAtLeast(0)
+            val to = minOf(pairs.lastIndex, currentIndex + 8)
+            (from..to).associateWith { rowHeight(it) }
+        }
+        fun cachedHeight(index: Int): Float = heights[index] ?: rowHeight(index)
         val first = (currentIndex - 1).coerceAtLeast(0)
         var last = currentIndex
-        var used = (if (currentIndex > 0) rowHeight(first) else 34f) +
-            rowHeight(currentIndex)
+        var used = (if (currentIndex > 0) cachedHeight(first) else 34f) +
+            cachedHeight(currentIndex)
         while (last + 1 <= pairs.lastIndex &&
-            used + 5f + rowHeight(last + 1) <= maxHeight.value
+            used + 5f + cachedHeight(last + 1) <= maxHeight.value
         ) {
             last++
-            used += 5f + rowHeight(last)
+            used += 5f + cachedHeight(last)
         }
         Column(
             Modifier.fillMaxWidth().offset(y = slide.value.dp),
@@ -1382,7 +1467,7 @@ private fun GlassStageQueueColumn(
             if (queueIndex in queue.indices) listState.scrollToItem(queueIndex)
         }
         // Autoplay radio refills this queue in the playback service when it runs out.
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             itemsIndexed(queue, key = { index, item -> "$index-${item.videoId}" }) { index, item ->
                 val current = index == queueIndex
                 Row(

@@ -61,6 +61,9 @@ val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdro
 /** Where a [liquidGlass] surface composed under it also records the glass it draws. */
 internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 
+/** Static scenes record the shared blur once and reuse it. */
+val LocalLiquidGlassStaticCache = staticCompositionLocalOf { false }
+
 /** Live export while the selection pill moves: no governor or shared blur. */
 internal val LocalGlassLiveExport = compositionLocalOf { false }
 
@@ -329,12 +332,16 @@ fun Modifier.liquidGlass(
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    DisposableEffect(Unit) {
+    val staticCache = LocalLiquidGlassStaticCache.current
+    DisposableEffect(staticCache) {
         GlassGovernor.surfaceEntered()
-        GlassLight.entered(context)
-        onDispose { GlassGovernor.surfaceLeft(); GlassLight.left() }
+        if (!staticCache) GlassLight.entered(context)
+        onDispose {
+            GlassGovernor.surfaceLeft()
+            if (!staticCache) GlassLight.left()
+        }
     }
-    val lightDir = GlassLight.dir
+    val lightDir = if (staticCache) Offset(0.866f, 0.5f) else GlassLight.dir
     val governorQuality = GlassGovernor.quality
     val weakTier = rememberWeakGlassTier()
     val backdrop = LocalAppBackdrop.current
@@ -404,12 +411,12 @@ fun Modifier.liquidGlass(
         }
     val sharedBlur = remember(
         blurPx, blurRadiusPx, resolutionScale, hasLens,
-        glassPerformance, weakTier, sharedEffects, effects, governorQuality,
+        glassPerformance, weakTier, sharedEffects, effects, governorQuality, staticCache,
     ) {
         SharedBlurSpec(
             key = listOf(blurPx, resolutionScale, hasLens, material),
             marginPx = blurRadiusPx,
-            cadenceMs = GlassGovernor.cadenceMultiplier() * when {
+            cadenceMs = if (staticCache) 60_000L else GlassGovernor.cadenceMultiplier() * when {
                 glassPerformance && weakTier -> WEAK_FROST_CADENCE_MS
                 glassPerformance -> FROST_CADENCE_MS
                 weakTier -> WEAK_GLASS_CADENCE_MS
