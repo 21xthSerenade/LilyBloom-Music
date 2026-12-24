@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import kotlinx.coroutines.launch
 
 /** Where the ⋮ or ⋯ that opened a menu sits, so the menu can hang off that button rather. */
 object MenuAnchor {
@@ -82,6 +84,7 @@ object MenuAnchor {
 fun Modifier.menuAnchor(onHold: (() -> Unit)? = null): Modifier {
     val anchor = remember { AnchorCoordinates() }
     val currentOnHold by rememberUpdatedState(onHold)
+    val scope = rememberCoroutineScope()
     return this
         .onPlaced { anchor.coordinates = it }
         .pointerInput(Unit) {
@@ -101,7 +104,7 @@ fun Modifier.menuAnchor(onHold: (() -> Unit)? = null): Modifier {
                 var holdOpened = false
                 var fingerDown = true
                 val holdJob = if (currentOnHold != null) {
-                    kotlinx.coroutines.CoroutineScope(coroutineContext).launch {
+                    scope.launch {
                         kotlinx.coroutines.delay(HELD_MS)
                         if (fingerDown) {
                             holdOpened = true
