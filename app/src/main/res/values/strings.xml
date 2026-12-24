@@ -1696,6 +1696,12 @@
     <string name="settings_group_cache">Cache</string>
     <string name="settings_group_connection">Connection</string>
     <string name="settings_group_replay">Replay</string>
+    <string name="settings_group_remote">Announcements and statistics</string>
+    <string name="remote_stats">Share anonymous install statistics</string>
+    <string name="remote_stats_subtitle">A random install ID counts total users. No account, no listening data.</string>
+    <string name="remote_stats_total">%1$d users so far</string>
+    <string name="remote_reset_id">Reset install ID</string>
+    <string name="remote_reset_id_subtitle">Forget this phone\'s random ID and make a new one</string>
     <string name="settings_group_backup_restore">Backup and restore</string>
     <string name="settings_group_queue_radio">Queue and radio</string>
     <string name="settings_group_app_behaviour">App behaviour</string>

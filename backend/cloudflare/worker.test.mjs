@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PartyRoom, normaliseCode } from "./worker.js";
+import worker, { PartyRoom, Registry, normaliseCode } from "./worker.js";
 
-function fakeCtx() {
+function fakeCtx(initialState) {
   const store = new Map();
+  if (initialState) store.set("state", structuredClone(initialState));
   const sockets = [];
   return {
     storage: {
@@ -28,6 +29,27 @@ function fakeSocket() {
     send(text) { this.sent.push(JSON.parse(text)); },
     close() {},
   };
+}
+
+function fakeWorkerEnv(vars = {}, registryState) {
+  const registry = new Registry(fakeCtx(registryState), vars);
+  const stub = (instance) => ({
+    getByName: () => ({
+      fetch: (url, init) => instance.fetch(new Request(url, init)),
+    }),
+  });
+  return {
+    env: { ...vars, REGISTRY: stub(registry), PARTY: stub(new PartyRoom(fakeCtx(), vars)) },
+    registry,
+  };
+}
+
+function postConfig(env, body, headers = {}) {
+  return worker.fetch(new Request("https://party.example/api/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  }), env);
 }
 
 async function createRoom() {
@@ -266,4 +288,95 @@ test("vote skip opens a 30 second window and resets on expiry", async () => {
   // A vote with no track binding is stale by definition and dropped.
   room.applyControl(host, "voteSkip", {});
   assert.equal(room.state.playback.skipVotes.length, 0);
+});
+
+test("remote config defaults to no announcement or banner", async () => {
+  const { env } = fakeWorkerEnv();
+  const response = await worker.fetch(new Request("https://party.example/api/config"), env);
+  assert.equal(response.status, 200);
+  const config = await response.json();
+  assert.equal(config.version, 1);
+  assert.equal(config.announcement, null);
+  assert.equal(config.banner, null);
+  assert.deepEqual(config.event, { newYear: { mode: "auto", title: "", body: "" } });
+  assert.deepEqual(config.stats, { totalUsers: 0, totalDownloads: 0, online: 0 });
+  assert.equal(typeof config.serverMs, "number");
+});
+
+test("registering the same install twice counts once", async () => {
+  // State saved before remote config has no installs/configHits.
+  const { env, registry } = fakeWorkerEnv({}, {
+    createHits: {}, presenceHits: {}, parties: {}, presence: {},
+  });
+  const installId = "11111111-2222-4333-8444-555555555555";
+  const first = await postConfig(env, { installId, platform: "android", version: "2.0.1" });
+  assert.equal(first.status, 200);
+  assert.deepEqual((await first.json()).stats, { totalUsers: 1, totalDownloads: 1, online: 0 });
+  const second = await postConfig(env, { installId, platform: "android", version: "2.0.2" });
+  assert.equal(second.status, 200);
+  assert.deepEqual((await second.json()).stats, { totalUsers: 1, totalDownloads: 1, online: 0 });
+  assert.equal(registry.state.installs[installId].version, "2.0.2");
+  const config = await (await worker.fetch(
+    new Request("https://party.example/api/config"), env)).json();
+  assert.equal(config.stats.totalUsers, 1);
+});
+
+test("stats opt-out does not record the install", async () => {
+  const { env, registry } = fakeWorkerEnv();
+  const response = await postConfig(env, {
+    installId: "11111111-2222-4333-8444-555555555555",
+    platform: "pc",
+    version: "0.3.0",
+    statsOptOut: true,
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).stats, { totalUsers: 0, totalDownloads: 0, online: 0 });
+  assert.deepEqual(registry.state.installs, {});
+});
+
+test("remote config reads announcement, banner, and new year env", async () => {
+  const { env } = fakeWorkerEnv({
+    REMOTE_ANNOUNCEMENT_ID: "maint-1",
+    REMOTE_ANNOUNCEMENT_TITLE: "Maintenance",
+    REMOTE_ANNOUNCEMENT_BODY: "Back soon.",
+    REMOTE_ANNOUNCEMENT_URL: "https://example.com/maint",
+    REMOTE_BANNER_ID: "sale-1",
+    REMOTE_BANNER_TITLE: "Sale",
+    REMOTE_NEW_YEAR_MODE: "on",
+    REMOTE_NEW_YEAR_TITLE: "Happy New Year",
+    REMOTE_NEW_YEAR_BODY: "Thanks for listening.",
+  });
+  const config = await (await worker.fetch(
+    new Request("https://party.example/api/config"), env)).json();
+  assert.deepEqual(config.announcement, {
+    id: "maint-1",
+    title: "Maintenance",
+    body: "Back soon.",
+    url: "https://example.com/maint",
+    enabled: true,
+  });
+  assert.deepEqual(config.banner, {
+    id: "sale-1", title: "Sale", body: "", url: "", enabled: true,
+  });
+  assert.deepEqual(config.event.newYear, {
+    mode: "on", title: "Happy New Year", body: "Thanks for listening.",
+  });
+});
+
+test("remote config validates install id, platform, and browser origin", async () => {
+  const { env } = fakeWorkerEnv({ JAM_ALLOWED_ORIGINS: "https://player.example" });
+  const badId = await postConfig(env, { installId: "not-a-uuid", platform: "android" });
+  assert.equal(badId.status, 422);
+  const badPlatform = await postConfig(env, { platform: "ios" });
+  assert.equal(badPlatform.status, 422);
+  const browserNoOrigin = await postConfig(env, { platform: "browser" });
+  assert.equal(browserNoOrigin.status, 403);
+  const androidWithOrigin = await postConfig(env, { platform: "android" },
+    { Origin: "https://player.example" });
+  assert.equal(androidWithOrigin.status, 403);
+  const browserOk = await postConfig(env, {
+    installId: "11111111-2222-4333-8444-555555555555", platform: "browser",
+  }, { Origin: "https://player.example" });
+  assert.equal(browserOk.status, 200);
+  assert.equal((await browserOk.json()).stats.totalUsers, 1);
 });

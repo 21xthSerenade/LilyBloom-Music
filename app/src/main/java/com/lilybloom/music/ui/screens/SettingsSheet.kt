@@ -95,6 +95,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import com.lilybloom.music.data.remoteconfig.RemoteConfig
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.components.LiquidBubbleSlider
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
@@ -2113,6 +2114,41 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setReplayGenres(!replayGenres) },
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(
+            search, header = stringResource(R.string.settings_group_remote),
+            category = stringResource(R.string.your_data), subgroup = true,
+        ) {
+            val remoteTitle = stringResource(R.string.remote_stats)
+            row(remoteTitle, "remote", "config", "stats", "privacy", "announcement") {
+                val remote by RemoteConfig.state.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.BarChart,
+                    title = remoteTitle,
+                    subtitle = if (remote.totalUsers > 0) {
+                        stringResource(R.string.remote_stats_total, remote.totalUsers)
+                    } else {
+                        stringResource(R.string.remote_stats_subtitle)
+                    },
+                    trailing = {
+                        IosSwitch(
+                            checked = !remote.statsOptOut,
+                            onCheckedChange = { RemoteConfig.setStatsOptOut(!it) },
+                        )
+                    },
+                    onClick = { RemoteConfig.setStatsOptOut(!remote.statsOptOut) },
+                )
+            }
+            val resetTitle = stringResource(R.string.remote_reset_id)
+            row(resetTitle, "remote", "install", "id", "reset", "privacy") {
+                SettingsRow(
+                    icon = SfIcons.History,
+                    title = resetTitle,
+                    subtitle = stringResource(R.string.remote_reset_id_subtitle),
+                    onClick = { RemoteConfig.resetInstallId() },
                 )
             }
         }

@@ -1790,6 +1790,12 @@
     <string name="settings_group_cache">Cache</string>
     <string name="settings_group_connection">Koneksi</string>
     <string name="settings_group_replay">Pemutaran ulang</string>
+    <string name="settings_group_remote">Pengumuman dan statistik</string>
+    <string name="remote_stats">Bagikan statistik instal anonim</string>
+    <string name="remote_stats_subtitle">ID instal acak menghitung total pengguna. Tanpa akun, tanpa data dengar.</string>
+    <string name="remote_stats_total">%1$d pengguna sejauh ini</string>
+    <string name="remote_reset_id">Atur ulang ID instal</string>
+    <string name="remote_reset_id_subtitle">Lupakan ID acak HP ini dan buat yang baru</string>
     <string name="settings_group_backup_restore">Cadangan dan pemulihan</string>
     <string name="settings_group_queue_radio">Antrean dan radio</string>
     <string name="settings_group_app_behaviour">Perilaku aplikasi</string>

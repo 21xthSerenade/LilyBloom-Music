@@ -139,6 +139,7 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         com.lilybloom.music.data.backup.DriveBackup.init(this)
         initLastfm()
         com.lilybloom.music.data.presence.AndroidPresence.install(this)
+        com.lilybloom.music.data.remoteconfig.RemoteConfig.install(this)
         backgroundInit.join()
         CoroutineScope(Dispatchers.IO).launch {
             Downloads.reclaimOrphanedPackages(this@LilyBloomApplication)

@@ -356,6 +356,7 @@ import com.lilybloom.music.ui.components.ResonanceLoginDialog
 import com.lilybloom.music.ui.components.MiniPlayer
 import com.lilybloom.music.ui.components.QueueActionNotice
 import com.lilybloom.music.ui.components.QueueActionNoticeHost
+import com.lilybloom.music.ui.components.RemoteBannerHost
 import com.lilybloom.music.ui.components.TopBarAccountButton
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.screens.SegmentedControl
@@ -3038,6 +3039,8 @@ private fun LilyBloomApp(
             }
 
         }
+
+        RemoteBannerHost(Modifier.align(Alignment.TopCenter))
 
         val playerRaised = showNowPlaying && playerSong != null
 
