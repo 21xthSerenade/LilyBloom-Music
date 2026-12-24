@@ -2542,8 +2542,8 @@
     <string name="glass_card_style_default">預設</string>
     <string name="glass_card_style_liquid">液態玻璃</string>
     <string name="glass_card_style_dark_liquid">深色液態玻璃</string>
-    <string name="glass_card_layer_above">卡片在圖片上方</string>
-    <string name="glass_card_layer_behind">卡片在圖片後方</string>
+    <string name="glass_card_layer_above">照片上方</string>
+    <string name="glass_card_layer_behind">照片後方</string>
     <string name="glass_card_photo_portrait">直向照片</string>
     <string name="glass_card_photo_landscape">橫向照片</string>
     <string name="glass_card_choose_photo">選擇照片</string>

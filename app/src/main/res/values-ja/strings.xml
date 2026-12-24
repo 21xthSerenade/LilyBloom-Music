@@ -2560,8 +2560,8 @@
     <string name="glass_card_style_default">デフォルト</string>
     <string name="glass_card_style_liquid">リキッドグラス</string>
     <string name="glass_card_style_dark_liquid">ダークリキッドグラス</string>
-    <string name="glass_card_layer_above">カードを画像の上に</string>
-    <string name="glass_card_layer_behind">カードを画像の後ろに</string>
+    <string name="glass_card_layer_above">写真の上</string>
+    <string name="glass_card_layer_behind">写真の後ろ</string>
     <string name="glass_card_photo_portrait">縦向き写真</string>
     <string name="glass_card_photo_landscape">横向き写真</string>
     <string name="glass_card_choose_photo">写真を選択</string>

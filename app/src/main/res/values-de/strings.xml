@@ -2571,8 +2571,8 @@
     <string name="glass_card_style_default">Standard</string>
     <string name="glass_card_style_liquid">Flüssiges Glas</string>
     <string name="glass_card_style_dark_liquid">Dunkles flüssiges Glas</string>
-    <string name="glass_card_layer_above">Karte über dem Bild</string>
-    <string name="glass_card_layer_behind">Karte hinter dem Bild</string>
+    <string name="glass_card_layer_above">Über Foto</string>
+    <string name="glass_card_layer_behind">Hinter Foto</string>
     <string name="glass_card_photo_portrait">Foto im Hochformat</string>
     <string name="glass_card_photo_landscape">Foto im Querformat</string>
     <string name="glass_card_choose_photo">Foto wählen</string>

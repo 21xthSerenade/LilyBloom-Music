@@ -2548,8 +2548,8 @@
     <string name="glass_card_style_default">Predeterminado</string>
     <string name="glass_card_style_liquid">Cristal líquido</string>
     <string name="glass_card_style_dark_liquid">Cristal líquido oscuro</string>
-    <string name="glass_card_layer_above">Tarjeta sobre la imagen</string>
-    <string name="glass_card_layer_behind">Tarjeta detrás de la imagen</string>
+    <string name="glass_card_layer_above">Sobre foto</string>
+    <string name="glass_card_layer_behind">Tras foto</string>
     <string name="glass_card_photo_portrait">Foto vertical</string>
     <string name="glass_card_photo_landscape">Foto horizontal</string>
     <string name="glass_card_choose_photo">Elegir foto</string>

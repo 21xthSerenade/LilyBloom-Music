@@ -2465,8 +2465,8 @@
     <string name="glass_card_style_default">Default</string>
     <string name="glass_card_style_liquid">Liquid glass</string>
     <string name="glass_card_style_dark_liquid">Dark liquid glass</string>
-    <string name="glass_card_layer_above">Card above image</string>
-    <string name="glass_card_layer_behind">Card behind image</string>
+    <string name="glass_card_layer_above">Above photo</string>
+    <string name="glass_card_layer_behind">Behind photo</string>
     <string name="glass_card_photo_portrait">Portrait photo</string>
     <string name="glass_card_photo_landscape">Landscape photo</string>
     <string name="glass_card_choose_photo">Choose photo</string>

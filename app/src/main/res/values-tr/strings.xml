@@ -2528,8 +2528,8 @@
     <string name="glass_card_style_default">Varsayılan</string>
     <string name="glass_card_style_liquid">Sıvı cam</string>
     <string name="glass_card_style_dark_liquid">Koyu sıvı cam</string>
-    <string name="glass_card_layer_above">Kart görselin üstünde</string>
-    <string name="glass_card_layer_behind">Kart görselin arkasında</string>
+    <string name="glass_card_layer_above">Foto üstü</string>
+    <string name="glass_card_layer_behind">Foto arkası</string>
     <string name="glass_card_photo_portrait">Dikey fotoğraf</string>
     <string name="glass_card_photo_landscape">Yatay fotoğraf</string>
     <string name="glass_card_choose_photo">Fotoğraf seç</string>

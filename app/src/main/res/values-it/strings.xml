@@ -2515,8 +2515,8 @@
     <string name="glass_card_style_default">Predefinito</string>
     <string name="glass_card_style_liquid">Vetro liquido</string>
     <string name="glass_card_style_dark_liquid">Vetro liquido scuro</string>
-    <string name="glass_card_layer_above">Scheda sopra l’immagine</string>
-    <string name="glass_card_layer_behind">Scheda dietro l’immagine</string>
+    <string name="glass_card_layer_above">Sopra foto</string>
+    <string name="glass_card_layer_behind">Dietro foto</string>
     <string name="glass_card_photo_portrait">Foto verticale</string>
     <string name="glass_card_photo_landscape">Foto orizzontale</string>
     <string name="glass_card_choose_photo">Scegli foto</string>

@@ -2482,8 +2482,8 @@
     <string name="glass_card_style_default">Mặc định</string>
     <string name="glass_card_style_liquid">Kính lỏng</string>
     <string name="glass_card_style_dark_liquid">Kính lỏng tối</string>
-    <string name="glass_card_layer_above">Thẻ trên hình</string>
-    <string name="glass_card_layer_behind">Thẻ sau hình</string>
+    <string name="glass_card_layer_above">Trên ảnh</string>
+    <string name="glass_card_layer_behind">Sau ảnh</string>
     <string name="glass_card_photo_portrait">Ảnh dọc</string>
     <string name="glass_card_photo_landscape">Ảnh ngang</string>
     <string name="glass_card_choose_photo">Chọn ảnh</string>

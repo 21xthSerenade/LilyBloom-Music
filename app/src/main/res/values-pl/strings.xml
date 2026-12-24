@@ -2624,8 +2624,8 @@
     <string name="glass_card_style_default">Domyślny</string>
     <string name="glass_card_style_liquid">Płynne szkło</string>
     <string name="glass_card_style_dark_liquid">Ciemne płynne szkło</string>
-    <string name="glass_card_layer_above">Karta nad obrazem</string>
-    <string name="glass_card_layer_behind">Karta za obrazem</string>
+    <string name="glass_card_layer_above">Nad zdjęciem</string>
+    <string name="glass_card_layer_behind">Za zdjęciem</string>
     <string name="glass_card_photo_portrait">Zdjęcie pionowe</string>
     <string name="glass_card_photo_landscape">Zdjęcie poziome</string>
     <string name="glass_card_choose_photo">Wybierz zdjęcie</string>

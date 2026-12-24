@@ -2581,8 +2581,8 @@
     <string name="glass_card_style_default">Padrão</string>
     <string name="glass_card_style_liquid">Vidro líquido</string>
     <string name="glass_card_style_dark_liquid">Vidro líquido escuro</string>
-    <string name="glass_card_layer_above">Cartão sobre a imagem</string>
-    <string name="glass_card_layer_behind">Cartão atrás da imagem</string>
+    <string name="glass_card_layer_above">Sobre foto</string>
+    <string name="glass_card_layer_behind">Atrás foto</string>
     <string name="glass_card_photo_portrait">Foto em retrato</string>
     <string name="glass_card_photo_landscape">Foto em paisagem</string>
     <string name="glass_card_choose_photo">Escolher foto</string>

@@ -2436,8 +2436,8 @@
     <string name="glass_card_style_default">Standard</string>
     <string name="glass_card_style_liquid">Flytande glas</string>
     <string name="glass_card_style_dark_liquid">Mörkt flytande glas</string>
-    <string name="glass_card_layer_above">Kort över bilden</string>
-    <string name="glass_card_layer_behind">Kort bakom bilden</string>
+    <string name="glass_card_layer_above">Över foto</string>
+    <string name="glass_card_layer_behind">Bakom foto</string>
     <string name="glass_card_photo_portrait">Stående foto</string>
     <string name="glass_card_photo_landscape">Liggande foto</string>
     <string name="glass_card_choose_photo">Välj foto</string>

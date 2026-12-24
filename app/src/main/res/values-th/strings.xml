@@ -2548,8 +2548,8 @@
     <string name="glass_card_style_default">ค่าเริ่มต้น</string>
     <string name="glass_card_style_liquid">กระจกเหลว</string>
     <string name="glass_card_style_dark_liquid">กระจกเหลวสีเข้ม</string>
-    <string name="glass_card_layer_above">การ์ดอยู่เหนือรูปภาพ</string>
-    <string name="glass_card_layer_behind">การ์ดอยู่หลังรูปภาพ</string>
+    <string name="glass_card_layer_above">เหนือรูป</string>
+    <string name="glass_card_layer_behind">หลังรูป</string>
     <string name="glass_card_photo_portrait">รูปแนวตั้ง</string>
     <string name="glass_card_photo_landscape">รูปแนวนอน</string>
     <string name="glass_card_choose_photo">เลือกรูป</string>

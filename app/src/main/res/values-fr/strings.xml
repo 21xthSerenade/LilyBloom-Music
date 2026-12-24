@@ -2577,8 +2577,8 @@
     <string name="glass_card_style_default">Par défaut</string>
     <string name="glass_card_style_liquid">Verre liquide</string>
     <string name="glass_card_style_dark_liquid">Verre liquide sombre</string>
-    <string name="glass_card_layer_above">Carte au-dessus de l’image</string>
-    <string name="glass_card_layer_behind">Carte derrière l’image</string>
+    <string name="glass_card_layer_above">Sur photo</string>
+    <string name="glass_card_layer_behind">Derrière photo</string>
     <string name="glass_card_photo_portrait">Photo portrait</string>
     <string name="glass_card_photo_landscape">Photo paysage</string>
     <string name="glass_card_choose_photo">Choisir une photo</string>

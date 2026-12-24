@@ -2558,8 +2558,8 @@
     <string name="glass_card_style_default">Bawaan</string>
     <string name="glass_card_style_liquid">Liquid glass</string>
     <string name="glass_card_style_dark_liquid">Dark liquid glass</string>
-    <string name="glass_card_layer_above">Kartu di atas gambar</string>
-    <string name="glass_card_layer_behind">Kartu di belakang gambar</string>
+    <string name="glass_card_layer_above">Di atas foto</string>
+    <string name="glass_card_layer_behind">Di belakang foto</string>
     <string name="glass_card_photo_portrait">Foto portrait</string>
     <string name="glass_card_photo_landscape">Foto landscape</string>
     <string name="glass_card_choose_photo">Pilih foto</string>

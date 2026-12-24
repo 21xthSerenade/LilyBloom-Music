@@ -2616,8 +2616,8 @@
     <string name="glass_card_style_default">По умолчанию</string>
     <string name="glass_card_style_liquid">Жидкое стекло</string>
     <string name="glass_card_style_dark_liquid">Тёмное жидкое стекло</string>
-    <string name="glass_card_layer_above">Карточка поверх изображения</string>
-    <string name="glass_card_layer_behind">Карточка за изображением</string>
+    <string name="glass_card_layer_above">Поверх фото</string>
+    <string name="glass_card_layer_behind">За фото</string>
     <string name="glass_card_photo_portrait">Портретное фото</string>
     <string name="glass_card_photo_landscape">Пейзажное фото</string>
     <string name="glass_card_choose_photo">Выбрать фото</string>

@@ -2571,8 +2571,8 @@
     <string name="glass_card_style_default">डिफ़ॉल्ट</string>
     <string name="glass_card_style_liquid">लिक्विड ग्लास</string>
     <string name="glass_card_style_dark_liquid">डार्क लिक्विड ग्लास</string>
-    <string name="glass_card_layer_above">छवि के ऊपर कार्ड</string>
-    <string name="glass_card_layer_behind">छवि के पीछे कार्ड</string>
+    <string name="glass_card_layer_above">फोटो के ऊपर</string>
+    <string name="glass_card_layer_behind">फोटो के पीछे</string>
     <string name="glass_card_photo_portrait">पोर्ट्रेट फ़ोटो</string>
     <string name="glass_card_photo_landscape">लैंडस्केप फ़ोटो</string>
     <string name="glass_card_choose_photo">फ़ोटो चुनें</string>
