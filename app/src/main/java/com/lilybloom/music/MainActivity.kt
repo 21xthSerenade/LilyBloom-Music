@@ -344,8 +344,7 @@ import com.lilybloom.music.ui.components.LastfmLoginAlert
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.liquidGlass
-import com.lilybloom.music.ui.components.rememberWeakGlassTier
-import com.lilybloom.music.ui.components.visualPerformancePolicy
+import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -681,13 +680,8 @@ private fun LilyBloomApp(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
-    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val visualPolicy = visualPerformancePolicy(
-        glassPerformance = glassPerformance,
-        weakTier = rememberWeakGlassTier(),
-        governorQuality = 2,
-        reduceDynamicBlur = reduceDynamicBlur,
-    )
+    // Root capture and ambient follow the same governor as every surface.
+    val visualPolicy = rememberVisualPerformancePolicy()
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(selectedTab) {
@@ -1546,6 +1540,21 @@ private fun LilyBloomApp(
             id = first?.playbackSourceId,
         )
         playFrom(songs, index, source)
+    }
+    LaunchedEffect(Unit) {
+        AppSettings.versionSwapRejected.collect { rejectedId ->
+            if (rejectedId != null && rejectedId == pendingVersionTargetId) {
+                // Service refused the swap: roll optimistic state back now.
+                clearPendingVersion()
+                optimisticVersionSong = null
+                convertedFromAudio = null
+                convertedVideoId = null
+                convertedFromVideo = null
+                convertedAudioId = null
+                if (lyricsPair?.second == rejectedId) lyricsPair = null
+                AppSettings.versionSwapRejected.value = null
+            }
+        }
     }
     LaunchedEffect(pendingVersionTargetId) {
         val targetId = pendingVersionTargetId ?: return@LaunchedEffect

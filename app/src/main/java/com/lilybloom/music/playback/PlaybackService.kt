@@ -2272,26 +2272,34 @@ class PlaybackService : MediaLibraryService() {
     private fun smoothSwapCurrentTrackVersion(
         targetMediaItem: MediaItem,
         onSwapCommitted: (() -> Unit)? = null,
-    ) {
-        val activePlayer = player ?: return
+    ): Boolean {
+        val activePlayer = player ?: return false
         val currentIndex = activePlayer.currentMediaItemIndex
-        if (currentIndex !in 0 until activePlayer.mediaItemCount) return
-        val currentItem = activePlayer.currentMediaItem ?: return
+        if (currentIndex !in 0 until activePlayer.mediaItemCount) return false
+        val currentItem = activePlayer.currentMediaItem ?: return false
         if (ListenTogether.state.value.inParty) {
             TrackLog.d("LilyBloom Music", "version swap ignored: in a Listen Together party", about = currentItem.mediaId)
-            return
+            return false
         }
         if (crossfade?.isTransitioning() == true) {
             TrackLog.d("LilyBloom Music", "version swap deferred: Automix is mid-transition", about = currentItem.mediaId)
-            return
+            return false
         }
         if (shouldDeferVersionSwap(remoteSpeakerActive = speakers.active)) {
             TrackLog.d("LilyBloom Music", "version swap deferred: remote speaker is active", about = currentItem.mediaId)
-            return
+            return false
         }
 
         val sourceSong = currentItem.toSong()
-        val targetSong = targetMediaItem.toSong()
+        // Same logical track: keep queue identity across the version swap.
+        val stampedTarget = QueueShuffle.withQueueMetadata(
+            targetMediaItem,
+            newEntryId = currentItem.queueEntryId,
+            newCanonicalIndex = currentItem.canonicalIndex,
+            newTier = currentItem.queueTier,
+            newContextCycleId = currentItem.contextCycleId,
+        )
+        val targetSong = stampedTarget.toSong()
         val sourceGainMb = loudnessGainMb(sourceSong.videoId)
         val targetGainMb = loudnessGainMb(targetSong.videoId)
         // Never retune the deck that is already audible.
@@ -2305,7 +2313,7 @@ class PlaybackService : MediaLibraryService() {
         versionSwapJob?.cancel()
         val generation = ++versionSwapGeneration
         versionSwapJob = scope.launch(Dispatchers.Main) {
-            val mediaId = targetMediaItem.mediaId
+            val mediaId = stampedTarget.mediaId
             swappingMediaId = mediaId
             if (holdsSwitchBar) {
                 AppSettings.versionAlignmentInProgress.value = true
@@ -2351,9 +2359,12 @@ class PlaybackService : MediaLibraryService() {
                 if (!canCrossfade || standbyPlayer == null) {
                     val pos = alignedPosition(activePlayer.currentPosition)
                     val wasPlaying = activePlayer.playWhenReady
-                    activePlayer.replaceMediaItem(currentIndex, targetMediaItem)
+                    activePlayer.replaceMediaItem(currentIndex, stampedTarget)
                     activePlayer.seekTo(currentIndex, pos)
                     if (wasPlaying) activePlayer.play()
+                    if (serviceLyricsFor == sourceSong.videoId) {
+                        serviceLyricsFor = targetSong.videoId
+                    }
                     onSwapCommitted?.invoke()
                     refreshCustomLayouts()
                     swappingMediaId = null
@@ -2362,7 +2373,7 @@ class PlaybackService : MediaLibraryService() {
 
                 // Build replacement playlist for standby player
                 val newItems = (0 until activePlayer.mediaItemCount).map { i ->
-                    if (i == currentIndex) targetMediaItem else activePlayer.getMediaItemAt(i)
+                    if (i == currentIndex) stampedTarget else activePlayer.getMediaItemAt(i)
                 }
                 val wasPlaying = activePlayer.playWhenReady
                 val alignedStartPos = alignedPosition(activePlayer.currentPosition)
@@ -2384,7 +2395,8 @@ class PlaybackService : MediaLibraryService() {
             var isReady = false
             while (isActive && SystemClock.elapsedRealtime() < timeoutAt) {
                 if (player !== activePlayer ||
-                    activePlayer.currentMediaItemIndex != currentIndex
+                    activePlayer.currentMediaItemIndex != currentIndex ||
+                    activePlayer.currentMediaItem?.mediaId != sourceSong.videoId
                 ) {
                     standbyPlayer.stop()
                     standbyPlayer.clearMediaItems()
@@ -2410,12 +2422,15 @@ class PlaybackService : MediaLibraryService() {
                 standbyPlayer.volume = 1f
                 swappingMediaId = null
                 val pos = alignedPosition(activePlayer.currentPosition)
-                activePlayer.replaceMediaItem(currentIndex, targetMediaItem)
+                activePlayer.replaceMediaItem(currentIndex, stampedTarget)
                 activePlayer.seekTo(currentIndex, pos)
                 if (wasPlaying) activePlayer.play()
+                if (serviceLyricsFor == sourceSong.videoId) {
+                    serviceLyricsFor = targetSong.videoId
+                }
                 onSwapCommitted?.invoke()
                 onTrackBecameCurrent(
-                    targetMediaItem,
+                    stampedTarget,
                     previousEnded = false,
                     reason = Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
                     alreadyAudible = true,
@@ -2453,12 +2468,15 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.smartMixInProgress.value = true
             }
 
+            var adopted = false
             try {
                 while (isActive) {
                     val elapsed = SystemClock.elapsedRealtime() - fadeStart
                     val progress = (elapsed.toFloat() / swapCrossfadeMs).coerceIn(0f, 1f)
 
-                    if (player !== activePlayer || activePlayer.currentMediaItemIndex != currentIndex) {
+                    if (player !== activePlayer || activePlayer.currentMediaItemIndex != currentIndex ||
+                        activePlayer.currentMediaItem?.mediaId != sourceSong.videoId
+                    ) {
                         standbyPlayer.stop()
                         standbyPlayer.clearMediaItems()
                         standbyPlayer.volume = 1f
@@ -2481,10 +2499,32 @@ class PlaybackService : MediaLibraryService() {
                     delay(16)
                 }
 
+                if (!isActive || player !== activePlayer ||
+                    activePlayer.currentMediaItem?.mediaId != sourceSong.videoId
+                ) {
+                    standbyPlayer.stop()
+                    standbyPlayer.clearMediaItems()
+                    standbyPlayer.volume = 1f
+                    activePlayer.volume = 1f
+                    swappingMediaId = null
+                    return@launch
+                }
+                if (serviceLyricsFor == sourceSong.videoId) {
+                    serviceLyricsFor = targetSong.videoId
+                }
                 // Adopt incoming player cleanly
                 adoptPlayerForVersionSwap(outgoing = activePlayer, incoming = standbyPlayer)
+                adopted = true
                 onSwapCommitted?.invoke()
             } finally {
+                if (!adopted && !isActive) {
+                    // Cancelled mid-fade: the audible deck returns to full volume.
+                    activePlayer.volume = 1f
+                    standbyPlayer.stop()
+                    standbyPlayer.clearMediaItems()
+                    standbyPlayer.volume = 1f
+                    if (generation == versionSwapGeneration) swappingMediaId = null
+                }
                 loudnessA.setBlendTrim(1f)
                 loudnessB.setBlendTrim(1f)
                 if (!holdsSwitchBar) {
@@ -2497,6 +2537,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
+        return true
     }
 
     /** Fetches the other cut's opening and measures its offset against the playing one. */
@@ -6881,6 +6922,11 @@ class PlaybackService : MediaLibraryService() {
             return
         }
 
+        if (serviceLyricsFor == currentSong.videoId && serviceLyrics != null) {
+            startLyricsTicker()
+            updateLyricSubtitle()
+            return
+        }
         val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
 
         serviceLyricsJob?.cancel()
@@ -6902,6 +6948,9 @@ class PlaybackService : MediaLibraryService() {
                 lines = found?.lines?.takeIf(EmbeddedLyrics::isSynced) ?: embedded ?: found?.lines
             }
             withContext(Dispatchers.Main) {
+                if (player?.currentMediaItem?.mediaId != currentSong.videoId) {
+                    return@withContext
+                }
                 serviceLyrics = lines
                 serviceLyricsFor = currentSong.videoId
                 updateLyricSubtitle()
@@ -7641,12 +7690,16 @@ class PlaybackService : MediaLibraryService() {
                     val bundle = args.getBundle(EXTRA_SWAP_MEDIA_ITEM)
                     if (bundle != null) {
                         val targetSong = songFromBundle(bundle)
-                        if (targetSong.isVideo) {
-                            MusicOnlyPlayback.keep(targetSong.videoId)
+                        val accepted = smoothSwapCurrentTrackVersion(targetSong.toMediaItem())
+                        if (accepted) {
+                            if (targetSong.isVideo) {
+                                MusicOnlyPlayback.keep(targetSong.videoId)
+                            } else {
+                                session.player.currentMediaItem?.mediaId?.let(MusicOnlyPlayback::letGo)
+                            }
                         } else {
-                            session.player.currentMediaItem?.mediaId?.let(MusicOnlyPlayback::letGo)
+                            AppSettings.versionSwapRejected.value = targetSong.videoId
                         }
-                        smoothSwapCurrentTrackVersion(targetSong.toMediaItem())
                     }
                 }
                 ACTION_QUEUE_DRAG -> {

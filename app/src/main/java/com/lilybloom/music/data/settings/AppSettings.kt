@@ -604,6 +604,9 @@ object AppSettings {
     /** True while a version switch is fetching and analysing the other cut before playback. */
     val versionAlignmentInProgress = MutableStateFlow(false)
 
+    /** Target id of a version swap the service refused, for UI rollback. */
+    val versionSwapRejected = MutableStateFlow<String?>(null)
+
 
     /** How much of the *upcoming* transition has been analysed, for stats for nerds. */
     val smartAnalysis = MutableStateFlow(SmartAnalysis())

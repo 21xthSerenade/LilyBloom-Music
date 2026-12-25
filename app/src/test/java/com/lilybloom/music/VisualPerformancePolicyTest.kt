@@ -77,4 +77,14 @@ class VisualPerformancePolicyTest {
         assertEquals(1, logic.quality)
         assertEquals(2, logic.onFrame(11.1f))
     }
+
+    @Test
+    fun `governor follows refresh rate changes`() {
+        val logic = FrameGovernorLogic(120f)
+        logic.refreshRateHz = 60f
+        repeat(4) { assertEquals(2, logic.onFrame(16.7f)) }
+        logic.refreshRateHz = 120f
+        assertEquals(2, logic.onFrame(16.7f))
+        assertEquals(1, logic.onFrame(16.7f))
+    }
 }
