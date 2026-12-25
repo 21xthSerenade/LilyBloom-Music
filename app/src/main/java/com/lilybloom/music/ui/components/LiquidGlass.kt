@@ -180,6 +180,7 @@ enum class GlassMaterial(val blurScale: Float, val dimAmount: Float,
     val adaptiveTint: Boolean, val specBoost: Float) {
     Regular(1f, 0f, true, 1f),
     Clear(0.35f, 0.16f, false, 1.2f),
+    StrongDark(1.7f, 0.18f, false, 1.1f),
 }
 
 /** QWEA0 gravity light, refcounted with glass surfaces. */

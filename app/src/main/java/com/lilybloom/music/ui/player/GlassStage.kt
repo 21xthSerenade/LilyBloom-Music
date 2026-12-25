@@ -98,6 +98,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -1162,12 +1163,24 @@ private fun GlassStageBase(
         )
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
         val base = fitRect(bitmap, boxW, boxH)
-        // Framing moves the whole canvas, background and subject together.
+        val effectiveScale = if (landscapeCover) maxOf(photo.scale, 1f) else photo.scale
+        val rectWidth = base.width * effectiveScale
+        val rectHeight = base.height * effectiveScale
+        val rawLeft = boxW / 2f - rectWidth / 2f + photo.offsetX * boxW
+        val rawTop = boxH / 2f - rectHeight / 2f + photo.offsetY * boxH
         val rect = FitRect(
-            left = boxW / 2f - base.width * photo.scale / 2f + photo.offsetX * boxW,
-            top = boxH / 2f - base.height * photo.scale / 2f + photo.offsetY * boxH,
-            width = base.width * photo.scale,
-            height = base.height * photo.scale,
+            left = if (landscapeCover) {
+                rawLeft.coerceIn(minOf(0f, boxW - rectWidth), maxOf(0f, boxW - rectWidth))
+            } else {
+                rawLeft
+            },
+            top = if (landscapeCover) {
+                rawTop.coerceIn(minOf(0f, boxH - rectHeight), maxOf(0f, boxH - rectHeight))
+            } else {
+                rawTop
+            },
+            width = rectWidth,
+            height = rectHeight,
         )
         Image(
             bitmap = fitted.asImageBitmap(),
@@ -1224,9 +1237,13 @@ private fun Modifier.glassStageSurface(style: GlassStageStyle, shape: RoundedCor
         style == GlassStageStyle.Liquid && glassOn ->
             liquidGlass(shape, surfaceTint = Color.White.copy(alpha = 0.16f))
         style == GlassStageStyle.DarkLiquid && glassOn ->
-            liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.42f), material = GlassMaterial.Clear)
+            liquidGlass(
+                shape,
+                surfaceTint = Color.Black.copy(alpha = 0.46f),
+                material = GlassMaterial.StrongDark,
+            )
         style == GlassStageStyle.DarkLiquid ->
-            background(Color.Black.copy(alpha = 0.72f), shape)
+            background(Color.Black.copy(alpha = 0.78f), shape)
                 .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
         style == GlassStageStyle.Liquid ->
             background(Color.White.copy(alpha = 0.20f), shape)
@@ -1529,8 +1546,30 @@ private fun GlassStagePanel(
     modifier: Modifier = Modifier,
 ) {
     val ink = Color.White
+    val brightPanel = style == GlassStageStyle.DarkLiquid
     Column(
-        modifier.padding(top = 0.dp, start = 8.dp, end = 8.dp, bottom = 4.dp),
+        modifier
+            .then(
+                if (brightPanel) {
+                    Modifier
+                        .shadow(
+                            elevation = 22.dp,
+                            shape = RoundedCornerShape(28.dp),
+                            ambientColor = Color.Black.copy(alpha = 0.62f),
+                            spotColor = Color.Black.copy(alpha = 0.62f),
+                        )
+                        .background(
+                            Brush.verticalGradient(
+                                Color.Black.copy(alpha = 0.34f),
+                                Color.Black.copy(alpha = 0.22f),
+                            ),
+                            RoundedCornerShape(28.dp),
+                        )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1565,7 +1604,7 @@ private fun GlassStagePanel(
             when (currentTab) {
                 GlassStagePanelTab.Lyrics -> GlassStageLyricsColumn(
                     lyrics, lyricSubLines, position, durationMs, isPlaying, onSeekFraction,
-                    Modifier.fillMaxSize(),
+                    style, Modifier.fillMaxSize(),
                 )
                 GlassStagePanelTab.UpNext -> GlassStageQueueColumn(
                     queue, queueIndex, onJumpTo,
@@ -1632,8 +1671,14 @@ private fun GlassStageLyricsColumn(
     durationMs: Long,
     isPlaying: Boolean,
     onSeekFraction: (Float) -> Unit,
+    style: GlassStageStyle = GlassStageStyle.Liquid,
     modifier: Modifier = Modifier,
 ) {
+    val textShadow = if (style == GlassStageStyle.DarkLiquid) {
+        Shadow(Color.Black.copy(alpha = 0.74f), Offset(0f, 2f), 9f)
+    } else {
+        glassStageTextShadow
+    }
     val pairs = remember(lyrics, lyricSubLines) {
         val subByTime = lyricSubLines.orEmpty().associateBy { it.timeMs }
         lyrics.orEmpty().mapIndexed { index, line ->
@@ -1652,7 +1697,7 @@ private fun GlassStageLyricsColumn(
             Text(
                 stringResource(R.string.glass_stage_no_lyrics),
                 color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.bodyLarge.copy(shadow = glassStageTextShadow),
+                style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
             )
         }
         return
@@ -1746,7 +1791,7 @@ private fun GlassStageLyricsColumn(
                             position = position,
                             isPlaying = isPlaying,
                             style = MaterialTheme.typography.titleLarge.copy(
-                                shadow = glassStageTextShadow,
+                                shadow = textShadow,
                                 lineHeight = 27.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1759,7 +1804,7 @@ private fun GlassStageLyricsColumn(
                             line.text,
                             color = Color.White,
                             style = MaterialTheme.typography.bodyLarge.copy(
-                                shadow = glassStageTextShadow,
+                                shadow = textShadow,
                                 lineHeight = 23.sp,
                             ),
                             maxLines = 3,
@@ -1773,7 +1818,7 @@ private fun GlassStageLyricsColumn(
                             sub,
                             color = Color.White.copy(alpha = if (current) 0.85f else 0.55f),
                             style = MaterialTheme.typography.bodySmall.copy(
-                                shadow = glassStageTextShadow, lineHeight = 18.sp,
+                                shadow = textShadow, lineHeight = 18.sp,
                             ),
                             maxLines = 2,
                             softWrap = true,
