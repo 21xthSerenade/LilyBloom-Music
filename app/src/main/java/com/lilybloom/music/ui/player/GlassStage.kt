@@ -1936,7 +1936,7 @@ private fun GlassStageLyricsColumn(
                         .graphicsLayer {
                             // Deferred read: spring frames stay in the layer.
                             alpha = rowAlpha
-                            val blurPx = rowBlurState.value * density
+                            val blurPx = rowBlurState.value * density.density
                             renderEffect = if (blurPx > 0.05f) {
                                 BlurEffect(blurPx, blurPx, TileMode.Decal)
                             } else {
