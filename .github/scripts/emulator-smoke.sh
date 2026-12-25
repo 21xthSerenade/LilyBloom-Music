@@ -194,6 +194,10 @@ shot() { # <name> [settle_s]
   local name="$1"
   sleep "${2:-1}"
   adb exec-out screencap -p > "$OUT/screenshots/$name.png" 2>/dev/null
+  if [ ! -s "$OUT/screenshots/$name.png" ]; then
+    sleep 2
+    adb exec-out screencap -p > "$OUT/screenshots/$name.png" 2>/dev/null
+  fi
   if dump_current; then
     cp "$OUT/hierarchy/current.xml" "$OUT/hierarchy/$name.xml" 2>/dev/null
     python3 "$UI_PY" texts "$OUT/hierarchy/$name.xml" \
@@ -469,13 +473,13 @@ fi
 
 # --- Player ---------------------------------------------------------------------
 PLAYER_OK=0
-if tap_label "Koiiro" 0 0.12 0.88 4; then
+if tap_label "恋色 - Koiiro" 0 0.12 0.88 4; then
   sleep 8
   shot 05-player-or-mini 1
   dump_current
   # Expand the mini player if the tab bar is still up and no transport shows.
   if has_label "Library" 1 && ! has_any 1 "Pause|Lyrics|Queue"; then
-    swipe_frac 0.5 0.86 0.5 0.35 450 3
+    tap_frac 0.35 0.90 3
     shot 06-player-expanded 1
   fi
   if wait_any 1 "Pause|Play" 20; then
@@ -710,6 +714,7 @@ shot 21-home-return 1
 SETTINGS_OK=0
 dump_current
 has_label "Remind Me Later" 1 && tap_label "Remind Me Later" 1 0 1 3
+tap_frac 0.92 0.07 2
 tap_label "Switch account" 1 0 0.3 3 || tap_frac 0.92 0.055 3
 if wait_label "Settings" 1 10; then
   shot 22-account-selector 1
