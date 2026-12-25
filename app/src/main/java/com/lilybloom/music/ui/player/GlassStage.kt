@@ -2340,7 +2340,7 @@ private fun GlassStageFraming(
                 }
             }
         }
-    }        Column(
+        Column(
             Modifier.align(Alignment.CenterStart).width(288.dp).fillMaxHeight()
                 .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp))
                 .statusBarsPadding().navigationBarsPadding()
