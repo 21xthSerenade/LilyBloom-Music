@@ -2114,6 +2114,7 @@ private fun GlassStageSongCard(
             else ((maxWidth - 24.dp) / 2.9f).coerceIn(36.dp, 50.dp)
         val favoriteButton = if (maxWidth >= 160.dp) 48.dp else 40.dp
         val cardPadding = if (compactHeight) 10.dp else 12.dp
+        val cardHeight = maxHeight
         // Short screens scroll instead of clipping the volume row;
         // the inner min height keeps controls at the bottom when it fits.
         Column(
@@ -2121,7 +2122,7 @@ private fun GlassStageSongCard(
                 .padding(cardPadding),
         ) {
             Column(
-                Modifier.heightIn(min = (maxHeight - cardPadding * 2).coerceAtLeast(0.dp)),
+                Modifier.heightIn(min = (cardHeight - cardPadding * 2).coerceAtLeast(0.dp)),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
             GlassStageArtwork(
