@@ -198,12 +198,12 @@ internal fun glassSharedBlurCadenceMs(
  * Tilt smoothing for the glass light. The old fixed 0.14 step per
  * SENSOR_DELAY_UI event (~66ms) needed ~440ms to cover 63% of a tilt
  * and ~1s for 90%, which read as lag. This filter is time-based
- * (80ms time constant at any sensor rate) and only publishes when the
+ * (50ms time constant at any sensor rate) and only publishes when the
  * direction moved past the deadband and the publish interval elapsed,
  * so faster sampling never turns into per-event effect rebuilds.
  */
 internal class GlassTiltFilter(
-    private val tauMs: Float = 80f,
+    private val tauMs: Float = 50f,
     private val deadband: Float = 0.02f,
 ) {
     private var x = 0.866f
