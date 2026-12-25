@@ -762,7 +762,10 @@ private fun SharedTransitionScope.ExpandedTabs(
             )
     ) {
         CompositionLocalProvider(
-            LocalGlassExport provides barGlass,
+            // Capture/export only while the glass pill is actually lifted;
+            // flat rest pays no recording cost.
+            LocalGlassExport provides
+                if (glassPill && showPill && !pill.isFlat) barGlass else null,
             LocalGlassLiveExport provides (glassPill && showPill && !pill.isFlat),
         ) {
             Box(
@@ -797,7 +800,13 @@ private fun SharedTransitionScope.ExpandedTabs(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
-                        .layerBackdrop(tabRow)
+                        .then(
+                            if (glassPill && showPill && !pill.isFlat) {
+                                Modifier.layerBackdrop(tabRow)
+                            } else {
+                                Modifier
+                            },
+                        )
                         .pointerInput(Unit) {
                             var totalDrag = 0f
                             var dragStartIndex = currentSelectedTabIndex

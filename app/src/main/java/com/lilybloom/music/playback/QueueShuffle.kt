@@ -96,24 +96,40 @@ object QueueShuffle {
         return currentCtx.byMediaId[item.mediaId]
     }
 
+    /**
+     * Stamps queue identity as one transaction. A null field clears the
+     * target row's own value instead of letting it leak into the source
+     * entry's identity; defaults keep the item's current values.
+     */
     fun withQueueMetadata(
         item: MediaItem,
         newEntryId: String? = item.queueEntryId,
         newCanonicalIndex: Int? = item.canonicalIndex,
         newTier: QueueTier = item.queueTier,
         newContextCycleId: Long? = item.contextCycleId,
+        newSetVideoId: String? = item.setVideoId,
+        newFeedbackToken: String? = item.feedbackToken,
     ): MediaItem {
         val currentExtras = item.mediaMetadata.extras ?: Bundle()
         val newExtras = Bundle(currentExtras).apply {
             if (newEntryId != null) putString(EXTRA_QUEUE_ENTRY_ID, newEntryId)
+            else remove(EXTRA_QUEUE_ENTRY_ID)
             if (newCanonicalIndex != null) putInt(EXTRA_CANONICAL_INDEX, newCanonicalIndex)
+            else remove(EXTRA_CANONICAL_INDEX)
             if (newContextCycleId != null) putLong(EXTRA_CONTEXT_CYCLE_ID, newContextCycleId)
+            else remove(EXTRA_CONTEXT_CYCLE_ID)
+            if (newSetVideoId != null) putString(EXTRA_SET_VIDEO_ID, newSetVideoId)
+            else remove(EXTRA_SET_VIDEO_ID)
+            if (newFeedbackToken != null) putString(EXTRA_FEEDBACK_TOKEN, newFeedbackToken)
+            else remove(EXTRA_FEEDBACK_TOKEN)
             putString(EXTRA_QUEUE_TIER, newTier.name)
         }
         val newMetadata = item.mediaMetadata.buildUpon().setExtras(newExtras).build()
         val newItem = item.buildUpon().setMediaMetadata(newMetadata).build()
         if (newEntryId != null) mediaItemEntryIds[newItem] = newEntryId
+        else mediaItemEntryIds.remove(newItem)
         if (newCanonicalIndex != null) mediaItemCanonicalIndices[newItem] = newCanonicalIndex
+        else mediaItemCanonicalIndices.remove(newItem)
         mediaItemTiers[newItem] = newTier
         return newItem
     }

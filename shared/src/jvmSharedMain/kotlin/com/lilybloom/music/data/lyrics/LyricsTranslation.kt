@@ -6,12 +6,16 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -82,6 +86,45 @@ object LyricsTranslation {
         }
     }
 
+    /** Shared lookups, so a prefetch and an on-demand ask are one request. */
+    private val flightScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val flights = ConcurrentHashMap<String, Deferred<*>>()
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T> singleFlight(key: String, block: suspend () -> T): T {
+        val flight = synchronized(flights) {
+            flights.getOrPut(key) {
+                flightScope.async { block() }.also { deferred ->
+                    deferred.invokeOnCompletion {
+                        synchronized(flights) {
+                            if (flights[key] === deferred) flights.remove(key)
+                        }
+                    }
+                }
+            } as Deferred<T>
+        }
+        // Supervisor scope: one caller cancelling leaves the flight for others.
+        return flight.await()
+    }
+
+    /**
+     * Identity of one sublyrics set: the track plus every line, background
+     * vocal, and word timing, so identical text on another track differs.
+     */
+    fun subLyricsIdentity(trackId: String, lines: List<LyricLine>): String {
+        val source = buildString {
+            append(trackId)
+            lines.forEach { line ->
+                append('\u0000').append(line.timeMs).append('\u0000').append(line.text)
+                line.background?.let { append('\u0001').append(it.timeMs).append(it.text) }
+                line.words.forEach { append('\u0002').append(it.startMs).append(it.endMs) }
+            }
+        }
+        return "sub-" + MessageDigest.getInstance("SHA-256")
+            .digest(source.toByteArray(Charsets.UTF_8))
+            .take(12).joinToString("") { "%02x".format(it) }
+    }
+
     /** Where translated lyrics are kept between runs. */
     @Volatile
     var cacheDir: File? = null
@@ -119,6 +162,16 @@ object LyricsTranslation {
     )
 
     suspend fun translate(
+        trackId: String,
+        lines: List<LyricLine>,
+        targetLanguageTag: String,
+    ): Result {
+        if (lines.isEmpty()) return Result.Unavailable
+        val key = "translate|" + cacheKey(trackId, targetLanguageTag.trim(), flatten(lines))
+        return singleFlight(key) { translateOnce(trackId, lines, targetLanguageTag) }
+    }
+
+    private suspend fun translateOnce(
         trackId: String,
         lines: List<LyricLine>,
         targetLanguageTag: String,
@@ -196,6 +249,16 @@ object LyricsTranslation {
     }
 
     suspend fun romanize(
+        trackId: String,
+        lines: List<LyricLine>,
+        targetLanguageTag: String,
+    ): RomanizationResult {
+        if (lines.isEmpty()) return RomanizationResult.Unavailable
+        val key = "romanize|" + cacheKey(trackId, "romanize", flatten(lines))
+        return singleFlight(key) { romanizeOnce(trackId, lines, targetLanguageTag) }
+    }
+
+    private suspend fun romanizeOnce(
         trackId: String,
         lines: List<LyricLine>,
         targetLanguageTag: String,

@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
+import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
@@ -48,6 +50,7 @@ internal class HighlightElement(
     override fun update(node: HighlightNode) {
         node.shapeProvider = shapeProvider
         node.highlight = highlight
+        node.observeHighlight()
         node.invalidateDraw()
     }
 
@@ -77,9 +80,21 @@ internal class HighlightElement(
 internal class HighlightNode(
     var shapeProvider: ShapeProvider,
     var highlight: () -> Highlight?
-) : DrawModifierNode, Modifier.Node() {
+) : DrawModifierNode, ObserverModifierNode, Modifier.Node() {
 
     override val shouldAutoInvalidate: Boolean = false
+
+    private var currentHighlight: Highlight? = null
+
+    /** State read by the lambda invalidates draw only, not composition. */
+    fun observeHighlight() {
+        observeReads { currentHighlight = highlight() }
+    }
+
+    override fun onObservedReadsChanged() {
+        observeHighlight()
+        invalidateDraw()
+    }
 
     private var highlightLayer: GraphicsLayer? = null
 
@@ -98,7 +113,7 @@ internal class HighlightNode(
     private var recordedShape: Any? = null
 
     override fun ContentDrawScope.draw() {
-        val highlight = highlight()
+        val highlight = currentHighlight
         if (highlight == null || highlight.width.value <= 0f) {
             return drawContent()
         }
@@ -156,6 +171,7 @@ internal class HighlightNode(
     override fun onAttach() {
         val graphicsContext = requireGraphicsContext()
         highlightLayer = graphicsContext.createGraphicsLayer()
+        observeHighlight()
     }
 
     override fun onDetach() {

@@ -144,8 +144,9 @@ fun Song.asMusicOnlyOf(video: Song): Song = copy(
     albumId = albumId ?: video.albumId,
     albumName = albumName ?: video.albumName,
     isExplicit = isExplicit ?: video.isExplicit,
-    setVideoId = setVideoId ?: video.setVideoId,
-    feedbackToken = feedbackToken ?: video.feedbackToken,
+    // Playlist-slot identity belongs to the queue entry being replaced.
+    setVideoId = video.setVideoId ?: setVideoId,
+    feedbackToken = video.feedbackToken ?: feedbackToken,
     queueTier = video.queueTier,
     queueEntryId = video.queueEntryId,
     radioName = video.radioName,

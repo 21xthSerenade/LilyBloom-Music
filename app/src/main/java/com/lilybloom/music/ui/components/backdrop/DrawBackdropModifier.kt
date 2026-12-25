@@ -54,10 +54,19 @@ import com.lilybloom.music.ui.components.backdrop.shadow.InnerShadow
 import com.lilybloom.music.ui.components.backdrop.shadow.InnerShadowElement
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
 import com.lilybloom.music.ui.components.backdrop.shadow.ShadowElement
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.max
+
+/** Whether a forced record may run now, or must coalesce into a trailing one. */
+internal fun backdropForceDue(
+    elapsedMs: Long,
+    minIntervalMs: Long,
+    hasRecord: Boolean,
+    immediate: Boolean,
+): Boolean = immediate || !hasRecord || elapsedMs >= minIntervalMs
 
 private val DefaultHighlight = { Highlight.Default }
 private val DefaultShadow = { Shadow.Default }
@@ -229,7 +238,13 @@ private class DrawBackdropElement(
             node.sharedBlur?.cadenceMs != sharedBlur?.cadenceMs ||
             node.sharedBlur?.directDraw != sharedBlur?.directDraw ||
             node.sharedBlur?.marginPx != sharedBlur?.marginPx
-        if (node.backdrop != backdrop || sharedChanged) {
+        if (node.backdrop != backdrop) {
+            // New source identity: must refresh promptly.
+            node.leaveSharedBlur()
+            node.forceRecord = true
+            node.forceImmediateRecord = true
+        } else if (sharedChanged) {
+            // Spec change only: coalesce with the cadence.
             node.leaveSharedBlur()
             node.forceRecord = true
         }
@@ -239,8 +254,12 @@ private class DrawBackdropElement(
         node.effects = effects
         node.layerBlock = layerBlock
         if (node.exportedBackdrop != exportedBackdrop) {
-            node.exportedBackdrop?.layerCoordinates = null
+            node.clearExportedCoordinates()
             node.exportedBackdrop = exportedBackdrop
+            if (exportedBackdrop != null) {
+                node.forceRecord = true
+                node.forceImmediateRecord = true
+            }
         }
         node.onDrawBehind = onDrawBehind
         node.onDrawBackdrop = onDrawBackdrop
@@ -333,11 +352,14 @@ private class DrawBackdropNode(
     private var graphicsLayer: GraphicsLayer? = null
 
     internal var forceRecord = true
+    internal var forceImmediateRecord = true
+    private var attachGeneration = 0L
     private var lastRecordNanos = 0L
     private var recordedSize: IntSize? = null
     private var recordedPosition: Offset? = null
     private var recordedVersion: Long = Long.MIN_VALUE
-    private var refreshPending = false
+    private var refreshJob: Job? = null
+    private var refreshDeadlineMs = Long.MAX_VALUE
 
     // Shared-blur state: the entry this surface currently draws from, where
     // it last drew (so the export only re-records on a real change), and the
@@ -346,7 +368,7 @@ private class DrawBackdropNode(
     private var lastSharedRect: Rect? = null
     private var lastSharedSize: IntSize? = null
     private var listeningTo: LayerBackdrop? = null
-    private var wakePending = false
+    private var wakeJob: Job? = null
 
     /** False while drawing through the fallback chain instead of the shared copy. */
     private var usingShared = true
@@ -419,7 +441,13 @@ private class DrawBackdropNode(
                 now - lastAnyRecordNanos >= CACHE_STAGGER_NS
             val liveDue = recordEveryDraw &&
                 (minRecordIntervalMs <= 0L || elapsedMs >= minRecordIntervalMs)
-            val shouldRecord = liveDue || forceRecord ||
+            val forceDue = forceRecord && backdropForceDue(
+                elapsedMs = elapsedMs,
+                minIntervalMs = FORCE_COALESCE_MS,
+                hasRecord = lastRecordNanos != 0L && recordedSize == targetSize,
+                immediate = forceImmediateRecord,
+            )
+            val shouldRecord = liveDue || forceDue ||
                 recordedSize != targetSize ||
                 lastRecordNanos == 0L ||
                 cadenceDue ||
@@ -438,17 +466,20 @@ private class DrawBackdropNode(
                 recordedPosition = position
                 recordedVersion = backdrop.contentVersion
                 forceRecord = false
-            } else if (!refreshPending) {
+                forceImmediateRecord = false
+            } else if (forceRecord) {
+                // Trailing capture for the coalesced forced request.
+                scheduleRefresh((FORCE_COALESCE_MS - elapsedMs).coerceIn(8, FORCE_COALESCE_MS))
+            } else if (recordEveryDraw && minRecordIntervalMs > 0L) {
                 scheduleRefresh(
-                    if (recordEveryDraw && minRecordIntervalMs > 0L) {
-                        (minRecordIntervalMs - elapsedMs).coerceIn(8, minRecordIntervalMs)
-                    } else if (sourceChanged) {
-                        (CACHE_REFRESH_MS - elapsedMs).coerceIn(16, CACHE_REFRESH_MS)
-                    } else {
-                        CACHE_IDLE_CHECK_MS
-                    }
+                    (minRecordIntervalMs - elapsedMs).coerceIn(8, minRecordIntervalMs)
+                )
+            } else if (sourceChanged) {
+                scheduleRefresh(
+                    (CACHE_REFRESH_MS - elapsedMs).coerceIn(16, CACHE_REFRESH_MS)
                 )
             }
+            // Static source: no idle invalidation; the version listener wakes us.
 
             layer.topLeft =
                 if (padding != 0f) IntOffset(-padding.toInt(), -padding.toInt())
@@ -476,19 +507,46 @@ private class DrawBackdropNode(
     }
 
     private fun scheduleRefresh(waitMs: Long) {
-        if (refreshPending) return
-        refreshPending = true
-        coroutineScope.launch {
+        if (!isAttached) return
+        val deadline = System.nanoTime() / 1_000_000 + waitMs
+        // Coalesce: keep the earliest pending deadline only.
+        if (refreshJob?.isActive == true && refreshDeadlineMs <= deadline) return
+        refreshJob?.cancel()
+        refreshDeadlineMs = deadline
+        val generation = attachGeneration
+        refreshJob = coroutineScope.launch {
             delay(waitMs)
-            refreshPending = false
-            if (isAttached) invalidateDraw()
+            if (generation == attachGeneration) {
+                refreshJob = null
+                refreshDeadlineMs = Long.MAX_VALUE
+                if (isAttached) invalidateDraw()
+            }
+        }
+    }
+
+    private fun cancelPendingRefresh() {
+        refreshJob?.cancel()
+        refreshJob = null
+        refreshDeadlineMs = Long.MAX_VALUE
+        wakeJob?.cancel()
+        wakeJob = null
+    }
+
+    /** Clear exported coordinates only if they are still this node's. */
+    fun clearExportedCoordinates() {
+        val exported = exportedBackdrop ?: return
+        if (exported.layerCoordinates === layoutCoordinates) {
+            exported.layerCoordinates = null
         }
     }
 
     /** Drop out of the shared blur, releasing it when the last surface leaves. */
     fun leaveSharedBlur() {
         sharedEntry?.let { entry ->
-            entry.participants.remove(this)
+            // Only this attach generation's registration is removed.
+            if (entry.participants[this]?.generation == attachGeneration) {
+                entry.participants.remove(this)
+            }
             if (entry.participants.isEmpty()) releaseSharedEntry(entry)
         }
         sharedEntry = null
@@ -497,11 +555,12 @@ private class DrawBackdropNode(
         usingShared = true
         listeningTo?.versionListeners?.remove(versionListener)
         listeningTo = null
-        wakePending = false
+        wakeJob?.cancel()
+        wakeJob = null
     }
 
     private fun syncVersionListener() {
-        val target = if (sharedBlur != null) backdrop as? LayerBackdrop else null
+        val target = backdrop as? LayerBackdrop
         if (listeningTo === target) return
         listeningTo?.versionListeners?.remove(versionListener)
         listeningTo = target
@@ -510,17 +569,20 @@ private class DrawBackdropNode(
 
     private fun onBackdropVersion() {
         if (!isAttached) return
-        val cadenceMs = sharedBlur?.cadenceMs ?: return
-        val lastRecord = sharedEntry?.lastRecordNanos ?: 0L
+        val cadenceMs = sharedBlur?.cadenceMs ?: CACHE_REFRESH_MS
+        val lastRecord = sharedEntry?.lastRecordNanos
+            ?: lastRecordNanos
         val elapsedMs = if (lastRecord == 0L) {
             Long.MAX_VALUE
         } else {
             (System.nanoTime() - lastRecord) / 1_000_000
         }
         if (elapsedMs >= cadenceMs) {
-            if (!wakePending) {
-                wakePending = true
-                coroutineScope.launch { if (isAttached) invalidateDraw() }
+            if (wakeJob?.isActive != true) {
+                val generation = attachGeneration
+                wakeJob = coroutineScope.launch {
+                    if (generation == attachGeneration && isAttached) invalidateDraw()
+                }
             }
         } else {
             scheduleRefresh((cadenceMs - elapsedMs).coerceAtLeast(16))
@@ -564,9 +626,12 @@ private class DrawBackdropNode(
             it.backdrop === layerBackdrop && it.specKey == spec.key
         } ?: obtainSharedEntry(layerBackdrop, spec).also { sharedEntry = it }
         val now = System.nanoTime()
-        entry.participants[this@DrawBackdropNode] = SharedParticipant(rect, now)
+        entry.participants[this@DrawBackdropNode] =
+            SharedParticipant(rect, now, attachGeneration)
+        // Attached participants keep their union share even while static;
+        // only detached registrations are pruned here.
         entry.participants.entries.removeAll {
-            it.key !== this@DrawBackdropNode &&
+            it.key !== this@DrawBackdropNode && !it.key.isAttached &&
                 now - it.value.lastSeenNanos > PARTICIPANT_STALE_NS
         }
         var needed = rect
@@ -583,7 +648,13 @@ private class DrawBackdropNode(
             (now - entry.lastRecordNanos) / 1_000_000
         }
         val cadenceDue = elapsedMs >= spec.cadenceMs
-        val mustRecord = entry.layer == null || !covered || forceRecord
+        val forceDue = forceRecord && backdropForceDue(
+            elapsedMs = elapsedMs,
+            minIntervalMs = spec.cadenceMs,
+            hasRecord = entry.layer != null && covered,
+            immediate = forceImmediateRecord,
+        )
+        val mustRecord = entry.layer == null || !covered || forceDue
         val sharedRecorded = mustRecord || (sourceChanged && cadenceDue)
         if (sharedRecorded) {
             val headroom = max(spec.marginPx, density * SHARED_HEADROOM_DP)
@@ -599,7 +670,10 @@ private class DrawBackdropNode(
         }
         val union = entry.recordedUnion ?: return false
         val layer = entry.layer ?: return false
-        forceRecord = false
+        if (sharedRecorded) {
+            forceRecord = false
+            forceImmediateRecord = false
+        }
         setUsingShared(true)
 
         if (spec.directDraw) {
@@ -646,15 +720,10 @@ private class DrawBackdropNode(
             lastSharedRect = rect
         }
 
-        if (!sharedRecorded) {
-            scheduleRefresh(
-                if (sourceChanged && spec.cadenceMs > 0L) {
-                    (spec.cadenceMs - elapsedMs).coerceIn(16, spec.cadenceMs)
-                } else {
-                    CACHE_IDLE_CHECK_MS
-                }
-            )
+        if (!sharedRecorded && (sourceChanged || forceRecord) && spec.cadenceMs > 0L) {
+            scheduleRefresh((spec.cadenceMs - elapsedMs).coerceIn(16, spec.cadenceMs))
         }
+        // Static shared source: version listener wakes, no idle check.
         return true
     }
 
@@ -731,7 +800,7 @@ private class DrawBackdropNode(
     }
 
     override fun ContentDrawScope.draw() {
-        wakePending = false
+        syncVersionListener()
         if (effectScope.update(this, backdropScale)) {
             updateEffects()
         }
@@ -800,6 +869,7 @@ private class DrawBackdropNode(
     }
 
     override fun onAttach() {
+        attachGeneration++
         val graphicsContext = requireGraphicsContext()
         graphicsLayer = graphicsContext.createGraphicsLayer()
 
@@ -807,6 +877,7 @@ private class DrawBackdropNode(
     }
 
     override fun onDetach() {
+        cancelPendingRefresh()
         leaveSharedBlur()
         val graphicsContext = requireGraphicsContext()
         graphicsLayer?.let { layer ->
@@ -815,16 +886,16 @@ private class DrawBackdropNode(
         }
 
         effectScope.reset()
+        clearExportedCoordinates()
         layoutCoordinates = null
-        exportedBackdrop?.layerCoordinates = null
     }
 }
 
 /** Slow cadence for re-recording a cached glass blur. */
 private const val CACHE_REFRESH_MS = 280L
 
-/** Rare check over a still source, just to notice it moving again. */
-private const val CACHE_IDLE_CHECK_MS = 2_000L
+/** Forced records closer than this coalesce into one trailing capture. */
+private const val FORCE_COALESCE_MS = 32L
 
 /** Extra union kept around the glass, so a fold or slide stays covered. */
 private const val SHARED_HEADROOM_DP = 48f
@@ -832,7 +903,11 @@ private const val SHARED_HEADROOM_DP = 48f
 /** A surface unseen this long stops holding the shared union open. */
 private const val PARTICIPANT_STALE_NS = 600_000_000L
 
-private class SharedParticipant(val rect: Rect, val lastSeenNanos: Long)
+private class SharedParticipant(
+    val rect: Rect,
+    val lastSeenNanos: Long,
+    val generation: Long,
+)
 
 /** One blurred copy of a backdrop, shared by the surfaces sampling it. */
 private class SharedBlurEntry(

@@ -65,6 +65,9 @@ private class QueueSnapshotRefreshListener : MediaController.Listener {
         ) return
         lastQueueRefreshRevision = revision
         queueTierOverrides[mediaId to entryId] = tier
+        while (queueTierOverrides.size > 512) {
+            queueTierOverrides.remove(queueTierOverrides.keys.firstOrNull() ?: break)
+        }
         queueSnapshotRefreshRevision.longValue++
     }
 }
@@ -234,6 +237,7 @@ fun Song.toSongBundle(): Bundle = bundleOf(
     "isVideoOrigin" to isVideoOrigin,
     "isOfficialMusicVideo" to isOfficialMusicVideo,
     "setVideoId" to setVideoId,
+    "feedbackToken" to feedbackToken,
     "fromAutoplay" to fromAutoplay,
     "radioName" to radioName,
     "localUri" to localUri,
@@ -268,6 +272,7 @@ fun songFromBundle(b: Bundle): Song {
         isVideo = b.getBoolean("isVideo"),
         isVideoOrigin = b.getBoolean("isVideoOrigin"),
         setVideoId = b.getString("setVideoId"),
+        feedbackToken = b.getString("feedbackToken"),
         radioName = b.getString("radioName"),
         localUri = b.getString("localUri"),
         downloadFormat = b.getString("downloadFormat"),
@@ -541,6 +546,7 @@ fun MediaItem.toSong() = Song(
         mediaMetadata.extras?.getBoolean(EXTRA_IS_VIDEO) == true,
     isPodcast = mediaMetadata.extras?.getBoolean(EXTRA_IS_PODCAST) == true,
     setVideoId = mediaMetadata.extras?.getString(EXTRA_SET_VIDEO_ID),
+    feedbackToken = mediaMetadata.extras?.getString(EXTRA_FEEDBACK_TOKEN),
     sourceQuality = mediaMetadata.extras?.getString(EXTRA_SOURCE_QUALITY),
     sourceHiRes = mediaMetadata.extras?.getBoolean(EXTRA_SOURCE_HI_RES) == true,
     queueTier = this.queueTier,
@@ -619,7 +625,18 @@ private const val EXTRA_ARTIST_ID = "lilybloom.artistId"
 private const val EXTRA_ALBUM_ID = "lilybloom.albumId"
 
 /** @see Song.setVideoId */
-private const val EXTRA_SET_VIDEO_ID = "lilybloom.setVideoId"
+const val EXTRA_SET_VIDEO_ID = "lilybloom.setVideoId"
+
+/** @see Song.feedbackToken */
+const val EXTRA_FEEDBACK_TOKEN = "lilybloom.feedbackToken"
+
+/** @see Song.setVideoId */
+val MediaItem.setVideoId: String?
+    get() = mediaMetadata.extras?.getString(EXTRA_SET_VIDEO_ID)
+
+/** @see Song.feedbackToken */
+val MediaItem.feedbackToken: String?
+    get() = mediaMetadata.extras?.getString(EXTRA_FEEDBACK_TOKEN)
 
 /** @see Song.localUri */
 internal const val EXTRA_LOCAL_URI = "lilybloom.localUri"
@@ -710,6 +727,7 @@ fun Song.toMediaItem(): MediaItem {
                 if (queueTier != QueueTier.CONTEXT || queueEntryId != null || fromAutoplay ||
                     offlineUri != null || durationText != null ||
                     artistId != null || albumId != null || setVideoId != null ||
+                    feedbackToken != null ||
                     isExplicit != null || isVideo || isVideoOrigin || isPodcast || radioName != null ||
                     sourceQuality != null ||
                     playbackSource != null || playbackSourceType != null || playbackSourceId != null
@@ -729,6 +747,7 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_ARTIST_ID to artistId,
                             EXTRA_ALBUM_ID to albumId,
                             EXTRA_SET_VIDEO_ID to setVideoId,
+                            EXTRA_FEEDBACK_TOKEN to feedbackToken,
                             EXTRA_EXPLICIT to isExplicit,
                             EXTRA_IS_VIDEO to isVideo,
                             EXTRA_VIDEO_ORIGIN to isVideoOrigin,

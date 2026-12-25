@@ -37,40 +37,73 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 
 /** Suspend API over Innertube. */
 object YtMusicRepository {
 
     private const val TAG = "LilyBloom Music"
-    private val moodGenreShelfCache = ConcurrentHashMap<String, List<HomeShelf>>()
-    private val audioVersionCache = ConcurrentHashMap<String, Song>()
-    private val videoVersionCache = ConcurrentHashMap<String, Song>()
-    private val missingVideoVersions = ConcurrentHashMap.newKeySet<String>()
+    private val moodGenreShelfCache = BoundedTtlCache<String, List<HomeShelf>>(64)
+    private val audioVersionCache = BoundedTtlCache<String, Song>(256)
+    private val videoVersionCache = BoundedTtlCache<String, Song>(256)
 
-    private val versionTimeMaps = ConcurrentHashMap<Pair<String, String>, VersionTimeMap>()
+    /** Negative answers, partitioned by session so a sign-in retries at once. */
+    private val missingAudioVersions = BoundedTtlCache<String, VersionLookupMiss>(256)
+    private val missingVideoVersions = BoundedTtlCache<String, VersionLookupMiss>(256)
 
-    fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
+    private val versionTimeMaps =
+        BoundedTtlCache<Pair<String, String>, VersionTimeMap>(128)
+
+    /** Original row and counterpart id for a resolved pair; survives Activity recreation. */
+    private val versionPairs = BoundedTtlCache<String, Pair<Song, String>>(128)
+
+    private const val VERSION_CACHE_TTL_MS = 12 * 60 * 60_000L
+    private const val MOOD_CACHE_TTL_MS = 60 * 60_000L
+
+    /** Hash of the acting session; the cookie itself is never stored or logged. */
+    private fun sessionKey(): String {
+        val identity = Innertube.identity ?: return "guest"
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(identity.toByteArray(Charsets.UTF_8))
+        return digest.take(8).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun missKey(videoId: String): String = "${sessionKey()}|$videoId"
+
+    fun cachedAudioVersion(videoId: String): Song? = audioVersionCache.get(videoId)
     fun cachedVideoVersion(videoId: String): Song? =
-        videoVersionCache[videoId]?.takeIf { it.isOfficialMusicVideo }
+        videoVersionCache.get(videoId)?.takeIf { it.isOfficialMusicVideo }
 
-    /** True only after a completed lookup found no distinct video version. */
-    fun isVideoVersionMissing(videoId: String): Boolean = videoId in missingVideoVersions
+    /** True only while a completed lookup's negative answer is still fresh. */
+    fun isVideoVersionMissing(videoId: String): Boolean =
+        missingVideoVersions.get(missKey(videoId)) != null
+
+    /** The pair recorded for either side, as original row to counterpart id. */
+    fun versionPairFor(videoId: String): Pair<Song, String>? = versionPairs.get(videoId)
+
+    private fun rememberPair(original: Song, counterpartId: String) {
+        if (original.videoId == counterpartId) return
+        val pair = original to counterpartId
+        versionPairs.put(original.videoId, pair, VERSION_CACHE_TTL_MS)
+        versionPairs.put(counterpartId, pair, VERSION_CACHE_TTL_MS)
+    }
 
     /** Records the audio row chosen for [videoId] by a caller that did not find it through. */
     fun rememberAudioVersion(videoId: String, audio: Song) {
-        audioVersionCache[videoId] = audio
+        missingAudioVersions.remove(missKey(videoId))
+        audioVersionCache.put(videoId, audio, VERSION_CACHE_TTL_MS)
     }
 
     /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
         if (!video.isOfficialMusicVideo) return
-        missingVideoVersions.remove(audioId)
-        videoVersionCache[audioId] = video
+        missingVideoVersions.remove(missKey(audioId))
+        videoVersionCache.put(audioId, video, VERSION_CACHE_TTL_MS)
+        rememberPair(video, audioId)
     }
 
     /** How a position in [fromId] maps into [toId]. */
-    fun versionTimeMap(fromId: String, toId: String): VersionTimeMap? = versionTimeMaps[fromId to toId]
+    fun versionTimeMap(fromId: String, toId: String): VersionTimeMap? =
+        versionTimeMaps.get(fromId to toId)
 
     /** The core personalised feed. */
     suspend fun home(chipParams: String? = null): Result<HomeFeed> =
@@ -277,10 +310,10 @@ object YtMusicRepository {
     /** The playlist shelves behind one mood/genre category. */
     suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> {
         val key = "$browseId:${params.orEmpty()}"
-        moodGenreShelfCache[key]?.let { return Result.success(it) }
+        moodGenreShelfCache.get(key)?.let { return Result.success(it) }
         return call("mood-genre:$browseId") {
             InnertubeParser.parseHome(Innertube.browse(browseId, params))
-        }.also { result -> result.getOrNull()?.let { moodGenreShelfCache.putIfAbsent(key, it) } }
+        }.also { result -> result.getOrNull()?.let { moodGenreShelfCache.put(key, it, MOOD_CACHE_TTL_MS) } }
     }
 
     /** A category card borrows the first real cover from the playlists it opens. */
@@ -348,36 +381,50 @@ object YtMusicRepository {
             }
         }
 
+    /** Outcome of the pairing lookup: a song, a true absence, or an unavailable check. */
+    private sealed interface OfficialVersion {
+        data class Found(val song: Song) : OfficialVersion
+        data object NotPaired : OfficialVersion
+        data class Unavailable(val miss: VersionLookupMiss) : OfficialVersion
+    }
+
     /** The catalogue (audio-only) release of a music-video upload. */
     suspend fun resolveAudio(song: Song): Song {
         if (!song.isVideo) return song
-        audioVersionCache[song.videoId]?.let { return it }
-        officialVersion(song, wantAudio = true)?.let { audio ->
-            audioVersionCache[song.videoId] = audio
-            return audio
+        cachedAudioVersion(song.videoId)?.let { return it }
+        if (missingAudioVersions.get(missKey(song.videoId)) != null) return song
+        var miss = VersionLookupMiss.NOT_FOUND
+        when (val official = officialVersion(song, wantAudio = true)) {
+            is OfficialVersion.Found -> {
+                rememberAudioVersion(song.videoId, official.song)
+                rememberPair(song, official.song.videoId)
+                return official.song
+            }
+            is OfficialVersion.Unavailable -> miss = official.miss
+            OfficialVersion.NotPaired -> Unit
         }
         val target = TrackMatcher.targetOf(song)
-        var searchFailed = false
         for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.SONGS)
-                .onFailure { searchFailed = true }
-                .getOrNull()
+            val result = search(query, SearchFilter.SONGS)
+            result.exceptionOrNull()?.let { failure ->
+                if (failure is CancellationException) throw failure
+                miss = versionLookupMissFor(failure)
+            }
+            val candidates = result.getOrNull()
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
-            TrackMatcher.best(candidates, target)?.let { match ->
+            val match = TrackMatcher.best(candidates, target)
+                ?: TrackMatcher.bestOfficialAudioForVideo(candidates, target)
+            if (match != null) {
                 Log.d(TAG, "audio switch: '${song.title}' -> '${match.title}' ($query)")
-                audioVersionCache[song.videoId] = match
-                return match
-            }
-            TrackMatcher.bestOfficialAudioForVideo(candidates, target)?.let { match ->
-                Log.d(TAG, "audio switch: accepted video/runtime drift '${song.title}' -> '${match.title}' ($query)")
-                audioVersionCache[song.videoId] = match
+                rememberAudioVersion(song.videoId, match)
+                rememberPair(song, match.videoId)
                 return match
             }
         }
         Log.w(TAG, "audio switch: no official song match for '${song.title}' by '${song.artist}'")
-        if (!searchFailed) audioVersionCache[song.videoId] = song
+        missingAudioVersions.put(missKey(song.videoId), miss, miss.ttlMs)
         return song
     }
 
@@ -385,56 +432,69 @@ object YtMusicRepository {
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
         cachedVideoVersion(song.videoId)?.let { return it }
-        if (song.videoId in missingVideoVersions) return null
-        officialVersion(song, wantAudio = false)?.let { video ->
-            missingVideoVersions.remove(song.videoId)
-            videoVersionCache[song.videoId] = video
-            return video
+        if (isVideoVersionMissing(song.videoId)) return null
+        var miss = VersionLookupMiss.NOT_FOUND
+        when (val official = officialVersion(song, wantAudio = false)) {
+            is OfficialVersion.Found -> {
+                rememberVideoVersion(song.videoId, official.song)
+                rememberPair(song, official.song.videoId)
+                return official.song
+            }
+            is OfficialVersion.Unavailable -> miss = official.miss
+            OfficialVersion.NotPaired -> Unit
         }
         val target = TrackMatcher.targetOf(song)
         for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.VIDEOS)
-                .getOrNull()
+            val result = search(query, SearchFilter.VIDEOS)
+            result.exceptionOrNull()?.let { failure ->
+                if (failure is CancellationException) throw failure
+                miss = versionLookupMissFor(failure)
+            }
+            val candidates = result.getOrNull()
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
             val official = candidates.filter { it.isVideo && it.isOfficialMusicVideo }
             TrackMatcher.best(official, target)?.let { match ->
                 Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
-                missingVideoVersions.remove(song.videoId)
-                videoVersionCache[song.videoId] = match
+                rememberVideoVersion(song.videoId, match)
+                rememberPair(song, match.videoId)
                 return match
             }
         }
         Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        missingVideoVersions += song.videoId
+        missingVideoVersions.put(missKey(song.videoId), miss, miss.ttlMs)
         return null
     }
 
     /** The other version of [song] as YouTube Music pairs it. */
-    private suspend fun officialVersion(song: Song, wantAudio: Boolean): Song? {
-        if (Innertube.cookie == null) return null
+    private suspend fun officialVersion(song: Song, wantAudio: Boolean): OfficialVersion {
+        if (Innertube.cookie == null) {
+            return OfficialVersion.Unavailable(VersionLookupMiss.AUTH_UNAVAILABLE)
+        }
         val pair = try {
             InnertubeParser.parseVersionPair(Innertube.next(song.videoId), song.videoId, wantAudio)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "version pair lookup failed for '${song.title}': ${e.message}")
-            null
+            return OfficialVersion.Unavailable(versionLookupMissFor(e))
         } ?: run {
             Log.d(TAG, "version pair: YouTube pairs nothing with '${song.title}'")
-            return null
+            return OfficialVersion.NotPaired
         }
         pair.timeMap?.let { map ->
-            versionTimeMaps[song.videoId to pair.song.videoId] = map
-            versionTimeMaps[pair.song.videoId to song.videoId] = map.inverted()
+            versionTimeMaps.put(song.videoId to pair.song.videoId, map, VERSION_CACHE_TTL_MS)
+            versionTimeMaps.put(
+                pair.song.videoId to song.videoId, map.inverted(), VERSION_CACHE_TTL_MS,
+            )
         }
         Log.d(
             TAG,
             "version pair: '${song.title}' -> '${pair.song.title}' (${pair.song.videoId}), " +
                 "segments=${pair.timeMap?.segments?.size ?: 0}",
         )
-        return pair.song
+        return OfficialVersion.Found(pair.song)
     }
 
     /** Signed-in profile for the settings header. */
@@ -581,11 +641,11 @@ object YtMusicRepository {
 
     /** The page [SongPage.continuation] points at. */
     suspend fun moreSongs(token: String): Result<SongPage> = call("browse:more") {
-        pageOf(Innertube.browseContinuation(token), showByToken[token])
+        pageOf(Innertube.browseContinuation(token), showByToken.get(token))
     }
 
     /** The podcast each continuation token pages through — see [InnertubeParser.podcastShow]. */
-    private val showByToken = ConcurrentHashMap<String, String>()
+    private val showByToken = BoundedTtlCache<String, String>(128)
 
     /** Whether [browseId] is a playlist the account made. */
     suspend fun playlistOwned(browseId: String): Result<Boolean?> = call("owner:$browseId") {
@@ -601,7 +661,9 @@ object YtMusicRepository {
         }
         val podcast = InnertubeParser.podcastShow(response) ?: show
         val continuation = InnertubeParser.continuationToken(response)
-        if (podcast != null && continuation != null) showByToken[continuation] = podcast
+        if (podcast != null && continuation != null) {
+            showByToken.put(continuation, podcast, MOOD_CACHE_TTL_MS)
+        }
         return SongPage(
             songs = InnertubeParser.collectSongsDeep(response, podcast).distinctBy { it.videoId },
             continuation = continuation,

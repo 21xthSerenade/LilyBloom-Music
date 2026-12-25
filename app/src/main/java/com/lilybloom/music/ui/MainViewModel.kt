@@ -2,6 +2,7 @@ package com.lilybloom.music.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.lilybloom.music.R
 import com.lilybloom.music.auth.AuthStore
@@ -38,8 +39,11 @@ import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsSource
+import com.lilybloom.music.data.lyrics.LyricTimelineMapping
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.navigation.AppNavigator
+import com.lilybloom.music.ui.navigation.decodeSavedStack
+import com.lilybloom.music.ui.navigation.encodeSavedStack
 import com.lilybloom.music.data.innertube.Innertube
 import com.lilybloom.music.data.innertube.PlaybackTracker
 import com.lilybloom.music.data.innertube.StreamResolver
@@ -121,7 +125,12 @@ import java.util.concurrent.atomic.AtomicLong
 /** What the Search tab searches: YouTube Music, or the Local Music folder on this device. */
 enum class SearchSource { YOUTUBE, LIBRARY, ADDONS }
 
-class MainViewModel(app: Application) : AndroidViewModel(app) {
+private const val NAV_STACK_KEY = "nav_stack"
+
+class MainViewModel(
+    app: Application,
+    private val savedStateHandle: SavedStateHandle,
+) : AndroidViewModel(app) {
 
     private val authStore = AuthStore(app)
 
@@ -309,6 +318,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     private var currentLyricsRequest: LyricsRequest? = null
+
+    /** Audio/Video pair identity, owned here so Activity recreation keeps it. */
+    private val versionPairPrefs =
+        app.getSharedPreferences("version_pair", android.content.Context.MODE_PRIVATE)
+    private val _versionPair = MutableStateFlow(
+        decodeVersionPair(versionPairPrefs.getString("pair", null)),
+    )
+    val versionPair: StateFlow<VersionPairState?> = _versionPair.asStateFlow()
+
+    /** Records [original] paired with [counterpartId] and persists the identity. */
+    fun rememberVersionPair(original: Song, counterpartId: String) {
+        if (original.videoId == counterpartId) return
+        val state = VersionPairState(
+            original = original,
+            counterpartId = counterpartId,
+            generation = (_versionPair.value?.generation ?: 0L) + 1L,
+        )
+        _versionPair.value = state
+        versionPairPrefs.edit().putString("pair", encodeVersionPair(state)).apply()
+    }
+
+    /** Drops the pair, optionally only when it still names [counterpartId]. */
+    fun clearVersionPair(counterpartId: String? = null) {
+        val current = _versionPair.value ?: return
+        if (counterpartId != null && current.counterpartId != counterpartId) return
+        _versionPair.value = null
+        versionPairPrefs.edit().remove("pair").apply()
+    }
+
+    /** How [playingId]'s clock reads on the held lyric document's timeline. */
+    fun lyricTimelineMappingFor(playingId: String): LyricTimelineMapping {
+        val documentId = currentLyricsRequest?.videoId ?: playingId
+        return lyricTimelineMapping(
+            playingId = playingId,
+            lyricDocumentId = documentId,
+            timeMap = YtMusicRepository.versionTimeMap(playingId, documentId),
+            measuredOffsetMs = com.lilybloom.music.playback.smart.VersionAudioAligner
+                .getCachedOffsetMs(playingId, documentId),
+        )
+    }
     private var lyricsGeneration = 0L
     private var selectedLyricsSource: LyricsSource? = null
 
@@ -330,7 +379,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             emptySet()
         }
         val key = lyricsLookupKey(
-            videoId, sources, AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+            videoId, title, artist, durationMs, sources,
+            AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
         )
         if (lyricsFor == key) return
         if (localUri == null && durationMs <= 0L) return
@@ -534,7 +584,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         detailDepth = { _detailStack.value.size },
         popDetail = ::closeDetail,
         clearDetails = ::clearDetail,
-    )
+        onStackChanged = { routes ->
+            savedStateHandle[NAV_STACK_KEY] = encodeSavedStack(routes)
+        },
+    ).apply {
+        // Process-death restore: payload routes were never saved.
+        val saved: ArrayList<String>? = savedStateHandle[NAV_STACK_KEY]
+        if (saved != null) restore(decodeSavedStack(saved))
+    }
 
     /** UI-side continuation fetches that can be handed to the playback service. */
     private val fillInJobs = mutableMapOf<String, Job>()
@@ -3117,6 +3174,25 @@ internal fun lyricsLookupKey(
     order: List<LyricsSource>,
     prioritizeSyllableSync: Boolean,
 ): List<Any> = listOf(videoId, sources, order, prioritizeSyllableSync)
+
+/** As above, with the stated metadata and duration bucket of the ask. */
+internal fun lyricsLookupKey(
+    videoId: String,
+    title: String,
+    artist: String,
+    durationMs: Long,
+    sources: Set<LyricsSource>,
+    order: List<LyricsSource>,
+    prioritizeSyllableSync: Boolean,
+): List<Any> = listOf(
+    videoId,
+    title.trim().lowercase(),
+    artist.trim().lowercase(),
+    if (durationMs > 0L) (durationMs + 1_000L) / 2_000L else 0L,
+    sources,
+    order,
+    prioritizeSyllableSync,
+)
 
 /** The requests a playlist import is sent in: the first seeds the new playlist. */
 internal fun playlistImportBatches(videoIds: List<String>): List<List<String>> =

@@ -142,11 +142,18 @@ data class Song(
 
 /** Artwork at a given pixel size. */
 fun Song.artworkAt(px: Int): String? {
+    // A stated cover wins in both modes, so a version swap never trades the
+    // audio cover for a video still; sizing and fallback share one ladder.
+    thumbnailUrl?.takeIf { it.isNotBlank() }?.let { return it.artworkAt(px) }
     if (isVideo && YOUTUBE_VIDEO_ID.matches(videoId)) {
-        val rendition = if (px >= 480) "maxresdefault" else "hqdefault"
+        val rendition = when {
+            px >= 480 -> "maxresdefault"
+            px >= 240 -> "sddefault"
+            else -> "hqdefault"
+        }
         return "https://i.ytimg.com/vi/$videoId/$rendition.jpg"
     }
-    return thumbnailUrl.artworkAt(px)
+    return null
 }
 
 private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")

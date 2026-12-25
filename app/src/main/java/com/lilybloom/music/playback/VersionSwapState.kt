@@ -1,0 +1,40 @@
+package com.lilybloom.music.playback
+
+import com.lilybloom.music.data.model.QueueTier
+
+/** One queue row as a version swap saw it; duplicates stay distinct by occurrence. */
+data class QueueFingerprintEntry(
+    val mediaId: String,
+    val queueEntryId: String?,
+    val tier: QueueTier,
+    val canonicalIndex: Int?,
+    val contextCycleId: Long?,
+)
+
+/** The whole queue a swap was prepared against, plus where playback sat in it. */
+data class QueueFingerprint(
+    val entries: List<QueueFingerprintEntry>,
+    val currentIndex: Int,
+    val repeatMode: Int,
+)
+
+/** True while the live queue is still the one the swap was prepared against. */
+fun QueueFingerprint.matches(current: QueueFingerprint): Boolean = this == current
+
+/** A refused or aborted swap, named by generation so a stale refusal is ignored. */
+data class VersionSwapRejection(
+    val targetId: String,
+    val generation: Int,
+    val reason: String,
+)
+
+/** Only the swap that still owns the decks may restore their volumes. */
+fun shouldRestoreSwapVolume(
+    generation: Int,
+    currentGeneration: Int,
+    adopted: Boolean,
+): Boolean = !adopted && generation == currentGeneration
+
+/** Only the current swap may publish a refusal the UI rolls back on. */
+fun shouldPublishSwapRejection(generation: Int, currentGeneration: Int): Boolean =
+    generation == currentGeneration

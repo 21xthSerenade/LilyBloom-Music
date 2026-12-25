@@ -132,6 +132,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -154,6 +155,7 @@ import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
+import com.lilybloom.music.ui.rememberIsForeground
 import com.lilybloom.music.ui.poster.PosterSubjectCutout
 import com.lilybloom.music.ui.poster.cutOutPerson
 import com.lilybloom.music.ui.poster.loadPosterPhoto
@@ -168,6 +170,59 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+/** Card/panel widths in dp for the width actually available after insets. */
+internal data class GlassStageLayout(
+    val cardWidth: Float,
+    val panelWidth: Float,
+    val gap: Float,
+    val compact: Boolean,
+)
+
+internal fun glassStageLayout(availableWidth: Float): GlassStageLayout {
+    val available = availableWidth.coerceAtLeast(0f)
+    if (available >= 560f) {
+        val gap = 16f
+        val panel = (available * 0.34f).coerceIn(220f, 372f)
+        val card = (available * 0.255f).coerceIn(188f, 248f)
+            .coerceAtMost((available - gap * 2 - panel).coerceAtLeast(0f))
+        return GlassStageLayout(card, panel, gap, compact = false)
+    }
+    // Compact landscape / split-screen: shrink both, never overflow.
+    val gap = 12f
+    val card = (available * 0.36f).coerceIn(0f, 188f)
+        .let { if (available >= 256f) it.coerceAtLeast(112f) else it }
+    val panel = (available - gap * 2 - card).coerceAtLeast(0f)
+    return GlassStageLayout(card, panel, gap, compact = true)
+}
+
+/** Index of the last line starting at or before [positionMs], or 0. */
+internal fun activeLyricIndex(startTimesMs: List<Long>, positionMs: Long): Int {
+    var low = 0
+    var high = startTimesMs.lastIndex
+    var result = 0
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (startTimesMs[mid] <= positionMs) {
+            result = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+    return result
+}
+
+/** Every input that changes a measured lyric row height. */
+internal data class LyricMeasureKey(
+    val index: Int,
+    val current: Boolean,
+    val textWidthPx: Int,
+    val density: Float,
+    val fontScale: Float,
+    val mainStyle: TextStyle,
+    val subStyle: TextStyle,
+)
 
 private enum class GlassStageStage { Display, Setup, Framing, Active }
 private enum class GlassStageStyle { Default, Liquid, DarkLiquid }
@@ -313,14 +368,7 @@ fun GlassStageHost(
             lyricSubMode = null; lyricSubLines = null; lyricSubLoading = false
             return@LaunchedEffect
         }
-        // Full-set identity: same lyrics survive an Audio/Video pair swap,
-        // a different set never inherits the previous sublines.
-        var hash = sourceLines.size
-        for (line in sourceLines) {
-            hash = hash * 31 + line.timeMs.hashCode()
-            hash = hash * 31 + line.text.hashCode()
-        }
-        val identity = "lyrics-" + Integer.toHexString(hash)
+        val identity = LyricsTranslation.subLyricsIdentity(song.videoId, sourceLines)
         if (lyricIdentity != null && lyricIdentity != identity) {
             lyricSubGeneration++
             lyricSubJob?.cancel()
@@ -328,9 +376,6 @@ fun GlassStageHost(
         }
         if (lyricIdentity == identity) return@LaunchedEffect
         lyricIdentity = identity
-        val target = translationTarget()
-        launch { runCatching { LyricsTranslation.romanize(identity, sourceLines, target) } }
-        launch { runCatching { LyricsTranslation.translate(identity, sourceLines, target) } }
     }
     fun toggleLyricSub(mode: String) {
         val sourceLines = lyrics.orEmpty()
@@ -779,8 +824,8 @@ fun GlassStageHost(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().blur((28f * visualPolicy.fullscreenBlurScale).dp))
                 } else {
-                    AsyncImage(song.thumbnailUrl, null, contentScale = ContentScale.Crop,
-                        onSuccess = { coverReadyUrl = song.thumbnailUrl },
+                    AsyncImage(song.artworkAt(720), null, contentScale = ContentScale.Crop,
+                        onSuccess = { coverReadyUrl = song.artworkAt(720) },
                         modifier = Modifier.fillMaxSize().blur((28f * visualPolicy.fullscreenBlurScale).dp))
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
@@ -871,29 +916,26 @@ fun GlassStageHost(
             Modifier.fillMaxSize().layerBackdrop(
                 backdrop,
                 listOf(
-                    song.thumbnailUrl, usePhoto, depthOn, photo.bitmap,
+                    song.artworkAt(720), usePhoto, depthOn, photo.bitmap,
                     photo.cutout?.background, photo.scale, photo.offsetX, photo.offsetY,
                     visualPolicy.fullscreenBlurScale, coverReadyUrl,
                 ),
             ),
         ) {
-            GlassStageBase(song, photo, usePhoto, depthOn, tilt) { coverReadyUrl = song.thumbnailUrl }
+            GlassStageBase(song, photo, usePhoto, depthOn, tilt) { coverReadyUrl = song.artworkAt(720) }
         }
         CompositionLocalProvider(LocalAppBackdrop provides backdrop, LocalLiquidGlassStaticCache provides true) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .padding(start = 54.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             ) {
-                // Widen rightward only; left edge and panel width stay put.
-                var cardWidth = (maxWidth * 0.255f).coerceIn(188.dp, 248.dp)
-                val panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
-                val available = maxWidth - 32.dp
-                if (cardWidth + panelWidth > available) {
-                    cardWidth = (available - panelWidth).coerceAtLeast(160.dp)
-                }
+                // Breakpoints from the width left after insets and padding.
+                val layout = glassStageLayout(maxWidth.value)
+                val cardWidth = layout.cardWidth.dp
+                val panelWidth = layout.panelWidth.dp
                 Row(
                     Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(layout.gap.dp),
                 ) {
                     GlassStageSongCard(
                         song, style, isPlaying, positionState, durationMs,
@@ -1058,20 +1100,37 @@ private fun GlassStageDepthModelOverlay(
 private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0): State<Offset> {
     val context = LocalContext.current
     val policyState = rememberUpdatedState(rememberVisualPerformancePolicy())
+    val foreground = rememberIsForeground()
     val tiltState = remember { mutableStateOf(Offset.Zero) }
     var tilt by tiltState
-    DisposableEffect(enabled, calibrateRequest) {
-        if (!enabled) {
-            tilt = Offset.Zero
+    // Calibration survives foreground and tier changes; only a new
+    // calibrate request resets it.
+    val calibration = remember {
+        object {
+            var request = -1
+            var baseRoll: Float? = null
+            var basePitch: Float? = null
+            var samples = 0
+        }
+    }
+    DisposableEffect(enabled, calibrateRequest, foreground) {
+        if (!enabled || !foreground) {
+            if (!enabled) tilt = Offset.Zero
             return@DisposableEffect onDispose { }
+        }
+        if (calibration.request != calibrateRequest) {
+            calibration.request = calibrateRequest
+            calibration.baseRoll = null
+            calibration.basePitch = null
+            calibration.samples = 0
         }
         val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensor = manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
             ?: manager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        var baseRoll: Float? = null
-        var basePitch: Float? = null
-        var calibrationSamples = 0
+        var baseRoll = calibration.baseRoll
+        var basePitch = calibration.basePitch
+        var calibrationSamples = calibration.samples
         var lastWriteMs = 0L
         val rotationMatrix = FloatArray(9)
         val orientationAngles = FloatArray(3)
@@ -1129,7 +1188,12 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
         if (manager != null && sensor != null) {
             manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         }
-        onDispose { manager?.unregisterListener(listener) }
+        onDispose {
+            manager?.unregisterListener(listener)
+            calibration.baseRoll = baseRoll
+            calibration.basePitch = basePitch
+            calibration.samples = calibrationSamples
+        }
     }
     return tiltState
 }
@@ -1230,7 +1294,7 @@ private fun GlassStageBase(
     if (!usePhoto || bitmap == null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             AsyncImage(
-                model = song.thumbnailUrl,
+                model = song.artworkAt(720),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onSuccess = { onCoverLoaded() },
@@ -1243,7 +1307,7 @@ private fun GlassStageBase(
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             val artSize = minOf(maxHeight * 0.78f, maxWidth * 0.40f)
             AsyncImage(
-                model = song.thumbnailUrl,
+                model = song.artworkAt(720),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.align(Alignment.Center).offset(x = (-24).dp)
@@ -1293,21 +1357,24 @@ private fun GlassStageBase(
             width = rectWidth,
             height = rectHeight,
         )
+        // Zoom is a layer transform over the fitted size, so the feather
+        // offscreen layer stays viewport-sized instead of growing to 3x.
         Image(
             bitmap = fitted.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
             modifier = Modifier
-                .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
-                .requiredSize(with(dens) { rect.width.toDp() }, with(dens) { rect.height.toDp() })
+                .offset { IntOffset(base.left.roundToInt(), base.top.roundToInt()) }
+                .requiredSize(with(dens) { base.width.toDp() }, with(dens) { base.height.toDp() })
                 .then(if (landscapeCover) Modifier else Modifier.featherEdges(0.08f))
                 .graphicsLayer {
-                    if (landscapeCover) {
-                        scaleX = 1.04f
-                        scaleY = 1.04f
-                    }
-                    translationX = tilt.value.x * -4.4f
-                    translationY = tilt.value.y * -3.3f
+                    val zoom = effectiveScale * if (landscapeCover) 1.04f else 1f
+                    scaleX = zoom
+                    scaleY = zoom
+                    translationX = rect.left + rect.width / 2f -
+                        (base.left + base.width / 2f) + tilt.value.x * -4.4f
+                    translationY = rect.top + rect.height / 2f -
+                        (base.top + base.height / 2f) + tilt.value.y * -3.3f
                 },
         )
         val cutout = photo.cutout
@@ -1471,20 +1538,18 @@ private fun GlassStageArtwork(
                     }
                 }
             }
-            Box(
+            if (!isVideo || videoControls) Box(
                 Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp)
-                    .graphicsLayer { alpha = if (!isVideo || videoControls) 1f else 0f }
                     .glassStageSurface(style, CircleShape)
-                    .clickable(enabled = !isVideo || videoControls, onClick = onModeMenu),
+                    .clickable(onClick = onModeMenu),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.MoreVert,
                     stringResource(R.string.glass_stage_player_display),
                     tint = ink, modifier = Modifier.size(17.dp))
             }
-            Row(
+            if (!isVideo || videoControls) Row(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
-                    .graphicsLayer { alpha = if (!isVideo || videoControls) 1f else 0f }
                     .glassStageSurface(style, RoundedCornerShape(50))
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1496,7 +1561,6 @@ private fun GlassStageArtwork(
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (!shownIsVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable(
-                            enabled = !isVideo || videoControls,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(color = ink),
                         ) { onVideoControlsChange(true); onSelectAudio() }
@@ -1511,7 +1575,6 @@ private fun GlassStageArtwork(
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (shownIsVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
                         .clickable(
-                            enabled = !isVideo || videoControls,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(color = ink),
                         ) {
@@ -1564,12 +1627,15 @@ private fun GlassStageSongCard(
         modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
     ) {
         val artworkHeight = (maxHeight * 0.46f).coerceIn(116.dp, 184.dp)
+        // Compact card: controls shrink with the card, never clip.
+        val sideButton = ((maxWidth - 24.dp) / 3.4f).coerceIn(30.dp, 42.dp)
+        val playButton = ((maxWidth - 24.dp) / 2.9f).coerceIn(36.dp, 50.dp)
         Column(
             Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
         GlassStageArtwork(
-            thumbnailUrl = song.thumbnailUrl,
+            thumbnailUrl = song.artworkAt(480),
             videoId = song.videoId,
             isVideo = isVideo,
             shownIsVideo = shownIsVideo,
@@ -1631,16 +1697,16 @@ private fun GlassStageSongCard(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onPrevious, modifier = Modifier.size(42.dp)) {
+            IconButton(onClick = onPrevious, modifier = Modifier.size(sideButton)) {
                 Icon(Icons.Rounded.SkipPrevious, null, tint = ink, modifier = Modifier.size(28.dp))
             }
-            IconButton(onClick = onPlayPause, modifier = Modifier.size(50.dp)) {
+            IconButton(onClick = onPlayPause, modifier = Modifier.size(playButton)) {
                 Icon(
                     if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     null, tint = ink, modifier = Modifier.size(36.dp),
                 )
             }
-            IconButton(onClick = onNext, modifier = Modifier.size(42.dp)) {
+            IconButton(onClick = onNext, modifier = Modifier.size(sideButton)) {
                 Icon(Icons.Rounded.SkipNext, null, tint = ink, modifier = Modifier.size(28.dp))
             }
         }
@@ -1664,7 +1730,10 @@ private fun GlassStageVolume(ink: Color) {
         )
     }
     var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(audio) {
+    val foreground = rememberIsForeground()
+    // No public stream-volume callback exists; poll only in foreground.
+    LaunchedEffect(audio, foreground) {
+        if (!foreground) return@LaunchedEffect
         while (isActive) {
             if (!dragging) {
                 audio?.let {
@@ -1730,7 +1799,7 @@ private fun GlassStagePanel(
 ) {
     val ink = Color.White
     val brightPanel = style == GlassStageStyle.DarkLiquid
-    Column(
+    BoxWithConstraints(
         modifier
             .then(
                 if (brightPanel) {
@@ -1741,21 +1810,28 @@ private fun GlassStagePanel(
                 },
             )
             .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 8.dp),
+    ) {
+        val endPad = if (maxWidth < 300.dp) 36.dp else 52.dp
+        val segmentWidth = ((maxWidth - endPad - 12.dp) / 2).coerceIn(48.dp, 104.dp)
+        val buttonSize = if (maxWidth < 210.dp) 34.dp else 40.dp
+        val buttonIcon = if (maxWidth < 210.dp) 18.dp else 20.dp
+    Column(
+        Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Row(
-            Modifier.padding(end = 52.dp).glassStageSurface(style, RoundedCornerShape(50)).padding(4.dp),
+            Modifier.padding(end = endPad).glassStageSurface(style, RoundedCornerShape(50)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             GlassStageSegment(
                 stringResource(R.string.glass_stage_lyrics),
-                tab == GlassStagePanelTab.Lyrics, ink, Modifier.width(104.dp),
+                tab == GlassStagePanelTab.Lyrics, ink, Modifier.width(segmentWidth),
             ) { onTab(GlassStagePanelTab.Lyrics) }
             GlassStageSegment(
                 stringResource(R.string.glass_stage_queue),
-                tab == GlassStagePanelTab.UpNext, ink, Modifier.width(104.dp),
+                tab == GlassStagePanelTab.UpNext, ink, Modifier.width(segmentWidth),
             ) { onTab(GlassStagePanelTab.UpNext) }
         }
         }
@@ -1790,30 +1866,35 @@ private fun GlassStagePanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassStageIconButton(
+                size = buttonSize,
                 active = lyricSubMode == "roman",
                 loading = lyricSubLoading && lyricSubMode == "roman",
                 description = stringResource(R.string.glass_stage_romanization),
                 onClick = { onToggleLyricSub("roman") },
-            ) { Icon(Icons.Rounded.Language, null, tint = ink, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Rounded.Language, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
             GlassStageIconButton(
+                size = buttonSize,
                 active = lyricSubMode == "translate",
                 loading = lyricSubLoading && lyricSubMode == "translate",
                 description = stringResource(R.string.glass_stage_translate),
                 onClick = { onToggleLyricSub("translate") },
-            ) { Icon(Icons.Rounded.Translate, null, tint = ink, modifier = Modifier.size(20.dp)) }
-            LyricMotionStyleButton(enabled = true, discSize = 40.dp, iconSize = 20.dp, showActiveState = false)
+            ) { Icon(Icons.Rounded.Translate, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
+            LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, showActiveState = false)
             GlassStageIconButton(
+                size = buttonSize,
                 active = false,
                 loading = false,
                 description = stringResource(R.string.settings),
                 onClick = onSettings,
-            ) { Icon(Icons.Rounded.Settings, null, tint = ink, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Rounded.Settings, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
         }
+    }
     }
 }
 
 @Composable
 private fun GlassStageIconButton(
+    size: Dp = 40.dp,
     active: Boolean,
     loading: Boolean,
     description: String,
@@ -1821,7 +1902,7 @@ private fun GlassStageIconButton(
     icon: @Composable () -> Unit,
 ) {
     Box(
-        Modifier.size(40.dp).clip(CircleShape)
+        Modifier.size(size).clip(CircleShape)
             .background(if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1833,6 +1914,30 @@ private fun GlassStageIconButton(
 }
 
 private val glassStageTextShadow = Shadow(Color.Black.copy(alpha = 0.38f), Offset(0f, 1f), 5f)
+
+/** The only lyrics-column consumer of per-tick playback position. */
+@Composable
+private fun GlassStageCurrentLyricLine(
+    line: LyricLine,
+    positionState: State<PlaybackPosition>,
+    isPlaying: Boolean,
+    textShadow: Shadow,
+    nextLineStartMs: Long?,
+) {
+    MotionLyricLine(
+        line = line,
+        position = positionState.value,
+        isPlaying = isPlaying,
+        style = MaterialTheme.typography.titleLarge.copy(
+            shadow = textShadow,
+            lineHeight = 27.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        ),
+        nextLineStartMs = nextLineStartMs,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
 
 @Composable
 private fun GlassStageLyricsColumn(
@@ -1874,12 +1979,11 @@ private fun GlassStageLyricsColumn(
         }
         return
     }
-    val position = positionState.value
-    // Recompose only when the active line actually changes, not per tick.
-    val currentIndex by remember(pairs) {
+    // No position read here: the parent must not subscribe to ticks.
+    val startTimes = remember(pairs) { pairs.map { it.first.timeMs } }
+    val currentIndex by remember(startTimes) {
         derivedStateOf {
-            pairs.indexOfLast { it.first.timeMs <= positionState.value.positionMs }
-                .coerceAtLeast(0)
+            activeLyricIndex(startTimes, positionState.value.positionMs)
         }
     }
     // Highlight is locked to the second row; no slide offset.
@@ -1902,22 +2006,27 @@ private fun GlassStageLyricsColumn(
                     constraints = Constraints(maxWidth = textWidthPx),
                 ).size.height.toDp().value
             }
-        fun rowHeight(index: Int): Float {
-            val (line, sub) = pairs[index]
-            val main = measured(
-                line.text,
-                if (index == currentIndex) currentStyle else lineStyle,
-                3,
+        // Cache survives line changes; key covers density and font scale.
+        val heightCache = remember(pairs) { mutableMapOf<LyricMeasureKey, Float>() }
+        fun cachedHeight(index: Int): Float {
+            val current = index == currentIndex
+            val key = LyricMeasureKey(
+                index = index,
+                current = current,
+                textWidthPx = textWidthPx,
+                density = density.density,
+                fontScale = density.fontScale,
+                mainStyle = if (current) currentStyle else lineStyle,
+                subStyle = subStyle,
             )
-            val subHeight = sub?.let { measured(it, subStyle, 2) } ?: 0f
-            return main + subHeight + 6f
+            if (heightCache.size > 512) heightCache.clear()
+            return heightCache.getOrPut(key) {
+                val (line, sub) = pairs[index]
+                val main = measured(line.text, key.mainStyle, 3)
+                val subHeight = sub?.let { measured(it, subStyle, 2) } ?: 0f
+                main + subHeight + 6f
+            }
         }
-        val heights = remember(pairs, currentIndex, maxWidth) {
-            val from = (currentIndex - 1).coerceAtLeast(0)
-            val to = minOf(pairs.lastIndex, currentIndex + 8)
-            (from..to).associateWith { rowHeight(it) }
-        }
-        fun cachedHeight(index: Int): Float = heights[index] ?: rowHeight(index)
         val first = (currentIndex - 1).coerceAtLeast(0)
         var last = currentIndex
         var used = (if (currentIndex > 0) cachedHeight(first) else 34f) +
@@ -1949,7 +2058,7 @@ private fun GlassStageLyricsColumn(
                 val (line, sub) = pairs[index]
                 val current = index == currentIndex
                 val edge = (index == first && currentIndex > 0) || index == last
-                val rowAlpha by animateFloatAsState(
+                val rowAlphaState = animateFloatAsState(
                     when {
                         edge -> 0.34f
                         !current -> 0.42f
@@ -1972,7 +2081,7 @@ private fun GlassStageLyricsColumn(
                     Modifier.fillMaxWidth()
                         .graphicsLayer {
                             // Deferred read: spring frames stay in the layer.
-                            alpha = rowAlpha
+                            alpha = rowAlphaState.value
                             val blurPx = rowBlurState.value * density.density
                             renderEffect = if (blurPx > 0.05f) {
                                 BlurEffect(blurPx, blurPx, TileMode.Decal)
@@ -1992,18 +2101,13 @@ private fun GlassStageLyricsColumn(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (current) {
-                        MotionLyricLine(
+                        // Smallest consumer: only this line reads position ticks.
+                        GlassStageCurrentLyricLine(
                             line = line,
-                            position = position,
+                            positionState = positionState,
                             isPlaying = isPlaying,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                shadow = textShadow,
-                                lineHeight = 27.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            ),
+                            textShadow = textShadow,
                             nextLineStartMs = pairs.getOrNull(index + 1)?.first?.timeMs,
-                            modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
                         Text(
@@ -2172,7 +2276,7 @@ private fun GlassStageDisplayOption(
                     RoundedCornerShape(14.dp),
                 ),
         ) {
-            AsyncImage(song.thumbnailUrl, null, contentScale = ContentScale.Crop,
+            AsyncImage(song.artworkAt(480), null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize())
             if (landscape) {
                 Row(
@@ -2458,30 +2562,48 @@ private fun GlassStageFraming(
                     val boxW = with(density) { maxWidth.toPx() }
                     val boxH = with(density) { maxHeight.toPx() }
                     val base = fitRect(bitmap, boxW, boxH)
-                    val rectWidth = base.width * scale
-                    val rectHeight = base.height * scale
-                    val rawLeft = boxW / 2f - rectWidth / 2f + offsetX * boxW
-                    val rawTop = boxH / 2f - rectHeight / 2f + offsetY * boxH
-                    val left = if (landscape) {
-                        rawLeft.coerceIn(minOf(0f, boxW - rectWidth), maxOf(0f, boxW - rectWidth))
-                    } else rawLeft
-                    val top = if (landscape) {
-                        rawTop.coerceIn(minOf(0f, boxH - rectHeight), maxOf(0f, boxH - rectHeight))
-                    } else rawTop
+                    // Pinch reads stay in the layer: no relayout, and the
+                    // feather layer is bounded by the fitted size.
                     Image(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = null,
                         contentScale = ContentScale.FillBounds,
                         modifier = Modifier
-                            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+                            .offset {
+                                IntOffset(base.left.roundToInt(), base.top.roundToInt())
+                            }
                             .requiredSize(
-                                with(density) { rectWidth.toDp() },
-                                with(density) { rectHeight.toDp() },
+                                with(density) { base.width.toDp() },
+                                with(density) { base.height.toDp() },
                             )
                             .then(
                                 if (landscape) Modifier
                                 else Modifier.featherEdges(0.08f),
-                            ),
+                            )
+                            .graphicsLayer {
+                                val rectWidth = base.width * scale
+                                val rectHeight = base.height * scale
+                                val rawLeft = boxW / 2f - rectWidth / 2f + offsetX * boxW
+                                val rawTop = boxH / 2f - rectHeight / 2f + offsetY * boxH
+                                val left = if (landscape) {
+                                    rawLeft.coerceIn(
+                                        minOf(0f, boxW - rectWidth),
+                                        maxOf(0f, boxW - rectWidth),
+                                    )
+                                } else rawLeft
+                                val top = if (landscape) {
+                                    rawTop.coerceIn(
+                                        minOf(0f, boxH - rectHeight),
+                                        maxOf(0f, boxH - rectHeight),
+                                    )
+                                } else rawTop
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = left + rectWidth / 2f -
+                                    (base.left + base.width / 2f)
+                                translationY = top + rectHeight / 2f -
+                                    (base.top + base.height / 2f)
+                            },
                     )
                 }
             }

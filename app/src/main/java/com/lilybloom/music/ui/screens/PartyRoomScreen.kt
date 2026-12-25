@@ -602,6 +602,8 @@ private fun RoomLyrics(state: ListenTogether.State) {
         val cached = LyricsRepository.cached(
             current.videoId, sources,
             AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+            title = current.title, artist = current.artist,
+            durationMs = current.durationMs ?: 0L,
         )
         if (!cached?.lines.isNullOrEmpty()) {
             lines = cached?.lines
@@ -633,16 +635,6 @@ private fun RoomLyrics(state: ListenTogether.State) {
         lines = found?.lines
         looking = false
     }
-    LaunchedEffect(track?.videoId, lines) {
-        val current = track ?: return@LaunchedEffect
-        val source = lines.orEmpty()
-        if (source.isEmpty()) return@LaunchedEffect
-        val target = roomTranslationTarget()
-        coroutineScope {
-            launch { runCatching { LyricsTranslation.romanize(current.videoId, source, target) } }
-            launch { runCatching { LyricsTranslation.translate(current.videoId, source, target) } }
-        }
-    }
     LaunchedEffect(state.queue.index, state.queue.items.map { it.videoId }) {
         val next = state.queue.items.getOrNull(state.queue.index + 1) ?: return@LaunchedEffect
         val sources = if (AppSettings.syncedLyrics.value) AppSettings.lyricsSources.value else emptySet()
@@ -650,6 +642,8 @@ private fun RoomLyrics(state: ListenTogether.State) {
         if (LyricsRepository.cached(
                 next.videoId, sources,
                 AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
+                title = next.title, artist = next.artist,
+                durationMs = next.durationMs ?: 0L,
             ) != null
         ) return@LaunchedEffect
         val duration = next.durationMs?.takeIf { it > 0L } ?: return@LaunchedEffect

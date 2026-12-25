@@ -116,6 +116,8 @@ import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsSource
+import com.lilybloom.music.data.lyrics.LyricTimelineMapping
+import com.lilybloom.music.data.lyrics.lyricTimelinePositionMs
 import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
 import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.QueueEntryIdentity
@@ -990,6 +992,9 @@ class PlaybackService : MediaLibraryService() {
     private var serviceLyrics: List<LyricLine>? = null
     /** The song [serviceLyrics] belong to: the previous track's lines never time against the. */
     private var serviceLyricsFor: String? = null
+
+    /** Cut the held lines were fetched for, when ownership crossed a version pair. */
+    private var serviceLyricsPairFrom: String? = null
     private var lastPublishedSubtitle: String? = null
 
     /** The lyric line the home-screen widgets and ambient display show. */
@@ -2268,6 +2273,36 @@ class PlaybackService : MediaLibraryService() {
     private var versionSwapJob: Job? = null
     private var versionSwapGeneration = 0
 
+    /** The live queue as a swap fingerprint; see [QueueFingerprint]. */
+    private fun queueFingerprintOf(deck: Player): QueueFingerprint = QueueFingerprint(
+        entries = (0 until deck.mediaItemCount).map { index ->
+            val item = deck.getMediaItemAt(index)
+            QueueFingerprintEntry(
+                mediaId = item.mediaId,
+                queueEntryId = item.queueEntryId,
+                tier = item.queueTier,
+                canonicalIndex = item.canonicalIndex,
+                contextCycleId = item.contextCycleId,
+            )
+        },
+        currentIndex = deck.currentMediaItemIndex,
+        repeatMode = deck.repeatMode,
+    )
+
+    private fun publishSwapRejection(targetId: String, generation: Int, reason: String) {
+        if (!shouldPublishSwapRejection(generation, versionSwapGeneration)) return
+        AppSettings.versionSwapRejection.value =
+            VersionSwapRejection(targetId, generation, reason)
+        AppSettings.versionSwapRejected.value = targetId
+    }
+
+    /** Moves service lyric ownership across a committed version swap. */
+    private fun transferServiceLyrics(sourceId: String, targetId: String) {
+        if (serviceLyricsFor != sourceId) return
+        serviceLyricsPairFrom = sourceId
+        serviceLyricsFor = targetId
+    }
+
     /** Seamlessly transitions between two versions/sources of the same track (e.g. switching. */
     private fun smoothSwapCurrentTrackVersion(
         targetMediaItem: MediaItem,
@@ -2291,19 +2326,24 @@ class PlaybackService : MediaLibraryService() {
         }
 
         val sourceSong = currentItem.toSong()
-        // Same logical track: keep queue identity across the version swap.
+        // Same logical track: queue identity and playlist-slot identity move
+        // as one transaction; the target row's own values never leak in.
         val stampedTarget = QueueShuffle.withQueueMetadata(
             targetMediaItem,
             newEntryId = currentItem.queueEntryId,
             newCanonicalIndex = currentItem.canonicalIndex,
             newTier = currentItem.queueTier,
             newContextCycleId = currentItem.contextCycleId,
+            newSetVideoId = sourceSong.setVideoId,
+            newFeedbackToken = sourceSong.feedbackToken,
         )
         val targetSong = stampedTarget.toSong()
+        val fingerprint = queueFingerprintOf(activePlayer)
         val sourceGainMb = loudnessGainMb(sourceSong.videoId)
         val targetGainMb = loudnessGainMb(targetSong.videoId)
         // Never retune the deck that is already audible.
         if (sourceGainMb != null && targetGainMb == null) {
+            if (versionPairGainMb.size >= 256) versionPairGainMb.clear()
             versionPairGainMb[targetSong.videoId] = sourceGainMb
         }
         val officialMap = YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
@@ -2318,6 +2358,19 @@ class PlaybackService : MediaLibraryService() {
             if (holdsSwitchBar) {
                 AppSettings.versionAlignmentInProgress.value = true
             }
+            var standbyPlayer: ExoPlayer? = null
+            var adopted = false
+            var committed = false
+            var abortReason: String? = null
+            var activeVolumeBeforeFade = activePlayer.volume
+            var standbyVolumeBeforeFade = 1f
+            var standbyTouched = false
+            var fadeStarted = false
+
+            fun queueStillMatches(): Boolean =
+                player === activePlayer &&
+                    fingerprint.matches(queueFingerprintOf(activePlayer))
+
             try {
                 val startPosition = activePlayer.currentPosition
                 val alignmentOffsetMs = if (measureAlignment) {
@@ -2344,15 +2397,12 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
 
-                if (player !== activePlayer ||
-                    activePlayer.currentMediaItemIndex != currentIndex ||
-                    activePlayer.currentMediaItem?.mediaId != sourceSong.videoId
-                ) {
-                    swappingMediaId = null
+                if (!isActive || !queueStillMatches()) {
+                    abortReason = "queue changed before prepare"
                     return@launch
                 }
 
-                val standbyPlayer = spare
+                standbyPlayer = spare
                 val canCrossfade = standbyPlayer != null &&
                     (activePlayer.isPlaying || activePlayer.playbackState == Player.STATE_READY)
 
@@ -2362,14 +2412,13 @@ class PlaybackService : MediaLibraryService() {
                     activePlayer.replaceMediaItem(currentIndex, stampedTarget)
                     activePlayer.seekTo(currentIndex, pos)
                     if (wasPlaying) activePlayer.play()
-                    if (serviceLyricsFor == sourceSong.videoId) {
-                        serviceLyricsFor = targetSong.videoId
-                    }
+                    transferServiceLyrics(sourceSong.videoId, targetSong.videoId)
+                    committed = true
                     onSwapCommitted?.invoke()
                     refreshCustomLayouts()
-                    swappingMediaId = null
                     return@launch
                 }
+                val standby = standbyPlayer
 
                 // Build replacement playlist for standby player
                 val newItems = (0 until activePlayer.mediaItemCount).map { i ->
@@ -2378,120 +2427,115 @@ class PlaybackService : MediaLibraryService() {
                 val wasPlaying = activePlayer.playWhenReady
                 val alignedStartPos = alignedPosition(activePlayer.currentPosition)
 
-            // Reset and configure standby player
-            standbyPlayer.stop()
-            standbyPlayer.clearMediaItems()
-            standbyPlayer.skipSilenceEnabled = activePlayer.skipSilenceEnabled
-            standbyPlayer.repeatMode = activePlayer.repeatMode
-            standbyPlayer.shuffleModeEnabled = false
-            standbyPlayer.setToneAwareSpeed(AppSettings.playbackSpeed.value)
-            standbyPlayer.volume = 0f
-            standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
-            spareLoudness().track(mediaId, nextMediaIdOf(standbyPlayer))
-            standbyPlayer.playWhenReady = false
-            standbyPlayer.prepare()
+                standbyVolumeBeforeFade = standby.volume
+                standbyTouched = true
+                standby.stop()
+                standby.clearMediaItems()
+                standby.skipSilenceEnabled = activePlayer.skipSilenceEnabled
+                standby.repeatMode = activePlayer.repeatMode
+                standby.shuffleModeEnabled = false
+                standby.setToneAwareSpeed(AppSettings.playbackSpeed.value)
+                standby.volume = 0f
+                standby.setMediaItems(newItems, currentIndex, alignedStartPos)
+                spareLoudness().track(mediaId, nextMediaIdOf(standby))
+                standby.playWhenReady = false
+                standby.prepare()
 
-            val timeoutAt = SystemClock.elapsedRealtime() + 7_000L
-            var isReady = false
-            while (isActive && SystemClock.elapsedRealtime() < timeoutAt) {
-                if (player !== activePlayer ||
-                    activePlayer.currentMediaItemIndex != currentIndex ||
-                    activePlayer.currentMediaItem?.mediaId != sourceSong.videoId
-                ) {
-                    standbyPlayer.stop()
-                    standbyPlayer.clearMediaItems()
-                    standbyPlayer.volume = 1f
-                    swappingMediaId = null
+                val timeoutAt = SystemClock.elapsedRealtime() + 7_000L
+                var isReady = false
+                while (isActive && SystemClock.elapsedRealtime() < timeoutAt) {
+                    if (!queueStillMatches()) {
+                        abortReason = "queue changed during prepare"
+                        return@launch
+                    }
+                    if (standby.playbackState == Player.STATE_READY) {
+                        isReady = true
+                        break
+                    }
+                    if (standby.playbackState == Player.STATE_IDLE && standby.playerError != null) {
+                        break
+                    }
+                    delay(20)
+                }
+
+                if (!isReady) {
+                    if (!isActive || !queueStillMatches()) {
+                        abortReason = "queue changed before direct apply"
+                        return@launch
+                    }
+                    TrackLog.w("LilyBloom Music", "version swap standby player failed to prepare, applying directly", about = mediaId)
+                    standby.stop()
+                    standby.clearMediaItems()
+                    standby.volume = standbyVolumeBeforeFade
+                    val pos = alignedPosition(activePlayer.currentPosition)
+                    activePlayer.replaceMediaItem(currentIndex, stampedTarget)
+                    activePlayer.seekTo(currentIndex, pos)
+                    if (wasPlaying) activePlayer.play()
+                    transferServiceLyrics(sourceSong.videoId, targetSong.videoId)
+                    committed = true
+                    onSwapCommitted?.invoke()
+                    onTrackBecameCurrent(
+                        stampedTarget,
+                        previousEnded = false,
+                        reason = Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
+                        alreadyAudible = true,
+                    )
+                    refreshCustomLayouts()
                     return@launch
                 }
 
-                if (standbyPlayer.playbackState == Player.STATE_READY) {
-                    isReady = true
-                    break
-                }
-                if (standbyPlayer.playbackState == Player.STATE_IDLE && standbyPlayer.playerError != null) {
-                    break
-                }
-                delay(20)
-            }
+                standby.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
 
-            if (!isReady) {
-                TrackLog.w("LilyBloom Music", "version swap standby player failed to prepare, applying directly", about = mediaId)
-                standbyPlayer.stop()
-                standbyPlayer.clearMediaItems()
-                standbyPlayer.volume = 1f
-                swappingMediaId = null
-                val pos = alignedPosition(activePlayer.currentPosition)
-                activePlayer.replaceMediaItem(currentIndex, stampedTarget)
-                activePlayer.seekTo(currentIndex, pos)
-                if (wasPlaying) activePlayer.play()
-                if (serviceLyricsFor == sourceSong.videoId) {
-                    serviceLyricsFor = targetSong.videoId
-                }
-                onSwapCommitted?.invoke()
-                onTrackBecameCurrent(
-                    stampedTarget,
-                    previousEnded = false,
-                    reason = Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
-                    alreadyAudible = true,
-                )
-                refreshCustomLayouts()
-                return@launch
-            }
-
-            standbyPlayer.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
-
-            val willPlay = wasPlaying && activePlayer.playWhenReady
-            if (willPlay) {
-                standbyPlayer.play()
-                val runningTimeout = SystemClock.elapsedRealtime() + 600L
-                while (isActive && !standbyPlayer.isPlaying && SystemClock.elapsedRealtime() < runningTimeout) {
-                    delay(10)
-                }
-                if (standbyPlayer.isPlaying) {
-                    standbyPlayer.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
-                    val resyncTimeout = SystemClock.elapsedRealtime() + 300L
-                    while (isActive && standbyPlayer.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < resyncTimeout) {
+                val willPlay = wasPlaying && activePlayer.playWhenReady
+                if (willPlay) {
+                    standby.play()
+                    val runningTimeout = SystemClock.elapsedRealtime() + 600L
+                    while (isActive && !standby.isPlaying && SystemClock.elapsedRealtime() < runningTimeout) {
+                        delay(10)
+                    }
+                    if (standby.isPlaying) {
+                        standby.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
+                        val resyncTimeout = SystemClock.elapsedRealtime() + 300L
+                        while (isActive && standby.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < resyncTimeout) {
+                            delay(10)
+                        }
+                    }
+                } else {
+                    val seekTimeout = SystemClock.elapsedRealtime() + 400L
+                    while (isActive && standby.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < seekTimeout) {
                         delay(10)
                     }
                 }
-            } else {
-                val seekTimeout = SystemClock.elapsedRealtime() + 400L
-                while (isActive && standbyPlayer.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < seekTimeout) {
-                    delay(10)
+
+                if (!isActive || !queueStillMatches()) {
+                    abortReason = "queue changed before fade"
+                    return@launch
                 }
-            }
 
-            val swapCrossfadeMs = 550L
-            val fadeStart = SystemClock.elapsedRealtime()
-            if (!holdsSwitchBar) {
-                AppSettings.smartMixInProgress.value = true
-            }
+                val swapCrossfadeMs = 550L
+                val fadeStart = SystemClock.elapsedRealtime()
+                activeVolumeBeforeFade = activePlayer.volume
+                fadeStarted = true
+                if (!holdsSwitchBar) {
+                    AppSettings.smartMixInProgress.value = true
+                }
 
-            var adopted = false
-            try {
                 while (isActive) {
                     val elapsed = SystemClock.elapsedRealtime() - fadeStart
                     val progress = (elapsed.toFloat() / swapCrossfadeMs).coerceIn(0f, 1f)
 
-                    if (player !== activePlayer || activePlayer.currentMediaItemIndex != currentIndex ||
-                        activePlayer.currentMediaItem?.mediaId != sourceSong.videoId
-                    ) {
-                        standbyPlayer.stop()
-                        standbyPlayer.clearMediaItems()
-                        standbyPlayer.volume = 1f
-                        activePlayer.volume = 1f
-                        swappingMediaId = null
+                    if (!queueStillMatches()) {
+                        abortReason = "queue changed during fade"
                         return@launch
                     }
 
-                    if (standbyPlayer.playWhenReady != activePlayer.playWhenReady) {
-                        standbyPlayer.playWhenReady = activePlayer.playWhenReady
+                    if (standby.playWhenReady != activePlayer.playWhenReady) {
+                        standby.playWhenReady = activePlayer.playWhenReady
                     }
 
                     // Same track on both decks: linear fade keeps amplitude flat.
-                    standbyPlayer.volume = progress
-                    activePlayer.volume = 1f - progress
+                    standby.volume = progress * activeVolumeBeforeFade
+                    activePlayer.volume = (1f - progress) * activeVolumeBeforeFade
                     loudnessA.setBlendTrim(1f)
                     loudnessB.setBlendTrim(1f)
 
@@ -2499,41 +2543,50 @@ class PlaybackService : MediaLibraryService() {
                     delay(16)
                 }
 
-                if (!isActive || player !== activePlayer ||
-                    activePlayer.currentMediaItem?.mediaId != sourceSong.videoId
-                ) {
-                    standbyPlayer.stop()
-                    standbyPlayer.clearMediaItems()
-                    standbyPlayer.volume = 1f
-                    activePlayer.volume = 1f
-                    swappingMediaId = null
+                if (!isActive || !queueStillMatches()) {
+                    abortReason = "queue changed before adopt"
                     return@launch
                 }
-                if (serviceLyricsFor == sourceSong.videoId) {
-                    serviceLyricsFor = targetSong.videoId
-                }
+                transferServiceLyrics(sourceSong.videoId, targetSong.videoId)
                 // Adopt incoming player cleanly
-                adoptPlayerForVersionSwap(outgoing = activePlayer, incoming = standbyPlayer)
                 adopted = true
+                adoptPlayerForVersionSwap(outgoing = activePlayer, incoming = standby)
+                committed = true
                 onSwapCommitted?.invoke()
+            } catch (cancelled: CancellationException) {
+                if (!committed) abortReason = "cancelled"
+                throw cancelled
+            } catch (failure: Exception) {
+                if (!committed) abortReason = "failed: ${failure.message}"
+                TrackLog.w(
+                    "LilyBloom Music",
+                    "version swap failed: ${failure.message}",
+                    about = sourceSong.videoId,
+                )
             } finally {
-                if (!adopted && !isActive) {
-                    // Cancelled mid-fade: the audible deck returns to full volume.
-                    activePlayer.volume = 1f
-                    standbyPlayer.stop()
-                    standbyPlayer.clearMediaItems()
-                    standbyPlayer.volume = 1f
-                    if (generation == versionSwapGeneration) swappingMediaId = null
+                if (shouldRestoreSwapVolume(generation, versionSwapGeneration, adopted)) {
+                    // Every non-adopt exit restores the audible deck; a newer
+                    // swap owns both decks and is never touched from here.
+                    if (fadeStarted) activePlayer.volume = activeVolumeBeforeFade
+                    standbyPlayer?.takeIf { standbyTouched }?.let { standby ->
+                        if (!committed) {
+                            standby.stop()
+                            standby.clearMediaItems()
+                        }
+                        standby.volume = standbyVolumeBeforeFade
+                    }
+                    loudnessA.setBlendTrim(1f)
+                    loudnessB.setBlendTrim(1f)
+                    if (!holdsSwitchBar) {
+                        AppSettings.smartMixInProgress.value = false
+                    }
+                    if (swappingMediaId == mediaId) swappingMediaId = null
                 }
-                loudnessA.setBlendTrim(1f)
-                loudnessB.setBlendTrim(1f)
-                if (!holdsSwitchBar) {
-                    AppSettings.smartMixInProgress.value = false
-                }
-            }
-            } finally {
                 if (generation == versionSwapGeneration) {
                     AppSettings.versionAlignmentInProgress.value = false
+                }
+                abortReason?.let { reason ->
+                    if (!committed) publishSwapRejection(mediaId, generation, reason)
                 }
             }
         }
@@ -2711,6 +2764,13 @@ class PlaybackService : MediaLibraryService() {
 
         val position = activePlayer.currentPosition
         val wasPlaying = activePlayer.isPlaying
+        if (ListenTogether.state.value.inParty ||
+            crossfade?.isTransitioning() == true ||
+            shouldDeferVersionSwap(remoteSpeakerActive = speakers.active)
+        ) {
+            publishSwapRejection(targetVideoId, versionSwapGeneration, "refused")
+            return
+        }
         swappingMediaId = targetVideoId
         PlaybackTracker.onVersionSwapped(song.videoId, targetVideoId)
 
@@ -2719,8 +2779,19 @@ class PlaybackService : MediaLibraryService() {
             isVideo = targetIsVideo,
             isVideoOrigin = if (targetIsVideo) false else song.isVideoOrigin,
         )
+        val currentItem = activePlayer.getMediaItemAt(index)
+        val stamped = QueueShuffle.withQueueMetadata(
+            targetSong.toMediaItem(),
+            newEntryId = currentItem.queueEntryId,
+            newCanonicalIndex = currentItem.canonicalIndex,
+            newTier = currentItem.queueTier,
+            newContextCycleId = currentItem.contextCycleId,
+            newSetVideoId = song.setVideoId,
+            newFeedbackToken = song.feedbackToken,
+        )
 
-        activePlayer.replaceMediaItem(index, targetSong.toMediaItem())
+        activePlayer.replaceMediaItem(index, stamped)
+        transferServiceLyrics(song.videoId, targetVideoId)
         activePlayer.seekTo(index, position)
         if (wasPlaying) activePlayer.play()
         refreshCustomLayouts()
@@ -5636,8 +5707,12 @@ class PlaybackService : MediaLibraryService() {
         YtMusicRepository.rememberVideoVersion(audio.videoId, video)
         val replacement = QueueShuffle.withQueueMetadata(
             audio.asMusicOnlyOf(video).toMediaItem(),
+            newEntryId = item.queueEntryId,
             newCanonicalIndex = item.canonicalIndex,
+            newTier = item.queueTier,
             newContextCycleId = item.contextCycleId,
+            newSetVideoId = video.setVideoId,
+            newFeedbackToken = video.feedbackToken,
         )
         val isCurrent = index == exoPlayer.currentMediaItemIndex
         if (isCurrent && exoPlayer.isPlaying) {
@@ -6927,8 +7002,17 @@ class PlaybackService : MediaLibraryService() {
             updateLyricSubtitle()
             return
         }
+        // A fetch started for the paired cut still owns the answer.
+        if (serviceLyricsFor == currentSong.videoId &&
+            serviceLyricsPairFrom != null &&
+            serviceLyricsJob?.isActive == true
+        ) {
+            startLyricsTicker()
+            return
+        }
         val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
 
+        serviceLyricsPairFrom = null
         serviceLyricsJob?.cancel()
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
             val localUri = currentSong.localUri
@@ -6948,11 +7032,16 @@ class PlaybackService : MediaLibraryService() {
                 lines = found?.lines?.takeIf(EmbeddedLyrics::isSynced) ?: embedded ?: found?.lines
             }
             withContext(Dispatchers.Main) {
-                if (player?.currentMediaItem?.mediaId != currentSong.videoId) {
+                val currentId = player?.currentMediaItem?.mediaId
+                val pairTransfer = currentId != null &&
+                    serviceLyricsFor == currentId &&
+                    serviceLyricsPairFrom == currentSong.videoId
+                if (currentId != currentSong.videoId && !pairTransfer) {
                     return@withContext
                 }
                 serviceLyrics = lines
-                serviceLyricsFor = currentSong.videoId
+                serviceLyricsFor = currentId
+                if (currentId == currentSong.videoId) serviceLyricsPairFrom = null
                 updateLyricSubtitle()
             }
         }
@@ -6978,7 +7067,18 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return
         val currentSong = exoPlayer.currentMediaItem?.toSong() ?: return
         val lines = serviceLyrics?.takeIf { serviceLyricsFor == currentSong.videoId }
-        val pos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
+        val rawPos = crossfade?.loopPositionMs() ?: exoPlayer.currentPosition
+        val pairFrom = serviceLyricsPairFrom
+        val mapping = when {
+            pairFrom == null || pairFrom == currentSong.videoId ->
+                LyricTimelineMapping.Identity
+            else -> YtMusicRepository.versionTimeMap(currentSong.videoId, pairFrom)
+                ?.let { LyricTimelineMapping.Segments(it) }
+                ?: VersionAudioAligner.getCachedOffsetMs(currentSong.videoId, pairFrom)
+                    ?.let { LyricTimelineMapping.Offset(it) }
+                ?: LyricTimelineMapping.Unknown
+        }
+        val pos = lyricTimelinePositionMs(rawPos, mapping)
         val lyricLine = if (!inCar && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
             val idx = lines.indexOfLast { it.timeMs <= pos }
             val currentLine = lines.getOrNull(idx)
@@ -7698,7 +7798,9 @@ class PlaybackService : MediaLibraryService() {
                                 session.player.currentMediaItem?.mediaId?.let(MusicOnlyPlayback::letGo)
                             }
                         } else {
-                            AppSettings.versionSwapRejected.value = targetSong.videoId
+                            publishSwapRejection(
+                                targetSong.videoId, versionSwapGeneration, "refused",
+                            )
                         }
                     }
                 }

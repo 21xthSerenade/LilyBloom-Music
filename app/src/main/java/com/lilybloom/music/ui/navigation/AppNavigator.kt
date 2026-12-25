@@ -57,6 +57,71 @@ sealed interface AppRoute {
     data object EqualizerPresets : AppRoute
 }
 
+/** Serializable form of a route, or null when it holds runtime objects. */
+fun AppRoute.encodeSaved(): String? = when (this) {
+    AppRoute.Settings -> "Settings"
+    AppRoute.AccountScrobbling -> "AccountScrobbling"
+    AppRoute.Sources -> "Sources"
+    AppRoute.ListenTogether -> "ListenTogether"
+    AppRoute.WearOs -> "WearOs"
+    AppRoute.Equalizer -> "Equalizer"
+    AppRoute.Replay -> "Replay"
+    AppRoute.History -> "History"
+    AppRoute.Discord -> "Discord"
+    AppRoute.Spotify -> "Spotify"
+    AppRoute.Downloads -> "Downloads"
+    AppRoute.DriveBackup -> "DriveBackup"
+    AppRoute.DriveDevices -> "DriveDevices"
+    AppRoute.Moods -> "Moods"
+    AppRoute.EqualizerPresets -> "EqualizerPresets"
+    is AppRoute.SettingsSection -> "SettingsSection:" + category.name
+    is AppRoute.SettingsChoice -> "SettingsChoice:" + choice.name
+    // Song/shelf payloads are runtime data: never saved, parent restores.
+    is AppRoute.Poster, is AppRoute.LyricVideo,
+    is AppRoute.LibraryShowAll, is AppRoute.ArtistShelf -> null
+    else -> null
+}
+
+/** Decode one saved route; unknown or malformed values drop safely. */
+fun decodeSavedRoute(value: String): AppRoute? {
+    if (value.length > 64) return null
+    return when {
+        value.startsWith("SettingsSection:") ->
+            SettingsCategory.entries
+                .firstOrNull { it.name == value.removePrefix("SettingsSection:") }
+                ?.let { AppRoute.SettingsSection(it) }
+        value.startsWith("SettingsChoice:") ->
+            SettingsChoiceKind.entries
+                .firstOrNull { it.name == value.removePrefix("SettingsChoice:") }
+                ?.let { AppRoute.SettingsChoice(it) }
+        else -> when (value) {
+            "Settings" -> AppRoute.Settings
+            "AccountScrobbling" -> AppRoute.AccountScrobbling
+            "Sources" -> AppRoute.Sources
+            "ListenTogether" -> AppRoute.ListenTogether
+            "WearOs" -> AppRoute.WearOs
+            "Equalizer" -> AppRoute.Equalizer
+            "Replay" -> AppRoute.Replay
+            "History" -> AppRoute.History
+            "Discord" -> AppRoute.Discord
+            "Spotify" -> AppRoute.Spotify
+            "Downloads" -> AppRoute.Downloads
+            "DriveBackup" -> AppRoute.DriveBackup
+            "DriveDevices" -> AppRoute.DriveDevices
+            "Moods" -> AppRoute.Moods
+            "EqualizerPresets" -> AppRoute.EqualizerPresets
+            else -> null
+        }
+    }
+}
+
+/** Encode a whole stack for saved state, capped and payload-free. */
+fun encodeSavedStack(routes: List<AppRoute>): ArrayList<String> =
+    ArrayList(routes.mapNotNull { it.encodeSaved() }.takeLast(32))
+
+fun decodeSavedStack(values: List<String>): List<AppRoute> =
+    values.takeLast(32).mapNotNull { decodeSavedRoute(it) }
+
 /** One route on the stack. */
 data class RouteEntry(val id: Long, val route: AppRoute, val detailDepth: Int)
 
@@ -66,6 +131,7 @@ class AppNavigator(
     private val detailDepth: () -> Int,
     private val popDetail: () -> Boolean,
     private val clearDetails: () -> Unit,
+    private val onStackChanged: (List<AppRoute>) -> Unit = {},
 ) {
     private val stack = mutableStateListOf<RouteEntry>()
 
@@ -88,6 +154,17 @@ class AppNavigator(
         val depth = detailDepth()
         if (visibleRoute(depth) == route) return
         stack += RouteEntry(nextId++, route, depth)
+        notifyStackChanged()
+    }
+
+    /** Restore saved routes once, at detail depth zero. */
+    fun restore(routes: List<AppRoute>) {
+        if (stack.isNotEmpty() || routes.isEmpty()) return
+        routes.forEach { stack += RouteEntry(nextId++, it, 0) }
+    }
+
+    private fun notifyStackChanged() {
+        onStackChanged(stack.map { it.route })
     }
 
     /** Opens a path of routes, each over the one before. */
@@ -102,6 +179,7 @@ class AppNavigator(
         if (detailDepth() > (top?.detailDepth ?: 0)) return popDetail()
         if (top == null) return false
         stack.removeAt(stack.lastIndex)
+        notifyStackChanged()
         return true
     }
 
@@ -109,6 +187,7 @@ class AppNavigator(
     fun clear() {
         stack.clear()
         clearDetails()
+        notifyStackChanged()
     }
 
     /** Clears everything, then opens [routes] from the bare tab. */

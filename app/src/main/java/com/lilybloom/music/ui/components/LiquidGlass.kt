@@ -6,7 +6,10 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Choreographer
 import android.view.Surface
 import androidx.compose.foundation.background
@@ -33,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.rememberIsForeground
 import com.lilybloom.music.ui.components.backdrop.Backdrop
 import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.SharedBlurSpec
@@ -228,6 +232,19 @@ private object GlassGovernor {
     private val logic = FrameGovernorLogic()
     private var surfaces = 0
     private var lastFrameNs = 0L
+    private var displayManager: DisplayManager? = null
+    private var displayId = 0
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) = Unit
+        override fun onDisplayRemoved(id: Int) = Unit
+        override fun onDisplayChanged(id: Int) {
+            if (id != displayId) return
+            // Refresh-rate changes apply live, without recreating surfaces.
+            displayManager?.getDisplay(id)?.refreshRate?.let { rate ->
+                if (rate > 0f) logic.refreshRateHz = rate
+            }
+        }
+    }
     private val callback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNs: Long) {
             if (surfaces <= 0) { lastFrameNs = 0L; return }
@@ -239,9 +256,19 @@ private object GlassGovernor {
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
-    fun surfaceEntered(refreshRateHz: Float = 60f) {
-        if (refreshRateHz > 0f) logic.refreshRateHz = refreshRateHz
+    fun surfaceEntered(context: Context) {
+        val display = context.display
+        if (display != null && display.refreshRate > 0f) {
+            logic.refreshRateHz = display.refreshRate
+        }
         if (++surfaces == 1) {
+            displayId = display?.displayId ?: 0
+            displayManager = context.applicationContext
+                .getSystemService(DisplayManager::class.java)
+            displayManager?.registerDisplayListener(
+                displayListener,
+                Handler(Looper.getMainLooper()),
+            )
             lastFrameNs = 0L
             Choreographer.getInstance().postFrameCallback(callback)
         }
@@ -250,6 +277,8 @@ private object GlassGovernor {
         if (--surfaces <= 0) {
             surfaces = 0
             Choreographer.getInstance().removeFrameCallback(callback)
+            displayManager?.unregisterDisplayListener(displayListener)
+            displayManager = null
         }
     }
     fun scaleMultiplier(): Float = when (quality) { 0 -> 0.40f; 1 -> 0.65f; else -> 1f }
@@ -272,10 +301,28 @@ internal object GlassLight : SensorEventListener {
         private set
     private var surfaces = 0
     private var manager: SensorManager? = null
+    private var displayManager: DisplayManager? = null
+    private var displayId = 0
     private var rotation = Surface.ROTATION_0
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) = Unit
+        override fun onDisplayRemoved(id: Int) = Unit
+        override fun onDisplayChanged(id: Int) {
+            if (id != displayId) return
+            rotation = displayManager?.getDisplay(id)?.rotation
+                ?: Surface.ROTATION_0
+        }
+    }
     fun entered(context: Context) {
         rotation = context.display?.rotation ?: Surface.ROTATION_0
         if (++surfaces != 1) return
+        displayId = context.display?.displayId ?: 0
+        displayManager = context.applicationContext
+            .getSystemService(DisplayManager::class.java)
+        displayManager?.registerDisplayListener(
+            displayListener,
+            Handler(Looper.getMainLooper()),
+        )
         val sm = context.applicationContext
             .getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
         val sensor = sm.getDefaultSensor(Sensor.TYPE_GRAVITY)
@@ -288,6 +335,8 @@ internal object GlassLight : SensorEventListener {
             surfaces = 0
             manager?.unregisterListener(this)
             manager = null
+            displayManager?.unregisterDisplayListener(displayListener)
+            displayManager = null
         }
     }
     override fun onSensorChanged(event: SensorEvent) {
@@ -349,11 +398,16 @@ fun Modifier.lightweightLiquidGlass(
     val glassTint = if (light) Color(0xFFFAFAFA) else Color(0xFF121212)
     val edgeColor = if (light) Color.Black.copy(alpha = 0.10f) else GLASS_EDGE_COLOR
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
-    val lightDir = GlassLight.dir
-    val highlight = remember(lightDir) {
-        Highlight(style = HighlightStyle.Default(
-            angle = Math.toDegrees(atan2(lightDir.y.toDouble(), lightDir.x.toDouble())).toFloat(),
-            falloff = 4.5f))
+    // Read in the highlight lambda: draw invalidation, no recomposition.
+    val highlight = remember {
+        {
+            val lightDir = GlassLight.dir
+            Highlight(style = HighlightStyle.Default(
+                angle = Math.toDegrees(
+                    atan2(lightDir.y.toDouble(), lightDir.x.toDouble()),
+                ).toFloat(),
+                falloff = 4.5f))
+        }
     }
 
     return clip(shape)
@@ -369,7 +423,7 @@ fun Modifier.lightweightLiquidGlass(
             if (useGlass) {
                 HighlightElement(
                     shapeProvider = shapeProvider,
-                    highlight = { highlight },
+                    highlight = highlight,
                 )
             } else {
                 Modifier
@@ -383,16 +437,20 @@ fun Modifier.lightweightLiquidGlass(
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
-    val light = GlassLight.dir
-    val highlight = remember(light) {
-        Highlight(style = HighlightStyle.Default(
-            angle = Math.toDegrees(atan2(light.y.toDouble(), light.x.toDouble())).toFloat(),
-            falloff = 4.5f))
+    val highlight = remember {
+        {
+            val light = GlassLight.dir
+            Highlight(style = HighlightStyle.Default(
+                angle = Math.toDegrees(
+                    atan2(light.y.toDouble(), light.x.toDouble()),
+                ).toFloat(),
+                falloff = 4.5f))
+        }
     }
     return then(
         HighlightElement(
             shapeProvider = shapeProvider,
-            highlight = { highlight },
+            highlight = highlight,
         ),
     )
 }
@@ -417,15 +475,20 @@ fun Modifier.liquidGlass(
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val staticCache = LocalLiquidGlassStaticCache.current
-    DisposableEffect(staticCache) {
-        GlassGovernor.surfaceEntered(context.display?.refreshRate ?: 60f)
-        if (!staticCache) GlassLight.entered(context)
+    val foreground = rememberIsForeground()
+    DisposableEffect(staticCache, foreground) {
+        // Governor frame loop and sensor run only in the foreground.
+        if (foreground) {
+            GlassGovernor.surfaceEntered(context)
+            if (!staticCache) GlassLight.entered(context)
+        }
         onDispose {
-            GlassGovernor.surfaceLeft()
-            if (!staticCache) GlassLight.left()
+            if (foreground) {
+                GlassGovernor.surfaceLeft()
+                if (!staticCache) GlassLight.left()
+            }
         }
     }
-    val lightDir = if (staticCache) Offset(0.866f, 0.5f) else GlassLight.dir
     val governorQuality = GlassGovernor.quality
     val weakTier = rememberWeakGlassTier()
     val backdrop = LocalAppBackdrop.current
@@ -480,7 +543,7 @@ fun Modifier.liquidGlass(
         else -> GlassGovernor.dispersion()
     }
     val effects: BackdropEffectScope.() -> Unit =
-        remember(lensHeightPx, lensAmountPx, hasLens, lightDir, material, press,
+        remember(lensHeightPx, lensAmountPx, hasLens, staticCache, material, press,
             touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier, governorQuality, liveExport) {
         {
             if (hasLens) {
@@ -488,7 +551,8 @@ fun Modifier.liquidGlass(
                     bevel = lensHeightPx * 2f,
                     refract = lensAmountPx * 2f,
                     dispersion = if (weakTier) governorDispersion / 2f else governorDispersion,
-                    lightDir = lightDir,
+                    // Deferred read: sensor moves refresh effects, not composition.
+                    lightDir = if (staticCache) Offset(0.866f, 0.5f) else GlassLight.dir,
                     specStrength = material.specBoost * when {
                         liveExport -> 0.5f
                         staticCache -> 0.6f * GlassGovernor.specMultiplier()

@@ -1,5 +1,38 @@
 package com.lilybloom.music.data.lyrics
 
+import com.lilybloom.music.data.model.VersionTimeMap
+
+/**
+ * How a position in the playing cut reads on the lyric document's timeline.
+ * Identity is only claimed when the document was fetched for this cut or a
+ * measured/official mapping says the timelines line up; [Unknown] keeps the
+ * text but makes no synchronization claim.
+ */
+sealed interface LyricTimelineMapping {
+    data object Identity : LyricTimelineMapping
+    data object Unknown : LyricTimelineMapping
+
+    /** Lyric time is playing time plus [offsetMs] (a longer video intro is negative). */
+    data class Offset(val offsetMs: Long) : LyricTimelineMapping
+
+    /** Segment mapping from the playing cut into the lyric document's cut. */
+    data class Segments(val timeMap: VersionTimeMap) : LyricTimelineMapping
+}
+
+/** Position on the lyric document's timeline for [positionMs] in the playing cut. */
+fun lyricTimelinePositionMs(positionMs: Long, mapping: LyricTimelineMapping): Long =
+    when (mapping) {
+        LyricTimelineMapping.Identity, LyricTimelineMapping.Unknown ->
+            positionMs.coerceAtLeast(0L)
+        is LyricTimelineMapping.Offset ->
+            (positionMs + mapping.offsetMs).coerceAtLeast(0L)
+        is LyricTimelineMapping.Segments ->
+            mapping.timeMap.map(positionMs).coerceAtLeast(0L)
+    }
+
+/** Whether [mapping] is evidence the lyric timestamps fit the playing cut. */
+fun LyricTimelineMapping.isAligned(): Boolean = this !is LyricTimelineMapping.Unknown
+
 /** The house lyric timing, shared by every surface. */
 const val LYRIC_LINE_LEAD_MS = 600L
 const val LYRIC_WORD_LEAD_MS = 200L

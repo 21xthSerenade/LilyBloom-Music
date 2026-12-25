@@ -315,13 +315,6 @@ fun SettingsScreen(
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
-    val cacheLimitBytes by AppSettings.audioCacheLimitBytes.collectAsStateWithLifecycle()
-    val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
-    val downloadQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
-    val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
-    val exportDownloads by AppSettings.exportDownloads.collectAsStateWithLifecycle()
-    val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists.collectAsStateWithLifecycle()
-    val downloadLikedSongs by AppSettings.downloadLikedSongs.collectAsStateWithLifecycle()
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val hidePlayerHandle by AppSettings.hidePlayerHandle.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
@@ -770,6 +763,8 @@ fun SettingsScreen(
         ) {
             val downloadQualityTitle = stringResource(R.string.download_quality)
             row(downloadQualityTitle, "offline", "lossless") {
+                val downloadQuality by AppSettings.downloadQuality
+                    .collectAsStateWithLifecycle()
                 SettingsRow(
                     icon = SfIcons.Download,
                     title = downloadQualityTitle,
@@ -780,6 +775,8 @@ fun SettingsScreen(
             }
             val downloadWifiOnlyTitle = stringResource(R.string.download_wifi_only)
             row(downloadWifiOnlyTitle, "wi-fi", "cellular", divided = false) {
+                val wifiOnlyDownloads by AppSettings.wifiOnlyDownloads
+                    .collectAsStateWithLifecycle()
                 SettingsSubRow(
                     title = downloadWifiOnlyTitle,
                     checked = wifiOnlyDownloads,
@@ -795,6 +792,8 @@ fun SettingsScreen(
         ) {
             val exportDownloadsTitle = stringResource(R.string.export_compatible_downloads)
             row(exportDownloadsTitle, "music folder") {
+                val exportDownloads by AppSettings.exportDownloads
+                    .collectAsStateWithLifecycle()
                 SettingsSubRow(
                     title = exportDownloadsTitle,
                     checked = exportDownloads,
@@ -804,6 +803,8 @@ fun SettingsScreen(
             }
             val syncPlaylistsTitle = stringResource(R.string.sync_downloaded_playlists)
             row(syncPlaylistsTitle, "playlist", "new songs", "background", "automatic") {
+                val syncDownloadedPlaylists by AppSettings.syncDownloadedPlaylists
+                    .collectAsStateWithLifecycle()
                 SettingsSubRow(
                     title = syncPlaylistsTitle,
                     checked = syncDownloadedPlaylists,
@@ -813,6 +814,8 @@ fun SettingsScreen(
             }
             val downloadLikedTitle = stringResource(R.string.download_liked_songs)
             row(downloadLikedTitle, "liked", "favorites", "offline", "automatic") {
+                val downloadLikedSongs by AppSettings.downloadLikedSongs
+                    .collectAsStateWithLifecycle()
                 SettingsSubRow(
                     title = downloadLikedTitle,
                     checked = downloadLikedSongs,
@@ -1981,16 +1984,14 @@ fun SettingsScreen(
             }
         }
 
-        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
-        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
-        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
-        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
         if (shows(SettingsCategory.STORAGE)) SearchableSettingsGroup(
             search, header = stringResource(R.string.settings_group_cache),
             category = stringResource(R.string.storage), subgroup = true,
         ) {
             val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
             row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
+                val showCacheFolder by AppSettings.showCacheFolder
+                    .collectAsStateWithLifecycle()
                 SettingsRow(
                     icon = SfIcons.Cached,
                     title = showCacheFolderTitle,
@@ -2006,6 +2007,20 @@ fun SettingsScreen(
             }
             val songCacheLimitTitle = stringResource(R.string.song_cache_limit)
             row(songCacheLimitTitle, "cache", "space", "unlimited") {
+                val cacheLimitBytes by AppSettings.audioCacheLimitBytes
+                    .collectAsStateWithLifecycle()
+                val cacheUnlimited =
+                    cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
+                val cacheLimitMb = if (cacheUnlimited) {
+                    CACHE_UNLIMITED_STOP_MB
+                } else {
+                    (cacheLimitBytes / (1024 * 1024)).toInt()
+                }
+                val cacheLimitLabel = if (cacheUnlimited) {
+                    stringResource(R.string.song_cache_unlimited)
+                } else {
+                    formatCacheSize(cacheLimitMb)
+                }
                 SliderRow(
                     icon = SfIcons.Storage,
                     title = songCacheLimitTitle,

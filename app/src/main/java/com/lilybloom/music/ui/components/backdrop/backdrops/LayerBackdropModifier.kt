@@ -42,7 +42,8 @@ private class LayerBackdropElement(
 
     override fun update(node: LayerBackdropNode) {
         if (node.backdrop != backdrop) {
-            node.backdrop.layerCoordinates = null
+            node.clearOwnCoordinates()
+            node.cancelTrailing()
             node.backdrop = backdrop
             node.recordedKey = null
             node.recordedSize = null
@@ -50,6 +51,7 @@ private class LayerBackdropElement(
         }
         if (node.recordKey != recordKey) {
             node.recordKey = recordKey
+            node.cancelTrailing()
             node.invalidateDraw()
         }
         node.recordCadenceMs = recordCadenceMs
@@ -82,6 +84,21 @@ private class LayerBackdropNode(
     var recordCadenceMs: Long,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
+    private var ownCoordinates: LayoutCoordinates? = null
+
+    /** Clear only coordinates this node published, never a newer node's. */
+    fun clearOwnCoordinates() {
+        if (backdrop.layerCoordinates === ownCoordinates) {
+            backdrop.layerCoordinates = null
+        }
+        ownCoordinates = null
+    }
+
+    fun cancelTrailing() {
+        trailingRecord?.cancel()
+        trailingRecord = null
+    }
+
     var recordedKey: Any? = null
     var recordedSize: androidx.compose.ui.geometry.Size? = null
     var lastRecordMs: Long = 0L
@@ -109,9 +126,12 @@ private class LayerBackdropNode(
                 // trailing record instead of a full capture every frame.
                 drawContent()
                 if (trailingRecord?.isActive != true) {
+                    val generation = attachGeneration
                     trailingRecord = coroutineScope.launch {
                         delay(recordCadenceMs - elapsed)
-                        if (isAttached) invalidateDraw()
+                        if (isAttached && generation == attachGeneration) {
+                            invalidateDraw()
+                        }
                     }
                 }
             }
@@ -130,13 +150,19 @@ private class LayerBackdropNode(
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         if (coordinates.isAttached) {
+            ownCoordinates = coordinates
             backdrop.layerCoordinates = coordinates
         }
     }
 
+    private var attachGeneration = 0L
+
+    override fun onAttach() {
+        attachGeneration++
+    }
+
     override fun onDetach() {
-        trailingRecord?.cancel()
-        trailingRecord = null
-        backdrop.layerCoordinates = null
+        cancelTrailing()
+        clearOwnCoordinates()
     }
 }

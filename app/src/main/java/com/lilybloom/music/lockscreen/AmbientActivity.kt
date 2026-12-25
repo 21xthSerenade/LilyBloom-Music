@@ -695,6 +695,9 @@ class AmbientActivity : Activity() {
             sources = AppSettings.lyricsSources.value,
             order = AppSettings.lyricsSourceOrder.value,
             prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+            title = forSnapshot.title,
+            artist = forSnapshot.artist,
+            durationMs = forSnapshot.lyricsDurationMs,
         )?.lines?.takeIf { lines ->
             lines.any { it.text.isNotBlank() && it.timeMs > 0L }
         } ?: return false

@@ -19,7 +19,23 @@ object LyricsRepository {
     data class Result(val source: LyricsSource, val lines: List<LyricLine>)
 
     private val flightScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val inFlight = ConcurrentHashMap<String, Deferred<Result?>>()
+
+    /** One shared lookup; every subscriber hears every provider event. */
+    private class Flight {
+        val subscribers = mutableListOf<Subscriber>()
+        val started = mutableListOf<LyricsSource>()
+        val finished = mutableListOf<Pair<LyricsSource, Result?>>()
+        val cancelled = mutableListOf<LyricsSource>()
+        lateinit var deferred: Deferred<Result?>
+    }
+
+    private class Subscriber(
+        val onStarted: ((LyricsSource) -> Unit)?,
+        val onResult: ((LyricsSource, Result?) -> Unit)?,
+        val onCancelled: ((LyricsSource) -> Unit)?,
+    )
+
+    private val inFlight = ConcurrentHashMap<String, Flight>()
 
     /** [sources] is the user's pick from Settings; anything not in it is not contacted at all. */
     suspend fun lyrics(
@@ -36,26 +52,82 @@ object LyricsRepository {
         onSourceResult: ((LyricsSource, Result?) -> Unit)? = null,
         onSourceCancelled: ((LyricsSource) -> Unit)? = null,
     ): Result? {
-        val key = cacheKey(videoId, sequence(sources, order), prioritizeSyllableSync)
-            ?.let { "$it|${durationMs / 1000}" }
-            ?: return lyricsRace(
-                videoId, title, artist, durationMs, album, sources, order,
-                prioritizeSyllableSync, isrc, onSourceStarted, onSourceResult, onSourceCancelled,
-            )
-        val flight = inFlight.computeIfAbsent(key) {
-            flightScope.async {
-                try {
+        val key = cacheKey(
+            videoId, title, artist, durationMs, sequence(sources, order), prioritizeSyllableSync,
+        ) ?: return lyricsRace(
+            videoId, title, artist, durationMs, album, sources, order,
+            prioritizeSyllableSync, isrc, onSourceStarted, onSourceResult, onSourceCancelled,
+        )
+        val subscriber = Subscriber(onSourceStarted, onSourceResult, onSourceCancelled)
+        val flight = synchronized(inFlight) {
+            inFlight.getOrPut(key) {
+                val created = Flight()
+                created.deferred = flightScope.async {
                     lyricsRace(
                         videoId, title, artist, durationMs, album, sources, order,
-                        prioritizeSyllableSync, isrc, onSourceStarted, onSourceResult,
-                        onSourceCancelled,
+                        prioritizeSyllableSync, isrc,
+                        onSourceStarted = { source -> publishStarted(created, source) },
+                        onSourceResult = { source, result ->
+                            publishFinished(created, source, result)
+                        },
+                        onSourceCancelled = { source -> publishCancelled(created, source) },
                     )
-                } finally {
-                    inFlight.remove(key)
                 }
+                created.deferred.invokeOnCompletion {
+                    synchronized(inFlight) {
+                        if (inFlight[key] === created) inFlight.remove(key)
+                    }
+                }
+                created
+            }.also { existing ->
+                // Replay events a late subscriber missed, then join the fan-out.
+                val replayStarted: List<LyricsSource>
+                val replayFinished: List<Pair<LyricsSource, Result?>>
+                val replayCancelled: List<LyricsSource>
+                synchronized(existing) {
+                    replayStarted = existing.started.toList()
+                    replayFinished = existing.finished.toList()
+                    replayCancelled = existing.cancelled.toList()
+                    existing.subscribers += subscriber
+                }
+                replayStarted.forEach { subscriber.onStarted?.invoke(it) }
+                replayFinished.forEach { (source, result) ->
+                    subscriber.onResult?.invoke(source, result)
+                }
+                replayCancelled.forEach { subscriber.onCancelled?.invoke(it) }
             }
         }
-        return flight.await()
+        return try {
+            // The flight runs on a supervisor scope: one caller cancelling
+            // never cancels the lookup for the subscribers still waiting.
+            flight.deferred.await()
+        } finally {
+            synchronized(flight) { flight.subscribers.remove(subscriber) }
+        }
+    }
+
+    private fun publishStarted(flight: Flight, source: LyricsSource) {
+        val targets = synchronized(flight) {
+            flight.started += source
+            flight.subscribers.toList()
+        }
+        targets.forEach { it.onStarted?.invoke(source) }
+    }
+
+    private fun publishFinished(flight: Flight, source: LyricsSource, result: Result?) {
+        val targets = synchronized(flight) {
+            flight.finished += source to result
+            flight.subscribers.toList()
+        }
+        targets.forEach { it.onResult?.invoke(source, result) }
+    }
+
+    private fun publishCancelled(flight: Flight, source: LyricsSource) {
+        val targets = synchronized(flight) {
+            flight.cancelled += source
+            flight.subscribers.toList()
+        }
+        targets.forEach { it.onCancelled?.invoke(source) }
     }
 
     private suspend fun lyricsRace(
@@ -77,12 +149,18 @@ object LyricsRepository {
     ): Result? = coroutineScope {
         val sequence = sequence(sources, order)
 
-        val cacheKey = cacheKey(videoId, sequence, prioritizeSyllableSync)
+        val cacheKey = cacheKey(
+            videoId, title, artist, durationMs, sequence, prioritizeSyllableSync,
+        )
         if (cacheKey != null) {
             results[cacheKey]?.let { cached ->
-                onSourceStarted?.invoke(cached.source)
-                onSourceResult?.invoke(cached.source, cached)
-                return@coroutineScope cached
+                if (fitsTrack(cached.lines, durationMs)) {
+                    onSourceStarted?.invoke(cached.source)
+                    onSourceResult?.invoke(cached.source, cached)
+                    return@coroutineScope cached
+                }
+                // A hit that cannot belong to this cut is not served.
+                results.remove(cacheKey)
             }
         }
 
@@ -158,7 +236,9 @@ object LyricsRepository {
                 prioritizeSyllableSync,
                 durationMs,
             )).also { picked ->
-                if (cacheKey != null && picked != null) results[cacheKey] = picked
+                if (cacheKey != null && picked != null && fitsTrack(picked.lines, durationMs)) {
+                    results[cacheKey] = picked
+                }
             }
         } finally {
             identifyJob?.cancel()
@@ -175,24 +255,62 @@ object LyricsRepository {
         .distinct()
         .filter { it in sources && !it.hidden }
 
+    /** Identity of one ask: track, stated metadata, duration bucket, and source policy. */
+    fun cacheKeyFor(
+        videoId: String,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        sources: Set<LyricsSource> = LyricsSource.entries.toSet(),
+        order: List<LyricsSource> = LyricsSource.entries,
+        prioritizeSyllableSync: Boolean = false,
+    ): String? = cacheKey(
+        videoId, title, artist, durationMs, sequence(sources, order), prioritizeSyllableSync,
+    )
+
     private fun cacheKey(
         videoId: String,
+        title: String,
+        artist: String,
+        durationMs: Long,
         sequence: List<LyricsSource>,
         prioritizeSyllableSync: Boolean,
     ): String? = if (videoId.isEmpty()) {
         null
     } else {
-        "$videoId|${sequence.joinToString(",") { it.name }}|$prioritizeSyllableSync"
+        val durationBucket = if (durationMs > 0L) (durationMs + 1_000L) / 2_000L else 0L
+        listOf(
+            videoId,
+            title.trim().lowercase(),
+            artist.trim().lowercase(),
+            durationBucket.toString(),
+            sequence.joinToString(",") { it.name },
+            prioritizeSyllableSync.toString(),
+        ).joinToString("|")
     }
 
-    /** The settled answer for this exact ask, if one is already in hand. */
+    /** The settled answer for this exact ask, if one is already in hand and fits. */
     fun cached(
         videoId: String,
         sources: Set<LyricsSource> = LyricsSource.entries.toSet(),
         order: List<LyricsSource> = LyricsSource.entries,
         prioritizeSyllableSync: Boolean = false,
-    ): Result? = cacheKey(videoId, sequence(sources, order), prioritizeSyllableSync)
-        ?.let { results[it] }
+        title: String = "",
+        artist: String = "",
+        durationMs: Long = 0L,
+    ): Result? {
+        val exact = cacheKeyFor(
+            videoId, title, artist, durationMs, sources, order, prioritizeSyllableSync,
+        )?.let { results[it] }
+        if (exact != null) return exact.takeIf { fitsTrack(it.lines, durationMs) }
+        if (title.isNotEmpty() || artist.isNotEmpty() || durationMs > 0L) return null
+        // Legacy callers without metadata: only an unambiguous fitting hit.
+        val prefix = "$videoId|"
+        val matches = synchronized(results) {
+            results.entries.filter { it.key.startsWith(prefix) }.map { it.value }
+        }
+        return matches.singleOrNull()
+    }
 
     /** The first word-synced result in [racing] order. */
     internal suspend fun pick(

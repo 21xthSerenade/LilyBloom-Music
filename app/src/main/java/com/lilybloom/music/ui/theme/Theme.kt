@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppFont
+import com.lilybloom.music.data.settings.ThemeMode
 
 val AccentRed = Color(0xFFFA2D48)
 
@@ -147,6 +148,14 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelMedium = labelMedium.copy(fontFamily = family),
     labelSmall = labelSmall.copy(fontFamily = family),
 )
+
+/** The one theme decision: splash, root, and system bars all use it. */
+fun effectiveDarkTheme(mode: ThemeMode, systemDark: Boolean): Boolean =
+    when (mode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
 
 @Composable
 fun LilyBloomTheme(

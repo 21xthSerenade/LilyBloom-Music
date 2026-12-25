@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.player
 
 import android.content.Context
+import android.media.MediaFormat
 import android.view.TextureView
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
@@ -37,6 +39,7 @@ import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.data.Http
@@ -65,6 +68,161 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** Pure lifecycle decisions for the video engine; unit-tested without Android. */
+internal object VideoLifecyclePolicy {
+    const val RESOLVE_TIMEOUT_MS = 30_000L
+    const val FIRST_FRAME_TIMEOUT_MS = 12_000L
+    const val CAP_UPGRADE_DEBOUNCE_MS = 250L
+    const val CAP_DOWNGRADE_HYSTERESIS_MS = 1_500L
+    const val CAP_FALLBACK_SUPPRESS_MS = 60_000L
+    const val ENDED_REVIVE_COOLDOWN_MS = 1_000L
+    const val MAX_ENDED_REVIVES = 2
+    const val MAX_CACHED_STREAMS = 24
+    const val MAX_REMEMBERED_VIDEOS = 64
+
+    enum class Phase { Idle, Resolving, Prepared, Shown, Deferred }
+
+    enum class EndedRevive { Revive, NoSurface, PastEnd, CoolingDown, Exhausted }
+
+    /** The no-surface invariant, checked again at every async completion. */
+    fun canPrepare(
+        generation: Int,
+        currentGeneration: Int,
+        surfaceCount: Int,
+        playerAlive: Boolean,
+        controllerValid: Boolean,
+        wantedId: String?,
+        videoId: String,
+    ): Boolean = generation == currentGeneration && surfaceCount > 0 &&
+        playerAlive && controllerValid && wantedId == videoId
+
+    /** First-frame timing starts only once a prepared source has a surface. */
+    fun firstFrameWatchdogArmed(phase: Phase, surfaceCount: Int): Boolean =
+        phase == Phase.Prepared && surfaceCount > 0
+
+    fun resolveWatchdogArmed(phase: Phase): Boolean = phase == Phase.Resolving
+
+    /** Bounded ended revival; unknown duration is allowed but never loops. */
+    fun endedRevive(
+        audioPositionMs: Long,
+        videoDurationMs: Long,
+        surfaceCount: Int,
+        attempts: Int,
+        lastReviveAtMs: Long,
+        nowMs: Long,
+    ): EndedRevive = when {
+        surfaceCount <= 0 -> EndedRevive.NoSurface
+        videoDurationMs > 0L && audioPositionMs >= videoDurationMs - 250L -> EndedRevive.PastEnd
+        attempts >= MAX_ENDED_REVIVES -> EndedRevive.Exhausted
+        lastReviveAtMs > 0L && nowMs - lastReviveAtMs <= ENDED_REVIVE_COOLDOWN_MS ->
+            EndedRevive.CoolingDown
+        else -> EndedRevive.Revive
+    }
+
+    fun endedReviveTargetMs(audioPositionMs: Long, videoDurationMs: Long): Long {
+        val floor = audioPositionMs.coerceAtLeast(0L)
+        return if (videoDurationMs > 250L) minOf(floor, videoDurationMs - 250L) else floor
+    }
+
+    /** Delay before a cap change applies; null means no change is owed. */
+    fun capChangeDelayMs(currentCap: Int, desiredCap: Int, suppressedUntilMs: Long, nowMs: Long): Long? =
+        when {
+            currentCap <= 0 || desiredCap == currentCap -> null
+            nowMs < suppressedUntilMs -> null
+            desiredCap > currentCap -> CAP_UPGRADE_DEBOUNCE_MS
+            else -> CAP_DOWNGRADE_HYSTERESIS_MS
+        }
+
+    /** A shown stream stays up while its replacement resolves. */
+    fun keepCurrentWhileResolving(sameVideo: Boolean, frameShown: Boolean, sourceCurrent: Boolean): Boolean =
+        sameVideo && frameShown && sourceCurrent
+
+    /** Explicit buffered-byte ceiling by height, beside the duration window. */
+    fun targetBufferBytes(capHeight: Int): Int = when {
+        capHeight <= 144 -> 2 * 1024 * 1024
+        capHeight <= 480 -> 8 * 1024 * 1024
+        capHeight <= 720 -> 16 * 1024 * 1024
+        else -> 24 * 1024 * 1024
+    }
+
+    /** Video share of the shared cache pool: a quarter, at most 128 MiB. */
+    fun videoCacheQuotaBytes(poolBytes: Long): Long =
+        minOf(128L * 1024 * 1024, (poolBytes / 4).coerceAtLeast(0L))
+
+    /** Keys to evict, oldest first, until [entries] fit [quotaBytes]. */
+    fun cacheEvictions(entries: List<Triple<String, Long, Long>>, quotaBytes: Long): List<String> {
+        var total = entries.sumOf { it.second }
+        if (total <= quotaBytes) return emptyList()
+        val evict = ArrayList<String>()
+        for (entry in entries.sortedBy { it.third }) {
+            if (total <= quotaBytes) break
+            evict += entry.first
+            total -= entry.second
+        }
+        return evict
+    }
+}
+
+/** Seek kinds kept apart so sync never fights the user or a cache restore. */
+internal class VideoSeekGate {
+    private var lastUserSeekAt = 0L
+    private var lastCacheRestoreAt = 0L
+    private var lastSyncSeekAt = 0L
+    private var syncSeekStartedAt = 0L
+
+    fun onUserSeek(nowMs: Long) {
+        lastUserSeekAt = nowMs
+        syncSeekStartedAt = 0L
+    }
+
+    fun onCacheRestore(nowMs: Long) {
+        lastCacheRestoreAt = nowMs
+        syncSeekStartedAt = 0L
+    }
+
+    fun onSyncSeek(nowMs: Long) {
+        lastSyncSeekAt = nowMs
+        syncSeekStartedAt = nowMs
+    }
+
+    fun reset() {
+        lastUserSeekAt = 0L
+        lastCacheRestoreAt = 0L
+        lastSyncSeekAt = 0L
+        syncSeekStartedAt = 0L
+    }
+
+    fun canSyncSeek(nowMs: Long, playing: Boolean, driftMs: Long): Boolean {
+        val drift = abs(driftMs)
+        // A fresh user seek or restore owns the position unless drift is gross.
+        if (lastUserSeekAt > 0L && nowMs - lastUserSeekAt <= USER_SEEK_GUARD_MS &&
+            drift <= GROSS_DRIFT_MS
+        ) return false
+        if (lastCacheRestoreAt > 0L && nowMs - lastCacheRestoreAt <= CACHE_RESTORE_GUARD_MS &&
+            drift <= GROSS_DRIFT_MS
+        ) return false
+        val cooldown = if (playing) PLAYING_SYNC_COOLDOWN_MS else PAUSED_SYNC_COOLDOWN_MS
+        return lastSyncSeekAt == 0L || nowMs - lastSyncSeekAt > cooldown
+    }
+
+    /** Landing sample for seekLead; only sync seeks produce a valid one. */
+    fun syncSeekSampleMs(nowMs: Long): Long? {
+        if (syncSeekStartedAt <= 0L) return null
+        val took = nowMs - syncSeekStartedAt
+        syncSeekStartedAt = 0L
+        return took.takeIf { it in 0..MAX_SAMPLE_MS }
+    }
+
+    companion object {
+        const val USER_SEEK_GUARD_MS = 700L
+        const val CACHE_RESTORE_GUARD_MS = 700L
+        const val PLAYING_SYNC_COOLDOWN_MS = 4_000L
+        const val PAUSED_SYNC_COOLDOWN_MS = 700L
+        const val GROSS_DRIFT_MS = 4_000L
+        const val MAX_SAMPLE_MS = 4_000L
+    }
+}
+
 /** A music video's picture, the way the web player's videoDeck plays one. */
 @OptIn(UnstableApi::class)
 object MusicVideoEngine {
@@ -75,9 +233,6 @@ object MusicVideoEngine {
     private const val SEEK_DRIFT_MS = 1_200L
     private const val IGNORE_DRIFT_MS = 25L
     private const val SYNC_EVERY_MS = 700L
-
-    /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 4_000L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 60_000L
@@ -92,6 +247,7 @@ object MusicVideoEngine {
 
     private var controller: Player? = null
     private var player: ExoPlayer? = null
+    private var appContext: Context? = null
     private class Surface(val view: TextureView, val priority: Int)
 
     private val surfaces = ArrayList<Surface>()
@@ -102,32 +258,51 @@ object MusicVideoEngine {
     /** The video loaded (or loading) into [player]. */
     private var loadedId: String? = null
     private var loadJob: Job? = null
-    private var watchdogJob: Job? = null
+    private var resolveWatchdogJob: Job? = null
+    private var firstFrameWatchdogJob: Job? = null
+    private var capChangeJob: Job? = null
 
-    /** Which load attempt is current, bumped by every [load] and [unload]. */
+    /** Which resolve attempt is current; bumped to invalidate stale completions. */
     private var loadGeneration = 0
 
-    /** The [loadGeneration] whose media source is actually set on [player]. */
+    /** Which source epoch is set on [player]; apart from resolve so a shown
+     *  stream stays current while its cap replacement resolves. */
+    private var sourceEpoch = 0
     private var sourceGeneration = -1
 
-    /** Whether [player]'s callbacks right now belong to the current load. */
+    /** The source epoch whose frame proof last landed. */
+    private var frameSourceEpoch = -1
+
+    private var phase = VideoLifecyclePolicy.Phase.Idle
+
+    /** Load intent held while no surface is attached; consumed exactly once. */
+    private var deferredLoadId: String? = null
+    private var inFlightId: String? = null
+    private var inFlightCap = 0
+
+    /** Cap replacement that fell back, suppressed until this time. */
+    private var capFallbackId: String? = null
+    private var capFallbackCap = 0
+    private var capFallbackUntilMs = 0L
+
+    /** Whether [player]'s callbacks right now belong to the current source. */
     private fun sourceIsCurrent(): Boolean =
-        loadedId != null && sourceGeneration == loadGeneration
+        loadedId != null && sourceGeneration == sourceEpoch
 
     /** The video the controller last wanted a picture of. */
     private var lastWantedId: String? = null
 
     /** Videos the first-frame watchdog has already retried, by retry count. */
-    private val watchdogRetried = HashMap<String, Int>()
+    private val watchdogRetried = LinkedHashMap<String, Int>()
 
     /** Videos whose resolve already got its one network retry. */
-    private val networkRetried = HashSet<String>()
+    private val networkRetried = LinkedHashSet<String>()
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
-    private var framePollJob: Job? = null
     private var needsReload = false
-    private var lastSeekAt = 0L
-    private var seekStartedAt = 0L
+    private val seekGate = VideoSeekGate()
+    private var endedReviveAttempts = 0
+    private var lastEndedReviveAt = 0L
 
     /** How far ahead of the audio a seek is aimed: what the last one took to land. */
     private var seekLeadMs = 250L
@@ -136,13 +311,27 @@ object MusicVideoEngine {
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
 
     /** Tracks with no picture to show on this play of them. */
-    private val noPicture = HashSet<String>()
+    private val noPicture = LinkedHashSet<String>()
 
     /** Videos the age gate stopped, asked as age-restricted from the start. */
-    private val ageGated = HashSet<String>()
+    private val ageGated = LinkedHashSet<String>()
 
     /** Clients whose picture googlevideo refused mid-playback, by video. */
-    private val refused = HashMap<String, MutableSet<String>>()
+    private val refused = LinkedHashMap<String, MutableSet<String>>()
+
+    /** Bounds every remembered-video collection; eldest entries drop first. */
+    private fun trimRemembered() {
+        while (streams.size > VideoLifecyclePolicy.MAX_CACHED_STREAMS) {
+            streams.remove(streams.keys.first())
+        }
+        val cap = VideoLifecyclePolicy.MAX_REMEMBERED_VIDEOS
+        while (noPicture.size > cap) noPicture.remove(noPicture.first())
+        while (ageGated.size > cap) ageGated.remove(ageGated.first())
+        while (networkRetried.size > cap) networkRetried.remove(networkRetried.first())
+        while (watchdogRetried.size > cap) watchdogRetried.remove(watchdogRetried.keys.first())
+        while (refused.size > cap) refused.remove(refused.keys.first())
+        while (stepDown.size > cap) stepDown.remove(stepDown.keys.first())
+    }
 
     /** The client that minted the loaded picture, for [refused]. */
     private var loadedProfile: String? = null
@@ -214,7 +403,10 @@ object MusicVideoEngine {
             append("\nstage=").append(stage)
             append(" cap=").append(loadedCap).append("p")
             append(" tried=").append(triedFormats.toString())
-            append("\nwatchdogTimeoutMs=").append(FIRST_FRAME_TIMEOUT_MS)
+            append("\nphase=").append(phase)
+            append(" resolveTimeoutMs=").append(VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS)
+            append(" firstFrameTimeoutMs=").append(VideoLifecyclePolicy.FIRST_FRAME_TIMEOUT_MS)
+            append(" bufferBytesCap=").append(VideoLifecyclePolicy.targetBufferBytes(AUTO_HEIGHT))
             append(" surfaces=").append(surfaces.map { it.priority }.toString())
             append(" frameOnSurface=").append(_frameOn.value != null)
             append("\ndecoderState=").append(exo?.playbackState ?: -1)
@@ -241,7 +433,7 @@ object MusicVideoEngine {
     private var loadedCap = 0
 
     /** Videos stepped down after a decode/stream failure: the cap to stay at or under. */
-    private val stepDown = HashMap<String, Int>()
+    private val stepDown = LinkedHashMap<String, Int>()
 
     private val _playing = MutableStateFlow(false)
 
@@ -265,20 +457,46 @@ object MusicVideoEngine {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            lastSeekAt = 0L
+            seekGate.onUserSeek(System.currentTimeMillis())
+            endedReviveAttempts = 0
             sync()
         }
     }
 
-    private val playerListener = object : Player.Listener {
-        override fun onRenderedFirstFrame() {
-            if (!sourceIsCurrent()) return
-            _frameOn.value = top()
-            _shownVideoId.value = loadedId
+    /** Frame proof for the current source epoch, from the player itself. */
+    private fun onFrameProven() {
+        if (!sourceIsCurrent() || surfaces.isEmpty()) return
+        val view = top() ?: return
+        val firstForEpoch = frameSourceEpoch != sourceEpoch
+        frameSourceEpoch = sourceEpoch
+        phase = VideoLifecyclePolicy.Phase.Shown
+        if (_frameOn.value !== view) _frameOn.value = view
+        if (_shownVideoId.value != loadedId) _shownVideoId.value = loadedId
+        if (firstForEpoch) {
             loadedId?.let { diag(it, "first-frame", "frame rendered ${player?.videoSize?.width}x${player?.videoSize?.height}") }
             loadedId?.let { watchdogRetried.remove(it) }
-            watchdogJob?.cancel()
+            // Surface priority may have changed while this stream resolved.
+            scheduleCapReevaluation()
         }
+        firstFrameWatchdogJob?.cancel()
+        firstFrameWatchdogJob = null
+    }
+
+    private val frameMetadataListener = object : VideoFrameMetadataListener {
+        override fun onVideoFrameAboutToBeRendered(
+            presentationTimeUs: Long,
+            releaseTimeNs: Long,
+            format: Format,
+            mediaFormat: MediaFormat?,
+        ) {
+            // Cheap steady-state exit; proof matters on load and handoff.
+            if (frameSourceEpoch == sourceEpoch && _frameOn.value === top()) return
+            onFrameProven()
+        }
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onRenderedFirstFrame() = onFrameProven()
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             if (!sourceIsCurrent()) return
@@ -291,10 +509,11 @@ object MusicVideoEngine {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (!sourceIsCurrent()) return
-            if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
-                val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
-                seekStartedAt = 0L
+            if (playbackState == Player.STATE_READY) {
+                endedReviveAttempts = 0
+                seekGate.syncSeekSampleMs(System.currentTimeMillis())?.let { took ->
+                    seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
+                }
             }
         }
 
@@ -309,6 +528,10 @@ object MusicVideoEngine {
                         .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
             )
             streams.remove(id)
+            // Broken source: its last frame no longer counts as shown.
+            _shownVideoId.value = null
+            _frameOn.value = null
+            frameSourceEpoch = -1
             val profile = loadedProfile
             if (profile != null && isRefusal(error)) {
                 val skip = refused.getOrPut(id) { HashSet() }
@@ -359,15 +582,41 @@ object MusicVideoEngine {
         this.controller = controller
         controller?.addListener(controllerListener)
         _playing.value = controller?.isPlaying == true
+        if (controller == null) {
+            // No session to follow: invalidate resolves, stop, release on grace.
+            loadGeneration++
+            loadJob?.cancel()
+            loadJob = null
+            inFlightId = null
+            resolveWatchdogJob?.cancel()
+            firstFrameWatchdogJob?.cancel()
+            capChangeJob?.cancel()
+            player?.playWhenReady = false
+            syncJob?.cancel()
+            syncJob = null
+            scheduleGraceRelease()
+            return
+        }
         refresh()
+    }
+
+    /** Warm resume inside the grace window; the player is released after it. */
+    private fun scheduleGraceRelease() {
+        if (releaseJob?.isActive == true) return
+        releaseJob = scope.launch {
+            delay(RELEASE_GRACE_MS)
+            if (surfaces.isEmpty() || rawWanted() == null) unload(releasePlayer = true)
+        }
     }
 
     /** Puts the picture on [view] until the returned release is called. */
     internal fun claim(view: TextureView, priority: Int): () -> Unit {
         releaseJob?.cancel()
+        releaseJob = null
         surfaces.removeAll { it.view === view }
         surfaces += Surface(view, priority)
         val app = view.context.applicationContext
+        appContext = app
         MusicVideoCache.init(app)
         if (prefs == null) {
             prefs = app.getSharedPreferences("music_video", Context.MODE_PRIVATE).also { stored ->
@@ -377,55 +626,61 @@ object MusicVideoEngine {
         }
         val exo = ensurePlayer(app)
         if (top() === view) {
-            if (_shownVideoId.value != loadedId) _frameOn.value = null
+            if (_frameOn.value !== view) _frameOn.value = null
             exo.setVideoTextureView(view)
             repaint()
-            markFrameWhenReady(view, exo)
         }
         refresh()
         return release@{
             val wasTop = top() === view
             surfaces.removeAll { it.view === view }
+            view.keepScreenOn = false
             if (!wasTop) return@release
             if (_frameOn.value === view) _frameOn.value = null
             val next = top()
+            val current = player
             if (next != null) {
-                exo.setVideoTextureView(next)
+                current?.setVideoTextureView(next)
                 repaint()
-                markFrameWhenReady(next, exo)
+                // Collapse or handoff: re-evaluate the cap with hysteresis.
+                scheduleCapReevaluation()
+                sync()
             } else {
-                exo.clearVideoTextureView(view)
-                // No surface: stop decoding, keep the source for a quick return.
-                exo.playWhenReady = false
-                syncJob?.cancel()
-                syncJob = null
-                releaseJob?.cancel()
-                releaseJob = scope.launch {
-                    delay(RELEASE_GRACE_MS)
-                    if (surfaces.isEmpty()) unload()
-                }
+                current?.clearVideoTextureView(view)
+                onLastSurfaceDetached()
             }
         }
     }
 
-    /** A decoder handed a new surface mid-stream may not re-fire onRenderedFirstFrame. */
-    private fun markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
-        val id = loadedId ?: return
-        val generation = loadGeneration
-        framePollJob?.cancel()
-        framePollJob = scope.launch {
-            repeat(60) { attempt ->
-                if (attempt > 0) delay(100L)
-                if (top() !== view || _frameOn.value === view) return@launch
-                if (loadedId != id || generation != loadGeneration || !sourceIsCurrent()) return@launch
-                if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
-                    _frameOn.value = view
-                    _shownVideoId.value = id
-                    watchdogJob?.cancel()
-                    return@launch
-                }
-            }
+    /** Zero surfaces: cancel resolves, never prepare or play, keep one intent. */
+    private fun onLastSurfaceDetached() {
+        loadGeneration++
+        loadJob?.cancel()
+        loadJob = null
+        inFlightId = null
+        resolveWatchdogJob?.cancel()
+        resolveWatchdogJob = null
+        firstFrameWatchdogJob?.cancel()
+        firstFrameWatchdogJob = null
+        capChangeJob?.cancel()
+        capChangeJob = null
+        player?.playWhenReady = false
+        syncJob?.cancel()
+        syncJob = null
+        val wantedId = rawWanted()?.videoId
+        deferredLoadId = when {
+            wantedId == null -> null
+            // A prepared source resumes in place; anything else reloads once.
+            wantedId == loadedId && sourceIsCurrent() -> null
+            else -> wantedId
         }
+        needsReload = deferredLoadId != null
+        if (phase == VideoLifecyclePolicy.Phase.Resolving) {
+            phase = VideoLifecyclePolicy.Phase.Deferred
+        }
+        releaseJob?.cancel()
+        releaseJob = null
+        scheduleGraceRelease()
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(
@@ -435,7 +690,9 @@ object MusicVideoEngine {
         .setLoadControl(
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(12_000, 45_000, 800, 1_200)
-                .setPrioritizeTimeOverSizeThresholds(true)
+                // Byte ceiling for the Auto cap; size wins over duration.
+                .setTargetBufferBytes(VideoLifecyclePolicy.targetBufferBytes(AUTO_HEIGHT))
+                .setPrioritizeTimeOverSizeThresholds(false)
                 .build(),
         )
         .build()
@@ -445,6 +702,7 @@ object MusicVideoEngine {
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                 .build()
             addListener(playerListener)
+            setVideoFrameMetadataListener(frameMetadataListener)
         }
         .also { player = it }
 
@@ -494,10 +752,70 @@ object MusicVideoEngine {
         releaseJob?.cancel()
         releaseJob = null
         if (song.videoId == loadedId) {
-            if (needsReload || capFor(song.videoId) != loadedCap) load(song.videoId) else startSync()
+            when {
+                needsReload || deferredLoadId == song.videoId -> {
+                    deferredLoadId = null
+                    load(song.videoId)
+                }
+                loadJob?.isActive == true && inFlightId == song.videoId -> Unit
+                capFor(song.videoId) != loadedCap && sourceIsCurrent() ->
+                    scheduleCapReevaluation()
+                else -> resumeInPlace()
+            }
             return
         }
+        if (loadJob?.isActive == true && inFlightId == song.videoId) return
+        deferredLoadId = null
         load(song.videoId)
+    }
+
+    /** Reattach with a prepared source: resume once, no duplicate prepare. */
+    private fun resumeInPlace() {
+        if (surfaces.isEmpty() || !sourceIsCurrent()) return
+        val exo = player ?: return
+        if (exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED) {
+            exo.playWhenReady = controller?.isPlaying == true
+        }
+        if (frameSourceEpoch != sourceEpoch) {
+            phase = VideoLifecyclePolicy.Phase.Prepared
+            armFirstFrameWatchdog()
+        } else {
+            phase = VideoLifecyclePolicy.Phase.Shown
+        }
+        startSync()
+        sync()
+    }
+
+    /** Debounced upgrade, hysteresis-delayed downgrade; rechecked on fire. */
+    private fun scheduleCapReevaluation() {
+        val id = loadedId ?: return
+        if (surfaces.isEmpty() || !sourceIsCurrent()) return
+        val suppressedUntil = if (capFallbackId == id && capFallbackCap == capFor(id)) {
+            capFallbackUntilMs
+        } else {
+            0L
+        }
+        val delayMs = VideoLifecyclePolicy.capChangeDelayMs(
+            loadedCap, capFor(id), suppressedUntil, System.currentTimeMillis(),
+        ) ?: return
+        capChangeJob?.cancel()
+        capChangeJob = scope.launch {
+            delay(delayMs)
+            if (surfaces.isEmpty() || loadedId != id || !sourceIsCurrent()) return@launch
+            if (rawWanted()?.videoId != id) return@launch
+            if (loadJob?.isActive == true) return@launch
+            val desired = capFor(id)
+            val until = if (capFallbackId == id && capFallbackCap == desired) {
+                capFallbackUntilMs
+            } else {
+                0L
+            }
+            if (VideoLifecyclePolicy.capChangeDelayMs(
+                    loadedCap, desired, until, System.currentTimeMillis(),
+                ) == null
+            ) return@launch
+            load(id)
+        }
     }
 
     /** Holds the picture at [height] from now on, or lets it choose with null. */
@@ -509,6 +827,8 @@ object MusicVideoEngine {
         val id = loadedId ?: return
         streams.remove(id)
         stepDown.remove(id)
+        capFallbackId = null
+        capFallbackUntilMs = 0L
         load(id)
     }
 
@@ -548,42 +868,63 @@ object MusicVideoEngine {
 
     private fun load(videoId: String) {
         if (surfaces.isEmpty()) {
-            // Defer reloads until a surface returns; never decode unseen.
+            // Hold intent only; never resolve into a player nobody can see.
+            deferredLoadId = videoId
             needsReload = true
+            phase = VideoLifecyclePolicy.Phase.Deferred
             player?.playWhenReady = false
             syncJob?.cancel()
             syncJob = null
-            if (releaseJob?.isActive != true) {
-                releaseJob = scope.launch {
-                    delay(RELEASE_GRACE_MS)
-                    if (surfaces.isEmpty()) unload()
-                }
-            }
+            scheduleGraceRelease()
             return
         }
+        val cap = capFor(videoId)
+        val keepCurrent = VideoLifecyclePolicy.keepCurrentWhileResolving(
+            sameVideo = videoId == loadedId,
+            frameShown = _shownVideoId.value == videoId && frameSourceEpoch == sourceEpoch,
+            sourceCurrent = sourceIsCurrent(),
+        )
         needsReload = false
-        unload()
+        deferredLoadId = null
+        capChangeJob?.cancel()
+        capChangeJob = null
+        loadJob?.cancel()
+        loadJob = null
+        if (!keepCurrent) unload()
+        // Invalidate any older resolve; a kept source stays current by epoch.
+        loadGeneration++
         val generation = loadGeneration
+        inFlightId = videoId
+        inFlightCap = cap
+        phase = VideoLifecyclePolicy.Phase.Resolving
         if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
         loadedId = videoId
+        if (!keepCurrent) loadedCap = cap
         controller?.currentMediaItem?.toSong()?.let { current ->
             AudioCache.noteVideo(
                 current.copy(videoId = videoId, isVideo = true, isOfficialMusicVideo = true),
             )
         }
-        val cap = capFor(videoId)
-        loadedCap = cap
         triedFormats += "cap=${cap}p"
-        diag(videoId, "resolving", "asking InnerTubeX for a video stream")
-        startWatchdog(videoId, generation)
+        diag(
+            videoId, "resolving",
+            "asking InnerTubeX for a video stream" +
+                if (keepCurrent) " while ${loadedCap}p keeps playing" else "",
+        )
+        startResolveWatchdog(videoId, generation, cap, keepCurrent)
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap)
-                    ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+                    ?: resolve(videoId, cap)?.also {
+                        streams[videoId] = Triple(it, cap, System.currentTimeMillis())
+                        trimRemembered()
+                    }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StreamResolveException) {
                 if (generation != loadGeneration) return@launch
+                inFlightId = null
+                resolveWatchdogJob?.cancel()
                 TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
                 val attempts = e.diagnostics?.attempts.orEmpty()
                 attempts.forEach { a ->
@@ -595,7 +936,12 @@ object MusicVideoEngine {
                         if (attempts.isEmpty()) "\nno client attempts recorded"
                         else attempts.joinToString("") { "\n${it.profileId} (${it.clientName}): ${it.outcome}" },
                 )
+                if (keepCurrent) {
+                    onCapReplacementFailed(videoId, cap)
+                    return@launch
+                }
                 loadedId = null
+                phase = VideoLifecyclePolicy.Phase.Idle
                 if (e.reason != StreamResolveException.Reason.NETWORK) {
                     rememberNoPicture(videoId)
                 } else if (networkRetried.add(videoId)) {
@@ -612,20 +958,62 @@ object MusicVideoEngine {
                 return@launch
             } catch (e: Exception) {
                 if (generation != loadGeneration) return@launch
+                inFlightId = null
+                resolveWatchdogJob?.cancel()
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
                 diag(videoId, "resolve-error", "${e.javaClass.simpleName}: ${e.message}")
+                if (keepCurrent) {
+                    onCapReplacementFailed(videoId, cap)
+                    return@launch
+                }
                 loadedId = null
+                phase = VideoLifecyclePolicy.Phase.Idle
                 _unavailable.value = _unavailable.value + videoId
                 return@launch
             }
+            resolveWatchdogJob?.cancel()
+            resolveWatchdogJob = null
             if (generation != loadGeneration) return@launch
+            inFlightId = null
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
                 diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
+                if (keepCurrent) {
+                    onCapReplacementFailed(videoId, cap)
+                    return@launch
+                }
                 rememberNoPicture(videoId)
                 loadedId = null
+                phase = VideoLifecyclePolicy.Phase.Idle
                 return@launch
             }
-            val exo = player ?: return@launch
+            // Quota eviction off the main thread, before bytes are cached.
+            withContext(Dispatchers.IO) { MusicVideoCache.evictOverQuota(videoId) }
+            if (generation != loadGeneration) return@launch
+            val exo = ensurePlayerForLoad()
+            if (exo == null) {
+                failLoadBeforePrepare(videoId, cap, keepCurrent)
+                return@launch
+            }
+            // Final guard: generation, surface, session, and wanted track.
+            val mayPrepare = VideoLifecyclePolicy.canPrepare(
+                generation = generation,
+                currentGeneration = loadGeneration,
+                surfaceCount = surfaces.size,
+                playerAlive = player === exo,
+                controllerValid = controller != null,
+                wantedId = rawWanted()?.videoId,
+                videoId = videoId,
+            )
+            if (!mayPrepare) {
+                if (surfaces.isEmpty() && generation == loadGeneration) {
+                    deferredLoadId = videoId
+                    needsReload = true
+                    phase = VideoLifecyclePolicy.Phase.Deferred
+                } else if (generation == loadGeneration) {
+                    failLoadBeforePrepare(videoId, cap, keepCurrent)
+                }
+                return@launch
+            }
             val upstream = OkHttpDataSource.Factory(Http.client)
                 .setDefaultRequestProperties(stream.headers)
             val cachedUpstream = MusicVideoCache.dataSourceFactory(
@@ -653,6 +1041,9 @@ object MusicVideoEngine {
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
+            loadedCap = cap
+            capFallbackId = null
+            capFallbackUntilMs = 0L
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
             triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
             diag(
@@ -660,37 +1051,104 @@ object MusicVideoEngine {
                 "stream ${stream.height}p ${stream.mimeType} profile=${stream.profileId} " +
                     "aspect=${stream.aspect} heights=${stream.heights} start=${start}ms",
             )
-            sourceGeneration = generation
+            // Swap point: only now does the old stream stop.
+            sourceEpoch++
+            sourceGeneration = sourceEpoch
+            frameSourceEpoch = -1
+            endedReviveAttempts = 0
+            phase = VideoLifecyclePolicy.Phase.Prepared
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
-            lastSeekAt = System.currentTimeMillis()
-            seekStartedAt = lastSeekAt
+            seekGate.onCacheRestore(System.currentTimeMillis())
+            armFirstFrameWatchdog()
             startSync()
         }
     }
 
-    /** First-frame watchdog: a picture that has not landed in time is asked for once more with. */
-    private fun startWatchdog(videoId: String, generation: Int) {
-        watchdogJob?.cancel()
-        watchdogJob = scope.launch {
-            delay(FIRST_FRAME_TIMEOUT_MS)
-            if (generation != loadGeneration || loadedId != videoId ||
-                _shownVideoId.value == videoId
+    /** Guard stopped a prepare; never leave a half-loaded session behind. */
+    private fun failLoadBeforePrepare(videoId: String, cap: Int, keepCurrent: Boolean) {
+        if (keepCurrent) {
+            onCapReplacementFailed(videoId, cap)
+        } else {
+            loadedId = null
+            loadedCap = 0
+            phase = VideoLifecyclePolicy.Phase.Idle
+        }
+    }
+
+    /** Replacement resolve failed: the shown stream stays, retry is suppressed. */
+    private fun onCapReplacementFailed(videoId: String, cap: Int) {
+        capFallbackId = videoId
+        capFallbackCap = cap
+        capFallbackUntilMs = System.currentTimeMillis() +
+            VideoLifecyclePolicy.CAP_FALLBACK_SUPPRESS_MS
+        phase = VideoLifecyclePolicy.Phase.Shown
+        diag(videoId, "cap-fallback", "keeping ${loadedCap}p; ${cap}p replacement unavailable")
+        startSync()
+        sync()
+    }
+
+    /** Player may have been released on grace while a surface stayed claimed. */
+    private fun ensurePlayerForLoad(): ExoPlayer? {
+        player?.let { return it }
+        val context = appContext ?: return null
+        if (surfaces.isEmpty()) return null
+        val exo = ensurePlayer(context)
+        top()?.let { exo.setVideoTextureView(it) }
+        return exo
+    }
+
+    /** Resolve-phase deadline, apart from first-frame rendering. */
+    private fun startResolveWatchdog(videoId: String, generation: Int, cap: Int, keepCurrent: Boolean) {
+        resolveWatchdogJob?.cancel()
+        resolveWatchdogJob = scope.launch {
+            delay(VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS)
+            if (generation != loadGeneration || loadedId != videoId) return@launch
+            if (!VideoLifecyclePolicy.resolveWatchdogArmed(phase)) return@launch
+            diag(
+                videoId, "resolve-timeout",
+                "no stream in ${VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS}ms; stage=$loadStage",
+            )
+            loadGeneration++
+            loadJob?.cancel()
+            loadJob = null
+            inFlightId = null
+            if (keepCurrent) {
+                onCapReplacementFailed(videoId, cap)
+            } else if (networkRetried.add(videoId) && surfaces.isNotEmpty() &&
+                rawWanted()?.videoId == videoId
             ) {
-                return@launch
+                load(videoId)
+            } else {
+                loadedId = null
+                phase = VideoLifecyclePolicy.Phase.Idle
+                _unavailable.value = _unavailable.value + videoId
             }
-            if (surfaces.isEmpty()) return@launch
+        }
+    }
+
+    /** First-frame deadline, armed only for a prepared source with a surface. */
+    private fun armFirstFrameWatchdog() {
+        val videoId = loadedId ?: return
+        if (!VideoLifecyclePolicy.firstFrameWatchdogArmed(phase, surfaces.size)) return
+        val epoch = sourceEpoch
+        firstFrameWatchdogJob?.cancel()
+        firstFrameWatchdogJob = scope.launch {
+            delay(VideoLifecyclePolicy.FIRST_FRAME_TIMEOUT_MS)
+            if (epoch != sourceEpoch || loadedId != videoId) return@launch
+            if (frameSourceEpoch == epoch || surfaces.isEmpty()) return@launch
             diag(
                 videoId, "watchdog-timeout",
-                "no first frame in ${FIRST_FRAME_TIMEOUT_MS}ms; hung at stage=$loadStage " +
-                    "exoState=${player?.playbackState} buffered=${player?.bufferedPosition}",
+                "no first frame in ${VideoLifecyclePolicy.FIRST_FRAME_TIMEOUT_MS}ms; " +
+                    "hung at stage=$loadStage exoState=${player?.playbackState} " +
+                    "buffered=${player?.bufferedPosition}",
             )
             val retries = watchdogRetried[videoId] ?: 0
             val nextCap = LADDER.firstOrNull { it < loadedCap }
             if (retries < LADDER.size && nextCap != null) {
                 watchdogRetried[videoId] = retries + 1
-                loadedProfile?.let { refused.getOrPut(videoId) { HashSet() } += it }
+                loadedProfile?.let { refused.getOrPut(videoId) { LinkedHashSet() } += it }
                 stepDown[videoId] = nextCap
                 TrackLog.w(TAG, "video: no first frame; retrying at ${nextCap}p with a fresh stream", about = videoId)
                 streams.remove(videoId)
@@ -717,32 +1175,49 @@ object MusicVideoEngine {
     }
 
     private fun retainLoaded() {
+        // A resolve for a track nobody wants must not prepare later.
+        if (loadJob?.isActive == true && inFlightId != rawWanted()?.videoId) {
+            loadGeneration++
+            loadJob?.cancel()
+            loadJob = null
+            inFlightId = null
+            resolveWatchdogJob?.cancel()
+            resolveWatchdogJob = null
+            if (phase == VideoLifecyclePolicy.Phase.Resolving) {
+                phase = VideoLifecyclePolicy.Phase.Idle
+            }
+        }
         if (loadedId == null) return
         player?.playWhenReady = false
         syncJob?.cancel()
         syncJob = null
-        if (releaseJob?.isActive == true) return
-        releaseJob?.cancel()
-        releaseJob = scope.launch {
-            delay(RELEASE_GRACE_MS)
-            if (rawWanted() == null) unload()
-        }
+        scheduleGraceRelease()
     }
 
-    private fun unload() {
+    private fun unload(releasePlayer: Boolean = false) {
         releaseJob?.cancel()
         releaseJob = null
         loadGeneration++
+        sourceEpoch++
         sourceGeneration = -1
-        watchdogJob?.cancel()
-        watchdogJob = null
+        frameSourceEpoch = -1
+        phase = VideoLifecyclePolicy.Phase.Idle
+        deferredLoadId = null
+        inFlightId = null
+        resolveWatchdogJob?.cancel()
+        resolveWatchdogJob = null
+        firstFrameWatchdogJob?.cancel()
+        firstFrameWatchdogJob = null
+        capChangeJob?.cancel()
+        capChangeJob = null
         loadJob?.cancel()
         loadJob = null
         syncJob?.cancel()
         syncJob = null
-        framePollJob?.cancel()
-        framePollJob = null
         needsReload = false
+        seekGate.reset()
+        endedReviveAttempts = 0
+        lastEndedReviveAt = 0L
         loadedId = null
         loadedProfile = null
         loadedCap = 0
@@ -753,8 +1228,13 @@ object MusicVideoEngine {
         player?.let {
             it.stop()
             it.clearMediaItems()
+            if (releasePlayer) {
+                it.removeListener(playerListener)
+                it.release()
+                player = null
+            }
         }
-        while (streams.size > 24) streams.remove(streams.keys.first())
+        trimRemembered()
     }
 
     private fun startSync() {
@@ -771,17 +1251,29 @@ object MusicVideoEngine {
     private fun sync() {
         val audio = controller ?: return
         val exo = player ?: return
+        if (surfaces.isEmpty()) {
+            exo.playWhenReady = false
+            return
+        }
         if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE) return
         val speed = audio.playbackParameters.speed
         val audioPos = audio.currentPosition
         val now = System.currentTimeMillis()
         if (exo.playbackState == Player.STATE_ENDED) {
-            // Repeat or seek-back after the picture ended: revive it in place.
-            val videoDuration = exo.duration
-            if (now - lastSeekAt > 1_000L &&
-                (videoDuration <= 0L || audioPos < videoDuration - 250L)
-            ) {
-                seek(exo, audioPos)
+            val decision = VideoLifecyclePolicy.endedRevive(
+                audioPositionMs = audioPos,
+                videoDurationMs = exo.duration,
+                surfaceCount = surfaces.size,
+                attempts = endedReviveAttempts,
+                lastReviveAtMs = lastEndedReviveAt,
+                nowMs = now,
+            )
+            if (decision == VideoLifecyclePolicy.EndedRevive.Revive) {
+                endedReviveAttempts++
+                lastEndedReviveAt = now
+                exo.seekTo(
+                    VideoLifecyclePolicy.endedReviveTargetMs(audioPos, exo.duration),
+                )
                 exo.prepare()
                 exo.playWhenReady = audio.isPlaying
             }
@@ -790,9 +1282,10 @@ object MusicVideoEngine {
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
-            if (_shownVideoId.value == loadedId &&
-                abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L
-            ) seek(exo, audioPos)
+            val drift = exo.currentPosition - audioPos
+            if (_shownVideoId.value == loadedId && abs(drift) > 40L &&
+                seekGate.canSyncSeek(now, playing = false, driftMs = drift)
+            ) syncSeek(exo, audioPos, now)
             return
         }
         exo.playWhenReady = true
@@ -800,16 +1293,17 @@ object MusicVideoEngine {
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS) {
-            if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
+            if (seekGate.canSyncSeek(now, playing = true, driftMs = drift)) {
+                syncSeek(exo, audioPos + seekLeadMs, now)
+            }
             return
         }
         val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
         setSpeed(exo, speed * (1f + nudge))
     }
 
-    private fun seek(exo: ExoPlayer, positionMs: Long) {
-        lastSeekAt = System.currentTimeMillis()
-        seekStartedAt = lastSeekAt
+    private fun syncSeek(exo: ExoPlayer, positionMs: Long, nowMs: Long) {
+        seekGate.onSyncSeek(nowMs)
         exo.seekTo(positionMs.coerceAtLeast(0L))
     }
 
@@ -821,9 +1315,6 @@ object MusicVideoEngine {
 
     /** Narrower than this is a cover held still, not a picture worth showing. */
     private const val MIN_VIDEO_ASPECT = 1.2f
-
-    /** How long a picture gets to land its first frame before the watchdog acts. */
-    private const val FIRST_FRAME_TIMEOUT_MS = 12_000L
 
     /** Heights to walk down when a picture will not decode or land. */
     private val LADDER = listOf(720, 480)
@@ -863,7 +1354,10 @@ internal fun AndroidMusicVideo(
     DisposableEffect(view, foreground, priority) {
         val target = view
         val release = if (target != null && foreground) MusicVideoEngine.claim(target, priority) else null
-        onDispose { release?.invoke() }
+        onDispose {
+            target?.keepScreenOn = false
+            release?.invoke()
+        }
     }
 
     val shown by MusicVideoEngine.shownVideoId.collectAsStateWithLifecycle()
@@ -872,7 +1366,7 @@ internal fun AndroidMusicVideo(
     val rendered = view != null && frameOn === view && shown == videoId
     val playing by MusicVideoEngine.playing.collectAsStateWithLifecycle()
 
-    val awake = rendered && playing && priority >= 1
+    val awake = foreground && rendered && playing && priority >= 1
     LaunchedEffect(view, awake) { view?.keepScreenOn = awake }
 
     val report by rememberUpdatedState(onRenderedChanged)

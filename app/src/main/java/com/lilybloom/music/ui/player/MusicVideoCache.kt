@@ -5,16 +5,50 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheKeyFactory
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.AudioCache
 import java.io.File
 
-/** Music-video bytes share the song cache pool and its size limit. */
+/** Music-video bytes share the song cache pool under an explicit quota. */
 @UnstableApi
 internal object MusicVideoCache {
     @Synchronized
     fun init(context: Context) {
         val legacy = File(context.applicationContext.noBackupFilesDir, "music_video_cache")
         if (legacy.exists()) legacy.deleteRecursively()
+    }
+
+    /**
+     * Evicts oldest other videos until video bytes fit the quota. The active
+     * video is kept even if it alone exceeds it; the next load evicts it.
+     * Call off the main thread.
+     */
+    fun evictOverQuota(activeVideoId: String) {
+        val diskCache = AudioCache.sharedCache() ?: return
+        runCatching {
+            val quota = VideoLifecyclePolicy.videoCacheQuotaBytes(
+                AppSettings.audioCacheLimitBytes.value,
+            )
+            val keepPrefix = "music-video:$activeVideoId:"
+            val entries = diskCache.keys
+                .filter { it.startsWith("music-video:") && !it.startsWith(keepPrefix) }
+                .map { key ->
+                    val spans = diskCache.getCachedSpans(key)
+                    Triple(
+                        key,
+                        spans.sumOf { it.length },
+                        spans.maxOfOrNull { it.lastAccessTimestamp } ?: 0L,
+                    )
+                }
+            // Active bytes count toward the quota but are never evicted here.
+            val activeBytes = diskCache.keys
+                .filter { it.startsWith(keepPrefix) }
+                .sumOf { key -> diskCache.getCachedSpans(key).sumOf { it.length } }
+            val evict = VideoLifecyclePolicy.cacheEvictions(
+                entries, (quota - activeBytes).coerceAtLeast(0L),
+            )
+            evict.forEach { diskCache.removeResource(it) }
+        }
     }
 
     fun dataSourceFactory(

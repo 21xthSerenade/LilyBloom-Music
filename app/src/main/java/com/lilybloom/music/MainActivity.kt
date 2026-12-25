@@ -207,7 +207,6 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.ui.AddonBlockedAlert
 import com.lilybloom.music.data.settings.LibrarySort
-import com.lilybloom.music.data.settings.ThemeMode
 import com.lilybloom.music.ui.components.AccountProfileSelector
 import com.lilybloom.music.ui.components.DacVolumeHud
 import com.lilybloom.music.ui.components.DacVolumeKeys
@@ -464,6 +463,7 @@ import com.lilybloom.music.ui.theme.rememberArtworkPalette
 import com.lilybloom.music.data.canvas.AppleArtistArtRepository
 import com.lilybloom.music.data.canvas.keyColors
 import com.lilybloom.music.ui.theme.SystemBarIcons
+import com.lilybloom.music.ui.theme.effectiveDarkTheme
 import com.lilybloom.music.ui.utils.guardSheetFromContentTouches
 import com.lilybloom.music.ui.utils.rememberIosOverscrollFactory
 import com.lilybloom.music.ui.performance.resolvePerformanceRefreshRate
@@ -540,19 +540,18 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
                 applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
             }
-            val darkTheme = when (theme) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-            }
-            LilyBloomTheme(darkTheme = darkTheme, font = appFont) {
+            val effectiveDarkTheme = effectiveDarkTheme(theme, isSystemInDarkTheme())
+            // System bars follow the effective theme from the first frame,
+            // including while only the splash is showing.
+            SystemBarIcons(dark = !effectiveDarkTheme)
+            LilyBloomTheme(darkTheme = effectiveDarkTheme, font = appFont) {
                 val windowBackground = MaterialTheme.colorScheme.background
                 val paintBackdrop: ContentDrawScope.() -> Unit =
-                    remember(windowBackground, darkTheme) {
+                    remember(windowBackground, effectiveDarkTheme) {
                         {
                             drawRect(
                                 androidx.compose.ui.graphics.Brush.linearGradient(
-                                    lilyBackdropColors(darkTheme),
+                                    lilyBackdropColors(effectiveDarkTheme),
                                 ),
                             )
                             drawContent()
@@ -573,7 +572,7 @@ class MainActivity : AppCompatActivity() {
                     var appStarted by rememberSaveable { mutableStateOf(false) }
                     if (appStarted || !splashShown) {
                         LilyBloomApp(
-                            darkTheme = darkTheme,
+                            darkTheme = effectiveDarkTheme,
                             windowWidth = maxWidth,
                             windowHeight = maxHeight,
                             appBackdrop = appBackdrop,
@@ -583,7 +582,7 @@ class MainActivity : AppCompatActivity() {
                         .collectAsStateWithLifecycle()
                     if (splashShown) {
                         SplashAnimation(
-                            darkTheme = isSystemInDarkTheme(),
+                            darkTheme = effectiveDarkTheme,
                             reduceAnimation = reduceAnimation,
                             onRevealStart = { appStarted = true },
                             onFinish = {
@@ -1140,13 +1139,25 @@ private fun LilyBloomApp(
     var pendingVersionIsVideo by remember { mutableStateOf<Boolean?>(null) }
     var versionChecking by remember { mutableStateOf(false) }
 
+    val restoredPair by viewModel.versionPair.collectAsStateWithLifecycle()
+    LaunchedEffect(restoredPair?.generation, player.song?.videoId) {
+        val pair = restoredPair ?: return@LaunchedEffect
+        val currentId = player.song?.videoId ?: return@LaunchedEffect
+        if (!pair.involves(currentId)) return@LaunchedEffect
+        if (currentId == pair.counterpartId && pair.original.isVideoOrigin) {
+            convertedFromVideo = pair.original; convertedAudioId = currentId
+        } else if (currentId == pair.counterpartId) {
+            convertedFromAudio = pair.original; convertedVideoId = currentId
+        }
+    }
     val syncedLyricsEnabled by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
     var lyricsOwnerId by remember { mutableStateOf<String?>(null) }
     // Audio/Video pair identity, kept both ways so returning never refetches.
-    var lyricsPair by remember { mutableStateOf<Pair<Song, String>?>(null) }
+    val pairState by viewModel.versionPair.collectAsStateWithLifecycle()
+    val lyricsPair = pairState?.let { it.original to it.counterpartId }
     var lyricsSettingsKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(
         player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
@@ -1326,7 +1337,7 @@ private fun LilyBloomApp(
 
             convertedFromVideo = song
             convertedAudioId = audio.videoId
-            lyricsPair = song to audio.videoId
+            viewModel.rememberVersionPair(song, audio.videoId)
             TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
             val target = audio.copy(
                 // Only the artwork mode changes; cover and labels stay.
@@ -1336,6 +1347,8 @@ private fun LilyBloomApp(
                 isVideoOrigin = true,
                 queueTier = song.queueTier,
                 queueEntryId = song.queueEntryId,
+                setVideoId = song.setVideoId,
+                feedbackToken = song.feedbackToken,
                 radioName = song.radioName,
                 playbackSource = song.playbackSource,
                 playbackSourceType = song.playbackSourceType,
@@ -1405,7 +1418,7 @@ private fun LilyBloomApp(
 
             convertedFromAudio = song
             convertedVideoId = video.videoId
-            lyricsPair = song to video.videoId
+            viewModel.rememberVersionPair(song, video.videoId)
             TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
             val target = video.copy(
                 title = song.title,
@@ -1413,6 +1426,8 @@ private fun LilyBloomApp(
                 thumbnailUrl = song.thumbnailUrl,
                 queueTier = song.queueTier,
                 queueEntryId = song.queueEntryId,
+                setVideoId = song.setVideoId,
+                feedbackToken = song.feedbackToken,
                 radioName = song.radioName,
                 playbackSource = song.playbackSource,
                 playbackSourceType = song.playbackSourceType,
@@ -1551,7 +1566,7 @@ private fun LilyBloomApp(
                 convertedVideoId = null
                 convertedFromVideo = null
                 convertedAudioId = null
-                if (lyricsPair?.second == rejectedId) lyricsPair = null
+                viewModel.clearVersionPair(rejectedId)
                 AppSettings.versionSwapRejected.value = null
             }
         }
@@ -5756,7 +5771,7 @@ private fun BoxScope.TopChromeHost(
                 .rotate(180f)
                 .graphicsLayer { alpha = topFadeAlpha },
         )
-    } else {
+    } else if (topFadeAlpha > 0f) {
         TopFadeBlur(
             hazeState = hazeState,
             pageColor = chromePageColor,

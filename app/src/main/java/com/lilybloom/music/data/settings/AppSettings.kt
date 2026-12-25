@@ -607,6 +607,10 @@ object AppSettings {
     /** Target id of a version swap the service refused, for UI rollback. */
     val versionSwapRejected = MutableStateFlow<String?>(null)
 
+    /** The same refusal with its swap generation, so a stale one cannot roll back a newer swap. */
+    val versionSwapRejection =
+        MutableStateFlow<com.lilybloom.music.playback.VersionSwapRejection?>(null)
+
 
     /** How much of the *upcoming* transition has been analysed, for stats for nerds. */
     val smartAnalysis = MutableStateFlow(SmartAnalysis())
