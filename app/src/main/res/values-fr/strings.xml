@@ -2609,5 +2609,10 @@
     <string name="glass_stage_translate">Traduire</string>
     <string name="glass_stage_calibrate_gyro">Calibrer le gyroscope</string>
     <string name="glass_stage_gyro_calibrated">Gyroscope calibré</string>
+    <string name="glass_stage_depth_model_title">Téléchargement du modèle de profondeur</string>
+    <string name="glass_stage_depth_model_body">Téléchargement unique de 16,3 Mo pour nettoyer l’arrière-plan derrière le sujet. Ensuite, l’effet de profondeur fonctionnera hors ligne.</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">Le modèle de profondeur n’a pas pu être utilisé, l’arrière-plan flou précédent est donc utilisé.</string>
+    <string name="glass_stage_depth_model_cancelled">Téléchargement annulé, l’arrière-plan flou précédent est donc utilisé.</string>
     <string name="lyric_motion_save">Enregistrer</string>
 </resources>

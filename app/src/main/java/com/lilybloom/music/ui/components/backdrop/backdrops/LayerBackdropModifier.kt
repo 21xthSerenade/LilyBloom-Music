@@ -20,23 +20,31 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import com.lilybloom.music.ui.components.backdrop.internal.recordLayer
 
-fun Modifier.layerBackdrop(backdrop: LayerBackdrop): Modifier =
-    this then LayerBackdropElement(backdrop)
+fun Modifier.layerBackdrop(
+    backdrop: LayerBackdrop,
+    recordKey: Any? = null,
+): Modifier = this then LayerBackdropElement(backdrop, recordKey)
 
 private class LayerBackdropElement(
-    val backdrop: LayerBackdrop
+    val backdrop: LayerBackdrop,
+    val recordKey: Any?,
 ) : ModifierNodeElement<LayerBackdropNode>() {
 
     override fun create(): LayerBackdropNode {
-        return LayerBackdropNode(backdrop)
+        return LayerBackdropNode(backdrop, recordKey)
     }
 
     override fun update(node: LayerBackdropNode) {
         if (node.backdrop != backdrop) {
             node.backdrop.layerCoordinates = null
             node.backdrop = backdrop
+            node.recordedKey = null
+            node.recordedSize = null
         }
-        node.invalidateDraw()
+        if (node.recordKey != recordKey) {
+            node.recordKey = recordKey
+            node.invalidateDraw()
+        }
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -49,27 +57,46 @@ private class LayerBackdropElement(
         if (other !is LayerBackdropElement) return false
 
         if (backdrop != other.backdrop) return false
+        if (recordKey != other.recordKey) return false
 
         return true
     }
 
     override fun hashCode(): Int {
-        return backdrop.hashCode()
+        return 31 * backdrop.hashCode() + (recordKey?.hashCode() ?: 0)
     }
 }
 
 private class LayerBackdropNode(
-    var backdrop: LayerBackdrop
+    var backdrop: LayerBackdrop,
+    var recordKey: Any?,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
+
+    var recordedKey: Any? = null
+    var recordedSize: androidx.compose.ui.geometry.Size? = null
 
     override fun ContentDrawScope.draw() {
         if (size.width < 1f || size.height < 1f) {
             drawContent()
             return
         }
-        recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) { backdrop.onDraw(this@draw) }
-        backdrop.bumpVersion()
-        drawLayer(backdrop.graphicsLayer)
+        if (recordKey == null) {
+            recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) {
+                backdrop.onDraw(this@draw)
+            }
+            backdrop.bumpVersion()
+            drawLayer(backdrop.graphicsLayer)
+            return
+        }
+        if (recordedKey != recordKey || recordedSize != size) {
+            recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) {
+                backdrop.onDraw(this@draw)
+            }
+            recordedKey = recordKey
+            recordedSize = size
+            backdrop.bumpVersion()
+        }
+        drawContent()
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {

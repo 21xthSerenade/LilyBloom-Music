@@ -2547,5 +2547,10 @@
     <string name="glass_stage_translate">Traduci</string>
     <string name="glass_stage_calibrate_gyro">Calibra giroscopio</string>
     <string name="glass_stage_gyro_calibrated">Giroscopio calibrato</string>
+    <string name="glass_stage_depth_model_title">Download del modello di profondità</string>
+    <string name="glass_stage_depth_model_body">Download unico di 16,3 MB per pulire lo sfondo dietro il soggetto. Dopo, l’effetto profondità funzionerà offline.</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">Non è stato possibile usare il modello di profondità, quindi viene usato lo sfondo sfocato precedente.</string>
+    <string name="glass_stage_depth_model_cancelled">Download annullato, quindi viene usato lo sfondo sfocato precedente.</string>
     <string name="lyric_motion_save">Salva</string>
 </resources>

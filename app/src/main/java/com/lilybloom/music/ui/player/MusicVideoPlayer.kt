@@ -71,12 +71,12 @@ object MusicVideoEngine {
     private const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    private const val SEEK_DRIFT_MS = 450L
+    private const val SEEK_DRIFT_MS = 650L
     private const val IGNORE_DRIFT_MS = 25L
-    private const val SYNC_EVERY_MS = 250L
+    private const val SYNC_EVERY_MS = 400L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 1_500L
+    private const val SEEK_COOLDOWN_MS = 2_500L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 4_000L
@@ -85,7 +85,7 @@ object MusicVideoEngine {
     private const val CHUNK_BYTES = 1L * 1024 * 1024
 
     /** A googlevideo URL lives about six hours; a resolved stream is reused well inside that. */
-    private const val STREAM_TTL_MS = 60 * 60 * 1000L
+    private const val STREAM_TTL_MS = 5 * 60 * 60 * 1000L
 
     private val scope = MainScope()
 
@@ -363,6 +363,7 @@ object MusicVideoEngine {
         surfaces.removeAll { it.view === view }
         surfaces += Surface(view, priority)
         val app = view.context.applicationContext
+        MusicVideoCache.init(app)
         if (prefs == null) {
             prefs = app.getSharedPreferences("music_video", Context.MODE_PRIVATE).also { stored ->
                 val held = stored.getInt(KEY_QUALITY, 0).takeIf { it > 0 }
@@ -422,7 +423,7 @@ object MusicVideoEngine {
     )
         .setLoadControl(
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
+                .setBufferDurationsMs(8_000, 30_000, 1_500, 3_000)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build(),
         )
@@ -594,18 +595,25 @@ object MusicVideoEngine {
             val exo = player ?: return@launch
             val upstream = OkHttpDataSource.Factory(Http.client)
                 .setDefaultRequestProperties(stream.headers)
+            val cachedUpstream = MusicVideoCache.dataSourceFactory(
+                upstream, videoId, stream.height,
+            )
             val mediaItem = MediaItem.Builder().setUri(stream.url)
                 .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
                 .build()
             val source: MediaSource = when {
                 stream.mimeType.contains("mpegurl", ignoreCase = true) ||
                     stream.url.contains(".m3u8") ->
-                    HlsMediaSource.Factory(upstream).createMediaSource(mediaItem)
+                    HlsMediaSource.Factory(cachedUpstream).createMediaSource(mediaItem)
                 stream.mimeType.contains("dash", ignoreCase = true) ||
                     stream.url.contains(".mpd") ->
-                    DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
+                    DashMediaSource.Factory(cachedUpstream).createMediaSource(mediaItem)
                 else -> ProgressiveMediaSource.Factory(
-                    ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
+                    MusicVideoCache.dataSourceFactory(
+                        ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
+                        videoId,
+                        stream.height,
+                    ),
                 ).createMediaSource(mediaItem)
             }
             if (stream.aspect > 0f) _aspect.value = stream.aspect
@@ -694,7 +702,7 @@ object MusicVideoEngine {
             it.stop()
             it.clearMediaItems()
         }
-        while (streams.size > 8) streams.remove(streams.keys.first())
+        while (streams.size > 24) streams.remove(streams.keys.first())
     }
 
     private fun startSync() {

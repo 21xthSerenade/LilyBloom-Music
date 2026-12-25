@@ -2603,5 +2603,10 @@
     <string name="glass_stage_translate">अनुवाद करें</string>
     <string name="glass_stage_calibrate_gyro">जायरो कैलिब्रेट करें</string>
     <string name="glass_stage_gyro_calibrated">जायरो कैलिब्रेट हो गया</string>
+    <string name="glass_stage_depth_model_title">डेप्थ मॉडल डाउनलोड हो रहा है</string>
+    <string name="glass_stage_depth_model_body">विषय के पीछे की पृष्ठभूमि साफ़ करने के लिए एक बार 16.3 MB डाउनलोड होगा। इसके बाद डेप्थ इफ़ेक्ट ऑफ़लाइन काम करेगा।</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">डेप्थ मॉडल इस्तेमाल नहीं हो सका, इसलिए पिछली धुंधली पृष्ठभूमि इस्तेमाल हो रही है।</string>
+    <string name="glass_stage_depth_model_cancelled">डाउनलोड रद्द कर दिया गया, इसलिए पिछली धुंधली पृष्ठभूमि इस्तेमाल हो रही है।</string>
     <string name="lyric_motion_save">सहेजें</string>
 </resources>

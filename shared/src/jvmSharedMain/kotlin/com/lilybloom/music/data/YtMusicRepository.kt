@@ -45,12 +45,16 @@ object YtMusicRepository {
     private const val TAG = "LilyBloom Music"
     private val moodGenreShelfCache = ConcurrentHashMap<String, List<HomeShelf>>()
     private val audioVersionCache = ConcurrentHashMap<String, Song>()
-    private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    private val videoVersionCache = ConcurrentHashMap<String, Song>()
+    private val missingVideoVersions = ConcurrentHashMap.newKeySet<String>()
 
     private val versionTimeMaps = ConcurrentHashMap<Pair<String, String>, VersionTimeMap>()
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
+
+    /** True only after a completed lookup found no distinct video version. */
+    fun isVideoVersionMissing(videoId: String): Boolean = videoId in missingVideoVersions
 
     /** Records the audio row chosen for [videoId] by a caller that did not find it through. */
     fun rememberAudioVersion(videoId: String, audio: Song) {
@@ -59,6 +63,7 @@ object YtMusicRepository {
 
     /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
+        missingVideoVersions.remove(audioId)
         videoVersionCache[audioId] = video
     }
 
@@ -378,7 +383,9 @@ object YtMusicRepository {
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
         videoVersionCache[song.videoId]?.let { return it }
+        if (song.videoId in missingVideoVersions) return null
         officialVersion(song, wantAudio = false)?.let { video ->
+            missingVideoVersions.remove(song.videoId)
             videoVersionCache[song.videoId] = video
             return video
         }
@@ -391,12 +398,13 @@ object YtMusicRepository {
                 .orEmpty()
             TrackMatcher.best(candidates, target)?.let { match ->
                 Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
+                missingVideoVersions.remove(song.videoId)
                 videoVersionCache[song.videoId] = match
                 return match
             }
         }
         Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        missingVideoVersions += song.videoId
         return null
     }
 

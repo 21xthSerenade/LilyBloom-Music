@@ -2656,5 +2656,10 @@
     <string name="glass_stage_translate">Tłumacz</string>
     <string name="glass_stage_calibrate_gyro">Kalibruj żyroskop</string>
     <string name="glass_stage_gyro_calibrated">Żyroskop skalibrowany</string>
+    <string name="glass_stage_depth_model_title">Pobieranie modelu głębi</string>
+    <string name="glass_stage_depth_model_body">Jednorazowe pobranie 16,3 MB, aby oczyścić tło za obiektem. Potem efekt głębi będzie działał offline.</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">Nie udało się użyć modelu głębi, więc używane jest poprzednie rozmyte tło.</string>
+    <string name="glass_stage_depth_model_cancelled">Pobieranie anulowano, więc używane jest poprzednie rozmyte tło.</string>
     <string name="lyric_motion_save">Zapisz</string>
 </resources>

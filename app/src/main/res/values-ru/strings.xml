@@ -2648,5 +2648,10 @@
     <string name="glass_stage_translate">Перевести</string>
     <string name="glass_stage_calibrate_gyro">Калибровать гироскоп</string>
     <string name="glass_stage_gyro_calibrated">Гироскоп откалиброван</string>
+    <string name="glass_stage_depth_model_title">Загрузка модели глубины</string>
+    <string name="glass_stage_depth_model_body">Однократная загрузка 16,3 МБ, чтобы очистить фон за объектом. После этого эффект глубины будет работать офлайн.</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">Модель глубины не удалось использовать, поэтому применяется прежний размытый фон.</string>
+    <string name="glass_stage_depth_model_cancelled">Загрузка отменена, поэтому применяется прежний размытый фон.</string>
     <string name="lyric_motion_save">Сохранить</string>
 </resources>

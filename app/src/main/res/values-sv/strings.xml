@@ -2468,5 +2468,10 @@
     <string name="glass_stage_translate">Översätt</string>
     <string name="glass_stage_calibrate_gyro">Kalibrera gyro</string>
     <string name="glass_stage_gyro_calibrated">Gyro kalibrerad</string>
+    <string name="glass_stage_depth_model_title">Laddar ner djupmodellen</string>
+    <string name="glass_stage_depth_model_body">Engångsnedladdning på 16,3 MB för att rensa bakgrunden bakom motivet. Efteråt fungerar djup­effekten offline.</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">Djupmodellen kunde inte användas, så den tidigare suddiga bakgrunden används.</string>
+    <string name="glass_stage_depth_model_cancelled">Nedladdningen avbröts, så den tidigare suddiga bakgrunden används.</string>
     <string name="lyric_motion_save">Spara</string>
 </resources>

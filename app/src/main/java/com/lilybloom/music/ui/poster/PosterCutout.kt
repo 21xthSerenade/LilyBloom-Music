@@ -170,7 +170,10 @@ internal data class PosterSubjectCutout(
 )
 
 /** The person in [photo] with the background removed, trimmed to their bounds. */
-internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
+internal suspend fun cutOutPerson(
+    photo: Bitmap,
+    backgroundCleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? = null,
+): PosterSubjectCutout? {
     val fromModel = runCatching { mlKitCutout(photo) }.getOrNull()
     val separated = when {
         fromModel != null && hasSubject(fromModel) -> fromModel
@@ -184,7 +187,8 @@ internal suspend fun cutOutPerson(photo: Bitmap): PosterSubjectCutout? {
         }.getOrDefault(separated)
         val trimmed = trimToSubject(exact)
         trimmed.copy(
-            background = runCatching { cleanBackground(photo, exact) }.getOrNull(),
+            background = backgroundCleaner?.invoke(photo, exact)
+                ?: runCatching { cleanBackground(photo, exact) }.getOrNull(),
         )
     }
 }

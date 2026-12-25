@@ -2560,5 +2560,10 @@
     <string name="glass_stage_translate">Çevir</string>
     <string name="glass_stage_calibrate_gyro">Jiroskopu kalibre et</string>
     <string name="glass_stage_gyro_calibrated">Jiroskop kalibre edildi</string>
+    <string name="glass_stage_depth_model_title">Derinlik modeli indiriliyor</string>
+    <string name="glass_stage_depth_model_body">Nesnenin arkasındaki arka planı temizlemek için tek seferlik 16,3 MB indirme. Bundan sonra Derinlik efekti çevrimdışı çalışır.</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">Derinlik modeli kullanılamadı, bu yüzden önceki bulanık arka plan kullanılıyor.</string>
+    <string name="glass_stage_depth_model_cancelled">İndirme iptal edildi, bu yüzden önceki bulanık arka plan kullanılıyor.</string>
     <string name="lyric_motion_save">Kaydet</string>
 </resources>

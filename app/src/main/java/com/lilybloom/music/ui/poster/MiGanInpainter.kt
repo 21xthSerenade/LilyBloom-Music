@@ -1,0 +1,351 @@
+package com.lilybloom.music.ui.poster
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import com.google.ai.edge.litert.Accelerator
+import com.google.ai.edge.litert.CompiledModel
+import com.google.android.gms.litert.LiteRt
+import com.google.android.gms.litert.LiteRtDsl.initializationOptions
+import com.google.android.gms.tasks.Tasks
+import com.lilybloom.music.data.Http
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+
+/**
+ * MI-GAN 512 Places2 LiteRT fp16, Picsart AI Research, MIT.
+ * Model is downloaded once and verified before use.
+ */
+internal object MiGanInpainter {
+    const val MODEL_BYTES = 16_312_640L
+    private const val MODEL_SHA256 =
+        "ef53f8dca69e5ce29629441128322c4d9a0a527b2a043703e0ab497f2463c25f"
+    private const val MODEL_URL =
+        "https://huggingface.co/litert-community/MI-GAN-512-Places2-LiteRT/resolve/" +
+            "179a35d8e8a518f6253f9c42fc9b412c6438cf7c/migan_fp16.tflite?download=true"
+    private const val SIZE = 512
+
+    @Volatile
+    private var verifiedSignature: String? = null
+
+    fun modelFile(context: Context): File =
+        File(File(context.filesDir, "models"), "migan_fp16.tflite")
+
+    suspend fun isModelReady(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val file = modelFile(context)
+        if (!file.isFile || file.length() != MODEL_BYTES) return@withContext false
+        val signature = "${file.absolutePath}:${file.length()}:${file.lastModified()}"
+        if (verifiedSignature == signature) return@withContext true
+        val valid = sha256(file) == MODEL_SHA256
+        if (valid) {
+            verifiedSignature = signature
+        } else {
+            file.delete()
+            verifiedSignature = null
+        }
+        valid
+    }
+
+    suspend fun download(
+        context: Context,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (isModelReady(context)) {
+            onProgress(MODEL_BYTES, MODEL_BYTES)
+            return@withContext true
+        }
+        val target = modelFile(context)
+        target.parentFile?.mkdirs()
+        val partial = File(target.parentFile, "migan_fp16.tflite.part")
+        partial.delete()
+        val request = Request.Builder().url(MODEL_URL).build()
+        val call = Http.transportClient.newCall(request)
+        val cancellation = coroutineContext.job.invokeOnCancellation { call.cancel() }
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) return@withContext false
+                val body = response.body ?: return@withContext false
+                val digest = MessageDigest.getInstance("SHA-256")
+                var downloaded = 0L
+                var lastPercent = -1
+                body.byteStream().use { input ->
+                    FileOutputStream(partial).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            if (read == 0) continue
+                            output.write(buffer, 0, read)
+                            digest.update(buffer, 0, read)
+                            downloaded += read
+                            val percent = (downloaded * 100 / MODEL_BYTES).toInt()
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                onProgress(downloaded, MODEL_BYTES)
+                            }
+                        }
+                    }
+                }
+                ensureActive()
+                val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                if (downloaded != MODEL_BYTES || hash != MODEL_SHA256) {
+                    partial.delete()
+                    return@withContext false
+                }
+                if (target.exists()) target.delete()
+                if (!partial.renameTo(target)) {
+                    partial.copyTo(target, overwrite = true)
+                    partial.delete()
+                }
+                verifiedSignature =
+                    "${target.absolutePath}:${target.length()}:${target.lastModified()}"
+                onProgress(MODEL_BYTES, MODEL_BYTES)
+                true
+            }
+        } catch (e: Exception) {
+            partial.delete()
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            false
+        } finally {
+            cancellation.dispose()
+        }
+    }
+
+    /** Inpaints only the dilated subject hole, focused on a crop around it. */
+    suspend fun inpaint(context: Context, photo: Bitmap, subject: Bitmap): Bitmap? {
+        if (photo.width != subject.width || photo.height != subject.height) return null
+        if (!isModelReady(context)) return null
+        val prepared = withContext(Dispatchers.Default) {
+            runCatching { prepare(photo, subject) }.getOrNull()
+        } ?: return null
+        val output = withContext(Dispatchers.IO) {
+            runCatching { runModel(context, prepared.input) }.getOrNull()
+                ?: runCatching { runModel(context, prepared.input, cpuOnly = true) }.getOrNull()
+        } ?: return null
+        return withContext(Dispatchers.Default) {
+            runCatching { composite(photo, prepared, output) }.getOrNull()
+        }
+    }
+
+    private class Prepared(
+        val input: FloatArray,
+        val left: Int,
+        val top: Int,
+        val cropWidth: Int,
+        val cropHeight: Int,
+        val holeAlpha: IntArray,
+    )
+
+    private fun prepare(photo: Bitmap, subject: Bitmap): Prepared? {
+        val width = photo.width
+        val height = photo.height
+        val subjectPixels = IntArray(width * height)
+        subject.getPixels(subjectPixels, 0, width, 0, 0, width, height)
+        val alpha = IntArray(subjectPixels.size) { Color.alpha(subjectPixels[it]) }
+        var left = width
+        var right = -1
+        var top = height
+        var bottom = -1
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                if (alpha[row + x] > 12) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < top) top = y
+                    if (y > bottom) bottom = y
+                }
+            }
+        }
+        if (right < left || bottom < top) return null
+        val subjectWidth = right - left + 1
+        val subjectHeight = bottom - top + 1
+        val margin = maxOf(
+            (maxOf(subjectWidth, subjectHeight) * 0.38f).roundToInt(),
+            (minOf(width, height) * 0.12f).roundToInt(),
+        )
+        var cropLeft = (left - margin).coerceAtLeast(0)
+        var cropTop = (top - margin).coerceAtLeast(0)
+        var cropRight = (right + margin).coerceAtMost(width - 1)
+        var cropBottom = (bottom + margin).coerceAtMost(height - 1)
+        val side = maxOf(cropRight - cropLeft + 1, cropBottom - cropTop + 1)
+            .coerceAtMost(minOf(width, height))
+        val centerX = (cropLeft + cropRight) / 2
+        val centerY = (cropTop + cropBottom) / 2
+        cropLeft = (centerX - side / 2).coerceIn(0, width - side)
+        cropTop = (centerY - side / 2).coerceIn(0, height - side)
+        cropRight = cropLeft + side - 1
+        cropBottom = cropTop + side - 1
+
+        val radius = (side / 160).coerceIn(3, 10)
+        val dilated = dilateAlpha(alpha, width, height, radius)
+        val crop = Bitmap.createBitmap(photo, cropLeft, cropTop, side, side)
+        val scaledPhoto = Bitmap.createScaledBitmap(crop, SIZE, SIZE, true)
+        val photoPixels = IntArray(SIZE * SIZE)
+        scaledPhoto.getPixels(photoPixels, 0, SIZE, 0, 0, SIZE, SIZE)
+
+        val maskPixels = IntArray(side * side)
+        for (y in 0 until side) {
+            val sourceRow = (cropTop + y) * width + cropLeft
+            val targetRow = y * side
+            for (x in 0 until side) {
+                val a = dilated[sourceRow + x]
+                maskPixels[targetRow + x] = Color.rgb(a, a, a)
+            }
+        }
+        val maskBitmap = Bitmap.createBitmap(maskPixels, side, side, Bitmap.Config.ARGB_8888)
+        val scaledMask = Bitmap.createScaledBitmap(maskBitmap, SIZE, SIZE, true)
+        val scaledMaskPixels = IntArray(SIZE * SIZE)
+        scaledMask.getPixels(scaledMaskPixels, 0, SIZE, 0, 0, SIZE, SIZE)
+
+        val plane = SIZE * SIZE
+        val input = FloatArray(plane * 4)
+        for (i in 0 until plane) {
+            val keep = if (Color.red(scaledMaskPixels[i]) > 24) 0f else 1f
+            val pixel = photoPixels[i]
+            input[i] = keep - 0.5f
+            input[plane + i] = (Color.red(pixel) / 127.5f - 1f) * keep
+            input[plane * 2 + i] = (Color.green(pixel) / 127.5f - 1f) * keep
+            input[plane * 3 + i] = (Color.blue(pixel) / 127.5f - 1f) * keep
+        }
+        val holeAlpha = IntArray(side * side)
+        for (y in 0 until side) {
+            val sourceRow = (cropTop + y) * width + cropLeft
+            System.arraycopy(dilated, sourceRow, holeAlpha, y * side, side)
+        }
+        return Prepared(input, cropLeft, cropTop, side, side, holeAlpha)
+    }
+
+    private fun runModel(
+        context: Context,
+        input: FloatArray,
+        cpuOnly: Boolean = false,
+    ): FloatArray? {
+        val options = initializationOptions { setEnableGpu(!cpuOnly) }
+        val env = Tasks.await(LiteRt.initialize(context.applicationContext, options))
+        var model: CompiledModel? = null
+        var inputs: List<com.google.ai.edge.litert.TensorBuffer> = emptyList()
+        var outputs: List<com.google.ai.edge.litert.TensorBuffer> = emptyList()
+        try {
+            model = CompiledModel.create(
+                modelFile(context).absolutePath,
+                if (cpuOnly) {
+                    CompiledModel.Options(Accelerator.CPU)
+                } else {
+                    CompiledModel.Options(Accelerator.GPU, Accelerator.CPU)
+                },
+                env,
+            )
+            inputs = model.createInputBuffers()
+            outputs = model.createOutputBuffers()
+            if (inputs.size != 1 || outputs.size != 1) return null
+            inputs[0].writeFloat(input)
+            model.run(inputs, outputs)
+            val output = outputs[0].readFloat()
+            if (output.size != SIZE * SIZE * 3 || output.any { !it.isFinite() }) return null
+            return output
+        } finally {
+            inputs.forEach { runCatching { it.close() } }
+            outputs.forEach { runCatching { it.close() } }
+            runCatching { model?.close() }
+            runCatching { env.close() }
+        }
+    }
+
+    private fun composite(photo: Bitmap, prepared: Prepared, output: FloatArray): Bitmap {
+        val plane = SIZE * SIZE
+        val generatedPixels = IntArray(plane)
+        for (i in 0 until plane) {
+            fun channel(value: Float): Int =
+                ((value.coerceIn(-1f, 1f) + 1f) * 127.5f).roundToInt().coerceIn(0, 255)
+            generatedPixels[i] = Color.rgb(
+                channel(output[i]),
+                channel(output[plane + i]),
+                channel(output[plane * 2 + i]),
+            )
+        }
+        val generated = Bitmap.createBitmap(generatedPixels, SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val scaled = Bitmap.createScaledBitmap(
+            generated, prepared.cropWidth, prepared.cropHeight, true,
+        )
+        val generatedCrop = IntArray(prepared.cropWidth * prepared.cropHeight)
+        scaled.getPixels(
+            generatedCrop, 0, prepared.cropWidth, 0, 0,
+            prepared.cropWidth, prepared.cropHeight,
+        )
+        val out = photo.copy(Bitmap.Config.ARGB_8888, true)
+        val pixels = IntArray(photo.width * photo.height)
+        out.getPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
+        for (y in 0 until prepared.cropHeight) {
+            val targetRow = (prepared.top + y) * photo.width + prepared.left
+            val sourceRow = y * prepared.cropWidth
+            for (x in 0 until prepared.cropWidth) {
+                val hole = prepared.holeAlpha[sourceRow + x]
+                if (hole <= 2) continue
+                val raw = (hole / 96f).coerceIn(0f, 1f)
+                val t = raw * raw * (3f - 2f * raw)
+                val from = pixels[targetRow + x]
+                val to = generatedCrop[sourceRow + x]
+                fun channel(a: Int, b: Int): Int =
+                    (a + (b - a) * t).roundToInt().coerceIn(0, 255)
+                pixels[targetRow + x] = Color.rgb(
+                    channel(Color.red(from), Color.red(to)),
+                    channel(Color.green(from), Color.green(to)),
+                    channel(Color.blue(from), Color.blue(to)),
+                )
+            }
+        }
+        out.setPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
+        return out
+    }
+
+    private fun dilateAlpha(alpha: IntArray, width: Int, height: Int, radius: Int): IntArray {
+        val horizontal = IntArray(alpha.size)
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                var max = 0
+                for (dx in -radius..radius) {
+                    val value = alpha[row + (x + dx).coerceIn(0, width - 1)]
+                    if (value > max) max = value
+                }
+                horizontal[row + x] = max
+            }
+        }
+        val out = IntArray(alpha.size)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                var max = 0
+                for (dy in -radius..radius) {
+                    val value = horizontal[(y + dy).coerceIn(0, height - 1) * width + x]
+                    if (value > max) max = value
+                }
+                out[y * width + x] = max
+            }
+        }
+        return out
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read > 0) digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}

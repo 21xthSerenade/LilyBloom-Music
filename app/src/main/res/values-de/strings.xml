@@ -2603,5 +2603,10 @@
     <string name="glass_stage_translate">Übersetzen</string>
     <string name="glass_stage_calibrate_gyro">Gyro kalibrieren</string>
     <string name="glass_stage_gyro_calibrated">Gyro kalibriert</string>
+    <string name="glass_stage_depth_model_title">Tiefenmodell wird heruntergeladen</string>
+    <string name="glass_stage_depth_model_body">Einmaliger Download von 16,3 MB, um den Hintergrund hinter dem Motiv zu bereinigen. Danach funktioniert der Tiefeneffekt offline.</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">Das Tiefenmodell konnte nicht verwendet werden, daher wird der bisherige verschwommene Hintergrund verwendet.</string>
+    <string name="glass_stage_depth_model_cancelled">Download abgebrochen, daher wird der bisherige verschwommene Hintergrund verwendet.</string>
     <string name="lyric_motion_save">Speichern</string>
 </resources>

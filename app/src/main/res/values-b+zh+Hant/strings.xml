@@ -2574,5 +2574,10 @@
     <string name="glass_stage_translate">翻譯</string>
     <string name="glass_stage_calibrate_gyro">校準陀螺儀</string>
     <string name="glass_stage_gyro_calibrated">陀螺儀已校準</string>
+    <string name="glass_stage_depth_model_title">正在下載深度模型</string>
+    <string name="glass_stage_depth_model_body">一次性下載 16.3 MB，用於清理主體後方的背景。完成後，深度效果可離線使用。</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">無法使用深度模型，因此正在使用之前的模糊背景。</string>
+    <string name="glass_stage_depth_model_cancelled">下載已取消，因此正在使用之前的模糊背景。</string>
     <string name="lyric_motion_save">儲存</string>
 </resources>

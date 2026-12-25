@@ -2497,5 +2497,10 @@
     <string name="glass_stage_translate">Translate</string>
     <string name="glass_stage_calibrate_gyro">Calibrate gyro</string>
     <string name="glass_stage_gyro_calibrated">Gyro calibrated</string>
+    <string name="glass_stage_depth_model_title">Downloading depth model</string>
+    <string name="glass_stage_depth_model_body">One-time 16.3 MB download to clean the background behind the subject. After this, Depth effect works offline.</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">The depth model could not be used, so the previous blurred background is being used.</string>
+    <string name="glass_stage_depth_model_cancelled">Download cancelled, so the previous blurred background is being used.</string>
     <string name="lyric_motion_save">Save</string>
 </resources>

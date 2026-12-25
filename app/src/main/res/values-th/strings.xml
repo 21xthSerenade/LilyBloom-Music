@@ -2580,5 +2580,10 @@
     <string name="glass_stage_translate">แปล</string>
     <string name="glass_stage_calibrate_gyro">ปรับเทียบไจโร</string>
     <string name="glass_stage_gyro_calibrated">ปรับเทียบไจโรแล้ว</string>
+    <string name="glass_stage_depth_model_title">กำลังดาวน์โหลดโมเดลความลึก</string>
+    <string name="glass_stage_depth_model_body">ดาวน์โหลดครั้งเดียว 16.3 MB เพื่อทำความสะอาดพื้นหลังด้านหลังวัตถุ หลังจากนี้เอฟเฟกต์ความลึกจะใช้แบบออฟไลน์ได้</string>
+    <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
+    <string name="glass_stage_depth_model_fallback">ใช้โมเดลความลึกไม่ได้ จึงใช้พื้นหลังเบลอแบบเดิม</string>
+    <string name="glass_stage_depth_model_cancelled">ยกเลิกการดาวน์โหลดแล้ว จึงใช้พื้นหลังเบลอแบบเดิม</string>
     <string name="lyric_motion_save">บันทึก</string>
 </resources>
