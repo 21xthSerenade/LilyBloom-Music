@@ -454,10 +454,10 @@ fun GlassStageHost(
             try {
                 val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
                 val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-v7-person.png")
-                val miganBackgroundFile = File(dir, "$key-v7-migan-background.png")
-                val blurBackgroundFile = File(dir, "$key-v7-blur-background.png")
-                val boundsFile = File(dir, "$key-v7-bounds.txt")
+                val personFile = File(dir, "$key-v8-person.png")
+                val miganBackgroundFile = File(dir, "$key-v8-migan-background.png")
+                val blurBackgroundFile = File(dir, "$key-v8-blur-background.png")
+                val boundsFile = File(dir, "$key-v8-bounds.txt")
                 suspend fun readCached(backgroundFile: File): PosterSubjectCutout? =
                     withContext(Dispatchers.IO) {
                         if (!personFile.exists() || !backgroundFile.exists() ||
@@ -1342,9 +1342,11 @@ private fun GlassStageBase(
         val landscapeCover = isLandscapePhoto(bitmap)
         if (!landscapeCover) {
             // Portrait only: blurred fill covers the leftover sides.
-            // Original photo: the cleaned background here shows an offset ghost.
+            // Cleaned background when depth is on: the original here
+            // leaves a blurred subject ghost around the sharp photo.
             Image(
-                bitmap = bitmap.asImageBitmap(),
+                bitmap = (if (depthOn) photo.cutout?.background ?: bitmap else bitmap)
+                    .asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur((34f * policy.fullscreenBlurScale).dp)

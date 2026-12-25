@@ -186,6 +186,7 @@ internal object MiGanInpainter {
                 val pixels = IntArray(photo.width * photo.height)
                 out.getPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
                 val buffers = TileBuffers(prepared.side)
+                val covered = BooleanArray(photo.width * photo.height)
                 for (tile in prepared.tiles) {
                     currentCoroutineContext().ensureActive()
                     buildInput(photo, prepared, tile, buffers)
@@ -211,7 +212,7 @@ internal object MiGanInpainter {
                     }
                     currentCoroutineContext().ensureActive()
                     withContext(Dispatchers.Default) {
-                        compositeTile(photo, prepared, tile, output!!, pixels, buffers)
+                        compositeTile(photo, prepared, tile, output!!, pixels, buffers, covered)
                     }
                 }
                 out.setPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
@@ -422,6 +423,7 @@ internal object MiGanInpainter {
         output: FloatArray,
         pixels: IntArray,
         buffers: TileBuffers,
+        covered: BooleanArray,
     ) {
         val side = prepared.side
         val plane = SIZE * SIZE
@@ -441,38 +443,27 @@ internal object MiGanInpainter {
         scaled.getPixels(buffers.generatedCrop, 0, side, 0, 0, side, side)
         if (scaled !== generated) scaled.recycle()
         generated.recycle()
-        // Feather interior tile edges so overlaps blend, not seam.
-        val ramp = 160
-        fun edge(pos: Int, size: Int, atStart: Boolean, atEnd: Boolean): Float {
-            var w = 1f
-            if (!atStart && pos < ramp) w = minOf(w, pos / ramp.toFloat())
-            if (!atEnd && pos >= size - ramp) {
-                w = minOf(w, (size - 1 - pos) / ramp.toFloat())
-            }
-            return w.coerceIn(0f, 1f)
-        }
+        // Full replace inside the dilated hole, feather only outside it.
+        // Blending the original back in at the rim or at tile edges left
+        // a visible subject residue over the generated background.
         for (y in 0 until side) {
             val targetRow = (tile.top + y) * photo.width + tile.left
             val sourceRow = y * side
-            val wy = edge(
-                y, side,
-                tile.top == 0, tile.top + side >= photo.height,
-            )
             for (x in 0 until side) {
-                val hole = prepared.feathered[targetRow + x]
-                if (hole <= 2) continue
-                val wx = edge(
-                    x, side,
-                    tile.left == 0, tile.left + side >= photo.width,
-                )
+                val index = targetRow + x
+                if (covered[index]) continue
+                val hole = prepared.feathered[index]
+                if (hole <= 2 && prepared.dilated[index] == 0) continue
                 val raw = (hole / 255f).coerceIn(0f, 1f)
-                val t = raw * raw * (3f - 2f * raw) * wx * wy
+                var t = raw * raw * (3f - 2f * raw)
+                if (prepared.dilated[index] > 0) t = 1f
                 if (t <= 0f) continue
-                val from = pixels[targetRow + x]
+                covered[index] = true
+                val from = pixels[index]
                 val to = buffers.generatedCrop[sourceRow + x]
                 fun channel(a: Int, b: Int): Int =
                     (a + (b - a) * t).roundToInt().coerceIn(0, 255)
-                pixels[targetRow + x] = Color.rgb(
+                pixels[index] = Color.rgb(
                     channel(Color.red(from), Color.red(to)),
                     channel(Color.green(from), Color.green(to)),
                     channel(Color.blue(from), Color.blue(to)),
