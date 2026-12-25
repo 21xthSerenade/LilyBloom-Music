@@ -174,10 +174,10 @@ internal class PlaybackActions(
             viewModel.rememberVersionPair(song, audio.videoId)
             TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
             val target = audio.copy(
-                // Only the artwork mode changes; cover and labels stay.
+                // Labels stay; artwork belongs to the audio identity.
                 title = song.title,
                 artist = song.artist,
-                thumbnailUrl = song.thumbnailUrl,
+                thumbnailUrl = audio.thumbnailUrl,
                 isVideoOrigin = true,
                 queueTier = song.queueTier,
                 queueEntryId = song.queueEntryId,
@@ -258,7 +258,7 @@ internal class PlaybackActions(
             val target = video.copy(
                 title = song.title,
                 artist = song.artist,
-                thumbnailUrl = song.thumbnailUrl,
+                thumbnailUrl = video.thumbnailUrl,
                 queueTier = song.queueTier,
                 queueEntryId = song.queueEntryId,
                 setVideoId = song.setVideoId,

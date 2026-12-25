@@ -68,164 +68,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Pure lifecycle decisions for the video engine; unit-tested without Android. */
-internal object VideoLifecyclePolicy {
-    const val RESOLVE_TIMEOUT_MS = 30_000L
-    const val FIRST_FRAME_TIMEOUT_MS = 12_000L
-    const val CAP_UPGRADE_DEBOUNCE_MS = 250L
-    const val CAP_DOWNGRADE_HYSTERESIS_MS = 1_500L
-    const val CAP_FALLBACK_SUPPRESS_MS = 60_000L
-    const val ENDED_REVIVE_COOLDOWN_MS = 1_000L
-    const val MAX_ENDED_REVIVES = 2
-    const val MAX_CACHED_STREAMS = 24
-    const val MAX_REMEMBERED_VIDEOS = 64
-
-    enum class Phase { Idle, Resolving, Prepared, Shown, Deferred }
-
-    enum class EndedRevive { Revive, NoSurface, PastEnd, CoolingDown, Exhausted }
-
-    /** The no-surface invariant, checked again at every async completion. */
-    fun canPrepare(
-        generation: Int,
-        currentGeneration: Int,
-        surfaceCount: Int,
-        playerAlive: Boolean,
-        controllerValid: Boolean,
-        wantedId: String?,
-        videoId: String,
-    ): Boolean = generation == currentGeneration && surfaceCount > 0 &&
-        playerAlive && controllerValid && wantedId == videoId
-
-    /** First-frame timing starts only once a prepared source has a surface. */
-    fun firstFrameWatchdogArmed(phase: Phase, surfaceCount: Int): Boolean =
-        phase == Phase.Prepared && surfaceCount > 0
-
-    fun resolveWatchdogArmed(phase: Phase): Boolean = phase == Phase.Resolving
-
-    /** Bounded ended revival; unknown duration is allowed but never loops. */
-    fun endedRevive(
-        audioPositionMs: Long,
-        videoDurationMs: Long,
-        surfaceCount: Int,
-        attempts: Int,
-        lastReviveAtMs: Long,
-        nowMs: Long,
-    ): EndedRevive = when {
-        surfaceCount <= 0 -> EndedRevive.NoSurface
-        videoDurationMs > 0L && audioPositionMs >= videoDurationMs - 250L -> EndedRevive.PastEnd
-        attempts >= MAX_ENDED_REVIVES -> EndedRevive.Exhausted
-        lastReviveAtMs > 0L && nowMs - lastReviveAtMs <= ENDED_REVIVE_COOLDOWN_MS ->
-            EndedRevive.CoolingDown
-        else -> EndedRevive.Revive
-    }
-
-    fun endedReviveTargetMs(audioPositionMs: Long, videoDurationMs: Long): Long {
-        val floor = audioPositionMs.coerceAtLeast(0L)
-        return if (videoDurationMs > 250L) minOf(floor, videoDurationMs - 250L) else floor
-    }
-
-    /** Delay before a cap change applies; null means no change is owed. */
-    fun capChangeDelayMs(currentCap: Int, desiredCap: Int, suppressedUntilMs: Long, nowMs: Long): Long? =
-        when {
-            currentCap <= 0 || desiredCap == currentCap -> null
-            nowMs < suppressedUntilMs -> null
-            desiredCap > currentCap -> CAP_UPGRADE_DEBOUNCE_MS
-            else -> CAP_DOWNGRADE_HYSTERESIS_MS
-        }
-
-    /** Any real picture shape plays, square and narrow included. */
-    fun acceptsAspect(aspect: Float): Boolean = aspect.isFinite() && aspect > 0f
-
-    /** A shown stream stays up while its replacement resolves. */
-    fun keepCurrentWhileResolving(sameVideo: Boolean, frameShown: Boolean, sourceCurrent: Boolean): Boolean =
-        sameVideo && frameShown && sourceCurrent
-
-    /** Explicit buffered-byte ceiling by height, beside the duration window. */
-    fun targetBufferBytes(capHeight: Int): Int = when {
-        capHeight <= 144 -> 2 * 1024 * 1024
-        capHeight <= 480 -> 8 * 1024 * 1024
-        capHeight <= 720 -> 16 * 1024 * 1024
-        else -> 24 * 1024 * 1024
-    }
-
-    /** Video share of the shared cache pool: a quarter, at most 128 MiB. */
-    fun videoCacheQuotaBytes(poolBytes: Long): Long =
-        minOf(128L * 1024 * 1024, (poolBytes / 4).coerceAtLeast(0L))
-
-    /** Keys to evict, oldest first, until [entries] fit [quotaBytes]. */
-    fun cacheEvictions(entries: List<Triple<String, Long, Long>>, quotaBytes: Long): List<String> {
-        var total = entries.sumOf { it.second }
-        if (total <= quotaBytes) return emptyList()
-        val evict = ArrayList<String>()
-        for (entry in entries.sortedBy { it.third }) {
-            if (total <= quotaBytes) break
-            evict += entry.first
-            total -= entry.second
-        }
-        return evict
-    }
-}
-
-/** Seek kinds kept apart so sync never fights the user or a cache restore. */
-internal class VideoSeekGate {
-    private var lastUserSeekAt = 0L
-    private var lastCacheRestoreAt = 0L
-    private var lastSyncSeekAt = 0L
-    private var syncSeekStartedAt = 0L
-
-    fun onUserSeek(nowMs: Long) {
-        lastUserSeekAt = nowMs
-        syncSeekStartedAt = 0L
-    }
-
-    fun onCacheRestore(nowMs: Long) {
-        lastCacheRestoreAt = nowMs
-        syncSeekStartedAt = 0L
-    }
-
-    fun onSyncSeek(nowMs: Long) {
-        lastSyncSeekAt = nowMs
-        syncSeekStartedAt = nowMs
-    }
-
-    fun reset() {
-        lastUserSeekAt = 0L
-        lastCacheRestoreAt = 0L
-        lastSyncSeekAt = 0L
-        syncSeekStartedAt = 0L
-    }
-
-    fun canSyncSeek(nowMs: Long, playing: Boolean, driftMs: Long): Boolean {
-        val drift = abs(driftMs)
-        // A fresh user seek or restore owns the position unless drift is gross.
-        if (lastUserSeekAt > 0L && nowMs - lastUserSeekAt <= USER_SEEK_GUARD_MS &&
-            drift <= GROSS_DRIFT_MS
-        ) return false
-        if (lastCacheRestoreAt > 0L && nowMs - lastCacheRestoreAt <= CACHE_RESTORE_GUARD_MS &&
-            drift <= GROSS_DRIFT_MS
-        ) return false
-        val cooldown = if (playing) PLAYING_SYNC_COOLDOWN_MS else PAUSED_SYNC_COOLDOWN_MS
-        return lastSyncSeekAt == 0L || nowMs - lastSyncSeekAt > cooldown
-    }
-
-    /** Landing sample for seekLead; only sync seeks produce a valid one. */
-    fun syncSeekSampleMs(nowMs: Long): Long? {
-        if (syncSeekStartedAt <= 0L) return null
-        val took = nowMs - syncSeekStartedAt
-        syncSeekStartedAt = 0L
-        return took.takeIf { it in 0..MAX_SAMPLE_MS }
-    }
-
-    companion object {
-        const val USER_SEEK_GUARD_MS = 700L
-        const val CACHE_RESTORE_GUARD_MS = 700L
-        const val PLAYING_SYNC_COOLDOWN_MS = 4_000L
-        const val PAUSED_SYNC_COOLDOWN_MS = 700L
-        const val GROSS_DRIFT_MS = 4_000L
-        const val MAX_SAMPLE_MS = 4_000L
-    }
-}
-
 /** A music video's picture, the way the web player's videoDeck plays one. */
 @OptIn(UnstableApi::class)
 object MusicVideoEngine {
@@ -334,10 +176,13 @@ object MusicVideoEngine {
         while (watchdogRetried.size > cap) watchdogRetried.remove(watchdogRetried.keys.first())
         while (refused.size > cap) refused.remove(refused.keys.first())
         while (stepDown.size > cap) stepDown.remove(stepDown.keys.first())
+        while (runtimeRecovered.size > cap) runtimeRecovered.remove(runtimeRecovered.first())
     }
 
     /** The client that minted the loaded picture, for [refused]. */
     private var loadedProfile: String? = null
+    private var loadedStreamUrl: String? = null
+    private val runtimeRecovered = LinkedHashSet<String>()
 
     init {
         scope.launch {
@@ -350,6 +195,7 @@ object MusicVideoEngine {
                 refused.clear()
                 ageGated.clear()
                 stepDown.clear()
+                runtimeRecovered.clear()
                 refresh(explicitIntent = true)
             }
         }
@@ -528,14 +374,34 @@ object MusicVideoEngine {
         override fun onPlayerError(error: PlaybackException) {
             if (!sourceIsCurrent()) return
             val id = loadedId ?: return
+            val playerUrl = player?.currentMediaItem?.localConfiguration?.uri?.toString()
+            if (!VideoLifecyclePolicy.errorIsCurrent(loadedStreamUrl, playerUrl)) {
+                diag(id, "stale-player-error", "ignored error from replaced source")
+                return
+            }
             TrackLog.w(TAG, "video: playback failed at ${loadedCap}p (${error.errorCodeName})", about = id)
             diag(
                 id, "player-error",
                 "${error.errorCodeName} ${error.message} cause=" +
                     generateSequence<Throwable>(error) { it.cause }.drop(1)
-                        .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
+                        .joinToString(" <- ") {
+                            "${it.javaClass.name}: ${it.message} at " +
+                                it.stackTrace.take(4).joinToString(" > ")
+                        },
             )
             streams.remove(id)
+            val causeNames = generateSequence<Throwable>(error) { it.cause }
+                .map { it.javaClass.name }.toList()
+            if (VideoLifecyclePolicy.runtimeRecovery(
+                    error.errorCode, causeNames, id in runtimeRecovered,
+                )
+            ) {
+                runtimeRecovered += id
+                TrackLog.w(TAG, "video: runtime surface or codec failure; fresh player", about = id)
+                unload(releasePlayer = true)
+                if (surfaces.isNotEmpty() && rawWanted()?.videoId == id) load(id)
+                return
+            }
             // Broken source: its last frame no longer counts as shown.
             _shownVideoId.value = null
             _frameOn.value = null
@@ -572,6 +438,7 @@ object MusicVideoEngine {
         noPicture -= id
         watchdogRetried.remove(id)
         networkRetried.remove(id)
+        runtimeRecovered.remove(id)
         if (id in _unavailable.value) _unavailable.value = _unavailable.value - id
     }
 
@@ -639,7 +506,7 @@ object MusicVideoEngine {
             }
         }
         val exo = ensurePlayer(app)
-        if (top() === view) {
+        if (top() === view && view.isAvailable) {
             if (_frameOn.value !== view) _frameOn.value = null
             exo.setVideoTextureView(view)
             repaint()
@@ -653,7 +520,7 @@ object MusicVideoEngine {
             if (_frameOn.value === view) _frameOn.value = null
             val next = top()
             val current = player
-            if (next != null) {
+            if (next != null && next.isAvailable) {
                 current?.setVideoTextureView(next)
                 repaint()
                 // Collapse or handoff: re-evaluate the cap with hysteresis.
@@ -661,9 +528,19 @@ object MusicVideoEngine {
                 sync()
             } else {
                 current?.clearVideoTextureView(view)
-                onLastSurfaceDetached()
+                if (next == null) onLastSurfaceDetached()
             }
         }
+    }
+
+    /** Rebind the front surface once its texture exists again. */
+    internal fun reassertSurface(view: TextureView) {
+        if (!view.isAvailable || top() !== view) return
+        val exo = player ?: return
+        if (_frameOn.value !== view) _frameOn.value = null
+        exo.setVideoTextureView(view)
+        repaint()
+        refresh()
     }
 
     /** Zero surfaces: cancel resolves, never prepare or play, keep one intent. */
@@ -1087,6 +964,7 @@ object MusicVideoEngine {
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
+            loadedStreamUrl = stream.url
             loadedCap = cap
             capFallbackId = null
             capFallbackUntilMs = 0L
@@ -1141,7 +1019,7 @@ object MusicVideoEngine {
         val context = appContext ?: return null
         if (surfaces.isEmpty()) return null
         val exo = ensurePlayer(context)
-        top()?.let { exo.setVideoTextureView(it) }
+        top()?.takeIf { it.isAvailable }?.let { exo.setVideoTextureView(it) }
         return exo
     }
 
@@ -1287,6 +1165,7 @@ object MusicVideoEngine {
         lastEndedReviveAt = 0L
         loadedId = null
         loadedProfile = null
+        loadedStreamUrl = null
         loadedCap = 0
         _shownVideoId.value = null
         _frameOn.value = null
@@ -1401,83 +1280,4 @@ object MusicVideoEngine {
         StreamResolveException.Reason.AGE_RESTRICTED,
         StreamResolveException.Reason.NO_PLAYABLE_STREAM,
     )
-}
-
-/** Where the playing music video shows: [videoId]'s picture. */
-@OptIn(UnstableApi::class)
-@Composable
-internal fun AndroidMusicVideo(
-    videoId: String,
-    fit: Boolean,
-    onRenderedChanged: (Boolean) -> Unit,
-    modifier: Modifier,
-    /** Which surface wins when two are mounted: the full player's, over the mini player's. */
-    priority: Int = 1,
-) {
-    val foreground = rememberIsForeground()
-    var view by remember { mutableStateOf<TextureView?>(null) }
-    DisposableEffect(view, foreground, priority) {
-        val target = view
-        val release = if (target != null && foreground) MusicVideoEngine.claim(target, priority) else null
-        onDispose {
-            target?.keepScreenOn = false
-            release?.invoke()
-        }
-    }
-
-    val shown by MusicVideoEngine.shownVideoId.collectAsStateWithLifecycle()
-    val frameOn by MusicVideoEngine.frameOn.collectAsStateWithLifecycle()
-    val aspect by MusicVideoEngine.aspect.collectAsStateWithLifecycle()
-    val rendered = view != null && frameOn === view && shown == videoId
-    val playing by MusicVideoEngine.playing.collectAsStateWithLifecycle()
-
-    val awake = foreground && rendered && playing && priority >= 1
-    LaunchedEffect(view, awake) { view?.keepScreenOn = awake }
-
-    val report by rememberUpdatedState(onRenderedChanged)
-    LaunchedEffect(rendered) { report(rendered) }
-    DisposableEffect(Unit) { onDispose { report(false) } }
-
-    val alpha by animateFloatAsState(
-        targetValue = if (rendered) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
-        label = "musicVideoAlpha",
-    )
-
-    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
-        AndroidView(
-            factory = { context ->
-                TextureView(context).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
-                    isOpaque = false
-                    this.alpha = 0f
-                    view = this
-                }
-            },
-            update = { it.alpha = alpha },
-            onRelease = { if (view === it) view = null },
-            modifier = Modifier.layout { measurable, constraints ->
-                val width = constraints.maxWidth
-                val height = if (constraints.hasBoundedHeight) {
-                    constraints.maxHeight
-                } else {
-                    (width / aspect).roundToInt()
-                }
-                val boundsAspect = width.toFloat() / height.coerceAtLeast(1)
-                val wider = boundsAspect > aspect
-                val (w, h) = if (wider == fit) {
-                    (height * aspect).roundToInt() to height
-                } else {
-                    width to (width / aspect).roundToInt()
-                }
-                val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
-                layout(width, height) {
-                    placeable.place((width - w) / 2, (height - h) / 2)
-                }
-            },
-        )
-    }
 }
