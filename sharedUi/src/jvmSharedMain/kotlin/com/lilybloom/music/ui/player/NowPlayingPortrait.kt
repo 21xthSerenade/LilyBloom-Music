@@ -1129,7 +1129,7 @@ internal fun NowPlayingPortrait(
                                 CompositingStrategy.Auto
                             }
                         }
-                        .artworkBottomFade(::sleeveShown, ::stillFadeFraction)
+                        .artworkBottomFade({ sleeveShown() }, { stillFadeFraction() })
                         .then(artworkLongPressGesture),
                 ) {
                     Box(
@@ -1239,7 +1239,7 @@ internal fun NowPlayingPortrait(
                                         else if (staticCanvasMix) {
                                             if (clip.url == retiringCanvas?.url) retiringCanvasAlpha() else 0f
                                         }
-                                        else if (incomingFullWindow) 1f - pair.standbyOpacity()
+                                        else if (incomingFullWindow) 1f - (pair?.standbyOpacity() ?: 0f)
                                         else if (clip.source == CanvasSource.APPLE && coverLoaded()) clipTransitionAlpha()
                                         else 1f
                                     },
