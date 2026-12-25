@@ -579,6 +579,7 @@
     <string name="lyrics_share_saving">Сохранение…</string>
     <string name="lyrics_share_gradient">Градиент</string>
     <string name="lyrics_share_show_logo">Показывать логотип LilyBloom Music</string>
+    <string name="stats_plays">Прослушивания</string>
     <string name="listening_shape">Ваша модель прослушивания</string>
     <string name="member_since">Участник с</string>
     <string name="member_since_value">Участник с %1$s</string>

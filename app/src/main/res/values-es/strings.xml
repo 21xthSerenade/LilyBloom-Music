@@ -572,6 +572,7 @@
     <string name="lyrics_share_saving">Guardando…</string>
     <string name="lyrics_share_gradient">Degradado</string>
     <string name="lyrics_share_show_logo">Mostrar logo de LilyBloom Music</string>
+    <string name="stats_plays">Reproducciones</string>
     <string name="listening_shape">Tus hábitos de reproducción</string>
     <string name="member_since">Miembro desde</string>
     <string name="member_since_value">Miembro desde %1$s</string>

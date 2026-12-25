@@ -588,6 +588,7 @@
     <string name="lyrics_share_saving">Kaydediliyor…</string>
     <string name="lyrics_share_gradient">Gradyan</string>
     <string name="lyrics_share_show_logo">LilyBloom Music logosunu göster</string>
+    <string name="stats_plays">Çalma sayısı</string>
     <string name="listening_shape">Dinleme örüntün</string>
     <string name="member_since">Üyelik başlangıcı</string>
     <string name="member_since_value">%1$s tarihinden beri üye</string>

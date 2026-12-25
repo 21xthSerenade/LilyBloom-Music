@@ -764,6 +764,7 @@
     <string name="lyrics_share_description">Raderna du valde, lagda på ett kort med omslaget.</string>
     <string name="lyrics_share_story">Gör det till en story</string>
     <string name="lyrics_share_story_revert">Tillbaka till kortet</string>
+    <string name="stats_plays">Uppspelningar</string>
     <string name="listening_shape">Ditt lyssningsmönster</string>
     <string name="member_since">Medlem sedan</string>
     <string name="member_since_value">Medlem sedan %1$s</string>

@@ -61,10 +61,13 @@ import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.stats.ArtistFacts
 import com.lilybloom.music.data.stats.ReplayPeriod
 import com.lilybloom.music.data.stats.ReplaySummary
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.PAGE_GUTTER
+import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.ui.player.MeshGradientBackground
 import com.lilybloom.music.ui.player.rememberArtworkColors
+import com.lilybloom.music.ui.screens.rememberStreak
 import com.lilybloom.music.ui.theme.AccentRed
 
 /** Whether the Replay page is being shown in dark mode (vs light). */
@@ -462,17 +465,41 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
 @Composable
 private fun Habits(summary: ReplaySummary, dark: Boolean) {
     val context = LocalContext.current
+    val streak = rememberStreak()
     Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
         SectionTitleInline(stringResource(R.string.listening_shape), dark)
         Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile(
+                stringResource(R.string.minutes_listened),
+                formatListening(context, summary.totalMs), dark, Modifier.weight(1f),
+            )
+            StatTile(
+                stringResource(R.string.stats_plays),
+                grouped(summary.totalPlays.toLong()), dark, Modifier.weight(1f),
+            )
+            StatTile(
+                stringResource(R.string.streak_title),
+                (streak?.current ?: 0).toString(), dark, Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile(stringResource(R.string.songs), summary.distinctSongs.toString(), dark, Modifier.weight(1f))
             StatTile(stringResource(R.string.artists), summary.distinctArtists.toString(), dark, Modifier.weight(1f))
             StatTile(stringResource(R.string.albums), summary.distinctAlbums.toString(), dark, Modifier.weight(1f))
         }
+        if (summary.hourOfDay.any { it > 0 }) {
+            Spacer(Modifier.height(16.dp))
+            HourChart(summary, dark)
+        }
         summary.peakHour?.let {
             Spacer(Modifier.height(10.dp))
             Note(stringResource(R.string.listen_most_around, formatHour(context, it)), dark)
+        }
+        streak?.takeIf { it.longest > 0 }?.let {
+            Spacer(Modifier.height(6.dp))
+            Note(stringResource(R.string.streak_longest, it.longest), dark)
         }
         summary.busiestDay?.let {
             Spacer(Modifier.height(6.dp))
@@ -484,6 +511,50 @@ private fun Habits(summary: ReplaySummary, dark: Boolean) {
                 ),
                 dark,
             )
+        }
+    }
+}
+
+/** Listening by hour of day, straight from the recorded totals. */
+@Composable
+private fun HourChart(summary: ReplaySummary, dark: Boolean) {
+    val context = LocalContext.current
+    val textColor = if (dark) Color.White else Color.Black
+    val peak = summary.hourOfDay.max().coerceAtLeast(1L)
+    val peakHour = summary.peakHour
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .statSurface(dark)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().height(72.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            summary.hourOfDay.forEachIndexed { hour, ms ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height((4 + 68 * ms / peak).toInt().dp)
+                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                        .background(
+                            if (hour == peakHour) AccentRed
+                            else textColor.copy(alpha = 0.35f),
+                        ),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(0, 6, 12, 18, 23).forEach { hour ->
+                Text(
+                    formatHour(context, hour),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = textColor.copy(alpha = 0.55f),
+                )
+            }
         }
     }
 }
@@ -501,20 +572,32 @@ private fun SectionTitleInline(text: String, dark: Boolean) {
 }
 
 @Composable
+private fun Modifier.statSurface(dark: Boolean): Modifier {
+    val textColor = if (dark) Color.White else Color.Black
+    val shape = RoundedCornerShape(14.dp)
+    return if (LocalLiquidGlassEnabled.current) {
+        liquidGlass(shape, surfaceTint = textColor.copy(alpha = 0.10f))
+    } else {
+        clip(shape).background(textColor.copy(alpha = 0.09f))
+    }
+}
+
+@Composable
 private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modifier = Modifier) {
     val textColor = if (dark) Color.White else Color.Black
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(textColor.copy(alpha = 0.09f))
-            .padding(vertical = 14.dp),
+            .statSurface(dark)
+            .padding(vertical = 14.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.W800,
             color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = label,

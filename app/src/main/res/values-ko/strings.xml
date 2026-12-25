@@ -789,6 +789,7 @@
     <string name="lyrics_share_saving">저장 중…</string>
     <string name="lyrics_share_gradient">그라데이션</string>
     <string name="lyrics_share_show_logo">LilyBloom Music 로고 표시</string>
+    <string name="stats_plays">재생 수</string>
     <string name="listening_shape">내 감상 패턴</string>
     <string name="member_since">가입일</string>
     <string name="member_since_value">가입일 %1$s</string>

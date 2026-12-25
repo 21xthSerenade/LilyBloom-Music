@@ -560,6 +560,7 @@
     <string name="lyrics_share_saving">Enregistrement…</string>
     <string name="lyrics_share_gradient">Dégradé</string>
     <string name="lyrics_share_show_logo">Afficher le logo LilyBloom Music</string>
+    <string name="stats_plays">Écoutes</string>
     <string name="listening_shape">Votre profil d\'écoute</string>
     <string name="member_since">Membre depuis</string>
     <string name="member_since_value">Membre depuis %1$s</string>
