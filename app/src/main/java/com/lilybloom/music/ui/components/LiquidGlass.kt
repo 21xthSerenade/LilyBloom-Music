@@ -166,10 +166,10 @@ internal fun visualPerformancePolicy(
             quality, 1f, 1f, 1f, 64L, true, 16L,
         )
         VisualQuality.Balanced -> VisualPerformancePolicy(
-            quality, 0.7f, 0.6f, 0.75f, 128L, false, 24L,
+            quality, 0.7f, 0.6f, 1f, 128L, false, 16L,
         )
         VisualQuality.Performance -> VisualPerformancePolicy(
-            quality, 0.45f, 0.35f, 0.5f, 192L, false, 33L,
+            quality, 0.45f, 0.35f, 1f, 192L, false, 16L,
         )
     }
 }
