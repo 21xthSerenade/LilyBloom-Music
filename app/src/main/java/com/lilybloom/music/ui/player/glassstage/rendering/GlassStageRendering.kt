@@ -311,8 +311,8 @@ internal fun GlassStageBase(
                 modifier = Modifier.align(Alignment.Center).offset(x = (-24).dp)
                     .size(artSize).clip(RoundedCornerShape(20.dp))
                     .graphicsLayer {
-                        translationX = tilt.value.x * -23.75f
-                        translationY = tilt.value.y * -16.25f
+                        translationX = tilt.value.x * -24.7f
+                        translationY = tilt.value.y * -16.9f
                     },
             )
         }
@@ -372,9 +372,9 @@ internal fun GlassStageBase(
                     scaleX = zoom
                     scaleY = zoom
                     translationX = rect.left + rect.width / 2f -
-                        (base.left + base.width / 2f) + tilt.value.x * -5f
+                        (base.left + base.width / 2f) + tilt.value.x * -5.2f
                     translationY = rect.top + rect.height / 2f -
-                        (base.top + base.height / 2f) + tilt.value.y * -3.75f
+                        (base.top + base.height / 2f) + tilt.value.y * -3.9f
                 },
         )
         val cutout = photo.cutout
@@ -405,10 +405,10 @@ internal fun GlassStageBase(
                         },
                     )
                     .graphicsLayer {
-                        rotationY = tilt.value.x * 3.5f
-                        rotationX = -tilt.value.y * 3f
-                        translationX = tilt.value.x * 15f
-                        translationY = tilt.value.y * 11.25f
+                        rotationY = tilt.value.x * 3.64f
+                        rotationX = -tilt.value.y * 3.12f
+                        translationX = tilt.value.x * 15.6f
+                        translationY = tilt.value.y * 11.7f
                         cameraDistance = 14f * density
                     },
             )

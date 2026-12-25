@@ -1124,10 +1124,10 @@ fun GlassStageHost(
                         uiState = uiState,
                         onModeMenu = { showModeMenu = true },
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = 11f + tilt.value.x * 4f
-                            rotationX = -tilt.value.y * 3.5f
-                            translationX = tilt.value.x * 16.25f
-                            translationY = tilt.value.y * 12.5f
+                            rotationY = 11f + tilt.value.x * 4.16f
+                            rotationX = -tilt.value.y * 3.64f
+                            translationX = tilt.value.x * 16.9f
+                            translationY = tilt.value.y * 13f
                             cameraDistance = 12f * density
                         },
                     )
@@ -1140,10 +1140,10 @@ fun GlassStageHost(
                         shownSubMode, shownSubLoading, ::toggleLyricSub,
                         onSettings = { openSetup() },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = -11f + tilt.value.x * 4.5f
-                            rotationX = -tilt.value.y * 3.75f
-                            translationX = tilt.value.x * 17.5f
-                            translationY = tilt.value.y * 13.125f
+                            rotationY = -11f + tilt.value.x * 4.68f
+                            rotationX = -tilt.value.y * 3.9f
+                            translationX = tilt.value.x * 18.2f
+                            translationY = tilt.value.y * 13.65f
                             cameraDistance = 12f * density
                         },
                     )
