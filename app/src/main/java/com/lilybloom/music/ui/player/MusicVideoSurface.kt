@@ -43,11 +43,11 @@ internal fun AndroidMusicVideo(
     val claim = remember {
         object {
             var release: (() -> Unit)? = null
-            var priority: Int? = null
+            var claimedPriority: Int? = null
             fun clear() {
                 release?.invoke()
                 release = null
-                priority = null
+                claimedPriority = null
             }
         }
     }
@@ -96,10 +96,10 @@ internal fun AndroidMusicVideo(
         val target = view
         if (target == null || !foreground || !surfaceAvailable || !target.isAvailable) {
             claim.clear()
-        } else if (claim.release == null || claim.priority != priority) {
+        } else if (claim.release == null || claim.claimedPriority != priority) {
             claim.clear()
             claim.release = MusicVideoEngine.claim(target, priority)
-            claim.priority = priority
+            claim.claimedPriority = priority
         } else {
             MusicVideoEngine.reassertSurface(target)
         }

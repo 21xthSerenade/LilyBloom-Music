@@ -196,7 +196,6 @@ import kotlin.math.roundToInt
 
 /** Glass Stage's own artwork cache namespace; never the player's key. */
 
- */
 class GlassStageUiState {
     internal val panelTabState = mutableStateOf(GlassStagePanelTab.Lyrics)
     internal var panelTabLoaded = false

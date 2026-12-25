@@ -196,7 +196,6 @@ import kotlin.math.roundToInt
 
 /** Glass Stage's own artwork cache namespace; never the player's key. */
 
- */
 internal object GlassStageLyricTimeline {
     val mapping = kotlinx.coroutines.flow.MutableStateFlow<LyricTimelineMapping>(
         LyricTimelineMapping.Identity,

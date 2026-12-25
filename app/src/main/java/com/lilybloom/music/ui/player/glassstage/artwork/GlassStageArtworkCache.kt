@@ -237,8 +237,3 @@ internal fun rememberGlassArtRequest(
 @Composable
 internal fun rememberGlassCoverRequest(song: Song): ImageRequest =
     rememberGlassArtRequest(song.artworkAt(PLAYER_ART_PX), PLAYER_ART_PX, true)
-
-/**
- * Snapshot pass-through for the lyric timeline mapping: MainActivity
- * publishes it, the panel reads it. The host between them carries no
- * mapping parameter, and an Audio/Video swap keeps the same document.
