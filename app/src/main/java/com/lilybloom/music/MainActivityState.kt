@@ -79,637 +79,852 @@ import com.lilybloom.music.data.model.HomeChip
 import com.lilybloom.music.data.model.KeyedMix
 import com.lilybloom.music.data.model.LibraryPage
 import com.lilybloom.music.data.model.MoodGenreSection
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import com.lilybloom.music.ui.components.LongPressOrigin
+import com.lilybloom.music.ui.components.MenuAnchor
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 
 /**
  * The app composition's UI state, handed to the root, page, menu and player
  * hosts as one receiver instead of hundreds of parameters. Playback truth
  * stays with the media controller and player state flow; this holder only
- * reads and writes the composition's own state through the lambdas it is
- * built with each recomposition, so state order and ownership are unchanged.
+ * reads and writes the composition's own state.
+ *
+ * The state is grouped into parts, each built separately: a single holder
+ * constructor took 354 getter/setter lambdas, which pushed LilyBloomApp
+ * past the method size limit. Mutable UI state is handed over as its
+ * MutableState and collected flows as their State, so reads and writes
+ * through the holder stay live exactly as the lambdas made them; plain
+ * values are rebuilt with the holder each recomposition, as before.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-internal class LilyBloomAppState(
-    val playbackActions: PlaybackActions,
-    private val getDarkTheme: () -> Boolean,
-    private val getWindowWidth: () -> Dp,
-    private val getWindowHeight: () -> Dp,
-    private val getAppBackdrop: () -> LayerBackdrop,
-    private val getViewModel: () -> MainViewModel,
-    private val getContext: () -> android.content.Context,
-    private val getClipboard: () -> androidx.compose.ui.platform.ClipboardManager,
-    private val getHazeState: () -> HazeState,
-    private val getGlassActive: () -> Boolean,
-    private val getReduceDynamicBlur: () -> Boolean,
-    private val getProgressiveBlur: () -> Boolean,
-    private val getGlassSamplesBackdrop: () -> Boolean,
-    private val getVisualPolicy: () -> com.lilybloom.music.ui.components.VisualPerformancePolicy,
-    private val getNavBarScroll: () -> com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBarScrollConnection,
-    private val getSelectedTab: () -> Int,
-    private val setSelectedTab: (Int) -> Unit,
-    private val getShowNowPlaying: () -> Boolean,
-    private val setShowNowPlaying: (Boolean) -> Unit,
-    private val getIdentifySong: () -> androidx.compose.runtime.MutableState<Boolean>,
-    private val getAppForeground: () -> Boolean,
-    private val getArtworkMotion: () -> Boolean,
-    private val getPlayerDock: () -> PlayerDock,
-    private val getPlayerSheetMotion: () -> PlayerSheetMotion,
-    private val getCoveredByPlayer: () -> Boolean,
-    private val getReducePlayerMotion: () -> Boolean,
-    private val getActiveDock: () -> PlayerDock?,
-    private val getDismissPlayer: () -> () -> Unit,
-    private val getWebSession: () -> WebSessionMode?,
-    private val setWebSession: (WebSessionMode?) -> Unit,
-    private val getReplayLandingPage: () -> ReplayStoryPage,
-    private val setReplayLandingPage: (ReplayStoryPage) -> Unit,
-    private val getReplayStory: () -> ReplayStoryPage?,
-    private val setReplayStory: (ReplayStoryPage?) -> Unit,
-    private val getShowReplayShare: () -> Boolean,
-    private val setShowReplayShare: (Boolean) -> Unit,
-    private val getReplaySharePage: () -> ReplayStoryPage?,
-    private val setReplaySharePage: (ReplayStoryPage?) -> Unit,
-    private val getYearStoryOpen: () -> Boolean,
-    private val setYearStoryOpen: (Boolean) -> Unit,
-    private val getShowSpotifyCanvasAuth: () -> Boolean,
-    private val setShowSpotifyCanvasAuth: (Boolean) -> Unit,
-    private val getEditingSource: () -> SourceConfig?,
-    private val setEditingSource: (SourceConfig?) -> Unit,
-    private val getEditingSourceProxy: () -> SourceConfig?,
-    private val setEditingSourceProxy: (SourceConfig?) -> Unit,
-    private val getShowProxyEditor: () -> Boolean,
-    private val setShowProxyEditor: (Boolean) -> Unit,
-    private val getChoosingSourceQuality: () -> SourceConfig?,
-    private val setChoosingSourceQuality: (SourceConfig?) -> Unit,
-    private val getConfirmJioSaavn: () -> Boolean,
-    private val setConfirmJioSaavn: (Boolean) -> Unit,
-    private val getConfirmBitPerfect: () -> BitPerfectMode?,
-    private val setConfirmBitPerfect: (BitPerfectMode?) -> Unit,
-    private val getConfirmFixedVolume: () -> Boolean,
-    private val setConfirmFixedVolume: (Boolean) -> Unit,
-    private val getDriveAlerts: () -> DriveBackupAlerts,
-    private val getBlockedAddonSong: () -> com.lilybloom.music.data.model.Song?,
-    private val setBlockedAddonSong: (com.lilybloom.music.data.model.Song?) -> Unit,
-    private val getAddonLeftOutOfDownload: () -> Pair<String, SourceRegistry.DownloadExclusion>?,
-    private val setAddonLeftOutOfDownload: (Pair<String, SourceRegistry.DownloadExclusion>?) -> Unit,
-    private val getEditingPartyServer: () -> Boolean,
-    private val setEditingPartyServer: (Boolean) -> Unit,
-    private val getEditingSignatureApi: () -> Boolean,
-    private val setEditingSignatureApi: (Boolean) -> Unit,
-    private val getLibrarySortMenuOpen: () -> Boolean,
-    private val setLibrarySortMenuOpen: (Boolean) -> Unit,
-    private val getShowLyricsSources: () -> Boolean,
-    private val setShowLyricsSources: (Boolean) -> Unit,
-    private val getShowHomeLayoutEditor: () -> Boolean,
-    private val setShowHomeLayoutEditor: (Boolean) -> Unit,
-    private val getShowAppLanguage: () -> Boolean,
-    private val setShowAppLanguage: (Boolean) -> Unit,
-    private val getShowTranslationLanguage: () -> Boolean,
-    private val setShowTranslationLanguage: (Boolean) -> Unit,
-    private val getShowAccountSelector: () -> Boolean,
-    private val setShowAccountSelector: (Boolean) -> Unit,
-    private val getShowListenBrainzLogin: () -> Boolean,
-    private val setShowListenBrainzLogin: (Boolean) -> Unit,
-    private val getShowLastfmLogin: () -> Boolean,
-    private val setShowLastfmLogin: (Boolean) -> Unit,
-    private val getShowResonanceLogin: () -> Boolean,
-    private val setShowResonanceLogin: (Boolean) -> Unit,
-    private val getShowWebDavEditor: () -> Boolean,
-    private val setShowWebDavEditor: (Boolean) -> Unit,
-    private val getShowSmbEditor: () -> Boolean,
-    private val setShowSmbEditor: (Boolean) -> Unit,
-    private val getShowDiscordLogin: () -> Boolean,
-    private val setShowDiscordLogin: (Boolean) -> Unit,
-    private val getShowSpotifyLogin: () -> Boolean,
-    private val setShowSpotifyLogin: (Boolean) -> Unit,
-    private val getDiscordDialog: () -> DiscordDialog?,
-    private val setDiscordDialog: (DiscordDialog?) -> Unit,
-    private val getSongActions: () -> Song?,
-    private val setSongActions: (Song?) -> Unit,
-    private val getShowLyricsOffset: () -> Boolean,
-    private val setShowLyricsOffset: (Boolean) -> Unit,
-    private val getMenuFromPlayer: () -> Boolean,
-    private val setMenuFromPlayer: (Boolean) -> Unit,
-    private val getMenuFromQueue: () -> Boolean,
-    private val setMenuFromQueue: (Boolean) -> Unit,
-    private val getMenuFromHistory: () -> Boolean,
-    private val setMenuFromHistory: (Boolean) -> Unit,
-    private val getSongMenuOrigin: () -> HeldItem?,
-    private val setSongMenuOrigin: (HeldItem?) -> Unit,
-    private val getSongMenuAnchor: () -> Rect?,
-    private val setSongMenuAnchor: (Rect?) -> Unit,
-    private val getPlayerBackdrop: () -> com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop,
-    private val getLivePlayerBackdrop: () -> LayerBackdrop,
-    private val getPlayerLiveCanvas: () -> Boolean,
-    private val setPlayerLiveCanvas: (Boolean) -> Unit,
-    private val getPageBackdrop: () -> com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop,
-    private val getOpenSongMenu: () -> (Song) -> Unit,
-    private val getLinksLoading: () -> Boolean,
-    private val setLinksLoading: (Boolean) -> Unit,
-    private val getPlaylistTarget: () -> Song?,
-    private val setPlaylistTarget: (Song?) -> Unit,
-    private val getArtistPickerTarget: () -> Song?,
-    private val setArtistPickerTarget: (Song?) -> Unit,
-    private val getAlbumPlaylistTarget: () -> BrowseTarget?,
-    private val setAlbumPlaylistTarget: (BrowseTarget?) -> Unit,
-    private val getQueuePlaylistSongs: () -> List<Song>?,
-    private val setQueuePlaylistSongs: (List<Song>?) -> Unit,
-    private val getQueuePlaylistCompletion: () -> CompletableDeferred<Boolean>?,
-    private val setQueuePlaylistCompletion: (CompletableDeferred<Boolean>?) -> Unit,
-    private val getCreatingPlaylist: () -> Boolean,
-    private val setCreatingPlaylist: (Boolean) -> Unit,
-    private val getOfflinePlaylistTarget: () -> Song?,
-    private val setOfflinePlaylistTarget: (Song?) -> Unit,
-    private val getCreatingOfflinePlaylist: () -> Boolean,
-    private val setCreatingOfflinePlaylist: (Boolean) -> Unit,
-    private val getShowSpotifyImportDialog: () -> Boolean,
-    private val setShowSpotifyImportDialog: (Boolean) -> Unit,
-    private val getBrowseActions: () -> BrowseTarget?,
-    private val setBrowseActions: (BrowseTarget?) -> Unit,
-    private val getBrowseMenuOrigin: () -> HeldItem?,
-    private val setBrowseMenuOrigin: (HeldItem?) -> Unit,
-    private val getBrowseMenuAnchor: () -> Rect?,
-    private val setBrowseMenuAnchor: (Rect?) -> Unit,
-    private val getBrowseRenameInSheet: () -> Boolean,
-    private val setBrowseRenameInSheet: (Boolean) -> Unit,
-    private val getCoverTarget: () -> PlaylistCoverTarget?,
-    private val setCoverTarget: (PlaylistCoverTarget?) -> Unit,
-    private val getLibraryCardMenu: () -> ShelfItem?,
-    private val setLibraryCardMenu: (ShelfItem?) -> Unit,
-    private val getReorderTarget: () -> UserPlaylist?,
-    private val setReorderTarget: (UserPlaylist?) -> Unit,
-    private val getReorderEntries: () -> UiState<List<Song>>,
-    private val setReorderEntries: (UiState<List<Song>>) -> Unit,
-    private val getReorderSaving: () -> Boolean,
-    private val setReorderSaving: (Boolean) -> Unit,
-    private val getOpenBrowseMenu: () -> (BrowseTarget) -> Unit,
-    private val getPartyState: () -> ListenTogether.State,
-    private val getAutoplayEnabled: () -> Boolean,
-    private val getPartyServerStatus: () -> ServerConnectionState,
-    private val getListenBrainzToken: () -> String,
-    private val getSearchFocusRequested: () -> Boolean,
-    private val setSearchFocusRequested: (Boolean) -> Unit,
-    private val getSearchFieldFocus: () -> FocusRequester,
-    private val getActiveRadioSeed: () -> Pair<String, String>?,
-    private val setActiveRadioSeed: (Pair<String, String>?) -> Unit,
-    private val getOnboardingComplete: () -> Boolean,
-    private val getOnboardingShown: () -> MutableTransitionState<Boolean>,
-    private val getNavigator: () -> AppNavigator,
-    private val getDetailStack: () -> List<DetailPage>,
-    private val getVisibleEntry: () -> com.lilybloom.music.ui.navigation.RouteEntry?,
-    private val getDetailActiveShelf: () -> HomeShelf?,
-    private val getRoute: () -> AppRoute?,
-    private val getDetail: () -> DetailPage?,
-    private val getHideRecents: () -> Boolean,
-    private val getHideTopPicks: () -> Boolean,
-    private val getHideHomeChips: () -> Boolean,
-    private val getHideHomeMoods: () -> Boolean,
-    private val getHomeLayout: () -> HomeLayout,
-    private val getVisibleHomeState: () -> UiState<List<HomeShelf>>,
-    private val getHomeLoadingMore: () -> Boolean,
-    private val getHomeChips: () -> List<HomeChip>,
-    private val getSelectedHomeChip: () -> HomeChip?,
-    private val getHomeChipLoadingMore: () -> Boolean,
-    private val getVisibleHomeChipFeed: () -> UiState<List<HomeShelf>>,
-    private val getHomeRecentlyPlayedLoading: () -> Boolean,
-    private val getTopPicks: () -> List<TopPick>?,
-    private val getTopPicksLoading: () -> Boolean,
-    private val getShowUpdateDialog: () -> Boolean,
-    private val setShowUpdateDialog: (Boolean) -> Unit,
-    private val getUpdateNotice: () -> AppUpdateChecker.UpdateInfo?,
-    private val getQuery: () -> String,
-    private val getResults: () -> UiState<List<SearchResult>>?,
-    private val getExploreState: () -> UiState<List<MoodGenreSection>>,
-    private val getMixesState: () -> UiState<List<KeyedMix>>,
-    private val getSelectedMoodGenre: () -> MoodGenre?,
-    private val getMoodGenreShelves: () -> UiState<List<HomeShelf>>,
-    private val getLibraryState: () -> UiState<LibraryPage>,
-    private val getFilter: () -> SearchFilter,
-    private val getSearchSource: () -> SearchSource,
-    private val getLibraryResults: () -> UiState<List<Song>>?,
-    private val getAddonResults: () -> UiState<List<Song>>?,
-    private val getAddonCeiling: () -> com.lilybloom.music.data.settings.AudioQuality,
-    private val getSignedIn: () -> Boolean,
-    private val getActiveJamInviteCode: () -> String?,
-    private val setActiveJamInviteCode: (String?) -> Unit,
-    private val getActiveJamInviteServer: () -> String?,
-    private val setActiveJamInviteServer: (String?) -> Unit,
-    private val getAccount: () -> Account?,
-    private val getSelectedChannelName: () -> String?,
-    private val getGoogleAccounts: () -> List<GoogleAccountSession>,
-    private val getActiveAccountId: () -> String?,
-    private val getActiveProfileId: () -> String?,
-    private val getHistoryState: () -> UiState<List<Song>>,
-    private val getSearchHistory: () -> List<SearchHistoryEntity>,
-    private val getSearchSuggestions: () -> List<String>,
-    private val getSearchLoadingMore: () -> Boolean,
-    private val getSearchScrollReset: () -> Int,
-    private val getReleaseLibrary: () -> Map<String, LibraryState>,
-    private val getIsLocalDetail: () -> Boolean,
-    private val getIsReleaseDetail: () -> Boolean,
-    private val getSongSort: () -> SongSort,
-    private val getSongSortMenuOpen: () -> Boolean,
-    private val setSongSortMenuOpen: (Boolean) -> Unit,
-    private val getFolderSortOf: () -> (String) -> LocalMusicSort,
-    private val getFolderViewTypeOf: () -> (String) -> LibraryViewType,
-    private val getFolderMenuOpen: () -> Boolean,
-    private val setFolderMenuOpen: (Boolean) -> Unit,
-    private val getDetailSearching: () -> Boolean,
-    private val setDetailSearching: (Boolean) -> Unit,
-    private val getOfflinePlaylists: () -> List<com.lilybloom.music.data.OfflinePlaylist>,
-    private val getOfflinePlaylistGroups: () -> List<LocalGroup>,
-    private val getLikeStatusOf: () -> (Song) -> LikeStatus,
-    private val getToggleLikeOf: () -> (Song) -> Unit,
-    private val getPinnedToOriginal: () -> Set<String>,
-    private val getQualityUpgradesInFlight: () -> Set<String>,
-    private val getPlaylists: () -> List<UserPlaylist>,
-    private val getPlaylistsLoading: () -> Boolean,
-    private val getWebdavUrl: () -> String,
-    private val getLibrarySort: () -> LibrarySort,
-    private val getSavedCollections: () -> Map<String, SavedCollection>,
-    private val getDownloadedReleases: () -> List<SavedCollection>,
-    private val getLocalPlaylists: () -> List<com.lilybloom.music.data.spotify.LocalPlaylist>,
-    private val getLocalPlaylistItems: () -> List<ShelfItem>,
-    private val getDownloadIdFor: () -> (String?) -> String?,
-    private val getController: () -> MediaController?,
-    private val getPlayer: () -> PlayerState,
-    private val getStudioFullScreen: () -> Boolean,
-    private val getRoomFullScreen: () -> Boolean,
-    private val getQueueUndo: () -> com.lilybloom.music.playback.QueueUndoNotice?,
-    private val getPlayPauseBusy: () -> Boolean,
-    private val getControlsLocked: () -> Boolean,
-    private val getQueueNotice: () -> QueueActionNotice?,
-    private val setQueueNotice: (QueueActionNotice?) -> Unit,
-    private val getQueueUndoNotice: () -> QueueActionNotice?,
-    private val setQueueUndoNotice: (QueueActionNotice?) -> Unit,
-    private val getShowQueueNotice: () -> (String) -> Unit,
-    private val getShowHostOnlyNotice: () -> () -> Unit,
-    private val getRefusedByHost: () -> () -> Boolean,
-    private val getTogglePlayPause: () -> () -> Unit,
-    private val getShuffleEnabled: () -> Boolean,
-    private val getVersionContext: () -> android.content.Context,
-    private val getMissingVersions: () -> androidx.compose.runtime.snapshots.SnapshotStateList<String>,
-    private val getConvertedFromVideo: () -> Song?,
-    private val setConvertedFromVideo: (Song?) -> Unit,
-    private val getConvertedAudioId: () -> String?,
-    private val setConvertedAudioId: (String?) -> Unit,
-    private val getSwitchingAudioVersion: () -> Boolean,
-    private val setSwitchingAudioVersion: (Boolean) -> Unit,
-    private val getKeepVideoId: () -> String?,
-    private val setKeepVideoId: (String?) -> Unit,
-    private val getConvertedFromAudio: () -> Song?,
-    private val setConvertedFromAudio: (Song?) -> Unit,
-    private val getConvertedVideoId: () -> String?,
-    private val setConvertedVideoId: (String?) -> Unit,
-    private val getOptimisticVersionSong: () -> Song?,
-    private val setOptimisticVersionSong: (Song?) -> Unit,
-    private val getPendingVersionSourceId: () -> String?,
-    private val setPendingVersionSourceId: (String?) -> Unit,
-    private val getPendingVersionTargetId: () -> String?,
-    private val setPendingVersionTargetId: (String?) -> Unit,
-    private val getPendingVersionIsVideo: () -> Boolean?,
-    private val setPendingVersionIsVideo: (Boolean?) -> Unit,
-    private val getVersionChecking: () -> Boolean,
-    private val setVersionChecking: (Boolean) -> Unit,
-    private val getVersionOrigin: () -> PlayerSurface?,
-    private val setVersionOrigin: (PlayerSurface?) -> Unit,
-    private val getPortraitLyricsState: () -> LyricsTranslationStateHolder,
-    private val getGlassStageUiState: () -> GlassStageUiState,
-    private val getLyrics: () -> List<com.lilybloom.music.data.lyrics.LyricLine>?,
-    private val getLyricsSource: () -> LyricsSource?,
-    private val getLyricsChecked: () -> Boolean,
-    private val getLyricsProviderStates: () -> Map<LyricsSource, com.lilybloom.music.ui.LyricsProviderState>,
-    private val getLyricsIdentity: () -> String?,
-    private val getHomeListState: () -> LazyListState,
-    private val getExploreListState: () -> LazyListState,
-    private val getMoodGenreListState: () -> LazyListState,
-    private val getLibraryListState: () -> LazyListState,
-    private val getHistoryListState: () -> LazyListState,
-    private val getLibraryShowAllGridState: () -> LazyGridState,
-    private val getMoodsGridState: () -> LazyGridState,
-    private val getSearchListState: () -> LazyListState,
-    private val getMixesListState: () -> LazyListState,
-    private val getCurrentListState: () -> LazyListState,
-    private val getHomePull: () -> PullToRefreshState,
-    private val getExplorePull: () -> PullToRefreshState,
-    private val getLibraryPull: () -> PullToRefreshState,
-    private val getMixesPull: () -> PullToRefreshState,
-    private val getRefreshing: () -> Set<MainViewModel.Feed>,
-    private val getCurrentFeed: () -> MainViewModel.Feed?,
-    private val getCurrentPull: () -> PullToRefreshState?,
-    private val getScrolled: () -> Boolean,
-    private val getReplayListState: () -> LazyListState,
-    private val getReplayScrolled: () -> Boolean,
-    private val getDetailListStates: () -> MutableMap<String, LazyListState>,
-    private val getLocalFolderStates: () -> MutableMap<String, LocalFolderState>,
-    private val getPageStates: () -> androidx.compose.runtime.saveable.SaveableStateHolder,
-    private val getPageKeysSeen: () -> MutableSet<String>,
-    private val getDetailScrolled: () -> Boolean,
-    private val getRadioLabel: () -> String,
-    private val getSearchLabel: () -> String,
-    private val getHistoryLabel: () -> String,
-    private val getReplayLabel: () -> String,
-    private val getQueueLabel: () -> String,
-    private val getTabs: () -> List<BottomTab>,
-    private val getScope: () -> CoroutineScope,
-    private val getUploadToWebDav: () -> (List<Song>) -> Unit,
-    private val getOpenByName: () -> (String?, String, String?, BrowseType, String?) -> Unit,
-    private val getOnBrowseLongPress: () -> (ShelfItem) -> Unit,
-    private val getShelfSong: () -> (ShelfItem) -> Song?,
-    private val getOnShelfLongPress: () -> (ShelfItem) -> Unit,
-    private val getWithBrowseSongs: () -> (BrowseTarget, (List<Song>) -> Unit) -> Unit,
-    private val getOnSearchSourceChange: () -> (SearchSource) -> Unit,
-    private val getOpenLyricVideoStudio: () -> (Song, Long, Long) -> Unit,
-    private val getOnLibraryItemClick: () -> (ShelfItem) -> Unit,
-    private val getStartDownload: () -> (List<Song>, DownloadTarget?) -> Unit,
-    private val getDownloadFromCache: () -> (List<Song>) -> Unit,
-    private val getRemoveFromCache: () -> (List<Song>) -> Unit,
-    private val getDownloadSong: () -> (Song) -> Unit,
-    private val getPerformQueueBulkAction: () -> suspend (List<Song>, QueueBulkAction) -> Boolean,
-    private val getListPadding: () -> PaddingValues,
-    private val getDetailPalette: () -> com.lilybloom.music.ui.theme.ArtworkPalette,
-    private val getReplayYear: () -> com.lilybloom.music.ui.replay.year.ReplayYear?,
-    private val getReplay: () -> com.lilybloom.music.ui.replay.ReplayState,
-    private val getSetReplayPeriod: () -> (ReplayPeriod) -> Unit,
-    private val getReplayYearBadge: () -> com.lilybloom.music.ui.screens.ReplayYearBadge?,
-    private val getReplayCards: () -> List<com.lilybloom.music.ui.replay.ReplayHeroCard>,
-    private val getLinks: () -> Song?,
-    private val setLinks: (Song?) -> Unit,
-    private val getAuroraSongColors: () -> List<Color>,
-    private val getPlayerSong: () -> Song?,
-    private val getShowGlassStage: () -> Boolean,
-    private val setShowGlassStage: (Boolean) -> Unit,
-    private val getGlassStageDirect: () -> Boolean,
-    private val setGlassStageDirect: (Boolean) -> Unit,
-    private val getAppearanceSubPageBack: () -> Pair<Any, () -> Boolean>?,
-    private val setAppearanceSubPageBack: (Pair<Any, () -> Boolean>?) -> Unit,
-    private val getCanGoBack: () -> Boolean,
-    private val getGoBack: () -> () -> Unit,
+internal class ShellPart(
+    val darkTheme: Boolean,
+    val windowWidth: Dp,
+    val windowHeight: Dp,
+    val appBackdrop: LayerBackdrop,
+    val viewModel: MainViewModel,
+    val context: android.content.Context,
+    val clipboard: androidx.compose.ui.platform.ClipboardManager,
+    val hazeState: HazeState,
+    val glassActive: Boolean,
+    private val reduceDynamicBlurState: androidx.compose.runtime.State<Boolean>,
+    private val progressiveBlurState: androidx.compose.runtime.State<Boolean>,
+    val glassSamplesBackdrop: Boolean,
+    val visualPolicy: com.lilybloom.music.ui.components.VisualPerformancePolicy,
+    val navBarScroll: com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBarScrollConnection,
+    private val selectedTabState: androidx.compose.runtime.MutableIntState,
+    private val showNowPlayingState: androidx.compose.runtime.MutableState<Boolean>,
+    val identifySong: androidx.compose.runtime.MutableState<Boolean>,
+    val appForeground: Boolean,
+    val artworkMotion: Boolean,
+    val playerDock: PlayerDock,
+    val playerSheetMotion: PlayerSheetMotion,
+    private val coveredByPlayerState: androidx.compose.runtime.State<Boolean>,
+    private val reducePlayerMotionState: androidx.compose.runtime.State<Boolean>,
+    val activeDock: PlayerDock?,
+    val dismissPlayer: () -> Unit,
+    private val webSessionState: androidx.compose.runtime.MutableState<WebSessionMode?>,
+    private val replayLandingPageState: androidx.compose.runtime.MutableState<ReplayStoryPage>,
+    private val replayStoryState: androidx.compose.runtime.MutableState<ReplayStoryPage?>,
+    private val showReplayShareState: androidx.compose.runtime.MutableState<Boolean>,
+    private val replaySharePageState: androidx.compose.runtime.MutableState<ReplayStoryPage?>,
+    private val yearStoryOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showSpotifyCanvasAuthState: androidx.compose.runtime.MutableState<Boolean>,
 ) {
-    val darkTheme: Boolean get() = getDarkTheme()
-    val windowWidth: Dp get() = getWindowWidth()
-    val windowHeight: Dp get() = getWindowHeight()
-    val appBackdrop: LayerBackdrop get() = getAppBackdrop()
-    val viewModel: MainViewModel get() = getViewModel()
-    val context: android.content.Context get() = getContext()
-    val clipboard: androidx.compose.ui.platform.ClipboardManager get() = getClipboard()
-    val hazeState: HazeState get() = getHazeState()
-    val glassActive: Boolean get() = getGlassActive()
-    val reduceDynamicBlur: Boolean get() = getReduceDynamicBlur()
-    val progressiveBlur: Boolean get() = getProgressiveBlur()
-    val glassSamplesBackdrop: Boolean get() = getGlassSamplesBackdrop()
-    val visualPolicy: com.lilybloom.music.ui.components.VisualPerformancePolicy get() = getVisualPolicy()
-    val navBarScroll: com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBarScrollConnection get() = getNavBarScroll()
-    var selectedTab: Int get() = getSelectedTab(); set(value) = setSelectedTab(value)
-    var showNowPlaying: Boolean get() = getShowNowPlaying(); set(value) = setShowNowPlaying(value)
-    val identifySong: androidx.compose.runtime.MutableState<Boolean> get() = getIdentifySong()
-    val appForeground: Boolean get() = getAppForeground()
-    val artworkMotion: Boolean get() = getArtworkMotion()
-    val playerDock: PlayerDock get() = getPlayerDock()
-    val playerSheetMotion: PlayerSheetMotion get() = getPlayerSheetMotion()
-    val coveredByPlayer: Boolean get() = getCoveredByPlayer()
-    val reducePlayerMotion: Boolean get() = getReducePlayerMotion()
-    val activeDock: PlayerDock? get() = getActiveDock()
-    val dismissPlayer: () -> Unit get() = getDismissPlayer()
-    var webSession: WebSessionMode? get() = getWebSession(); set(value) = setWebSession(value)
-    var replayLandingPage: ReplayStoryPage get() = getReplayLandingPage(); set(value) = setReplayLandingPage(value)
-    var replayStory: ReplayStoryPage? get() = getReplayStory(); set(value) = setReplayStory(value)
-    var showReplayShare: Boolean get() = getShowReplayShare(); set(value) = setShowReplayShare(value)
-    var replaySharePage: ReplayStoryPage? get() = getReplaySharePage(); set(value) = setReplaySharePage(value)
-    var yearStoryOpen: Boolean get() = getYearStoryOpen(); set(value) = setYearStoryOpen(value)
-    var showSpotifyCanvasAuth: Boolean get() = getShowSpotifyCanvasAuth(); set(value) = setShowSpotifyCanvasAuth(value)
-    var editingSource: SourceConfig? get() = getEditingSource(); set(value) = setEditingSource(value)
-    var editingSourceProxy: SourceConfig? get() = getEditingSourceProxy(); set(value) = setEditingSourceProxy(value)
-    var showProxyEditor: Boolean get() = getShowProxyEditor(); set(value) = setShowProxyEditor(value)
-    var choosingSourceQuality: SourceConfig? get() = getChoosingSourceQuality(); set(value) = setChoosingSourceQuality(value)
-    var confirmJioSaavn: Boolean get() = getConfirmJioSaavn(); set(value) = setConfirmJioSaavn(value)
-    var confirmBitPerfect: BitPerfectMode? get() = getConfirmBitPerfect(); set(value) = setConfirmBitPerfect(value)
-    var confirmFixedVolume: Boolean get() = getConfirmFixedVolume(); set(value) = setConfirmFixedVolume(value)
-    val driveAlerts: DriveBackupAlerts get() = getDriveAlerts()
-    var blockedAddonSong: com.lilybloom.music.data.model.Song? get() = getBlockedAddonSong(); set(value) = setBlockedAddonSong(value)
-    var addonLeftOutOfDownload: Pair<String, SourceRegistry.DownloadExclusion>? get() = getAddonLeftOutOfDownload(); set(value) = setAddonLeftOutOfDownload(value)
-    var editingPartyServer: Boolean get() = getEditingPartyServer(); set(value) = setEditingPartyServer(value)
-    var editingSignatureApi: Boolean get() = getEditingSignatureApi(); set(value) = setEditingSignatureApi(value)
-    var librarySortMenuOpen: Boolean get() = getLibrarySortMenuOpen(); set(value) = setLibrarySortMenuOpen(value)
-    var showLyricsSources: Boolean get() = getShowLyricsSources(); set(value) = setShowLyricsSources(value)
-    var showHomeLayoutEditor: Boolean get() = getShowHomeLayoutEditor(); set(value) = setShowHomeLayoutEditor(value)
-    var showAppLanguage: Boolean get() = getShowAppLanguage(); set(value) = setShowAppLanguage(value)
-    var showTranslationLanguage: Boolean get() = getShowTranslationLanguage(); set(value) = setShowTranslationLanguage(value)
-    var showAccountSelector: Boolean get() = getShowAccountSelector(); set(value) = setShowAccountSelector(value)
-    var showListenBrainzLogin: Boolean get() = getShowListenBrainzLogin(); set(value) = setShowListenBrainzLogin(value)
-    var showLastfmLogin: Boolean get() = getShowLastfmLogin(); set(value) = setShowLastfmLogin(value)
-    var showResonanceLogin: Boolean get() = getShowResonanceLogin(); set(value) = setShowResonanceLogin(value)
-    var showWebDavEditor: Boolean get() = getShowWebDavEditor(); set(value) = setShowWebDavEditor(value)
-    var showSmbEditor: Boolean get() = getShowSmbEditor(); set(value) = setShowSmbEditor(value)
-    var showDiscordLogin: Boolean get() = getShowDiscordLogin(); set(value) = setShowDiscordLogin(value)
-    var showSpotifyLogin: Boolean get() = getShowSpotifyLogin(); set(value) = setShowSpotifyLogin(value)
-    var discordDialog: DiscordDialog? get() = getDiscordDialog(); set(value) = setDiscordDialog(value)
-    var songActions: Song? get() = getSongActions(); set(value) = setSongActions(value)
-    var showLyricsOffset: Boolean get() = getShowLyricsOffset(); set(value) = setShowLyricsOffset(value)
-    var menuFromPlayer: Boolean get() = getMenuFromPlayer(); set(value) = setMenuFromPlayer(value)
-    var menuFromQueue: Boolean get() = getMenuFromQueue(); set(value) = setMenuFromQueue(value)
-    var menuFromHistory: Boolean get() = getMenuFromHistory(); set(value) = setMenuFromHistory(value)
-    var songMenuOrigin: HeldItem? get() = getSongMenuOrigin(); set(value) = setSongMenuOrigin(value)
-    var songMenuAnchor: Rect? get() = getSongMenuAnchor(); set(value) = setSongMenuAnchor(value)
-    val playerBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop get() = getPlayerBackdrop()
-    val livePlayerBackdrop: LayerBackdrop get() = getLivePlayerBackdrop()
-    var playerLiveCanvas: Boolean get() = getPlayerLiveCanvas(); set(value) = setPlayerLiveCanvas(value)
-    val pageBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop get() = getPageBackdrop()
-    val openSongMenu: (Song) -> Unit get() = getOpenSongMenu()
-    var linksLoading: Boolean get() = getLinksLoading(); set(value) = setLinksLoading(value)
-    var playlistTarget: Song? get() = getPlaylistTarget(); set(value) = setPlaylistTarget(value)
-    var artistPickerTarget: Song? get() = getArtistPickerTarget(); set(value) = setArtistPickerTarget(value)
-    var albumPlaylistTarget: BrowseTarget? get() = getAlbumPlaylistTarget(); set(value) = setAlbumPlaylistTarget(value)
-    var queuePlaylistSongs: List<Song>? get() = getQueuePlaylistSongs(); set(value) = setQueuePlaylistSongs(value)
-    var queuePlaylistCompletion: CompletableDeferred<Boolean>? get() = getQueuePlaylistCompletion(); set(value) = setQueuePlaylistCompletion(value)
-    var creatingPlaylist: Boolean get() = getCreatingPlaylist(); set(value) = setCreatingPlaylist(value)
-    var offlinePlaylistTarget: Song? get() = getOfflinePlaylistTarget(); set(value) = setOfflinePlaylistTarget(value)
-    var creatingOfflinePlaylist: Boolean get() = getCreatingOfflinePlaylist(); set(value) = setCreatingOfflinePlaylist(value)
-    var showSpotifyImportDialog: Boolean get() = getShowSpotifyImportDialog(); set(value) = setShowSpotifyImportDialog(value)
-    var browseActions: BrowseTarget? get() = getBrowseActions(); set(value) = setBrowseActions(value)
-    var browseMenuOrigin: HeldItem? get() = getBrowseMenuOrigin(); set(value) = setBrowseMenuOrigin(value)
-    var browseMenuAnchor: Rect? get() = getBrowseMenuAnchor(); set(value) = setBrowseMenuAnchor(value)
-    var browseRenameInSheet: Boolean get() = getBrowseRenameInSheet(); set(value) = setBrowseRenameInSheet(value)
-    var coverTarget: PlaylistCoverTarget? get() = getCoverTarget(); set(value) = setCoverTarget(value)
-    var libraryCardMenu: ShelfItem? get() = getLibraryCardMenu(); set(value) = setLibraryCardMenu(value)
-    var reorderTarget: UserPlaylist? get() = getReorderTarget(); set(value) = setReorderTarget(value)
-    var reorderEntries: UiState<List<Song>> get() = getReorderEntries(); set(value) = setReorderEntries(value)
-    var reorderSaving: Boolean get() = getReorderSaving(); set(value) = setReorderSaving(value)
-    val openBrowseMenu: (BrowseTarget) -> Unit get() = getOpenBrowseMenu()
-    val partyState: ListenTogether.State get() = getPartyState()
-    val autoplayEnabled: Boolean get() = getAutoplayEnabled()
-    val partyServerStatus: ServerConnectionState get() = getPartyServerStatus()
-    val listenBrainzToken: String get() = getListenBrainzToken()
-    var searchFocusRequested: Boolean get() = getSearchFocusRequested(); set(value) = setSearchFocusRequested(value)
-    val searchFieldFocus: FocusRequester get() = getSearchFieldFocus()
-    var activeRadioSeed: Pair<String, String>? get() = getActiveRadioSeed(); set(value) = setActiveRadioSeed(value)
-    val onboardingComplete: Boolean get() = getOnboardingComplete()
-    val onboardingShown: MutableTransitionState<Boolean> get() = getOnboardingShown()
-    val navigator: AppNavigator get() = getNavigator()
-    val detailStack: List<DetailPage> get() = getDetailStack()
-    val visibleEntry: com.lilybloom.music.ui.navigation.RouteEntry? get() = getVisibleEntry()
-    val detailActiveShelf: HomeShelf? get() = getDetailActiveShelf()
-    val route: AppRoute? get() = getRoute()
-    val detail: DetailPage? get() = getDetail()
-    val hideRecents: Boolean get() = getHideRecents()
-    val hideTopPicks: Boolean get() = getHideTopPicks()
-    val hideHomeChips: Boolean get() = getHideHomeChips()
-    val hideHomeMoods: Boolean get() = getHideHomeMoods()
-    val homeLayout: HomeLayout get() = getHomeLayout()
-    val visibleHomeState: UiState<List<HomeShelf>> get() = getVisibleHomeState()
-    val homeLoadingMore: Boolean get() = getHomeLoadingMore()
-    val homeChips: List<HomeChip> get() = getHomeChips()
-    val selectedHomeChip: HomeChip? get() = getSelectedHomeChip()
-    val homeChipLoadingMore: Boolean get() = getHomeChipLoadingMore()
-    val visibleHomeChipFeed: UiState<List<HomeShelf>> get() = getVisibleHomeChipFeed()
-    val homeRecentlyPlayedLoading: Boolean get() = getHomeRecentlyPlayedLoading()
-    val topPicks: List<TopPick>? get() = getTopPicks()
-    val topPicksLoading: Boolean get() = getTopPicksLoading()
-    var showUpdateDialog: Boolean get() = getShowUpdateDialog(); set(value) = setShowUpdateDialog(value)
-    val updateNotice: AppUpdateChecker.UpdateInfo? get() = getUpdateNotice()
-    val query: String get() = getQuery()
-    val results: UiState<List<SearchResult>>? get() = getResults()
-    val exploreState: UiState<List<MoodGenreSection>> get() = getExploreState()
-    val mixesState: UiState<List<KeyedMix>> get() = getMixesState()
-    val selectedMoodGenre: MoodGenre? get() = getSelectedMoodGenre()
-    val moodGenreShelves: UiState<List<HomeShelf>> get() = getMoodGenreShelves()
-    val libraryState: UiState<LibraryPage> get() = getLibraryState()
-    val filter: SearchFilter get() = getFilter()
-    val searchSource: SearchSource get() = getSearchSource()
-    val libraryResults: UiState<List<Song>>? get() = getLibraryResults()
-    val addonResults: UiState<List<Song>>? get() = getAddonResults()
-    val addonCeiling: com.lilybloom.music.data.settings.AudioQuality get() = getAddonCeiling()
-    val signedIn: Boolean get() = getSignedIn()
-    var activeJamInviteCode: String? get() = getActiveJamInviteCode(); set(value) = setActiveJamInviteCode(value)
-    var activeJamInviteServer: String? get() = getActiveJamInviteServer(); set(value) = setActiveJamInviteServer(value)
-    val account: Account? get() = getAccount()
-    val selectedChannelName: String? get() = getSelectedChannelName()
-    val googleAccounts: List<GoogleAccountSession> get() = getGoogleAccounts()
-    val activeAccountId: String? get() = getActiveAccountId()
-    val activeProfileId: String? get() = getActiveProfileId()
-    val historyState: UiState<List<Song>> get() = getHistoryState()
-    val searchHistory: List<SearchHistoryEntity> get() = getSearchHistory()
-    val searchSuggestions: List<String> get() = getSearchSuggestions()
-    val searchLoadingMore: Boolean get() = getSearchLoadingMore()
-    val searchScrollReset: Int get() = getSearchScrollReset()
-    val releaseLibrary: Map<String, LibraryState> get() = getReleaseLibrary()
-    val isLocalDetail: Boolean get() = getIsLocalDetail()
-    val isReleaseDetail: Boolean get() = getIsReleaseDetail()
-    val songSort: SongSort get() = getSongSort()
-    var songSortMenuOpen: Boolean get() = getSongSortMenuOpen(); set(value) = setSongSortMenuOpen(value)
-    val folderSortOf: (String) -> LocalMusicSort get() = getFolderSortOf()
-    val folderViewTypeOf: (String) -> LibraryViewType get() = getFolderViewTypeOf()
-    var folderMenuOpen: Boolean get() = getFolderMenuOpen(); set(value) = setFolderMenuOpen(value)
-    var detailSearching: Boolean get() = getDetailSearching(); set(value) = setDetailSearching(value)
-    val offlinePlaylists: List<com.lilybloom.music.data.OfflinePlaylist> get() = getOfflinePlaylists()
-    val offlinePlaylistGroups: List<LocalGroup> get() = getOfflinePlaylistGroups()
-    val likeStatusOf: (Song) -> LikeStatus get() = getLikeStatusOf()
-    val toggleLikeOf: (Song) -> Unit get() = getToggleLikeOf()
-    val pinnedToOriginal: Set<String> get() = getPinnedToOriginal()
-    val qualityUpgradesInFlight: Set<String> get() = getQualityUpgradesInFlight()
-    val playlists: List<UserPlaylist> get() = getPlaylists()
-    val playlistsLoading: Boolean get() = getPlaylistsLoading()
-    val webdavUrl: String get() = getWebdavUrl()
-    val librarySort: LibrarySort get() = getLibrarySort()
-    val savedCollections: Map<String, SavedCollection> get() = getSavedCollections()
-    val downloadedReleases: List<SavedCollection> get() = getDownloadedReleases()
-    val localPlaylists: List<com.lilybloom.music.data.spotify.LocalPlaylist> get() = getLocalPlaylists()
-    val localPlaylistItems: List<ShelfItem> get() = getLocalPlaylistItems()
-    val downloadIdFor: (String?) -> String? get() = getDownloadIdFor()
-    val controller: MediaController? get() = getController()
-    val player: PlayerState get() = getPlayer()
-    val studioFullScreen: Boolean get() = getStudioFullScreen()
-    val roomFullScreen: Boolean get() = getRoomFullScreen()
-    val queueUndo: com.lilybloom.music.playback.QueueUndoNotice? get() = getQueueUndo()
-    val playPauseBusy: Boolean get() = getPlayPauseBusy()
-    val controlsLocked: Boolean get() = getControlsLocked()
-    var queueNotice: QueueActionNotice? get() = getQueueNotice(); set(value) = setQueueNotice(value)
-    var queueUndoNotice: QueueActionNotice? get() = getQueueUndoNotice(); set(value) = setQueueUndoNotice(value)
-    val showQueueNotice: (String) -> Unit get() = getShowQueueNotice()
-    val showHostOnlyNotice: () -> Unit get() = getShowHostOnlyNotice()
-    val refusedByHost: () -> Boolean get() = getRefusedByHost()
-    val togglePlayPause: () -> Unit get() = getTogglePlayPause()
-    val shuffleEnabled: Boolean get() = getShuffleEnabled()
-    val versionContext: android.content.Context get() = getVersionContext()
-    val missingVersions: androidx.compose.runtime.snapshots.SnapshotStateList<String> get() = getMissingVersions()
-    var convertedFromVideo: Song? get() = getConvertedFromVideo(); set(value) = setConvertedFromVideo(value)
-    var convertedAudioId: String? get() = getConvertedAudioId(); set(value) = setConvertedAudioId(value)
-    var switchingAudioVersion: Boolean get() = getSwitchingAudioVersion(); set(value) = setSwitchingAudioVersion(value)
-    var keepVideoId: String? get() = getKeepVideoId(); set(value) = setKeepVideoId(value)
-    var convertedFromAudio: Song? get() = getConvertedFromAudio(); set(value) = setConvertedFromAudio(value)
-    var convertedVideoId: String? get() = getConvertedVideoId(); set(value) = setConvertedVideoId(value)
-    var optimisticVersionSong: Song? get() = getOptimisticVersionSong(); set(value) = setOptimisticVersionSong(value)
-    var pendingVersionSourceId: String? get() = getPendingVersionSourceId(); set(value) = setPendingVersionSourceId(value)
-    var pendingVersionTargetId: String? get() = getPendingVersionTargetId(); set(value) = setPendingVersionTargetId(value)
-    var pendingVersionIsVideo: Boolean? get() = getPendingVersionIsVideo(); set(value) = setPendingVersionIsVideo(value)
-    var versionChecking: Boolean get() = getVersionChecking(); set(value) = setVersionChecking(value)
-    var versionOrigin: PlayerSurface? get() = getVersionOrigin(); set(value) = setVersionOrigin(value)
-    val portraitLyricsState: LyricsTranslationStateHolder get() = getPortraitLyricsState()
-    val glassStageUiState: GlassStageUiState get() = getGlassStageUiState()
-    val lyrics: List<com.lilybloom.music.data.lyrics.LyricLine>? get() = getLyrics()
-    val lyricsSource: LyricsSource? get() = getLyricsSource()
-    val lyricsChecked: Boolean get() = getLyricsChecked()
-    val lyricsProviderStates: Map<LyricsSource, com.lilybloom.music.ui.LyricsProviderState> get() = getLyricsProviderStates()
-    val lyricsIdentity: String? get() = getLyricsIdentity()
-    val homeListState: LazyListState get() = getHomeListState()
-    val exploreListState: LazyListState get() = getExploreListState()
-    val moodGenreListState: LazyListState get() = getMoodGenreListState()
-    val libraryListState: LazyListState get() = getLibraryListState()
-    val historyListState: LazyListState get() = getHistoryListState()
-    val libraryShowAllGridState: LazyGridState get() = getLibraryShowAllGridState()
-    val moodsGridState: LazyGridState get() = getMoodsGridState()
-    val searchListState: LazyListState get() = getSearchListState()
-    val mixesListState: LazyListState get() = getMixesListState()
-    val currentListState: LazyListState get() = getCurrentListState()
-    val homePull: PullToRefreshState get() = getHomePull()
-    val explorePull: PullToRefreshState get() = getExplorePull()
-    val libraryPull: PullToRefreshState get() = getLibraryPull()
-    val mixesPull: PullToRefreshState get() = getMixesPull()
-    val refreshing: Set<MainViewModel.Feed> get() = getRefreshing()
-    val currentFeed: MainViewModel.Feed? get() = getCurrentFeed()
-    val currentPull: PullToRefreshState? get() = getCurrentPull()
-    val scrolled: Boolean get() = getScrolled()
-    val replayListState: LazyListState get() = getReplayListState()
-    val replayScrolled: Boolean get() = getReplayScrolled()
-    val detailListStates: MutableMap<String, LazyListState> get() = getDetailListStates()
-    val localFolderStates: MutableMap<String, LocalFolderState> get() = getLocalFolderStates()
-    val pageStates: androidx.compose.runtime.saveable.SaveableStateHolder get() = getPageStates()
-    val pageKeysSeen: MutableSet<String> get() = getPageKeysSeen()
-    val detailScrolled: Boolean get() = getDetailScrolled()
-    val radioLabel: String get() = getRadioLabel()
-    val searchLabel: String get() = getSearchLabel()
-    val historyLabel: String get() = getHistoryLabel()
-    val replayLabel: String get() = getReplayLabel()
-    val queueLabel: String get() = getQueueLabel()
-    val tabs: List<BottomTab> get() = getTabs()
-    val scope: CoroutineScope get() = getScope()
-    val uploadToWebDav: (List<Song>) -> Unit get() = getUploadToWebDav()
-    val openByName: (String?, String, String?, BrowseType, String?) -> Unit get() = getOpenByName()
-    val onBrowseLongPress: (ShelfItem) -> Unit get() = getOnBrowseLongPress()
-    val shelfSong: (ShelfItem) -> Song? get() = getShelfSong()
-    val onShelfLongPress: (ShelfItem) -> Unit get() = getOnShelfLongPress()
-    val withBrowseSongs: (BrowseTarget, (List<Song>) -> Unit) -> Unit get() = getWithBrowseSongs()
-    val onSearchSourceChange: (SearchSource) -> Unit get() = getOnSearchSourceChange()
-    val openLyricVideoStudio: (Song, Long, Long) -> Unit get() = getOpenLyricVideoStudio()
-    val onLibraryItemClick: (ShelfItem) -> Unit get() = getOnLibraryItemClick()
-    val startDownload: (List<Song>, DownloadTarget?) -> Unit get() = getStartDownload()
-    val downloadFromCache: (List<Song>) -> Unit get() = getDownloadFromCache()
-    val removeFromCache: (List<Song>) -> Unit get() = getRemoveFromCache()
-    val downloadSong: (Song) -> Unit get() = getDownloadSong()
-    val performQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean get() = getPerformQueueBulkAction()
-    val listPadding: PaddingValues get() = getListPadding()
-    val detailPalette: com.lilybloom.music.ui.theme.ArtworkPalette get() = getDetailPalette()
-    val replayYear: com.lilybloom.music.ui.replay.year.ReplayYear? get() = getReplayYear()
-    val replay: com.lilybloom.music.ui.replay.ReplayState get() = getReplay()
-    val setReplayPeriod: (ReplayPeriod) -> Unit get() = getSetReplayPeriod()
-    val replayYearBadge: com.lilybloom.music.ui.screens.ReplayYearBadge? get() = getReplayYearBadge()
-    val replayCards: List<com.lilybloom.music.ui.replay.ReplayHeroCard> get() = getReplayCards()
-    var links: Song? get() = getLinks(); set(value) = setLinks(value)
-    val auroraSongColors: List<Color> get() = getAuroraSongColors()
-    val playerSong: Song? get() = getPlayerSong()
-    var showGlassStage: Boolean get() = getShowGlassStage(); set(value) = setShowGlassStage(value)
-    var glassStageDirect: Boolean get() = getGlassStageDirect(); set(value) = setGlassStageDirect(value)
-    var appearanceSubPageBack: Pair<Any, () -> Boolean>? get() = getAppearanceSubPageBack(); set(value) = setAppearanceSubPageBack(value)
-    val canGoBack: Boolean get() = getCanGoBack()
-    val goBack: () -> Unit get() = getGoBack()
+    val reduceDynamicBlur: Boolean get() = reduceDynamicBlurState.value
+    val progressiveBlur: Boolean get() = progressiveBlurState.value
+    var selectedTab: Int get() = selectedTabState.intValue; set(value) { selectedTabState.intValue = value }
+    var showNowPlaying: Boolean get() = showNowPlayingState.value; set(value) { showNowPlayingState.value = value }
+    val coveredByPlayer: Boolean get() = coveredByPlayerState.value
+    val reducePlayerMotion: Boolean get() = reducePlayerMotionState.value
+    var webSession: WebSessionMode? get() = webSessionState.value; set(value) { webSessionState.value = value }
+    var replayLandingPage: ReplayStoryPage get() = replayLandingPageState.value; set(value) { replayLandingPageState.value = value }
+    var replayStory: ReplayStoryPage? get() = replayStoryState.value; set(value) { replayStoryState.value = value }
+    var showReplayShare: Boolean get() = showReplayShareState.value; set(value) { showReplayShareState.value = value }
+    var replaySharePage: ReplayStoryPage? get() = replaySharePageState.value; set(value) { replaySharePageState.value = value }
+    var yearStoryOpen: Boolean get() = yearStoryOpenState.value; set(value) { yearStoryOpenState.value = value }
+    var showSpotifyCanvasAuth: Boolean get() = showSpotifyCanvasAuthState.value; set(value) { showSpotifyCanvasAuthState.value = value }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal class MenuDialogStates(
+    private val editingSourceState: androidx.compose.runtime.MutableState<SourceConfig?>,
+    private val editingSourceProxyState: androidx.compose.runtime.MutableState<SourceConfig?>,
+    private val showProxyEditorState: androidx.compose.runtime.MutableState<Boolean>,
+    private val choosingSourceQualityState: androidx.compose.runtime.MutableState<SourceConfig?>,
+    private val confirmJioSaavnState: androidx.compose.runtime.MutableState<Boolean>,
+    private val confirmBitPerfectState: androidx.compose.runtime.MutableState<BitPerfectMode?>,
+    private val confirmFixedVolumeState: androidx.compose.runtime.MutableState<Boolean>,
+    val driveAlerts: DriveBackupAlerts,
+    private val blockedAddonSongState: androidx.compose.runtime.MutableState<com.lilybloom.music.data.model.Song?>,
+    private val addonLeftOutOfDownloadState: androidx.compose.runtime.MutableState<Pair<String, SourceRegistry.DownloadExclusion>?>,
+    private val editingPartyServerState: androidx.compose.runtime.MutableState<Boolean>,
+    private val editingSignatureApiState: androidx.compose.runtime.MutableState<Boolean>,
+    private val librarySortMenuOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showLyricsSourcesState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showHomeLayoutEditorState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showAppLanguageState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showTranslationLanguageState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showAccountSelectorState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showListenBrainzLoginState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showLastfmLoginState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showResonanceLoginState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showWebDavEditorState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showSmbEditorState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showDiscordLoginState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showSpotifyLoginState: androidx.compose.runtime.MutableState<Boolean>,
+    private val discordDialogState: androidx.compose.runtime.MutableState<DiscordDialog?>,
+    private val songActionsState: androidx.compose.runtime.MutableState<Song?>,
+    private val showLyricsOffsetState: androidx.compose.runtime.MutableState<Boolean>,
+    private val menuFromPlayerState: androidx.compose.runtime.MutableState<Boolean>,
+    private val menuFromQueueState: androidx.compose.runtime.MutableState<Boolean>,
+    private val menuFromHistoryState: androidx.compose.runtime.MutableState<Boolean>,
+    private val songMenuOriginState: androidx.compose.runtime.MutableState<HeldItem?>,
+    private val songMenuAnchorState: androidx.compose.runtime.MutableState<Rect?>,
+    val playerBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop,
+    val livePlayerBackdrop: LayerBackdrop,
+    private val playerLiveCanvasState: androidx.compose.runtime.MutableState<Boolean>,
+    val pageBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop,
+    private val linksLoadingState: androidx.compose.runtime.MutableState<Boolean>,
+    private val playlistTargetState: androidx.compose.runtime.MutableState<Song?>,
+    private val artistPickerTargetState: androidx.compose.runtime.MutableState<Song?>,
+    private val albumPlaylistTargetState: androidx.compose.runtime.MutableState<BrowseTarget?>,
+    private val queuePlaylistSongsState: androidx.compose.runtime.MutableState<List<Song>?>,
+    private val queuePlaylistCompletionState: androidx.compose.runtime.MutableState<CompletableDeferred<Boolean>?>,
+    private val creatingPlaylistState: androidx.compose.runtime.MutableState<Boolean>,
+    private val offlinePlaylistTargetState: androidx.compose.runtime.MutableState<Song?>,
+    private val creatingOfflinePlaylistState: androidx.compose.runtime.MutableState<Boolean>,
+    private val showSpotifyImportDialogState: androidx.compose.runtime.MutableState<Boolean>,
+    private val browseActionsState: androidx.compose.runtime.MutableState<BrowseTarget?>,
+    private val browseMenuOriginState: androidx.compose.runtime.MutableState<HeldItem?>,
+    private val browseMenuAnchorState: androidx.compose.runtime.MutableState<Rect?>,
+    private val browseRenameInSheetState: androidx.compose.runtime.MutableState<Boolean>,
+    private val coverTargetState: androidx.compose.runtime.MutableState<PlaylistCoverTarget?>,
+    private val libraryCardMenuState: androidx.compose.runtime.MutableState<ShelfItem?>,
+    private val reorderTargetState: androidx.compose.runtime.MutableState<UserPlaylist?>,
+    private val reorderEntriesState: androidx.compose.runtime.MutableState<UiState<List<Song>>>,
+    private val reorderSavingState: androidx.compose.runtime.MutableState<Boolean>,
+) {
+    var editingSource: SourceConfig? get() = editingSourceState.value; set(value) { editingSourceState.value = value }
+    var editingSourceProxy: SourceConfig? get() = editingSourceProxyState.value; set(value) { editingSourceProxyState.value = value }
+    var showProxyEditor: Boolean get() = showProxyEditorState.value; set(value) { showProxyEditorState.value = value }
+    var choosingSourceQuality: SourceConfig? get() = choosingSourceQualityState.value; set(value) { choosingSourceQualityState.value = value }
+    var confirmJioSaavn: Boolean get() = confirmJioSaavnState.value; set(value) { confirmJioSaavnState.value = value }
+    var confirmBitPerfect: BitPerfectMode? get() = confirmBitPerfectState.value; set(value) { confirmBitPerfectState.value = value }
+    var confirmFixedVolume: Boolean get() = confirmFixedVolumeState.value; set(value) { confirmFixedVolumeState.value = value }
+    var blockedAddonSong: com.lilybloom.music.data.model.Song? get() = blockedAddonSongState.value; set(value) { blockedAddonSongState.value = value }
+    var addonLeftOutOfDownload: Pair<String, SourceRegistry.DownloadExclusion>? get() = addonLeftOutOfDownloadState.value; set(value) { addonLeftOutOfDownloadState.value = value }
+    var editingPartyServer: Boolean get() = editingPartyServerState.value; set(value) { editingPartyServerState.value = value }
+    var editingSignatureApi: Boolean get() = editingSignatureApiState.value; set(value) { editingSignatureApiState.value = value }
+    var librarySortMenuOpen: Boolean get() = librarySortMenuOpenState.value; set(value) { librarySortMenuOpenState.value = value }
+    var showLyricsSources: Boolean get() = showLyricsSourcesState.value; set(value) { showLyricsSourcesState.value = value }
+    var showHomeLayoutEditor: Boolean get() = showHomeLayoutEditorState.value; set(value) { showHomeLayoutEditorState.value = value }
+    var showAppLanguage: Boolean get() = showAppLanguageState.value; set(value) { showAppLanguageState.value = value }
+    var showTranslationLanguage: Boolean get() = showTranslationLanguageState.value; set(value) { showTranslationLanguageState.value = value }
+    var showAccountSelector: Boolean get() = showAccountSelectorState.value; set(value) { showAccountSelectorState.value = value }
+    var showListenBrainzLogin: Boolean get() = showListenBrainzLoginState.value; set(value) { showListenBrainzLoginState.value = value }
+    var showLastfmLogin: Boolean get() = showLastfmLoginState.value; set(value) { showLastfmLoginState.value = value }
+    var showResonanceLogin: Boolean get() = showResonanceLoginState.value; set(value) { showResonanceLoginState.value = value }
+    var showWebDavEditor: Boolean get() = showWebDavEditorState.value; set(value) { showWebDavEditorState.value = value }
+    var showSmbEditor: Boolean get() = showSmbEditorState.value; set(value) { showSmbEditorState.value = value }
+    var showDiscordLogin: Boolean get() = showDiscordLoginState.value; set(value) { showDiscordLoginState.value = value }
+    var showSpotifyLogin: Boolean get() = showSpotifyLoginState.value; set(value) { showSpotifyLoginState.value = value }
+    var discordDialog: DiscordDialog? get() = discordDialogState.value; set(value) { discordDialogState.value = value }
+    var songActions: Song? get() = songActionsState.value; set(value) { songActionsState.value = value }
+    var showLyricsOffset: Boolean get() = showLyricsOffsetState.value; set(value) { showLyricsOffsetState.value = value }
+    var menuFromPlayer: Boolean get() = menuFromPlayerState.value; set(value) { menuFromPlayerState.value = value }
+    var menuFromQueue: Boolean get() = menuFromQueueState.value; set(value) { menuFromQueueState.value = value }
+    var menuFromHistory: Boolean get() = menuFromHistoryState.value; set(value) { menuFromHistoryState.value = value }
+    var songMenuOrigin: HeldItem? get() = songMenuOriginState.value; set(value) { songMenuOriginState.value = value }
+    var songMenuAnchor: Rect? get() = songMenuAnchorState.value; set(value) { songMenuAnchorState.value = value }
+    var playerLiveCanvas: Boolean get() = playerLiveCanvasState.value; set(value) { playerLiveCanvasState.value = value }
+    var linksLoading: Boolean get() = linksLoadingState.value; set(value) { linksLoadingState.value = value }
+    var playlistTarget: Song? get() = playlistTargetState.value; set(value) { playlistTargetState.value = value }
+    var artistPickerTarget: Song? get() = artistPickerTargetState.value; set(value) { artistPickerTargetState.value = value }
+    var albumPlaylistTarget: BrowseTarget? get() = albumPlaylistTargetState.value; set(value) { albumPlaylistTargetState.value = value }
+    var queuePlaylistSongs: List<Song>? get() = queuePlaylistSongsState.value; set(value) { queuePlaylistSongsState.value = value }
+    var queuePlaylistCompletion: CompletableDeferred<Boolean>? get() = queuePlaylistCompletionState.value; set(value) { queuePlaylistCompletionState.value = value }
+    var creatingPlaylist: Boolean get() = creatingPlaylistState.value; set(value) { creatingPlaylistState.value = value }
+    var offlinePlaylistTarget: Song? get() = offlinePlaylistTargetState.value; set(value) { offlinePlaylistTargetState.value = value }
+    var creatingOfflinePlaylist: Boolean get() = creatingOfflinePlaylistState.value; set(value) { creatingOfflinePlaylistState.value = value }
+    var showSpotifyImportDialog: Boolean get() = showSpotifyImportDialogState.value; set(value) { showSpotifyImportDialogState.value = value }
+    var browseActions: BrowseTarget? get() = browseActionsState.value; set(value) { browseActionsState.value = value }
+    var browseMenuOrigin: HeldItem? get() = browseMenuOriginState.value; set(value) { browseMenuOriginState.value = value }
+    var browseMenuAnchor: Rect? get() = browseMenuAnchorState.value; set(value) { browseMenuAnchorState.value = value }
+    var browseRenameInSheet: Boolean get() = browseRenameInSheetState.value; set(value) { browseRenameInSheetState.value = value }
+    var coverTarget: PlaylistCoverTarget? get() = coverTargetState.value; set(value) { coverTargetState.value = value }
+    var libraryCardMenu: ShelfItem? get() = libraryCardMenuState.value; set(value) { libraryCardMenuState.value = value }
+    var reorderTarget: UserPlaylist? get() = reorderTargetState.value; set(value) { reorderTargetState.value = value }
+    var reorderEntries: UiState<List<Song>> get() = reorderEntriesState.value; set(value) { reorderEntriesState.value = value }
+    var reorderSaving: Boolean get() = reorderSavingState.value; set(value) { reorderSavingState.value = value }
+    val openSongMenu: (Song) -> Unit = { song ->
+        menuFromPlayer = false
+        menuFromQueue = false
+        songMenuOrigin = LongPressOrigin.consume()
+        songMenuAnchor = MenuAnchor.consume()
+        songActions = song
+    }
+    val openBrowseMenu: (BrowseTarget) -> Unit = { target ->
+        browseMenuOrigin = LongPressOrigin.consume()
+        browseMenuAnchor = MenuAnchor.consume()
+        browseRenameInSheet = false
+        browseActions = target
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal class FeedPart(
+    private val partyStateState: androidx.compose.runtime.State<ListenTogether.State>,
+    val autoplayEnabled: Boolean,
+    private val partyServerStatusState: androidx.compose.runtime.State<ServerConnectionState>,
+    private val listenBrainzTokenState: androidx.compose.runtime.State<String>,
+    private val searchFocusRequestedState: androidx.compose.runtime.MutableState<Boolean>,
+    val searchFieldFocus: FocusRequester,
+    private val activeRadioSeedState: androidx.compose.runtime.MutableState<Pair<String, String>?>,
+    private val onboardingCompleteState: androidx.compose.runtime.State<Boolean>,
+    val onboardingShown: MutableTransitionState<Boolean>,
+    val navigator: AppNavigator,
+    private val detailStackState: androidx.compose.runtime.State<List<DetailPage>>,
+    val visibleEntry: com.lilybloom.music.ui.navigation.RouteEntry?,
+    val detailActiveShelf: HomeShelf?,
+    val route: AppRoute?,
+    val detail: DetailPage?,
+    private val hideRecentsState: androidx.compose.runtime.State<Boolean>,
+    private val hideTopPicksState: androidx.compose.runtime.State<Boolean>,
+    private val hideHomeChipsState: androidx.compose.runtime.State<Boolean>,
+    private val hideHomeMoodsState: androidx.compose.runtime.State<Boolean>,
+    private val homeLayoutState: androidx.compose.runtime.State<HomeLayout>,
+    val visibleHomeState: UiState<List<HomeShelf>>,
+    private val homeLoadingMoreState: androidx.compose.runtime.State<Boolean>,
+    private val homeChipsState: androidx.compose.runtime.State<List<HomeChip>>,
+    private val selectedHomeChipState: androidx.compose.runtime.State<HomeChip?>,
+    private val homeChipLoadingMoreState: androidx.compose.runtime.State<Boolean>,
+    val visibleHomeChipFeed: UiState<List<HomeShelf>>,
+    private val homeRecentlyPlayedLoadingState: androidx.compose.runtime.State<Boolean>,
+    private val topPicksState: androidx.compose.runtime.State<List<TopPick>?>,
+    private val topPicksLoadingState: androidx.compose.runtime.State<Boolean>,
+    private val showUpdateDialogState: androidx.compose.runtime.MutableState<Boolean>,
+    val updateNotice: AppUpdateChecker.UpdateInfo?,
+) {
+    val partyState: ListenTogether.State get() = partyStateState.value
+    val partyServerStatus: ServerConnectionState get() = partyServerStatusState.value
+    val listenBrainzToken: String get() = listenBrainzTokenState.value
+    var searchFocusRequested: Boolean get() = searchFocusRequestedState.value; set(value) { searchFocusRequestedState.value = value }
+    var activeRadioSeed: Pair<String, String>? get() = activeRadioSeedState.value; set(value) { activeRadioSeedState.value = value }
+    val onboardingComplete: Boolean get() = onboardingCompleteState.value
+    val detailStack: List<DetailPage> get() = detailStackState.value
+    val hideRecents: Boolean get() = hideRecentsState.value
+    val hideTopPicks: Boolean get() = hideTopPicksState.value
+    val hideHomeChips: Boolean get() = hideHomeChipsState.value
+    val hideHomeMoods: Boolean get() = hideHomeMoodsState.value
+    val homeLayout: HomeLayout get() = homeLayoutState.value
+    val homeLoadingMore: Boolean get() = homeLoadingMoreState.value
+    val homeChips: List<HomeChip> get() = homeChipsState.value
+    val selectedHomeChip: HomeChip? get() = selectedHomeChipState.value
+    val homeChipLoadingMore: Boolean get() = homeChipLoadingMoreState.value
+    val homeRecentlyPlayedLoading: Boolean get() = homeRecentlyPlayedLoadingState.value
+    val topPicks: List<TopPick>? get() = topPicksState.value
+    val topPicksLoading: Boolean get() = topPicksLoadingState.value
+    var showUpdateDialog: Boolean get() = showUpdateDialogState.value; set(value) { showUpdateDialogState.value = value }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal class LibraryPart(
+    private val queryState: androidx.compose.runtime.State<String>,
+    private val resultsState: androidx.compose.runtime.State<UiState<List<SearchResult>>?>,
+    private val exploreStateState: androidx.compose.runtime.State<UiState<List<MoodGenreSection>>>,
+    private val mixesStateState: androidx.compose.runtime.State<UiState<List<KeyedMix>>>,
+    private val selectedMoodGenreState: androidx.compose.runtime.State<MoodGenre?>,
+    private val moodGenreShelvesState: androidx.compose.runtime.State<UiState<List<HomeShelf>>>,
+    private val libraryStateState: androidx.compose.runtime.State<UiState<LibraryPage>>,
+    private val filterState: androidx.compose.runtime.State<SearchFilter>,
+    private val searchSourceState: androidx.compose.runtime.State<SearchSource>,
+    private val libraryResultsState: androidx.compose.runtime.State<UiState<List<Song>>?>,
+    private val addonResultsState: androidx.compose.runtime.State<UiState<List<Song>>?>,
+    val addonCeiling: com.lilybloom.music.data.settings.AudioQuality,
+    private val signedInState: androidx.compose.runtime.State<Boolean>,
+    private val activeJamInviteCodeState: androidx.compose.runtime.MutableState<String?>,
+    private val activeJamInviteServerState: androidx.compose.runtime.MutableState<String?>,
+    private val accountState: androidx.compose.runtime.State<Account?>,
+    private val selectedChannelNameState: androidx.compose.runtime.State<String?>,
+    private val googleAccountsState: androidx.compose.runtime.State<List<GoogleAccountSession>>,
+    private val activeAccountIdState: androidx.compose.runtime.State<String?>,
+    private val activeProfileIdState: androidx.compose.runtime.State<String?>,
+    private val historyStateState: androidx.compose.runtime.State<UiState<List<Song>>>,
+    private val searchHistoryState: androidx.compose.runtime.State<List<SearchHistoryEntity>>,
+    private val searchSuggestionsState: androidx.compose.runtime.State<List<String>>,
+    private val searchLoadingMoreState: androidx.compose.runtime.State<Boolean>,
+    private val searchScrollResetState: androidx.compose.runtime.State<Int>,
+    private val releaseLibraryState: androidx.compose.runtime.State<Map<String, LibraryState>>,
+    val isLocalDetail: Boolean,
+    val isReleaseDetail: Boolean,
+    val songSort: SongSort,
+    private val songSortMenuOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    val folderSortOf: (String) -> LocalMusicSort,
+    val folderViewTypeOf: (String) -> LibraryViewType,
+    private val folderMenuOpenState: androidx.compose.runtime.MutableState<Boolean>,
+    private val detailSearchingState: androidx.compose.runtime.MutableState<Boolean>,
+    private val offlinePlaylistsState: androidx.compose.runtime.State<List<com.lilybloom.music.data.OfflinePlaylist>>,
+    val offlinePlaylistGroups: List<LocalGroup>,
+    val likeStatusOf: (Song) -> LikeStatus,
+    val toggleLikeOf: (Song) -> Unit,
+    private val pinnedToOriginalState: androidx.compose.runtime.State<Set<String>>,
+    private val qualityUpgradesInFlightState: androidx.compose.runtime.State<Set<String>>,
+    private val playlistsState: androidx.compose.runtime.State<List<UserPlaylist>>,
+    private val playlistsLoadingState: androidx.compose.runtime.State<Boolean>,
+    private val webdavUrlState: androidx.compose.runtime.State<String>,
+    private val librarySortState: androidx.compose.runtime.State<LibrarySort>,
+    private val savedCollectionsState: androidx.compose.runtime.State<Map<String, SavedCollection>>,
+    val downloadedReleases: List<SavedCollection>,
+    private val localPlaylistsState: androidx.compose.runtime.State<List<com.lilybloom.music.data.spotify.LocalPlaylist>>,
+    val localPlaylistItems: List<ShelfItem>,
+    val downloadIdFor: (String?) -> String?,
+) {
+    val query: String get() = queryState.value
+    val results: UiState<List<SearchResult>>? get() = resultsState.value
+    val exploreState: UiState<List<MoodGenreSection>> get() = exploreStateState.value
+    val mixesState: UiState<List<KeyedMix>> get() = mixesStateState.value
+    val selectedMoodGenre: MoodGenre? get() = selectedMoodGenreState.value
+    val moodGenreShelves: UiState<List<HomeShelf>> get() = moodGenreShelvesState.value
+    val libraryState: UiState<LibraryPage> get() = libraryStateState.value
+    val filter: SearchFilter get() = filterState.value
+    val searchSource: SearchSource get() = searchSourceState.value
+    val libraryResults: UiState<List<Song>>? get() = libraryResultsState.value
+    val addonResults: UiState<List<Song>>? get() = addonResultsState.value
+    val signedIn: Boolean get() = signedInState.value
+    var activeJamInviteCode: String? get() = activeJamInviteCodeState.value; set(value) { activeJamInviteCodeState.value = value }
+    var activeJamInviteServer: String? get() = activeJamInviteServerState.value; set(value) { activeJamInviteServerState.value = value }
+    val account: Account? get() = accountState.value
+    val selectedChannelName: String? get() = selectedChannelNameState.value
+    val googleAccounts: List<GoogleAccountSession> get() = googleAccountsState.value
+    val activeAccountId: String? get() = activeAccountIdState.value
+    val activeProfileId: String? get() = activeProfileIdState.value
+    val historyState: UiState<List<Song>> get() = historyStateState.value
+    val searchHistory: List<SearchHistoryEntity> get() = searchHistoryState.value
+    val searchSuggestions: List<String> get() = searchSuggestionsState.value
+    val searchLoadingMore: Boolean get() = searchLoadingMoreState.value
+    val searchScrollReset: Int get() = searchScrollResetState.value
+    val releaseLibrary: Map<String, LibraryState> get() = releaseLibraryState.value
+    var songSortMenuOpen: Boolean get() = songSortMenuOpenState.value; set(value) { songSortMenuOpenState.value = value }
+    var folderMenuOpen: Boolean get() = folderMenuOpenState.value; set(value) { folderMenuOpenState.value = value }
+    var detailSearching: Boolean get() = detailSearchingState.value; set(value) { detailSearchingState.value = value }
+    val offlinePlaylists: List<com.lilybloom.music.data.OfflinePlaylist> get() = offlinePlaylistsState.value
+    val pinnedToOriginal: Set<String> get() = pinnedToOriginalState.value
+    val qualityUpgradesInFlight: Set<String> get() = qualityUpgradesInFlightState.value
+    val playlists: List<UserPlaylist> get() = playlistsState.value
+    val playlistsLoading: Boolean get() = playlistsLoadingState.value
+    val webdavUrl: String get() = webdavUrlState.value
+    val librarySort: LibrarySort get() = librarySortState.value
+    val savedCollections: Map<String, SavedCollection> get() = savedCollectionsState.value
+    val localPlaylists: List<com.lilybloom.music.data.spotify.LocalPlaylist> get() = localPlaylistsState.value
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal class PlayerPart(
+    val controller: MediaController?,
+    val player: PlayerState,
+    val studioFullScreen: Boolean,
+    val roomFullScreen: Boolean,
+    private val queueUndoState: androidx.compose.runtime.State<com.lilybloom.music.playback.QueueUndoNotice?>,
+    val playPauseBusy: Boolean,
+    val controlsLocked: Boolean,
+    private val queueNoticeState: androidx.compose.runtime.MutableState<QueueActionNotice?>,
+    private val queueUndoNoticeState: androidx.compose.runtime.MutableState<QueueActionNotice?>,
+    val showQueueNotice: (String) -> Unit,
+    val showHostOnlyNotice: () -> Unit,
+    val refusedByHost: () -> Boolean,
+    val togglePlayPause: () -> Unit,
+    private val shuffleEnabledState: androidx.compose.runtime.State<Boolean>,
+    val versionContext: android.content.Context,
+    val missingVersions: androidx.compose.runtime.snapshots.SnapshotStateList<String>,
+    private val convertedFromVideoState: androidx.compose.runtime.MutableState<Song?>,
+    private val convertedAudioIdState: androidx.compose.runtime.MutableState<String?>,
+    private val switchingAudioVersionState: androidx.compose.runtime.MutableState<Boolean>,
+    private val keepVideoIdState: androidx.compose.runtime.MutableState<String?>,
+    private val convertedFromAudioState: androidx.compose.runtime.MutableState<Song?>,
+    private val convertedVideoIdState: androidx.compose.runtime.MutableState<String?>,
+    private val optimisticVersionSongState: androidx.compose.runtime.MutableState<Song?>,
+    private val pendingVersionSourceIdState: androidx.compose.runtime.MutableState<String?>,
+    private val pendingVersionTargetIdState: androidx.compose.runtime.MutableState<String?>,
+    private val pendingVersionIsVideoState: androidx.compose.runtime.MutableState<Boolean?>,
+    private val versionCheckingState: androidx.compose.runtime.MutableState<Boolean>,
+    private val versionOriginState: androidx.compose.runtime.MutableState<PlayerSurface?>,
+    val portraitLyricsState: LyricsTranslationStateHolder,
+    val glassStageUiState: GlassStageUiState,
+    val lyrics: List<com.lilybloom.music.data.lyrics.LyricLine>?,
+    val lyricsSource: LyricsSource?,
+    val lyricsChecked: Boolean,
+    val lyricsProviderStates: Map<LyricsSource, com.lilybloom.music.ui.LyricsProviderState>,
+    val lyricsIdentity: String?,
+) {
+    val queueUndo: com.lilybloom.music.playback.QueueUndoNotice? get() = queueUndoState.value
+    var queueNotice: QueueActionNotice? get() = queueNoticeState.value; set(value) { queueNoticeState.value = value }
+    var queueUndoNotice: QueueActionNotice? get() = queueUndoNoticeState.value; set(value) { queueUndoNoticeState.value = value }
+    val shuffleEnabled: Boolean get() = shuffleEnabledState.value
+    var convertedFromVideo: Song? get() = convertedFromVideoState.value; set(value) { convertedFromVideoState.value = value }
+    var convertedAudioId: String? get() = convertedAudioIdState.value; set(value) { convertedAudioIdState.value = value }
+    var switchingAudioVersion: Boolean get() = switchingAudioVersionState.value; set(value) { switchingAudioVersionState.value = value }
+    var keepVideoId: String? get() = keepVideoIdState.value; set(value) { keepVideoIdState.value = value }
+    var convertedFromAudio: Song? get() = convertedFromAudioState.value; set(value) { convertedFromAudioState.value = value }
+    var convertedVideoId: String? get() = convertedVideoIdState.value; set(value) { convertedVideoIdState.value = value }
+    var optimisticVersionSong: Song? get() = optimisticVersionSongState.value; set(value) { optimisticVersionSongState.value = value }
+    var pendingVersionSourceId: String? get() = pendingVersionSourceIdState.value; set(value) { pendingVersionSourceIdState.value = value }
+    var pendingVersionTargetId: String? get() = pendingVersionTargetIdState.value; set(value) { pendingVersionTargetIdState.value = value }
+    var pendingVersionIsVideo: Boolean? get() = pendingVersionIsVideoState.value; set(value) { pendingVersionIsVideoState.value = value }
+    var versionChecking: Boolean get() = versionCheckingState.value; set(value) { versionCheckingState.value = value }
+    var versionOrigin: PlayerSurface? get() = versionOriginState.value; set(value) { versionOriginState.value = value }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal class SurfacePart(
+    val homeListState: LazyListState,
+    val exploreListState: LazyListState,
+    val moodGenreListState: LazyListState,
+    val libraryListState: LazyListState,
+    val historyListState: LazyListState,
+    val libraryShowAllGridState: LazyGridState,
+    val moodsGridState: LazyGridState,
+    val searchListState: LazyListState,
+    val mixesListState: LazyListState,
+    val currentListState: LazyListState,
+    val homePull: PullToRefreshState,
+    val explorePull: PullToRefreshState,
+    val libraryPull: PullToRefreshState,
+    val mixesPull: PullToRefreshState,
+    val refreshing: Set<MainViewModel.Feed>,
+    val currentFeed: MainViewModel.Feed?,
+    val currentPull: PullToRefreshState?,
+    val scrolled: Boolean,
+    val replayListState: LazyListState,
+    val replayScrolled: Boolean,
+    val detailListStates: MutableMap<String, LazyListState>,
+    val localFolderStates: MutableMap<String, LocalFolderState>,
+    val pageStates: androidx.compose.runtime.saveable.SaveableStateHolder,
+    val pageKeysSeen: MutableSet<String>,
+    val detailScrolled: Boolean,
+    val radioLabel: String,
+    val searchLabel: String,
+    val historyLabel: String,
+    val replayLabel: String,
+    val queueLabel: String,
+    val tabs: List<BottomTab>,
+    val scope: CoroutineScope,
+    val uploadToWebDav: (List<Song>) -> Unit,
+    val openByName: (String?, String, String?, BrowseType, String?) -> Unit,
+    val onBrowseLongPress: (ShelfItem) -> Unit,
+    val shelfSong: (ShelfItem) -> Song?,
+    val onShelfLongPress: (ShelfItem) -> Unit,
+    val withBrowseSongs: (BrowseTarget, (List<Song>) -> Unit) -> Unit,
+    val onSearchSourceChange: (SearchSource) -> Unit,
+    val openLyricVideoStudio: (Song, Long, Long) -> Unit,
+    val onLibraryItemClick: (ShelfItem) -> Unit,
+    val startDownload: (List<Song>, DownloadTarget?) -> Unit,
+    val downloadFromCache: (List<Song>) -> Unit,
+    val removeFromCache: (List<Song>) -> Unit,
+    val downloadSong: (Song) -> Unit,
+    val performQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean,
+    val listPadding: PaddingValues,
+    val detailPalette: com.lilybloom.music.ui.theme.ArtworkPalette,
+    val replayYear: com.lilybloom.music.ui.replay.year.ReplayYear?,
+    val replay: com.lilybloom.music.ui.replay.ReplayState,
+    val setReplayPeriod: (ReplayPeriod) -> Unit,
+    val replayYearBadge: com.lilybloom.music.ui.screens.ReplayYearBadge?,
+    val replayCards: List<com.lilybloom.music.ui.replay.ReplayHeroCard>,
+    private val linksState: androidx.compose.runtime.MutableState<Song?>,
+    val auroraSongColors: List<Color>,
+    val playerSong: Song?,
+    private val showGlassStageState: androidx.compose.runtime.MutableState<Boolean>,
+    private val glassStageDirectState: androidx.compose.runtime.MutableState<Boolean>,
+    private val appearanceSubPageBackState: androidx.compose.runtime.MutableState<Pair<Any, () -> Boolean>?>,
+    val canGoBack: Boolean,
+    val goBack: () -> Unit,
+) {
+    var links: Song? get() = linksState.value; set(value) { linksState.value = value }
+    var showGlassStage: Boolean get() = showGlassStageState.value; set(value) { showGlassStageState.value = value }
+    var glassStageDirect: Boolean get() = glassStageDirectState.value; set(value) { glassStageDirectState.value = value }
+    var appearanceSubPageBack: Pair<Any, () -> Boolean>? get() = appearanceSubPageBackState.value; set(value) { appearanceSubPageBackState.value = value }
+}
+
+/**
+ * The dialog and menu state, declared in the same order it always was in
+ * the app composition. Holding a row anywhere but the player opens the
+ * track menu without the player's rows; holding an album or playlist card
+ * opens its menu the same way.
+ */
+@Composable
+internal fun rememberMenuDialogStates(): MenuDialogStates {
+    val editingSourceState = remember { mutableStateOf<SourceConfig?>(null) }
+    val editingSourceProxyState = remember { mutableStateOf<SourceConfig?>(null) }
+    val showProxyEditorState = remember { mutableStateOf(false) }
+    val choosingSourceQualityState = remember { mutableStateOf<SourceConfig?>(null) }
+    val confirmJioSaavnState = remember { mutableStateOf(false) }
+    val confirmBitPerfectState = remember { mutableStateOf<BitPerfectMode?>(null) }
+    val confirmFixedVolumeState = remember { mutableStateOf(false) }
+    val driveAlerts = remember { DriveBackupAlerts() }
+    /** An addon search row tapped while the quality setting skips its addon. */
+    val blockedAddonSongState = remember { mutableStateOf<com.lilybloom.music.data.model.Song?>(null) }
+    /** An addon a download just went ahead without, and why. */
+    val addonLeftOutOfDownloadState = remember {
+        mutableStateOf<Pair<String, SourceRegistry.DownloadExclusion>?>(null)
+    }
+    val editingPartyServerState = remember { mutableStateOf(false) }
+    val editingSignatureApiState = remember { mutableStateOf(false) }
+    val librarySortMenuOpenState = remember { mutableStateOf(false) }
+    val showLyricsSourcesState = remember { mutableStateOf(false) }
+    val showHomeLayoutEditorState = remember { mutableStateOf(false) }
+    val showAppLanguageState = remember { mutableStateOf(false) }
+    val showTranslationLanguageState = remember { mutableStateOf(false) }
+    val showAccountSelectorState = remember { mutableStateOf(false) }
+    val showListenBrainzLoginState = remember { mutableStateOf(false) }
+    val showLastfmLoginState = remember { mutableStateOf(false) }
+    val showResonanceLoginState = remember { mutableStateOf(false) }
+    val showWebDavEditorState = remember { mutableStateOf(false) }
+    val showSmbEditorState = remember { mutableStateOf(false) }
+    val showDiscordLoginState = remember { mutableStateOf(false) }
+    val showSpotifyLoginState = remember { mutableStateOf(false) }
+    val discordDialogState = remember { mutableStateOf<DiscordDialog?>(null) }
+    val songActionsState = remember { mutableStateOf<Song?>(null) }
+    val showLyricsOffsetState = remember { mutableStateOf(false) }
+    /** Whether the track menu that is up was opened from the player. */
+    val menuFromPlayerState = remember { mutableStateOf(false) }
+    /** Whether the track menu was opened from a row in the player's queue. */
+    val menuFromQueueState = remember { mutableStateOf(false) }
+    /** Whether the track menu was opened from the History screen. */
+    val menuFromHistoryState = remember { mutableStateOf(false) }
+    /** The row or card that was held to open the track menu. */
+    val songMenuOriginState = remember { mutableStateOf<HeldItem?>(null) }
+    /** The ⋮ or ⋯ the track menu was opened from, for [IosMenuPopover] to hang off. */
+    val songMenuAnchorState = remember { mutableStateOf<Rect?>(null) }
+    /** A still of the player for its ⋯ menu to blur — see the player's sheet below. */
+    val playerBackdrop = rememberSnapshotBackdrop()
+    /** The player live instead, while it is a full-screen Spotify Canvas. */
+    val livePlayerBackdrop = rememberLayerBackdrop()
+    val playerLiveCanvasState = remember { mutableStateOf(false) }
+    /** The same for a ⋮ or ⋯ menu over a page: a still of everything under it. */
+    val pageBackdrop = rememberSnapshotBackdrop()
+    val linksLoadingState = remember { mutableStateOf(false) }
+    val playlistTargetState = remember { mutableStateOf<Song?>(null) }
+    val artistPickerTargetState = remember { mutableStateOf<Song?>(null) }
+    val albumPlaylistTargetState = remember { mutableStateOf<BrowseTarget?>(null) }
+    val queuePlaylistSongsState = remember { mutableStateOf<List<Song>?>(null) }
+    val queuePlaylistCompletionState = remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+    val creatingPlaylistState = remember { mutableStateOf(false) }
+    val offlinePlaylistTargetState = remember { mutableStateOf<Song?>(null) }
+    val creatingOfflinePlaylistState = remember { mutableStateOf(false) }
+    val showSpotifyImportDialogState = remember { mutableStateOf(false) }
+    val browseActionsState = remember { mutableStateOf<BrowseTarget?>(null) }
+    /** The card held to open [browseActions] — see [songMenuOrigin]. */
+    val browseMenuOriginState = remember { mutableStateOf<HeldItem?>(null) }
+    /** The ⋯ [browseActions] was opened from — see [songMenuAnchor]. */
+    val browseMenuAnchorState = remember { mutableStateOf<Rect?>(null) }
+    /** Rename asked for from the menu, which hands it on to a sheet holding only the form. */
+    val browseRenameInSheetState = remember { mutableStateOf(false) }
+    /** The playlist whose local cover is being changed, or null. */
+    val coverTargetState = remember { mutableStateOf<PlaylistCoverTarget?>(null) }
+    val libraryCardMenuState = remember { mutableStateOf<ShelfItem?>(null) }
+    /** The playlist being rearranged, or null when the reorder page is shut. */
+    val reorderTargetState = remember { mutableStateOf<UserPlaylist?>(null) }
+    /** Its entries as YouTube has them now — fetched fresh when the sheet opens. */
+    val reorderEntriesState = remember { mutableStateOf<UiState<List<Song>>>(UiState.Loading) }
+    val reorderSavingState = remember { mutableStateOf(false) }
+    return MenuDialogStates(
+        editingSourceState, editingSourceProxyState, showProxyEditorState, choosingSourceQualityState,
+        confirmJioSaavnState, confirmBitPerfectState, confirmFixedVolumeState, driveAlerts,
+        blockedAddonSongState, addonLeftOutOfDownloadState, editingPartyServerState, editingSignatureApiState,
+        librarySortMenuOpenState, showLyricsSourcesState, showHomeLayoutEditorState, showAppLanguageState,
+        showTranslationLanguageState, showAccountSelectorState, showListenBrainzLoginState, showLastfmLoginState,
+        showResonanceLoginState, showWebDavEditorState, showSmbEditorState, showDiscordLoginState,
+        showSpotifyLoginState, discordDialogState, songActionsState, showLyricsOffsetState,
+        menuFromPlayerState, menuFromQueueState, menuFromHistoryState, songMenuOriginState,
+        songMenuAnchorState, playerBackdrop, livePlayerBackdrop, playerLiveCanvasState,
+        pageBackdrop, linksLoadingState, playlistTargetState, artistPickerTargetState,
+        albumPlaylistTargetState, queuePlaylistSongsState, queuePlaylistCompletionState, creatingPlaylistState,
+        offlinePlaylistTargetState, creatingOfflinePlaylistState, showSpotifyImportDialogState, browseActionsState,
+        browseMenuOriginState, browseMenuAnchorState, browseRenameInSheetState, coverTargetState,
+        libraryCardMenuState, reorderTargetState, reorderEntriesState, reorderSavingState,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal class LilyBloomAppState(
+    private val shell: ShellPart,
+    private val menus: MenuDialogStates,
+    private val feed: FeedPart,
+    private val library: LibraryPart,
+    private val playerPart: PlayerPart,
+    private val surface: SurfacePart,
+    val playbackActions: PlaybackActions,
+) {
+    val darkTheme: Boolean get() = shell.darkTheme
+    val windowWidth: Dp get() = shell.windowWidth
+    val windowHeight: Dp get() = shell.windowHeight
+    val appBackdrop: LayerBackdrop get() = shell.appBackdrop
+    val viewModel: MainViewModel get() = shell.viewModel
+    val context: android.content.Context get() = shell.context
+    val clipboard: androidx.compose.ui.platform.ClipboardManager get() = shell.clipboard
+    val hazeState: HazeState get() = shell.hazeState
+    val glassActive: Boolean get() = shell.glassActive
+    val reduceDynamicBlur: Boolean get() = shell.reduceDynamicBlur
+    val progressiveBlur: Boolean get() = shell.progressiveBlur
+    val glassSamplesBackdrop: Boolean get() = shell.glassSamplesBackdrop
+    val visualPolicy: com.lilybloom.music.ui.components.VisualPerformancePolicy get() = shell.visualPolicy
+    val navBarScroll: com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBarScrollConnection get() = shell.navBarScroll
+    var selectedTab: Int get() = shell.selectedTab; set(value) { shell.selectedTab = value }
+    var showNowPlaying: Boolean get() = shell.showNowPlaying; set(value) { shell.showNowPlaying = value }
+    val identifySong: androidx.compose.runtime.MutableState<Boolean> get() = shell.identifySong
+    val appForeground: Boolean get() = shell.appForeground
+    val artworkMotion: Boolean get() = shell.artworkMotion
+    val playerDock: PlayerDock get() = shell.playerDock
+    val playerSheetMotion: PlayerSheetMotion get() = shell.playerSheetMotion
+    val coveredByPlayer: Boolean get() = shell.coveredByPlayer
+    val reducePlayerMotion: Boolean get() = shell.reducePlayerMotion
+    val activeDock: PlayerDock? get() = shell.activeDock
+    val dismissPlayer: () -> Unit get() = shell.dismissPlayer
+    var webSession: WebSessionMode? get() = shell.webSession; set(value) { shell.webSession = value }
+    var replayLandingPage: ReplayStoryPage get() = shell.replayLandingPage; set(value) { shell.replayLandingPage = value }
+    var replayStory: ReplayStoryPage? get() = shell.replayStory; set(value) { shell.replayStory = value }
+    var showReplayShare: Boolean get() = shell.showReplayShare; set(value) { shell.showReplayShare = value }
+    var replaySharePage: ReplayStoryPage? get() = shell.replaySharePage; set(value) { shell.replaySharePage = value }
+    var yearStoryOpen: Boolean get() = shell.yearStoryOpen; set(value) { shell.yearStoryOpen = value }
+    var showSpotifyCanvasAuth: Boolean get() = shell.showSpotifyCanvasAuth; set(value) { shell.showSpotifyCanvasAuth = value }
+    var editingSource: SourceConfig? get() = menus.editingSource; set(value) { menus.editingSource = value }
+    var editingSourceProxy: SourceConfig? get() = menus.editingSourceProxy; set(value) { menus.editingSourceProxy = value }
+    var showProxyEditor: Boolean get() = menus.showProxyEditor; set(value) { menus.showProxyEditor = value }
+    var choosingSourceQuality: SourceConfig? get() = menus.choosingSourceQuality; set(value) { menus.choosingSourceQuality = value }
+    var confirmJioSaavn: Boolean get() = menus.confirmJioSaavn; set(value) { menus.confirmJioSaavn = value }
+    var confirmBitPerfect: BitPerfectMode? get() = menus.confirmBitPerfect; set(value) { menus.confirmBitPerfect = value }
+    var confirmFixedVolume: Boolean get() = menus.confirmFixedVolume; set(value) { menus.confirmFixedVolume = value }
+    val driveAlerts: DriveBackupAlerts get() = menus.driveAlerts
+    var blockedAddonSong: com.lilybloom.music.data.model.Song? get() = menus.blockedAddonSong; set(value) { menus.blockedAddonSong = value }
+    var addonLeftOutOfDownload: Pair<String, SourceRegistry.DownloadExclusion>? get() = menus.addonLeftOutOfDownload; set(value) { menus.addonLeftOutOfDownload = value }
+    var editingPartyServer: Boolean get() = menus.editingPartyServer; set(value) { menus.editingPartyServer = value }
+    var editingSignatureApi: Boolean get() = menus.editingSignatureApi; set(value) { menus.editingSignatureApi = value }
+    var librarySortMenuOpen: Boolean get() = menus.librarySortMenuOpen; set(value) { menus.librarySortMenuOpen = value }
+    var showLyricsSources: Boolean get() = menus.showLyricsSources; set(value) { menus.showLyricsSources = value }
+    var showHomeLayoutEditor: Boolean get() = menus.showHomeLayoutEditor; set(value) { menus.showHomeLayoutEditor = value }
+    var showAppLanguage: Boolean get() = menus.showAppLanguage; set(value) { menus.showAppLanguage = value }
+    var showTranslationLanguage: Boolean get() = menus.showTranslationLanguage; set(value) { menus.showTranslationLanguage = value }
+    var showAccountSelector: Boolean get() = menus.showAccountSelector; set(value) { menus.showAccountSelector = value }
+    var showListenBrainzLogin: Boolean get() = menus.showListenBrainzLogin; set(value) { menus.showListenBrainzLogin = value }
+    var showLastfmLogin: Boolean get() = menus.showLastfmLogin; set(value) { menus.showLastfmLogin = value }
+    var showResonanceLogin: Boolean get() = menus.showResonanceLogin; set(value) { menus.showResonanceLogin = value }
+    var showWebDavEditor: Boolean get() = menus.showWebDavEditor; set(value) { menus.showWebDavEditor = value }
+    var showSmbEditor: Boolean get() = menus.showSmbEditor; set(value) { menus.showSmbEditor = value }
+    var showDiscordLogin: Boolean get() = menus.showDiscordLogin; set(value) { menus.showDiscordLogin = value }
+    var showSpotifyLogin: Boolean get() = menus.showSpotifyLogin; set(value) { menus.showSpotifyLogin = value }
+    var discordDialog: DiscordDialog? get() = menus.discordDialog; set(value) { menus.discordDialog = value }
+    var songActions: Song? get() = menus.songActions; set(value) { menus.songActions = value }
+    var showLyricsOffset: Boolean get() = menus.showLyricsOffset; set(value) { menus.showLyricsOffset = value }
+    var menuFromPlayer: Boolean get() = menus.menuFromPlayer; set(value) { menus.menuFromPlayer = value }
+    var menuFromQueue: Boolean get() = menus.menuFromQueue; set(value) { menus.menuFromQueue = value }
+    var menuFromHistory: Boolean get() = menus.menuFromHistory; set(value) { menus.menuFromHistory = value }
+    var songMenuOrigin: HeldItem? get() = menus.songMenuOrigin; set(value) { menus.songMenuOrigin = value }
+    var songMenuAnchor: Rect? get() = menus.songMenuAnchor; set(value) { menus.songMenuAnchor = value }
+    val playerBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop get() = menus.playerBackdrop
+    val livePlayerBackdrop: LayerBackdrop get() = menus.livePlayerBackdrop
+    var playerLiveCanvas: Boolean get() = menus.playerLiveCanvas; set(value) { menus.playerLiveCanvas = value }
+    val pageBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop get() = menus.pageBackdrop
+    val openSongMenu: (Song) -> Unit get() = menus.openSongMenu
+    var linksLoading: Boolean get() = menus.linksLoading; set(value) { menus.linksLoading = value }
+    var playlistTarget: Song? get() = menus.playlistTarget; set(value) { menus.playlistTarget = value }
+    var artistPickerTarget: Song? get() = menus.artistPickerTarget; set(value) { menus.artistPickerTarget = value }
+    var albumPlaylistTarget: BrowseTarget? get() = menus.albumPlaylistTarget; set(value) { menus.albumPlaylistTarget = value }
+    var queuePlaylistSongs: List<Song>? get() = menus.queuePlaylistSongs; set(value) { menus.queuePlaylistSongs = value }
+    var queuePlaylistCompletion: CompletableDeferred<Boolean>? get() = menus.queuePlaylistCompletion; set(value) { menus.queuePlaylistCompletion = value }
+    var creatingPlaylist: Boolean get() = menus.creatingPlaylist; set(value) { menus.creatingPlaylist = value }
+    var offlinePlaylistTarget: Song? get() = menus.offlinePlaylistTarget; set(value) { menus.offlinePlaylistTarget = value }
+    var creatingOfflinePlaylist: Boolean get() = menus.creatingOfflinePlaylist; set(value) { menus.creatingOfflinePlaylist = value }
+    var showSpotifyImportDialog: Boolean get() = menus.showSpotifyImportDialog; set(value) { menus.showSpotifyImportDialog = value }
+    var browseActions: BrowseTarget? get() = menus.browseActions; set(value) { menus.browseActions = value }
+    var browseMenuOrigin: HeldItem? get() = menus.browseMenuOrigin; set(value) { menus.browseMenuOrigin = value }
+    var browseMenuAnchor: Rect? get() = menus.browseMenuAnchor; set(value) { menus.browseMenuAnchor = value }
+    var browseRenameInSheet: Boolean get() = menus.browseRenameInSheet; set(value) { menus.browseRenameInSheet = value }
+    var coverTarget: PlaylistCoverTarget? get() = menus.coverTarget; set(value) { menus.coverTarget = value }
+    var libraryCardMenu: ShelfItem? get() = menus.libraryCardMenu; set(value) { menus.libraryCardMenu = value }
+    var reorderTarget: UserPlaylist? get() = menus.reorderTarget; set(value) { menus.reorderTarget = value }
+    var reorderEntries: UiState<List<Song>> get() = menus.reorderEntries; set(value) { menus.reorderEntries = value }
+    var reorderSaving: Boolean get() = menus.reorderSaving; set(value) { menus.reorderSaving = value }
+    val openBrowseMenu: (BrowseTarget) -> Unit get() = menus.openBrowseMenu
+    val partyState: ListenTogether.State get() = feed.partyState
+    val autoplayEnabled: Boolean get() = feed.autoplayEnabled
+    val partyServerStatus: ServerConnectionState get() = feed.partyServerStatus
+    val listenBrainzToken: String get() = feed.listenBrainzToken
+    var searchFocusRequested: Boolean get() = feed.searchFocusRequested; set(value) { feed.searchFocusRequested = value }
+    val searchFieldFocus: FocusRequester get() = feed.searchFieldFocus
+    var activeRadioSeed: Pair<String, String>? get() = feed.activeRadioSeed; set(value) { feed.activeRadioSeed = value }
+    val onboardingComplete: Boolean get() = feed.onboardingComplete
+    val onboardingShown: MutableTransitionState<Boolean> get() = feed.onboardingShown
+    val navigator: AppNavigator get() = feed.navigator
+    val detailStack: List<DetailPage> get() = feed.detailStack
+    val visibleEntry: com.lilybloom.music.ui.navigation.RouteEntry? get() = feed.visibleEntry
+    val detailActiveShelf: HomeShelf? get() = feed.detailActiveShelf
+    val route: AppRoute? get() = feed.route
+    val detail: DetailPage? get() = feed.detail
+    val hideRecents: Boolean get() = feed.hideRecents
+    val hideTopPicks: Boolean get() = feed.hideTopPicks
+    val hideHomeChips: Boolean get() = feed.hideHomeChips
+    val hideHomeMoods: Boolean get() = feed.hideHomeMoods
+    val homeLayout: HomeLayout get() = feed.homeLayout
+    val visibleHomeState: UiState<List<HomeShelf>> get() = feed.visibleHomeState
+    val homeLoadingMore: Boolean get() = feed.homeLoadingMore
+    val homeChips: List<HomeChip> get() = feed.homeChips
+    val selectedHomeChip: HomeChip? get() = feed.selectedHomeChip
+    val homeChipLoadingMore: Boolean get() = feed.homeChipLoadingMore
+    val visibleHomeChipFeed: UiState<List<HomeShelf>> get() = feed.visibleHomeChipFeed
+    val homeRecentlyPlayedLoading: Boolean get() = feed.homeRecentlyPlayedLoading
+    val topPicks: List<TopPick>? get() = feed.topPicks
+    val topPicksLoading: Boolean get() = feed.topPicksLoading
+    var showUpdateDialog: Boolean get() = feed.showUpdateDialog; set(value) { feed.showUpdateDialog = value }
+    val updateNotice: AppUpdateChecker.UpdateInfo? get() = feed.updateNotice
+    val query: String get() = library.query
+    val results: UiState<List<SearchResult>>? get() = library.results
+    val exploreState: UiState<List<MoodGenreSection>> get() = library.exploreState
+    val mixesState: UiState<List<KeyedMix>> get() = library.mixesState
+    val selectedMoodGenre: MoodGenre? get() = library.selectedMoodGenre
+    val moodGenreShelves: UiState<List<HomeShelf>> get() = library.moodGenreShelves
+    val libraryState: UiState<LibraryPage> get() = library.libraryState
+    val filter: SearchFilter get() = library.filter
+    val searchSource: SearchSource get() = library.searchSource
+    val libraryResults: UiState<List<Song>>? get() = library.libraryResults
+    val addonResults: UiState<List<Song>>? get() = library.addonResults
+    val addonCeiling: com.lilybloom.music.data.settings.AudioQuality get() = library.addonCeiling
+    val signedIn: Boolean get() = library.signedIn
+    var activeJamInviteCode: String? get() = library.activeJamInviteCode; set(value) { library.activeJamInviteCode = value }
+    var activeJamInviteServer: String? get() = library.activeJamInviteServer; set(value) { library.activeJamInviteServer = value }
+    val account: Account? get() = library.account
+    val selectedChannelName: String? get() = library.selectedChannelName
+    val googleAccounts: List<GoogleAccountSession> get() = library.googleAccounts
+    val activeAccountId: String? get() = library.activeAccountId
+    val activeProfileId: String? get() = library.activeProfileId
+    val historyState: UiState<List<Song>> get() = library.historyState
+    val searchHistory: List<SearchHistoryEntity> get() = library.searchHistory
+    val searchSuggestions: List<String> get() = library.searchSuggestions
+    val searchLoadingMore: Boolean get() = library.searchLoadingMore
+    val searchScrollReset: Int get() = library.searchScrollReset
+    val releaseLibrary: Map<String, LibraryState> get() = library.releaseLibrary
+    val isLocalDetail: Boolean get() = library.isLocalDetail
+    val isReleaseDetail: Boolean get() = library.isReleaseDetail
+    val songSort: SongSort get() = library.songSort
+    var songSortMenuOpen: Boolean get() = library.songSortMenuOpen; set(value) { library.songSortMenuOpen = value }
+    val folderSortOf: (String) -> LocalMusicSort get() = library.folderSortOf
+    val folderViewTypeOf: (String) -> LibraryViewType get() = library.folderViewTypeOf
+    var folderMenuOpen: Boolean get() = library.folderMenuOpen; set(value) { library.folderMenuOpen = value }
+    var detailSearching: Boolean get() = library.detailSearching; set(value) { library.detailSearching = value }
+    val offlinePlaylists: List<com.lilybloom.music.data.OfflinePlaylist> get() = library.offlinePlaylists
+    val offlinePlaylistGroups: List<LocalGroup> get() = library.offlinePlaylistGroups
+    val likeStatusOf: (Song) -> LikeStatus get() = library.likeStatusOf
+    val toggleLikeOf: (Song) -> Unit get() = library.toggleLikeOf
+    val pinnedToOriginal: Set<String> get() = library.pinnedToOriginal
+    val qualityUpgradesInFlight: Set<String> get() = library.qualityUpgradesInFlight
+    val playlists: List<UserPlaylist> get() = library.playlists
+    val playlistsLoading: Boolean get() = library.playlistsLoading
+    val webdavUrl: String get() = library.webdavUrl
+    val librarySort: LibrarySort get() = library.librarySort
+    val savedCollections: Map<String, SavedCollection> get() = library.savedCollections
+    val downloadedReleases: List<SavedCollection> get() = library.downloadedReleases
+    val localPlaylists: List<com.lilybloom.music.data.spotify.LocalPlaylist> get() = library.localPlaylists
+    val localPlaylistItems: List<ShelfItem> get() = library.localPlaylistItems
+    val downloadIdFor: (String?) -> String? get() = library.downloadIdFor
+    val controller: MediaController? get() = playerPart.controller
+    val player: PlayerState get() = playerPart.player
+    val studioFullScreen: Boolean get() = playerPart.studioFullScreen
+    val roomFullScreen: Boolean get() = playerPart.roomFullScreen
+    val queueUndo: com.lilybloom.music.playback.QueueUndoNotice? get() = playerPart.queueUndo
+    val playPauseBusy: Boolean get() = playerPart.playPauseBusy
+    val controlsLocked: Boolean get() = playerPart.controlsLocked
+    var queueNotice: QueueActionNotice? get() = playerPart.queueNotice; set(value) { playerPart.queueNotice = value }
+    var queueUndoNotice: QueueActionNotice? get() = playerPart.queueUndoNotice; set(value) { playerPart.queueUndoNotice = value }
+    val showQueueNotice: (String) -> Unit get() = playerPart.showQueueNotice
+    val showHostOnlyNotice: () -> Unit get() = playerPart.showHostOnlyNotice
+    val refusedByHost: () -> Boolean get() = playerPart.refusedByHost
+    val togglePlayPause: () -> Unit get() = playerPart.togglePlayPause
+    val shuffleEnabled: Boolean get() = playerPart.shuffleEnabled
+    val versionContext: android.content.Context get() = playerPart.versionContext
+    val missingVersions: androidx.compose.runtime.snapshots.SnapshotStateList<String> get() = playerPart.missingVersions
+    var convertedFromVideo: Song? get() = playerPart.convertedFromVideo; set(value) { playerPart.convertedFromVideo = value }
+    var convertedAudioId: String? get() = playerPart.convertedAudioId; set(value) { playerPart.convertedAudioId = value }
+    var switchingAudioVersion: Boolean get() = playerPart.switchingAudioVersion; set(value) { playerPart.switchingAudioVersion = value }
+    var keepVideoId: String? get() = playerPart.keepVideoId; set(value) { playerPart.keepVideoId = value }
+    var convertedFromAudio: Song? get() = playerPart.convertedFromAudio; set(value) { playerPart.convertedFromAudio = value }
+    var convertedVideoId: String? get() = playerPart.convertedVideoId; set(value) { playerPart.convertedVideoId = value }
+    var optimisticVersionSong: Song? get() = playerPart.optimisticVersionSong; set(value) { playerPart.optimisticVersionSong = value }
+    var pendingVersionSourceId: String? get() = playerPart.pendingVersionSourceId; set(value) { playerPart.pendingVersionSourceId = value }
+    var pendingVersionTargetId: String? get() = playerPart.pendingVersionTargetId; set(value) { playerPart.pendingVersionTargetId = value }
+    var pendingVersionIsVideo: Boolean? get() = playerPart.pendingVersionIsVideo; set(value) { playerPart.pendingVersionIsVideo = value }
+    var versionChecking: Boolean get() = playerPart.versionChecking; set(value) { playerPart.versionChecking = value }
+    var versionOrigin: PlayerSurface? get() = playerPart.versionOrigin; set(value) { playerPart.versionOrigin = value }
+    val portraitLyricsState: LyricsTranslationStateHolder get() = playerPart.portraitLyricsState
+    val glassStageUiState: GlassStageUiState get() = playerPart.glassStageUiState
+    val lyrics: List<com.lilybloom.music.data.lyrics.LyricLine>? get() = playerPart.lyrics
+    val lyricsSource: LyricsSource? get() = playerPart.lyricsSource
+    val lyricsChecked: Boolean get() = playerPart.lyricsChecked
+    val lyricsProviderStates: Map<LyricsSource, com.lilybloom.music.ui.LyricsProviderState> get() = playerPart.lyricsProviderStates
+    val lyricsIdentity: String? get() = playerPart.lyricsIdentity
+    val homeListState: LazyListState get() = surface.homeListState
+    val exploreListState: LazyListState get() = surface.exploreListState
+    val moodGenreListState: LazyListState get() = surface.moodGenreListState
+    val libraryListState: LazyListState get() = surface.libraryListState
+    val historyListState: LazyListState get() = surface.historyListState
+    val libraryShowAllGridState: LazyGridState get() = surface.libraryShowAllGridState
+    val moodsGridState: LazyGridState get() = surface.moodsGridState
+    val searchListState: LazyListState get() = surface.searchListState
+    val mixesListState: LazyListState get() = surface.mixesListState
+    val currentListState: LazyListState get() = surface.currentListState
+    val homePull: PullToRefreshState get() = surface.homePull
+    val explorePull: PullToRefreshState get() = surface.explorePull
+    val libraryPull: PullToRefreshState get() = surface.libraryPull
+    val mixesPull: PullToRefreshState get() = surface.mixesPull
+    val refreshing: Set<MainViewModel.Feed> get() = surface.refreshing
+    val currentFeed: MainViewModel.Feed? get() = surface.currentFeed
+    val currentPull: PullToRefreshState? get() = surface.currentPull
+    val scrolled: Boolean get() = surface.scrolled
+    val replayListState: LazyListState get() = surface.replayListState
+    val replayScrolled: Boolean get() = surface.replayScrolled
+    val detailListStates: MutableMap<String, LazyListState> get() = surface.detailListStates
+    val localFolderStates: MutableMap<String, LocalFolderState> get() = surface.localFolderStates
+    val pageStates: androidx.compose.runtime.saveable.SaveableStateHolder get() = surface.pageStates
+    val pageKeysSeen: MutableSet<String> get() = surface.pageKeysSeen
+    val detailScrolled: Boolean get() = surface.detailScrolled
+    val radioLabel: String get() = surface.radioLabel
+    val searchLabel: String get() = surface.searchLabel
+    val historyLabel: String get() = surface.historyLabel
+    val replayLabel: String get() = surface.replayLabel
+    val queueLabel: String get() = surface.queueLabel
+    val tabs: List<BottomTab> get() = surface.tabs
+    val scope: CoroutineScope get() = surface.scope
+    val uploadToWebDav: (List<Song>) -> Unit get() = surface.uploadToWebDav
+    val openByName: (String?, String, String?, BrowseType, String?) -> Unit get() = surface.openByName
+    val onBrowseLongPress: (ShelfItem) -> Unit get() = surface.onBrowseLongPress
+    val shelfSong: (ShelfItem) -> Song? get() = surface.shelfSong
+    val onShelfLongPress: (ShelfItem) -> Unit get() = surface.onShelfLongPress
+    val withBrowseSongs: (BrowseTarget, (List<Song>) -> Unit) -> Unit get() = surface.withBrowseSongs
+    val onSearchSourceChange: (SearchSource) -> Unit get() = surface.onSearchSourceChange
+    val openLyricVideoStudio: (Song, Long, Long) -> Unit get() = surface.openLyricVideoStudio
+    val onLibraryItemClick: (ShelfItem) -> Unit get() = surface.onLibraryItemClick
+    val startDownload: (List<Song>, DownloadTarget?) -> Unit get() = surface.startDownload
+    val downloadFromCache: (List<Song>) -> Unit get() = surface.downloadFromCache
+    val removeFromCache: (List<Song>) -> Unit get() = surface.removeFromCache
+    val downloadSong: (Song) -> Unit get() = surface.downloadSong
+    val performQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean get() = surface.performQueueBulkAction
+    val listPadding: PaddingValues get() = surface.listPadding
+    val detailPalette: com.lilybloom.music.ui.theme.ArtworkPalette get() = surface.detailPalette
+    val replayYear: com.lilybloom.music.ui.replay.year.ReplayYear? get() = surface.replayYear
+    val replay: com.lilybloom.music.ui.replay.ReplayState get() = surface.replay
+    val setReplayPeriod: (ReplayPeriod) -> Unit get() = surface.setReplayPeriod
+    val replayYearBadge: com.lilybloom.music.ui.screens.ReplayYearBadge? get() = surface.replayYearBadge
+    val replayCards: List<com.lilybloom.music.ui.replay.ReplayHeroCard> get() = surface.replayCards
+    var links: Song? get() = surface.links; set(value) { surface.links = value }
+    val auroraSongColors: List<Color> get() = surface.auroraSongColors
+    val playerSong: Song? get() = surface.playerSong
+    var showGlassStage: Boolean get() = surface.showGlassStage; set(value) { surface.showGlassStage = value }
+    var glassStageDirect: Boolean get() = surface.glassStageDirect; set(value) { surface.glassStageDirect = value }
+    var appearanceSubPageBack: Pair<Any, () -> Boolean>? get() = surface.appearanceSubPageBack; set(value) { surface.appearanceSubPageBack = value }
+    val canGoBack: Boolean get() = surface.canGoBack
+    val goBack: () -> Unit get() = surface.goBack
     val play: (List<Song>, Int) -> Unit get() = playbackActions::play
     val playRadio: (Song, QueueSource) -> Unit get() = playbackActions::playRadio
     val startRadio: (Song) -> Unit get() = playbackActions::startRadio
