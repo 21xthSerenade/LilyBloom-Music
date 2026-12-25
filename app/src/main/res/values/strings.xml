@@ -2510,4 +2510,143 @@
     <string name="glass_stage_depth_model_cancelled">Download cancelled, so the photo stays static without depth or 3D effect.</string>
     <string name="lyric_motion_save">Save</string>
     <string name="glass_stage_download_model">Download models</string>
+    <string name="ambient_template_stock">Stock Android</string>
+    <string name="ambient_template_custom">Custom</string>
+    <string name="ambient_gradient_dusk">Dusk</string>
+    <string name="ambient_gradient_ocean">Ocean</string>
+    <string name="ambient_gradient_forest">Forest</string>
+    <string name="ambient_gradient_sunset">Sunset</string>
+    <string name="ambient_gradient_bloom">Bloom</string>
+    <string name="ambient_gradient_mono">Mono</string>
+    <string name="ambient_gradient_ember">Ember</string>
+    <string name="ambient_gradient_arctic">Arctic</string>
+    <string name="ambient_tab_templates">Templates</string>
+    <string name="ambient_tab_clock">Clock</string>
+    <string name="ambient_tab_background">Background</string>
+    <string name="ambient_tab_effects">Effects</string>
+    <string name="ambient_tab_font">Font</string>
+    <string name="ambient_tab_color">Color</string>
+    <string name="ambient_tab_motion">Motion</string>
+    <string name="ambient_tab_layout">Layout</string>
+    <string name="ambient_customize_title">Customize ambient</string>
+    <string name="ambient_customize_hint">Long-press an empty area to customize. Double-tap to return to the lock screen.</string>
+    <string name="ambient_clock_style">Clock style</string>
+    <string name="ambient_clock_style_classic">Classic</string>
+    <string name="ambient_clock_style_stacked">Stacked</string>
+    <string name="ambient_clock_style_outline">Outline</string>
+    <string name="ambient_clock_style_mono">Mono</string>
+    <string name="ambient_clock_style_rounded">Rounded</string>
+    <string name="ambient_clock_style_minimal">Minimal</string>
+    <string name="ambient_align">Alignment</string>
+    <string name="ambient_align_start">Left</string>
+    <string name="ambient_align_center">Center</string>
+    <string name="ambient_align_end">Right</string>
+    <string name="ambient_clock_weight">Clock weight</string>
+    <string name="ambient_weight_light">Light</string>
+    <string name="ambient_weight_regular">Regular</string>
+    <string name="ambient_weight_medium">Medium</string>
+    <string name="ambient_weight_bold">Bold</string>
+    <string name="ambient_weight_black">Black</string>
+    <string name="ambient_clock_format">Hour format</string>
+    <string name="ambient_format_auto">Automatic</string>
+    <string name="ambient_format_24">24-hour</string>
+    <string name="ambient_format_12">12-hour</string>
+    <string name="ambient_show_seconds">Show seconds</string>
+    <string name="ambient_show_ampm">Show AM/PM</string>
+    <string name="ambient_date_style">Date style</string>
+    <string name="ambient_date_full">Full</string>
+    <string name="ambient_date_short">Short</string>
+    <string name="ambient_date_numeric">Numeric</string>
+    <string name="ambient_date_weekday">Weekday</string>
+    <string name="ambient_date_above_clock">Date above clock</string>
+    <string name="ambient_show_battery">Show battery</string>
+    <string name="ambient_battery">Battery %1$d percent</string>
+    <string name="ambient_background_style">Background style</string>
+    <string name="ambient_bg_artwork">Artwork</string>
+    <string name="ambient_bg_blur">Blur</string>
+    <string name="ambient_bg_dim">Dimmed</string>
+    <string name="ambient_bg_mono">Monochrome</string>
+    <string name="ambient_bg_gradient">Gradient</string>
+    <string name="ambient_bg_solid">Solid color</string>
+    <string name="ambient_bg_card">Card</string>
+    <string name="ambient_gradient">Gradient</string>
+    <string name="ambient_background_colour">Background color</string>
+    <string name="ambient_scrim">Dark overlay</string>
+    <string name="ambient_vignette">Vignette</string>
+    <string name="ambient_ken_burns">Artwork drift</string>
+    <string name="ambient_ken_burns_subtitle">The artwork slowly zooms while ambient is up.</string>
+    <string name="ambient_brightness">Brightness</string>
+    <string name="ambient_glass">Glass panels</string>
+    <string name="ambient_glass_subtitle">Translucent panels behind the clock, lyrics and controls.</string>
+    <string name="ambient_glass_opacity">Glass opacity</string>
+    <string name="ambient_glass_corner">Glass corners</string>
+    <string name="ambient_text_effect">Text effect</string>
+    <string name="ambient_effect_none">None</string>
+    <string name="ambient_effect_shadow">Shadow</string>
+    <string name="ambient_effect_glow">Glow</string>
+    <string name="ambient_unfocused_blur">Blur other lyric lines</string>
+    <string name="ambient_unfocused_blur_subtitle">Lines around the sung one soften. Needs Android 12 or newer.</string>
+    <string name="ambient_performance">Performance</string>
+    <string name="ambient_performance_quality">Quality</string>
+    <string name="ambient_performance_balanced">Balanced</string>
+    <string name="ambient_performance_saver">Saver</string>
+    <string name="ambient_performance_subtitle">Saver turns off artwork drift and lyric blur and slows the clock tick.</string>
+    <string name="ambient_clock_font">Clock font</string>
+    <string name="ambient_lyric_bold">Bold lyrics</string>
+    <string name="ambient_uppercase_lyrics">Uppercase lyrics</string>
+    <string name="ambient_letter_spacing">Letter spacing</string>
+    <string name="ambient_line_spacing">Line spacing</string>
+    <string name="ambient_lyric_align">Lyric alignment</string>
+    <string name="ambient_font_import_note">Import your own font in Settings, under Ambient.</string>
+    <string name="ambient_clock_colour">Clock color</string>
+    <string name="ambient_clock_colour_follow">Follow text</string>
+    <string name="ambient_motion_style">Lyric motion</string>
+    <string name="ambient_motion_roll">Roll</string>
+    <string name="ambient_motion_fade">Fade</string>
+    <string name="ambient_motion_slide">Slide</string>
+    <string name="ambient_motion_scale">Scale</string>
+    <string name="ambient_motion_none">None</string>
+    <string name="ambient_motion_speed">Motion speed</string>
+    <string name="ambient_entrance">Entrance</string>
+    <string name="ambient_entrance_none">None</string>
+    <string name="ambient_entrance_fade">Fade</string>
+    <string name="ambient_entrance_rise">Rise</string>
+    <string name="ambient_transport_style">Button style</string>
+    <string name="ambient_transport_circle">Circle</string>
+    <string name="ambient_transport_glass">Glass</string>
+    <string name="ambient_transport_plain">Plain</string>
+    <string name="ambient_transport_square">Square</string>
+    <string name="ambient_transport_pill">Pill</string>
+    <string name="ambient_progress_style">Progress style</string>
+    <string name="ambient_progress_bar">Bar</string>
+    <string name="ambient_progress_thin">Thin</string>
+    <string name="ambient_progress_thick">Thick</string>
+    <string name="ambient_progress_hidden">Hidden</string>
+    <string name="ambient_show_progress">Show progress</string>
+    <string name="ambient_show_title">Show title</string>
+    <string name="ambient_show_artist">Show artist</string>
+    <string name="ambient_show_notifications">Notification icons</string>
+    <string name="ambient_show_close_button">Close button</string>
+    <string name="ambient_edge_padding">Edge padding</string>
+    <string name="ambient_gestures_group">Gestures</string>
+    <string name="ambient_long_press_customize">Long-press to customize</string>
+    <string name="ambient_long_press_customize_subtitle">Long-press an empty area of ambient to open this screen.</string>
+    <string name="ambient_double_tap_keyguard">Double-tap to lock screen</string>
+    <string name="ambient_double_tap_keyguard_subtitle">Double-tap an empty area to hand the phone back to the lock screen.</string>
+    <string name="ambient_haptics">Haptic feedback</string>
+    <string name="ambient_template_ios" translatable="false">iOS</string>
+    <string name="ambient_template_pixel" translatable="false">Pixel</string>
+    <string name="ambient_template_xiaomi" translatable="false">Xiaomi</string>
+    <string name="ambient_template_hyperos" translatable="false">HyperOS</string>
+    <string name="ambient_template_oppo" translatable="false">OPPO</string>
+    <string name="ambient_template_realme" translatable="false">realme</string>
+    <string name="ambient_template_coloros" translatable="false">ColorOS</string>
+    <string name="ambient_template_originos" translatable="false">OriginOS</string>
+    <string name="ambient_template_funtouch" translatable="false">Funtouch OS</string>
+    <string name="ambient_template_oxygenos" translatable="false">OxygenOS</string>
+    <string name="ambient_template_oneui" translatable="false">One UI</string>
+    <string name="ambient_template_nothing" translatable="false">Nothing</string>
+    <string name="ambient_template_magicos" translatable="false">MagicOS</string>
+    <string name="ambient_template_harmonyos" translatable="false">HarmonyOS</string>
+    <string name="ambient_template_bloom" translatable="false">LilyBloom Bloom</string>
 </resources>

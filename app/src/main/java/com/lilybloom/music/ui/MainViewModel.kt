@@ -364,7 +364,13 @@ class MainViewModel(
     /** What the loaded lyrics are for. */
     private var lyricsFor: List<Any>? = null
 
-    /** Called as the playing track changes; cheap no-op when already loaded. */
+    /**
+     * Called as the playing track changes; cheap no-op when already loaded.
+     * True only when this ask owns the held lyrics now (loaded, in flight, or
+     * kept across an Audio/Video pair), so the caller claims ownership after
+     * acceptance, never before. A durationless ask for a new track clears the
+     * previous track's lines instead of leaving them under the new title.
+     */
     fun loadLyrics(
         videoId: String,
         title: String,
@@ -372,7 +378,8 @@ class MainViewModel(
         durationMs: Long,
         album: String? = null,
         localUri: String? = null,
-    ) {
+        queueEntryId: String? = null,
+    ): Boolean {
         val sources = if (AppSettings.syncedLyrics.value) {
             AppSettings.lyricsSources.value
         } else {
@@ -382,8 +389,40 @@ class MainViewModel(
             videoId, title, artist, durationMs, sources,
             AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
         )
-        if (lyricsFor == key) return
-        if (localUri == null && durationMs <= 0L) return
+        if (lyricsFor == key) return true
+        // One logical track: the pair's held or in-flight document stays,
+        // isolated to the queue entry the pair was made on.
+        val held = currentLyricsRequest
+        val pair = _versionPair.value
+        if (held != null && held.videoId != videoId && pair != null &&
+            pair.involves(held.videoId) && pair.involves(videoId) &&
+            pair.original.queueEntryId != null &&
+            pair.original.queueEntryId == queueEntryId &&
+            lyricsFor?.drop(4) == key.drop(4) &&
+            (_lyrics.value != null || lyricsJob?.isActive == true)
+        ) {
+            return true
+        }
+        if (localUri == null && durationMs <= 0L && sources.isNotEmpty()) {
+            if (held?.videoId != videoId) {
+                // New track, no duration yet: the old lines are not its.
+                lyricsGeneration += 1
+                lyricsFor = null
+                currentLyricsRequest = null
+                selectedLyricsSource = null
+                manualLyricsJobs.values.forEach(Job::cancel)
+                manualLyricsJobs.clear()
+                lyricsProviderResults.clear()
+                _lyricsProviderStates.value =
+                    LyricsSource.entries.associateWith { LyricsProviderState.NOT_FETCHED }
+                _lyrics.value = null
+                _lyricsSource.value = null
+                _lyricsChecked.value = false
+                lyricsJob?.cancel()
+                lyricsJob = null
+            }
+            return false
+        }
         lyricsFor = key
         lyricsGeneration += 1
         val generation = lyricsGeneration
@@ -399,7 +438,7 @@ class MainViewModel(
         lyricsJob?.cancel()
         if (sources.isEmpty()) {
             _lyricsChecked.value = true
-            return
+            return true
         }
         _lyricsChecked.value = false
         lyricsJob = viewModelScope.launch {
@@ -441,6 +480,7 @@ class MainViewModel(
             }
             _lyricsChecked.value = true
         }
+        return true
     }
 
     /** Selects a provider from the player drawer. */

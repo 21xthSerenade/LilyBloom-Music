@@ -17,7 +17,7 @@ class VisualPerformancePolicyTest {
             reduceDynamicBlur = false,
         )
         assertEquals(VisualQuality.High, policy.quality)
-        assertEquals(48L, policy.backdropRecordCadenceMs)
+        assertEquals(64L, policy.backdropRecordCadenceMs)
     }
 
     @Test
@@ -55,9 +55,17 @@ class VisualPerformancePolicyTest {
     @Test
     fun `governor uses refresh budget at 120hz`() {
         val logic = FrameGovernorLogic(120f)
-        // 16.7ms misses a 120Hz vsync; two slow frames drop one tier.
-        assertEquals(2, logic.onFrame(16.7f))
+        // 16.7ms misses a 120Hz vsync; sustained slow frames drop a tier.
+        repeat(5) { assertEquals(2, logic.onFrame(16.7f)) }
         assertEquals(1, logic.onFrame(16.7f))
+    }
+
+    @Test
+    fun `governor ignores a lone hitch`() {
+        val logic = FrameGovernorLogic(60f)
+        assertEquals(2, logic.onFrame(40f))
+        repeat(10) { assertEquals(2, logic.onFrame(16.7f)) }
+        assertEquals(2, logic.onFrame(40f))
     }
 
     @Test
@@ -65,13 +73,15 @@ class VisualPerformancePolicyTest {
         val logic = FrameGovernorLogic(60f)
         assertEquals(2, logic.onFrame(16.7f))
         assertEquals(2, logic.onFrame(500f))
+        assertEquals(2, logic.onFrame(40f))
+        assertEquals(2, logic.onFrame(40f))
         assertEquals(1, logic.onFrame(40f))
     }
 
     @Test
     fun `governor recovers after four clean seconds`() {
         val logic = FrameGovernorLogic(90f)
-        logic.onFrame(30f)
+        repeat(3) { logic.onFrame(30f) }
         assertEquals(1, logic.quality)
         repeat(359) { logic.onFrame(11.1f) }
         assertEquals(1, logic.quality)
@@ -84,7 +94,7 @@ class VisualPerformancePolicyTest {
         logic.refreshRateHz = 60f
         repeat(4) { assertEquals(2, logic.onFrame(16.7f)) }
         logic.refreshRateHz = 120f
-        assertEquals(2, logic.onFrame(16.7f))
+        repeat(5) { assertEquals(2, logic.onFrame(16.7f)) }
         assertEquals(1, logic.onFrame(16.7f))
     }
 }

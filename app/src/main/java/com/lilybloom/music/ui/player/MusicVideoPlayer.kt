@@ -347,14 +347,16 @@ object MusicVideoEngine {
                 refused.clear()
                 ageGated.clear()
                 stepDown.clear()
-                refresh()
+                refresh(explicitIntent = true)
             }
         }
         scope.launch {
-            AppSettings.preferMusicOnly.drop(1).collect { refresh() }
+            AppSettings.preferMusicOnly.drop(1).collect { refresh(explicitIntent = true) }
         }
         scope.launch {
-            MusicOnlyPlayback.pictureChanges.drop(1).collect { refresh() }
+            MusicOnlyPlayback.pictureChanges.drop(1).collect {
+                refresh(explicitIntent = true)
+            }
         }
     }
 
@@ -406,7 +408,7 @@ object MusicVideoEngine {
             append("\nphase=").append(phase)
             append(" resolveTimeoutMs=").append(VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS)
             append(" firstFrameTimeoutMs=").append(VideoLifecyclePolicy.FIRST_FRAME_TIMEOUT_MS)
-            append(" bufferBytesCap=").append(VideoLifecyclePolicy.targetBufferBytes(AUTO_HEIGHT))
+            append(" bufferBytesCap=").append(playerBufferBytes)
             append(" surfaces=").append(surfaces.map { it.priority }.toString())
             append(" frameOnSurface=").append(_frameOn.value != null)
             append("\ndecoderState=").append(exo?.playbackState ?: -1)
@@ -431,6 +433,9 @@ object MusicVideoEngine {
 
     /** What the loaded stream was asked for, so a failed high one can step down once. */
     private var loadedCap = 0
+
+    /** Byte ceiling the live player was built with; LoadControl is immutable. */
+    private var playerBufferBytes = 0
 
     /** Videos stepped down after a decode/stream failure: the cap to stay at or under. */
     private val stepDown = LinkedHashMap<String, Int>()
@@ -683,15 +688,19 @@ object MusicVideoEngine {
         scheduleGraceRelease()
     }
 
-    private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(
-        context,
-        DefaultRenderersFactory(context).setEnableDecoderFallback(true),
-    )
+    private fun ensurePlayer(context: Context): ExoPlayer = player ?: run {
+        // Byte ceiling follows the held quality, not just Auto: a held
+        // 1080p stream under the 720p ceiling rebuffers on size alone.
+        val capHeight = maxOf(AUTO_HEIGHT, _quality.value.held ?: AUTO_HEIGHT)
+        playerBufferBytes = VideoLifecyclePolicy.targetBufferBytes(capHeight)
+        ExoPlayer.Builder(
+            context,
+            DefaultRenderersFactory(context).setEnableDecoderFallback(true),
+        )
         .setLoadControl(
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(12_000, 45_000, 800, 1_200)
-                // Byte ceiling for the Auto cap; size wins over duration.
-                .setTargetBufferBytes(VideoLifecyclePolicy.targetBufferBytes(AUTO_HEIGHT))
+                .setTargetBufferBytes(playerBufferBytes)
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build(),
         )
@@ -705,6 +714,7 @@ object MusicVideoEngine {
             setVideoFrameMetadataListener(frameMetadataListener)
         }
         .also { player = it }
+    }
 
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
@@ -738,9 +748,19 @@ object MusicVideoEngine {
         return raw
     }
 
-    private fun refresh(newPlay: Boolean = false) {
+    private fun refresh(newPlay: Boolean = false, explicitIntent: Boolean = false) {
         val raw = rawWanted()
-        if (newPlay || raw?.videoId != lastWantedId) {
+        // A null with no current item is a transient unknown (swap, attach
+        // race), not a verdict: it must not erase the held intent.
+        val itemKnown = controller?.currentMediaItem != null
+        if (explicitIntent && raw != null) {
+            // The listener or session asked again: a settled no-picture
+            // verdict for this play no longer stands.
+            lastWantedId = raw.videoId
+            forgetVerdict(raw.videoId)
+        } else if ((newPlay || raw?.videoId != lastWantedId) &&
+            (raw != null || itemKnown)
+        ) {
             lastWantedId = raw?.videoId
             raw?.let { forgetVerdict(it.videoId) }
         }
@@ -758,6 +778,10 @@ object MusicVideoEngine {
                     load(song.videoId)
                 }
                 loadJob?.isActive == true && inFlightId == song.videoId -> Unit
+                // Intent survived but its source did not (cancelled resolve,
+                // released player): reload instead of resuming nothing.
+                !sourceIsCurrent() ||
+                    player?.playbackState == Player.STATE_IDLE -> load(song.videoId)
                 capFor(song.videoId) != loadedCap && sourceIsCurrent() ->
                     scheduleCapReevaluation()
                 else -> resumeInPlace()
@@ -829,6 +853,13 @@ object MusicVideoEngine {
         stepDown.remove(id)
         capFallbackId = null
         capFallbackUntilMs = 0L
+        val neededBytes = VideoLifecyclePolicy.targetBufferBytes(
+            maxOf(AUTO_HEIGHT, height ?: AUTO_HEIGHT),
+        )
+        if (player != null && neededBytes > playerBufferBytes) {
+            // LoadControl cannot grow in place; rebuild under the new cap.
+            unload(releasePlayer = true)
+        }
         load(id)
     }
 
@@ -951,6 +982,12 @@ object MusicVideoEngine {
                         surfaces.isNotEmpty() && rawWanted()?.videoId == videoId
                     ) {
                         load(videoId)
+                    } else if (generation == loadGeneration && loadedId == null &&
+                        (surfaces.isEmpty() || controller?.currentMediaItem == null)
+                    ) {
+                        // Retry owed, just nowhere to show it yet.
+                        loadedId = videoId
+                        deferLoad(videoId)
                     }
                 } else {
                     _unavailable.value = _unavailable.value + videoId
@@ -1005,10 +1042,10 @@ object MusicVideoEngine {
                 videoId = videoId,
             )
             if (!mayPrepare) {
-                if (surfaces.isEmpty() && generation == loadGeneration) {
-                    deferredLoadId = videoId
-                    needsReload = true
-                    phase = VideoLifecyclePolicy.Phase.Deferred
+                if (generation == loadGeneration &&
+                    (surfaces.isEmpty() || controller?.currentMediaItem == null)
+                ) {
+                    deferLoad(videoId)
                 } else if (generation == loadGeneration) {
                     failLoadBeforePrepare(videoId, cap, keepCurrent)
                 }
@@ -1120,6 +1157,8 @@ object MusicVideoEngine {
                 rawWanted()?.videoId == videoId
             ) {
                 load(videoId)
+            } else if (surfaces.isEmpty() || controller?.currentMediaItem == null) {
+                deferLoad(videoId)
             } else {
                 loadedId = null
                 phase = VideoLifecyclePolicy.Phase.Idle
@@ -1174,7 +1213,26 @@ object MusicVideoEngine {
         return stream
     }
 
+    /** Holds [videoId] as owed intent until a surface and a wanted track return. */
+    private fun deferLoad(videoId: String) {
+        deferredLoadId = videoId
+        needsReload = true
+        phase = VideoLifecyclePolicy.Phase.Deferred
+    }
+
     private fun retainLoaded() {
+        // Transient unknown (no current item): keep the resolve and the
+        // intent; only a definite other track cancels it.
+        if (controller?.currentMediaItem == null) {
+            val owed = inFlightId ?: deferredLoadId
+                ?: loadedId?.takeIf { !sourceIsCurrent() }
+            if (owed != null && loadJob?.isActive != true) deferLoad(owed)
+            player?.playWhenReady = false
+            syncJob?.cancel()
+            syncJob = null
+            scheduleGraceRelease()
+            return
+        }
         // A resolve for a track nobody wants must not prepare later.
         if (loadJob?.isActive == true && inFlightId != rawWanted()?.videoId) {
             loadGeneration++
@@ -1232,6 +1290,7 @@ object MusicVideoEngine {
                 it.removeListener(playerListener)
                 it.release()
                 player = null
+                playerBufferBytes = 0
             }
         }
         trimRemembered()

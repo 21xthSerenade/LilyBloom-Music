@@ -138,6 +138,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.lilybloom.music.R
 import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricLine
@@ -145,6 +146,8 @@ import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
+import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.playback.PlaybackPosition
@@ -175,6 +178,27 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+/**
+ * The cover request Glass Stage draws: the portrait player's own rung,
+ * size, and memory-cache key. A separate 720 decode meant leaving Glass
+ * Stage reloaded the 1200 cover behind a blurry row-size placeholder.
+ */
+@Composable
+private fun rememberGlassCoverRequest(song: Song): ImageRequest {
+    val context = LocalContext.current
+    val url = song.artworkAt(PLAYER_ART_PX)
+    return remember(context, url) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .size(PLAYER_ART_PX)
+            .memoryCacheKeyExtra(
+                PLAYER_ART_MEMORY_CACHE_KEY_EXTRA,
+                PLAYER_ART_PX.toString(),
+            )
+            .build()
+    }
+}
 
 /** Card/panel widths in dp for the width actually available after insets. */
 internal data class GlassStageLayout(
@@ -233,6 +257,8 @@ internal fun glassActiveLyricIndex(startTimesMs: List<Long>, wordPositionMs: Lon
 /** Every input that changes a measured lyric row height. */
 internal data class LyricMeasureKey(
     val index: Int,
+    val mainText: String,
+    val subText: String?,
     val current: Boolean,
     val textWidthPx: Int,
     val density: Float,
@@ -386,7 +412,9 @@ fun GlassStageHost(
             lyricSubMode = null; lyricSubLines = null; lyricSubLoading = false
             return@LaunchedEffect
         }
-        val identity = LyricsTranslation.subLyricsIdentity(song.videoId, sourceLines)
+        // Document identity only: swapping Audio/Video keeps the same
+        // lyrics, so romanization/translation must not reset with it.
+        val identity = LyricsTranslation.subLyricsIdentity("", sourceLines)
         if (lyricIdentity != null && lyricIdentity != identity) {
             lyricSubGeneration++
             lyricSubJob?.cancel()
@@ -405,10 +433,14 @@ fun GlassStageHost(
         lyricSubMode = mode; lyricSubLines = null; lyricSubLoading = true
         lyricSubJob?.cancel()
         val generation = ++lyricSubGeneration
-        val identity = lyricIdentity
+        // Resolve identity now, not from a possibly stale effect pass:
+        // toggling right after a track change must not cache or compare
+        // against the previous document.
+        val identity = LyricsTranslation.subLyricsIdentity("", sourceLines)
+        lyricIdentity = identity
         lyricSubJob = scope.launch {
             val target = translationTarget()
-            val cacheId = identity ?: song.videoId
+            val cacheId = identity
             val result = when (mode) {
                 "roman" -> (LyricsTranslation.romanize(cacheId, sourceLines, target)
                     as? LyricsTranslation.RomanizationResult.Romanized)?.lines
@@ -420,6 +452,8 @@ fun GlassStageHost(
             ) {
                 lyricSubLines = result; lyricSubLoading = false
                 if (result == null) lyricSubMode = null
+            } else if (generation == lyricSubGeneration) {
+                lyricSubLoading = false
             }
         }
     }
@@ -457,10 +491,10 @@ fun GlassStageHost(
             try {
                 val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
                 val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-v9-person.png")
-                val miganBackgroundFile = File(dir, "$key-v9-migan-background.png")
-                val blurBackgroundFile = File(dir, "$key-v9-blur-background.png")
-                val boundsFile = File(dir, "$key-v9-bounds.txt")
+                val personFile = File(dir, "$key-v10-person.png")
+                val miganBackgroundFile = File(dir, "$key-v10-migan-background.png")
+                val blurBackgroundFile = File(dir, "$key-v10-blur-background.png")
+                val boundsFile = File(dir, "$key-v10-bounds.txt")
                 suspend fun readCached(backgroundFile: File): PosterSubjectCutout? =
                     withContext(Dispatchers.IO) {
                         if (!personFile.exists() || !backgroundFile.exists() ||
@@ -829,6 +863,7 @@ fun GlassStageHost(
     val stableSelectAudio = remember { { selectAudioState.value() } }
     val stableSelectVideo = remember { { selectVideoState.value() } }
     val sheetBackdrop = rememberLayerBackdrop()
+    val coverRequest = rememberGlassCoverRequest(song)
     var coverReadyUrl by remember { mutableStateOf<String?>(null) }
     val visualPolicy = rememberVisualPerformancePolicy()
     if (stage != GlassStageStage.Active) {
@@ -846,8 +881,8 @@ fun GlassStageHost(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().blur((28f * visualPolicy.fullscreenBlurScale).dp))
                 } else {
-                    AsyncImage(song.artworkAt(720), null, contentScale = ContentScale.Crop,
-                        onSuccess = { coverReadyUrl = song.artworkAt(720) },
+                    AsyncImage(coverRequest, null, contentScale = ContentScale.Crop,
+                        onSuccess = { coverReadyUrl = song.artworkAt(PLAYER_ART_PX) },
                         modifier = Modifier.fillMaxSize().blur((28f * visualPolicy.fullscreenBlurScale).dp))
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
@@ -942,13 +977,13 @@ fun GlassStageHost(
             Modifier.fillMaxSize().layerBackdrop(
                 backdrop,
                 listOf(
-                    song.artworkAt(720), usePhoto, depthOn, photo.bitmap,
+                    song.artworkAt(PLAYER_ART_PX), usePhoto, depthOn, photo.bitmap,
                     photo.cutout?.background, photo.scale, photo.offsetX, photo.offsetY,
                     visualPolicy.fullscreenBlurScale, coverReadyUrl,
                 ),
             ),
         ) {
-            GlassStageBase(song, photo, usePhoto, depthOn, tilt) { coverReadyUrl = song.artworkAt(720) }
+            GlassStageBase(song, photo, usePhoto, depthOn, tilt) { coverReadyUrl = song.artworkAt(PLAYER_ART_PX) }
         }
         CompositionLocalProvider(LocalAppBackdrop provides backdrop, LocalLiquidGlassStaticCache provides true) {
             BoxWithConstraints(
@@ -1371,11 +1406,12 @@ private fun GlassStageBase(
     onCoverLoaded: () -> Unit = {},
 ) {
     val policy = rememberVisualPerformancePolicy()
+    val coverRequest = rememberGlassCoverRequest(song)
     val bitmap = photo.bitmap
     if (!usePhoto || bitmap == null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             AsyncImage(
-                model = song.artworkAt(720),
+                model = coverRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onSuccess = { onCoverLoaded() },
@@ -1388,7 +1424,7 @@ private fun GlassStageBase(
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             val artSize = minOf(maxHeight * 0.78f, maxWidth * 0.40f)
             AsyncImage(
-                model = song.artworkAt(720),
+                model = coverRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.align(Alignment.Center).offset(x = (-24).dp)
@@ -1718,7 +1754,7 @@ private fun GlassStageSongCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
         GlassStageArtwork(
-            thumbnailUrl = song.artworkAt(480),
+            thumbnailUrl = song.artworkAt(720),
             videoId = song.videoId,
             isVideo = isVideo,
             shownIsVideo = shownIsVideo,
@@ -2041,8 +2077,15 @@ private fun GlassStageLyricsColumn(
     }
     val pairs = remember(lyrics, lyricSubLines) {
         val subByTime = lyricSubLines.orEmpty().associateBy { it.timeMs }
+        val sameCount = lyricSubLines?.size == lyrics?.size
         lyrics.orEmpty().mapIndexed { index, line ->
-            val subLine = subByTime[line.timeMs] ?: lyricSubLines?.getOrNull(index)
+            // Equal counts pair by index, so duplicate timestamps do not
+            // collapse onto one subline; otherwise fall back to time.
+            val subLine = if (sameCount) {
+                lyricSubLines?.getOrNull(index)
+            } else {
+                subByTime[line.timeMs] ?: lyricSubLines?.getOrNull(index)
+            }
             val sub = listOfNotNull(
                 subLine?.text?.takeIf { it.isNotBlank() && it != line.text },
                 subLine?.background?.text?.takeIf {
@@ -2111,6 +2154,8 @@ private fun GlassStageLyricsColumn(
             val current = index == currentIndex
             val key = LyricMeasureKey(
                 index = index,
+                mainText = pairs[index].first.text,
+                subText = pairs[index].second,
                 current = current,
                 textWidthPx = textWidthPx,
                 density = density.density,
@@ -2282,7 +2327,7 @@ private fun GlassStageQueueColumn(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AsyncImage(item.artworkAt(96), null, contentScale = ContentScale.Crop,
+                    AsyncImage(item.artworkAt(192), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = Color.White, maxLines = 1,
@@ -2375,7 +2420,7 @@ private fun GlassStageDisplayOption(
                     RoundedCornerShape(14.dp),
                 ),
         ) {
-            AsyncImage(song.artworkAt(480), null, contentScale = ContentScale.Crop,
+            AsyncImage(song.artworkAt(720), null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize())
             if (landscape) {
                 Row(

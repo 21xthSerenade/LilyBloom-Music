@@ -23,33 +23,55 @@ internal object MusicVideoCache {
      * video is kept even if it alone exceeds it; the next load evicts it.
      * Call off the main thread.
      */
+    /** Last eviction scan; the pool evictor still bounds total bytes. */
+    @Volatile
+    private var lastEvictAtMs = 0L
+
+    @Volatile
+    private var lastEvictQuota = -1L
+
     fun evictOverQuota(activeVideoId: String) {
         val diskCache = AudioCache.sharedCache() ?: return
+        val quota = VideoLifecyclePolicy.videoCacheQuotaBytes(
+            AppSettings.audioCacheLimitBytes.value,
+        )
+        // Scanning every cache key on each load stalls rapid skips; the
+        // sub-quota may overshoot briefly, the pool cap never does. A
+        // shrunken quota always rescans.
+        val now = System.currentTimeMillis()
+        if (quota >= lastEvictQuota && now - lastEvictAtMs < EVICT_THROTTLE_MS) {
+            return
+        }
+        lastEvictAtMs = now
+        lastEvictQuota = quota
         runCatching {
-            val quota = VideoLifecyclePolicy.videoCacheQuotaBytes(
-                AppSettings.audioCacheLimitBytes.value,
-            )
             val keepPrefix = "music-video:$activeVideoId:"
-            val entries = diskCache.keys
-                .filter { it.startsWith("music-video:") && !it.startsWith(keepPrefix) }
-                .map { key ->
-                    val spans = diskCache.getCachedSpans(key)
-                    Triple(
+            val entries = ArrayList<Triple<String, Long, Long>>()
+            var activeBytes = 0L
+            // One pass over the keys, active and evictable together.
+            for (key in diskCache.keys) {
+                if (!key.startsWith("music-video:")) continue
+                val spans = diskCache.getCachedSpans(key)
+                val bytes = spans.fold(0L) { total, span -> total + span.length }
+                if (key.startsWith(keepPrefix)) {
+                    // Active bytes count toward the quota, never evicted.
+                    activeBytes += bytes
+                } else {
+                    entries += Triple(
                         key,
-                        spans.fold(0L) { total, span -> total + span.length },
+                        bytes,
                         spans.maxOfOrNull { it.lastTouchTimestamp } ?: 0L,
                     )
                 }
-            // Active bytes count toward the quota but are never evicted here.
-            val activeBytes = diskCache.keys
-                .filter { it.startsWith(keepPrefix) }
-                .fold(0L) { total, key -> total + diskCache.getCachedSpans(key).fold(0L) { sum, span -> sum + span.length } }
+            }
             val evict = VideoLifecyclePolicy.cacheEvictions(
                 entries, (quota - activeBytes).coerceAtLeast(0L),
             )
             evict.forEach { diskCache.removeResource(it) }
         }
     }
+
+    private const val EVICT_THROTTLE_MS = 60_000L
 
     fun dataSourceFactory(
         upstream: DataSource.Factory,

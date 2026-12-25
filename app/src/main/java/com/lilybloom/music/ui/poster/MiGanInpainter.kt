@@ -37,6 +37,9 @@ internal object MiGanInpainter {
             "179a35d8e8a518f6253f9c42fc9b412c6438cf7c/migan_fp16.tflite?download=true"
     private const val SIZE = 512
 
+    /** Largest tile side fed to the 512 model; see prepare(). */
+    private const val MAX_TILE_SIDE = 896
+
     @Volatile
     private var verifiedSignature: String? = null
 
@@ -186,7 +189,10 @@ internal object MiGanInpainter {
                 val pixels = IntArray(photo.width * photo.height)
                 out.getPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
                 val buffers = TileBuffers(prepared.side)
-                val covered = BooleanArray(photo.width * photo.height)
+                // Overlap blend state over the tile union only: the packed
+                // running average of generated colours and its weight sum.
+                // First-tile-wins left a hard seam where tiles overlapped.
+                val blend = BlendState(prepared)
                 for (tile in prepared.tiles) {
                     currentCoroutineContext().ensureActive()
                     buildInput(photo, prepared, tile, buffers)
@@ -212,8 +218,11 @@ internal object MiGanInpainter {
                     }
                     currentCoroutineContext().ensureActive()
                     withContext(Dispatchers.Default) {
-                        compositeTile(photo, prepared, tile, output!!, pixels, buffers, covered)
+                        accumulateTile(photo, prepared, tile, output!!, buffers, blend)
                     }
+                }
+                withContext(Dispatchers.Default) {
+                    compositeBlend(photo, prepared, pixels, blend)
                 }
                 out.setPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
                 out
@@ -294,7 +303,18 @@ internal object MiGanInpainter {
         val dilated: IntArray,
         val feathered: IntArray,
         val tiles: List<Tile>,
+        /** Tile union bounds, the blend state's extent. */
+        val unionLeft: Int,
+        val unionTop: Int,
+        val unionWidth: Int,
+        val unionHeight: Int,
     )
+
+    /** Running weighted average of generated colours over the tile union. */
+    private class BlendState(prepared: Prepared) {
+        val average = IntArray(prepared.unionWidth * prepared.unionHeight)
+        val weight = FloatArray(prepared.unionWidth * prepared.unionHeight)
+    }
 
     /** Reused per-tile scratch, allocated once per session. */
     private class TileBuffers(side: Int) {
@@ -313,28 +333,55 @@ internal object MiGanInpainter {
         val alpha = IntArray(width * height)
         subject.getPixels(alpha, 0, width, 0, 0, width, height)
         for (i in alpha.indices) {
-            alpha[i] = if (Color.alpha(alpha[i]) > 12) 255 else 0
+            alpha[i] = Color.alpha(alpha[i])
         }
+        // Tile placement follows the strong subject only. The hole keeps
+        // the low threshold below, but stray low alpha (petals, cloud
+        // wisps, min-max noise) must not stretch the tile grid over the
+        // whole frame: that tiled generated patches across clean sky.
         var left = width
         var right = -1
         var top = height
         var bottom = -1
+        var faintLeft = width
+        var faintRight = -1
+        var faintTop = height
+        var faintBottom = -1
         for (y in 0 until height) {
             val row = y * width
             for (x in 0 until width) {
-                if (alpha[row + x] > 12) {
-                    if (x < left) left = x
-                    if (x > right) right = x
-                    if (y < top) top = y
-                    if (y > bottom) bottom = y
+                val a = alpha[row + x]
+                if (a > 12) {
+                    if (x < faintLeft) faintLeft = x
+                    if (x > faintRight) faintRight = x
+                    if (y < faintTop) faintTop = y
+                    if (y > faintBottom) faintBottom = y
+                    if (a > 64) {
+                        if (x < left) left = x
+                        if (x > right) right = x
+                        if (y < top) top = y
+                        if (y > bottom) bottom = y
+                    }
                 }
             }
         }
+        if (right < left || bottom < top) {
+            left = faintLeft; right = faintRight; top = faintTop; bottom = faintBottom
+        }
         if (right < left || bottom < top) return null
         // Square tiles must cover the whole subject: one centred crop left
-        // subject parts outside it in the background as residue.
-        val side = minOf(width, height)
-        val radius = (side / 48).coerceIn(12, 36)
+        // subject parts outside it in the background as residue. The side
+        // is capped near the model's 512 input: a full-height tile is
+        // generated at 512 and stretched back, which reads as smeared
+        // tile texture. 896 keeps context and sharpness (VM contact
+        // sheet on the Zenitsu sample: 1152 smeared, 640 ghosted).
+        val side = minOf(width, height, MAX_TILE_SIDE)
+        val radius = (minOf(width, height) / 48).coerceIn(12, 36)
+        // The hole itself stays low-threshold so faint subject edges and
+        // foreground fragments inside a tile are still replaced.
+        for (i in alpha.indices) {
+            alpha[i] = if (alpha[i] > 12) 255 else 0
+        }
         val scratch = IntArray(alpha.size)
         val dilated = IntArray(alpha.size)
         dilateAlpha(alpha, scratch, dilated, width, height, radius)
@@ -343,18 +390,16 @@ internal object MiGanInpainter {
         boxBlurAlpha(dilated, scratch, feathered, width, height, 8)
         val margin = (side * 0.12f).roundToInt()
         fun starts(lo: Int, hi: Int, limit: Int): List<Int> {
-            val start = (lo - margin).coerceAtLeast(0)
-            val end = (hi + margin).coerceAtMost(limit)
-            if (end - start <= side) return listOf(start.coerceAtMost(limit - side))
-            val out = ArrayList<Int>()
-            var x = start
-            while (true) {
-                x = x.coerceAtMost(limit - side)
-                out += x
-                if (x + side >= end) break
-                x += (side * 0.75f).roundToInt()
+            // Evenly spaced: stepping then clamping produced a near
+            // duplicate final tile (864 then 896) and a thin seam strip.
+            val first = (lo - margin).coerceIn(0, limit - side)
+            val last = (hi + margin - side).coerceIn(first, limit - side)
+            if (last <= first) return listOf(first)
+            val step = (side * 0.75f).roundToInt().coerceAtLeast(1)
+            val count = (last - first + step - 1) / step + 1
+            return List(count) { i ->
+                first + (last - first) * i / (count - 1)
             }
-            return out
         }
         val tiles = ArrayList<Tile>()
         for (cropTop in starts(top, bottom, height)) {
@@ -369,11 +414,16 @@ internal object MiGanInpainter {
                 if (holeCount > 0) tiles += Tile(cropLeft, cropTop)
             }
         }
-        return if (tiles.isEmpty()) {
-            null
-        } else {
-            Prepared(side, dilated, feathered, tiles)
-        }
+        if (tiles.isEmpty()) return null
+        val unionLeft = tiles.minOf { it.left }
+        val unionTop = tiles.minOf { it.top }
+        return Prepared(
+            side, dilated, feathered, tiles,
+            unionLeft = unionLeft,
+            unionTop = unionTop,
+            unionWidth = tiles.maxOf { it.left } + side - unionLeft,
+            unionHeight = tiles.maxOf { it.top } + side - unionTop,
+        )
     }
 
     private fun buildInput(
@@ -416,14 +466,19 @@ internal object MiGanInpainter {
         }
     }
 
-    private fun compositeTile(
+    /**
+     * Folds one tile's generated colours into the blend average. Weight
+     * ramps down toward tile edges that fall inside the photo, so
+     * overlaps cross-fade instead of switching texture at a seam; edges
+     * on the photo border keep full weight.
+     */
+    private fun accumulateTile(
         photo: Bitmap,
         prepared: Prepared,
         tile: Tile,
         output: FloatArray,
-        pixels: IntArray,
         buffers: TileBuffers,
-        covered: BooleanArray,
+        blend: BlendState,
     ) {
         val side = prepared.side
         val plane = SIZE * SIZE
@@ -443,24 +498,76 @@ internal object MiGanInpainter {
         scaled.getPixels(buffers.generatedCrop, 0, side, 0, 0, side, side)
         if (scaled !== generated) scaled.recycle()
         generated.recycle()
-        // Full replace inside the dilated hole, feather only outside it.
-        // Blending the original back in at the rim or at tile edges left
-        // a visible subject residue over the generated background.
+        val ramp = (side / 6).coerceAtLeast(32).toFloat()
+        fun edgeWeight(pos: Int, atPhotoEdge: Boolean): Float =
+            if (atPhotoEdge) 1f else (pos / ramp).coerceIn(0.02f, 1f)
         for (y in 0 until side) {
-            val targetRow = (tile.top + y) * photo.width + tile.left
+            val photoY = tile.top + y
+            val weightY = minOf(
+                edgeWeight(y, tile.top == 0),
+                edgeWeight(side - 1 - y, tile.top + side >= photo.height),
+            )
+            val blendRow = (photoY - prepared.unionTop) * prepared.unionWidth
+            val holeRow = photoY * photo.width
             val sourceRow = y * side
             for (x in 0 until side) {
-                val index = targetRow + x
-                if (covered[index]) continue
-                val hole = prepared.feathered[index]
-                if (hole <= 2 && prepared.dilated[index] == 0) continue
-                val raw = (hole / 255f).coerceIn(0f, 1f)
+                val photoX = tile.left + x
+                val holeIndex = holeRow + photoX
+                if (prepared.feathered[holeIndex] <= 2 &&
+                    prepared.dilated[holeIndex] == 0
+                ) {
+                    continue
+                }
+                val weight = weightY * minOf(
+                    edgeWeight(x, tile.left == 0),
+                    edgeWeight(side - 1 - x, tile.left + side >= photo.width),
+                )
+                val blendIndex = blendRow + (photoX - prepared.unionLeft)
+                val total = blend.weight[blendIndex] + weight
+                val generatedPixel = buffers.generatedCrop[sourceRow + x]
+                blend.average[blendIndex] = if (blend.weight[blendIndex] <= 0f) {
+                    generatedPixel
+                } else {
+                    val old = blend.average[blendIndex]
+                    val share = weight / total
+                    fun channel(a: Int, b: Int): Int =
+                        (a + (b - a) * share).roundToInt().coerceIn(0, 255)
+                    Color.rgb(
+                        channel(Color.red(old), Color.red(generatedPixel)),
+                        channel(Color.green(old), Color.green(generatedPixel)),
+                        channel(Color.blue(old), Color.blue(generatedPixel)),
+                    )
+                }
+                blend.weight[blendIndex] = total
+            }
+        }
+    }
+
+    /**
+     * Writes the blended generation over the hole. Full replace inside
+     * the dilated hole, feather only outside it: blending the original
+     * back in at the rim left visible subject residue.
+     */
+    private fun compositeBlend(
+        photo: Bitmap,
+        prepared: Prepared,
+        pixels: IntArray,
+        blend: BlendState,
+    ) {
+        for (y in 0 until prepared.unionHeight) {
+            val photoY = prepared.unionTop + y
+            val blendRow = y * prepared.unionWidth
+            val holeRow = photoY * photo.width
+            for (x in 0 until prepared.unionWidth) {
+                val blendIndex = blendRow + x
+                if (blend.weight[blendIndex] <= 0f) continue
+                val index = holeRow + prepared.unionLeft + x
+                val raw = (prepared.feathered[index] / 255f).coerceIn(0f, 1f)
                 var t = raw * raw * (3f - 2f * raw)
                 if (prepared.dilated[index] > 0) t = 1f
                 if (t <= 0f) continue
-                covered[index] = true
                 val from = pixels[index]
-                val to = buffers.generatedCrop[sourceRow + x]
+                val to = blend.average[blendIndex]
                 fun channel(a: Int, b: Int): Int =
                     (a + (b - a) * t).roundToInt().coerceIn(0, 255)
                 pixels[index] = Color.rgb(

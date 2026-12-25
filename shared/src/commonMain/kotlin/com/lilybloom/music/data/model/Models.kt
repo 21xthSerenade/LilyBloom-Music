@@ -242,7 +242,22 @@ fun String?.artworkAt(px: Int): String? {
     }
     val sized = this.replace(SIZE_HINT, "w$px-h$px")
     return when {
-        isGoogleImageHost(this) -> sized.replace(PARAM_SIZE_HINT, "=s$px")
+        isGoogleImageHost(this) -> {
+            val paramSized = sized.replace(PARAM_SIZE_HINT, "=s$px")
+            if (paramSized != sized || SIZE_HINT.containsMatchIn(sized)) {
+                paramSized
+            } else {
+                // No size hint at all: the server default is small, so
+                // state the rung explicitly instead of upscaling it.
+                val query = paramSized.indexOf('?')
+                if (query >= 0) {
+                    paramSized.substring(0, query) + "=w$px-h$px" +
+                        paramSized.substring(query)
+                } else {
+                    "$paramSized=w$px-h$px"
+                }
+            }
+        }
         isYouTubeThumbnailHost(this) -> upgradeYouTubeThumbnail(sized, px)
         else -> sized
     }

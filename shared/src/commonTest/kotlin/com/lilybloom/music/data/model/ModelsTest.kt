@@ -28,6 +28,14 @@ class ModelsTest {
             "https://lh3.googleusercontent.com/a/ACg8oc=s96-c".artworkAt(512),
         )
         assertEquals(
+            "https://lh3.googleusercontent.com/abc=w1200-h1200",
+            "https://lh3.googleusercontent.com/abc".artworkAt(1200),
+        )
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w720-h720?authuser=0",
+            "https://lh3.googleusercontent.com/abc?authuser=0".artworkAt(720),
+        )
+        assertEquals(
             "https://example.test/cover=s88.jpg",
             "https://example.test/cover=s88.jpg".artworkAt(512),
         )

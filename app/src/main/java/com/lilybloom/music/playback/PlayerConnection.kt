@@ -517,11 +517,17 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
 
     val foreground = rememberIsForeground()
     LaunchedEffect(controller, state.isPlaying, foreground) {
+        var tick = 0
         while (controller != null && state.isPlaying && foreground) {
             val live = StableSessionPlayer.running?.currentPosition ?: controller.currentPosition
-            position.report(live.coerceAtLeast(0L), isPlaying = controller.isPlaying)
-            val duration = controller.duration.coerceAtLeast(0L)
-            if (duration != state.durationMs) state = state.copy(durationMs = duration)
+            // This loop only runs while playing; duration settles once,
+            // so neither needs a controller read on every 100 ms tick.
+            position.report(live.coerceAtLeast(0L), isPlaying = true)
+            if (state.durationMs <= 0L || tick % 10 == 0) {
+                val duration = controller.duration.coerceAtLeast(0L)
+                if (duration != state.durationMs) state = state.copy(durationMs = duration)
+            }
+            tick++
             delay(100)
         }
     }

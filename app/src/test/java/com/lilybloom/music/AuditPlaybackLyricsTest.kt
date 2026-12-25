@@ -15,6 +15,7 @@ import com.lilybloom.music.data.versionLookupMissFor
 import com.lilybloom.music.playback.QueueFingerprint
 import com.lilybloom.music.playback.QueueFingerprintEntry
 import com.lilybloom.music.playback.matches
+import com.lilybloom.music.playback.matchesAnchor
 import com.lilybloom.music.playback.shouldPublishSwapRejection
 import com.lilybloom.music.playback.shouldRestoreSwapVolume
 import com.lilybloom.music.ui.VersionPairState
@@ -58,6 +59,23 @@ class AuditPlaybackLyricsTest {
             ),
         )
         assertFalse(base.matches(base.copy(currentIndex = 1)))
+    }
+
+    @Test
+    fun queueAnchorIsCheapAndStillNamesTheCurrentRow() {
+        val base = QueueFingerprint(
+            entries = listOf(entry("aaa", "e1", 0, 7), entry("bbb", "e2", 1, 7)),
+            currentIndex = 0,
+            repeatMode = 0,
+        )
+        assertTrue(base.matchesAnchor(2, 0, 0, entry("aaa", "e1", 0, 7)))
+        // Count, position, repeat, or the current occurrence changing
+        // breaks the anchor; an edit elsewhere is for the full check.
+        assertFalse(base.matchesAnchor(3, 0, 0, entry("aaa", "e1", 0, 7)))
+        assertFalse(base.matchesAnchor(2, 1, 0, entry("bbb", "e2", 1, 7)))
+        assertFalse(base.matchesAnchor(2, 0, 1, entry("aaa", "e1", 0, 7)))
+        assertFalse(base.matchesAnchor(2, 0, 0, entry("aaa", "e9", 0, 7)))
+        assertFalse(base.matchesAnchor(2, 0, 0, null))
     }
 
     @Test

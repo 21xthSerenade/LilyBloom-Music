@@ -163,15 +163,17 @@ internal fun visualPerformancePolicy(
         glassPerformance || weakTier || governorQuality == 1 -> VisualQuality.Balanced
         else -> VisualQuality.High
     }
+    // Root capture cadence matches the shared-blur cadence that consumes
+    // it; recording the whole page faster than that is wasted work.
     return when (quality) {
         VisualQuality.High -> VisualPerformancePolicy(
-            quality, 1f, 1f, 1f, 48L, true, 16L,
+            quality, 1f, 1f, 1f, 64L, true, 16L,
         )
         VisualQuality.Balanced -> VisualPerformancePolicy(
-            quality, 0.7f, 0.6f, 0.75f, 96L, false, 24L,
+            quality, 0.7f, 0.6f, 0.75f, 128L, false, 24L,
         )
         VisualQuality.Performance -> VisualPerformancePolicy(
-            quality, 0.45f, 0.35f, 0.5f, 160L, false, 33L,
+            quality, 0.45f, 0.35f, 0.5f, 192L, false, 33L,
         )
     }
 }
@@ -204,17 +206,25 @@ internal class FrameGovernorLogic(refreshRateHz: Float = 60f) {
             frameMs <= 0f || frameMs > 250f -> {
                 slowFrames = 0; cleanFrames = 0
             }
-            // Heavy frame: drop at once so touch/scroll keep priority.
+            // Sustained load drops a tier, a lone hitch does not: every
+            // quality change recomposes the app policy and every glass
+            // surface and re-records the shared blur, so flapping on
+            // single slow frames cost more than the glass it saved.
             frameMs > budgetMs * 2.05f -> {
-                cleanFrames = 0; slowFrames = 0
-                if (quality > 0) quality--
+                cleanFrames = 0
+                slowFrames += 2
+                if (slowFrames >= SLOW_SCORE_TO_DROP && quality > 0) {
+                    quality--; slowFrames = 0
+                }
             }
             frameMs > budgetMs * 1.2f -> {
                 cleanFrames = 0
-                if (++slowFrames >= 2 && quality > 0) { quality--; slowFrames = 0 }
+                if (++slowFrames >= SLOW_SCORE_TO_DROP && quality > 0) {
+                    quality--; slowFrames = 0
+                }
             }
             else -> {
-                slowFrames = 0
+                if (slowFrames > 0) slowFrames--
                 // About four clean seconds raise quality one tier.
                 if (++cleanFrames >= (refreshRateHz * 4f).toInt() && quality < 2) {
                     quality++; cleanFrames = 0
@@ -222,6 +232,11 @@ internal class FrameGovernorLogic(refreshRateHz: Float = 60f) {
             }
         }
         return quality
+    }
+
+    private companion object {
+        /** Slow score that drops one tier: ~6 slow or 3 heavy frames. */
+        const val SLOW_SCORE_TO_DROP = 6
     }
 }
 

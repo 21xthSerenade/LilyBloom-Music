@@ -56,7 +56,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.mutableFloatStateOf
@@ -469,48 +468,74 @@ private fun AmbientGuideStep(
 
 // ---- customization ----
 
-/** The ambient player's own style, under its switch. */
+private enum class AmbientTab {
+    TEMPLATES, CLOCK, BACKGROUND, EFFECTS, FONT, COLOR, MOTION, LAYOUT
+}
+
+/**
+ * The ambient player's own style, under its switch: a live preview over
+ * the same tabs the lock-screen customizer offers.
+ */
 @Composable
 private fun AmbientCustomization() {
     val context = LocalContext.current
     remember(context) { AmbientPreferences.style(context) }
     val style by AmbientPreferences.style.collectAsStateWithLifecycle()
-    var showFontPopup by rememberSaveable { mutableStateOf(false) }
+    var tabName by rememberSaveable { mutableStateOf(AmbientTab.TEMPLATES.name) }
+    val tab = runCatching { AmbientTab.valueOf(tabName) }
+        .getOrDefault(AmbientTab.TEMPLATES)
+    var fontPopupFor by rememberSaveable { mutableStateOf<String?>(null) }
     var customColorFor by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun update(transform: (AmbientStyle) -> AmbientStyle) {
-        AmbientPreferences.updateStyle(context, transform)
+        AmbientPreferences.setStyle(context, style.edited(transform))
     }
 
-    if (showFontPopup) {
+    fontPopupFor?.let { which ->
         LyricFontPickerPopup(
-            title = stringResource(R.string.dynamic_island_lyric_font),
-            selectedChoice = style.fontChoice,
+            title = stringResource(
+                if (which == "clock") {
+                    R.string.ambient_clock_font
+                } else {
+                    R.string.dynamic_island_lyric_font
+                },
+            ),
+            selectedChoice = if (which == "clock") {
+                style.clockFontChoice
+            } else {
+                style.fontChoice
+            },
             selectedImportedPath = style.fontImportedPath,
             onSelect = { choiceId, path ->
                 update {
-                    it.copy(
-                        fontChoice = choiceId,
-                        fontImportedPath = path ?: it.fontImportedPath,
-                    )
+                    if (which == "clock") {
+                        it.copy(clockFontChoice = choiceId)
+                    } else {
+                        it.copy(
+                            fontChoice = choiceId,
+                            fontImportedPath = path ?: it.fontImportedPath,
+                        )
+                    }
                 }
             },
-            onDismiss = { showFontPopup = false },
+            onDismiss = { fontPopupFor = null },
         )
     }
     customColorFor?.let { which ->
         AmbientCustomColorPopup(
-            initialArgb = if (which == "accent") {
-                style.accentColorArgb
-            } else {
-                style.textColorArgb
+            initialArgb = when (which) {
+                "accent" -> style.accentColorArgb
+                "clock" -> style.resolvedClockColorArgb()
+                "background" -> style.backgroundColorArgb
+                else -> style.textColorArgb
             },
             onPick = { argb ->
                 update {
-                    if (which == "accent") {
-                        it.copy(accentColorArgb = argb)
-                    } else {
-                        it.copy(textColorArgb = argb)
+                    when (which) {
+                        "accent" -> it.copy(accentColorArgb = argb)
+                        "clock" -> it.copy(clockColorArgb = argb)
+                        "background" -> it.copy(backgroundColorArgb = argb)
+                        else -> it.copy(textColorArgb = argb)
                     }
                 }
             },
@@ -525,15 +550,649 @@ private fun AmbientCustomization() {
         AmbientPreview(style)
     }
 
+    AmbientTabBar(tab) { tabName = it.name }
+
+    when (tab) {
+        AmbientTab.TEMPLATES -> AmbientTemplatesTab(style) { template ->
+            AmbientPreferences.setStyle(
+                context, AmbientTemplates.apply(template, style),
+            )
+        }
+        AmbientTab.CLOCK -> AmbientClockTab(style, ::update)
+        AmbientTab.BACKGROUND -> AmbientBackgroundTab(
+            style, ::update,
+        ) { customColorFor = "background" }
+        AmbientTab.EFFECTS -> AmbientEffectsTab(style, ::update)
+        AmbientTab.FONT -> AmbientFontTab(
+            style, ::update,
+        ) { which -> fontPopupFor = which }
+        AmbientTab.COLOR -> AmbientColorTab(
+            style, ::update,
+        ) { which -> customColorFor = which }
+        AmbientTab.MOTION -> AmbientMotionTab(style, ::update)
+        AmbientTab.LAYOUT -> AmbientLayoutTab(style, ::update) {
+            AmbientPreferences.setStyle(context, AmbientStyle())
+        }
+    }
+}
+
+@Composable
+private fun AmbientTabBar(
+    selected: AmbientTab,
+    onSelect: (AmbientTab) -> Unit,
+) {
+    val labels = listOf(
+        AmbientTab.TEMPLATES to R.string.ambient_tab_templates,
+        AmbientTab.CLOCK to R.string.ambient_tab_clock,
+        AmbientTab.BACKGROUND to R.string.ambient_tab_background,
+        AmbientTab.EFFECTS to R.string.ambient_tab_effects,
+        AmbientTab.FONT to R.string.ambient_tab_font,
+        AmbientTab.COLOR to R.string.ambient_tab_color,
+        AmbientTab.MOTION to R.string.ambient_tab_motion,
+        AmbientTab.LAYOUT to R.string.ambient_tab_layout,
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for ((value, labelRes) in labels) {
+            val isSelected = value == selected
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                    )
+                    .clickable { onSelect(value) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(labelRes),
+                    fontSize = 14.sp,
+                    fontWeight = if (isSelected) {
+                        FontWeight.Medium
+                    } else {
+                        FontWeight.Normal
+                    },
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.background
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Wrapping choice chips for option lists too long for a segmented control. */
+@Composable
+private fun AmbientChips(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val isSelected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                    )
+                    .clickable { if (!isSelected) onSelect(index) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) {
+                        FontWeight.Medium
+                    } else {
+                        FontWeight.Normal
+                    },
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.background
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmbientTemplatesTab(
+    style: AmbientStyle,
+    onApply: (AmbientTemplate) -> Unit,
+) {
     SettingsGroup(
-        header = stringResource(R.string.ambient_lyrics_group),
-        headerTopSpacing = 26.dp,
+        header = stringResource(R.string.ambient_tab_templates),
+        headerTopSpacing = 6.dp,
+    ) {
+        val templates = AmbientTemplates.all
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            var index = 0
+            while (index < templates.size) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (slot in 0 until 2) {
+                        val template = templates.getOrNull(index + slot)
+                        if (template == null) {
+                            Spacer(Modifier.weight(1f))
+                        } else {
+                            AmbientTemplateCard(
+                                template = template,
+                                applied = AmbientTemplates.apply(template, style),
+                                selected = style.templateId == template.id,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onApply(template) },
+                            )
+                        }
+                    }
+                }
+                index += 2
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmbientTemplateCard(
+    template: AmbientTemplate,
+    applied: AmbientStyle,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val clockFamily = remember(applied.clockFontChoice) {
+        val font = BuiltInLyricFonts.firstOrNull {
+            it.id == applied.clockFontChoice
+        } ?: BuiltInLyricFonts.first()
+        builtInFontFamily(context, font)
+    }
+    val clockText = remember(applied) {
+        AmbientStyleRender.clockText(context, applied, java.util.Date())
+    }
+    Column(modifier = modifier.clickable(onClick = onClick)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(104.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(
+                    when (applied.backgroundStyle) {
+                        AmbientBackgroundStyle.SOLID ->
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(applied.backgroundColorArgb),
+                                    Color(applied.backgroundColorArgb),
+                                ),
+                            )
+                        else -> Brush.verticalGradient(
+                            AmbientGradients.require(applied.gradientId)
+                                .colors.map { Color(it) },
+                        )
+                    },
+                )
+                .then(
+                    if (selected) {
+                        Modifier.border(
+                            2.5.dp,
+                            MaterialTheme.colorScheme.onBackground,
+                            RoundedCornerShape(18.dp),
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = clockText,
+                    color = Color(applied.resolvedClockColorArgb()),
+                    fontFamily = clockFamily,
+                    fontSize = (24f * applied.scale(applied.clockSizePercent) *
+                        if (applied.clockStyle == AmbientClockStyle.STACKED) {
+                            0.8f
+                        } else {
+                            1f
+                        }).sp,
+                    fontWeight = ambientFontWeight(applied.clockWeight),
+                    textAlign = ambientTextAlign(applied.clockAlign),
+                    lineHeight = 26.sp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.weight(1f))
+                val raw = stringResource(R.string.dynamic_island_preview_lyric)
+                Text(
+                    text = if (applied.uppercaseLyrics) raw.uppercase() else raw,
+                    color = Color(applied.accentColorArgb),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    textAlign = ambientTextAlign(applied.lyricAlign),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Text(
+            text = if (selected) {
+                "✓ " + stringResource(template.labelRes)
+            } else {
+                stringResource(template.labelRes)
+            },
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+        )
+    }
+}
+
+private fun ambientFontWeight(weight: AmbientClockWeight): FontWeight =
+    when (weight) {
+        AmbientClockWeight.LIGHT -> FontWeight.Light
+        AmbientClockWeight.REGULAR -> FontWeight.Normal
+        AmbientClockWeight.MEDIUM -> FontWeight.Medium
+        AmbientClockWeight.BOLD -> FontWeight.Bold
+        AmbientClockWeight.BLACK -> FontWeight.Black
+    }
+
+private fun ambientTextAlign(align: AmbientAlign): TextAlign = when (align) {
+    AmbientAlign.START -> TextAlign.Start
+    AmbientAlign.CENTER -> TextAlign.Center
+    AmbientAlign.END -> TextAlign.End
+}
+
+@Composable
+private fun ambientAlignOptions(): List<String> = listOf(
+    stringResource(R.string.ambient_align_start),
+    stringResource(R.string.ambient_align_center),
+    stringResource(R.string.ambient_align_end),
+)
+
+@Composable
+private fun AmbientClockTab(
+    style: AmbientStyle,
+    update: ((AmbientStyle) -> AmbientStyle) -> Unit,
+) {
+    SettingsGroup(
+        header = stringResource(R.string.ambient_tab_clock),
+        headerTopSpacing = 6.dp,
+    ) {
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_show_clock),
+            checked = style.showClock,
+            onCheckedChange = { value -> update { it.copy(showClock = value) } },
+        )
+        if (style.showClock) {
+            SettingsRow(
+                icon = SfIcons.Clock,
+                title = stringResource(R.string.ambient_clock_style),
+            )
+            AmbientChips(
+                options = listOf(
+                    stringResource(R.string.ambient_clock_style_classic),
+                    stringResource(R.string.ambient_clock_style_stacked),
+                    stringResource(R.string.ambient_clock_style_outline),
+                    stringResource(R.string.ambient_clock_style_mono),
+                    stringResource(R.string.ambient_clock_style_rounded),
+                    stringResource(R.string.ambient_clock_style_minimal),
+                ),
+                selectedIndex = AmbientClockStyle.entries.indexOf(style.clockStyle),
+                onSelect = { index ->
+                    update { it.copy(clockStyle = AmbientClockStyle.entries[index]) }
+                },
+            )
+            SettingsRow(title = stringResource(R.string.ambient_align))
+            AmbientChips(
+                options = ambientAlignOptions(),
+                selectedIndex = AmbientAlign.entries.indexOf(style.clockAlign),
+                onSelect = { index ->
+                    update { it.copy(clockAlign = AmbientAlign.entries[index]) }
+                },
+            )
+            SettingsRow(title = stringResource(R.string.ambient_clock_weight))
+            AmbientChips(
+                options = listOf(
+                    stringResource(R.string.ambient_weight_light),
+                    stringResource(R.string.ambient_weight_regular),
+                    stringResource(R.string.ambient_weight_medium),
+                    stringResource(R.string.ambient_weight_bold),
+                    stringResource(R.string.ambient_weight_black),
+                ),
+                selectedIndex = AmbientClockWeight.entries.indexOf(style.clockWeight),
+                onSelect = { index ->
+                    update {
+                        it.copy(clockWeight = AmbientClockWeight.entries[index])
+                    }
+                },
+            )
+            SettingsRow(title = stringResource(R.string.ambient_clock_format))
+            SegmentedControl(
+                options = listOf(
+                    stringResource(R.string.ambient_format_auto),
+                    stringResource(R.string.ambient_format_24),
+                    stringResource(R.string.ambient_format_12),
+                ),
+                selectedIndex = AmbientClockFormat.entries.indexOf(style.clockFormat),
+                onSelect = { index ->
+                    update {
+                        it.copy(clockFormat = AmbientClockFormat.entries[index])
+                    }
+                },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+            )
+            AmbientPercentSliderRow(
+                title = stringResource(R.string.ambient_clock_size),
+                percent = style.clockSizePercent,
+                onPercent = { value -> update { it.copy(clockSizePercent = value) } },
+            )
+            RowDivider()
+            SettingsSubRow(
+                title = stringResource(R.string.ambient_show_seconds),
+                checked = style.showSeconds,
+                onCheckedChange = { value ->
+                    update { it.copy(showSeconds = value) }
+                },
+            )
+            RowDivider()
+            SettingsSubRow(
+                title = stringResource(R.string.ambient_show_ampm),
+                checked = style.showAmPm,
+                onCheckedChange = { value -> update { it.copy(showAmPm = value) } },
+            )
+        }
+        RowDivider()
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_show_date),
+            checked = style.showDate,
+            onCheckedChange = { value -> update { it.copy(showDate = value) } },
+        )
+        if (style.showDate) {
+            SettingsRow(title = stringResource(R.string.ambient_date_style))
+            AmbientChips(
+                options = listOf(
+                    stringResource(R.string.ambient_date_full),
+                    stringResource(R.string.ambient_date_short),
+                    stringResource(R.string.ambient_date_numeric),
+                    stringResource(R.string.ambient_date_weekday),
+                ),
+                selectedIndex = AmbientDateStyle.entries.indexOf(style.dateStyle),
+                onSelect = { index ->
+                    update { it.copy(dateStyle = AmbientDateStyle.entries[index]) }
+                },
+            )
+            SettingsSubRow(
+                title = stringResource(R.string.ambient_date_above_clock),
+                checked = style.dateAboveClock,
+                onCheckedChange = { value ->
+                    update { it.copy(dateAboveClock = value) }
+                },
+            )
+            AmbientPercentSliderRow(
+                title = stringResource(R.string.ambient_date_size),
+                percent = style.dateSizePercent,
+                onPercent = { value -> update { it.copy(dateSizePercent = value) } },
+            )
+        }
+        RowDivider()
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_show_battery),
+            checked = style.showBattery,
+            onCheckedChange = { value -> update { it.copy(showBattery = value) } },
+        )
+    }
+}
+
+@Composable
+private fun AmbientBackgroundTab(
+    style: AmbientStyle,
+    update: ((AmbientStyle) -> AmbientStyle) -> Unit,
+    onCustomBackgroundColor: () -> Unit,
+) {
+    SettingsGroup(
+        header = stringResource(R.string.ambient_tab_background),
+        headerTopSpacing = 6.dp,
+    ) {
+        SettingsRow(
+            icon = SfIcons.Appearance,
+            title = stringResource(R.string.ambient_background_style),
+        )
+        AmbientChips(
+            options = listOf(
+                stringResource(R.string.ambient_bg_artwork),
+                stringResource(R.string.ambient_bg_blur),
+                stringResource(R.string.ambient_bg_dim),
+                stringResource(R.string.ambient_bg_mono),
+                stringResource(R.string.ambient_bg_gradient),
+                stringResource(R.string.ambient_bg_solid),
+                stringResource(R.string.ambient_bg_card),
+            ),
+            selectedIndex = AmbientBackgroundStyle.entries
+                .indexOf(style.backgroundStyle),
+            onSelect = { index ->
+                update {
+                    it.copy(
+                        backgroundStyle = AmbientBackgroundStyle.entries[index],
+                    )
+                }
+            },
+        )
+        if (style.backgroundStyle == AmbientBackgroundStyle.BLUR) {
+            AmbientPercentSliderRow(
+                title = stringResource(R.string.ambient_blur_amount),
+                percent = style.blurPercent,
+                onPercent = { value -> update { it.copy(blurPercent = value) } },
+            )
+        }
+        if (style.backgroundStyle == AmbientBackgroundStyle.GRADIENT) {
+            SettingsRow(title = stringResource(R.string.ambient_gradient))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                for (gradient in AmbientGradients.all) {
+                    val selected = gradient.id == style.gradientId
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    gradient.colors.map { Color(it) },
+                                ),
+                            )
+                            .then(
+                                if (selected) {
+                                    Modifier.border(
+                                        2.5.dp,
+                                        MaterialTheme.colorScheme.onBackground,
+                                        RoundedCornerShape(16.dp),
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .clickable {
+                                if (!selected) {
+                                    update { it.copy(gradientId = gradient.id) }
+                                }
+                            },
+                    )
+                }
+            }
+        }
+        if (style.backgroundStyle == AmbientBackgroundStyle.SOLID ||
+            style.backgroundStyle == AmbientBackgroundStyle.CARD
+        ) {
+            SettingsRow(title = stringResource(R.string.ambient_background_colour))
+            AmbientColorSwatches(
+                selectedArgb = style.backgroundColorArgb,
+                presets = AMBIENT_BACKGROUND_PRESETS,
+                onSelect = { argb -> update { it.copy(backgroundColorArgb = argb) } },
+                onCustom = onCustomBackgroundColor,
+            )
+        }
+        RowDivider()
+        AmbientPercentSliderRow(
+            title = stringResource(R.string.ambient_scrim),
+            percent = style.scrimPercent,
+            onPercent = { value -> update { it.copy(scrimPercent = value) } },
+        )
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_vignette),
+            checked = style.vignette,
+            onCheckedChange = { value -> update { it.copy(vignette = value) } },
+        )
+        RowDivider()
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_ken_burns),
+            subtitle = stringResource(R.string.ambient_ken_burns_subtitle),
+            checked = style.kenBurns,
+            onCheckedChange = { value -> update { it.copy(kenBurns = value) } },
+        )
+        AmbientValueSliderRow(
+            title = stringResource(R.string.ambient_brightness),
+            value = style.brightnessPercent,
+            range = AmbientStyle.MIN_BRIGHTNESS_PERCENT..
+                AmbientStyle.MAX_BRIGHTNESS_PERCENT,
+            format = { "$it%" },
+            onValue = { value -> update { it.copy(brightnessPercent = value) } },
+        )
+    }
+}
+
+@Composable
+private fun AmbientEffectsTab(
+    style: AmbientStyle,
+    update: ((AmbientStyle) -> AmbientStyle) -> Unit,
+) {
+    SettingsGroup(
+        header = stringResource(R.string.ambient_tab_effects),
+        headerTopSpacing = 6.dp,
+    ) {
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_glass),
+            subtitle = stringResource(R.string.ambient_glass_subtitle),
+            checked = style.glassEnabled,
+            onCheckedChange = { value -> update { it.copy(glassEnabled = value) } },
+        )
+        if (style.glassEnabled) {
+            AmbientPercentSliderRow(
+                title = stringResource(R.string.ambient_glass_opacity),
+                percent = style.glassOpacityPercent,
+                onPercent = { value ->
+                    update { it.copy(glassOpacityPercent = value) }
+                },
+            )
+            AmbientPercentSliderRow(
+                title = stringResource(R.string.ambient_glass_corner),
+                percent = style.glassCornerPercent,
+                onPercent = { value ->
+                    update { it.copy(glassCornerPercent = value) }
+                },
+            )
+        }
+        RowDivider()
+        SettingsRow(title = stringResource(R.string.ambient_text_effect))
+        SegmentedControl(
+            options = listOf(
+                stringResource(R.string.ambient_effect_none),
+                stringResource(R.string.ambient_effect_shadow),
+                stringResource(R.string.ambient_effect_glow),
+            ),
+            selectedIndex = AmbientTextEffect.entries.indexOf(style.textEffect),
+            onSelect = { index ->
+                update { it.copy(textEffect = AmbientTextEffect.entries[index]) }
+            },
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+        )
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_unfocused_blur),
+            subtitle = stringResource(R.string.ambient_unfocused_blur_subtitle),
+            checked = style.unfocusedLyricBlur,
+            onCheckedChange = { value ->
+                update { it.copy(unfocusedLyricBlur = value) }
+            },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Performance,
+            title = stringResource(R.string.ambient_performance),
+            subtitle = stringResource(R.string.ambient_performance_subtitle),
+        )
+        SegmentedControl(
+            options = listOf(
+                stringResource(R.string.ambient_performance_quality),
+                stringResource(R.string.ambient_performance_balanced),
+                stringResource(R.string.ambient_performance_saver),
+            ),
+            selectedIndex = AmbientPerformanceMode.entries
+                .indexOf(style.performanceMode),
+            onSelect = { index ->
+                update {
+                    it.copy(
+                        performanceMode = AmbientPerformanceMode.entries[index],
+                    )
+                }
+            },
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun AmbientFontTab(
+    style: AmbientStyle,
+    update: ((AmbientStyle) -> AmbientStyle) -> Unit,
+    onFontPopup: (String) -> Unit,
+) {
+    SettingsGroup(
+        header = stringResource(R.string.ambient_tab_font),
+        headerTopSpacing = 6.dp,
     ) {
         SettingsRow(
             icon = SfIcons.Font,
             title = stringResource(R.string.dynamic_island_lyric_font),
             value = ambientFontLabel(style),
-            onClick = { showFontPopup = true },
+            onClick = { onFontPopup("lyric") },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Clock,
+            title = stringResource(R.string.ambient_clock_font),
+            value = ambientClockFontLabel(style),
+            onClick = { onFontPopup("clock") },
         )
         RowDivider()
         AmbientPercentSliderRow(
@@ -541,7 +1200,6 @@ private fun AmbientCustomization() {
             percent = style.lyricSizePercent,
             onPercent = { value -> update { it.copy(lyricSizePercent = value) } },
         )
-        RowDivider()
         SettingsRow(
             icon = SfIcons.Notes,
             title = stringResource(R.string.ambient_line_count),
@@ -555,6 +1213,41 @@ private fun AmbientCustomization() {
             },
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
         )
+        AmbientPercentSliderRow(
+            title = stringResource(R.string.ambient_line_spacing),
+            percent = style.lyricLineSpacingPercent,
+            onPercent = { value ->
+                update { it.copy(lyricLineSpacingPercent = value) }
+            },
+        )
+        AmbientPercentSliderRow(
+            title = stringResource(R.string.ambient_letter_spacing),
+            percent = style.letterSpacingPercent,
+            onPercent = { value ->
+                update { it.copy(letterSpacingPercent = value) }
+            },
+        )
+        SettingsRow(title = stringResource(R.string.ambient_lyric_align))
+        AmbientChips(
+            options = ambientAlignOptions(),
+            selectedIndex = AmbientAlign.entries.indexOf(style.lyricAlign),
+            onSelect = { index ->
+                update { it.copy(lyricAlign = AmbientAlign.entries[index]) }
+            },
+        )
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_lyric_bold),
+            checked = style.lyricBold,
+            onCheckedChange = { value -> update { it.copy(lyricBold = value) } },
+        )
+        RowDivider()
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_uppercase_lyrics),
+            checked = style.uppercaseLyrics,
+            onCheckedChange = { value ->
+                update { it.copy(uppercaseLyrics = value) }
+            },
+        )
         RowDivider()
         SettingsSubRow(
             title = stringResource(R.string.ambient_karaoke),
@@ -563,59 +1256,244 @@ private fun AmbientCustomization() {
             onCheckedChange = { value -> update { it.copy(karaoke = value) } },
         )
     }
+}
 
+@Composable
+private fun AmbientColorTab(
+    style: AmbientStyle,
+    update: ((AmbientStyle) -> AmbientStyle) -> Unit,
+    onCustomColor: (String) -> Unit,
+) {
     SettingsGroup(
-        header = stringResource(R.string.ambient_artwork_clock_group),
-        headerTopSpacing = 26.dp,
+        header = stringResource(R.string.ambient_tab_color),
+        headerTopSpacing = 6.dp,
     ) {
         SettingsRow(
-            icon = SfIcons.Appearance,
-            title = stringResource(R.string.ambient_artwork_style),
+            icon = SfIcons.Gradient,
+            title = stringResource(R.string.ambient_text_colour),
         )
+        AmbientColorSwatches(
+            selectedArgb = style.textColorArgb,
+            presets = AMBIENT_COLOR_PRESETS,
+            onSelect = { argb -> update { it.copy(textColorArgb = argb) } },
+            onCustom = { onCustomColor("text") },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Gradient,
+            title = stringResource(R.string.ambient_accent_colour),
+            subtitle = stringResource(R.string.ambient_accent_colour_subtitle),
+        )
+        AmbientColorSwatches(
+            selectedArgb = style.accentColorArgb,
+            presets = AMBIENT_COLOR_PRESETS,
+            onSelect = { argb -> update { it.copy(accentColorArgb = argb) } },
+            onCustom = { onCustomColor("accent") },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Clock,
+            title = stringResource(R.string.ambient_clock_colour),
+        )
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+        ) {
+            val following = style.clockColorArgb == 0
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (following) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                    )
+                    .clickable {
+                        if (!following) update { it.copy(clockColorArgb = 0) }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ambient_clock_colour_follow),
+                    fontSize = 13.sp,
+                    color = if (following) {
+                        MaterialTheme.colorScheme.background
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+        AmbientColorSwatches(
+            selectedArgb = style.clockColorArgb,
+            presets = AMBIENT_COLOR_PRESETS,
+            onSelect = { argb -> update { it.copy(clockColorArgb = argb) } },
+            onCustom = { onCustomColor("clock") },
+        )
+        RowDivider()
+        SettingsRow(
+            icon = SfIcons.Appearance,
+            title = stringResource(R.string.ambient_background_colour),
+        )
+        AmbientColorSwatches(
+            selectedArgb = style.backgroundColorArgb,
+            presets = AMBIENT_BACKGROUND_PRESETS,
+            onSelect = { argb -> update { it.copy(backgroundColorArgb = argb) } },
+            onCustom = { onCustomColor("background") },
+        )
+    }
+}
+
+@Composable
+private fun AmbientMotionTab(
+    style: AmbientStyle,
+    update: ((AmbientStyle) -> AmbientStyle) -> Unit,
+) {
+    SettingsGroup(
+        header = stringResource(R.string.ambient_tab_motion),
+        headerTopSpacing = 6.dp,
+    ) {
+        SettingsRow(
+            icon = SfIcons.Animation,
+            title = stringResource(R.string.ambient_motion_style),
+        )
+        AmbientChips(
+            options = listOf(
+                stringResource(R.string.ambient_motion_roll),
+                stringResource(R.string.ambient_motion_fade),
+                stringResource(R.string.ambient_motion_slide),
+                stringResource(R.string.ambient_motion_scale),
+                stringResource(R.string.ambient_motion_none),
+            ),
+            selectedIndex = AmbientMotionStyle.entries.indexOf(style.motionStyle),
+            onSelect = { index ->
+                update { it.copy(motionStyle = AmbientMotionStyle.entries[index]) }
+            },
+        )
+        AmbientPercentSliderRow(
+            title = stringResource(R.string.ambient_motion_speed),
+            percent = style.motionSpeedPercent,
+            onPercent = { value ->
+                update { it.copy(motionSpeedPercent = value) }
+            },
+        )
+        SettingsRow(title = stringResource(R.string.ambient_entrance))
         SegmentedControl(
             options = listOf(
-                stringResource(R.string.widget_style_artwork_full),
-                stringResource(R.string.poster_bg_blur),
+                stringResource(R.string.ambient_entrance_none),
+                stringResource(R.string.ambient_entrance_fade),
+                stringResource(R.string.ambient_entrance_rise),
             ),
-            selectedIndex = AmbientArtworkStyle.entries.indexOf(style.artworkStyle),
+            selectedIndex = AmbientEntranceStyle.entries
+                .indexOf(style.entranceStyle),
             onSelect = { index ->
-                update { it.copy(artworkStyle = AmbientArtworkStyle.entries[index]) }
+                update {
+                    it.copy(entranceStyle = AmbientEntranceStyle.entries[index])
+                }
             },
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
         )
-        if (style.artworkStyle == AmbientArtworkStyle.BLUR) {
-            AmbientPercentSliderRow(
-                title = stringResource(R.string.ambient_blur_amount),
-                percent = style.blurPercent,
-                onPercent = { value -> update { it.copy(blurPercent = value) } },
-            )
-        }
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_ken_burns),
+            subtitle = stringResource(R.string.ambient_ken_burns_subtitle),
+            checked = style.kenBurns,
+            onCheckedChange = { value -> update { it.copy(kenBurns = value) } },
+        )
         RowDivider()
         SettingsSubRow(
-            title = stringResource(R.string.ambient_show_clock),
-            checked = style.showClock,
-            onCheckedChange = { value -> update { it.copy(showClock = value) } },
+            title = stringResource(R.string.ambient_karaoke),
+            subtitle = stringResource(R.string.ambient_karaoke_subtitle),
+            checked = style.karaoke,
+            onCheckedChange = { value -> update { it.copy(karaoke = value) } },
         )
-        if (style.showClock) {
-            AmbientPercentSliderRow(
-                title = stringResource(R.string.ambient_clock_size),
-                percent = style.clockSizePercent,
-                onPercent = { value -> update { it.copy(clockSizePercent = value) } },
+    }
+}
+
+@Composable
+private fun AmbientLayoutTab(
+    style: AmbientStyle,
+    update: ((AmbientStyle) -> AmbientStyle) -> Unit,
+    onReset: () -> Unit,
+) {
+    SettingsGroup(
+        header = stringResource(R.string.ambient_tab_layout),
+        headerTopSpacing = 6.dp,
+    ) {
+        SettingsRow(title = stringResource(R.string.ambient_transport_style))
+        AmbientChips(
+            options = listOf(
+                stringResource(R.string.ambient_transport_circle),
+                stringResource(R.string.ambient_transport_glass),
+                stringResource(R.string.ambient_transport_plain),
+                stringResource(R.string.ambient_transport_square),
+                stringResource(R.string.ambient_transport_pill),
+            ),
+            selectedIndex = AmbientTransportStyle.entries
+                .indexOf(style.transportStyle),
+            onSelect = { index ->
+                update {
+                    it.copy(transportStyle = AmbientTransportStyle.entries[index])
+                }
+            },
+        )
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_show_progress),
+            checked = style.showProgress,
+            onCheckedChange = { value -> update { it.copy(showProgress = value) } },
+        )
+        if (style.showProgress) {
+            SettingsRow(title = stringResource(R.string.ambient_progress_style))
+            AmbientChips(
+                options = listOf(
+                    stringResource(R.string.ambient_progress_bar),
+                    stringResource(R.string.ambient_progress_thin),
+                    stringResource(R.string.ambient_progress_thick),
+                    stringResource(R.string.ambient_progress_hidden),
+                ),
+                selectedIndex = AmbientProgressStyle.entries
+                    .indexOf(style.progressStyle),
+                onSelect = { index ->
+                    update {
+                        it.copy(
+                            progressStyle = AmbientProgressStyle.entries[index],
+                        )
+                    }
+                },
             )
         }
+        AmbientPercentSliderRow(
+            title = stringResource(R.string.ambient_edge_padding),
+            percent = style.edgePaddingPercent,
+            onPercent = { value -> update { it.copy(edgePaddingPercent = value) } },
+        )
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_show_title),
+            checked = style.showTitle,
+            onCheckedChange = { value -> update { it.copy(showTitle = value) } },
+        )
         RowDivider()
         SettingsSubRow(
-            title = stringResource(R.string.ambient_show_date),
-            checked = style.showDate,
-            onCheckedChange = { value -> update { it.copy(showDate = value) } },
+            title = stringResource(R.string.ambient_show_artist),
+            checked = style.showArtist,
+            onCheckedChange = { value -> update { it.copy(showArtist = value) } },
         )
-        if (style.showDate) {
-            AmbientPercentSliderRow(
-                title = stringResource(R.string.ambient_date_size),
-                percent = style.dateSizePercent,
-                onPercent = { value -> update { it.copy(dateSizePercent = value) } },
-            )
-        }
+        RowDivider()
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_show_notifications),
+            checked = style.showNotifications,
+            onCheckedChange = { value ->
+                update { it.copy(showNotifications = value) }
+            },
+        )
+        RowDivider()
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_show_close_button),
+            checked = style.showCloseButton,
+            onCheckedChange = { value ->
+                update { it.copy(showCloseButton = value) }
+            },
+        )
     }
 
     SettingsGroup(
@@ -657,34 +1535,41 @@ private fun AmbientCustomization() {
     }
 
     SettingsGroup(
-        header = stringResource(R.string.ambient_colours_group),
+        header = stringResource(R.string.ambient_gestures_group),
         headerTopSpacing = 26.dp,
     ) {
-        SettingsRow(
-            icon = SfIcons.Gradient,
-            title = stringResource(R.string.ambient_text_colour),
-        )
-        AmbientColorSwatches(
-            selectedArgb = style.textColorArgb,
-            onSelect = { argb -> update { it.copy(textColorArgb = argb) } },
-            onCustom = { customColorFor = "text" },
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_long_press_customize),
+            subtitle = stringResource(
+                R.string.ambient_long_press_customize_subtitle,
+            ),
+            checked = style.longPressCustomize,
+            onCheckedChange = { value ->
+                update { it.copy(longPressCustomize = value) }
+            },
         )
         RowDivider()
-        SettingsRow(
-            icon = SfIcons.Gradient,
-            title = stringResource(R.string.ambient_accent_colour),
-            subtitle = stringResource(R.string.ambient_accent_colour_subtitle),
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_double_tap_keyguard),
+            subtitle = stringResource(
+                R.string.ambient_double_tap_keyguard_subtitle,
+            ),
+            checked = style.doubleTapToKeyguard,
+            onCheckedChange = { value ->
+                update { it.copy(doubleTapToKeyguard = value) }
+            },
         )
-        AmbientColorSwatches(
-            selectedArgb = style.accentColorArgb,
-            onSelect = { argb -> update { it.copy(accentColorArgb = argb) } },
-            onCustom = { customColorFor = "accent" },
+        RowDivider()
+        SettingsSubRow(
+            title = stringResource(R.string.ambient_haptics),
+            checked = style.haptics,
+            onCheckedChange = { value -> update { it.copy(haptics = value) } },
         )
         RowDivider()
         SettingsRow(
             icon = SfIcons.Revert,
             title = stringResource(R.string.ambient_reset_style),
-            onClick = { AmbientPreferences.setStyle(context, AmbientStyle()) },
+            onClick = onReset,
         )
     }
 }
@@ -705,6 +1590,13 @@ private fun ambientFontLabel(style: AmbientStyle): String {
     return stringResource(font.labelRes)
 }
 
+@Composable
+private fun ambientClockFontLabel(style: AmbientStyle): String {
+    val font = BuiltInLyricFonts.firstOrNull { it.id == style.clockFontChoice }
+        ?: BuiltInLyricFonts.first()
+    return stringResource(font.labelRes)
+}
+
 /** A signed percent slider: minus to plus either side of the designed size. */
 @Composable
 private fun AmbientPercentSliderRow(
@@ -712,7 +1604,26 @@ private fun AmbientPercentSliderRow(
     percent: Int,
     onPercent: (Int) -> Unit,
 ) {
-    val label = if (percent > 0) "+$percent%" else "$percent%"
+    AmbientValueSliderRow(
+        title = title,
+        value = percent,
+        range = AmbientStyle.MIN_PERCENT..AmbientStyle.MAX_PERCENT,
+        format = { if (it > 0) "+$it%" else "$it%" },
+        onValue = onPercent,
+        centreMark = true,
+    )
+}
+
+@Composable
+private fun AmbientValueSliderRow(
+    title: String,
+    value: Int,
+    range: IntRange,
+    format: (Int) -> String,
+    onValue: (Int) -> Unit,
+    centreMark: Boolean = false,
+) {
+    val label = format(value)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -737,11 +1648,10 @@ private fun AmbientPercentSliderRow(
             )
         }
         LiquidBubbleSlider(
-            value = percent.toFloat(),
-            onValueChange = { onPercent(it.roundToInt()) },
-            valueRange = AmbientStyle.MIN_PERCENT.toFloat()..
-                AmbientStyle.MAX_PERCENT.toFloat(),
-            centreMark = true,
+            value = value.toFloat(),
+            onValueChange = { onValue(it.roundToInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            centreMark = centreMark,
             bubbleLabel = label,
         )
     }
@@ -751,6 +1661,7 @@ private fun AmbientPercentSliderRow(
 @Composable
 private fun AmbientColorSwatches(
     selectedArgb: Int,
+    presets: List<Int>,
     onSelect: (Int) -> Unit,
     onCustom: () -> Unit,
 ) {
@@ -762,7 +1673,7 @@ private fun AmbientColorSwatches(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AMBIENT_COLOR_PRESETS.forEach { argb ->
+        presets.forEach { argb ->
             val selected = argb == selectedArgb
             Box(
                 modifier = Modifier
@@ -795,7 +1706,7 @@ private fun AmbientColorSwatches(
                 }
             }
         }
-        val customSelected = selectedArgb !in AMBIENT_COLOR_PRESETS
+        val customSelected = selectedArgb != 0 && selectedArgb !in presets
         Box(
             modifier = Modifier
                 .size(38.dp)
@@ -838,21 +1749,6 @@ private fun AmbientColorSwatches(
         }
     }
 }
-
-/** The presets both colour rows offer, white first as shipped. */
-private val AMBIENT_COLOR_PRESETS = listOf(
-    0xFFFFFFFF.toInt(),
-    0xFFFFE3B3.toInt(),
-    0xFFFFC7D6.toInt(),
-    0xFFFF9E9E.toInt(),
-    0xFFB8F1CC.toInt(),
-    0xFFA8E6E0.toInt(),
-    0xFFA9D6FF.toInt(),
-    0xFFC9B8FF.toInt(),
-    0xFFF5C6FF.toInt(),
-    0xFFD8DEE9.toInt(),
-    0xFF111318.toInt(),
-)
 
 /** A custom colour in the app's elegant popup. */
 @Composable
@@ -980,22 +1876,18 @@ private fun AmbientPreview(style: AmbientStyle) {
             builtInFontFamily(context, font)
         }
     }
-    val now = remember { java.util.Date() }
-    val clockText = remember(now) {
-        java.text.SimpleDateFormat(
-            if (android.text.format.DateFormat.is24HourFormat(context)) {
-                "HH:mm"
-            } else {
-                "h:mm"
-            },
-            java.util.Locale.getDefault(),
-        ).format(now)
+    val clockFamily = remember(style.clockFontChoice) {
+        val font = BuiltInLyricFonts.firstOrNull {
+            it.id == style.clockFontChoice
+        } ?: BuiltInLyricFonts.first()
+        builtInFontFamily(context, font)
     }
-    val dateText = remember(now) {
-        java.text.SimpleDateFormat(
-            "EEEE, d MMMM",
-            java.util.Locale.getDefault(),
-        ).format(now)
+    val now = remember(style) { java.util.Date() }
+    val clockText = remember(style, now) {
+        AmbientStyleRender.clockText(context, style, now)
+    }
+    val dateText = remember(style, now) {
+        AmbientStyleRender.dateText(style, now)
     }
     val sampleLines = listOf(
         stringResource(R.string.font_preview_sample),
@@ -1008,153 +1900,285 @@ private fun AmbientPreview(style: AmbientStyle) {
     )
     val centre = style.lineCount / 2
     val lyricScale = style.scale(style.lyricSizePercent)
+    val glassModifier = if (style.glassEnabled) {
+        Modifier
+            .clip(
+                RoundedCornerShape(
+                    (24f * style.scale(style.glassCornerPercent)).dp,
+                ),
+            )
+            .background(
+                Color.White.copy(
+                    alpha = (0.14f * style.scale(style.glassOpacityPercent))
+                        .coerceIn(0.03f, 0.45f),
+                ),
+            )
+            .border(
+                1.dp,
+                Color.White.copy(alpha = 0.3f),
+                RoundedCornerShape(
+                    (24f * style.scale(style.glassCornerPercent)).dp,
+                ),
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    } else {
+        Modifier
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 16.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(
-                Brush.verticalGradient(
-                    if (style.artworkStyle == AmbientArtworkStyle.BLUR) {
-                        listOf(Color(0xFF3A4258), Color(0xFF14161D))
-                    } else {
-                        listOf(Color(0xFF5B4A8A), Color(0xFF1B2A4A), Color(0xFF0B0D14))
-                    },
-                ),
+                when (style.backgroundStyle) {
+                    AmbientBackgroundStyle.SOLID,
+                    AmbientBackgroundStyle.CARD -> Brush.verticalGradient(
+                        listOf(
+                            Color(style.backgroundColorArgb),
+                            Color(style.backgroundColorArgb),
+                        ),
+                    )
+                    AmbientBackgroundStyle.MONO -> Brush.verticalGradient(
+                        listOf(Color(0xFF3A3F47), Color(0xFF101114)),
+                    )
+                    AmbientBackgroundStyle.DIM -> Brush.verticalGradient(
+                        listOf(Color(0xFF2A2440), Color(0xFF0B0D14)),
+                    )
+                    AmbientBackgroundStyle.BLUR -> Brush.verticalGradient(
+                        listOf(Color(0xFF3A4258), Color(0xFF14161D)),
+                    )
+                    else -> Brush.verticalGradient(
+                        AmbientGradients.require(style.gradientId)
+                            .colors.map { Color(it) },
+                    )
+                },
             ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(
+                    horizontal = (22f * style.scale(style.edgePaddingPercent)).dp,
+                    vertical = 20.dp,
+                ),
+            horizontalAlignment = when (style.clockAlign) {
+                AmbientAlign.START -> Alignment.Start
+                AmbientAlign.CENTER -> Alignment.CenterHorizontally
+                AmbientAlign.END -> Alignment.End
+            },
         ) {
-            if (style.showClock) {
-                Text(
-                    text = clockText,
-                    color = textColor,
-                    fontSize = (40f * style.scale(style.clockSizePercent)).sp,
-                    fontWeight = FontWeight.Light,
-                    maxLines = 1,
-                )
-            }
-            if (style.showDate) {
-                Text(
-                    text = dateText,
-                    color = textColor.copy(alpha = 0.9f),
-                    fontSize = (12f * style.scale(style.dateSizePercent)).sp,
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.height(18.dp))
-            for (slot in 0 until style.lineCount) {
-                val distance = kotlin.math.abs(slot - centre)
-                val line = sampleLines[
-                    (slot + (sampleLines.size - style.lineCount) / 2)
-                        .coerceIn(0, sampleLines.lastIndex)
-                ]
-                if (slot == centre && style.karaoke) {
-                    val split = (line.length * 3 / 5).coerceIn(0, line.length)
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = accent)) {
-                                append(line.substring(0, split))
-                            }
-                            withStyle(
-                                SpanStyle(color = textColor.copy(alpha = 0.42f)),
-                            ) {
-                                append(line.substring(split))
-                            }
-                        },
-                        fontFamily = fontFamily,
-                        fontSize = (19f * lyricScale).sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                    )
+            Column(modifier = glassModifier) {
+                val clockLine: @Composable () -> Unit = {
+                    if (style.showClock) {
+                        Text(
+                            text = clockText,
+                            color = Color(style.resolvedClockColorArgb()),
+                            fontFamily = clockFamily,
+                            fontSize = (40f * style.scale(style.clockSizePercent) *
+                                if (style.clockStyle ==
+                                    AmbientClockStyle.STACKED
+                                ) {
+                                    0.82f
+                                } else {
+                                    1f
+                                }).sp,
+                            fontWeight = ambientFontWeight(style.clockWeight),
+                            textAlign = ambientTextAlign(style.clockAlign),
+                            lineHeight = 42.sp,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                val dateLine: @Composable () -> Unit = {
+                    if (style.showDate) {
+                        Text(
+                            text = dateText,
+                            color = textColor.copy(alpha = 0.9f),
+                            fontSize = (12f * style.scale(style.dateSizePercent)).sp,
+                            textAlign = ambientTextAlign(style.clockAlign),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                if (style.dateAboveClock) {
+                    dateLine()
+                    clockLine()
                 } else {
-                    Text(
-                        text = line,
-                        color = textColor.copy(
-                            alpha = when (distance) {
-                                0 -> 1f
-                                1 -> 0.7f
-                                else -> 0.45f
-                            },
-                        ),
-                        fontFamily = fontFamily,
-                        fontSize = (
-                            when (distance) {
-                                0 -> 19f
-                                1 -> 13f
-                                else -> 12f
-                            } * lyricScale
-                            ).sp,
-                        fontWeight = if (distance == 0) {
-                            FontWeight.Medium
-                        } else {
-                            FontWeight.Normal
-                        },
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                }
-                if (slot < style.lineCount - 1) {
-                    Spacer(Modifier.height(6.dp))
+                    clockLine()
+                    dateLine()
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Text(
-                text = stringResource(R.string.dynamic_island_preview_title),
-                color = textColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-            )
-            Text(
-                text = stringResource(R.string.dynamic_island_preview_artist),
-                color = textColor.copy(alpha = 0.8f),
-                fontSize = 12.sp,
-                maxLines = 1,
-            )
-            Spacer(Modifier.height(12.dp))
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(textColor.copy(alpha = 0.2f)),
+                    .then(glassModifier),
             ) {
+                for (slot in 0 until style.lineCount) {
+                    val distance = kotlin.math.abs(slot - centre)
+                    val raw = sampleLines[
+                        (slot + (sampleLines.size - style.lineCount) / 2)
+                            .coerceIn(0, sampleLines.lastIndex)
+                    ]
+                    val line = if (style.uppercaseLyrics) {
+                        raw.uppercase()
+                    } else {
+                        raw
+                    }
+                    val weight = when {
+                        distance == 0 && style.lyricBold -> FontWeight.Bold
+                        distance == 0 -> FontWeight.Medium
+                        else -> FontWeight.Normal
+                    }
+                    if (slot == centre && style.karaoke) {
+                        val split = (line.length * 3 / 5)
+                            .coerceIn(0, line.length)
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(color = accent)) {
+                                    append(line.substring(0, split))
+                                }
+                                withStyle(
+                                    SpanStyle(
+                                        color = textColor.copy(alpha = 0.42f),
+                                    ),
+                                ) {
+                                    append(line.substring(split))
+                                }
+                            },
+                            fontFamily = fontFamily,
+                            fontSize = (19f * lyricScale).sp,
+                            fontWeight = weight,
+                            textAlign = ambientTextAlign(style.lyricAlign),
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        Text(
+                            text = line,
+                            color = textColor.copy(
+                                alpha = when (distance) {
+                                    0 -> 1f
+                                    1 -> 0.7f
+                                    else -> 0.45f
+                                },
+                            ),
+                            fontFamily = fontFamily,
+                            fontSize = (
+                                when (distance) {
+                                    0 -> 19f
+                                    1 -> 13f
+                                    else -> 12f
+                                } * lyricScale
+                                ).sp,
+                            fontWeight = weight,
+                            textAlign = ambientTextAlign(style.lyricAlign),
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (slot < style.lineCount - 1) {
+                        Spacer(
+                            Modifier.height(
+                                (6f * style.scale(
+                                    style.lyricLineSpacingPercent,
+                                )).dp,
+                            ),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            if (style.showTitle) {
+                Text(
+                    text = stringResource(R.string.dynamic_island_preview_title),
+                    color = textColor,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (style.showArtist) {
+                Text(
+                    text = stringResource(R.string.dynamic_island_preview_artist),
+                    color = textColor.copy(alpha = 0.8f),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (style.showProgress &&
+                style.progressStyle != AmbientProgressStyle.HIDDEN
+            ) {
+                Spacer(Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.45f)
-                        .height(4.dp)
+                        .fillMaxWidth()
+                        .height(
+                            when (style.progressStyle) {
+                                AmbientProgressStyle.THIN -> 2.dp
+                                AmbientProgressStyle.THICK -> 7.dp
+                                else -> 4.dp
+                            },
+                        )
                         .clip(RoundedCornerShape(50))
-                        .background(accent),
-                )
+                        .background(textColor.copy(alpha = 0.2f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.45f)
+                            .height(
+                                when (style.progressStyle) {
+                                    AmbientProgressStyle.THIN -> 2.dp
+                                    AmbientProgressStyle.THICK -> 7.dp
+                                    else -> 4.dp
+                                },
+                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(accent),
+                    )
+                }
             }
             Spacer(Modifier.height(14.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(glassModifier),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (style.showTranslateButton) {
-                    AmbientPreviewButton(SfIcons.Translate, textColor, size = 30.dp)
+                    AmbientPreviewButton(
+                        SfIcons.Translate, textColor, style, size = 30.dp,
+                    )
                 }
                 if (style.showFavoriteButton) {
-                    AmbientPreviewButton(SfIcons.Star, textColor, size = 30.dp)
+                    AmbientPreviewButton(
+                        SfIcons.Star, textColor, style, size = 30.dp,
+                    )
                 }
                 Spacer(Modifier.weight(1f))
-                AmbientPreviewButton(Icons.Rounded.SkipPrevious, textColor, size = 36.dp)
-                AmbientPreviewButton(Icons.Rounded.PlayArrow, textColor, size = 44.dp)
-                AmbientPreviewButton(Icons.Rounded.SkipNext, textColor, size = 36.dp)
+                AmbientPreviewButton(
+                    Icons.Rounded.SkipPrevious, textColor, style, size = 36.dp,
+                )
+                AmbientPreviewButton(
+                    Icons.Rounded.PlayArrow, textColor, style, size = 44.dp,
+                )
+                AmbientPreviewButton(
+                    Icons.Rounded.SkipNext, textColor, style, size = 36.dp,
+                )
                 Spacer(Modifier.weight(1f))
                 if (style.showShuffleButton) {
-                    AmbientPreviewButton(SfIcons.Shuffle, textColor, size = 30.dp)
+                    AmbientPreviewButton(
+                        SfIcons.Shuffle, textColor, style, size = 30.dp,
+                    )
                 }
-                AmbientPreviewButton(Icons.Rounded.Repeat, textColor, size = 30.dp)
                 if (style.showRomanizationButton) {
-                    AmbientPreviewButton(SfIcons.Language, textColor, size = 30.dp)
+                    AmbientPreviewButton(
+                        SfIcons.Language, textColor, style, size = 30.dp,
+                    )
                 }
             }
         }
@@ -1165,13 +2189,34 @@ private fun AmbientPreview(style: AmbientStyle) {
 private fun AmbientPreviewButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color,
+    style: AmbientStyle,
     size: androidx.compose.ui.unit.Dp = 34.dp,
 ) {
+    val shape = when (style.transportStyle) {
+        AmbientTransportStyle.SQUARE -> RoundedCornerShape(10.dp)
+        AmbientTransportStyle.PILL -> RoundedCornerShape(50)
+        else -> CircleShape
+    }
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f)),
+            .clip(shape)
+            .background(
+                Color.White.copy(
+                    alpha = when (style.transportStyle) {
+                        AmbientTransportStyle.PLAIN -> 0f
+                        AmbientTransportStyle.GLASS -> 0.16f
+                        else -> 0.14f
+                    },
+                ),
+            )
+            .then(
+                if (style.transportStyle == AmbientTransportStyle.GLASS) {
+                    Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

@@ -12,9 +12,12 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +26,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -59,9 +63,6 @@ import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
-import com.lilybloom.music.ui.fonts.ImportedFonts
-import com.lilybloom.music.ui.fonts.builtInTypeface
 import com.lilybloom.music.widget.MediaWidgetActions
 import com.lilybloom.music.widget.MediaWidgetSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -70,7 +71,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -108,6 +108,20 @@ class AmbientActivity : Activity() {
     private lateinit var translate: ImageButton
     private lateinit var globe: ImageButton
     private lateinit var notificationRow: LinearLayout
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var column: LinearLayout
+    private lateinit var scrimView: View
+    private lateinit var vignetteView: View
+    private lateinit var clockPanel: LinearLayout
+    private lateinit var transportPanel: LinearLayout
+    private lateinit var timesRow: LinearLayout
+    private lateinit var closeButton: ImageButton
+    private lateinit var batteryView: TextView
+    private lateinit var hintView: TextView
+    private var customizeView: AmbientCustomizeView? = null
+    private var kenBurnsAnimator: ValueAnimator? = null
+    private var lastBatteryMinute: Long = -1L
+    private val transportButtons = mutableListOf<ImageButton>()
 
     /** The listener's ambient style, re-read whenever it changes. */
     private var style: AmbientStyle = AmbientStyle()
@@ -183,7 +197,11 @@ class AmbientActivity : Activity() {
                 val next = AmbientPreferences.style(this)
                 if (next != style) {
                     style = next
-                    applyStyle()
+                    // The customizer covers the screen and previews live;
+                    // the screen behind redraws once when it closes.
+                    if (customizeView?.visibility != View.VISIBLE) {
+                        applyStyle()
+                    }
                 }
                 lyricMode = AmbientPreferences.lyricMode(this)
                 lyricWindowKey = null
@@ -201,20 +219,46 @@ class AmbientActivity : Activity() {
     private val ticker = object : Runnable {
         override fun run() {
             tick()
-            handler.postDelayed(this, if (karaokeActive) KARAOKE_TICK_MS else TICK_MS)
+            val delay = when {
+                karaokeActive &&
+                    style.performanceMode == AmbientPerformanceMode.QUALITY ->
+                    KARAOKE_TICK_QUALITY_MS
+                karaokeActive -> KARAOKE_TICK_MS
+                style.showSeconds -> 250L
+                style.performanceMode == AmbientPerformanceMode.SAVER ->
+                    TICK_SAVER_MS
+                else -> TICK_MS
+            }
+            handler.postDelayed(this, delay)
         }
     }
 
-    /** Double tap returns to the keyguard; a single tap is nothing. */
-    private val doubleTapDetector by lazy {
+    /**
+     * Empty-area gestures: long-press opens the full-screen customizer,
+     * double tap hands the phone back to the keyguard. Buttons consume
+     * their own touches, so neither gesture fires from a control.
+     */
+    private val gestureDetector by lazy {
         GestureDetector(
             this,
             object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(event: MotionEvent): Boolean = true
 
                 override fun onDoubleTap(event: MotionEvent): Boolean {
-                    closeCleanly()
+                    if (customizeView?.visibility == View.VISIBLE) return true
+                    if (style.doubleTapToKeyguard) closeCleanly()
                     return true
+                }
+
+                override fun onLongPress(event: MotionEvent) {
+                    if (customizeView?.visibility == View.VISIBLE) return
+                    if (!style.longPressCustomize) return
+                    if (style.haptics) {
+                        rootLayout.performHapticFeedback(
+                            HapticFeedbackConstants.LONG_PRESS,
+                        )
+                    }
+                    openCustomize()
                 }
             },
         )
@@ -228,7 +272,9 @@ class AmbientActivity : Activity() {
         }
         lyricMode = AmbientPreferences.lyricMode(this)
         style = AmbientPreferences.style(this)
-        window.attributes = window.attributes.apply { screenBrightness = BRIGHTNESS }
+        window.attributes = window.attributes.apply {
+            screenBrightness = style.brightnessPercent / 100f
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (android.os.Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
@@ -242,6 +288,8 @@ class AmbientActivity : Activity() {
         }
         setContentView(buildLayout())
         applyStyle()
+        playEntrance()
+        showGestureHint()
         MediaWidgetSnapshot.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         AmbientNotifications.prefs(this)
             .registerOnSharedPreferenceChangeListener(notificationsListener)
@@ -265,6 +313,7 @@ class AmbientActivity : Activity() {
     override fun onResume() {
         super.onResume()
         AmbientFullScreen.isShowing = true
+        updateKenBurns()
         AmbientFullScreen.cancel(this)
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -276,6 +325,8 @@ class AmbientActivity : Activity() {
 
     override fun onPause() {
         AmbientFullScreen.isShowing = false
+        kenBurnsAnimator?.cancel()
+        kenBurnsAnimator = null
         handler.removeCallbacks(ticker)
         handler.removeCallbacks(lyricBoundary)
         lyricBoundaryKey = null
@@ -306,6 +357,92 @@ class AmbientActivity : Activity() {
         super.onDestroy()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (customizeView?.visibility == View.VISIBLE) {
+            closeCustomize()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    /** The full-screen customizer over the ambient screen, built once. */
+    private fun openCustomize() {
+        val view = customizeView ?: AmbientCustomizeView(this).also { created ->
+            created.visibility = View.GONE
+            created.onDone = { closeCustomize() }
+            created.onStyleChanged = { next -> style = next }
+            rootLayout.addView(
+                created,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            customizeView = created
+        }
+        hintView.visibility = View.GONE
+        view.show(
+            current = style,
+            artworkBitmap = artworkBitmap,
+            title = displayed.title,
+            artist = displayed.artist,
+            currentLyricLine = snapshot.lyricLine,
+        )
+        view.alpha = 0f
+        view.translationY = dp(28).toFloat()
+        view.animate().alpha(1f).translationY(0f).setDuration(260L).start()
+    }
+
+    private fun closeCustomize() {
+        val view = customizeView ?: return
+        applyStyle()
+        updateKenBurns()
+        view.animate().alpha(0f).translationY(dp(28).toFloat())
+            .setDuration(200L)
+            .withEndAction { view.hide() }
+            .start()
+    }
+
+    /** How ambient arrives, when the style asks for an entrance. */
+    private fun playEntrance() {
+        when (style.entranceStyle) {
+            AmbientEntranceStyle.NONE -> Unit
+            AmbientEntranceStyle.FADE -> {
+                rootLayout.alpha = 0f
+                rootLayout.animate().alpha(1f).setDuration(420L).start()
+            }
+            AmbientEntranceStyle.RISE -> {
+                rootLayout.alpha = 0f
+                rootLayout.translationY = dp(36).toFloat()
+                rootLayout.animate().alpha(1f).translationY(0f)
+                    .setDuration(460L).start()
+            }
+        }
+    }
+
+    /** The gesture hint, shown on the first few appearances only. */
+    private fun showGestureHint() {
+        if (!style.longPressCustomize ||
+            AmbientPreferences.hintShownCount(this) >= HINT_MAX_SHOWS
+        ) {
+            hintView.visibility = View.GONE
+            return
+        }
+        AmbientPreferences.markHintShown(this)
+        hintView.visibility = View.VISIBLE
+        hintView.alpha = 0f
+        hintView.animate().alpha(1f).setDuration(400L).start()
+        handler.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                hintView.animate().alpha(0f).setDuration(600L)
+                    .withEndAction { hintView.visibility = View.GONE }
+                    .start()
+            }
+        }, HINT_VISIBLE_MS)
+    }
+
     /** Leaves without a trace: the alert is cancelled and the whole ambient task removed. */
     private fun closeCleanly() {
         AmbientFullScreen.isShowing = false
@@ -330,33 +467,38 @@ class AmbientActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = getString(R.string.widget_artwork)
         }
-        val scrim = View(this).apply {
+        scrimView = View(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x8C000000.toInt(), 0x33000000, 0x59000000, 0xD9000000.toInt()),
-            ).apply {
-                setGradientCenter(0.5f, 0.45f)
-            }
+        }
+        vignetteView = View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            background = AmbientStyleRender.vignetteDrawable()
+            visibility = View.GONE
         }
 
         clock = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 64f
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            gravity = Gravity.CENTER
             includeFontPadding = false
-            setShadowLayer(12f, 0f, 2f, 0x66000000)
+            setLineSpacing(0f, 0.95f)
         }
         date = TextView(this).apply {
             setTextColor(0xE6FFFFFF.toInt())
             textSize = 15f
-            gravity = Gravity.CENTER
             includeFontPadding = false
-            setShadowLayer(8f, 0f, 1f, 0x66000000)
+        }
+        clockPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
         }
         lyricViews = emptyList()
         lyricWindow = LinearLayout(this).apply {
@@ -398,7 +540,7 @@ class AmbientActivity : Activity() {
         }
         elapsed = timeLabel(Gravity.START)
         duration = timeLabel(Gravity.END)
-        val times = LinearLayout(this).apply {
+        timesRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -411,7 +553,9 @@ class AmbientActivity : Activity() {
         translate = ImageButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             setImageResource(R.drawable.ic_widget_translate)
-            setBackgroundResource(R.drawable.widget_transport_button)
+            background = AmbientStyleRender.transportBackground(
+                this@AmbientActivity, style, lit = false,
+            )
             val pad = dp(11)
             setPadding(pad, pad, pad, pad)
             setOnClickListener { toggleLyricMode(AmbientLyricMode.TRANSLATED) }
@@ -424,7 +568,9 @@ class AmbientActivity : Activity() {
         globe = ImageButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             setImageResource(R.drawable.ic_widget_globe)
-            setBackgroundResource(R.drawable.widget_transport_button)
+            background = AmbientStyleRender.transportBackground(
+                this@AmbientActivity, style, lit = false,
+            )
             val pad = dp(11)
             setPadding(pad, pad, pad, pad)
             setOnClickListener { toggleLyricMode(AmbientLyricMode.ROMANIZED) }
@@ -435,7 +581,7 @@ class AmbientActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(10) }
+            )
             addView(translate)
             addView(like)
             addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(0, 1, 1f))
@@ -445,6 +591,23 @@ class AmbientActivity : Activity() {
             addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(0, 1, 1f))
             addView(shuffle)
             addView(globe)
+        }
+        transportPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+            addView(transport)
+        }
+        transportButtons.clear()
+        transportButtons.addAll(
+            listOf(translate, like, toggle, shuffle, globe),
+        )
+        for (index in 0 until transport.childCount) {
+            (transport.getChildAt(index) as? ImageButton)?.let { button ->
+                if (button !in transportButtons) transportButtons += button
+            }
         }
 
         notificationRow = LinearLayout(this).apply {
@@ -456,26 +619,27 @@ class AmbientActivity : Activity() {
             ).apply { topMargin = dp(22) }
         }
 
-        val column = LinearLayout(this).apply {
+        column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(28), dp(44), dp(28), dp(26))
-            addView(clock)
-            addView(date)
+            addView(clockPanel)
             addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(1, 0, 1f))
             addView(lyricWindow)
             addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(1, 0, 1f))
             addView(title)
             addView(artist)
             addView(progress)
-            addView(times)
-            addView(transport)
+            addView(timesRow)
+            addView(transportPanel)
             addView(notificationRow)
         }
 
-        val close = ImageButton(this).apply {
+        closeButton = ImageButton(this).apply {
             setImageResource(R.drawable.ic_island_close)
-            setBackgroundResource(R.drawable.widget_transport_button)
+            background = AmbientStyleRender.transportBackground(
+                this@AmbientActivity, style, lit = false,
+            )
             contentDescription = getString(R.string.cancel)
             layoutParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
                 topMargin = dp(20)
@@ -486,10 +650,50 @@ class AmbientActivity : Activity() {
             setOnClickListener { closeCleanly() }
         }
 
-        return FrameLayout(this).apply {
+        batteryView = TextView(this).apply {
+            setTextColor(0xE6FFFFFF.toInt())
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setShadowLayer(8f, 0f, 1f, 0x66000000)
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.START,
+            ).apply {
+                topMargin = dp(30)
+                marginStart = dp(22)
+            }
+        }
+        hintView = TextView(this).apply {
+            text = getString(R.string.ambient_customize_hint)
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(28).toFloat()
+                setColor(0x59000000)
+                setStroke(dp(1).coerceAtLeast(1), 0x40FFFFFF)
+            }
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            ).apply {
+                bottomMargin = dp(110)
+                marginStart = dp(32)
+                marginEnd = dp(32)
+            }
+        }
+
+        rootLayout = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(this@AmbientActivity.background)
-            addView(scrim)
+            addView(scrimView)
+            addView(vignetteView)
             addView(
                 column,
                 FrameLayout.LayoutParams(
@@ -497,14 +701,17 @@ class AmbientActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 ),
             )
-            addView(close)
-            val doubleTap = View.OnTouchListener { _, event ->
-                doubleTapDetector.onTouchEvent(event)
+            addView(batteryView)
+            addView(closeButton)
+            addView(hintView)
+            val gestures = View.OnTouchListener { _, event ->
+                gestureDetector.onTouchEvent(event)
                 true
             }
-            setOnTouchListener(doubleTap)
-            column.setOnTouchListener(doubleTap)
+            setOnTouchListener(gestures)
+            column.setOnTouchListener(gestures)
         }
+        return rootLayout
     }
 
     private fun timeLabel(gravity: Int): TextView = TextView(this).apply {
@@ -518,7 +725,9 @@ class AmbientActivity : Activity() {
         ImageButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
             setImageResource(icon)
-            setBackgroundResource(R.drawable.widget_transport_button)
+            background = AmbientStyleRender.transportBackground(
+                this@AmbientActivity, style, lit = false,
+            )
             contentDescription = getString(description)
             val pad = dp(sizeDp / 4)
             setPadding(pad, pad, pad, pad)
@@ -547,8 +756,8 @@ class AmbientActivity : Activity() {
         like.contentDescription = getString(
             if (snapshot.isLiked) R.string.remove_from_liked else R.string.like,
         )
-        shuffle.setBackgroundResource(
-            if (snapshot.shuffleEnabled) R.drawable.widget_toggle_on else R.drawable.widget_transport_button,
+        shuffle.background = AmbientStyleRender.transportBackground(
+            this, style, lit = snapshot.shuffleEnabled,
         )
         shuffle.contentDescription = getString(
             if (snapshot.shuffleEnabled) R.string.shuffle_on else R.string.shuffle_off,
@@ -583,7 +792,13 @@ class AmbientActivity : Activity() {
         val hasTrack = displayed.hasTrack
         title.text = if (hasTrack) displayed.title else getString(R.string.widget_nothing_played)
         artist.text = displayed.artist
-        artist.visibility = if (displayed.artist.isBlank()) View.GONE else View.VISIBLE
+        artist.visibility = if (
+            displayed.artist.isBlank() || !style.showArtist
+        ) {
+            View.GONE
+        } else {
+            View.VISIBLE
+        }
     }
 
     /** Holds the incoming track back while its artwork and lyrics are fetched. */
@@ -815,20 +1030,66 @@ class AmbientActivity : Activity() {
     private fun applyStyle() {
         if (!::clock.isInitialized) return
         val text = style.textColorArgb
+        window.attributes = window.attributes.apply {
+            screenBrightness = style.brightnessPercent / 100f
+        }
+        val side = dp((28 * style.scale(style.edgePaddingPercent)).toInt())
+        column.setPadding(side, dp(44), side, dp(26))
+        column.gravity = AmbientStyleRender.gravityOf(style.clockAlign)
+
+        clockPanel.gravity = AmbientStyleRender.gravityOf(style.clockAlign)
+        (clockPanel.layoutParams as LinearLayout.LayoutParams).gravity =
+            AmbientStyleRender.gravityOf(style.clockAlign)
+        clockPanel.removeAllViews()
+        if (style.showDate && style.dateAboveClock) clockPanel.addView(date)
+        clockPanel.addView(clock)
+        if (style.showDate && !style.dateAboveClock) clockPanel.addView(date)
         clock.visibility = if (style.showClock) View.VISIBLE else View.GONE
-        clock.textSize = 64f * style.scale(style.clockSizePercent)
-        clock.setTextColor(text)
+        clock.textSize = 64f * style.scale(style.clockSizePercent) *
+            if (style.clockStyle == AmbientClockStyle.STACKED) 0.82f else 1f
+        clock.setTextColor(style.resolvedClockColorArgb())
+        clock.gravity = AmbientStyleRender.textGravityOf(style.clockAlign)
+        val (clockFace, clockFakeBold) = AmbientStyleRender.typefaceFor(
+            this, style, clock = true, weight = style.clockWeight.weight,
+        )
+        clock.typeface = clockFace
+        clock.paint.isFakeBoldText = clockFakeBold
+        AmbientStyleRender.applyClockPaint(clock, style)
+        AmbientStyleRender.applyTextEffect(clock, style, 12f)
         date.visibility = if (style.showDate) View.VISIBLE else View.GONE
         date.textSize = 15f * style.scale(style.dateSizePercent)
         date.setTextColor(withAlpha(text, 0.90f))
+        date.gravity = AmbientStyleRender.textGravityOf(style.clockAlign)
+        AmbientStyleRender.applyTextEffect(date, style, 8f)
+        batteryView.visibility =
+            if (style.showBattery) View.VISIBLE else View.GONE
+        lastBatteryMinute = -1L
+
+        title.visibility = if (style.showTitle) View.VISIBLE else View.GONE
         title.setTextColor(text)
+        title.gravity = Gravity.CENTER
+        AmbientStyleRender.applyTextEffect(title, style, 10f)
         artist.setTextColor(withAlpha(text, 0.80f))
+        AmbientStyleRender.applyTextEffect(artist, style, 8f)
+        if (!style.showArtist) artist.visibility = View.GONE
         elapsed.setTextColor(withAlpha(text, 0.70f))
         duration.setTextColor(withAlpha(text, 0.70f))
+        val progressShown = style.showProgress &&
+            style.progressStyle != AmbientProgressStyle.HIDDEN
+        progress.visibility = if (progressShown) View.VISIBLE else View.GONE
+        timesRow.visibility = if (progressShown) View.VISIBLE else View.GONE
+        (progress.layoutParams as LinearLayout.LayoutParams).height = dp(
+            when (style.progressStyle) {
+                AmbientProgressStyle.THIN -> 2
+                AmbientProgressStyle.THICK -> 7
+                else -> 4
+            },
+        )
         (progress.progressDrawable as? LayerDrawable)
             ?.findDrawableByLayerId(android.R.id.progress)
             ?.mutate()
             ?.setTint(style.accentColorArgb)
+
         translate.visibility = if (style.showTranslateButton) View.VISIBLE else View.GONE
         globe.visibility = if (style.showRomanizationButton) View.VISIBLE else View.GONE
         shuffle.visibility = if (style.showShuffleButton) View.VISIBLE else View.GONE
@@ -837,11 +1098,134 @@ class AmbientActivity : Activity() {
         } else if (like.visibility == View.GONE) {
             like.visibility = if (snapshot.canLike) View.VISIBLE else View.INVISIBLE
         }
+        for (button in transportButtons) {
+            if (button !== translate && button !== globe && button !== shuffle) {
+                button.background = AmbientStyleRender.transportBackground(
+                    this, style, lit = false,
+                )
+            }
+            button.setColorFilter(text)
+        }
+        closeButton.visibility =
+            if (style.showCloseButton) View.VISIBLE else View.GONE
+        closeButton.background = AmbientStyleRender.transportBackground(
+            this, style, lit = false,
+        )
+        closeButton.setColorFilter(text)
+
+        val glass = if (style.glassEnabled) {
+            AmbientStyleRender.glassDrawable(this, style)
+        } else {
+            null
+        }
+        clockPanel.background = glass
+        clockPanel.setPadding(
+            if (glass != null) dp(20) else 0,
+            if (glass != null) dp(12) else 0,
+            if (glass != null) dp(20) else 0,
+            if (glass != null) dp(12) else 0,
+        )
+        lyricWindow.background =
+            if (style.glassEnabled) {
+                AmbientStyleRender.glassDrawable(this, style)
+            } else {
+                null
+            }
+        lyricWindow.setPadding(
+            if (glass != null) dp(16) else 0,
+            if (glass != null) dp(12) else 0,
+            if (glass != null) dp(16) else 0,
+            if (glass != null) dp(12) else 0,
+        )
+        transportPanel.background =
+            if (style.glassEnabled) {
+                AmbientStyleRender.glassDrawable(this, style)
+            } else {
+                null
+            }
+        transportPanel.setPadding(
+            if (glass != null) dp(14) else 0,
+            if (glass != null) dp(8) else 0,
+            if (glass != null) dp(14) else 0,
+            if (glass != null) dp(8) else 0,
+        )
+        scrimView.background = AmbientStyleRender.scrimDrawable(style)
+        scrimView.visibility =
+            if (style.backgroundStyle == AmbientBackgroundStyle.SOLID) {
+                View.GONE
+            } else {
+                View.VISIBLE
+            }
+        vignetteView.visibility =
+            if (style.vignette) View.VISIBLE else View.GONE
+        rootLayout.setBackgroundColor(
+            if (style.backgroundStyle == AmbientBackgroundStyle.CARD) {
+                style.backgroundColorArgb
+            } else {
+                Color.BLACK
+            },
+        )
+
         rebuildLyricSlots()
         setArtwork(artworkBitmap)
+        updateKenBurns()
+        refreshNotifications()
         lyricWindowKey = null
         updateLyricWindow()
         updateLyricButtons()
+        tick()
+    }
+
+    /** Battery percent in the corner, refreshed once a minute. */
+    private fun updateBattery(nowDate: Date) {
+        if (!::batteryView.isInitialized || !style.showBattery) return
+        val minute = nowDate.time / 60_000L
+        if (minute == lastBatteryMinute) return
+        lastBatteryMinute = minute
+        val intent = registerReceiver(
+            null, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+        )
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        if (level < 0 || scale <= 0) {
+            batteryView.text = ""
+            return
+        }
+        val percent = level * 100 / scale
+        batteryView.text = "$percent%"
+        batteryView.contentDescription =
+            getString(R.string.ambient_battery, percent)
+    }
+
+    /** The slow artwork drift, only where the style and mode allow it. */
+    private fun updateKenBurns() {
+        if (!::background.isInitialized) return
+        val wanted = style.kenBurns && style.extrasAllowed() &&
+            artworkBitmap != null &&
+            style.backgroundStyle != AmbientBackgroundStyle.GRADIENT &&
+            style.backgroundStyle != AmbientBackgroundStyle.SOLID &&
+            customizeView?.visibility != View.VISIBLE
+        if (!wanted) {
+            kenBurnsAnimator?.cancel()
+            kenBurnsAnimator = null
+            background.scaleX = 1f
+            background.scaleY = 1f
+            return
+        }
+        if (kenBurnsAnimator?.isRunning == true) return
+        kenBurnsAnimator?.cancel()
+        kenBurnsAnimator = ValueAnimator.ofFloat(1f, 1.08f).apply {
+            duration = KEN_BURNS_MS
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { animator ->
+                val scale = animator.animatedValue as Float
+                background.scaleX = scale
+                background.scaleY = scale
+            }
+            start()
+        }
     }
 
     /** The lyric slots at the style's line count, face and size. */
@@ -870,13 +1254,29 @@ class AmbientActivity : Activity() {
                     1 -> 17f
                     else -> 15f
                 } * scale
-                val (face, fakeBold) = lyricTypeface(if (distance == 0) 500 else 400)
+                val weight = when {
+                    distance == 0 && style.lyricBold -> 700
+                    distance == 0 -> 500
+                    else -> 400
+                }
+                val (face, fakeBold) = lyricTypeface(weight)
                 typeface = face
                 paint.isFakeBoldText = fakeBold
-                gravity = Gravity.CENTER
+                gravity = AmbientStyleRender.textGravityOf(style.lyricAlign)
+                letterSpacing = style.letterSpacingPercent / 500f
                 maxLines = if (distance == 0) 2 else 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setShadowLayer(14f, 0f, 2f, 0x80000000.toInt())
+                AmbientStyleRender.applyTextEffect(this, style, 14f)
+                if (distance > 0 && style.unfocusedLyricBlur &&
+                    style.extrasAllowed() &&
+                    android.os.Build.VERSION.SDK_INT >= 31
+                ) {
+                    setRenderEffect(
+                        android.graphics.RenderEffect.createBlurEffect(
+                            6f, 6f, android.graphics.Shader.TileMode.CLAMP,
+                        ),
+                    )
+                }
                 setPadding(dp(8), 0, dp(8), 0)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -886,7 +1286,8 @@ class AmbientActivity : Activity() {
                                 0 -> 72
                                 1 -> 38
                                 else -> 32
-                            } * scale
+                            } * scale *
+                                style.scale(style.lyricLineSpacingPercent)
                             ).toInt().coerceAtLeast(24),
                     ),
                 )
@@ -901,10 +1302,12 @@ class AmbientActivity : Activity() {
             val (face, fakeBold) = lyricTypeface(400)
             typeface = face
             paint.isFakeBoldText = fakeBold
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.TOP or
+                AmbientStyleRender.gravityOf(style.lyricAlign)
+            letterSpacing = style.letterSpacingPercent / 500f
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setShadowLayer(12f, 0f, 2f, 0x80000000.toInt())
+            AmbientStyleRender.applyTextEffect(this, style, 12f)
             setPadding(dp(8), dp(2), dp(8), 0)
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
@@ -915,7 +1318,7 @@ class AmbientActivity : Activity() {
         lyricViews.forEachIndexed { slot, view ->
             val container = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
+                gravity = AmbientStyleRender.gravityOf(style.lyricAlign)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     (view.layoutParams as LinearLayout.LayoutParams).height,
@@ -929,31 +1332,87 @@ class AmbientActivity : Activity() {
     }
 
     /** The chosen lyric face at [weight]: the imported TTF/OTF when that is the choice. */
-    private fun lyricTypeface(weight: Int): Pair<Typeface, Boolean> {
-        if (style.fontChoice == ImportedFonts.CHOICE_IMPORTED) {
-            ImportedFonts.typefaceFor(style.fontImportedPath, weight)?.let { return it }
-        }
-        val font = BuiltInLyricFonts.firstOrNull { it.id == style.fontChoice }
-            ?: BuiltInLyricFonts.firstOrNull {
-                it.id == AmbientStyle.DEFAULT_FONT_CHOICE
-            }
-            ?: BuiltInLyricFonts.first()
-        return builtInTypeface(this, font, weight)
-    }
+    private fun lyricTypeface(weight: Int): Pair<Typeface, Boolean> =
+        AmbientStyleRender.typefaceFor(this, style, clock = false, weight = weight)
 
-    /** The cover on screen, full or blurred as the style asks. */
+    /** The backdrop on screen, in whichever style the listener chose. */
     private fun setArtwork(bitmap: Bitmap?) {
         artworkBitmap = bitmap
         if (!::background.isInitialized) return
-        if (bitmap == null) {
-            background.setImageDrawable(null)
-            return
-        }
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             background.setRenderEffect(null)
         }
-        val blurred = style.artworkStyle == AmbientArtworkStyle.BLUR
-        background.setImageBitmap(if (blurred) softened(bitmap) else bitmap)
+        val card = style.backgroundStyle == AmbientBackgroundStyle.CARD
+        background.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        ).apply {
+            if (card) {
+                marginStart = dp(16)
+                marginEnd = dp(16)
+                topMargin = dp(72)
+                bottomMargin = dp(16)
+            }
+        }
+        background.clipToOutline = card
+        background.outlineProvider = if (card) {
+            object : android.view.ViewOutlineProvider() {
+                override fun getOutline(
+                    view: View,
+                    outline: android.graphics.Outline,
+                ) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height, dp(32).toFloat(),
+                    )
+                }
+            }
+        } else {
+            android.view.ViewOutlineProvider.BACKGROUND
+        }
+        background.colorFilter = when (style.backgroundStyle) {
+            AmbientBackgroundStyle.MONO -> ColorMatrixColorFilter(
+                ColorMatrix().apply { setSaturation(0f) },
+            )
+            AmbientBackgroundStyle.DIM -> ColorMatrixColorFilter(
+                ColorMatrix(
+                    floatArrayOf(
+                        0.55f, 0f, 0f, 0f, 0f,
+                        0f, 0.55f, 0f, 0f, 0f,
+                        0f, 0f, 0.55f, 0f, 0f,
+                        0f, 0f, 0f, 1f, 0f,
+                    ),
+                ),
+            )
+            else -> null
+        }
+        when (style.backgroundStyle) {
+            AmbientBackgroundStyle.GRADIENT -> background.setImageDrawable(
+                AmbientStyleRender.gradientDrawable(
+                    AmbientGradients.require(style.gradientId),
+                ),
+            )
+            AmbientBackgroundStyle.SOLID -> {
+                background.setImageDrawable(null)
+                background.setBackgroundColor(style.backgroundColorArgb)
+            }
+            else -> {
+                background.setBackgroundColor(Color.TRANSPARENT)
+                if (bitmap == null) {
+                    background.setImageDrawable(
+                        AmbientStyleRender.gradientDrawable(
+                            AmbientGradients.require(style.gradientId),
+                        ),
+                    )
+                } else {
+                    val blurred =
+                        style.backgroundStyle == AmbientBackgroundStyle.BLUR
+                    background.setImageBitmap(
+                        if (blurred) softened(bitmap) else bitmap,
+                    )
+                }
+            }
+        }
+        updateKenBurns()
     }
 
     /** A cover shrunk until its detail is gone, cached per cover. */
@@ -1022,7 +1481,7 @@ class AmbientActivity : Activity() {
             if (key == lyricWindowKey) return
             lyricWindowKey = key
             lyricViews.forEachIndexed { slot, view ->
-                view.text = if (slot == centre) line else ""
+                view.text = if (slot == centre) styledLyricText(line) else ""
             }
             setSubLyric(null, sweep = false, revealed = -1f)
             return
@@ -1065,7 +1524,7 @@ class AmbientActivity : Activity() {
             view.text = when {
                 line == null -> ""
                 slot == centre && sweep -> karaokeText(line, revealed)
-                else -> line.text
+                else -> styledLyricText(line.text)
             }
         }
         setSubLyric(sub, sweep, subRevealed)
@@ -1128,9 +1587,19 @@ class AmbientActivity : Activity() {
         lyricBoundaryKey = null
     }
 
-    /** The line change as one continuous roll, precise rather than approximate. */
+    /** The line change in the style's motion: roll, fade, slide, scale or still. */
     private fun animateLyricLineChange(nextGapMs: Long?) {
         if (!::lyricWindow.isInitialized || lyricViews.isEmpty()) return
+        when (style.motionStyle) {
+            AmbientMotionStyle.NONE -> return
+            AmbientMotionStyle.FADE,
+            AmbientMotionStyle.SLIDE,
+            AmbientMotionStyle.SCALE -> {
+                animateLyricLineSimple(nextGapMs)
+                return
+            }
+            AmbientMotionStyle.ROLL -> Unit
+        }
         val containers = (0 until lyricWindow.childCount)
             .map { lyricWindow.getChildAt(it) }
         if (containers.size != lyricViews.size) return
@@ -1216,14 +1685,15 @@ class AmbientActivity : Activity() {
         lyricViews.getOrNull(centre)?.alpha = 1f
         if (::subLyricView.isInitialized) subLyricView.alpha = 1f
 
-        val settleMs = if (nextGapMs == null) {
+        val settleMs = (if (nextGapMs == null) {
             LYRIC_LINE_CHANGE_MS
         } else {
             (nextGapMs * 0.45f).toLong().coerceIn(
                 LYRIC_LINE_CHANGE_MIN_MS,
                 LYRIC_LINE_CHANGE_MS,
             )
-        }
+        } / style.scale(style.motionSpeedPercent)).toLong()
+            .coerceAtLeast(80L)
         val totalMs = settleMs + (delays.maxOrNull() ?: 0L)
         val easing = PathInterpolator(0.41f, 0f, 0.12f, 0.99f)
         lyricLineAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -1258,10 +1728,49 @@ class AmbientActivity : Activity() {
         }
     }
 
+    /** Fade, slide or scale: the whole window moves as one. */
+    private fun animateLyricLineSimple(nextGapMs: Long?) {
+        cancelLyricLineTransition()
+        val durationMs = (if (nextGapMs == null) {
+            LYRIC_LINE_CHANGE_MS
+        } else {
+            (nextGapMs * 0.45f).toLong().coerceIn(
+                LYRIC_LINE_CHANGE_MIN_MS,
+                LYRIC_LINE_CHANGE_MS,
+            )
+        } / style.scale(style.motionSpeedPercent)).toLong()
+            .coerceAtLeast(80L)
+        when (style.motionStyle) {
+            AmbientMotionStyle.FADE -> {
+                lyricWindow.alpha = 0.25f
+                lyricWindow.animate().alpha(1f).setDuration(durationMs).start()
+            }
+            AmbientMotionStyle.SLIDE -> {
+                lyricWindow.translationX = dp(28).toFloat()
+                lyricWindow.alpha = 0.4f
+                lyricWindow.animate().translationX(0f).alpha(1f)
+                    .setDuration(durationMs).start()
+            }
+            AmbientMotionStyle.SCALE -> {
+                lyricWindow.scaleX = 0.94f
+                lyricWindow.scaleY = 0.94f
+                lyricWindow.alpha = 0.5f
+                lyricWindow.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration(durationMs).start()
+            }
+            else -> Unit
+        }
+    }
+
     /** Every lyric slot back at rest: no offset, scale or fade. */
     private fun resetLyricSlotTransforms() {
         if (::lyricWindow.isInitialized) {
+            lyricWindow.animate().cancel()
             lyricWindow.translationY = 0f
+            lyricWindow.translationX = 0f
+            lyricWindow.scaleX = 1f
+            lyricWindow.scaleY = 1f
+            lyricWindow.alpha = 1f
             for (slot in 0 until lyricWindow.childCount) {
                 lyricWindow.getChildAt(slot).apply {
                     translationY = 0f
@@ -1296,21 +1805,26 @@ class AmbientActivity : Activity() {
                 centreSlotBaseHeightPx + if (shown) centreSubHeightPx else 0,
             )
             lyricViews.getOrNull(lyricViews.size / 2)?.gravity = if (shown) {
-                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                Gravity.BOTTOM or
+                    AmbientStyleRender.gravityOf(style.lyricAlign)
             } else {
-                Gravity.CENTER
+                AmbientStyleRender.textGravityOf(style.lyricAlign)
             }
         }
         subLyricView.text = when {
             sub == null -> ""
             sweep -> karaokeText(sub, revealed)
-            else -> sub.text
+            else -> styledLyricText(sub.text)
         }
     }
 
     /** A line mid-sweep — the sung line, or the small converted line under it at its. */
+    /** Lyric text in the style's case. */
+    private fun styledLyricText(text: String): String =
+        if (style.uppercaseLyrics) text.uppercase(Locale.getDefault()) else text
+
     private fun karaokeText(line: LyricLine, revealed: Float): CharSequence {
-        val text = line.text
+        val text = styledLyricText(line.text)
         val sung = revealed.coerceIn(0f, text.length.toFloat())
         val whole = sung.toInt()
         val spannable = SpannableString(text)
@@ -1449,12 +1963,8 @@ class AmbientActivity : Activity() {
     private fun updateLyricButtons() {
         if (!::globe.isInitialized || !::translate.isInitialized) return
         val loading = modeLoading
-        translate.setBackgroundResource(
-            if (lyricMode == AmbientLyricMode.TRANSLATED) {
-                R.drawable.widget_toggle_on
-            } else {
-                R.drawable.widget_transport_button
-            },
+        translate.background = AmbientStyleRender.transportBackground(
+            this, style, lit = lyricMode == AmbientLyricMode.TRANSLATED,
         )
         translate.alpha = if (loading && lyricMode == AmbientLyricMode.TRANSLATED) {
             0.55f
@@ -1470,12 +1980,8 @@ class AmbientActivity : Activity() {
                 else -> R.string.ambient_lyrics_translated_off
             },
         )
-        globe.setBackgroundResource(
-            if (lyricMode == AmbientLyricMode.ROMANIZED) {
-                R.drawable.widget_toggle_on
-            } else {
-                R.drawable.widget_transport_button
-            },
+        globe.background = AmbientStyleRender.transportBackground(
+            this, style, lit = lyricMode == AmbientLyricMode.ROMANIZED,
         )
         globe.alpha = if (loading && lyricMode == AmbientLyricMode.ROMANIZED) {
             0.55f
@@ -1496,7 +2002,10 @@ class AmbientActivity : Activity() {
     /** The notification icons at the foot of the screen. */
     private fun refreshNotifications() {
         if (!::notificationRow.isInitialized) return
-        val packages = if (AmbientNotifications.isAccessEnabled(this)) {
+        val packages = if (
+            style.showNotifications &&
+            AmbientNotifications.isAccessEnabled(this)
+        ) {
             AmbientNotifications.load(this)
         } else {
             emptyList()
@@ -1532,11 +2041,9 @@ class AmbientActivity : Activity() {
         if (!::clock.isInitialized) return
         maybeSwapTrack()
         val nowDate = Date()
-        clock.text = SimpleDateFormat(
-            if (android.text.format.DateFormat.is24HourFormat(this)) "HH:mm" else "h:mm",
-            Locale.getDefault(),
-        ).format(nowDate)
-        date.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(nowDate)
+        clock.text = AmbientStyleRender.clockText(this, style, nowDate)
+        date.text = AmbientStyleRender.dateText(style, nowDate)
+        updateBattery(nowDate)
         val now = SystemClock.elapsedRealtime()
         progress.progress = displayed.progressAt(now)
         elapsed.text = if (displayed.durationMs > 0L) {
@@ -1556,10 +2063,21 @@ class AmbientActivity : Activity() {
     }
 
     private companion object {
-        /** Window brightness while ambient is up. */
-        const val BRIGHTNESS = 0.20f
-
         const val TICK_MS = 500L
+
+        /** Saver pace when no karaoke sweep is running. */
+        const val TICK_SAVER_MS = 1_000L
+
+        /** Quality pace while a word-timed line is sung. */
+        const val KARAOKE_TICK_QUALITY_MS = 33L
+
+        /** Appearances the gesture hint is shown for. */
+        const val HINT_MAX_SHOWS = 3
+
+        const val HINT_VISIBLE_MS = 4_500L
+
+        /** One leg of the artwork drift. */
+        const val KEN_BURNS_MS = 24_000L
 
         /** The karaoke sweep's pace while a word-timed line is sung. */
         const val KARAOKE_TICK_MS = 50L

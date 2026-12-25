@@ -1140,10 +1140,20 @@ private fun LilyBloomApp(
     var versionChecking by remember { mutableStateOf(false) }
 
     val restoredPair by viewModel.versionPair.collectAsStateWithLifecycle()
-    LaunchedEffect(restoredPair?.generation, player.song?.videoId) {
+    LaunchedEffect(
+        restoredPair?.generation, player.song?.videoId, player.song?.queueEntryId,
+    ) {
         val pair = restoredPair ?: return@LaunchedEffect
-        val currentId = player.song?.videoId ?: return@LaunchedEffect
+        val current = player.song ?: return@LaunchedEffect
+        val currentId = current.videoId
         if (!pair.involves(currentId)) return@LaunchedEffect
+        // The pair belongs to one queue entry; a duplicate row elsewhere
+        // never inherits its artwork, labels, or return path.
+        if (pair.original.queueEntryId == null ||
+            pair.original.queueEntryId != current.queueEntryId
+        ) {
+            return@LaunchedEffect
+        }
         if (currentId == pair.counterpartId && pair.original.isVideoOrigin) {
             convertedFromVideo = pair.original; convertedAudioId = currentId
         } else if (currentId == pair.counterpartId) {
@@ -1173,37 +1183,53 @@ private fun LilyBloomApp(
         ) {
             return@LaunchedEffect
         }
-        // Audio/Video pair: keep the same lyrics when timers align.
+        // Audio/Video pair: keep the same lyrics when timers align. The
+        // pair is isolated to its queue entry, duplicates never share it.
         val pair = lyricsPair
         val pairSource = when {
             owner == null || owner == song.videoId -> null
-            pair != null && pair.first.videoId == owner && pair.second == song.videoId ->
+            pair != null && pair.first.queueEntryId != null &&
+                pair.first.queueEntryId == song.queueEntryId &&
+                pair.first.videoId == owner && pair.second == song.videoId ->
                 pair.first
-            pair != null && pair.second == owner && pair.first.videoId == song.videoId ->
+            pair != null && pair.first.queueEntryId != null &&
+                pair.first.queueEntryId == song.queueEntryId &&
+                pair.second == owner && pair.first.videoId == song.videoId ->
                 pair.first
-            convertedFromAudio?.videoId == owner && convertedVideoId == song.videoId ->
+            convertedFromAudio?.videoId == owner && convertedVideoId == song.videoId &&
+                convertedFromAudio?.queueEntryId != null &&
+                convertedFromAudio?.queueEntryId == song.queueEntryId ->
                 convertedFromAudio
-            convertedFromVideo?.videoId == owner && convertedAudioId == song.videoId ->
+            convertedFromVideo?.videoId == owner && convertedAudioId == song.videoId &&
+                convertedFromVideo?.queueEntryId != null &&
+                convertedFromVideo?.queueEntryId == song.queueEntryId ->
                 convertedFromVideo
             else -> null
         }
-        if (pairSource != null && lyrics != null &&
+        if (pairSource != null && (lyrics != null || !lyricsChecked) &&
             lyricsSettingsKey == settingsKey
         ) {
-            // One logical track: mode never refetches or resets lyrics.
+            // One logical track: mode never refetches or resets lyrics,
+            // including while the source cut's fetch is still in flight.
             lyricsOwnerId = song.videoId
             return@LaunchedEffect
         }
-        lyricsOwnerId = song.videoId
-        lyricsSettingsKey = settingsKey
-        viewModel.loadLyrics(
+        // Claim ownership only once the load is accepted; a durationless
+        // ask leaves the old owner in place so stale lines are never
+        // mistaken for this track's, and the duration tick retries.
+        val accepted = viewModel.loadLyrics(
             song.videoId,
             song.title,
             song.artist,
             player.durationMs.takeIf { ms -> ms > 0L } ?: song.durationMillis(),
             song.albumName,
             song.localUri,
+            song.queueEntryId,
         )
+        if (accepted) {
+            lyricsOwnerId = song.videoId
+            lyricsSettingsKey = settingsKey
+        }
     }
 
     val (
@@ -1578,8 +1604,9 @@ private fun LilyBloomApp(
             clearPendingVersion()
         }
     }
-    LaunchedEffect(player.song?.videoId) {
+    LaunchedEffect(player.song?.videoId, player.song?.queueEntryId) {
         val actualId = player.song?.videoId
+        val actualEntryId = player.song?.queueEntryId
         if (pendingVersionTargetId != null &&
             (actualId == pendingVersionTargetId ||
                 (actualId != pendingVersionSourceId && actualId != pendingVersionTargetId))
@@ -1593,12 +1620,20 @@ private fun LilyBloomApp(
         }
         if (activeRadioSeed?.first != player.song?.videoId) activeRadioSeed = null
         if (keepVideoId != player.song?.videoId) keepVideoId = null
-        if (player.song?.videoId != convertedAudioId) {
+        // A duplicate row with the same videoId is a different logical
+        // track: the pair state of the old entry never carries over.
+        if (player.song?.videoId != convertedAudioId ||
+            (convertedFromVideo?.queueEntryId != null && actualEntryId != null &&
+                convertedFromVideo?.queueEntryId != actualEntryId)
+        ) {
             convertedFromVideo = null
             convertedAudioId = null
             switchingAudioVersion = false
         }
-        if (player.song?.videoId != convertedVideoId) {
+        if (player.song?.videoId != convertedVideoId ||
+            (convertedFromAudio?.queueEntryId != null && actualEntryId != null &&
+                convertedFromAudio?.queueEntryId != actualEntryId)
+        ) {
             convertedFromAudio = null
             convertedVideoId = null
             switchingAudioVersion = false
@@ -2096,9 +2131,10 @@ private fun LilyBloomApp(
     }
     val nowPlaying: @Composable (Song) -> Unit = { song ->
         val effectiveSong = optimisticVersionSong?.takeIf {
-            it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
+            it.queueEntryId == song.queueEntryId &&
+            (it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
             it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
-            it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId
+            it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId)
         } ?: song
         val displayedSong = activeRadioSeed
             ?.takeIf { (videoId, _) -> effectiveSong.radioName == null && videoId == effectiveSong.videoId }
@@ -3380,16 +3416,17 @@ private fun LilyBloomApp(
                 viewModel.openDetail(id, title, sub, art, type)
             }
             val versionEffectiveSong = optimisticVersionSong?.takeIf {
-                it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
+                it.queueEntryId == song.queueEntryId &&
+                (it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
                     it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
-                    it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId
+                    it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId)
             } ?: song
             fun versionAlignmentPending(targetId: String): Boolean =
                 AppSettings.smartVersionAlignment.value &&
                     VersionAudioAligner.getCachedOffsetMs(song.videoId, targetId) == null &&
                     YtMusicRepository.versionTimeMap(song.videoId, targetId) == null
-            val menuIsAudioVersion = if (optimisticVersionSong != null) {
-                !optimisticVersionSong!!.isVideo
+            val menuIsAudioVersion = if (versionEffectiveSong !== song) {
+                !versionEffectiveSong.isVideo
             } else {
                 !song.isVideo && convertedVideoId != song.videoId
             }

@@ -557,7 +557,18 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
         )
     }
     coarse.setPixels(coarsePixels, 0, gridW, 0, 0, gridW, gridH)
-    val fill = Bitmap.createScaledBitmap(coarse, width, height, true)
+    // Smooth the coarse fill through a downscale round trip: bilinear
+    // straight from the 8px grid left a kink at every cell edge, which
+    // read as tile texture across flat sky.
+    val softened = Bitmap.createScaledBitmap(
+        coarse,
+        (gridW / 4).coerceAtLeast(1),
+        (gridH / 4).coerceAtLeast(1),
+        true,
+    )
+    val fill = Bitmap.createScaledBitmap(softened, width, height, true)
+    if (softened !== coarse && softened !== fill) softened.recycle()
+    if (coarse !== fill) coarse.recycle()
     val fillPixels = IntArray(width * height)
     fill.getPixels(fillPixels, 0, width, 0, 0, width, height)
 

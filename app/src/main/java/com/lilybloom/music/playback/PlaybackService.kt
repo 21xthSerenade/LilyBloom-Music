@@ -998,6 +998,12 @@ class PlaybackService : MediaLibraryService() {
 
     /** Cut the held lines were fetched for, when ownership crossed a version pair. */
     private var serviceLyricsPairFrom: String? = null
+
+    /** Track [serviceLyricsJob] is fetching for, so a swap mid-flight keeps it. */
+    private var serviceLyricsJobFor: String? = null
+
+    /** Settings the held or checked lines were fetched under. */
+    private var serviceLyricsKey: String? = null
     private var lastPublishedSubtitle: String? = null
 
     /** The lyric line the home-screen widgets and ambient display show. */
@@ -1148,6 +1154,9 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_IDLE) crossfade?.cancelAutoMixVisual()
             val exoPlayer = player ?: return
+            // Duration is known by READY: a lyrics ask deferred for lack
+            // of it retries here; the load itself dedupes when settled.
+            if (state == Player.STATE_READY) loadLyricsForCurrentTrack()
             if (state == Player.STATE_ENDED) {
                 partySync?.onTrackEnded()
                 SleepTimer.cancel()
@@ -2301,9 +2310,26 @@ class PlaybackService : MediaLibraryService() {
 
     /** Moves service lyric ownership across a committed version swap. */
     private fun transferServiceLyrics(sourceId: String, targetId: String) {
-        if (serviceLyricsFor != sourceId) return
-        serviceLyricsPairFrom = sourceId
-        serviceLyricsFor = targetId
+        when {
+            serviceLyricsFor == sourceId -> {
+                // The document origin stays put across repeated swaps;
+                // swapping back home makes the lines native again.
+                serviceLyricsPairFrom = when (serviceLyricsPairFrom) {
+                    targetId -> null
+                    null -> sourceId
+                    else -> serviceLyricsPairFrom
+                }
+                serviceLyricsFor = targetId
+            }
+            // Fetch still in flight for the source cut: ownership crosses
+            // now, and the completion lands on the target, not a refetch.
+            serviceLyricsJobFor == sourceId &&
+                serviceLyricsJob?.isActive == true -> {
+                serviceLyricsPairFrom = sourceId
+                serviceLyricsFor = targetId
+            }
+            else -> Unit
+        }
     }
 
     /** Seamlessly transitions between two versions/sources of the same track (e.g. switching. */
@@ -2373,6 +2399,28 @@ class PlaybackService : MediaLibraryService() {
             fun queueStillMatches(): Boolean =
                 player === activePlayer &&
                     fingerprint.matches(queueFingerprintOf(activePlayer))
+
+            // Poll loops check the O(1) anchor; commit points keep the
+            // full O(queue) fingerprint, so no edit slips through.
+            fun queueAnchorMatches(): Boolean {
+                if (player !== activePlayer) return false
+                val index = activePlayer.currentMediaItemIndex
+                val current = activePlayer.currentMediaItem?.let { item ->
+                    QueueFingerprintEntry(
+                        mediaId = item.mediaId,
+                        queueEntryId = item.queueEntryId,
+                        tier = item.queueTier,
+                        canonicalIndex = item.canonicalIndex,
+                        contextCycleId = item.contextCycleId,
+                    )
+                }
+                return fingerprint.matchesAnchor(
+                    mediaItemCount = activePlayer.mediaItemCount,
+                    currentIndex = index,
+                    repeatMode = activePlayer.repeatMode,
+                    current = current,
+                )
+            }
 
             try {
                 val startPosition = activePlayer.currentPosition
@@ -2447,7 +2495,7 @@ class PlaybackService : MediaLibraryService() {
                 val timeoutAt = SystemClock.elapsedRealtime() + 7_000L
                 var isReady = false
                 while (isActive && SystemClock.elapsedRealtime() < timeoutAt) {
-                    if (!queueStillMatches()) {
+                    if (!queueAnchorMatches()) {
                         abortReason = "queue changed during prepare"
                         return@launch
                     }
@@ -2527,7 +2575,7 @@ class PlaybackService : MediaLibraryService() {
                     val elapsed = SystemClock.elapsedRealtime() - fadeStart
                     val progress = (elapsed.toFloat() / swapCrossfadeMs).coerceIn(0f, 1f)
 
-                    if (!queueStillMatches()) {
+                    if (!queueAnchorMatches()) {
                         abortReason = "queue changed during fade"
                         return@launch
                     }
@@ -6987,41 +7035,86 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
+    private fun clearServiceLyrics() {
+        serviceLyricsJob?.cancel()
+        serviceLyricsJob = null
+        serviceLyricsJobFor = null
+        serviceLyrics = null
+        serviceLyricsFor = null
+        serviceLyricsPairFrom = null
+        serviceLyricsKey = null
+    }
+
     private fun loadLyricsForCurrentTrack() {
         val currentSong = player?.currentMediaItem?.toSong() ?: run {
-            serviceLyrics = null
+            clearServiceLyrics()
             stopLyricsTicker()
             return
         }
 
         if (!AppSettings.syncedLyrics.value) {
-            serviceLyrics = null
+            clearServiceLyrics()
             stopLyricsTicker()
             return
         }
 
-        if (serviceLyricsFor == currentSong.videoId && serviceLyrics != null) {
+        val settingsKey = "${AppSettings.lyricsSources.value}|" +
+            "${AppSettings.lyricsSourceOrder.value}|" +
+            "${AppSettings.prioritizeSyllableSync.value}"
+        if (serviceLyricsFor == currentSong.videoId && serviceLyrics != null &&
+            serviceLyricsKey == settingsKey
+        ) {
             startLyricsTicker()
             updateLyricSubtitle()
             return
         }
-        // A fetch started for the paired cut still owns the answer.
-        if (serviceLyricsFor == currentSong.videoId &&
-            serviceLyricsPairFrom != null &&
-            serviceLyricsJob?.isActive == true
+        // A fetch for this cut, or for its paired cut, still owns the answer.
+        if (serviceLyricsKey == settingsKey && serviceLyricsJob?.isActive == true &&
+            (serviceLyricsJobFor == currentSong.videoId ||
+                (serviceLyricsFor == currentSong.videoId &&
+                    serviceLyricsPairFrom != null &&
+                    serviceLyricsPairFrom == serviceLyricsJobFor))
         ) {
             startLyricsTicker()
             return
         }
-        val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
+        // Already checked under these settings and nothing was found.
+        if (serviceLyricsFor == currentSong.videoId && serviceLyrics == null &&
+            serviceLyricsKey == settingsKey && serviceLyricsPairFrom == null
+        ) {
+            return
+        }
+        val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 }
+            ?: currentSong.durationMillis()
+        if (trackDurationMs <= 0L && currentSong.localUri == null) {
+            // No duration to match against yet: drop the previous track's
+            // lines and retry when the player reports READY, rather than
+            // fetching a wrong-duration match that then sticks.
+            if (serviceLyricsFor != currentSong.videoId) {
+                serviceLyricsJob?.cancel()
+                serviceLyricsJob = null
+                serviceLyricsJobFor = null
+                serviceLyrics = null
+                serviceLyricsFor = null
+                serviceLyricsPairFrom = null
+                serviceLyricsKey = null
+                updateLyricSubtitle()
+            }
+            return
+        }
 
+        // Stale lines from another track or other settings never show.
+        serviceLyrics = null
         serviceLyricsPairFrom = null
+        serviceLyricsFor = currentSong.videoId
+        serviceLyricsKey = settingsKey
+        serviceLyricsJobFor = currentSong.videoId
         serviceLyricsJob?.cancel()
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
             val localUri = currentSong.localUri
             val embedded = localUri?.let { EmbeddedLyrics.forUri(this@PlaybackService, it) }
             var lines: List<LyricLine>? = embedded?.takeIf(EmbeddedLyrics::isSynced)
-            if (lines == null) {
+            if (lines == null && trackDurationMs > 0L) {
                 val found = LyricsRepository.lyrics(
                     videoId = currentSong.videoId,
                     title = currentSong.title,
@@ -7033,8 +7126,13 @@ class PlaybackService : MediaLibraryService() {
                     prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
                 )
                 lines = found?.lines?.takeIf(EmbeddedLyrics::isSynced) ?: embedded ?: found?.lines
+            } else if (lines == null) {
+                lines = embedded
             }
             withContext(Dispatchers.Main) {
+                if (serviceLyricsJobFor == currentSong.videoId) {
+                    serviceLyricsJobFor = null
+                }
                 val currentId = player?.currentMediaItem?.mediaId
                 val pairTransfer = currentId != null &&
                     serviceLyricsFor == currentId &&
@@ -7044,6 +7142,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 serviceLyrics = lines
                 serviceLyricsFor = currentId
+                serviceLyricsKey = settingsKey
                 if (currentId == currentSong.videoId) serviceLyricsPairFrom = null
                 updateLyricSubtitle()
             }
@@ -7070,7 +7169,9 @@ class PlaybackService : MediaLibraryService() {
     private fun nextLyricBoundaryDelayMs(): Long {
         val exoPlayer = player ?: return 500L
         if (!exoPlayer.isPlaying) return 500L
-        val lines = serviceLyrics?.takeIf { it.isNotEmpty() } ?: return 500L
+        val lines = serviceLyrics?.takeIf {
+            it.isNotEmpty() && serviceLyricsFor == exoPlayer.currentMediaItem?.mediaId
+        } ?: return 500L
         val pos = lyricWordPositionMs(
             exoPlayer.currentPosition.coerceAtLeast(0L), AppSettings.lyricsOffsetMs.value,
         )

@@ -624,7 +624,20 @@ private class DrawBackdropNode(
         syncVersionListener()
         val entry = sharedEntry?.takeIf {
             it.backdrop === layerBackdrop && it.specKey == spec.key
-        } ?: obtainSharedEntry(layerBackdrop, spec).also { sharedEntry = it }
+        } ?: obtainSharedEntry(layerBackdrop, spec).also { next ->
+            // A spec-key change (governor tier, resolution) moves this
+            // surface to a new entry; leave the old one or its layer and
+            // participant registration leak for the process lifetime.
+            sharedEntry?.let { old ->
+                if (old !== next) {
+                    if (old.participants[this]?.generation == attachGeneration) {
+                        old.participants.remove(this)
+                    }
+                    if (old.participants.isEmpty()) releaseSharedEntry(old)
+                }
+            }
+            sharedEntry = next
+        }
         val now = System.nanoTime()
         entry.participants[this@DrawBackdropNode] =
             SharedParticipant(rect, now, attachGeneration)
