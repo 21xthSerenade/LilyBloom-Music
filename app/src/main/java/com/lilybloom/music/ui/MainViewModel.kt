@@ -42,6 +42,7 @@ import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.lyrics.LyricTimelineMapping
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.navigation.AppNavigator
+import com.lilybloom.music.ui.player.LyricsSnapshot
 import com.lilybloom.music.ui.navigation.decodeSavedStack
 import com.lilybloom.music.ui.navigation.encodeSavedStack
 import com.lilybloom.music.data.innertube.Innertube
@@ -285,26 +286,12 @@ class MainViewModel(
     private val searchCache = LruCache<String, SearchCacheEntry>(SEARCH_CACHE_ENTRIES)
     private var searchSession: SearchSession? = null
 
-    /** Synced lyrics for whatever is playing; null while unknown or absent. */
-    private val _lyrics = MutableStateFlow<List<LyricLine>?>(null)
-    val lyrics: StateFlow<List<LyricLine>?> = _lyrics.asStateFlow()
-
-    /** Which of the four databases [lyrics] came from, for the panel's credit. */
-    private val _lyricsSource = MutableStateFlow<LyricsSource?>(null)
-    val lyricsSource: StateFlow<LyricsSource?> = _lyricsSource.asStateFlow()
-
-    /** Whether the lookup for the current track has finished. */
-    private val _lyricsChecked = MutableStateFlow(false)
-    val lyricsChecked: StateFlow<Boolean> = _lyricsChecked.asStateFlow()
+    /** Lyrics for the playing track, identity-bound in one snapshot. */
+    private val _lyricsSnapshot = MutableStateFlow(LyricsSnapshot())
+    val lyricsSnapshot: StateFlow<LyricsSnapshot> = _lyricsSnapshot.asStateFlow()
 
     private var lyricsJob: Job? = null
     private val manualLyricsJobs = mutableMapOf<LyricsSource, Job>()
-
-    private val _lyricsProviderStates = MutableStateFlow(
-        LyricsSource.entries.associateWith { LyricsProviderState.NOT_FETCHED },
-    )
-    val lyricsProviderStates: StateFlow<Map<LyricsSource, LyricsProviderState>> =
-        _lyricsProviderStates.asStateFlow()
 
     /** Completed hits are retained for the playing track so choosing one is instant. */
     private val lyricsProviderResults = ConcurrentHashMap<LyricsSource, LyricsRepository.Result>()
@@ -315,6 +302,7 @@ class MainViewModel(
         val artist: String,
         val durationMs: Long,
         val album: String?,
+        val queueEntryId: String? = null,
     )
 
     private var currentLyricsRequest: LyricsRequest? = null
@@ -399,7 +387,7 @@ class MainViewModel(
             pair.original.queueEntryId != null &&
             pair.original.queueEntryId == queueEntryId &&
             lyricsFor?.drop(4) == key.drop(4) &&
-            (_lyrics.value != null || lyricsJob?.isActive == true)
+            (_lyricsSnapshot.value.lines != null || lyricsJob?.isActive == true)
         ) {
             return true
         }
@@ -413,11 +401,7 @@ class MainViewModel(
                 manualLyricsJobs.values.forEach(Job::cancel)
                 manualLyricsJobs.clear()
                 lyricsProviderResults.clear()
-                _lyricsProviderStates.value =
-                    LyricsSource.entries.associateWith { LyricsProviderState.NOT_FETCHED }
-                _lyrics.value = null
-                _lyricsSource.value = null
-                _lyricsChecked.value = false
+                _lyricsSnapshot.value = LyricsSnapshot()
                 lyricsJob?.cancel()
                 lyricsJob = null
             }
@@ -426,29 +410,25 @@ class MainViewModel(
         lyricsFor = key
         lyricsGeneration += 1
         val generation = lyricsGeneration
-        currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album)
+        currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album, queueEntryId)
         selectedLyricsSource = null
         manualLyricsJobs.values.forEach(Job::cancel)
         manualLyricsJobs.clear()
         lyricsProviderResults.clear()
-        _lyricsProviderStates.value =
-            LyricsSource.entries.associateWith { LyricsProviderState.NOT_FETCHED }
-        _lyrics.value = null
-        _lyricsSource.value = null
         lyricsJob?.cancel()
         if (sources.isEmpty()) {
-            _lyricsChecked.value = true
+            _lyricsSnapshot.value = LyricsSnapshot(videoId, queueEntryId, checked = true)
             return true
         }
-        _lyricsChecked.value = false
+        _lyricsSnapshot.value = LyricsSnapshot(videoId, queueEntryId)
         lyricsJob = viewModelScope.launch {
             var embeddedPlain: List<LyricLine>? = null
             if (localUri != null) {
                 EmbeddedLyrics.forUri(getApplication(), localUri)?.let { embedded ->
                     if (generation != lyricsGeneration) return@launch
-                    _lyrics.value = embedded
-                    _lyricsSource.value = null
-                    _lyricsChecked.value = true
+                    _lyricsSnapshot.update {
+                        it.copy(lines = embedded, source = null, checked = true)
+                    }
                     if (EmbeddedLyrics.isSynced(embedded)) return@launch
                     embeddedPlain = embedded
                 }
@@ -471,14 +451,13 @@ class MainViewModel(
             val picked = selectedLyricsSource?.let(lyricsProviderResults::get)
             val selected = picked
                 ?: found?.takeIf { embeddedPlain == null || EmbeddedLyrics.isSynced(it.lines) }
-            if (selected == null && embeddedPlain != null) {
-                _lyrics.value = embeddedPlain
-                _lyricsSource.value = null
-            } else {
-                _lyrics.value = selected?.lines
-                _lyricsSource.value = selected?.source
+            _lyricsSnapshot.update {
+                if (selected == null && embeddedPlain != null) {
+                    it.copy(lines = embeddedPlain, source = null, checked = true)
+                } else {
+                    it.copy(lines = selected?.lines, source = selected?.source, checked = true)
+                }
             }
-            _lyricsChecked.value = true
         }
         return true
     }
@@ -486,7 +465,7 @@ class MainViewModel(
     /** Selects a provider from the player drawer. */
     fun selectLyricsProvider(source: LyricsSource) {
         val request = currentLyricsRequest ?: return
-        when (_lyricsProviderStates.value[source]) {
+        when (_lyricsSnapshot.value.providerStates[source]) {
             LyricsProviderState.FOUND -> {
                 selectedLyricsSource = source
                 lyricsProviderResults[source]?.let(::showLyricsResult)
@@ -529,7 +508,9 @@ class MainViewModel(
 
     private fun providerStarted(generation: Long, source: LyricsSource) {
         if (generation != lyricsGeneration) return
-        _lyricsProviderStates.update { it + (source to LyricsProviderState.FETCHING) }
+        _lyricsSnapshot.update {
+            it.copy(providerStates = it.providerStates + (source to LyricsProviderState.FETCHING))
+        }
     }
 
     private fun providerFinished(
@@ -539,21 +520,28 @@ class MainViewModel(
     ) {
         if (generation != lyricsGeneration) return
         if (result == null) {
-            _lyricsProviderStates.update { it + (source to LyricsProviderState.NOT_FOUND) }
+            _lyricsSnapshot.update {
+                it.copy(providerStates = it.providerStates + (source to LyricsProviderState.NOT_FOUND))
+            }
             return
         }
         lyricsProviderResults[source] = result
-        _lyricsProviderStates.update { it + (source to LyricsProviderState.FOUND) }
+        _lyricsSnapshot.update {
+            it.copy(providerStates = it.providerStates + (source to LyricsProviderState.FOUND))
+        }
         if (selectedLyricsSource == source) showLyricsResult(result)
     }
 
     private fun providerCancelled(generation: Long, source: LyricsSource) {
         if (generation != lyricsGeneration) return
-        _lyricsProviderStates.update { states ->
+        _lyricsSnapshot.update { snapshot ->
+            val states = snapshot.providerStates
             if (states[source] == LyricsProviderState.FETCHING) {
-                states + (source to LyricsProviderState.NOT_FETCHED)
+                snapshot.copy(
+                    providerStates = states + (source to LyricsProviderState.NOT_FETCHED),
+                )
             } else {
-                states
+                snapshot
             }
         }
         if (selectedLyricsSource == source) {
@@ -562,9 +550,9 @@ class MainViewModel(
     }
 
     private fun showLyricsResult(result: LyricsRepository.Result) {
-        _lyrics.value = result.lines
-        _lyricsSource.value = result.source
-        _lyricsChecked.value = true
+        _lyricsSnapshot.update {
+            it.copy(lines = result.lines, source = result.source, checked = true)
+        }
     }
 
     private val _account = MutableStateFlow<Account?>(null)

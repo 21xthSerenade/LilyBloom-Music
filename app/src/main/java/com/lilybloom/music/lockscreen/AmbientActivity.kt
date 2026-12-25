@@ -52,7 +52,6 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.R
-import com.lilybloom.music.data.ArtworkPrefetch
 import com.lilybloom.music.data.ArtworkSharpen
 import com.lilybloom.music.data.lyrics.LYRIC_LINE_LEAD_BEYOND_WORD_MS
 import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
@@ -900,8 +899,8 @@ class AmbientActivity : Activity() {
             !AppSettings.syncedLyrics.value ||
             AppSettings.lyricsSources.value.isEmpty()
         if (url != null) {
+            // One load only: it warms the same cache entry a prefetch would.
             val sized = url.artworkAt(PLAYER_ART_PX) ?: url
-            ArtworkPrefetch.enqueue(this, listOf(sized), PLAYER_ART_PX)
             loadPendingArtwork(incoming, sized)
         }
         fetchLyricsIfNeeded(incoming)

@@ -174,10 +174,13 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components {
-                add(ArtworkGateInterceptor())
-                add(WebDavCoilAuth())
+                // Fallback and retry sit outside the gate: their waits and
+                // second attempts must not hold a load permit, or a few
+                // failing covers stall every other thumbnail behind them.
                 add(YouTubeThumbnailFallback())
                 add(ThumbnailRetry())
+                add(ArtworkGateInterceptor())
+                add(WebDavCoilAuth())
                 add(SmbCoverFetcher.Factory())
                 add(SvgDecoder.Factory())
                 add(OkHttpNetworkFetcherFactory(callFactory = { coilHttpClient }))

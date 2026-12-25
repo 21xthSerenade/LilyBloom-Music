@@ -393,6 +393,14 @@ import com.lilybloom.music.data.model.TopPickMood
 import com.lilybloom.music.ui.screens.MoodGridPage
 import com.lilybloom.music.ui.player.NowPlayingScreen
 import com.lilybloom.music.ui.player.GlassStageHost
+import com.lilybloom.music.ui.player.GlassStageUiState
+import com.lilybloom.music.ui.player.LyricsTranslationStateHolder
+import com.lilybloom.music.ui.player.PlaybackCommands
+import com.lilybloom.music.ui.player.PlayerSurface
+import com.lilybloom.music.ui.player.SurfacePlaybackSnapshot
+import com.lilybloom.music.ui.player.surfaceDisplayedSong
+import com.lilybloom.music.ui.player.versionPresentationFor
+import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.ui.player.rememberArtworkColors
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.player.QueueAutoMixPill
@@ -948,10 +956,7 @@ private fun LilyBloomApp(
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
     val historyState by viewModel.history.collectAsStateWithLifecycle()
-    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
-    val lyricsSource by viewModel.lyricsSource.collectAsStateWithLifecycle()
-    val lyricsChecked by viewModel.lyricsChecked.collectAsStateWithLifecycle()
-    val lyricsProviderStates by viewModel.lyricsProviderStates.collectAsStateWithLifecycle()
+    val lyricsSnapshotRaw by viewModel.lyricsSnapshot.collectAsStateWithLifecycle()
     val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
     val searchSuggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val searchLoadingMore by viewModel.searchLoadingMore.collectAsStateWithLifecycle()
@@ -1140,6 +1145,11 @@ private fun LilyBloomApp(
     var pendingVersionTargetId by remember { mutableStateOf<String?>(null) }
     var pendingVersionIsVideo by remember { mutableStateOf<Boolean?>(null) }
     var versionChecking by remember { mutableStateOf(false) }
+    // Which surface asked for the switch; only it shows the optimistic row.
+    var versionOrigin by remember { mutableStateOf<PlayerSurface?>(null) }
+    // Surface-local UI state, retained while the other surface is up.
+    val portraitLyricsState = remember { LyricsTranslationStateHolder() }
+    val glassStageUiState = remember { GlassStageUiState() }
 
     val restoredPair by viewModel.versionPair.collectAsStateWithLifecycle()
     LaunchedEffect(
@@ -1170,6 +1180,23 @@ private fun LilyBloomApp(
     // Audio/Video pair identity, kept both ways so returning never refetches.
     val pairState by viewModel.versionPair.collectAsStateWithLifecycle()
     val lyricsPair = pairState?.let { it.original to it.counterpartId }
+    // One gated snapshot for both surfaces; stale documents never draw.
+    val lyricsSnapshot = lyricsSnapshotRaw.forPlaying(
+        playingId = player.song?.videoId,
+        playingEntryId = player.song?.queueEntryId,
+        pairOriginalId = pairState?.original?.videoId,
+        pairCounterpartId = pairState?.counterpartId,
+        pairEntryId = pairState?.original?.queueEntryId,
+    )
+    val lyrics = lyricsSnapshot.lines
+    val lyricsSource = lyricsSnapshot.source
+    val lyricsChecked = lyricsSnapshot.checked
+    val lyricsProviderStates = lyricsSnapshot.providerStates
+    // Document identity, shared by both surfaces' sub-lyrics state.
+    val lyricsIdentity = remember(lyrics) {
+        lyrics?.takeIf { it.isNotEmpty() }
+            ?.let { LyricsTranslation.subLyricsIdentity("", it) }
+    }
     var lyricsSettingsKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(
         player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
@@ -1315,6 +1342,7 @@ private fun LilyBloomApp(
         pendingVersionTargetId = null
         pendingVersionIsVideo = null
         versionChecking = false
+        versionOrigin = null
     }
 
     fun versionAlignmentPending(fromId: String, targetId: String): Boolean =
@@ -1323,7 +1351,7 @@ private fun LilyBloomApp(
             YtMusicRepository.versionTimeMap(fromId, targetId) == null
 
     /** Resolve and apply the catalogue release without replacing the video row up front. */
-    suspend fun switchToMusicOnly(song: Song, pauseWhileResolving: Boolean) {
+    suspend fun switchToMusicOnly(song: Song, pauseWhileResolving: Boolean, origin: PlayerSurface) {
         val c = controller ?: return
         val index = c.currentMediaItemIndex
         if (index !in 0 until c.mediaItemCount ||
@@ -1333,6 +1361,7 @@ private fun LilyBloomApp(
 
         val resumeAfterResolution = pauseWhileResolving && c.playWhenReady
         switchingAudioVersion = true
+        versionOrigin = origin
         val cachedAudio = YtMusicRepository.cachedAudioVersion(song.videoId)
             ?.takeIf { it.videoId != song.videoId }
         pendingVersionSourceId = song.videoId
@@ -1400,7 +1429,7 @@ private fun LilyBloomApp(
     }
 
     /** Resolve and apply the video version without replacing the audio row up front. */
-    suspend fun switchToVideo(song: Song, pauseWhileResolving: Boolean) {
+    suspend fun switchToVideo(song: Song, pauseWhileResolving: Boolean, origin: PlayerSurface) {
         val c = controller ?: return
         val index = c.currentMediaItemIndex
         if (index !in 0 until c.mediaItemCount ||
@@ -1415,6 +1444,7 @@ private fun LilyBloomApp(
         }
         val resumeAfterResolution = pauseWhileResolving && c.playWhenReady
         switchingAudioVersion = true
+        versionOrigin = origin
         val cachedVideo = YtMusicRepository.cachedVideoVersion(song.videoId)
             ?.takeIf { it.videoId != song.videoId }
         pendingVersionSourceId = song.videoId
@@ -1499,7 +1529,7 @@ private fun LilyBloomApp(
         if (current.isVideo == toVideo) {
             // Playing row already is the asked version; only the shown
             // label was stale, so drop it instead of swapping again.
-            optimisticVersionSong = null
+            if (versionOrigin == PlayerSurface.GlassStage) optimisticVersionSong = null
             return
         }
         if (partyState.inParty) {
@@ -1508,6 +1538,7 @@ private fun LilyBloomApp(
         }
         val c = controller ?: return
         fun returnToOriginal(original: Song) {
+            versionOrigin = PlayerSurface.GlassStage
             pendingVersionSourceId = current.videoId
             pendingVersionTargetId = original.videoId
             pendingVersionIsVideo = original.isVideo
@@ -1522,22 +1553,19 @@ private fun LilyBloomApp(
                 (convertedAudioId == displayed.videoId || convertedAudioId == current.videoId) -> {
                 val original = convertedFromVideo!!
                 keepVideoId = original.videoId
-                convertedFromVideo = null
-                convertedAudioId = null
+                // Pair stays until the swap lands or is refused.
                 returnToOriginal(original)
             }
             toVideo && convertedFromAudio != null &&
                 (convertedVideoId == displayed.videoId || convertedVideoId == current.videoId) -> {
                 val original = convertedFromAudio!!
-                convertedFromAudio = null
-                convertedVideoId = null
                 returnToOriginal(original)
             }
             toVideo -> scope.launch {
-                switchToVideo(current, pauseWhileResolving = false)
+                switchToVideo(current, pauseWhileResolving = false, PlayerSurface.GlassStage)
             }
             else -> scope.launch {
-                switchToMusicOnly(current, pauseWhileResolving = false)
+                switchToMusicOnly(current, pauseWhileResolving = false, PlayerSurface.GlassStage)
             }
         }
     }
@@ -1609,11 +1637,10 @@ private fun LilyBloomApp(
                 // Service refused the swap: roll optimistic state back now.
                 clearPendingVersion()
                 optimisticVersionSong = null
-                convertedFromAudio = null
-                convertedVideoId = null
-                convertedFromVideo = null
-                convertedAudioId = null
-                viewModel.clearVersionPair(rejectedId)
+                // A refused return keeps the pair; a refused first swap drops it.
+                if (pairState?.original?.videoId != rejectedId) {
+                    viewModel.clearVersionPair(rejectedId)
+                }
                 AppSettings.versionSwapRejected.value = null
             }
         }
@@ -2151,23 +2178,61 @@ private fun LilyBloomApp(
         }
     }
     val nowPlaying: @Composable (Song) -> Unit = { song ->
-        val effectiveSong = optimisticVersionSong?.takeIf {
-            it.queueEntryId == song.queueEntryId &&
-            (it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
-            it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
-            it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId)
-        } ?: song
-        val displayedSong = activeRadioSeed
-            ?.takeIf { (videoId, _) -> effectiveSong.radioName == null && videoId == effectiveSong.videoId }
-            ?.let { (videoId, name) ->
-                effectiveSong.copy(
-                    radioName = name,
-                    playbackSource = name,
-                    playbackSourceType = PlaybackSourceType.SHARED_LINK,
-                    playbackSourceId = videoId,
-                )
-            }
-            ?: effectiveSong
+        // Each surface displays its own row; playback truth is shared.
+        fun displayedFor(surface: PlayerSurface): Song {
+            val effective = surfaceDisplayedSong(
+                surface = surface,
+                origin = versionOrigin,
+                optimistic = optimisticVersionSong,
+                fallback = song,
+                convertedAudioId = convertedAudioId,
+                convertedVideoId = convertedVideoId,
+                keepVideoId = keepVideoId,
+                cachedAudioId = YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId,
+                cachedVideoId = YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId,
+            )
+            return activeRadioSeed
+                ?.takeIf { (videoId, _) -> effective.radioName == null && videoId == effective.videoId }
+                ?.let { (videoId, name) ->
+                    effective.copy(
+                        radioName = name,
+                        playbackSource = name,
+                        playbackSourceType = PlaybackSourceType.SHARED_LINK,
+                        playbackSourceId = videoId,
+                    )
+                }
+                ?: effective
+        }
+        val displayedSong = displayedFor(PlayerSurface.Portrait)
+        val glassDisplayedSong = displayedFor(PlayerSurface.GlassStage)
+        val commands = PlaybackCommands(
+            playPause = { togglePlayPause() },
+            next = { controller?.seekToNextMediaItem() },
+            previous = { controller?.seekToPrevious() },
+            seekFraction = { fraction ->
+                controller?.let { c ->
+                    val duration = c.duration
+                    if (duration > 0) {
+                        c.seekTo(
+                            (fraction * duration).toLong()
+                                .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
+                        )
+                    }
+                }
+            },
+            jumpTo = { index ->
+                controller?.let { c ->
+                    c.seekTo(index, 0L)
+                    c.play()
+                }
+            },
+            toggleLike = { target -> toggleLikeOf(target) },
+            selectVersion = { surface, displayed, toVideo ->
+                if (surface == PlayerSurface.GlassStage) {
+                    selectGlassVersion(displayed, toVideo)
+                }
+            },
+        )
         val playedBy = partyState
             .takeIf {
                 it.inParty && it.playback.track?.videoId == displayedSong.videoId
@@ -2193,13 +2258,13 @@ private fun LilyBloomApp(
             isLoading = playPauseBusy,
             position = player.position,
             durationMs = player.durationMs,
-            audioVersionSwitching = switchingAudioVersion,
+            audioVersionSwitching = switchingAudioVersion &&
+                versionOrigin == PlayerSurface.Portrait,
+            showVersionAligning = versionOrigin != PlayerSurface.GlassStage,
             qualityUpgraded = player.isQualityUpgraded,
-            onPlayPause = {
-                togglePlayPause()
-            },
-            onNext = { controller?.seekToNextMediaItem() },
-            onPrevious = { controller?.seekToPrevious() },
+            onPlayPause = commands.playPause,
+            onNext = commands.next,
+            onPrevious = commands.previous,
             previousRestarts = {
                 controller?.let {
                     it.currentPosition > it.maxSeekToPreviousPosition || !it.hasPreviousMediaItem()
@@ -2207,17 +2272,7 @@ private fun LilyBloomApp(
             },
             currentPlaybackSong = { controller?.currentMediaItem?.toSong() },
             onBlockedControl = showHostOnlyNotice,
-            onSeekFraction = { fraction ->
-                controller?.let { player ->
-                    val duration = player.duration
-                    if (duration > 0) {
-                        player.seekTo(
-                            (fraction * duration).toLong()
-                                .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
-                        )
-                    }
-                }
-            },
+            onSeekFraction = commands.seekFraction,
             onSeek = { target ->
                 controller?.let { player ->
                     val duration = player.duration
@@ -2249,7 +2304,7 @@ private fun LilyBloomApp(
             autoplayEnabled = autoplayEnabled,
             signedIn = signedIn,
             likeStatus = likeStatusOf(song),
-            onToggleLike = { toggleLikeOf(song) },
+            onToggleLike = { commands.toggleLike(song) },
             onToggleShuffle = { if (!refusedByHost()) controller?.toggleShuffle() },
             onCycleRepeat = {
                 val party = ListenTogether.state.value
@@ -2442,6 +2497,8 @@ private fun LilyBloomApp(
                 }
             },
             lyrics = lyrics,
+            lyricsIdentity = lyricsIdentity,
+            lyricsTranslationState = portraitLyricsState,
             lyricsSource = lyricsSource,
             lyricsProviderStates = lyricsProviderStates,
             onSelectLyricsProvider = viewModel::selectLyricsProvider,
@@ -2474,45 +2531,31 @@ private fun LilyBloomApp(
                 ),
             ) {
             GlassStageHost(
-                song = displayedSong,
-                queue = player.queue,
-                queueIndex = player.queueIndex,
+                snapshot = SurfacePlaybackSnapshot(
+                    surface = PlayerSurface.GlassStage,
+                    song = glassDisplayedSong,
+                    queue = player.queue,
+                    queueIndex = player.queueIndex,
+                    isPlaying = player.isPlaying,
+                    position = player.position,
+                    durationMs = player.durationMs,
+                    liked = likeStatusOf(glassDisplayedSong) == LikeStatus.LIKE,
+                    version = versionPresentationFor(
+                        surface = PlayerSurface.GlassStage,
+                        origin = versionOrigin,
+                        pendingIsVideo = pendingVersionIsVideo,
+                        pendingTargetId = pendingVersionTargetId,
+                        playingId = player.song?.videoId,
+                        checking = versionChecking,
+                        buffering = player.isLoading,
+                        bufferedPercentage = player.bufferedPercentage,
+                    ),
+                ),
                 lyrics = lyrics,
                 lyricsChecked = lyricsChecked,
-                isPlaying = player.isPlaying,
-                position = player.position,
-                durationMs = player.durationMs,
-                onPlayPause = { togglePlayPause() },
-                onNext = { controller?.seekToNextMediaItem() },
-                onPrevious = { controller?.seekToPrevious() },
-                onSeekFraction = { fraction ->
-                    controller?.let { c ->
-                        val duration = c.duration
-                        if (duration > 0) {
-                            c.seekTo(
-                                (fraction * duration).toLong()
-                                    .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
-                            )
-                        }
-                    }
-                },
-                onJumpTo = { index ->
-                    controller?.let { c ->
-                        c.seekTo(index, 0L)
-                        c.play()
-                    }
-                },
-                liked = likeStatusOf(displayedSong) == LikeStatus.LIKE,
-                onToggleLike = { toggleLikeOf(displayedSong) },
-                isVideo = displayedSong.isVideo,
-                onSelectAudio = { selectGlassVersion(displayedSong, toVideo = false) },
-                onSelectVideo = { selectGlassVersion(displayedSong, toVideo = true) },
-                versionPending = pendingVersionIsVideo != null &&
-                    pendingVersionTargetId != player.song?.videoId,
-                versionChecking = versionChecking,
-                pendingIsVideo = pendingVersionIsVideo,
-                videoBuffering = player.isLoading,
-                bufferedPercentage = if (player.isLoading) player.bufferedPercentage else -1,
+                lyricsIdentity = lyricsIdentity,
+                commands = commands,
+                uiState = glassStageUiState,
                 startActive = glassStageDirect,
                 onClose = {
                     // Exit lands on the expanded Portrait player, not mini.
@@ -3437,12 +3480,17 @@ private fun LilyBloomApp(
                 val art = song.thumbnailUrl.takeUnless { type == BrowseType.ARTIST }
                 viewModel.openDetail(id, title, sub, art, type)
             }
-            val versionEffectiveSong = optimisticVersionSong?.takeIf {
-                it.queueEntryId == song.queueEntryId &&
-                (it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
-                    it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
-                    it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId)
-            } ?: song
+            val versionEffectiveSong = surfaceDisplayedSong(
+                surface = PlayerSurface.Portrait,
+                origin = versionOrigin,
+                optimistic = optimisticVersionSong,
+                fallback = song,
+                convertedAudioId = convertedAudioId,
+                convertedVideoId = convertedVideoId,
+                keepVideoId = keepVideoId,
+                cachedAudioId = YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId,
+                cachedVideoId = YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId,
+            )
             fun versionAlignmentPending(targetId: String): Boolean =
                 AppSettings.smartVersionAlignment.value &&
                     VersionAudioAligner.getCachedOffsetMs(song.videoId, targetId) == null &&
@@ -3461,7 +3509,7 @@ private fun LilyBloomApp(
                         showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
                         return@toggle
                     }
-                    if (switchingAudioVersion) return@toggle
+                    if (switchingAudioVersion || pendingVersionTargetId != null) return@toggle
                     val c = controller
                     val original = convertedFromVideo
                     val originalAudio = convertedFromAudio
@@ -3473,8 +3521,7 @@ private fun LilyBloomApp(
                                 convertedAudioId == optimisticVersionSong?.videoId
                             ) -> {
                             keepVideoId = original.videoId
-                            convertedFromVideo = null
-                            convertedAudioId = null
+                            versionOrigin = PlayerSurface.Portrait
                             pendingVersionSourceId = song.videoId
                             pendingVersionTargetId = original.videoId
                             pendingVersionIsVideo = original.isVideo
@@ -3487,8 +3534,7 @@ private fun LilyBloomApp(
                                 convertedVideoId == versionEffectiveSong.videoId ||
                                 convertedVideoId == optimisticVersionSong?.videoId
                             ) -> {
-                            convertedFromAudio = null
-                            convertedVideoId = null
+                            versionOrigin = PlayerSurface.Portrait
                             pendingVersionSourceId = song.videoId
                             pendingVersionTargetId = originalAudio.videoId
                             pendingVersionIsVideo = originalAudio.isVideo
@@ -3502,6 +3548,7 @@ private fun LilyBloomApp(
                             if (cached != null && cached.videoId != song.videoId &&
                                 !versionAlignmentPending(cached.videoId)
                             ) {
+                                versionOrigin = PlayerSurface.Portrait
                                 optimisticVersionSong = cached.copy(
                                     isVideoOrigin = true,
                                     queueTier = song.queueTier,
@@ -3512,7 +3559,7 @@ private fun LilyBloomApp(
                                     playbackSourceId = song.playbackSourceId,
                                 )
                             }
-                            scope.launch { switchToMusicOnly(song, pauseWhileResolving = false) }
+                            scope.launch { switchToMusicOnly(song, pauseWhileResolving = false, PlayerSurface.Portrait) }
                         }
                         else -> {
                             val cached = YtMusicRepository.cachedVideoVersion(song.videoId)
@@ -3520,6 +3567,7 @@ private fun LilyBloomApp(
                             if (cached != null && cached.videoId != song.videoId &&
                                 !versionAlignmentPending(cached.videoId)
                             ) {
+                                versionOrigin = PlayerSurface.Portrait
                                 optimisticVersionSong = cached.copy(
                                     queueTier = song.queueTier,
                                     queueEntryId = song.queueEntryId,
@@ -3529,7 +3577,7 @@ private fun LilyBloomApp(
                                     playbackSourceId = song.playbackSourceId,
                                 )
                             }
-                            scope.launch { switchToVideo(song, pauseWhileResolving = false) }
+                            scope.launch { switchToVideo(song, pauseWhileResolving = false, PlayerSurface.Portrait) }
                         }
                     }
                 }
@@ -3649,7 +3697,7 @@ private fun LilyBloomApp(
                     } else {
                         null
                     },
-                onToggleLike = { toggleLikeOf(song) },
+                onToggleLike = { commands.toggleLike(song) },
                 onToggleDislike = {
                     val previousStatus = viewModel.toggleDislike(song.videoId)
                     if (

@@ -56,6 +56,10 @@ object YtMusicRepository {
     /** Original row and counterpart id for a resolved pair; survives Activity recreation. */
     private val versionPairs = BoundedTtlCache<String, Pair<Song, String>>(128)
 
+    /** Version lookups in flight, so switch, service and prefetch share one. */
+    private val audioVersionFlight = SingleFlight<String, Song>()
+    private val videoVersionFlight = SingleFlight<String, Song?>()
+
     private const val VERSION_CACHE_TTL_MS = 12 * 60 * 60_000L
     private const val MOOD_CACHE_TTL_MS = 60 * 60_000L
 
@@ -393,6 +397,11 @@ object YtMusicRepository {
         if (!song.isVideo) return song
         cachedAudioVersion(song.videoId)?.let { return it }
         if (missingAudioVersions.get(missKey(song.videoId)) != null) return song
+        return audioVersionFlight.run(song.videoId) { resolveAudioUncached(song) }
+    }
+
+    private suspend fun resolveAudioUncached(song: Song): Song {
+        cachedAudioVersion(song.videoId)?.let { return it }
         var miss = VersionLookupMiss.NOT_FOUND
         when (val official = officialVersion(song, wantAudio = true)) {
             is OfficialVersion.Found -> {
@@ -433,6 +442,11 @@ object YtMusicRepository {
         if (song.isVideo) return null
         cachedVideoVersion(song.videoId)?.let { return it }
         if (isVideoVersionMissing(song.videoId)) return null
+        return videoVersionFlight.run(song.videoId) { resolveVideoUncached(song) }
+    }
+
+    private suspend fun resolveVideoUncached(song: Song): Song? {
+        cachedVideoVersion(song.videoId)?.let { return it }
         var miss = VersionLookupMiss.NOT_FOUND
         when (val official = officialVersion(song, wantAudio = false)) {
             is OfficialVersion.Found -> {

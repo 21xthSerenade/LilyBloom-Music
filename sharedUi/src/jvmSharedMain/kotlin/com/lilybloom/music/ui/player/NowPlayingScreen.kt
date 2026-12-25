@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.Constraints
 import com.lilybloom.music.ui.graphics.FADE_CURVE_STOPS
 import com.lilybloom.music.ui.graphics.smootherStep
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.sharedui.resources.*
 
 import androidx.compose.ui.graphics.ImageBitmap
@@ -612,10 +612,12 @@ fun NowPlayingScreen(
     isPlaying: Boolean,
     isLoading: Boolean,
     /** The playhead, read only where it is drawn — never here. */
-    position: PlaybackPosition,
+    position: ReadOnlyPlaybackPosition,
     durationMs: Long,
     /** A version switch (video vs audio-only), triggered from the player's menu. */
     audioVersionSwitching: Boolean,
+    /** False when Glass Stage owns the switch; its cue stays there. */
+    showVersionAligning: Boolean = true,
     /** The player has just swapped this item to a higher-quality source. */
     qualityUpgraded: Boolean,
     queue: List<Song>,
@@ -669,6 +671,10 @@ fun NowPlayingScreen(
     /** Open Listen Together, from the party half of the output capsule. */
     onListenTogether: () -> Unit,
     lyrics: List<LyricLine>?,
+    /** Lyric document identity; Audio/Video swaps keep the same one. */
+    lyricsIdentity: String? = null,
+    /** Portrait-local sub-lyrics state, retained across Glass Stage. */
+    lyricsTranslationState: LyricsTranslationStateHolder? = null,
     lyricsSource: LyricsSource?,
     lyricsProviderStates: Map<LyricsSource, LyricsProviderState>,
     onSelectLyricsProvider: (LyricsSource) -> Unit,
@@ -891,12 +897,13 @@ fun NowPlayingScreen(
     val lyricsLoadingLines = stringArrayResource(Res.array.lyrics_loading_lines)
     val lyricsLoadingText = remember(song.videoId) { lyricsLoadingLines.random() }
     val lyricsTranslation = rememberLyricsTranslation(
-        trackId = song.videoId,
+        trackId = lyricsIdentity ?: song.videoId,
         lyrics = lyrics,
         lyricsSource = lyricsSource,
         lyricsUnavailable = lyricsUnavailable,
         loadingText = lyricsLoadingText,
         haptics = haptics,
+        stateHolder = lyricsTranslationState,
     )
     var lyricsShare by remember { mutableStateOf<LyricsShareRequest?>(null) }
     val backdropLayer = rememberGraphicsLayer()
@@ -1572,7 +1579,8 @@ fun NowPlayingScreen(
         overlays = playerOverlays,
     ) {
         if (videoFullscreen) {
-            val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
+            val versionAligningFlow by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
+            val versionAligning = showVersionAligning && versionAligningFlow
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             Box(modifier = Modifier.fillMaxSize().then(dockHost)) {
                 FullscreenVideoPlayer(
@@ -1630,7 +1638,8 @@ fun NowPlayingScreen(
                 animationSpec = tween(durationMillis = ARTWORK_SCALE_DURATION_MS, easing = ArtworkScaleEasing),
                 label = "landscapeArtworkScale",
             )
-            val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
+            val versionAligningFlow by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
+            val versionAligning = showVersionAligning && versionAligningFlow
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             val panelOpen = lyricsOpen || queueOpen
 
@@ -2382,7 +2391,8 @@ fun NowPlayingScreen(
                             .padding(horizontal = PLAYER_GUTTER),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                    val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
+                    val versionAligningFlow by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
+                    val versionAligning = showVersionAligning && versionAligningFlow
                     val versionSwitching = versionAligning || audioVersionSwitching
                     var controlSpread by remember { mutableStateOf(lastControlSpread) }
                     BoxWithConstraints(

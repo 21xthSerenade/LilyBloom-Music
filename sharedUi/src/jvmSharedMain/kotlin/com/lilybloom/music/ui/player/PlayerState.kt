@@ -2,7 +2,7 @@ package com.lilybloom.music.ui.player
 
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -198,7 +198,7 @@ internal class PlayerScrub {
 }
 
 @Composable
-internal fun rememberPlayerScrub(trackId: String, position: PlaybackPosition, durationMs: Long): PlayerScrub {
+internal fun rememberPlayerScrub(trackId: String, position: ReadOnlyPlaybackPosition, durationMs: Long): PlayerScrub {
     val scrub = remember { PlayerScrub() }
     var pendingSeek by scrub::pendingSeek
 

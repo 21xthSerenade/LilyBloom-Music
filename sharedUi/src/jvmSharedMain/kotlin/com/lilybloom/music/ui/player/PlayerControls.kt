@@ -18,7 +18,7 @@ import androidx.compose.animation.expandVertically
 import dev.chrisbanes.haze.HazeState
 import com.lilybloom.music.ui.components.liveMenuFrost
 import com.lilybloom.music.ui.components.MenuFrostDark
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -494,7 +494,7 @@ private fun NerdStatsLines(song: Song) {
 @Composable
 internal fun BestPartPill(
     song: Song,
-    position: PlaybackPosition,
+    position: ReadOnlyPlaybackPosition,
     /** Blurred under the pill: the player's own haze. */
     hazeState: HazeState?,
     onSeek: (Long) -> Unit,

@@ -131,6 +131,7 @@ import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.model.durationMillis
+import com.lilybloom.music.data.model.youTubeThumbnailFallback
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.download.Downloads
@@ -8808,7 +8809,11 @@ class PlaybackService : MediaLibraryService() {
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setSubtitle(subtitle)
-                .setArtworkUri(artworkUrl?.artworkAt(NOTIFICATION_ART_PX)?.let(Uri::parse))
+                .setArtworkUri(
+                    // No Coil fallback out here: ask for the copy that exists.
+                    artworkUrl?.artworkAt(NOTIFICATION_ART_PX)
+                        ?.let { youTubeThumbnailFallback(it) ?: it }?.let(Uri::parse),
+                )
                 .setIsBrowsable(true)
                 .setIsPlayable(false)
                 .setMediaType(mediaType)

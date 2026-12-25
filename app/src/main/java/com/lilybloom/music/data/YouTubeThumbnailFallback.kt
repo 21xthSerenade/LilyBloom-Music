@@ -5,6 +5,7 @@ import coil3.network.HttpException
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import com.lilybloom.music.data.model.youTubeThumbnailFallback
+import com.lilybloom.music.data.model.youTubeThumbnailMissingKey
 
 /** Falls back to a YouTube video's `hqdefault` when the larger cover is absent. */
 class YouTubeThumbnailFallback : Interceptor {
@@ -12,13 +13,14 @@ class YouTubeThumbnailFallback : Interceptor {
         val request = chain.request
         val url = request.data as? String ?: return chain.proceed()
         val fallback = youTubeThumbnailFallback(url) ?: return chain.proceed()
-        if (!missing.contains(url)) {
+        val key = youTubeThumbnailMissingKey(url)
+        if (!missing.contains(key)) {
             val result = chain.proceed()
             if (result !is ErrorResult) return result
             // Only a proven absence falls back; a transient failure keeps the
             // larger rendition for the retry path instead of caching a small one.
             if ((result.throwable as? HttpException)?.response?.code != 404) return result
-            missing.add(url)
+            missing.add(key)
         }
         return chain.withRequest(request.newBuilder().data(fallback).build()).proceed()
     }
@@ -33,11 +35,11 @@ class YouTubeThumbnailFallback : Interceptor {
             }
 
             @Synchronized
-            fun contains(url: String): Boolean = entries.containsKey(url)
+            fun contains(key: String): Boolean = entries.containsKey(key)
 
             @Synchronized
-            fun add(url: String) {
-                entries[url] = Unit
+            fun add(key: String) {
+                entries[key] = Unit
             }
         }
     }

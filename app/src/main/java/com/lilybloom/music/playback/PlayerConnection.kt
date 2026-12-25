@@ -85,7 +85,7 @@ data class PlayerState(
     val song: Song? = null,
     val isPlaying: Boolean = false,
     /** The playhead. */
-    val position: PlaybackPosition = PlaybackPosition(),
+    val position: ReadOnlyPlaybackPosition = PlaybackPosition(),
     /** Left here rather than moved alongside the position: it settles once per track. */
     val durationMs: Long = 0L,
     val error: String? = null,
@@ -422,16 +422,20 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
         ) {
             val item = player.currentMediaItem
             if (rebuildQueue) {
-                queueSnapshot = (0 until player.mediaItemCount)
+                queueSnapshot = java.util.Collections.unmodifiableList(
+                    (0 until player.mediaItemCount)
                     .map { player.getMediaItemAt(it).toSong() }
                     .map { song ->
                         val override = song.queueEntryId?.let { queueTierOverrides[song.videoId to it] }
                         if (override == null) song else song.copy(queueTier = override)
-                    }
+                    },
+                )
             } else if (refreshCurrentQueueItem && item != null) {
                 val index = player.currentMediaItemIndex
                 if (index in queueSnapshot.indices) {
-                    queueSnapshot = queueSnapshot.toMutableList().also { it[index] = item.toSong() }
+                    queueSnapshot = java.util.Collections.unmodifiableList(
+                        queueSnapshot.toMutableList().also { it[index] = item.toSong() },
+                    )
                 }
             }
             val playing = player.isPlaying

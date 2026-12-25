@@ -132,7 +132,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.sharedui.resources.*
 import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.CharGrowth
@@ -512,7 +512,7 @@ internal fun CurrentLyricStrip(
 /** What the lyrics read the playhead through: the player's latest reading. */
 @Stable
 internal class LyricPlayhead(
-    private val position: PlaybackPosition,
+    private val position: ReadOnlyPlaybackPosition,
     private val offsetMs: State<Int>,
 ) {
     val positionMs: Long get() = lyricWordPositionMs(position.positionMs, offsetMs.value)
@@ -535,7 +535,7 @@ internal class LyricPlayhead(
 }
 
 @Composable
-internal fun rememberLyricPlayhead(position: PlaybackPosition): LyricPlayhead {
+internal fun rememberLyricPlayhead(position: ReadOnlyPlaybackPosition): LyricPlayhead {
     val offset = PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     return remember(position, offset) { LyricPlayhead(position, offset) }
 }
@@ -585,7 +585,7 @@ private const val SAME_CLOCK_NANOS = 250_000_000L
 @Composable
 fun MotionLyricLine(
     line: LyricLine,
-    position: com.lilybloom.music.playback.PlaybackPosition,
+    position: com.lilybloom.music.playback.ReadOnlyPlaybackPosition,
     isPlaying: Boolean,
     style: TextStyle,
     nextLineStartMs: Long? = null,
@@ -2862,6 +2862,59 @@ internal class LyricsTranslationUi(
     val toggleRomanization: () -> Unit,
 )
 
+/**
+ * Portrait's local sub-lyrics state, retained by the host while Glass
+ * Stage is up. Bound to one lyric document identity and language.
+ */
+class LyricsTranslationStateHolder {
+    internal var boundIdentity: String? = null
+        private set
+    internal var boundLanguage: String? = null
+        private set
+    internal val translationState =
+        mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
+    internal val romanizationState =
+        mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
+    internal val displayMode = mutableStateOf(LyricsDisplayMode.Original)
+    internal val transition = mutableIntStateOf(0)
+    internal val translationJob = mutableStateOf<Job?>(null)
+    internal val romanizationJob = mutableStateOf<Job?>(null)
+
+    internal fun isBoundTo(identity: String, language: String): Boolean =
+        boundIdentity == identity && boundLanguage == language
+
+    internal fun bind(identity: String, language: String) {
+        if (isBoundTo(identity, language)) return
+        boundIdentity = identity
+        boundLanguage = language
+        translationJob.value?.cancel(); translationJob.value = null
+        romanizationJob.value?.cancel(); romanizationJob.value = null
+        translationState.value = LyricsTranslationUiState.Idle
+        romanizationState.value = LyricsTranslationUiState.Idle
+        displayMode.value = LyricsDisplayMode.Original
+    }
+
+    /** Ready lines and mode survive; an in-flight fetch does not. */
+    internal fun onSurfaceDisposed() {
+        translationJob.value?.cancel(); translationJob.value = null
+        romanizationJob.value?.cancel(); romanizationJob.value = null
+        if (translationState.value is LyricsTranslationUiState.Loading) {
+            translationState.value = LyricsTranslationUiState.Idle
+        }
+        if (romanizationState.value is LyricsTranslationUiState.Loading) {
+            romanizationState.value = LyricsTranslationUiState.Idle
+        }
+        val modeReady = when (displayMode.value) {
+            LyricsDisplayMode.Translated ->
+                translationState.value is LyricsTranslationUiState.Ready
+            LyricsDisplayMode.Romanized ->
+                romanizationState.value is LyricsTranslationUiState.Ready
+            LyricsDisplayMode.Original -> true
+        }
+        if (!modeReady) displayMode.value = LyricsDisplayMode.Original
+    }
+}
+
 /** The translation and romanization state machine behind the lyric panel: which language. */
 @Composable
 internal fun rememberLyricsTranslation(
@@ -2872,6 +2925,7 @@ internal fun rememberLyricsTranslation(
     /** What the status line says while the lyrics are still being looked up. */
     loadingText: String,
     haptics: Haptics,
+    stateHolder: LyricsTranslationStateHolder? = null,
 ): LyricsTranslationUi {
     val reduceTranslationMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val configuredLocale = appLanguageTag()
@@ -2892,55 +2946,45 @@ internal fun rememberLyricsTranslation(
     val translationUnavailableMessage = stringResource(Res.string.lyrics_translation_unavailable)
     val alreadyRomanizedMessage = stringResource(Res.string.lyrics_already_romanized)
     val romanizationUnavailableMessage = stringResource(Res.string.lyrics_romanization_unavailable)
-    // Explicit holders, captured by the jobs below: a job from the previous
-    // track writes into its own discarded holder, never into the new
-    // track's state through a delegated variable that has moved on.
-    val translationStateHolder = remember(trackId, translationLanguage, lyrics) {
-        mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
+    // Retained holder, bound to this document identity: an Audio/Video
+    // swap keeps it, a new document resets it, Glass Stage never sees it.
+    val holder = remember(stateHolder) { stateHolder ?: LyricsTranslationStateHolder() }
+    val bound = holder.isBoundTo(trackId, translationLanguage)
+    LaunchedEffect(holder, trackId, translationLanguage) {
+        holder.bind(trackId, translationLanguage)
     }
+    val translationStateHolder = holder.translationState
     var translationState by translationStateHolder
-    val romanizationStateHolder = remember(trackId, translationLanguage, lyrics) {
-        mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
-    }
+    val romanizationStateHolder = holder.romanizationState
     var romanizationState by romanizationStateHolder
-    val lyricsDisplayModeHolder = remember(trackId, translationLanguage, lyrics) {
-        mutableStateOf(LyricsDisplayMode.Original)
-    }
+    val lyricsDisplayModeHolder = holder.displayMode
     var lyricsDisplayMode by lyricsDisplayModeHolder
-    val showingTranslation = lyricsDisplayMode == LyricsDisplayMode.Translated
-    val showingRomanization = lyricsDisplayMode == LyricsDisplayMode.Romanized
-    val translationTransitionHolder = remember(trackId) { mutableIntStateOf(0) }
+    val showingTranslation = bound && lyricsDisplayMode == LyricsDisplayMode.Translated
+    val showingRomanization = bound && lyricsDisplayMode == LyricsDisplayMode.Romanized
+    val translationTransitionHolder = holder.transition
     var translationTransition by translationTransitionHolder
-    val translationJobHolder = remember(trackId, translationLanguage, lyrics) {
-        mutableStateOf<Job?>(null)
-    }
+    val translationJobHolder = holder.translationJob
     var translationJob by translationJobHolder
-    val romanizationJobHolder = remember(trackId, translationLanguage, lyrics) {
-        mutableStateOf<Job?>(null)
-    }
+    val romanizationJobHolder = holder.romanizationJob
     var romanizationJob by romanizationJobHolder
-    DisposableEffect(translationJobHolder, romanizationJobHolder) {
-        onDispose {
-            translationJobHolder.value?.cancel()
-            romanizationJobHolder.value?.cancel()
-        }
+    DisposableEffect(holder) {
+        onDispose { holder.onSurfaceDisposed() }
     }
-    val currentTranslationHolder by rememberUpdatedState(translationStateHolder)
-    val currentRomanizationHolder by rememberUpdatedState(romanizationStateHolder)
-    val displayedLyrics = when (lyricsDisplayMode) {
+    val displayedLyrics = when (if (bound) lyricsDisplayMode else LyricsDisplayMode.Original) {
         LyricsDisplayMode.Translated ->
             (translationState as? LyricsTranslationUiState.Ready)?.lines ?: lyrics.orEmpty()
         LyricsDisplayMode.Romanized ->
             (romanizationState as? LyricsTranslationUiState.Ready)?.lines ?: lyrics.orEmpty()
         LyricsDisplayMode.Original -> lyrics.orEmpty()
     }
-    val lyricsSubLines = when (lyricsDisplayMode) {
+    val lyricsSubLines = when (if (bound) lyricsDisplayMode else LyricsDisplayMode.Original) {
         LyricsDisplayMode.Translated -> (translationState as? LyricsTranslationUiState.Ready)?.lines
         LyricsDisplayMode.Romanized -> (romanizationState as? LyricsTranslationUiState.Ready)?.lines
         LyricsDisplayMode.Original -> null
     }
     val translationScope = rememberCoroutineScope()
     val toggleTranslation: () -> Unit = toggleTranslation@{
+        if (!bound) return@toggleTranslation
         when (val state = translationState) {
             is LyricsTranslationUiState.Ready -> {
                 lyricsDisplayMode = if (showingTranslation) {
@@ -2970,30 +3014,31 @@ internal fun rememberLyricsTranslation(
                 val modeHolder = lyricsDisplayModeHolder
                 val transitionHolder = translationTransitionHolder
                 translationJob = translationScope.launch {
-                    when (
-                        val result = PlayerPlatform.host.translateLyrics(
-                            trackId = trackId,
-                            lines = source,
-                            targetLanguageTag = translationLanguage,
-                        )
-                    ) {
+                    val result = PlayerPlatform.host.translateLyrics(
+                        trackId = trackId,
+                        lines = source,
+                        targetLanguageTag = translationLanguage,
+                    )
+                    // A stale flight never writes into a new document.
+                    if (!holder.isBoundTo(trackId, translationLanguage)) return@launch
+                    when (result) {
                         is LyricsTranslationResult.Translated -> {
                             stateHolder.value = LyricsTranslationUiState.Ready(result.lines)
                             modeHolder.value = LyricsDisplayMode.Translated
                             transitionHolder.intValue++
-                            if (stateHolder === currentTranslationHolder) {
+                            if (holder.isBoundTo(trackId, translationLanguage)) {
                                 haptics.play(Haptic.ToggleOn)
                             }
                         }
                         is LyricsTranslationResult.SameLanguage -> {
                             stateHolder.value = LyricsTranslationUiState.SameLanguage
-                            if (stateHolder === currentTranslationHolder) {
+                            if (holder.isBoundTo(trackId, translationLanguage)) {
                                 PlayerPlatform.host.showMessage(alreadyInLanguageMessage)
                             }
                         }
                         LyricsTranslationResult.Unavailable -> {
                             stateHolder.value = LyricsTranslationUiState.Idle
-                            if (stateHolder === currentTranslationHolder) {
+                            if (holder.isBoundTo(trackId, translationLanguage)) {
                                 PlayerPlatform.host.showMessage(translationUnavailableMessage)
                             }
                         }
@@ -3003,6 +3048,7 @@ internal fun rememberLyricsTranslation(
         }
     }
     val toggleRomanization: () -> Unit = toggleRomanization@{
+        if (!bound) return@toggleRomanization
         when (val state = romanizationState) {
             is LyricsTranslationUiState.Ready -> {
                 lyricsDisplayMode = if (showingRomanization) {
@@ -3032,30 +3078,31 @@ internal fun rememberLyricsTranslation(
                 val modeHolder = lyricsDisplayModeHolder
                 val transitionHolder = translationTransitionHolder
                 romanizationJob = translationScope.launch {
-                    when (
-                        val result = PlayerPlatform.host.romanizeLyrics(
-                            trackId = trackId,
-                            lines = source,
-                            targetLanguageTag = translationLanguage,
-                        )
-                    ) {
+                    val result = PlayerPlatform.host.romanizeLyrics(
+                        trackId = trackId,
+                        lines = source,
+                        targetLanguageTag = translationLanguage,
+                    )
+                    // A stale flight never writes into a new document.
+                    if (!holder.isBoundTo(trackId, translationLanguage)) return@launch
+                    when (result) {
                         is LyricsRomanizationResult.Romanized -> {
                             stateHolder.value = LyricsTranslationUiState.Ready(result.lines)
                             modeHolder.value = LyricsDisplayMode.Romanized
                             transitionHolder.intValue++
-                            if (stateHolder === currentRomanizationHolder) {
+                            if (holder.isBoundTo(trackId, translationLanguage)) {
                                 haptics.play(Haptic.ToggleOn)
                             }
                         }
                         LyricsRomanizationResult.AlreadyRomanized -> {
                             stateHolder.value = LyricsTranslationUiState.SameLanguage
-                            if (stateHolder === currentRomanizationHolder) {
+                            if (holder.isBoundTo(trackId, translationLanguage)) {
                                 PlayerPlatform.host.showMessage(alreadyRomanizedMessage)
                             }
                         }
                         LyricsRomanizationResult.Unavailable -> {
                             stateHolder.value = LyricsTranslationUiState.Idle
-                            if (stateHolder === currentRomanizationHolder) {
+                            if (holder.isBoundTo(trackId, translationLanguage)) {
                                 PlayerPlatform.host.showMessage(romanizationUnavailableMessage)
                             }
                         }
@@ -3065,17 +3112,17 @@ internal fun rememberLyricsTranslation(
         }
     }
     val status = when {
-        translationState is LyricsTranslationUiState.Loading ->
+        bound && translationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.translating_lyrics_to, translationLanguageName)
-        romanizationState is LyricsTranslationUiState.Loading ->
+        bound && romanizationState is LyricsTranslationUiState.Loading ->
             stringResource(Res.string.romanizing_lyrics)
         showingTranslation ->
             stringResource(Res.string.lyrics_translated_to, translationLanguageName)
         showingRomanization ->
             stringResource(Res.string.lyrics_romanized)
-        translationState is LyricsTranslationUiState.SameLanguage ->
+        bound && translationState is LyricsTranslationUiState.SameLanguage ->
             stringResource(Res.string.lyrics_already_in_language, translationLanguageName)
-        romanizationState is LyricsTranslationUiState.SameLanguage ->
+        bound && romanizationState is LyricsTranslationUiState.SameLanguage ->
             stringResource(Res.string.lyrics_already_romanized)
         lyricsSource != null -> stringResource(Res.string.lyrics_by, lyricsSource.label)
         lyricsUnavailable -> stringResource(Res.string.no_lyrics_found)
@@ -3086,8 +3133,8 @@ internal fun rememberLyricsTranslation(
     return LyricsTranslationUi(
         displayedLyrics = displayedLyrics,
         subLines = lyricsSubLines,
-        translationState = translationState,
-        romanizationState = romanizationState,
+        translationState = if (bound) translationState else LyricsTranslationUiState.Idle,
+        romanizationState = if (bound) romanizationState else LyricsTranslationUiState.Idle,
         showingTranslation = showingTranslation,
         showingRomanization = showingRomanization,
         transition = translationTransition,

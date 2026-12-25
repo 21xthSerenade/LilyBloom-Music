@@ -3,14 +3,14 @@ package com.lilybloom.music.ui.player
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.lilybloom.music.data.lyrics.LyricLine
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 
 /** [LyricsPanel] for a screen in another module — the Android TV app's. */
 @Composable
 fun SyncedLyricsPanel(
     lines: List<LyricLine>,
     trackKey: String,
-    position: PlaybackPosition,
+    position: ReadOnlyPlaybackPosition,
     looking: Boolean,
     isPlaying: Boolean,
     onSeekToLine: (Long) -> Unit,

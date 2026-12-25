@@ -142,10 +142,14 @@ data class Song(
 
 /** Artwork at a given pixel size. */
 fun Song.artworkAt(px: Int): String? {
-    // A stated cover wins in both modes, so a version swap never trades the
-    // audio cover for a video still; sizing and fallback share one ladder.
-    thumbnailUrl?.takeIf { it.isNotBlank() }?.let { return it.artworkAt(px) }
+    val stated = thumbnailUrl?.takeIf { it.isNotBlank() }
     if (isVideo && YOUTUBE_VIDEO_ID.matches(videoId)) {
+        // Video mode shows the video still: a stated audio cover must not
+        // stand in for it. A stated still is upgraded in place, and a
+        // local cover file still wins over a network still.
+        if (stated != null && (isYouTubeThumbnailHost(stated) ||
+                stated.startsWith("file:") || stated.startsWith("content:"))
+        ) return stated.artworkAt(px)
         val rendition = when {
             px >= 480 -> "maxresdefault"
             px >= 240 -> "sddefault"
@@ -153,7 +157,7 @@ fun Song.artworkAt(px: Int): String? {
         }
         return "https://i.ytimg.com/vi/$videoId/$rendition.jpg"
     }
-    return null
+    return stated.artworkAt(px)
 }
 
 private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
@@ -323,6 +327,16 @@ internal fun upgradeYouTubeThumbnail(url: String, px: Int): String {
     }
     return if (target == current) url else withRendition(url, match, target)
 }
+
+private val YT_THUMB_VIDEO_ID = Regex("""/vi(?:_webp)?/([A-Za-z0-9_-]{11})/""")
+
+/**
+ * Identity of a proven-missing large rendition. The large renditions of
+ * one video exist or miss together, so one 404 settles every rung of
+ * that video instead of each surface paying its own.
+ */
+fun youTubeThumbnailMissingKey(url: String): String =
+    YT_THUMB_VIDEO_ID.find(url)?.groupValues?.get(1) ?: url
 
 /** The copy every YouTube video has, for a thumbnail [artworkAt] asked a larger rendition. */
 fun youTubeThumbnailFallback(url: String): String? {

@@ -85,8 +85,17 @@ fun TvNowPlayingScreen(
     val position = playerState.position
     val durationMs = playerState.durationMs
 
-    val lyrics by viewModel.lyrics.collectAsState()
-    val lyricsChecked by viewModel.lyricsChecked.collectAsState()
+    val lyricsSnapshotRaw by viewModel.lyricsSnapshot.collectAsState()
+    val pairState by viewModel.versionPair.collectAsState()
+    val lyricsSnapshot = lyricsSnapshotRaw.forPlaying(
+        playingId = song.videoId,
+        playingEntryId = song.queueEntryId,
+        pairOriginalId = pairState?.original?.videoId,
+        pairCounterpartId = pairState?.counterpartId,
+        pairEntryId = pairState?.original?.queueEntryId,
+    )
+    val lyrics = lyricsSnapshot.lines
+    val lyricsChecked = lyricsSnapshot.checked
     val likeOverrides by LikeState.overrides.collectAsState()
     val isLiked = likeOverrides[song.videoId] == LikeStatus.LIKE
     val shuffle by com.lilybloom.music.playback.QueueShuffle.enabled.collectAsState()
@@ -100,6 +109,7 @@ fun TvNowPlayingScreen(
             artist = song.artist,
             durationMs = durationMs.coerceAtLeast(0L),
             album = song.albumName,
+            queueEntryId = song.queueEntryId,
         )
     }
 

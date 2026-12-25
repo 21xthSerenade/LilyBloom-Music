@@ -12,7 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.sharedui.resources.*
 import com.lilybloom.music.ui.LyricsProviderState
 import com.lilybloom.music.ui.haptics.rememberHaptics
@@ -31,7 +31,7 @@ import androidx.compose.foundation.layout.Row
 fun LyricsSidePanel(
     song: Song,
     isPlaying: Boolean,
-    position: PlaybackPosition,
+    position: ReadOnlyPlaybackPosition,
     lyrics: List<LyricLine>?,
     lyricsSource: LyricsSource?,
     lyricsProviderStates: Map<LyricsSource, LyricsProviderState>,

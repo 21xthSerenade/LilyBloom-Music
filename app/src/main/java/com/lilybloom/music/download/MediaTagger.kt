@@ -8,6 +8,7 @@ import com.lilybloom.music.data.DebugLog as Log
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.youTubeThumbnailFallback
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.ByteArrayOutputStream
@@ -307,7 +308,12 @@ object MediaTagger {
     }
 
     private fun fetchCover(track: Song): Artwork? {
-        val url = track.artworkAt(1200) ?: return null
+        // The tag wants the stated cover, not the video still, and this
+        // direct fetch has no Coil fallback for a missing large rendition.
+        val url = track.thumbnailUrl?.artworkAt(1200)
+            ?.let { youTubeThumbnailFallback(it) ?: it }
+            ?: track.artworkAt(1200)?.let { youTubeThumbnailFallback(it) ?: it }
+            ?: return null
         return fetchCover(url, track.videoId)
     }
 

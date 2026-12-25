@@ -149,6 +149,66 @@ class ModelsTest {
     }
 
     @Test
+    fun aVideoSongShowsItsStillNotTheAudioCover() {
+        val cover = "https://lh3.googleusercontent.com/abc=w544-h544"
+        val video = Song("dQw4w9WgXcQ", "t", "a", cover, isVideo = true)
+        assertEquals(
+            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+            video.artworkAt(1200),
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg",
+            video.artworkAt(320),
+        )
+        // A stated still is upgraded in place, signature dropped.
+        val stated = video.copy(
+            thumbnailUrl = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg?sqp=-oaymwEj",
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+            stated.artworkAt(1200),
+        )
+        // Audio keeps its stated cover; a local video keeps its own too.
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w1200-h1200",
+            video.copy(isVideo = false).artworkAt(1200),
+        )
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w1200-h1200",
+            video.copy(videoId = "local:1").artworkAt(1200),
+        )
+        assertEquals(
+            "file:///covers/koiiro.jpg",
+            video.copy(thumbnailUrl = "file:///covers/koiiro.jpg").artworkAt(1200),
+        )
+        assertEquals(null, video.copy(isVideo = false, thumbnailUrl = null).artworkAt(1200))
+    }
+
+    @Test
+    fun aMissingLargeRenditionSettlesEveryRungOfThatVideo() {
+        val key = youTubeThumbnailMissingKey(
+            "https://i.ytimg.com/vi/jNQXAC9IVRw/maxresdefault.jpg",
+        )
+        assertEquals("jNQXAC9IVRw", key)
+        assertEquals(
+            key,
+            youTubeThumbnailMissingKey(
+                "https://i.ytimg.com/vi/jNQXAC9IVRw/sddefault.jpg",
+            ),
+        )
+        assertEquals(
+            key,
+            youTubeThumbnailMissingKey(
+                "https://i.ytimg.com/vi_webp/jNQXAC9IVRw/hq720.webp",
+            ),
+        )
+        assertEquals(
+            "https://example.test/cover.jpg",
+            youTubeThumbnailMissingKey("https://example.test/cover.jpg"),
+        )
+    }
+
+    @Test
     fun artworkRungIsTheSmallestThatCoversTheDrawnSize() {
         assertEquals(AVATAR_ART_PX, artworkRungFor(114))
         assertEquals(ROW_ART_PX, artworkRungFor(228))

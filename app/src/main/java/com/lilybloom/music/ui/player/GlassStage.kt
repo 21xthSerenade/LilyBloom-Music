@@ -145,6 +145,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import com.lilybloom.music.R
 import com.lilybloom.music.data.LocaleTags
@@ -160,7 +161,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
 import android.widget.Toast
 import com.lilybloom.music.playback.MusicOnlyPlayback
-import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.ui.player.MotionLyricLine
 import com.lilybloom.music.ui.components.GlassMaterial
 import com.lilybloom.music.ui.components.IosSwitch
@@ -192,24 +193,75 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.roundToInt
 
+/** Glass Stage's own artwork cache namespace; never the player's key. */
+internal const val GLASS_ART_CACHE_EXTRA = "lilybloom_glass_stage_art"
+
+internal fun glassArtCacheKeyExtra(px: Int): String = "glass_stage:$px"
+
 /**
- * The cover request Glass Stage draws: the portrait player's own rung,
- * size, and memory-cache key. A separate 720 decode meant leaving Glass
- * Stage reloaded the 1200 cover behind a blurry row-size placeholder.
+ * A Glass Stage artwork request at [px], cached under Glass Stage's own
+ * key. The player's entry may stand in as a read-only placeholder, so
+ * entering never blurs, but neither surface writes the other's entry.
  */
 @Composable
-private fun rememberGlassCoverRequest(song: Song): ImageRequest {
+private fun rememberGlassArtRequest(
+    url: String?,
+    px: Int,
+    playerPlaceholder: Boolean = false,
+): ImageRequest {
     val context = LocalContext.current
-    val url = song.artworkAt(PLAYER_ART_PX)
-    return remember(context, url) {
+    return remember(context, url, px, playerPlaceholder) {
         ImageRequest.Builder(context)
             .data(url)
-            .size(PLAYER_ART_PX)
-            .memoryCacheKeyExtra(
-                PLAYER_ART_MEMORY_CACHE_KEY_EXTRA,
-                PLAYER_ART_PX.toString(),
-            )
+            .size(px)
+            .memoryCacheKeyExtra(GLASS_ART_CACHE_EXTRA, glassArtCacheKeyExtra(px))
+            .apply {
+                if (playerPlaceholder && url != null) {
+                    placeholderMemoryCacheKey(
+                        MemoryCache.Key(
+                            url,
+                            mapOf(
+                                PLAYER_ART_MEMORY_CACHE_KEY_EXTRA to
+                                    PLAYER_ART_PX.toString(),
+                            ),
+                        ),
+                    )
+                }
+            }
             .build()
+    }
+}
+
+@Composable
+private fun rememberGlassCoverRequest(song: Song): ImageRequest =
+    rememberGlassArtRequest(song.artworkAt(PLAYER_ART_PX), PLAYER_ART_PX, true)
+
+/**
+ * Glass Stage's local UI state, retained by the host while Portrait is
+ * up. Nothing here is shared with the portrait player.
+ */
+class GlassStageUiState {
+    internal val panelTabState = mutableStateOf(GlassStagePanelTab.Lyrics)
+    internal var panelTabLoaded = false
+    internal val lyricSubModeState = mutableStateOf<String?>(null)
+    internal val lyricSubLinesState = mutableStateOf<List<LyricLine>?>(null)
+    internal val lyricSubLoadingState = mutableStateOf(false)
+    internal val lyricSubForState = mutableStateOf<String?>(null)
+    internal val lyricSubJobState = mutableStateOf<Job?>(null)
+    internal val lyricSubGenerationState = mutableStateOf(0)
+    internal val coverReadyUrlState = mutableStateOf<String?>(null)
+    internal val videoControlsState = mutableStateOf(true)
+    internal var videoControlsFor: String? = null
+
+    /** An in-flight sub-lyrics fetch does not outlive the surface. */
+    internal fun onSurfaceDisposed() {
+        if (!lyricSubLoadingState.value) return
+        lyricSubJobState.value?.cancel()
+        lyricSubJobState.value = null
+        lyricSubModeState.value = null
+        lyricSubLinesState.value = null
+        lyricSubLoadingState.value = false
+        lyricSubForState.value = null
     }
 }
 
@@ -376,7 +428,7 @@ internal enum class GlassStageStage { Display, Setup, Framing, Active }
 private enum class GlassStageStyle { Default, Liquid, DarkLiquid }
 private enum class GlassStageSource { Cover, Photo }
 private enum class GlassStageMode { Portrait, Classic, GlassStage }
-private enum class GlassStagePanelTab { Lyrics, UpNext }
+internal enum class GlassStagePanelTab { Lyrics, UpNext }
 private enum class GlassStageDepthState { Idle, Loading, Success, Failed, Cancelled }
 
 private tailrec fun Context.findGlassStageActivity(): Activity? = when (this) {
@@ -460,33 +512,37 @@ private class GlassStagePhoto {
 
 @Composable
 fun GlassStageHost(
-    song: Song,
-    queue: List<Song>,
-    queueIndex: Int,
+    snapshot: SurfacePlaybackSnapshot,
     lyrics: List<LyricLine>?,
     lyricsChecked: Boolean = true,
-    isPlaying: Boolean,
-    position: PlaybackPosition,
-    durationMs: Long,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit,
-    onSeekFraction: (Float) -> Unit,
-    onJumpTo: (Int) -> Unit,
-    liked: Boolean = false,
-    onToggleLike: () -> Unit = {},
-    isVideo: Boolean = false,
-    onSelectAudio: () -> Unit = {},
-    onSelectVideo: () -> Unit = {},
-    versionPending: Boolean = false,
-    versionChecking: Boolean = false,
-    pendingIsVideo: Boolean? = null,
-    videoBuffering: Boolean = false,
-    bufferedPercentage: Int = 0,
+    lyricsIdentity: String? = null,
+    commands: PlaybackCommands,
+    uiState: GlassStageUiState,
     onClose: () -> Unit,
     onClassic: () -> Unit = onClose,
     startActive: Boolean = false,
 ) {
+    val song = snapshot.song
+    val queue = snapshot.queue
+    val queueIndex = snapshot.queueIndex
+    val isPlaying = snapshot.isPlaying
+    val position = snapshot.position
+    val durationMs = snapshot.durationMs
+    val liked = snapshot.liked
+    val isVideo = song.isVideo
+    val versionPending = snapshot.version.pending
+    val versionChecking = snapshot.version.checking
+    val pendingIsVideo = snapshot.version.pendingIsVideo
+    val videoBuffering = snapshot.version.buffering
+    val bufferedPercentage = snapshot.version.bufferedPercentage
+    val onPlayPause = commands.playPause
+    val onNext = commands.next
+    val onPrevious = commands.previous
+    val onSeekFraction = commands.seekFraction
+    val onJumpTo = commands.jumpTo
+    DisposableEffect(uiState) {
+        onDispose { uiState.onSurfaceDisposed() }
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember {
@@ -522,21 +578,27 @@ fun GlassStageHost(
     var depth by remember { mutableStateOf(prefs.getBoolean("depth", true)) }
     var motion3d by remember { mutableStateOf(prefs.getBoolean("motion3d", true)) }
     var calibrateRequest by remember { mutableStateOf(0) }
-    var panelTab by remember { mutableStateOf(
-        runCatching { GlassStagePanelTab.valueOf(prefs.getString("panel_tab", null) ?: "") }
-            .getOrDefault(GlassStagePanelTab.Lyrics)) }
+    var panelTab by remember(prefs, uiState) {
+        if (!uiState.panelTabLoaded) {
+            uiState.panelTabLoaded = true
+            uiState.panelTabState.value =
+                runCatching { GlassStagePanelTab.valueOf(prefs.getString("panel_tab", null) ?: "") }
+                    .getOrDefault(GlassStagePanelTab.Lyrics)
+        }
+        uiState.panelTabState
+    }
     var showModeMenu by remember { mutableStateOf(false) }
     var setupSnapshot by remember { mutableStateOf<GlassStagePhoto?>(null) }
     var setupSource by remember { mutableStateOf(GlassStageSource.Cover) }
     var setupDepth by remember { mutableStateOf(true) }
     var setupMotion by remember { mutableStateOf(true) }
-    var lyricSubMode by remember { mutableStateOf<String?>(null) }
-    var lyricSubLines by remember { mutableStateOf<List<LyricLine>?>(null) }
-    var lyricSubLoading by remember { mutableStateOf(false) }
+    var lyricSubMode by uiState.lyricSubModeState
+    var lyricSubLines by uiState.lyricSubLinesState
+    var lyricSubLoading by uiState.lyricSubLoadingState
     // Which lyric document the sub state belongs to; render gates on it, so
     // a previous song's romanization can never draw under this song's lines.
-    var lyricSubFor by remember { mutableStateOf<String?>(null) }
-    var lyricSubJob by remember { mutableStateOf<Job?>(null) }
+    var lyricSubFor by uiState.lyricSubForState
+    var lyricSubJob by uiState.lyricSubJobState
     var depthModelReady by remember { mutableStateOf(false) }
     var showModelConfirm by remember { mutableStateOf(false) }
     val photo = remember { GlassStagePhoto().apply {
@@ -567,14 +629,11 @@ fun GlassStageHost(
             else java.util.Locale.forLanguageTag(configured).language.ifBlank { "en" }
         }
     }
-    var lyricSubGeneration by remember { mutableStateOf(0) }
+    var lyricSubGeneration by uiState.lyricSubGenerationState
     // Document identity only: swapping Audio/Video keeps the same lyrics,
     // so romanization/translation must not reset with it. Computed during
     // composition so the render gate below never waits on an effect pass.
-    val lyricIdentity = remember(lyrics) {
-        lyrics?.takeIf { it.isNotEmpty() }
-            ?.let { LyricsTranslation.subLyricsIdentity("", it) }
-    }
+    val lyricIdentity = lyricsIdentity
     LaunchedEffect(lyricIdentity) {
         if (lyricSubFor != null && lyricSubFor != lyricIdentity) {
             lyricSubGeneration++
@@ -1148,9 +1207,13 @@ fun GlassStageHost(
     val previousState = rememberUpdatedState(onPrevious)
     val seekState = rememberUpdatedState(onSeekFraction)
     val jumpState = rememberUpdatedState(onJumpTo)
-    val likeState = rememberUpdatedState(onToggleLike)
-    val selectAudioState = rememberUpdatedState(onSelectAudio)
-    val selectVideoState = rememberUpdatedState(onSelectVideo)
+    val likeState = rememberUpdatedState { commands.toggleLike(song) }
+    val selectAudioState = rememberUpdatedState {
+        commands.selectVersion(PlayerSurface.GlassStage, song, false)
+    }
+    val selectVideoState = rememberUpdatedState {
+        commands.selectVersion(PlayerSurface.GlassStage, song, true)
+    }
     val stablePlayPause = remember { { playPauseState.value() } }
     val stableNext = remember { { nextState.value() } }
     val stablePrevious = remember { { previousState.value() } }
@@ -1161,7 +1224,8 @@ fun GlassStageHost(
     val stableSelectVideo = remember { { selectVideoState.value() } }
     val sheetBackdrop = rememberLayerBackdrop()
     val coverRequest = rememberGlassCoverRequest(song)
-    var coverReadyUrl by remember { mutableStateOf<String?>(null) }
+    var coverReadyUrl by uiState.coverReadyUrlState
+    val coverReady = coverReadyUrl?.takeIf { it == song.artworkAt(PLAYER_ART_PX) }
     val visualPolicy = rememberVisualPerformancePolicy()
     if (stage != GlassStageStage.Active) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -1169,7 +1233,7 @@ fun GlassStageHost(
                 Modifier.fillMaxSize().layerBackdrop(
                     sheetBackdrop,
                     listOf(stage, source, song.videoId, photo.bitmap,
-                        visualPolicy.fullscreenBlurScale, coverReadyUrl),
+                        visualPolicy.fullscreenBlurScale, coverReady),
                 ),
             ) {
                 val sheetBitmap = if (source == GlassStageSource.Photo) photo.bitmap else null
@@ -1287,7 +1351,7 @@ fun GlassStageHost(
                 listOf(
                     song.artworkAt(PLAYER_ART_PX), usePhoto, depthOn, photo.bitmap,
                     photo.cutout?.background, photo.scale, photo.offsetX, photo.offsetY,
-                    visualPolicy.fullscreenBlurScale, coverReadyUrl,
+                    visualPolicy.fullscreenBlurScale, coverReady,
                 ),
             ),
         ) {
@@ -1312,6 +1376,7 @@ fun GlassStageHost(
                         liked, stableLike, isVideo, stableSelectAudio, stableSelectVideo,
                         versionPending, versionChecking, pendingIsVideo,
                         videoBuffering, bufferedPercentage,
+                        uiState = uiState,
                         onModeMenu = { showModeMenu = true },
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
                             rotationY = 11f + tilt.value.x * 3.52f
@@ -1967,7 +2032,7 @@ private fun GlassStageArtwork(
                 .clip(RoundedCornerShape(18.dp)),
         ) {
             AsyncImage(
-                model = thumbnailUrl,
+                model = rememberGlassArtRequest(thumbnailUrl, 720),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -2059,7 +2124,7 @@ private fun GlassStageSongCard(
     song: Song,
     style: GlassStageStyle,
     isPlaying: Boolean,
-    position: State<PlaybackPosition>,
+    position: State<ReadOnlyPlaybackPosition>,
     durationMs: Long,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
@@ -2075,6 +2140,7 @@ private fun GlassStageSongCard(
     pendingIsVideo: Boolean? = null,
     videoBuffering: Boolean = false,
     bufferedPercentage: Int = 0,
+    uiState: GlassStageUiState,
     onModeMenu: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -2085,7 +2151,13 @@ private fun GlassStageSongCard(
     LaunchedEffect(durationMs, versionPending) {
         if (!versionPending && durationMs > 0L) stableDurationMs = durationMs
     }
-    var videoControls by remember { mutableStateOf(!isVideo) }
+    var videoControls by uiState.videoControlsState
+    LaunchedEffect(song.videoId) {
+        if (uiState.videoControlsFor != song.videoId) {
+            uiState.videoControlsFor = song.videoId
+            videoControls = !isVideo
+        }
+    }
     val shownIsVideo = if (versionPending) pendingIsVideo ?: isVideo else isVideo
     LaunchedEffect(versionPending, isVideo) {
         if (versionPending || !isVideo) videoControls = true
@@ -2286,7 +2358,7 @@ private fun GlassStagePanel(
     queueIndex: Int,
     lyrics: List<LyricLine>?,
     lyricSubLines: List<LyricLine>?,
-    position: State<PlaybackPosition>,
+    position: State<ReadOnlyPlaybackPosition>,
     durationMs: Long,
     isPlaying: Boolean,
     lyricsChecked: Boolean,
@@ -2445,7 +2517,7 @@ private val glassStageTextShadow = Shadow(Color.Black.copy(alpha = 0.38f), Offse
 @Composable
 private fun GlassStageCurrentLyricLine(
     line: LyricLine,
-    positionState: State<PlaybackPosition>,
+    positionState: State<ReadOnlyPlaybackPosition>,
     isPlaying: Boolean,
     textShadow: Shadow,
     nextLineStartMs: Long?,
@@ -2465,7 +2537,7 @@ private fun GlassStageCurrentLyricLine(
 private fun GlassStageLyricsColumn(
     lyrics: List<LyricLine>?,
     lyricSubLines: List<LyricLine>?,
-    positionState: State<PlaybackPosition>,
+    positionState: State<ReadOnlyPlaybackPosition>,
     durationMs: Long,
     isPlaying: Boolean,
     lyricsChecked: Boolean,
@@ -2763,7 +2835,7 @@ private fun GlassStageQueueColumn(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AsyncImage(item.artworkAt(192), null, contentScale = ContentScale.Crop,
+                    AsyncImage(rememberGlassArtRequest(item.artworkAt(192), 192), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = Color.White, maxLines = 1,
@@ -2864,7 +2936,7 @@ private fun GlassStageDisplayOption(
                     RoundedCornerShape(14.dp),
                 ),
         ) {
-            AsyncImage(song.artworkAt(720), null, contentScale = ContentScale.Crop,
+            AsyncImage(rememberGlassArtRequest(song.artworkAt(720), 720), null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize())
             if (landscape) {
                 Row(

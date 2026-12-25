@@ -1,0 +1,125 @@
+package com.lilybloom.music
+
+import com.lilybloom.music.data.lyrics.LyricLine
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.ui.player.GLASS_ART_CACHE_EXTRA
+import com.lilybloom.music.ui.player.GlassStageUiState
+import com.lilybloom.music.ui.player.LyricsSnapshot
+import com.lilybloom.music.ui.player.PlayerSurface
+import com.lilybloom.music.ui.player.glassArtCacheKeyExtra
+import com.lilybloom.music.ui.player.surfaceDisplayedSong
+import com.lilybloom.music.ui.player.versionPresentationFor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Glass Stage and Portrait never mutate each other's displayed state. */
+class SurfaceStateTest {
+
+    private fun song(id: String, entry: String? = "e1", video: Boolean = false) = Song(
+        videoId = id,
+        title = id,
+        artist = "artist",
+        thumbnailUrl = null,
+        queueEntryId = entry,
+        isVideo = video,
+    )
+
+    @Test
+    fun optimisticRowBelongsToOriginSurfaceOnly() {
+        val playing = song("audio")
+        val optimistic = song("video", video = true)
+        val glass = surfaceDisplayedSong(
+            PlayerSurface.GlassStage, PlayerSurface.GlassStage,
+            optimistic, playing, null, "video", null, null, null,
+        )
+        val portrait = surfaceDisplayedSong(
+            PlayerSurface.Portrait, PlayerSurface.GlassStage,
+            optimistic, playing, null, "video", null, null, null,
+        )
+        assertSame(optimistic, glass)
+        assertSame(playing, portrait)
+    }
+
+    @Test
+    fun optimisticRowFromAnotherQueueEntryNeverDisplays() {
+        val playing = song("audio", entry = "e2")
+        val optimistic = song("video", entry = "e1", video = true)
+        val shown = surfaceDisplayedSong(
+            PlayerSurface.Portrait, PlayerSurface.Portrait,
+            optimistic, playing, null, "video", null, null, null,
+        )
+        assertSame(playing, shown)
+    }
+
+    @Test
+    fun versionPresentationIsOriginOnly() {
+        val glass = versionPresentationFor(
+            PlayerSurface.GlassStage, PlayerSurface.Portrait,
+            pendingIsVideo = true, pendingTargetId = "video",
+            playingId = "audio", checking = true,
+            buffering = true, bufferedPercentage = 40,
+        )
+        assertFalse(glass.pending)
+        assertFalse(glass.checking)
+        assertNull(glass.pendingIsVideo)
+        val portrait = versionPresentationFor(
+            PlayerSurface.Portrait, PlayerSurface.Portrait,
+            pendingIsVideo = true, pendingTargetId = "video",
+            playingId = "audio", checking = true,
+            buffering = true, bufferedPercentage = 40,
+        )
+        assertTrue(portrait.pending)
+        assertTrue(portrait.checking)
+        assertEquals(40, portrait.bufferedPercentage)
+    }
+
+    @Test
+    fun lyricsSnapshotGatesStaleAndDuplicateRows() {
+        val lines = listOf(LyricLine(timeMs = 0L, text = "line"))
+        val snapshot = LyricsSnapshot(
+            documentId = "audio", queueEntryId = "e1",
+            lines = lines, checked = true,
+        )
+        // Same row, and the Audio/Video counterpart on the same entry.
+        assertSame(
+            snapshot,
+            snapshot.forPlaying("audio", "e1", "audio", "video", "e1"),
+        )
+        assertSame(
+            snapshot,
+            snapshot.forPlaying("video", "e1", "audio", "video", "e1"),
+        )
+        // Duplicate row elsewhere and an unrelated track get nothing.
+        assertNull(snapshot.forPlaying("audio", "e2", "audio", "video", "e1").lines)
+        assertNull(snapshot.forPlaying("other", "e1", "audio", "video", "e1").lines)
+        assertFalse(snapshot.forPlaying("other", "e1", null, null, null).checked)
+    }
+
+    @Test
+    fun glassArtworkCacheKeyIsItsOwnNamespace() {
+        assertEquals("glass_stage:1200", glassArtCacheKeyExtra(1200))
+        assertFalse(GLASS_ART_CACHE_EXTRA.contains("player"))
+    }
+
+    @Test
+    fun glassUiStateKeepsReadySubLyricsAndDropsInFlight() {
+        val state = GlassStageUiState()
+        state.lyricSubModeState.value = "roman"
+        state.lyricSubForState.value = "doc"
+        state.lyricSubLinesState.value = listOf(LyricLine(timeMs = 0L, text = "x"))
+        state.onSurfaceDisposed()
+        assertEquals("roman", state.lyricSubModeState.value)
+        assertEquals("doc", state.lyricSubForState.value)
+
+        state.lyricSubLoadingState.value = true
+        state.onSurfaceDisposed()
+        assertNull(state.lyricSubModeState.value)
+        assertNull(state.lyricSubForState.value)
+        assertFalse(state.lyricSubLoadingState.value)
+    }
+
+}
