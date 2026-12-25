@@ -1050,18 +1050,18 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
         var basePitch: Float? = null
         var calibrationSamples = 0
         var lastWriteMs = 0L
+        val rotationMatrix = FloatArray(9)
+        val orientationAngles = FloatArray(3)
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 // Roll drives horizontal parallax, pitch vertical. In
                 // landscape the device axes swap, so map pitch and roll
                 // onto the screen axes of the current orientation.
                 val (roll, pitch) = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
-                    val matrix = FloatArray(9)
-                    val angles = FloatArray(3)
-                    SensorManager.getRotationMatrixFromVector(matrix, event.values)
-                    SensorManager.getOrientation(matrix, angles)
-                    val devicePitch = angles[1]
-                    val deviceRoll = angles[2]
+                    SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                    SensorManager.getOrientation(rotationMatrix, orientationAngles)
+                    val devicePitch = orientationAngles[1]
+                    val deviceRoll = orientationAngles[2]
 -devicePitch to deviceRoll
                 } else {
                     val gx = event.values.getOrNull(0) ?: return
@@ -1159,10 +1159,12 @@ private fun Modifier.featherEdges(fraction: Float = 0.14f): Modifier =
             drawContent()
             val fx = size.width * fraction
             val fy = size.height * fraction
+            // Edge strips only: same pixels, a fraction of the DstIn area.
             drawRect(
                 brush = Brush.horizontalGradient(
                     0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = fx,
                 ),
+                size = androidx.compose.ui.geometry.Size(fx, size.height),
                 blendMode = BlendMode.DstIn,
             )
             drawRect(
@@ -1170,12 +1172,15 @@ private fun Modifier.featherEdges(fraction: Float = 0.14f): Modifier =
                     0f to Color.Black, 1f to Color.Transparent,
                     startX = size.width - fx, endX = size.width,
                 ),
+                topLeft = Offset(size.width - fx, 0f),
+                size = androidx.compose.ui.geometry.Size(fx, size.height),
                 blendMode = BlendMode.DstIn,
             )
             drawRect(
                 brush = Brush.verticalGradient(
                     0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = fy,
                 ),
+                size = androidx.compose.ui.geometry.Size(size.width, fy),
                 blendMode = BlendMode.DstIn,
             )
             drawRect(
@@ -1183,6 +1188,8 @@ private fun Modifier.featherEdges(fraction: Float = 0.14f): Modifier =
                     0f to Color.Black, 1f to Color.Transparent,
                     startY = size.height - fy, endY = size.height,
                 ),
+                topLeft = Offset(0f, size.height - fy),
+                size = androidx.compose.ui.geometry.Size(size.width, fy),
                 blendMode = BlendMode.DstIn,
             )
         }
