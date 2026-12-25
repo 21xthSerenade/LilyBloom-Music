@@ -372,10 +372,10 @@ fun GlassStageHost(
             try {
                 val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
                 val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-v6-person.png")
-                val miganBackgroundFile = File(dir, "$key-v6-migan-background.png")
-                val blurBackgroundFile = File(dir, "$key-v6-blur-background.png")
-                val boundsFile = File(dir, "$key-v6-bounds.txt")
+                val personFile = File(dir, "$key-v7-person.png")
+                val miganBackgroundFile = File(dir, "$key-v7-migan-background.png")
+                val blurBackgroundFile = File(dir, "$key-v7-blur-background.png")
+                val boundsFile = File(dir, "$key-v7-bounds.txt")
                 suspend fun readCached(backgroundFile: File): PosterSubjectCutout? =
                     withContext(Dispatchers.IO) {
                         if (!personFile.exists() || !backgroundFile.exists() ||
@@ -851,13 +851,12 @@ fun GlassStageHost(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .padding(start = 54.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             ) {
-                var cardWidth = (maxWidth * 0.23f).coerceIn(176.dp, 224.dp)
-                var panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
+                // Widen rightward only; left edge and panel width stay put.
+                var cardWidth = (maxWidth * 0.255f).coerceIn(188.dp, 248.dp)
+                val panelWidth = (maxWidth * 0.34f).coerceIn(220.dp, 372.dp)
                 val available = maxWidth - 32.dp
                 if (cardWidth + panelWidth > available) {
-                    val scale = available / (cardWidth + panelWidth)
-                    cardWidth *= scale
-                    panelWidth *= scale
+                    cardWidth = (available - panelWidth).coerceAtLeast(160.dp)
                 }
                 Row(
                     Modifier.fillMaxSize(),
@@ -1268,30 +1267,34 @@ private fun GlassStageBase(
         if (depthOn && cutout != null) {
             // Subject at its original place and size on the same photo canvas.
             val b = cutout.bounds
+            // Same scale about the photo centre as the background, so the
+            // subject stays registered over its inpainted hole at rest.
+            val baseScale = if (landscapeCover) 1.04f else 1f
+            val personLeft = rect.left + rect.width / 2f +
+                (b.left * rect.width - rect.width / 2f) * baseScale
+            val personTop = rect.top + rect.height / 2f +
+                (b.top * rect.height - rect.height / 2f) * baseScale
             Image(
                 bitmap = cutout.person.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier
                     .offset {
-                        IntOffset(
-                            (rect.left + b.left * rect.width).roundToInt(),
-                            (rect.top + b.top * rect.height).roundToInt(),
-                        )
+                        IntOffset(personLeft.roundToInt(), personTop.roundToInt())
                     }
                     .requiredSize(
-                        with(dens) { (rect.width * (b.right - b.left)).toDp() },
-                        with(dens) { (rect.height * (b.bottom - b.top)).toDp() },
+                        with(dens) {
+                            (rect.width * (b.right - b.left) * baseScale).toDp()
+                        },
+                        with(dens) {
+                            (rect.height * (b.bottom - b.top) * baseScale).toDp()
+                        },
                     )
                     .graphicsLayer {
                         rotationY = tilt.value.x * 3.08f
                         rotationX = -tilt.value.y * 2.64f
                         translationX = tilt.value.x * 13.2f
                         translationY = tilt.value.y * 9.9f
-                        // Match the landscape background scale, then parallax.
-                        val baseScale = if (landscapeCover) 1.04f else 1f
-                        scaleX = baseScale * 1.015f
-                        scaleY = baseScale * 1.015f
                         cameraDistance = 14f * density
                     },
             )
@@ -1356,70 +1359,49 @@ private fun Modifier.glassStageSheet(shape: RoundedCornerShape): Modifier {
 private fun glassStageSheetInk(): Color =
     if (LocalLiquidGlassEnabled.current) Color.White else MaterialTheme.colorScheme.onSurface
 
+/**
+ * Isolated artwork media: Audio/Video fetching, loading and rendering live
+ * here only. Timer, lyrics, progress, volume and playback state stay outside.
+ */
 @Composable
-private fun GlassStageSongCard(
-    song: Song,
+private fun GlassStageArtwork(
+    thumbnailUrl: String?,
+    videoId: String,
+    isVideo: Boolean,
+    shownIsVideo: Boolean,
+    versionPending: Boolean,
+    versionChecking: Boolean,
+    pendingIsVideo: Boolean?,
+    videoBuffering: Boolean,
+    bufferedPercentage: Int,
+    ink: Color,
     style: GlassStageStyle,
-    isPlaying: Boolean,
-    position: State<PlaybackPosition>,
-    durationMs: Long,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit,
-    onSeekFraction: (Float) -> Unit,
-    liked: Boolean = false,
-    onToggleLike: () -> Unit = {},
-    isVideo: Boolean = false,
-    onSelectAudio: () -> Unit = {},
-    onSelectVideo: () -> Unit = {},
-    versionPending: Boolean = false,
-    versionChecking: Boolean = false,
-    pendingIsVideo: Boolean? = null,
-    videoBuffering: Boolean = false,
-    bufferedPercentage: Int = 0,
-    onModeMenu: () -> Unit = {},
+    videoControls: Boolean,
+    onVideoControlsChange: (Boolean) -> Unit,
+    onSelectAudio: () -> Unit,
+    onSelectVideo: () -> Unit,
+    onModeMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ink = glassStageInk(style)
-    var scrubbing by remember { mutableStateOf<Float?>(null) }
-    // Progress keeps its own duration while only the artwork swaps mode.
-    var stableDurationMs by remember { mutableLongStateOf(durationMs) }
-    LaunchedEffect(durationMs, versionPending) {
-        if (!versionPending && durationMs > 0L) stableDurationMs = durationMs
-    }
-    var videoControls by remember { mutableStateOf(!isVideo) }
-    val shownIsVideo = if (versionPending) pendingIsVideo ?: isVideo else isVideo
-    LaunchedEffect(versionPending, isVideo) {
-        if (versionPending || !isVideo) videoControls = true
-    }
-    BoxWithConstraints(
-        modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
-    ) {
-        val artworkHeight = (maxHeight * 0.46f).coerceIn(116.dp, 184.dp)
-        Column(
-            Modifier.fillMaxSize().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-        key(song.videoId, isVideo) {
         Box(
-            Modifier.fillMaxWidth().height(artworkHeight)
+            modifier
                 .clip(RoundedCornerShape(18.dp)),
         ) {
             AsyncImage(
-                model = song.thumbnailUrl,
+                model = thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
             if (isVideo) {
                 AndroidMusicVideo(
-                    videoId = song.videoId,
+                    videoId = videoId,
                     fit = false,
                     onRenderedChanged = {},
                     modifier = Modifier.fillMaxSize(),
                     priority = 2,
                 )
-                Box(Modifier.fillMaxSize().clickable { videoControls = !videoControls })
+                Box(Modifier.fillMaxSize().clickable { onVideoControlsChange(!videoControls) })
             }
             if (versionPending) {
                 Box(
@@ -1470,7 +1452,7 @@ private fun GlassStageSongCard(
                             enabled = !isVideo || videoControls,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(color = ink),
-                        ) { videoControls = true; onSelectAudio() }
+                        ) { onVideoControlsChange(true); onSelectAudio() }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
                 Text("|", color = ink.copy(alpha = 0.6f),
@@ -1486,14 +1468,78 @@ private fun GlassStageSongCard(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(color = ink),
                         ) {
-                            videoControls = true
+                            onVideoControlsChange(true)
                             onSelectVideo()
                         }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }
-        }
+}
+
+@Composable
+private fun GlassStageSongCard(
+    song: Song,
+    style: GlassStageStyle,
+    isPlaying: Boolean,
+    position: State<PlaybackPosition>,
+    durationMs: Long,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeekFraction: (Float) -> Unit,
+    liked: Boolean = false,
+    onToggleLike: () -> Unit = {},
+    isVideo: Boolean = false,
+    onSelectAudio: () -> Unit = {},
+    onSelectVideo: () -> Unit = {},
+    versionPending: Boolean = false,
+    versionChecking: Boolean = false,
+    pendingIsVideo: Boolean? = null,
+    videoBuffering: Boolean = false,
+    bufferedPercentage: Int = 0,
+    onModeMenu: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val ink = glassStageInk(style)
+    var scrubbing by remember { mutableStateOf<Float?>(null) }
+    // Progress keeps its own duration while only the artwork swaps mode.
+    var stableDurationMs by remember { mutableLongStateOf(durationMs) }
+    LaunchedEffect(durationMs, versionPending) {
+        if (!versionPending && durationMs > 0L) stableDurationMs = durationMs
+    }
+    var videoControls by remember { mutableStateOf(!isVideo) }
+    val shownIsVideo = if (versionPending) pendingIsVideo ?: isVideo else isVideo
+    LaunchedEffect(versionPending, isVideo) {
+        if (versionPending || !isVideo) videoControls = true
+    }
+    BoxWithConstraints(
+        modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
+    ) {
+        val artworkHeight = (maxHeight * 0.46f).coerceIn(116.dp, 184.dp)
+        Column(
+            Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+        GlassStageArtwork(
+            thumbnailUrl = song.thumbnailUrl,
+            videoId = song.videoId,
+            isVideo = isVideo,
+            shownIsVideo = shownIsVideo,
+            versionPending = versionPending,
+            versionChecking = versionChecking,
+            pendingIsVideo = pendingIsVideo,
+            videoBuffering = videoBuffering,
+            bufferedPercentage = bufferedPercentage,
+            ink = ink,
+            style = style,
+            videoControls = videoControls,
+            onVideoControlsChange = { videoControls = it },
+            onSelectAudio = onSelectAudio,
+            onSelectVideo = onSelectVideo,
+            onModeMenu = onModeMenu,
+            modifier = Modifier.fillMaxWidth().height(artworkHeight),
+        )
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

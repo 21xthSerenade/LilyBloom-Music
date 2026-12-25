@@ -177,32 +177,36 @@ internal object MiGanInpainter {
                     null
                 }
             } ?: return null
-            val output = withContext(Dispatchers.IO) {
-                val gpuOutput = try {
-                    runModel(context, prepared.input)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    noteFailure(e)
-                    null
-                }
-                ensureActive()
-                gpuOutput ?: if (sessionDisabled) {
-                    null
-                } else {
-                    try {
-                        runModel(context, prepared.input, cpuOnly = true)
+            val outputs = ArrayList<FloatArray>(prepared.size)
+            for (tile in prepared) {
+                val output = withContext(Dispatchers.IO) {
+                    val gpuOutput = try {
+                        runModel(context, tile.input)
                     } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
+                        throw e
+                    } catch (e: Throwable) {
                         noteFailure(e)
                         null
                     }
-                }
-            } ?: return null
+                    ensureActive()
+                    gpuOutput ?: if (sessionDisabled) {
+                        null
+                    } else {
+                        try {
+                            runModel(context, tile.input, cpuOnly = true)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            noteFailure(e)
+                            null
+                        }
+                    }
+                } ?: return null
+                outputs += output
+            }
             withContext(Dispatchers.Default) {
                 try {
-                    composite(photo, prepared, output)
+                    composite(photo, prepared, outputs)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -227,12 +231,14 @@ internal object MiGanInpainter {
         val holeAlpha: IntArray,
     )
 
-    private fun prepare(photo: Bitmap, subject: Bitmap): Prepared? {
+    private fun prepare(photo: Bitmap, subject: Bitmap): List<Prepared>? {
         val width = photo.width
         val height = photo.height
         val subjectPixels = IntArray(width * height)
         subject.getPixels(subjectPixels, 0, width, 0, 0, width, height)
-        val alpha = IntArray(subjectPixels.size) { if (Color.alpha(subjectPixels[it]) > 12) 255 else 0 }
+        val alpha = IntArray(subjectPixels.size) {
+            if (Color.alpha(subjectPixels[it]) > 12) 255 else 0
+        }
         var left = width
         var right = -1
         var top = height
@@ -249,62 +255,70 @@ internal object MiGanInpainter {
             }
         }
         if (right < left || bottom < top) return null
-        val subjectWidth = right - left + 1
-        val subjectHeight = bottom - top + 1
-        val margin = maxOf(
-            (maxOf(subjectWidth, subjectHeight) * 0.38f).roundToInt(),
-            (minOf(width, height) * 0.12f).roundToInt(),
-        )
-        var cropLeft = (left - margin).coerceAtLeast(0)
-        var cropTop = (top - margin).coerceAtLeast(0)
-        var cropRight = (right + margin).coerceAtMost(width - 1)
-        var cropBottom = (bottom + margin).coerceAtMost(height - 1)
-        val side = maxOf(cropRight - cropLeft + 1, cropBottom - cropTop + 1)
-            .coerceAtMost(minOf(width, height))
-        val centerX = (cropLeft + cropRight) / 2
-        val centerY = (cropTop + cropBottom) / 2
-        cropLeft = (centerX - side / 2).coerceIn(0, width - side)
-        cropTop = (centerY - side / 2).coerceIn(0, height - side)
-        cropRight = cropLeft + side - 1
-        cropBottom = cropTop + side - 1
-
+        // Square tiles must cover the whole subject: one centred crop left
+        // subject parts outside it in the background as residue.
+        val side = minOf(width, height)
         val radius = (side / 48).coerceIn(12, 36)
         val dilated = dilateAlpha(alpha, width, height, radius)
-        val crop = Bitmap.createBitmap(photo, cropLeft, cropTop, side, side)
-        val scaledPhoto = Bitmap.createScaledBitmap(crop, SIZE, SIZE, true)
-        val photoPixels = IntArray(SIZE * SIZE)
-        scaledPhoto.getPixels(photoPixels, 0, SIZE, 0, 0, SIZE, SIZE)
-
-        val maskPixels = IntArray(side * side)
-        for (y in 0 until side) {
-            val sourceRow = (cropTop + y) * width + cropLeft
-            val targetRow = y * side
-            for (x in 0 until side) {
-                val a = dilated[sourceRow + x]
-                maskPixels[targetRow + x] = Color.rgb(a, a, a)
+        val margin = (side * 0.12f).roundToInt()
+        fun starts(lo: Int, hi: Int, limit: Int): List<Int> {
+            val start = (lo - margin).coerceAtLeast(0)
+            val end = (hi + margin).coerceAtMost(limit)
+            if (end - start <= side) return listOf(start.coerceAtMost(limit - side))
+            val out = ArrayList<Int>()
+            var x = start
+            while (true) {
+                x = x.coerceAtMost(limit - side)
+                out += x
+                if (x + side >= end) break
+                x += (side * 0.75f).roundToInt()
+            }
+            return out
+        }
+        val tiles = ArrayList<Prepared>()
+        for (cropTop in starts(top, bottom, height)) {
+            for (cropLeft in starts(left, right, width)) {
+                val crop = Bitmap.createBitmap(photo, cropLeft, cropTop, side, side)
+                val scaledPhoto = Bitmap.createScaledBitmap(crop, SIZE, SIZE, true)
+                val photoPixels = IntArray(SIZE * SIZE)
+                scaledPhoto.getPixels(photoPixels, 0, SIZE, 0, 0, SIZE, SIZE)
+                val maskPixels = IntArray(side * side)
+                var holeCount = 0
+                for (y in 0 until side) {
+                    val sourceRow = (cropTop + y) * width + cropLeft
+                    val targetRow = y * side
+                    for (x in 0 until side) {
+                        val a = dilated[sourceRow + x]
+                        if (a > 2) holeCount++
+                        maskPixels[targetRow + x] = Color.rgb(a, a, a)
+                    }
+                }
+                if (holeCount == 0) continue
+                val maskBitmap = Bitmap.createBitmap(
+                    maskPixels, side, side, Bitmap.Config.ARGB_8888,
+                )
+                val scaledMask = Bitmap.createScaledBitmap(maskBitmap, SIZE, SIZE, true)
+                val scaledMaskPixels = IntArray(SIZE * SIZE)
+                scaledMask.getPixels(scaledMaskPixels, 0, SIZE, 0, 0, SIZE, SIZE)
+                val plane = SIZE * SIZE
+                val input = FloatArray(plane * 4)
+                for (i in 0 until plane) {
+                    val keep = if (Color.red(scaledMaskPixels[i]) > 8) 0f else 1f
+                    val pixel = photoPixels[i]
+                    input[i] = keep - 0.5f
+                    input[plane + i] = (Color.red(pixel) / 127.5f - 1f) * keep
+                    input[plane * 2 + i] = (Color.green(pixel) / 127.5f - 1f) * keep
+                    input[plane * 3 + i] = (Color.blue(pixel) / 127.5f - 1f) * keep
+                }
+                val holeAlpha = IntArray(side * side)
+                for (y in 0 until side) {
+                    val sourceRow = (cropTop + y) * width + cropLeft
+                    System.arraycopy(dilated, sourceRow, holeAlpha, y * side, side)
+                }
+                tiles += Prepared(input, cropLeft, cropTop, side, side, holeAlpha)
             }
         }
-        val maskBitmap = Bitmap.createBitmap(maskPixels, side, side, Bitmap.Config.ARGB_8888)
-        val scaledMask = Bitmap.createScaledBitmap(maskBitmap, SIZE, SIZE, true)
-        val scaledMaskPixels = IntArray(SIZE * SIZE)
-        scaledMask.getPixels(scaledMaskPixels, 0, SIZE, 0, 0, SIZE, SIZE)
-
-        val plane = SIZE * SIZE
-        val input = FloatArray(plane * 4)
-        for (i in 0 until plane) {
-            val keep = if (Color.red(scaledMaskPixels[i]) > 8) 0f else 1f
-            val pixel = photoPixels[i]
-            input[i] = keep - 0.5f
-            input[plane + i] = (Color.red(pixel) / 127.5f - 1f) * keep
-            input[plane * 2 + i] = (Color.green(pixel) / 127.5f - 1f) * keep
-            input[plane * 3 + i] = (Color.blue(pixel) / 127.5f - 1f) * keep
-        }
-        val holeAlpha = IntArray(side * side)
-        for (y in 0 until side) {
-            val sourceRow = (cropTop + y) * width + cropLeft
-            System.arraycopy(dilated, sourceRow, holeAlpha, y * side, side)
-        }
-        return Prepared(input, cropLeft, cropTop, side, side, holeAlpha)
+        return tiles.takeIf { it.isNotEmpty() }
     }
 
     private fun runModel(
@@ -343,48 +357,75 @@ internal object MiGanInpainter {
         }
     }
 
-    private fun composite(photo: Bitmap, prepared: Prepared, output: FloatArray): Bitmap {
+    private fun composite(
+        photo: Bitmap,
+        tiles: List<Prepared>,
+        outputs: List<FloatArray>,
+    ): Bitmap {
         val plane = SIZE * SIZE
-        val generatedPixels = IntArray(plane)
-        for (i in 0 until plane) {
-            fun channel(value: Float): Int =
-                ((value.coerceIn(-1f, 1f) + 1f) * 127.5f).roundToInt().coerceIn(0, 255)
-            generatedPixels[i] = Color.rgb(
-                channel(output[i]),
-                channel(output[plane + i]),
-                channel(output[plane * 2 + i]),
-            )
-        }
-        val generated = Bitmap.createBitmap(generatedPixels, SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val scaled = Bitmap.createScaledBitmap(
-            generated, prepared.cropWidth, prepared.cropHeight, true,
-        )
-        val generatedCrop = IntArray(prepared.cropWidth * prepared.cropHeight)
-        scaled.getPixels(
-            generatedCrop, 0, prepared.cropWidth, 0, 0,
-            prepared.cropWidth, prepared.cropHeight,
-        )
         val out = photo.copy(Bitmap.Config.ARGB_8888, true)
         val pixels = IntArray(photo.width * photo.height)
         out.getPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
-        for (y in 0 until prepared.cropHeight) {
-            val targetRow = (prepared.top + y) * photo.width + prepared.left
-            val sourceRow = y * prepared.cropWidth
-            for (x in 0 until prepared.cropWidth) {
-                val hole = prepared.holeAlpha[sourceRow + x]
-                if (hole <= 2) continue
-                // Hard-replace the hole; feather only its outer edge.
-                val raw = (hole / 128f).coerceIn(0f, 1f)
-                val t = raw * raw * (3f - 2f * raw)
-                val from = pixels[targetRow + x]
-                val to = generatedCrop[sourceRow + x]
-                fun channel(a: Int, b: Int): Int =
-                    (a + (b - a) * t).roundToInt().coerceIn(0, 255)
-                pixels[targetRow + x] = Color.rgb(
-                    channel(Color.red(from), Color.red(to)),
-                    channel(Color.green(from), Color.green(to)),
-                    channel(Color.blue(from), Color.blue(to)),
+        tiles.forEachIndexed { index, prepared ->
+            val output = outputs[index]
+            val generatedPixels = IntArray(plane)
+            for (i in 0 until plane) {
+                fun channel(value: Float): Int =
+                    ((value.coerceIn(-1f, 1f) + 1f) * 127.5f).roundToInt().coerceIn(0, 255)
+                generatedPixels[i] = Color.rgb(
+                    channel(output[i]),
+                    channel(output[plane + i]),
+                    channel(output[plane * 2 + i]),
                 )
+            }
+            val generated = Bitmap.createBitmap(
+                generatedPixels, SIZE, SIZE, Bitmap.Config.ARGB_8888,
+            )
+            val scaled = Bitmap.createScaledBitmap(
+                generated, prepared.cropWidth, prepared.cropHeight, true,
+            )
+            val generatedCrop = IntArray(prepared.cropWidth * prepared.cropHeight)
+            scaled.getPixels(
+                generatedCrop, 0, prepared.cropWidth, 0, 0,
+                prepared.cropWidth, prepared.cropHeight,
+            )
+            // Feather interior tile edges so overlaps blend, not seam.
+            val ramp = 160
+            fun edge(pos: Int, size: Int, atStart: Boolean, atEnd: Boolean): Float {
+                var w = 1f
+                if (!atStart && pos < ramp) w = minOf(w, pos / ramp.toFloat())
+                if (!atEnd && pos >= size - ramp) {
+                    w = minOf(w, (size - 1 - pos) / ramp.toFloat())
+                }
+                return w.coerceIn(0f, 1f)
+            }
+            for (y in 0 until prepared.cropHeight) {
+                val targetRow = (prepared.top + y) * photo.width + prepared.left
+                val sourceRow = y * prepared.cropWidth
+                val wy = edge(
+                    y, prepared.cropHeight,
+                    prepared.top == 0, prepared.top + prepared.cropHeight >= photo.height,
+                )
+                for (x in 0 until prepared.cropWidth) {
+                    val hole = prepared.holeAlpha[sourceRow + x]
+                    if (hole <= 2) continue
+                    val wx = edge(
+                        x, prepared.cropWidth,
+                        prepared.left == 0, prepared.left + prepared.cropWidth >= photo.width,
+                    )
+                    val raw = (hole / 128f).coerceIn(0f, 1f)
+                    val t = raw * raw * (3f - 2f * raw) * wx * wy
+                    if (t <= 0f) continue
+                    val from = pixels[targetRow + x]
+                    val to = generatedCrop[sourceRow + x]
+                    fun channel(a: Int, b: Int): Int =
+                        (a + (b - a) * t).roundToInt().coerceIn(0, 255)
+                    pixels[targetRow + x] = Color.rgb(
+                        channel(Color.red(from), Color.red(to)),
+                        channel(Color.green(from), Color.green(to)),
+                        channel(Color.blue(from), Color.blue(to)),
+                    )
+                }
             }
         }
         out.setPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
