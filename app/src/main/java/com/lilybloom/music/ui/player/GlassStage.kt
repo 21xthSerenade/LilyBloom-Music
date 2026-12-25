@@ -86,6 +86,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -264,9 +265,9 @@ fun GlassStageHost(
     var setupSource by remember { mutableStateOf(GlassStageSource.Cover) }
     var setupDepth by remember { mutableStateOf(true) }
     var setupMotion by remember { mutableStateOf(true) }
-    var lyricSubMode by remember(song.videoId) { mutableStateOf<String?>(null) }
-    var lyricSubLines by remember(song.videoId) { mutableStateOf<List<LyricLine>?>(null) }
-    var lyricSubLoading by remember(song.videoId) { mutableStateOf(false) }
+    var lyricSubMode by remember { mutableStateOf<String?>(null) }
+    var lyricSubLines by remember { mutableStateOf<List<LyricLine>?>(null) }
+    var lyricSubLoading by remember { mutableStateOf(false) }
     var lyricSubJob by remember { mutableStateOf<Job?>(null) }
     var depthModelReady by remember { mutableStateOf(false) }
     val photo = remember { GlassStagePhoto().apply {
@@ -296,9 +297,19 @@ fun GlassStageHost(
             else java.util.Locale.forLanguageTag(configured).language.ifBlank { "en" }
         }
     }
-    LaunchedEffect(song.videoId, lyrics) {
+    var lyricIdentity by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(lyrics) {
         val sourceLines = lyrics.orEmpty()
         if (sourceLines.isEmpty()) return@LaunchedEffect
+        // Only a genuinely different lyric set resets Romanization/Translate.
+        val identity = sourceLines.first().timeMs.toString() + "|" +
+            sourceLines.first().text + "|" + sourceLines.size
+        if (lyricIdentity != null && lyricIdentity != identity) {
+            lyricSubJob?.cancel()
+            lyricSubMode = null; lyricSubLines = null; lyricSubLoading = false
+        }
+        if (lyricIdentity == identity) return@LaunchedEffect
+        lyricIdentity = identity
         val target = translationTarget()
         launch { runCatching { LyricsTranslation.romanize(song.videoId, sourceLines, target) } }
         launch { runCatching { LyricsTranslation.translate(song.videoId, sourceLines, target) } }
@@ -1361,7 +1372,12 @@ private fun GlassStageSongCard(
 ) {
     val ink = glassStageInk(style)
     var scrubbing by remember { mutableStateOf<Float?>(null) }
-    var videoControls by remember(song.videoId) { mutableStateOf(!isVideo) }
+    // Progress keeps its own duration while only the artwork swaps mode.
+    var stableDurationMs by remember { mutableLongStateOf(durationMs) }
+    LaunchedEffect(durationMs, versionPending) {
+        if (!versionPending && durationMs > 0L) stableDurationMs = durationMs
+    }
+    var videoControls by remember { mutableStateOf(!isVideo) }
     val shownIsVideo = if (versionPending) pendingIsVideo ?: isVideo else isVideo
     LaunchedEffect(versionPending, isVideo) {
         if (versionPending || !isVideo) videoControls = true
@@ -1374,6 +1390,7 @@ private fun GlassStageSongCard(
             Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+        key(song.videoId, isVideo) {
         Box(
             Modifier.fillMaxWidth().height(artworkHeight)
                 .clip(RoundedCornerShape(18.dp)),
@@ -1466,6 +1483,7 @@ private fun GlassStageSongCard(
                 )
             }
         }
+        }
         Spacer(Modifier.weight(1f))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1486,11 +1504,11 @@ private fun GlassStageSongCard(
         }
         PlayerScrubber(
             shown = {
-                scrubbing ?: if (durationMs > 0L) {
-                    (position.value.positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
+                scrubbing ?: if (stableDurationMs > 0L) {
+                    (position.value.positionMs.toFloat() / stableDurationMs).coerceIn(0f, 1f)
                 } else 0f
             },
-            durationMs = durationMs,
+            durationMs = stableDurationMs,
             loading = false,
             mixing = false,
             transitionWindow = null,
