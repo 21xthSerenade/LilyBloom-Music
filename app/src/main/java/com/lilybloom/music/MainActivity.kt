@@ -2304,7 +2304,7 @@ private fun LilyBloomApp(
             autoplayEnabled = autoplayEnabled,
             signedIn = signedIn,
             likeStatus = likeStatusOf(song),
-            onToggleLike = { commands.toggleLike(song) },
+            onToggleLike = { toggleLikeOf(song) },
             onToggleShuffle = { if (!refusedByHost()) controller?.toggleShuffle() },
             onCycleRepeat = {
                 val party = ListenTogether.state.value
@@ -3697,7 +3697,7 @@ private fun LilyBloomApp(
                     } else {
                         null
                     },
-                onToggleLike = { commands.toggleLike(song) },
+                onToggleLike = { toggleLikeOf(song) },
                 onToggleDislike = {
                     val previousStatus = viewModel.toggleDislike(song.videoId)
                     if (
