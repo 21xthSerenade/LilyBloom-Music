@@ -643,10 +643,11 @@ private class DrawBackdropNode(
             SharedParticipant(rect, now, attachGeneration)
         // Attached participants keep their union share even while static;
         // only detached registrations are pruned here.
-        entry.participants.entries.removeAll {
+        val stale = entry.participants.entries.filter {
             it.key !== this@DrawBackdropNode && !it.key.isAttached &&
                 now - it.value.lastSeenNanos > PARTICIPANT_STALE_NS
-        }
+        }.map { it.key }
+        stale.forEach { entry.participants.remove(it) }
         var needed = rect
         entry.participants.values.forEach { needed = needed.unionWith(it.rect) }
         needed = needed.inflatedBy(spec.marginPx)
