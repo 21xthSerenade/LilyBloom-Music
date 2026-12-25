@@ -203,10 +203,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
 
-/** Grouped settings, in the shape phones have taught people to expect. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-
 internal enum class AppearanceSubPage { DYNAMIC_ISLAND, AMBIENT, FLOATING }
 
 /** The groups of Settings that are pages of their own. */

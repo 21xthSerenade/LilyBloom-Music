@@ -182,6 +182,7 @@ import kotlinx.coroutines.withContext
  * with the song on it. */
 
 
+@Composable
 internal fun posterGlassOn(): Boolean =
     LocalLiquidGlassEnabled.current && isGlassSupported()
 

@@ -57,20 +57,20 @@ class ModelsTest {
             "https://notggpht.com/avatar=s88.jpg".artworkAt(512),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg".artworkAt(1200),
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(1200),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg".artworkAt(320),
+            "https://i.ytimg.com/vi/videoId1234/sddefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(320),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg".artworkAt(160),
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(160),
         )
         assertEquals(
-            "https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.webp",
-            "https://img.youtube.com/vi/dQw4w9WgXcQ/default.webp".artworkAt(720),
+            "https://img.youtube.com/vi/videoId1234/maxresdefault.webp",
+            "https://img.youtube.com/vi/videoId1234/default.webp".artworkAt(720),
         )
         assertEquals(
             "https://is1-ssl.mzstatic.com/image/thumb/Music/aa/bb/1200x1200bb.jpg",
@@ -113,24 +113,24 @@ class ModelsTest {
     @Test
     fun anUpgradedYouTubeCoverComesBackDownForARow() {
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg".artworkAt(160),
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg".artworkAt(160),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg".artworkAt(160),
+            "https://i.ytimg.com/vi/videoId1234/mqdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/mqdefault.jpg".artworkAt(160),
         )
     }
 
     @Test
     fun aRenamedYouTubeCoverDropsTheSignatureOfTheOldOne() {
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL".artworkAt(720),
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL".artworkAt(720),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL",
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL".artworkAt(160),
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg?sqp=-oaymwEj&rs=AOn4CL".artworkAt(160),
         )
     }
 
@@ -151,21 +151,21 @@ class ModelsTest {
     @Test
     fun aVideoSongShowsItsStillNotTheAudioCover() {
         val cover = "https://lh3.googleusercontent.com/abc=w544-h544"
-        val video = Song("dQw4w9WgXcQ", "t", "a", cover, isVideo = true)
+        val video = Song("videoId1234", "t", "a", cover, isVideo = true)
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
             video.artworkAt(1200),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/sddefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/sddefault.jpg",
             video.artworkAt(320),
         )
         // A stated still is upgraded in place, signature dropped.
         val stated = video.copy(
-            thumbnailUrl = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg?sqp=-oaymwEj",
+            thumbnailUrl = "https://i.ytimg.com/vi/videoId1234/hq720.jpg?sqp=-oaymwEj",
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
             stated.artworkAt(1200),
         )
         // Audio keeps its stated cover; a local video keeps its own too.

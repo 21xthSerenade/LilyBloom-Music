@@ -1220,5 +1220,3 @@ internal fun PosterScreen(
     }
     }
 }
-
-/** "3:45" to seconds, or null when the row never said. */

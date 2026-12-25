@@ -44,7 +44,12 @@ object YtMusicRepository {
     private const val TAG = "LilyBloom Music"
     private val moodGenreShelfCache = BoundedTtlCache<String, List<HomeShelf>>(64)
     private val audioVersionCache = BoundedTtlCache<String, Song>(256)
+
+    /** Official replacement videos only; search/resolve never widen this. */
     private val videoVersionCache = BoundedTtlCache<String, Song>(256)
+
+    /** Original video rows by audio counterpart id, OMV or not. */
+    private val originalVideoRows = BoundedTtlCache<String, Song>(256)
 
     /** Negative answers, partitioned by session so a sign-in retries at once. */
     private val missingAudioVersions = BoundedTtlCache<String, VersionLookupMiss>(256)
@@ -77,6 +82,10 @@ object YtMusicRepository {
     fun cachedVideoVersion(videoId: String): Song? =
         videoVersionCache.get(videoId)?.takeIf { it.isOfficialMusicVideo }
 
+    /** The video row [audioId] was converted from, even if not OMV. */
+    fun originalVideoRow(audioId: String): Song? =
+        originalVideoRows.get(audioId)?.takeIf { it.isVideo }
+
     /** True only while a completed lookup's negative answer is still fresh. */
     fun isVideoVersionMissing(videoId: String): Boolean =
         missingVideoVersions.get(missKey(videoId)) != null
@@ -89,6 +98,9 @@ object YtMusicRepository {
         val pair = original to counterpartId
         versionPairs.put(original.videoId, pair, VERSION_CACHE_TTL_MS)
         versionPairs.put(counterpartId, pair, VERSION_CACHE_TTL_MS)
+        if (original.isVideo) {
+            originalVideoRows.put(counterpartId, original, VERSION_CACHE_TTL_MS)
+        }
     }
 
     /** Records the audio row chosen for [videoId] by a caller that did not find it through. */
@@ -99,9 +111,14 @@ object YtMusicRepository {
 
     /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
-        if (!video.isOfficialMusicVideo) return
+        if (!video.isVideo || video.videoId == audioId) return
         missingVideoVersions.remove(missKey(audioId))
-        videoVersionCache.put(audioId, video, VERSION_CACHE_TTL_MS)
+        // Original row always round-trips; only OMV joins the
+        // official replacement cache that resolve/search read.
+        originalVideoRows.put(audioId, video, VERSION_CACHE_TTL_MS)
+        if (video.isOfficialMusicVideo) {
+            videoVersionCache.put(audioId, video, VERSION_CACHE_TTL_MS)
+        }
         rememberPair(video, audioId)
     }
 
@@ -440,12 +457,15 @@ object YtMusicRepository {
     /** The inverse of [resolveAudio]: finds the video/music-video version of an audio-only. */
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
+        // Known original row first; only the search below is OMV-only.
+        originalVideoRow(song.videoId)?.let { return it }
         cachedVideoVersion(song.videoId)?.let { return it }
         if (isVideoVersionMissing(song.videoId)) return null
         return videoVersionFlight.run(song.videoId) { resolveVideoUncached(song) }
     }
 
     private suspend fun resolveVideoUncached(song: Song): Song? {
+        originalVideoRow(song.videoId)?.let { return it }
         cachedVideoVersion(song.videoId)?.let { return it }
         var miss = VersionLookupMiss.NOT_FOUND
         when (val official = officialVersion(song, wantAudio = false)) {

@@ -33,33 +33,42 @@ fun lyricTimelinePositionMs(positionMs: Long, mapping: LyricTimelineMapping): Lo
 /** Whether [mapping] is evidence the lyric timestamps fit the playing cut. */
 fun LyricTimelineMapping.isAligned(): Boolean = this !is LyricTimelineMapping.Unknown
 
-/** The house lyric timing, shared by every surface. */
-const val LYRIC_LINE_LEAD_MS = 600L
-const val LYRIC_WORD_LEAD_MS = 200L
+/** Inverse of [lyricTimelinePositionMs]: where a lyric time falls in the playing cut. */
+fun lyricPlayingPositionMs(lyricPositionMs: Long, mapping: LyricTimelineMapping): Long =
+    when (mapping) {
+        LyricTimelineMapping.Identity, LyricTimelineMapping.Unknown ->
+            lyricPositionMs.coerceAtLeast(0L)
+        is LyricTimelineMapping.Offset ->
+            (lyricPositionMs - mapping.offsetMs).coerceAtLeast(0L)
+        is LyricTimelineMapping.Segments ->
+            mapping.timeMap.inverted().map(lyricPositionMs).coerceAtLeast(0L)
+    }
+
+/**
+ * Source timestamps as-is: no house lead on lines, words, or sublyrics.
+ * Only the listener's own offset shifts anything.
+ */
+const val LYRIC_LINE_LEAD_MS = 0L
+const val LYRIC_WORD_LEAD_MS = 0L
 
 /** Extra line lead beyond the word clock, for line selection. */
 const val LYRIC_LINE_LEAD_BEYOND_WORD_MS = LYRIC_LINE_LEAD_MS - LYRIC_WORD_LEAD_MS
 
 /** Position the word sweep and motion staging read. */
 fun lyricWordPositionMs(positionMs: Long, offsetMs: Int): Long =
-    (positionMs - offsetMs.toLong() + LYRIC_WORD_LEAD_MS).coerceAtLeast(0L)
+    (positionMs - offsetMs.toLong()).coerceAtLeast(0L)
 
-/** Position line selection reads: the whole line, early. */
+/** Position line selection reads. */
 fun lyricLinePositionMs(positionMs: Long, offsetMs: Int): Long =
-    (positionMs - offsetMs.toLong() + LYRIC_LINE_LEAD_MS).coerceAtLeast(0L)
+    (positionMs - offsetMs.toLong()).coerceAtLeast(0L)
 
-/** How early [startMs] may take over from the line before it. */
-fun lyricLineLeadMs(previousStartMs: Long?, startMs: Long): Long {
-    if (previousStartMs == null) return LYRIC_LINE_LEAD_MS
-    val room = startMs - previousStartMs - LYRIC_WORD_LEAD_MS
-    return room.coerceIn(0L, LYRIC_LINE_LEAD_MS)
-}
+/** A line takes over at its own start, never early. */
+fun lyricLineLeadMs(previousStartMs: Long?, startMs: Long): Long = 0L
 
 /** The word-clock position at which the line starting at [startMs] becomes the active. */
-fun lyricLineActivationMs(previousStartMs: Long?, startMs: Long): Long =
-    startMs - (lyricLineLeadMs(previousStartMs, startMs) - LYRIC_WORD_LEAD_MS)
+fun lyricLineActivationMs(previousStartMs: Long?, startMs: Long): Long = startMs
 
-/** The last eligible line whose activation [positionMs] has reached, on the word clock. */
+/** The last eligible line whose start [positionMs] has reached, on the word clock. */
 inline fun <T> lyricActiveLineIndex(
     lines: List<T>,
     positionMs: Long,
@@ -67,63 +76,29 @@ inline fun <T> lyricActiveLineIndex(
     eligible: (T) -> Boolean = { true },
 ): Int {
     var active = -1
-    var previousStartMs: Long? = null
     lines.forEachIndexed { index, line ->
-        if (!eligible(line)) return@forEachIndexed
-        val start = startMs(line)
-        if (positionMs >= lyricLineActivationMs(previousStartMs, start)) {
-            active = index
-        }
-        previousStartMs = start
+        if (eligible(line) && positionMs >= startMs(line)) active = index
     }
     return active
 }
 
-/** The position the sweep reads for a line, with its tail compressed so the last word. */
-private const val SWEEP_TAIL_RUNWAY_MS = 550L
-
-/** Sweep speed at the landing, as a fraction of the song's clock. */
-private const val SWEEP_LANDING_SPEED = 0.35f
-
+/**
+ * The sweep reads the clock as-is: no tail rush toward the next line, so
+ * the last word lands when its own timestamp says, not before.
+ */
 fun lyricSweepPositionMs(
     positionMs: Long,
     lineStartMs: Long,
     lineEndMs: Long,
     lastWordStartMs: Long,
     nextStartMs: Long?,
-): Long = lyricSweepPositionMs(
-    positionMs.toFloat(), lineStartMs, lineEndMs, lastWordStartMs, nextStartMs,
-).let { swept ->
-    if (swept == positionMs.toFloat()) {
-        positionMs
-    } else {
-        kotlin.math.round(swept).toLong().coerceAtMost(lineEndMs)
-    }
-}
+): Long = positionMs
 
-/** The same tail compression at sub-millisecond precision, for the painter. */
+/** The same at sub-millisecond precision, for the painter. */
 fun lyricSweepPositionMs(
     positionMs: Float,
     lineStartMs: Long,
     lineEndMs: Long,
     lastWordStartMs: Long,
     nextStartMs: Long?,
-): Float {
-    if (nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
-    val takeover = lyricLineActivationMs(lineStartMs, nextStartMs)
-    if (takeover >= lineEndMs || positionMs <= lineStartMs) {
-        return positionMs
-    }
-    if (positionMs >= takeover) return lineEndMs.toFloat()
-    val tailStart = minOf(lastWordStartMs, takeover - SWEEP_TAIL_RUNWAY_MS)
-        .coerceIn(lineStartMs, takeover - 1L)
-    if (positionMs <= tailStart) return positionMs
-    val window = (takeover - tailStart).toFloat()
-    val span = (lineEndMs - tailStart).toFloat()
-    val ratio = window / span
-    val through = ((positionMs - tailStart) / window).coerceIn(0f, 1f)
-    val a = ratio * (SWEEP_LANDING_SPEED + 1f) - 2f
-    val b = 3f - ratio * (SWEEP_LANDING_SPEED + 2f)
-    val rushed = ((a * through + b) * through + ratio) * through
-    return tailStart + rushed * span
-}
+): Float = positionMs

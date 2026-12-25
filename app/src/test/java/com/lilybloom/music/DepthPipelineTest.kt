@@ -56,6 +56,15 @@ class DepthPipelineTest {
     }
 
     @Test
+    fun `hole cover guard rejects only above sixty five percent`() {
+        assertEquals(0f, MiGanInpainter.holeCover(ByteArray(0)), 0f)
+        assertEquals(0.5f, MiGanInpainter.holeCover(byteArrayOf(1, 0)), 0f)
+        assertFalse(MiGanInpainter.holeTooLarge(0.65f))
+        assertTrue(MiGanInpainter.holeTooLarge(0.6501f))
+        assertTrue(MiGanInpainter.holeTooLarge(1f))
+    }
+
+    @Test
     fun `motion needs models or a cutout only for the photo source`() {
         // Cover: no models needed.
         assertTrue(glassStageMotionEnabled(true, false, false, false))
@@ -77,20 +86,20 @@ class DepthPipelineTest {
                     writeText("x")
                     setLastModified(modified)
                 }
-            entry("oldkey-v9-person.png", 1_000)
-            entry("oldkey-v9-bounds.txt", 1_000)
-            entry("midkey-v10-person.png", 2_000)
-            entry("midkey-v10-bounds.txt", 2_000)
-            entry("newkey-v11-person.png", 3_000)
-            entry("newkey-v11-bounds.txt", 3_000)
-            entry("newkey-v11-person.png.tmp", 3_000)
+            entry("oldkey-v10-person.png", 1_000)
+            entry("oldkey-v10-bounds.txt", 1_000)
+            entry("midkey-v11-person.png", 2_000)
+            entry("midkey-v11-bounds.txt", 2_000)
+            entry("newkey-v12-person.png", 3_000)
+            entry("newkey-v12-bounds.txt", 3_000)
+            entry("newkey-v12-person.png.tmp", 3_000)
             entry("stray.txt", 3_000)
             pruneGlassStageCache(dir, keepKey = "newkey", maxSets = 2)
             val names = dir.list()?.sorted().orEmpty()
             assertEquals(
                 listOf(
-                    "midkey-v10-bounds.txt", "midkey-v10-person.png",
-                    "newkey-v11-bounds.txt", "newkey-v11-person.png",
+                    "midkey-v11-bounds.txt", "midkey-v11-person.png",
+                    "newkey-v12-bounds.txt", "newkey-v12-person.png",
                 ),
                 names,
             )

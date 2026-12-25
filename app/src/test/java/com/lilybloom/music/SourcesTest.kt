@@ -53,7 +53,7 @@ class SourcesTest {
     /** A bare YouTube video id must not be mistaken for a source-backed one. */
     @Test
     fun `plain video ids are not source keys`() {
-        assertNull(SourceRegistry.parseTrackKey("dQw4w9WgXcQ"))
+        assertNull(SourceRegistry.parseTrackKey("videoId1234"))
         assertNull(SourceRegistry.parseTrackKey(""))
     }
 

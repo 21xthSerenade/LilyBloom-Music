@@ -315,5 +315,3 @@ internal fun Song.canStartStation(): Boolean =
         !videoId.startsWith("content://") &&
         !videoId.startsWith("file://")
 
-/** Background playback via Media3. */
-@UnstableApi

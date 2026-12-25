@@ -2,6 +2,14 @@ name: Android Emulator Smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      zenitsu_image_url:
+        description: >-
+          Optional URL of a Zenitsu image to seed as
+          /sdcard/Pictures/zenitsu.webp for depth evidence.
+          The image is downloaded on the runner only, never committed.
+        required: false
+        type: string
   push:
     branches: [feature]
     paths:
@@ -36,6 +44,8 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Install Pillow for video frame comparison
+        run: python3 -m pip install --user --quiet pillow || true
       - name: Build x86_64 debug APK
         run: |
           chmod +x gradlew
@@ -43,6 +53,8 @@ jobs:
           find app/build/outputs/apk/prod/debug -name '*.apk' -print -exec ls -lh {} \;
       - name: Run emulator smoke test
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ZENITSU_IMAGE_URL: ${{ inputs.zenitsu_image_url }}
         with:
           api-level: 35
           target: google_apis

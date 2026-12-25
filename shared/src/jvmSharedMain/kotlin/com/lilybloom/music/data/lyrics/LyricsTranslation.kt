@@ -72,6 +72,17 @@ object LyricsTranslation {
 
     /** A batch's answer, cut back into one string per line it was sent. */
     internal fun splitMarked(body: String): List<String> = body.split(markerRegex).map(String::trim)
+
+    /**
+     * A blank part keeps its original slot instead of failing the batch;
+     * only a size mismatch means the answer cannot be trusted.
+     */
+    internal fun withOriginalFallback(parts: List<String>, originals: List<String>): List<String>? =
+        if (parts.size != originals.size) {
+            null
+        } else {
+            parts.zip(originals).map { (part, original) -> part.ifBlank { original } }
+        }
     private val json = Json { ignoreUnknownKeys = true }
     private val diskMutex = Mutex()
     private val memory = object {
@@ -212,8 +223,9 @@ object LyricsTranslation {
             .orEmpty()
         if (source.isBlank()) return Result.Unavailable
 
-        var translated = complete.flatMap { it.translations }
-        if (translated.size != slots.size) return Result.Unavailable
+        var translated = withOriginalFallback(
+            complete.flatMap { it.translations }, slots.map { it.text },
+        ) ?: return Result.Unavailable
 
         if (
             !sameLanguage(source, target) &&
@@ -294,8 +306,10 @@ object LyricsTranslation {
             .maxByOrNull { (_, values) -> values.sumOf { it.sourceWeight } }
             ?.key
             .orEmpty()
-        val romanized = complete.flatMap { it.translations }
-        if (source.isBlank() || romanized.size != slots.size) return RomanizationResult.Unavailable
+        val romanized = withOriginalFallback(
+            complete.flatMap { it.translations }, slots.map { it.text },
+        )
+        if (source.isBlank() || romanized == null) return RomanizationResult.Unavailable
         if (unchangedWeight(slots, romanized) == slots.sumOf { it.text.length }) {
             return RomanizationResult.Unavailable
         }
@@ -395,8 +409,9 @@ object LyricsTranslation {
                 segment.jsonArray.getOrNull(0)?.jsonPrimitive?.contentOrNull.orEmpty()
             }
             val source = root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty()
-            val parts = splitMarked(translatedBody)
-            if (parts.size != batch.slots.size || parts.any { it.isBlank() }) return@runCatching null
+            val parts = withOriginalFallback(
+                splitMarked(translatedBody), batch.slots.map { it.text },
+            ) ?: return@runCatching null
             BatchAnswer(parts, source, batch.payload.length)
         }.getOrNull()
     }
@@ -428,10 +443,10 @@ object LyricsTranslation {
                 segment.jsonArray.getOrNull(3)?.jsonPrimitive?.contentOrNull.orEmpty()
             }
             val source = root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty()
-            val parts = splitMarked(romanizedBody)
-            if (source.isBlank() || parts.size != batch.slots.size || parts.any { it.isBlank() }) {
-                return@runCatching null
-            }
+            val parts = withOriginalFallback(
+                splitMarked(romanizedBody), batch.slots.map { it.text },
+            )
+            if (source.isBlank() || parts == null) return@runCatching null
             BatchAnswer(parts, source, batch.payload.length)
         }.getOrNull()
     }
@@ -544,14 +559,17 @@ object LyricsTranslation {
             val entries = byLine[index].orEmpty()
             val lead = entries.firstOrNull { !it.first.background }
             val backing = entries.firstOrNull { it.first.background }
-            val leadText = lead?.let { (slot, text) -> if (slot.sectionHeader) "[$text]" else text }
-                ?: line.text
+            val leadText = lead?.let { (slot, text) ->
+                val filled = text.ifBlank { slot.text }
+                if (slot.sectionHeader) "[$filled]" else filled
+            } ?: line.text
             line.copy(
                 text = leadText,
                 words = retimeWords(line, leadText),
                 timingSource = line.takeIf { it.isWordSynced },
                 background = line.background?.let { source ->
-                    val text = backing?.second ?: source.text
+                    val text = backing?.let { (slot, value) -> value.ifBlank { slot.text } }
+                        ?: source.text
                     source.copy(
                         text = text,
                         words = retimeWords(source, text),

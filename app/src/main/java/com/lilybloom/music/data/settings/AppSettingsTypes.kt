@@ -120,4 +120,3 @@ enum class SongSort {
     DATE_ADDED_DESC,
 }
 
-/** App settings, backed by SharedPreferences and exposed as flows. */

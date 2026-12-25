@@ -148,10 +148,13 @@ import coil3.compose.AsyncImage
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import com.lilybloom.music.R
+import com.lilybloom.music.sharedui.resources.Res as SharedRes
+import com.lilybloom.music.sharedui.resources.lyrics_not_available
 import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsTranslation
-import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
+import com.lilybloom.music.data.lyrics.LyricTimelineMapping
+import com.lilybloom.music.data.lyrics.lyricTimelinePositionMs
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.settings.AppSettings
@@ -218,6 +221,19 @@ internal fun GlassStagePanel(
 ) {
     val ink = Color.White
     val brightPanel = style == GlassStageStyle.DarkLiquid
+    val context = LocalContext.current
+    val noLyricsNotice = org.jetbrains.compose.resources.stringResource(
+        SharedRes.string.lyrics_not_available,
+    )
+    // No lyrics (or no document identity behind them): say so, never a
+    // silent dead tap.
+    val toggleSub: (String) -> Unit = { mode ->
+        if (lyrics.isNullOrEmpty()) {
+            Toast.makeText(context, noLyricsNotice, Toast.LENGTH_SHORT).show()
+        } else {
+            onToggleLyricSub(mode)
+        }
+    }
     BoxWithConstraints(
         modifier
             .then(
@@ -295,7 +311,7 @@ internal fun GlassStagePanel(
                 active = lyricSubMode == "roman",
                 loading = lyricSubLoading && lyricSubMode == "roman",
                 description = stringResource(R.string.glass_stage_romanization),
-                onClick = { onToggleLyricSub("roman") },
+                onClick = { toggleSub("roman") },
             ) { Icon(Icons.Rounded.Language, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
             GlassStageIconButton(
                 size = buttonSize,
@@ -303,7 +319,7 @@ internal fun GlassStagePanel(
                 active = lyricSubMode == "translate",
                 loading = lyricSubLoading && lyricSubMode == "translate",
                 description = stringResource(R.string.glass_stage_translate),
-                onClick = { onToggleLyricSub("translate") },
+                onClick = { toggleSub("translate") },
             ) { Icon(Icons.Rounded.Translate, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
             LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, showActiveState = false)
             GlassStageIconButton(
@@ -364,6 +380,8 @@ internal fun GlassStageCurrentLyricLine(
     isPlaying: Boolean,
     textShadow: Shadow,
     nextLineStartMs: Long?,
+    mapping: LyricTimelineMapping = LyricTimelineMapping.Identity,
+    speed: Float = 1f,
 ) {
     MotionLyricLine(
         line = line,
@@ -373,6 +391,8 @@ internal fun GlassStageCurrentLyricLine(
             .copy(shadow = textShadow),
         nextLineStartMs = nextLineStartMs,
         modifier = Modifier.fillMaxWidth(),
+        mapping = mapping,
+        speed = speed,
     )
 }
 
@@ -423,25 +443,37 @@ internal fun GlassStageLyricsColumn(
     // No position read here: the parent must not subscribe to ticks.
     val startTimes = remember(pairs) { pairs.map { it.first.timeMs } }
     val lyricsOffsetMs by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val lyricMapping by GlassStageLyricTimeline.mapping.collectAsStateWithLifecycle()
+    val playbackSpeed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
     // Frame clock only near the next line: extrapolate the 500 ms poll
     // sample there so the highlight is not late, sleep otherwise.
     var frameNanos by remember { mutableLongStateOf(0L) }
-    val currentIndex by remember(startTimes, isPlaying, lyricsOffsetMs) {
+    val currentIndex by remember(
+        startTimes, isPlaying, lyricsOffsetMs, lyricMapping, playbackSpeed,
+    ) {
         derivedStateOf {
             val reading = positionState.value
             val extrapolated = if (isPlaying && reading.sampledAtNanos > 0L && frameNanos > 0L) {
                 reading.positionMs +
-                    ((frameNanos - reading.sampledAtNanos) / 1_000_000L).coerceAtLeast(0L)
+                    (((frameNanos - reading.sampledAtNanos) / 1_000_000L)
+                        .coerceAtLeast(0L) * playbackSpeed).toLong()
             } else {
                 reading.positionMs
             }
+            // Map into the lyric document's timeline before the offset.
             glassActiveLyricIndex(
-                startTimes, lyricWordPositionMs(extrapolated, lyricsOffsetMs),
+                startTimes,
+                lyricWordPositionMs(
+                    lyricTimelinePositionMs(extrapolated, lyricMapping), lyricsOffsetMs,
+                ),
             )
         }
     }
     val foreground = rememberIsForeground()
-    LaunchedEffect(isPlaying, foreground, currentIndex, startTimes, lyricsOffsetMs) {
+    LaunchedEffect(
+        isPlaying, foreground, currentIndex, startTimes, lyricsOffsetMs,
+        lyricMapping, playbackSpeed,
+    ) {
         if (!isPlaying || !foreground) return@LaunchedEffect
         val activation = glassNextLyricActivationMs(startTimes, currentIndex)
             ?: return@LaunchedEffect
@@ -450,7 +482,7 @@ internal fun GlassStageLyricsColumn(
             if (reading.sampledAtNanos <= 0L) return reading.positionMs
             val ageMs = ((System.nanoTime() - reading.sampledAtNanos) / 1_000_000L)
                 .coerceIn(0L, 1_000L)
-            return reading.positionMs + ageMs
+            return reading.positionMs + (ageMs * playbackSpeed).toLong()
         }
         while (isActive) {
             if (!positionState.value.advancing) {
@@ -459,6 +491,7 @@ internal fun GlassStageLyricsColumn(
             }
             val waitMs = glassLyricFrameDelayMs(
                 activation, extrapolatedNow(), lyricsOffsetMs,
+                mapping = lyricMapping, speed = playbackSpeed,
             )
             if (waitMs > 0L) {
                 // Recheck often enough that a seek is not slept through.
@@ -469,8 +502,10 @@ internal fun GlassStageLyricsColumn(
                 withFrameNanos { frameNanos = it }
                 // The index flip restarts this effect; this only guards
                 // a boundary the derived index somehow did not take.
-                if (lyricWordPositionMs(extrapolatedNow(), lyricsOffsetMs) >=
-                    activation + 1_000L
+                if (lyricWordPositionMs(
+                        lyricTimelinePositionMs(extrapolatedNow(), lyricMapping),
+                        lyricsOffsetMs,
+                    ) >= activation + 1_000L
                 ) {
                     break
                 }
@@ -587,7 +622,7 @@ internal fun GlassStageLyricsColumn(
                             if (durationMs > 0L) {
                                 onSeekFraction(
                                     glassLyricSeekFraction(
-                                        line.timeMs, lyricsOffsetMs, durationMs,
+                                        line.timeMs, lyricsOffsetMs, durationMs, lyricMapping,
                                     ),
                                 )
                             }
@@ -603,6 +638,8 @@ internal fun GlassStageLyricsColumn(
                             isPlaying = isPlaying,
                             textShadow = textShadow,
                             nextLineStartMs = pairs.getOrNull(index + 1)?.first?.timeMs,
+                            mapping = lyricMapping,
+                            speed = playbackSpeed,
                         )
                     } else {
                         Text(

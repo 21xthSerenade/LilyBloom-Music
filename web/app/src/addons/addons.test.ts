@@ -113,6 +113,6 @@ describe('manifest switches and keys', () => {
   it('round-trips an addon row key, ids with separators included', () => {
     const key = trackKey('cfg-1', 'tidal:58990515::x');
     expect(parseTrackKey(key)).toEqual({ configId: 'cfg-1', trackId: 'tidal:58990515::x' });
-    expect(parseTrackKey('dQw4w9WgXcQ')).toBeNull();
+    expect(parseTrackKey('videoId1234')).toBeNull();
   });
 });

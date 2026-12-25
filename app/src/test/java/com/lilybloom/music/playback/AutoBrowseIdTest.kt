@@ -9,8 +9,8 @@ class AutoBrowseIdTest {
 
     @Test
     fun `a song row's id carries its song and list, whatever characters they hold`() {
-        val id = autoBrowseRowId("tok", 3, "dQw4w9WgXcQ", "mood:FEmusic_moods|ggMPOg1u==")
-        assertEquals(AutoBrowseRowId("tok", 3, "dQw4w9WgXcQ", "mood:FEmusic_moods|ggMPOg1u=="), parseAutoBrowseRowId(id))
+        val id = autoBrowseRowId("tok", 3, "videoId1234", "mood:FEmusic_moods|ggMPOg1u==")
+        assertEquals(AutoBrowseRowId("tok", 3, "videoId1234", "mood:FEmusic_moods|ggMPOg1u=="), parseAutoBrowseRowId(id))
     }
 
     @Test

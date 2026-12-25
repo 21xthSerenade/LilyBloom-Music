@@ -133,6 +133,9 @@ internal object VideoLifecyclePolicy {
             else -> CAP_DOWNGRADE_HYSTERESIS_MS
         }
 
+    /** Any real picture shape plays, square and narrow included. */
+    fun acceptsAspect(aspect: Float): Boolean = aspect.isFinite() && aspect > 0f
+
     /** A shown stream stays up while its replacement resolves. */
     fun keepCurrentWhileResolving(sameVideo: Boolean, frameShown: Boolean, sourceCurrent: Boolean): Boolean =
         sameVideo && frameShown && sourceCurrent
@@ -580,6 +583,12 @@ object MusicVideoEngine {
         unload()
     }
 
+    /** Explicit Video tap: clear the give-up verdict and ask again. */
+    fun retryExplicit(videoId: String) {
+        forgetVerdict(videoId)
+        refresh(explicitIntent = true)
+    }
+
     /** The app's MediaController, whose position the picture follows. */
     fun attach(controller: Player?) {
         if (this.controller === controller) return
@@ -1012,7 +1021,7 @@ object MusicVideoEngine {
             resolveWatchdogJob = null
             if (generation != loadGeneration) return@launch
             inFlightId = null
-            if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
+            if (stream == null || !VideoLifecyclePolicy.acceptsAspect(stream.aspect)) {
                 diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
                 if (keepCurrent) {
                     onCapReplacementFailed(videoId, cap)
@@ -1371,9 +1380,6 @@ object MusicVideoEngine {
             exo.playbackParameters = PlaybackParameters(speed)
         }
     }
-
-    /** Narrower than this is a cover held still, not a picture worth showing. */
-    private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** Heights to walk down when a picture will not decode or land. */
     private val LADDER = listOf(720, 480)

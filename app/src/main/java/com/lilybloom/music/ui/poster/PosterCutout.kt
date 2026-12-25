@@ -286,7 +286,7 @@ private fun trimToSubject(source: Bitmap): PosterSubjectCutout {
 }
 
 /** A cut-out counts only if a real share of the frame survived as subject. */
-private fun hasSubject(bitmap: Bitmap): Boolean {
+internal fun hasSubject(bitmap: Bitmap): Boolean {
     val stepX = (bitmap.width / 64).coerceAtLeast(1)
     val stepY = (bitmap.height / 64).coerceAtLeast(1)
     var seen = 0

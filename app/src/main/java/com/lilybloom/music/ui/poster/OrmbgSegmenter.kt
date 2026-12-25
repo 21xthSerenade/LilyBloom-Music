@@ -183,15 +183,10 @@ internal object OrmbgSegmenter {
                 if (!isModelReady(context)) return@withLock null
                 val input = withContext(Dispatchers.Default) { buildInput(photo) }
                 currentCoroutineContext().ensureActive()
-                val output = try {
-                    withContext(Dispatchers.IO) { runModel(context, cpuOnly = false, input) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    noteFailure(e)
-                    if (sessionDisabled) return@withLock null
-                    // Dynamic int8 may not run on GPU; one CPU retry.
-                    withContext(Dispatchers.IO) { runModel(context, cpuOnly = true, input) }
+                // CPU only until GPU parity is proven: the GPU delegate
+                // can return wrong alpha without failing.
+                val output = withContext(Dispatchers.IO) {
+                    runModel(context, cpuOnly = true, input)
                 }
                 currentCoroutineContext().ensureActive()
                 withContext(Dispatchers.Default) { subjectBitmap(photo, output) }

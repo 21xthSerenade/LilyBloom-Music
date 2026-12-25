@@ -26,7 +26,7 @@ describe('playbackStore', () => {
     playbackSet({
       accountId: 'anonymous',
       track: {
-        videoId: 'dQw4w9WgXcQ',
+        videoId: 'videoId1234',
         title: 'Never Gonna Give You Up',
         artists: [{ name: 'Rick Astley', id: 'UC123' }],
         album: { name: 'Whenever You Need Somebody', id: 'MPREb_1' },
@@ -46,7 +46,7 @@ describe('playbackStore', () => {
 
     const file = join(musicDir, 'LilyBloom Music', 'config', 'playback.json');
     const disk = JSON.parse(readFileSync(file, 'utf8'));
-    expect(disk.track.videoId).toBe('dQw4w9WgXcQ');
+    expect(disk.track.videoId).toBe('videoId1234');
     expect(disk.positionSec).toBe(74.5);
     expect(playbackGet()?.track.title).toBe('Never Gonna Give You Up');
   });

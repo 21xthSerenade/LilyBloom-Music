@@ -33,6 +33,16 @@ class AuditVideoLifecycleTest {
     }
 
     @Test
+    fun `any positive aspect is accepted`() {
+        assertTrue(VideoLifecyclePolicy.acceptsAspect(16f / 9f))
+        assertTrue(VideoLifecyclePolicy.acceptsAspect(1f))
+        assertTrue(VideoLifecyclePolicy.acceptsAspect(9f / 16f))
+        assertFalse(VideoLifecyclePolicy.acceptsAspect(0f))
+        assertFalse(VideoLifecyclePolicy.acceptsAspect(-1f))
+        assertFalse(VideoLifecyclePolicy.acceptsAspect(Float.NaN))
+    }
+
+    @Test
     fun `watchdogs are split by phase`() {
         assertTrue(VideoLifecyclePolicy.resolveWatchdogArmed(Phase.Resolving))
         assertFalse(VideoLifecyclePolicy.resolveWatchdogArmed(Phase.Prepared))

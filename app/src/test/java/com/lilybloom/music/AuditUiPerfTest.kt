@@ -22,6 +22,8 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.ui.player.glassCurrentLyricStyle
 import com.lilybloom.music.ui.player.glassLyricPairs
 import com.lilybloom.music.ui.player.glassLyricSeekFraction
+import com.lilybloom.music.ui.player.glassLyricSubOutcome
+import com.lilybloom.music.ui.player.GlassLyricSubNotice
 import com.lilybloom.music.ui.player.glassStageLayout
 import androidx.compose.ui.text.font.FontWeight
 import com.lilybloom.music.ui.screens.SettingsCategory
@@ -48,12 +50,13 @@ class AuditUiPerfTest {
     }
 
     @Test
-    fun `glass lyric index uses word clock activation`() {
+    fun `glass lyric index activates at line start`() {
         val starts = listOf(0L, 5_000L, 10_000L)
-        // Word clock at 4_700: line 2 activates at 5_000 - 400.
-        assertEquals(0, glassActiveLyricIndex(starts, 4_599L))
-        assertEquals(1, glassActiveLyricIndex(starts, 4_600L))
-        assertEquals(2, glassActiveLyricIndex(starts, 9_600L))
+        // Zero house shift: a line activates at its own timestamp.
+        assertEquals(0, glassActiveLyricIndex(starts, 4_999L))
+        assertEquals(1, glassActiveLyricIndex(starts, 5_000L))
+        assertEquals(1, glassActiveLyricIndex(starts, 9_999L))
+        assertEquals(2, glassActiveLyricIndex(starts, 10_000L))
     }
 
     @Test
@@ -229,16 +232,18 @@ class AuditUiPerfTest {
     @Test
     fun `glass lyric frame clock sleeps until near the next line`() {
         val starts = listOf(0L, 10_000L, 20_000L)
-        // Next line activates on the word clock at 10_000 - 400.
-        assertEquals(9_600L, glassNextLyricActivationMs(starts, 0))
+        // Next line activates at its own start; no lead anywhere.
+        assertEquals(10_000L, glassNextLyricActivationMs(starts, 0))
         assertEquals(null, glassNextLyricActivationMs(starts, 2))
         assertEquals(null, glassNextLyricActivationMs(emptyList(), 0))
-        // Activation position is 9_600 + offset - 200 word lead.
-        assertEquals(8_650L, glassLyricFrameDelayMs(9_600L, 0L, 0))
-        assertEquals(9_150L, glassLyricFrameDelayMs(9_600L, 0L, 500))
+        // Activation position is 10_000 + offset.
+        assertEquals(9_250L, glassLyricFrameDelayMs(10_000L, 0L, 0))
+        assertEquals(9_750L, glassLyricFrameDelayMs(10_000L, 0L, 500))
         // Inside the 750 ms window the frame clock runs.
-        assertEquals(0L, glassLyricFrameDelayMs(9_600L, 8_650L, 0))
-        assertEquals(0L, glassLyricFrameDelayMs(9_600L, 9_400L, 0))
+        assertEquals(0L, glassLyricFrameDelayMs(10_000L, 9_250L, 0))
+        assertEquals(0L, glassLyricFrameDelayMs(10_000L, 9_900L, 0))
+        // Double speed halves the wall-clock wait.
+        assertEquals(4_625L, glassLyricFrameDelayMs(10_000L, 0L, 0, speed = 2f))
     }
 
     @Test
@@ -283,6 +288,50 @@ class AuditUiPerfTest {
         assertEquals(
             listOf(null, null, "san"),
             glassLyricPairs(lyrics, partial).map { it.second },
+        )
+    }
+
+    @Test
+    fun `identical sublines still show`() {
+        val lyrics = listOf(LyricLine(timeMs = 1_000L, text = "same"))
+        val subs = listOf(LyricLine(timeMs = 1_000L, text = "same"))
+        assertEquals(listOf("same"), glassLyricPairs(lyrics, subs).map { it.second })
+    }
+
+    @Test
+    fun `glass sub outcomes keep notices distinct`() {
+        assertEquals(
+            GlassLyricSubNotice.SameLanguage,
+            glassLyricSubOutcome(
+                "translate",
+                com.lilybloom.music.data.lyrics.LyricsTranslation.Result
+                    .SameLanguage("en"),
+                null,
+            ).notice,
+        )
+        assertEquals(
+            GlassLyricSubNotice.AlreadyRomanized,
+            glassLyricSubOutcome(
+                "roman", null,
+                com.lilybloom.music.data.lyrics.LyricsTranslation
+                    .RomanizationResult.AlreadyRomanized,
+            ).notice,
+        )
+        assertEquals(
+            GlassLyricSubNotice.TranslationUnavailable,
+            glassLyricSubOutcome(
+                "translate",
+                com.lilybloom.music.data.lyrics.LyricsTranslation.Result.Unavailable,
+                null,
+            ).notice,
+        )
+        assertEquals(
+            GlassLyricSubNotice.RomanizationUnavailable,
+            glassLyricSubOutcome(
+                "roman", null,
+                com.lilybloom.music.data.lyrics.LyricsTranslation
+                    .RomanizationResult.Unavailable,
+            ).notice,
         )
     }
 

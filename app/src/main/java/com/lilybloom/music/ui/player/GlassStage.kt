@@ -148,9 +148,15 @@ import coil3.compose.AsyncImage
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import com.lilybloom.music.R
+import com.lilybloom.music.sharedui.resources.Res as SharedRes
+import com.lilybloom.music.sharedui.resources.lyrics_already_in_language
+import com.lilybloom.music.sharedui.resources.lyrics_already_romanized
+import com.lilybloom.music.sharedui.resources.lyrics_romanization_unavailable
+import com.lilybloom.music.sharedui.resources.lyrics_translation_unavailable
 import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsTranslation
+import com.lilybloom.music.data.lyrics.translationLanguageName
 import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
@@ -159,6 +165,7 @@ import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import android.util.Log
 import android.widget.Toast
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
@@ -177,6 +184,7 @@ import com.lilybloom.music.ui.poster.OrmbgSegmenter
 import com.lilybloom.music.ui.rememberIsForeground
 import com.lilybloom.music.ui.poster.PosterSubjectCutout
 import com.lilybloom.music.ui.poster.cutOutPerson
+import com.lilybloom.music.ui.poster.hasSubject
 import com.lilybloom.music.ui.poster.loadPosterPhoto
 import java.io.File
 import java.io.FileOutputStream
@@ -314,6 +322,30 @@ fun GlassStageHost(
             else java.util.Locale.forLanguageTag(configured).language.ifBlank { "en" }
         }
     }
+    // Distinct sub-lyrics notices, worded by the shared strings the
+    // portrait player uses; resolved here so the tap handler can toast.
+    val lyricSubTranslationLanguage by AppSettings.translationLanguage
+        .collectAsStateWithLifecycle()
+    val lyricSubTargetName = remember(lyricSubTranslationLanguage) {
+        translationLanguageName(
+            translationTarget(),
+            androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)
+                ?: java.util.Locale.getDefault(),
+        )
+    }
+    val lyricSubAlreadyInLanguage = org.jetbrains.compose.resources.stringResource(
+        SharedRes.string.lyrics_already_in_language,
+        lyricSubTargetName,
+    )
+    val lyricSubAlreadyRomanized = org.jetbrains.compose.resources.stringResource(
+        SharedRes.string.lyrics_already_romanized,
+    )
+    val lyricSubTranslationUnavailable = org.jetbrains.compose.resources.stringResource(
+        SharedRes.string.lyrics_translation_unavailable,
+    )
+    val lyricSubRomanizationUnavailable = org.jetbrains.compose.resources.stringResource(
+        SharedRes.string.lyrics_romanization_unavailable,
+    )
     var lyricSubGeneration by uiState.lyricSubGenerationState
     // Document identity only: swapping Audio/Video keeps the same lyrics,
     // so romanization/translation must not reset with it. Computed during
@@ -345,23 +377,37 @@ fun GlassStageHost(
         val generation = ++lyricSubGeneration
         lyricSubJob = scope.launch {
             val target = translationTarget()
-            val result = when (mode) {
-                "roman" -> (LyricsTranslation.romanize(identity, sourceLines, target)
-                    as? LyricsTranslation.RomanizationResult.Romanized)?.lines
-                else -> (LyricsTranslation.translate(identity, sourceLines, target)
-                    as? LyricsTranslation.Result.Translated)?.lines
+            val outcome = if (mode == "roman") {
+                glassLyricSubOutcome(
+                    mode,
+                    translated = null,
+                    romanized = LyricsTranslation.romanize(identity, sourceLines, target),
+                )
+            } else {
+                glassLyricSubOutcome(
+                    mode,
+                    translated = LyricsTranslation.translate(identity, sourceLines, target),
+                    romanized = null,
+                )
             }
             if (lyricSubMode == mode && generation == lyricSubGeneration &&
                 lyricSubFor == identity
             ) {
-                lyricSubLines = result; lyricSubLoading = false
-                if (result == null) {
+                lyricSubLines = outcome.lines; lyricSubLoading = false
+                if (outcome.lines == null) {
                     lyricSubMode = null; lyricSubFor = null
-                    Toast.makeText(
-                        context,
-                        R.string.glass_stage_lyrics_sub_failed,
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    val notice = when (outcome.notice) {
+                        GlassLyricSubNotice.SameLanguage -> lyricSubAlreadyInLanguage
+                        GlassLyricSubNotice.AlreadyRomanized -> lyricSubAlreadyRomanized
+                        GlassLyricSubNotice.TranslationUnavailable ->
+                            lyricSubTranslationUnavailable
+                        GlassLyricSubNotice.RomanizationUnavailable ->
+                            lyricSubRomanizationUnavailable
+                        GlassLyricSubNotice.None -> null
+                    }
+                    if (notice != null) {
+                        Toast.makeText(context, notice, Toast.LENGTH_SHORT).show()
+                    }
                 }
             } else if (generation == lyricSubGeneration) {
                 lyricSubLoading = false
@@ -397,13 +443,12 @@ fun GlassStageHost(
             try {
                 val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
                 val key = photoCacheKey(target)
-                // v11: alpha sanitation, near-strong hole seed and the
-                // thresholded blur fill change the background; a v10
-                // background (the grey tile texture) must not be reused.
-                val personFile = File(dir, "$key-v11-person.png")
-                val miganBackgroundFile = File(dir, "$key-v11-migan-background.png")
-                val blurBackgroundFile = File(dir, "$key-v11-blur-background.png")
-                val boundsFile = File(dir, "$key-v11-bounds.txt")
+                // v12: CPU-only models and the hole-cover guard; a v11
+                // background may hold the poisoned GPU-alpha fill.
+                val personFile = File(dir, "$key-v12-person.png")
+                val miganBackgroundFile = File(dir, "$key-v12-migan-background.png")
+                val blurBackgroundFile = File(dir, "$key-v12-blur-background.png")
+                val boundsFile = File(dir, "$key-v12-bounds.txt")
                 withContext(Dispatchers.IO) { pruneGlassStageCache(dir, key) }
                 suspend fun readCached(backgroundFile: File): PosterSubjectCutout? =
                     withContext(Dispatchers.IO) {
@@ -475,11 +520,32 @@ fun GlassStageHost(
                     return@launch
                 }
                 if (generation != target.generation || !isActive) return@launch
+                val subject = if (!OrmbgSegmenter.isSessionDisabled()) {
+                    runCatching { OrmbgSegmenter.segment(context, bitmap) }.getOrNull()
+                } else {
+                    null
+                }
+                if (generation != target.generation || !isActive) return@launch
+                // MI-GAN only ever sees ORMBG alpha. A missing or
+                // implausible subject keeps the blur fill and notice;
+                // ML Kit / flood-fill alpha is never inpainted.
+                val ormbgUsable = subject != null &&
+                    subject.width == bitmap.width &&
+                    subject.height == bitmap.height && hasSubject(subject)
+                if (!ormbgUsable) {
+                    Log.w(
+                        "GlassStageDepth",
+                        "depth alpha=none delegate=cpu cover=- " +
+                            "bounds=- hole=- tiles=[] blur-fallback",
+                    )
+                }
                 var usedModel = false
                 val cleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? =
-                    if (!MiGanInpainter.isSessionDisabled()) {
-                    { photo, subject ->
-                        MiGanInpainter.inpaint(context, photo, subject).also { cleaned ->
+                    if (ormbgUsable && !MiGanInpainter.isSessionDisabled()) {
+                    { photo, separated ->
+                        MiGanInpainter.inpaint(
+                            context, photo, separated, alphaSource = "ormbg",
+                        ).also { cleaned ->
                             usedModel = cleaned != null
                             if (cleaned == null) {
                                 // Depth stays on with the blur fill;
@@ -492,12 +558,6 @@ fun GlassStageHost(
                     } else {
                         null
                     }
-                val subject = if (!OrmbgSegmenter.isSessionDisabled()) {
-                    runCatching { OrmbgSegmenter.segment(context, bitmap) }.getOrNull()
-                } else {
-                    null
-                }
-                if (generation != target.generation || !isActive) return@launch
                 val result = runCatching {
                     cutOutPerson(bitmap, cleaner, precomputedSubject = subject)
                 }.getOrNull()

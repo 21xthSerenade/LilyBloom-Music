@@ -1,53 +1,18 @@
 package com.lilybloom.music
 
-import android.Manifest
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
-import android.os.Build
-import android.os.Bundle
-import android.view.KeyEvent
-import android.view.View
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,434 +21,122 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Upgrade
-import com.lilybloom.music.data.listentogether.ServerConnectionState
-import com.lilybloom.music.ui.haptics.Haptic
-import com.lilybloom.music.ui.haptics.rememberHaptics
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshState
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.lilybloom.music.auth.DiscordLoginScreen
-import com.lilybloom.music.auth.GoogleAccountSession
-import com.lilybloom.music.auth.SpotifyLoginScreen
-import com.lilybloom.music.auth.WebSessionMode
-import com.lilybloom.music.auth.YtMusicLoginScreen
 import com.lilybloom.music.data.AppUpdateChecker
-import com.lilybloom.music.floating.FloatingGuideRequest
-import com.lilybloom.music.floating.FloatingSettingsRequest
-import com.lilybloom.music.floating.FloatingLyricsController
-import com.lilybloom.music.floating.FloatingLyricsPreferences
-import com.lilybloom.music.floating.FloatingPermissionPopup
-import com.lilybloom.music.floating.FloatingToggleResult
-import com.lilybloom.music.island.DynamicIslandController
-import com.lilybloom.music.island.DynamicIslandNotificationListener
-import com.lilybloom.music.lockscreen.AmbientFullScreen
-import com.lilybloom.music.lockscreen.AmbientNotifications
-import com.lilybloom.music.lockscreen.AmbientLockWatcher
-import com.lilybloom.music.lockscreen.AmbientPermissionPopup
-import com.lilybloom.music.lockscreen.AmbientPreferences
-import com.lilybloom.music.widget.MediaWidget
-import com.lilybloom.music.data.LocalMediaRepository
-import com.lilybloom.music.data.listentogether.JamInviteLink
-import com.lilybloom.music.data.listentogether.ListenTogether
-import com.lilybloom.music.data.listentogether.partyQueueIndexOf
-import com.lilybloom.music.data.NerdStats
-import com.lilybloom.music.data.TrackLog
-import com.lilybloom.music.data.innertube.InnertubeParser
-import com.lilybloom.music.data.model.Account
-import com.lilybloom.music.data.model.BrowseType
-import com.lilybloom.music.data.model.DetailPage
 import com.lilybloom.music.data.model.HomeLayout
 import com.lilybloom.music.data.model.HomeSectionPref
-import com.lilybloom.music.data.LocalGroup
 import com.lilybloom.music.data.model.HomeShelf
-import com.lilybloom.music.data.model.LibraryState
-import com.lilybloom.music.data.model.MoodGenre
-import com.lilybloom.music.data.stats.ReplayPeriod
-import com.lilybloom.music.download.SavedCollection
-import com.lilybloom.music.playback.PlayerState
-import com.lilybloom.music.data.model.LikeStatus
-import com.lilybloom.music.data.model.PlaybackSourceType
-import com.lilybloom.music.data.model.SearchFilter
-import com.lilybloom.music.data.model.SearchResult
-import com.lilybloom.music.data.model.ShelfItem
-import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.isUnresolvedSpotify
-import com.lilybloom.music.data.model.openableArtists
 import com.lilybloom.music.data.model.UiState
-import com.lilybloom.music.data.model.withoutVideos
-import com.lilybloom.music.data.model.UserPlaylist
-import com.lilybloom.music.data.model.EntityType
-import com.lilybloom.music.data.model.SearchHistoryEntity
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
 import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.scrobbling.LastFM
-import com.lilybloom.music.data.scrobbling.ResonanceManager
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.data.settings.BitPerfectMode
-import com.lilybloom.music.ui.AddonBlockedAlert
 import com.lilybloom.music.data.settings.LibrarySort
-import com.lilybloom.music.ui.components.AccountProfileSelector
-import com.lilybloom.music.ui.components.DacVolumeHud
-import com.lilybloom.music.ui.components.DacVolumeKeys
-import com.lilybloom.music.ui.components.LocalPlayingBarsMotion
-import com.lilybloom.music.ui.components.handleDacVolumeKey
-import com.lilybloom.music.ui.components.VolumeHud
-import com.lilybloom.music.ui.navigation.AppDestination
-import com.lilybloom.music.ui.navigation.AppRoute
-import com.lilybloom.music.ui.lyricvideo.LyricVideoScreen
-import com.lilybloom.music.ui.lyricvideo.prefetchLyricVideo
-import com.lilybloom.music.ui.poster.PosterScreen
-import com.lilybloom.music.ui.screens.EqualizerPresetPage
-import com.lilybloom.music.ui.screens.SettingsChoicePage
-import com.lilybloom.music.ui.components.SpotifyImportAlert
-import com.lilybloom.music.ui.screens.WearOsScreen
-import com.lilybloom.music.ui.screens.DriveBackupScreen
-import com.lilybloom.music.ui.screens.DriveDevicesScreen
-import com.lilybloom.music.ui.screens.DriveBackupAlerts
-import com.lilybloom.music.ui.screens.DriveBackupAlertsHost
-import com.lilybloom.music.ui.screens.AccountAndScrobblingScreen
-import com.lilybloom.music.ui.screens.DiscordDialog
-import com.lilybloom.music.ui.screens.DiscordDialogHost
-import com.lilybloom.music.ui.screens.DiscordScreen
-import com.lilybloom.music.ui.screens.EqualizerScreen
-import com.lilybloom.music.ui.screens.HomeStreakCard
-import com.lilybloom.music.ui.screens.LibraryStreakPanel
-import com.lilybloom.music.ui.screens.HistoryScreen
-import com.lilybloom.music.ui.screens.LibraryReplayEntry
-import com.lilybloom.music.ui.screens.libraryDeviceItems
-import com.lilybloom.music.ui.screens.SPOTIFY_BROWSE_ID
-import com.lilybloom.music.ui.screens.libraryLinks
-import com.lilybloom.music.ui.screens.CACHE_FOLDER_BROWSE_ID
-import com.lilybloom.music.ui.screens.HISTORY_BROWSE_ID
-import com.lilybloom.music.ui.screens.LYRIC_VIDEO_BROWSE_ID
-import com.lilybloom.music.ui.screens.POSTER_BROWSE_ID
-import com.lilybloom.music.ui.screens.ListenTogetherScreen
-import com.lilybloom.music.ui.screens.PartyServerEditor
-import com.lilybloom.music.ui.screens.SignatureApiEditor
-import com.lilybloom.music.ui.components.GlobalProxyEditorAlert
-import com.lilybloom.music.ui.components.SourceProxyEditorAlert
-import com.lilybloom.music.ui.screens.SettingsCategory
-import com.lilybloom.music.ui.screens.SettingsScreen
-import com.lilybloom.music.ui.screens.SourceEditorAlert
-import com.lilybloom.music.ui.screens.SourcesScreen
-import com.lilybloom.music.data.sources.TrackMatcher
-import com.lilybloom.music.ui.screens.SpotifyCanvasAuthScreen
-import com.lilybloom.music.ui.screens.LibrarySpotifyPlaylists
-import com.lilybloom.music.ui.screens.SpotifyLibraryScreen
-import com.lilybloom.music.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.lilybloom.music.playback.AudioCache
-import com.lilybloom.music.playback.LinkRequest
-import com.lilybloom.music.playback.MusicLink
-import com.lilybloom.music.playback.OriginalVersion
-import com.lilybloom.music.playback.PlayerDeepLink
-import com.lilybloom.music.playback.QueueBuilder
-import com.lilybloom.music.playback.QueueCoordinator
-import com.lilybloom.music.playback.QueueCoordinator.asQueueEntry
-import com.lilybloom.music.playback.QueueShuffle
 import com.lilybloom.music.ui.screens.isSpeedDialSource
-import com.lilybloom.music.playback.QueueSource
-import com.lilybloom.music.playback.cast.CastController
-import com.lilybloom.music.data.model.QueueTier
-import com.lilybloom.music.playback.autoplayEnabledFor
-import com.lilybloom.music.playback.autoplaySectionStart
-import com.lilybloom.music.playback.beginRadioQueue
-import com.lilybloom.music.playback.commitRadioQueue
-import com.lilybloom.music.playback.moveQueueEntryToUser
-import com.lilybloom.music.playback.replayFromHistory
-import com.lilybloom.music.playback.QueueScreenUndo
-import com.lilybloom.music.playback.VersionTapAction
-import com.lilybloom.music.playback.versionTapAction
-import com.lilybloom.music.playback.removeQueueItemWithUndo
-import com.lilybloom.music.playback.removeQueueEntriesWithUndo
-import com.lilybloom.music.playback.clearUserQueueWithUndo
-import com.lilybloom.music.playback.undoQueueEdit
-import com.lilybloom.music.playback.fromAutoplay
-import com.lilybloom.music.playback.hasYouTubeOriginal
-import com.lilybloom.music.playback.loadAutoplayTracks
-import com.lilybloom.music.playback.playSongs
-import com.lilybloom.music.playback.BoundedQueuePlanner
-import com.lilybloom.music.playback.playBoundedContext
-import com.lilybloom.music.playback.contextEntryKey
-import com.lilybloom.music.playback.toMediaItem
-import com.lilybloom.music.playback.toSong
-import com.lilybloom.music.playback.toDirectYouTubeMediaItem
-import com.lilybloom.music.playback.toggleAutoplay
-import com.lilybloom.music.playback.toggleShuffle
-import com.lilybloom.music.playback.upgradeQuality
-import com.lilybloom.music.playback.revertToOriginal
-import com.lilybloom.music.playback.swapToVersion
-import com.lilybloom.music.playback.smart.VersionAudioAligner
-import com.lilybloom.music.download.DownloadSession
-import com.lilybloom.music.download.DownloadStore
-import com.lilybloom.music.download.MediaTagger
-import com.lilybloom.music.download.DownloadTarget
 import com.lilybloom.music.download.Downloads
-import com.lilybloom.music.ui.components.BrowseActionsMenu
-import com.lilybloom.music.ui.components.BrowseTarget
-import com.lilybloom.music.ui.components.ArtistPickerDialog
-import com.lilybloom.music.ui.components.ConfirmationAlert
-import com.lilybloom.music.ui.components.InfoAlert
-import com.lilybloom.music.ui.components.DownloadManagerPage
-import com.lilybloom.music.data.PlaylistCoverStore
-import com.lilybloom.music.ui.components.PlaylistCoverFlow
-import com.lilybloom.music.ui.components.PlaylistCoverTarget
-import com.lilybloom.music.ui.components.PlaylistPickerSheet
-import com.lilybloom.music.ui.components.withPlaylistCover
-import com.lilybloom.music.ui.components.withPlaylistCovers
-import com.lilybloom.music.ui.components.QueuePlaylistPicker
-import com.lilybloom.music.ui.components.ReorderPlaylistPage
-import com.lilybloom.music.ui.components.LongPressOrigin
-import com.lilybloom.music.ui.components.MenuAnchor
-import com.lilybloom.music.ui.components.menuAnchor
-import com.lilybloom.music.ui.components.IosMenuPopover
-import com.lilybloom.music.ui.components.SongActionsMenu
-import com.lilybloom.music.ui.components.HeldContextMenu
-import com.lilybloom.music.ui.components.HeldItem
 import androidx.media3.session.MediaController
 import com.lilybloom.music.playback.QualityUpgrade
-import com.lilybloom.music.playback.rememberMediaController
-import com.lilybloom.music.playback.rememberPlayerState
-import com.lilybloom.music.playback.setQueueDragActive
-import com.lilybloom.music.ui.MainViewModel
-import com.lilybloom.music.ui.navigation.AppNavigator
-import com.lilybloom.music.ui.SearchSource
-import com.lilybloom.music.ui.components.BottomFadeScrim
-import com.lilybloom.music.ui.components.TopFadeBlur
-import com.lilybloom.music.ui.components.FloatingBarsTapGuard
-import com.lilybloom.music.ui.components.BottomTab
-import com.lilybloom.music.ui.components.FLOATING_BAR_MAX_WIDTH
-import com.lilybloom.music.ui.components.FloatingBottomBar
-import com.lilybloom.music.ui.components.GlassNavBar
-import com.lilybloom.music.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
-import com.lilybloom.music.ui.components.FrostedTopBar
 import com.lilybloom.music.ui.components.LastfmLoginAlert
-import com.lilybloom.music.ui.components.LocalAppBackdrop
-import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.liquidGlass
-import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
-import com.lilybloom.music.ui.components.isGlassSupported
-import com.lilybloom.music.data.sources.SourceConfig
-import com.lilybloom.music.data.sources.SourceKind
-import com.lilybloom.music.data.sources.SourceRegistry
-import com.lilybloom.music.ui.components.ChoiceAlert
-import com.lilybloom.music.ui.components.ListenBrainzTokenAlert
-import com.lilybloom.music.ui.components.ResonanceLoginDialog
-import com.lilybloom.music.ui.components.MiniPlayer
-import com.lilybloom.music.ui.components.QueueActionNotice
-import com.lilybloom.music.ui.components.QueueActionNoticeHost
-import com.lilybloom.music.ui.components.RemoteBannerHost
-import com.lilybloom.music.ui.components.TopBarAccountButton
-import com.lilybloom.music.ui.icons.SfIcons
-import com.lilybloom.music.ui.screens.SegmentedControl
-import com.lilybloom.music.ui.components.SearchField
-import com.lilybloom.music.sharedui.resources.Res as SharedRes
-import com.lilybloom.music.sharedui.resources.search_hint
-import com.lilybloom.music.sharedui.resources.search_addons_hint
-import com.lilybloom.music.sharedui.resources.search_library_hint
-import com.lilybloom.music.ui.components.TopBarDownloadButton
 import com.lilybloom.music.ui.components.optimizedHazeEffect
-import com.lilybloom.music.ui.components.topBarContentPadding
-import com.lilybloom.music.ui.components.topBarHeight
-import com.lilybloom.music.ui.components.AppLanguageDialog
-import com.lilybloom.music.ui.components.TranslationLanguageDialog
 import com.lilybloom.music.ui.components.HomeLayoutDialog
-import com.lilybloom.music.ui.components.LyricsSourcesDialog
-import com.lilybloom.music.ui.components.ServerEditorHost
-import com.lilybloom.music.ui.components.IdentifySongHost
 import com.lilybloom.music.ui.components.UpdateAvailableDialog
-import com.lilybloom.music.ui.components.WebDavConflictAlert
-import com.lilybloom.music.ui.components.FieldConfig
 import com.lilybloom.music.ui.icons.LilyBloomIcons
-import androidx.media3.common.Player
 import com.lilybloom.music.data.YtMusicRepository
-import com.lilybloom.music.data.TopPicks
-import com.lilybloom.music.data.model.TopPick
-import com.lilybloom.music.data.model.TopPickKind
-import com.lilybloom.music.data.model.TopPickMood
-import com.lilybloom.music.ui.screens.MoodGridPage
-import com.lilybloom.music.ui.player.NowPlayingScreen
-import com.lilybloom.music.ui.player.GlassStageHost
-import com.lilybloom.music.ui.player.GlassStageUiState
-import com.lilybloom.music.ui.player.LyricsTranslationStateHolder
-import com.lilybloom.music.ui.player.PlaybackCommands
-import com.lilybloom.music.ui.player.PlayerSurface
-import com.lilybloom.music.ui.player.SurfacePlaybackSnapshot
-import com.lilybloom.music.ui.player.surfaceDisplayedSong
-import com.lilybloom.music.ui.player.versionPresentationFor
-import com.lilybloom.music.data.lyrics.LyricsTranslation
-import com.lilybloom.music.ui.player.rememberArtworkColors
-import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.ui.player.QueueAutoMixPill
-import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
-import com.lilybloom.music.ui.player.rememberMiniAutoMixArtwork
-import com.lilybloom.music.ui.player.QueueBulkAction
-import kotlinx.coroutines.CompletableDeferred
-import com.lilybloom.music.ui.player.MixViewRequest
-import com.lilybloom.music.ui.player.MusicVideoEngine
-import com.lilybloom.music.ui.player.PlayerSheetMotion
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Density
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.foundation.layout.offset
-import com.lilybloom.music.ui.components.MiniPlayerPull
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.ui.layout.onSizeChanged
-import com.lilybloom.music.ui.player.LocalPlayerDock
-import com.lilybloom.music.ui.player.PlayerDock
-import com.lilybloom.music.ui.screens.DetailScreen
-import com.lilybloom.music.ui.screens.sortedForDetail
-import com.lilybloom.music.ui.screens.ExploreScreen
-import com.lilybloom.music.ui.screens.LocalFolder
-import com.lilybloom.music.ui.screens.LocalFolderState
-import com.lilybloom.music.ui.screens.LocalFolderTab
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.lilybloom.music.ui.screens.localizedLabel
 import com.lilybloom.music.data.LocalGroups
 import com.lilybloom.music.data.OfflinePlaylists
-import com.lilybloom.music.data.toGroup
 import com.lilybloom.music.data.settings.LibraryViewType
 import com.lilybloom.music.data.settings.LocalMusicSort
-import com.lilybloom.music.ui.screens.HomeScreen
-import com.lilybloom.music.ui.screens.MixesScreen
-import com.lilybloom.music.ui.screens.LibraryGridPage
-import com.lilybloom.music.ui.screens.LibraryScreen
-import com.lilybloom.music.ui.screens.MoodGenrePlaylistsScreen
-import com.lilybloom.music.ui.screens.SearchScreen
 import com.lilybloom.music.data.settings.SongSort
-import com.lilybloom.music.ui.onboarding.OnboardingScreen
-import com.lilybloom.music.ui.splash.SplashAnimation
-import com.lilybloom.music.ui.replay.ReplayScreen
-import com.lilybloom.music.ui.replay.cards
-import com.lilybloom.music.ui.replay.ReplayShareSheet
-import com.lilybloom.music.ui.replay.ReplayStories
-import com.lilybloom.music.ui.replay.ReplayStoryPage
-import com.lilybloom.music.ui.replay.ReplayState
-import com.lilybloom.music.ui.replay.rememberReplayState
-import com.lilybloom.music.ui.theme.LilyBloomTheme
-import com.lilybloom.music.ui.theme.lilyBackdropColors
-import com.lilybloom.music.ui.theme.lilyGradientBackground
-import com.lilybloom.music.ui.theme.rememberArtworkPalette
-import com.lilybloom.music.data.canvas.AppleArtistArtRepository
-import com.lilybloom.music.data.canvas.keyColors
-import com.lilybloom.music.ui.theme.SystemBarIcons
-import com.lilybloom.music.ui.theme.effectiveDarkTheme
-import com.lilybloom.music.ui.utils.guardSheetFromContentTouches
-import com.lilybloom.music.ui.utils.rememberIosOverscrollFactory
-import com.lilybloom.music.ui.performance.resolvePerformanceRefreshRate
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.Locale
+import android.widget.Toast
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.lilybloom.music.floating.FloatingGuideRequest
+import com.lilybloom.music.floating.FloatingLyricsController
+import com.lilybloom.music.floating.FloatingLyricsPreferences
+import com.lilybloom.music.floating.FloatingToggleResult
+import com.lilybloom.music.lockscreen.AmbientFullScreen
+import com.lilybloom.music.lockscreen.AmbientNotifications
+import com.lilybloom.music.lockscreen.AmbientLockWatcher
+import com.lilybloom.music.lockscreen.AmbientPermissionPopup
+import com.lilybloom.music.lockscreen.AmbientPreferences
+import com.lilybloom.music.widget.MediaWidget
+import com.lilybloom.music.data.NerdStats
+import com.lilybloom.music.data.TrackLog
+import com.lilybloom.music.data.model.BrowseType
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.UserPlaylist
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.lilybloom.music.ui.navigation.AppRoute
+import com.lilybloom.music.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.lilybloom.music.playback.QueueShuffle
+import com.lilybloom.music.playback.hasYouTubeOriginal
+import com.lilybloom.music.playback.upgradeQuality
+import com.lilybloom.music.playback.revertToOriginal
+import com.lilybloom.music.playback.swapToVersion
+import com.lilybloom.music.playback.smart.VersionAudioAligner
+import com.lilybloom.music.download.DownloadTarget
+import com.lilybloom.music.ui.components.BrowseActionsMenu
+import com.lilybloom.music.ui.components.BrowseTarget
+import com.lilybloom.music.data.PlaylistCoverStore
+import com.lilybloom.music.ui.components.PlaylistCoverTarget
+import com.lilybloom.music.ui.components.SongActionsMenu
+import com.lilybloom.music.ui.player.PlayerSurface
+import com.lilybloom.music.ui.player.surfaceDisplayedSong
+import com.lilybloom.music.ui.player.MixViewRequest
+import androidx.compose.runtime.DisposableEffect
 
 /** A full first screen of a native YouTube Music radio before AutoPlay tops it up. */
 /** How much of an artist page's header scrolls away before the top fade begins. */
@@ -973,3 +626,699 @@ internal fun homeSectionsFor(
         add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
     }
 }.distinctBy { it.key }
+
+/** The held song's menu body, shared by the page, player and queue menus. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LilyBloomAppState.SongMenuBody(heldSong: Song) {
+    val fromPlayer = menuFromPlayer
+    val fromQueue = menuFromQueue
+    val needsLinks = (!fromPlayer || fromQueue) && heldSong.localUri == null &&
+        heldSong.videoId.isNotBlank() &&
+        (heldSong.albumId == null || heldSong.artistId == null)
+    var menuLinks by remember(heldSong.videoId) { mutableStateOf<Song?>(null) }
+    var menuLinksLoading by remember(heldSong.videoId) { mutableStateOf(needsLinks) }
+    LaunchedEffect(heldSong.videoId, needsLinks) {
+        if (!needsLinks) return@LaunchedEffect
+        menuLinksLoading = true
+        menuLinks = YtMusicRepository.trackLinks(heldSong.videoId).getOrNull()
+        menuLinksLoading = false
+    }
+    val song = menuLinks?.takeIf { needsLinks && it.videoId == heldSong.videoId }?.let { extra ->
+        heldSong.copy(
+            artistId = heldSong.artistId ?: extra.artistId,
+            artists = if (heldSong.artists.size >= extra.artists.size) {
+                heldSong.artists
+            } else {
+                extra.artists
+            },
+            artist = heldSong.artist.ifBlank { extra.artist },
+            albumId = heldSong.albumId ?: extra.albumId,
+            albumName = heldSong.albumName ?: extra.albumName,
+        )
+    } ?: heldSong
+    val share: () -> Unit = {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
+        }
+        context.startActivity(Intent.createChooser(sendIntent, song.title))
+        songActions = null
+    }
+    val openPage: (String, String, String, BrowseType) -> Unit = { id, title, sub, type ->
+        songActions = null
+        dismissPlayer()
+        val art = song.thumbnailUrl.takeUnless { type == BrowseType.ARTIST }
+        viewModel.openDetail(id, title, sub, art, type)
+    }
+    val versionEffectiveSong = surfaceDisplayedSong(
+        surface = PlayerSurface.Portrait,
+        origin = versionOrigin,
+        optimistic = optimisticVersionSong,
+        fallback = song,
+        convertedAudioId = convertedAudioId,
+        convertedVideoId = convertedVideoId,
+        keepVideoId = keepVideoId,
+        cachedAudioId = YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId,
+        cachedVideoId = YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId,
+    )
+    fun versionAlignmentPending(targetId: String): Boolean =
+        AppSettings.smartVersionAlignment.value &&
+            VersionAudioAligner.getCachedOffsetMs(song.videoId, targetId) == null &&
+            YtMusicRepository.versionTimeMap(song.videoId, targetId) == null
+    val menuIsAudioVersion = if (versionEffectiveSong !== song) {
+        !versionEffectiveSong.isVideo
+    } else {
+        !song.isVideo && convertedVideoId != song.videoId
+    }
+    val onToggleVersion: (() -> Unit)? = if (
+        controller?.currentMediaItem?.mediaId == song.videoId
+    ) {
+        toggle@{
+            songActions = null
+            if (partyState.inParty) {
+                showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
+                return@toggle
+            }
+            if (switchingAudioVersion || pendingVersionTargetId != null) return@toggle
+            val c = controller
+            val original = convertedFromVideo
+            val originalAudio = convertedFromAudio
+            when {
+                c == null -> Unit
+                original != null && (
+                    convertedAudioId == song.videoId ||
+                        convertedAudioId == versionEffectiveSong.videoId ||
+                        convertedAudioId == optimisticVersionSong?.videoId
+                    ) -> {
+                    keepVideoId = original.videoId
+                    versionOrigin = PlayerSurface.Portrait
+                    pendingVersionSourceId = song.videoId
+                    pendingVersionTargetId = original.videoId
+                    pendingVersionIsVideo = original.isVideo
+                    versionChecking = false
+                    if (!versionAlignmentPending(original.videoId)) optimisticVersionSong = original
+                    c.swapToVersion(original)
+                }
+                originalAudio != null && (
+                    convertedVideoId == song.videoId ||
+                        convertedVideoId == versionEffectiveSong.videoId ||
+                        convertedVideoId == optimisticVersionSong?.videoId
+                    ) -> {
+                    versionOrigin = PlayerSurface.Portrait
+                    pendingVersionSourceId = song.videoId
+                    pendingVersionTargetId = originalAudio.videoId
+                    pendingVersionIsVideo = originalAudio.isVideo
+                    versionChecking = false
+                    if (!versionAlignmentPending(originalAudio.videoId)) optimisticVersionSong = originalAudio
+                    c.swapToVersion(originalAudio)
+                }
+                versionEffectiveSong.isVideo || song.isVideo -> {
+                    val cached = YtMusicRepository.cachedAudioVersion(song.videoId)
+                        ?: YtMusicRepository.cachedAudioVersion(versionEffectiveSong.videoId)
+                    if (cached != null && cached.videoId != song.videoId &&
+                        !versionAlignmentPending(cached.videoId)
+                    ) {
+                        versionOrigin = PlayerSurface.Portrait
+                        optimisticVersionSong = cached.copy(
+                            isVideoOrigin = true,
+                            queueTier = song.queueTier,
+                            queueEntryId = song.queueEntryId,
+                            radioName = song.radioName,
+                            playbackSource = song.playbackSource,
+                            playbackSourceType = song.playbackSourceType,
+                            playbackSourceId = song.playbackSourceId,
+                        )
+                    }
+                    scope.launch { playbackActions.switchToMusicOnly(song, pauseWhileResolving = false, PlayerSurface.Portrait) }
+                }
+                else -> {
+                    val cached = YtMusicRepository.cachedVideoVersion(song.videoId)
+                        ?: YtMusicRepository.cachedVideoVersion(versionEffectiveSong.videoId)
+                    if (cached != null && cached.videoId != song.videoId &&
+                        !versionAlignmentPending(cached.videoId)
+                    ) {
+                        versionOrigin = PlayerSurface.Portrait
+                        optimisticVersionSong = cached.copy(
+                            queueTier = song.queueTier,
+                            queueEntryId = song.queueEntryId,
+                            radioName = song.radioName,
+                            playbackSource = song.playbackSource,
+                            playbackSourceType = song.playbackSourceType,
+                            playbackSourceId = song.playbackSourceId,
+                        )
+                    }
+                    scope.launch { playbackActions.switchToVideo(song, pauseWhileResolving = false, PlayerSurface.Portrait) }
+                }
+            }
+        }
+    } else {
+        null
+    }
+    LaunchedEffect(song.videoId) { viewModel.loadSongMenu(song.videoId) }
+    val editable = viewModel.editablePlaylist(detail?.browseId)
+        ?.takeIf { !fromPlayer && song.setVideoId != null }
+    val automixOn by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+    remember(context) { AmbientPreferences.isEnabled(context) }
+    val ambientOn by AmbientPreferences.enabled.collectAsStateWithLifecycle()
+    remember(context) { FloatingLyricsPreferences.isEnabled(context) }
+    val floatingOn by
+        FloatingLyricsPreferences.enabled.collectAsStateWithLifecycle()
+    var showAmbientGuide by remember { mutableStateOf(false) }
+    var ambientGuideAwaitingReturn by remember { mutableStateOf(false) }
+    var ambientGuideTick by remember { mutableStateOf(0) }
+    val ambientLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(ambientLifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME &&
+                ambientGuideAwaitingReturn
+            ) {
+                ambientGuideAwaitingReturn = false
+                ambientGuideTick++
+                if (AmbientPreferences.isEnabled(context)) {
+                    showAmbientGuide = true
+                }
+            }
+        }
+        ambientLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            ambientLifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    if (showAmbientGuide) {
+        val ambientBlocked = remember(ambientGuideTick) {
+            AmbientFullScreen.blocked(context)
+        }
+        val ambientAccessibility = remember(ambientGuideTick) {
+            AmbientLockWatcher.isServiceEnabled(context)
+        }
+        val ambientNotifications = remember(ambientGuideTick) {
+            AmbientNotifications.isAccessEnabled(context)
+        }
+        val ambientAlerts = ambientBlocked ==
+            AmbientFullScreen.Blocked.NONE ||
+            ambientBlocked ==
+            AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED
+        val ambientFullScreen = ambientBlocked !=
+            AmbientFullScreen.Blocked.FULL_SCREEN_NOT_ALLOWED &&
+            AmbientFullScreen.canUse(context)
+        AmbientPermissionPopup(
+            blocked = ambientBlocked,
+            fullScreenGranted = ambientFullScreen,
+            onOpenSettings = {
+                val intent = when {
+                    !ambientAlerts ->
+                        AmbientFullScreen.channelSettingsIntent(context)
+                    !ambientFullScreen ->
+                        AmbientFullScreen.settingsIntent(context)
+                            ?: AmbientFullScreen
+                                .channelSettingsIntent(context)
+                    else -> null
+                }
+                if (intent == null) {
+                    showAmbientGuide = false
+                    ambientGuideAwaitingReturn = false
+                    songActions = null
+                } else {
+                    showAmbientGuide = false
+                    ambientGuideAwaitingReturn = true
+                    val opened = runCatching {
+                        context.startActivity(intent)
+                    }.isSuccess
+                    if (!opened) {
+                        ambientGuideAwaitingReturn = false
+                        showAmbientGuide = true
+                    }
+                }
+            },
+            onDismiss = {
+                showAmbientGuide = false
+                ambientGuideAwaitingReturn = false
+            },
+        )
+    }
+    val cacheVersion by AudioCache.contentsChanged.collectAsStateWithLifecycle()
+    val inCache by produceState(false, song.videoId, cacheVersion) {
+        value = song.localUri == null &&
+            withContext(Dispatchers.IO) { AudioCache.holds(song.videoId) }
+    }
+    SongActionsMenu(
+        song = song,
+        fromQueue = fromQueue,
+        signedIn = signedIn,
+        likeStatus = likeStatusOf(song),
+        onPlayNext = { playNext(song); songActions = null },
+        onAddToQueue = { addToQueue(song); songActions = null },
+        onStartRadio = { startRadio(song); songActions = null },
+        onDownload = {
+            if (!fromPlayer && detail?.browseId == CACHE_FOLDER_BROWSE_ID) {
+                downloadFromCache(listOf(song))
+            } else {
+                downloadSong(song)
+            }
+        },
+        onUploadToWebDav =
+            if (com.lilybloom.music.data.webdav.WebDavConfig.isConfigured(webdavUrl) &&
+                com.lilybloom.music.data.webdav.WebDavUploads.isUploadable(song)
+            ) {
+                {
+                    songActions = null
+                    uploadToWebDav(listOf(song))
+                }
+            } else {
+                null
+            },
+        onToggleLike = { toggleLikeOf(song) },
+        onToggleDislike = {
+            val previousStatus = viewModel.toggleDislike(song.videoId)
+            if (
+                previousStatus != null &&
+                shouldSkipAfterDislike(
+                    previousStatus = previousStatus,
+                    targetVideoId = song.videoId,
+                    currentVideoId = player.song?.videoId,
+                )
+            ) {
+                controller?.seekToNextMediaItem()
+            }
+        },
+        onAddToPlaylist = {
+            songActions = null
+            if (song.localUri != null && (song.videoId.startsWith("content://") || song.videoId.startsWith("file://"))) {
+                offlinePlaylistTarget = song
+            } else {
+                viewModel.loadPlaylists()
+                playlistTarget = song
+            }
+        },
+        onRemoveFromPlaylist = editable?.let {
+            {
+                songActions = null
+                viewModel.removeFromPlaylist(it.browseId, song)
+            }
+        } ?: detail?.browseId
+            ?.takeIf { !fromPlayer && song.localUri != null && OfflinePlaylists.isOfflinePlaylist(it) }
+            ?.let { id ->
+                {
+                    songActions = null
+                    OfflinePlaylists.remove(id, song)
+                }
+            } ?: detail?.browseId
+            ?.takeIf { id -> !fromPlayer && localPlaylists.any { it.browseId == id } }
+            ?.let { id ->
+                {
+                    songActions = null
+                    com.lilybloom.music.data.spotify.LocalPlaylistStore.removeSong(id, song)
+                    viewModel.reloadLocalDetail(id)
+                }
+            },
+        onRemoveFromCache = if (inCache) {
+            {
+                songActions = null
+                removeFromCache(listOf(song))
+            }
+        } else {
+            null
+        },
+        onRemoveFromHistory = song.feedbackToken?.takeIf { menuFromHistory }?.let { token ->
+            {
+                songActions = null
+                viewModel.removeFromHistory(token, onFailure = {
+                    Toast.makeText(context, R.string.remove_from_history_failed, Toast.LENGTH_SHORT).show()
+                })
+            }
+        },
+        onOpenAlbum = { id ->
+            openPage(
+                id,
+                song.albumName ?: song.title,
+                song.artist,
+                BrowseType.ALBUM,
+            )
+        },
+        onOpenArtist = { credited ->
+            if (credited.size > 1) {
+                songActions = null
+                artistPickerTarget = song
+            } else {
+                credited.firstOrNull()?.let { only ->
+                    only.browseId?.let { id ->
+                        openPage(id, only.name, context.getString(R.string.artist), BrowseType.ARTIST)
+                    }
+                }
+            }
+        },
+        resolvingLinks = if (fromPlayer && !fromQueue) linksLoading else needsLinks && menuLinksLoading,
+        showSleepTimer = fromPlayer && !fromQueue,
+        onRollbackToOriginal = if (fromPlayer &&
+            song.hasYouTubeOriginal() &&
+            song.localUri == null &&
+            song.videoId !in pinnedToOriginal &&
+            !playingYouTubesOwn(song.videoId, controller) &&
+            controller?.currentMediaItem?.mediaId == song.videoId
+        ) {
+            {
+                controller?.revertToOriginal()
+                songActions = null
+            }
+        } else {
+            null
+        },
+        onUpgradeQuality = if (fromPlayer &&
+            (
+                song.videoId in pinnedToOriginal ||
+                    playingYouTubesOwn(song.videoId, controller)
+                ) &&
+            song.localUri == null &&
+            controller?.currentMediaItem?.mediaId == song.videoId
+        ) {
+            {
+                controller.upgradeQuality()
+                songActions = null
+            }
+        } else {
+            null
+        },
+        upgradeQualityInProgress = fromPlayer && song.videoId in qualityUpgradesInFlight,
+        onToggleAudioVersion = onToggleVersion,
+        isAudioVersion = menuIsAudioVersion,
+        audioVersionMissing = song.videoId in missingVersions,
+        onShare = share.takeIf { song.videoId.isNotBlank() },
+        onCopyLog = if (fromPlayer && !fromQueue) {
+            {
+                songActions = null
+                scope.launch {
+                    val text = TrackLog.forTrack(song, NerdStats.current.value)
+                    clipboard.setText(AnnotatedString(text))
+                    Toast.makeText(
+                        context,
+                        context.resources.getQuantityString(
+                            R.plurals.log_copied_line_count,
+                            text.lineSequence().count(),
+                            text.lineSequence().count(),
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        } else {
+            null
+        },
+        onLyricsOffset = if (fromPlayer && !fromQueue) {
+            {
+                songActions = null
+                showLyricsOffset = true
+            }
+        } else {
+            null
+        },
+        onOpenEqualizer = if (fromPlayer && !fromQueue) {
+            {
+                songActions = null
+                dismissPlayer()
+                navigator.push(AppRoute.Equalizer)
+            }
+        } else {
+            null
+        },
+        onOpenPoster = if (fromPlayer && !fromQueue) {
+            {
+                songActions = null
+                dismissPlayer()
+                navigator.push(AppRoute.Poster(song))
+                viewModel.loadHistory()
+            }
+        } else {
+            null
+        },
+        onOpenLyricVideo = if (fromPlayer && !fromQueue) {
+            {
+                songActions = null
+                val durationMs = controller?.duration?.takeIf { it > 0L }
+                    ?: song.durationMillis()
+                val positionMs = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                dismissPlayer()
+                openLyricVideoStudio(song, durationMs, positionMs)
+            }
+        } else {
+            null
+        },
+        onAutomixOverview = if (fromPlayer && !fromQueue && automixOn) {
+            {
+                songActions = null
+                MixViewRequest.open = true
+            }
+        } else {
+            null
+        },
+        ambientEnabled = if (fromPlayer && !fromQueue) ambientOn else null,
+        onToggleAmbient = if (fromPlayer && !fromQueue) {
+            {
+                val turningOn = !ambientOn
+                AmbientPreferences.setEnabled(context, turningOn)
+                MediaWidget.refresh(context)
+                if (turningOn) {
+                    AmbientFullScreen.ensureChannel(context)
+                    val blockedNow = AmbientFullScreen.blocked(context)
+                    val alertsNow = blockedNow ==
+                        AmbientFullScreen.Blocked.NONE ||
+                        blockedNow == AmbientFullScreen.Blocked
+                            .FULL_SCREEN_NOT_ALLOWED
+                    val fullScreenNow = blockedNow !=
+                        AmbientFullScreen.Blocked
+                            .FULL_SCREEN_NOT_ALLOWED &&
+                        AmbientFullScreen.canUse(context)
+                    if (!alertsNow || !fullScreenNow) {
+                        ambientGuideTick++
+                        showAmbientGuide = true
+                    }
+                } else {
+                    AmbientFullScreen.cancel(context)
+                }
+            }
+        } else {
+            null
+        },
+        floatingEnabled = if (fromPlayer && !fromQueue) floatingOn else null,
+        onToggleFloating = if (fromPlayer && !fromQueue) {
+            {
+                val result = FloatingLyricsController.toggle(context)
+                if (result == FloatingToggleResult.NEEDS_PERMISSION) {
+                    FloatingGuideRequest.request()
+                }
+            }
+        } else {
+            null
+        },
+    )
+}
+
+/** The held album or playlist card's menu body. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LilyBloomAppState.BrowseMenuBody(target: BrowseTarget) {
+    val act: ((List<Song>) -> Unit) -> () -> Unit = { action ->
+        {
+            browseActions = null
+            withBrowseSongs(target, action)
+        }
+    }
+    LaunchedEffect(target.browseId) {
+        viewModel.resolvePlaylistOwnership(target.browseId)
+    }
+    val ownedPlaylists by viewModel.playlistOwned.collectAsStateWithLifecycle()
+    val playlist = target.browseId
+        ?.takeIf { signedIn && ownedPlaylists[it] == true }
+        ?.let { id -> playlists.firstOrNull { it.browseId == id } }
+    val remote = target.browseId?.startsWith("local:") == false
+    val downloadable = remote ||
+        target.browseId?.startsWith("local:playlist:sp_local_") == true
+    val pinnedPlaylists by AppSettings.pinnedPlaylists.collectAsStateWithLifecycle()
+    val pinnableId = target.browseId?.takeIf {
+        target.type == BrowseType.PLAYLIST &&
+            !it.startsWith(OfflinePlaylists.PREFIX) && !it.startsWith(LocalGroups.PREFIX)
+    }
+    val offlineEditable = OfflinePlaylists.get(target.browseId)?.takeUnless { it.isLiked }
+    val importEditable = localPlaylists.firstOrNull { it.browseId == target.browseId }
+    BrowseActionsMenu(
+        target = target.copy(
+            playlist = playlist ?: offlineEditable?.let {
+                UserPlaylist(playlistId = it.id, title = it.title, subtitle = "", thumbnailUrl = null)
+            } ?: importEditable?.let {
+                UserPlaylist(playlistId = it.id, title = it.title, subtitle = "", thumbnailUrl = null)
+            },
+        ),
+        onRenameInSheet = {
+            browseRenameInSheet = true
+            browseMenuOrigin = null
+        },
+        startRenaming = browseRenameInSheet,
+        onPlayNext = act(playSongsNext),
+        onAddToQueue = act(addSongsToQueue),
+        onPlay = act { songs ->
+            QueueShuffle.disableForNextQueue()
+            play(songs, 0)
+        }.takeIf { target.fromCard },
+        onShuffle = act { songs ->
+            QueueShuffle.enableForNextQueue()
+            play(songs, songs.indices.random())
+        }.takeIf { target.fromCard },
+        onAddToPlaylists = if (target.type == BrowseType.ALBUM && target.browseId != null && signedIn) {
+            {
+                browseActions = null
+                viewModel.loadPlaylists()
+                withBrowseSongs(target) { songs ->
+                    if (songs.isNotEmpty()) albumPlaylistTarget = target.copy(songs = songs)
+                }
+            }
+        } else {
+            null
+        },
+        onOpen = target.browseId
+            ?.takeIf { target.fromCard }
+            ?.let { id ->
+                {
+                    browseActions = null
+                    viewModel.openDetail(
+                        browseId = id,
+                        title = target.title,
+                        subtitle = target.subtitle,
+                        thumbnailUrl = target.thumbnailUrl,
+                        type = target.type,
+                    )
+                }
+            },
+        onDownloadAll = act { songs ->
+            startDownload(
+                songs,
+                target.browseId
+                    ?.takeIf { target.type != BrowseType.ARTIST }
+                    ?.let { id ->
+                        DownloadTarget(
+                            id = id,
+                            title = target.title,
+                            subtitle = target.subtitle,
+                            thumbnailUrl = target.thumbnailUrl,
+                            playlist = target.type == BrowseType.PLAYLIST,
+                        )
+                    },
+            )
+        }.takeIf { downloadable },
+        onShare = target.browseId
+            ?.takeIf { remote && (target.type == BrowseType.ALBUM || target.type == BrowseType.PLAYLIST) }
+            ?.let { id ->
+                {
+                    val url = if (target.type == BrowseType.PLAYLIST) {
+                        "https://music.youtube.com/playlist?list=${id.removePrefix("VL")}"
+                    } else {
+                        "https://music.youtube.com/browse/$id"
+                    }
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, url)
+                    }
+                    context.startActivity(Intent.createChooser(sendIntent, target.title))
+                    browseActions = null
+                }
+            },
+        isPinned = pinnableId != null && pinnableId in pinnedPlaylists,
+        onTogglePin = pinnableId?.let { id ->
+            {
+                val nowPinned = AppSettings.togglePinnedPlaylist(id)
+                if (!nowPinned && id !in pinnedPlaylists) {
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            R.string.pinned_playlist_limit,
+                            AppSettings.MAX_PINNED_PLAYLISTS,
+                        ),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                browseActions = null
+            }
+        },
+        onRename = playlist?.let { p ->
+            { name: String ->
+                browseActions = null
+                viewModel.renamePlaylist(p, name)
+            }
+        } ?: offlineEditable?.let { p ->
+            { name: String ->
+                browseActions = null
+                OfflinePlaylists.rename(p.browseId, name)
+                viewModel.retitleDetail(p.browseId, name.trim())
+            }
+        } ?: importEditable?.let { p ->
+            { name: String ->
+                browseActions = null
+                com.lilybloom.music.data.spotify.LocalPlaylistStore.renamePlaylist(p.browseId, name.trim())
+                viewModel.retitleDetail(p.browseId, name.trim())
+            }
+        },
+        onReorder = playlist?.let { p ->
+            {
+                browseActions = null
+                if (detail?.browseId != p.browseId) {
+                    viewModel.openDetail(
+                        browseId = p.browseId,
+                        title = p.title,
+                        subtitle = p.subtitle,
+                        thumbnailUrl = p.thumbnailUrl,
+                        type = BrowseType.PLAYLIST,
+                    )
+                }
+                detailSearching = false
+                reorderTarget = p
+                reorderEntries = UiState.Loading
+                reorderSaving = false
+                viewModel.loadPlaylistEntries(p) { result ->
+                    if (reorderTarget != p) return@loadPlaylistEntries
+                    reorderEntries = result.fold(
+                        onSuccess = { UiState.Success(it) },
+                        onFailure = { UiState.Error(context.getString(R.string.failed)) },
+                    )
+                }
+            }
+        },
+        onChangeCover = target.browseId
+            ?.takeIf { playlist != null || offlineEditable != null || importEditable != null }
+            ?.let { browseId ->
+                {
+                    browseActions = null
+                    coverTarget = PlaylistCoverTarget(
+                        rawId = browseId,
+                        title = target.title,
+                        fallbackThumbnailUrl = target.thumbnailUrl,
+                    )
+                }
+            },
+        onDelete = playlist?.let { p ->
+            {
+                browseActions = null
+                viewModel.deletePlaylist(p)
+                scope.launch { PlaylistCoverStore.reset(context, p.browseId) }
+            }
+        } ?: offlineEditable?.let { p ->
+            {
+                browseActions = null
+                if (detail?.browseId == p.browseId) viewModel.closeDetail()
+                OfflinePlaylists.delete(p.browseId)
+                scope.launch { PlaylistCoverStore.reset(context, p.browseId) }
+            }
+        } ?: importEditable?.let { p ->
+            {
+                browseActions = null
+                if (detail?.browseId == p.browseId) viewModel.closeDetail()
+                com.lilybloom.music.data.spotify.LocalPlaylistStore.deletePlaylist(p.browseId)
+                scope.launch { PlaylistCoverStore.reset(context, p.browseId) }
+            }
+        },
+        onDeleteDownload = target.downloadId?.let { id ->
+            {
+                browseActions = null
+                scope.launch { Downloads.deleteCollection(context, id) }
+            }
+        },
+    )
+}

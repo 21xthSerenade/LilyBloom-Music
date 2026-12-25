@@ -151,7 +151,8 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsTranslation
-import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
+import com.lilybloom.music.data.lyrics.LyricTimelineMapping
+import com.lilybloom.music.data.lyrics.lyricPlayingPositionMs
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.settings.AppSettings
@@ -236,6 +237,51 @@ internal fun rememberGlassArtRequest(
 @Composable
 internal fun rememberGlassCoverRequest(song: Song): ImageRequest =
     rememberGlassArtRequest(song.artworkAt(PLAYER_ART_PX), PLAYER_ART_PX, true)
+
+/**
+ * Snapshot pass-through for the lyric timeline mapping: MainActivity
+ * publishes it, the panel reads it. The host between them carries no
+ * mapping parameter, and an Audio/Video swap keeps the same document.
+ */
+internal object GlassStageLyricTimeline {
+    val mapping = kotlinx.coroutines.flow.MutableStateFlow<LyricTimelineMapping>(
+        LyricTimelineMapping.Identity,
+    )
+}
+
+/** Why a Glass sub-lyrics tap produced no sublines, kept distinct. */
+internal enum class GlassLyricSubNotice {
+    None, SameLanguage, AlreadyRomanized,
+    TranslationUnavailable, RomanizationUnavailable,
+}
+
+internal data class GlassLyricSubOutcome(
+    val lines: List<LyricLine>?,
+    val notice: GlassLyricSubNotice,
+)
+
+/** One sub-lyrics result, lines and notice kept apart per mode. */
+internal fun glassLyricSubOutcome(
+    mode: String,
+    translated: LyricsTranslation.Result?,
+    romanized: LyricsTranslation.RomanizationResult?,
+): GlassLyricSubOutcome = if (mode == "roman") {
+    when (romanized) {
+        is LyricsTranslation.RomanizationResult.Romanized ->
+            GlassLyricSubOutcome(romanized.lines, GlassLyricSubNotice.None)
+        LyricsTranslation.RomanizationResult.AlreadyRomanized ->
+            GlassLyricSubOutcome(null, GlassLyricSubNotice.AlreadyRomanized)
+        else -> GlassLyricSubOutcome(null, GlassLyricSubNotice.RomanizationUnavailable)
+    }
+} else {
+    when (translated) {
+        is LyricsTranslation.Result.Translated ->
+            GlassLyricSubOutcome(translated.lines, GlassLyricSubNotice.None)
+        is LyricsTranslation.Result.SameLanguage ->
+            GlassLyricSubOutcome(null, GlassLyricSubNotice.SameLanguage)
+        else -> GlassLyricSubOutcome(null, GlassLyricSubNotice.TranslationUnavailable)
+    }
+}
 
 /**
  * Glass Stage's local UI state, retained by the host while Portrait is
@@ -331,10 +377,16 @@ internal fun glassLyricFrameDelayMs(
     positionMs: Long,
     lyricsOffsetMs: Int,
     windowMs: Long = 750L,
+    mapping: LyricTimelineMapping = LyricTimelineMapping.Identity,
+    speed: Float = 1f,
 ): Long {
-    // Invert lyricWordPositionMs: word = position - offset + lead.
-    val activationPositionMs = nextActivationMs + lyricsOffsetMs - LYRIC_WORD_LEAD_MS
-    return (activationPositionMs - positionMs - windowMs).coerceAtLeast(0L)
+    // Lyric activation back into the playing cut, then wall-clock wait.
+    val activationPositionMs = lyricPlayingPositionMs(
+        nextActivationMs + lyricsOffsetMs, mapping,
+    )
+    val waitMs = activationPositionMs - positionMs - windowMs
+    if (waitMs <= 0L) return 0L
+    return (waitMs / speed.coerceAtLeast(0.1f)).toLong()
 }
 
 /** Artwork height in dp; short cards give height back to controls. */
@@ -400,23 +452,28 @@ internal fun glassLyricPairs(
     val sameCount = subLines != null && subLines.size == lyrics?.size
     return lyrics.orEmpty().mapIndexed { index, line ->
         val subLine = if (sameCount) subLines?.getOrNull(index) else subByTime[line.timeMs]
+        // Identical sublines stay: hiding them makes a working mode
+        // look like a dead tap.
         val sub = listOfNotNull(
-            subLine?.text?.takeIf { it.isNotBlank() && it != line.text },
-            subLine?.background?.text?.takeIf {
-                it.isNotBlank() && it != line.background?.text
-            },
+            subLine?.text?.takeIf { it.isNotBlank() },
+            subLine?.background?.text?.takeIf { it.isNotBlank() },
         ).joinToString("\n").takeIf { it.isNotBlank() }
         line to sub
     }.filter { it.first.text.isNotBlank() }
 }
 
-/** Tap-to-seek target: highlight reads position minus offset, so seek adds it back. */
-internal fun glassLyricSeekFraction(timeMs: Long, offsetMs: Int, durationMs: Long): Float =
-    if (durationMs <= 0L) {
-        0f
-    } else {
-        ((timeMs + offsetMs).coerceAtLeast(0L).toFloat() / durationMs).coerceIn(0f, 1f)
-    }
+/** Tap-to-seek target: offset back on, then inverse-map into the playing cut. */
+internal fun glassLyricSeekFraction(
+    timeMs: Long,
+    offsetMs: Int,
+    durationMs: Long,
+    mapping: LyricTimelineMapping = LyricTimelineMapping.Identity,
+): Float = if (durationMs <= 0L) {
+    0f
+} else {
+    (lyricPlayingPositionMs(timeMs + offsetMs, mapping).toFloat() / durationMs)
+        .coerceIn(0f, 1f)
+}
 
 /** One style for measuring and rendering the active line, Bold included. */
 internal fun glassCurrentLyricStyle(base: TextStyle): TextStyle = base.copy(
@@ -432,7 +489,7 @@ internal enum class GlassStageMode { Portrait, Classic, GlassStage }
 internal enum class GlassStagePanelTab { Lyrics, UpNext }
 internal enum class GlassStageDepthState { Idle, Loading, Success, Failed, Cancelled }
 
-private tailrec fun Context.findGlassStageActivity(): Activity? = when (this) {
+internal tailrec fun Context.findGlassStageActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findGlassStageActivity()
     else -> null

@@ -11,6 +11,9 @@ class LyricsTranslationStateHolderTest {
         val holder = LyricsTranslationStateHolder()
         holder.bind("doc-a", "en")
         assertTrue(holder.isBoundTo("doc-a", "en"))
+        // Bound identity is snapshot state readers can observe.
+        assertTrue(holder.boundIdentity == "doc-a")
+        assertTrue(holder.boundLanguage == "en")
         // Audio/Video swap: same document, no reset.
         holder.bind("doc-a", "en")
         assertTrue(holder.isBoundTo("doc-a", "en"))

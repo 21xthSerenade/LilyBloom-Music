@@ -3,6 +3,7 @@ package com.lilybloom.music.ui.poster
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.util.Log
 import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
 import com.google.android.gms.litert.LiteRt
@@ -39,6 +40,16 @@ internal object MiGanInpainter {
 
     /** Largest tile side fed to the 512 model; see prepare(). */
     private const val MAX_TILE_SIDE = 896
+
+    /** Above this dilated-hole share the alpha is not trusted. */
+    internal const val MAX_HOLE_COVER = 0.65f
+
+    /** Share of [dilated] marked as hole, 0..1. */
+    internal fun holeCover(dilated: ByteArray): Float =
+        if (dilated.isEmpty()) 0f
+        else dilated.count { it.toInt() != 0 }.toFloat() / dilated.size
+
+    internal fun holeTooLarge(cover: Float): Boolean = cover > MAX_HOLE_COVER
 
     @Volatile
     private var verifiedSignature: String? = null
@@ -162,17 +173,27 @@ internal object MiGanInpainter {
     }
 
     /** Inpaints only the dilated subject hole, focused on a crop around it. */
-    suspend fun inpaint(context: Context, photo: Bitmap, subject: Bitmap): Bitmap? =
-        workMutex.withLock { inpaintLocked(context, photo, subject) }
+    suspend fun inpaint(
+        context: Context,
+        photo: Bitmap,
+        subject: Bitmap,
+        alphaSource: String = "unknown",
+    ): Bitmap? =
+        workMutex.withLock { inpaintLocked(context, photo, subject, alphaSource) }
 
-    private suspend fun inpaintLocked(context: Context, photo: Bitmap, subject: Bitmap): Bitmap? {
+    private suspend fun inpaintLocked(
+        context: Context,
+        photo: Bitmap,
+        subject: Bitmap,
+        alphaSource: String,
+    ): Bitmap? {
         if (sessionDisabled) return null
         return try {
             if (photo.width != subject.width || photo.height != subject.height) return null
             if (!isModelReady(context)) return null
             val prepared = withContext(Dispatchers.Default) {
                 try {
-                    prepare(photo, subject)
+                    prepare(photo, subject, alphaSource)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -183,7 +204,8 @@ internal object MiGanInpainter {
             // One model session and one set of buffers for every tile;
             // tiles composite incrementally, nothing per-tile is retained.
             var session: ModelSession? = null
-            var cpuOnly = false
+            // CPU only until GPU parity is proven.
+            var cpuOnly = true
             try {
                 val out = photo.copy(Bitmap.Config.ARGB_8888, true)
                 // Only the tile union is ever rewritten; holding the whole
@@ -344,7 +366,7 @@ internal object MiGanInpainter {
 
     private const val WEIGHT_SCALE = 63f
 
-    private fun prepare(photo: Bitmap, subject: Bitmap): Prepared? {
+    private fun prepare(photo: Bitmap, subject: Bitmap, alphaSource: String): Prepared? {
         val width = photo.width
         val height = photo.height
         // Alpha plane as bytes, read in strips: the IntArray version of
@@ -425,6 +447,33 @@ internal object MiGanInpainter {
         }
         val dilated = ByteArray(alpha.size)
         dilateMask(strong, scratch, dilated, width, height, radius)
+        val cover = holeCover(dilated)
+        var holeLeft = width
+        var holeRight = -1
+        var holeTop = height
+        var holeBottom = -1
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) {
+                if (dilated[row + x].toInt() != 0) {
+                    if (x < holeLeft) holeLeft = x
+                    if (x > holeRight) holeRight = x
+                    if (y < holeTop) holeTop = y
+                    if (y > holeBottom) holeBottom = y
+                }
+            }
+        }
+        val subjectBounds = "$left,$top,$right,$bottom"
+        val holeBounds = "$holeLeft,$holeTop,$holeRight,$holeBottom"
+        if (holeTooLarge(cover)) {
+            // Untrusted alpha: blur fallback, never a cached MI-GAN fill.
+            Log.w(
+                "GlassStageDepth",
+                "depth alpha=$alphaSource delegate=cpu cover=$cover " +
+                    "bounds=$subjectBounds hole=$holeBounds tiles=[] rejected",
+            )
+            return null
+        }
         // Feathered hole edge: blurred dilation, intermediate alpha at rim.
         val feathered = ByteArray(alpha.size)
         boxBlurMask(dilated, scratch, feathered, width, height, 8)
@@ -455,6 +504,12 @@ internal object MiGanInpainter {
             }
         }
         if (tiles.isEmpty()) return null
+        Log.i(
+            "GlassStageDepth",
+            "depth alpha=$alphaSource delegate=cpu cover=$cover " +
+                "bounds=$subjectBounds hole=$holeBounds " +
+                "tiles=${tiles.map { "${it.left},${it.top}" }}",
+        )
         val unionLeft = tiles.minOf { it.left }
         val unionTop = tiles.minOf { it.top }
         return Prepared(

@@ -785,14 +785,16 @@ internal fun GlassStageArtwork(
             modifier
                 .clip(RoundedCornerShape(18.dp)),
         ) {
-            AsyncImage(
+            var videoRendered by remember(videoId) { mutableStateOf(false) }
+            val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
+            val videoDiagnostics by MusicVideoEngine.diagnostics.collectAsStateWithLifecycle()
+            // Thumbnail only until frames land; never over the picture.
+            if (!videoRendered) AsyncImage(
                 model = rememberGlassArtRequest(thumbnailUrl, 720),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            var videoRendered by remember(videoId) { mutableStateOf(false) }
-            val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
             // The picture rule every other surface follows: a held music
             // video shows artwork, never a loading spinner for a frame
             // that is not allowed to come.
@@ -829,6 +831,25 @@ internal fun GlassStageArtwork(
                         }
                     }
                 }
+            }
+            val diagnostics = videoDiagnostics?.takeIf { it.videoId == videoId }
+            if (isVideo && !videoRendered && diagnostics != null &&
+                (videoId in videoUnavailable || videoLoading || versionPending)
+            ) {
+                Text(
+                    "${diagnostics.stage}: " +
+                        diagnostics.detail.lineSequence().firstOrNull().orEmpty(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart)
+                        .padding(start = 8.dp, bottom = 56.dp)
+                        .widthIn(max = 260.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                )
             }
             // 48 dp touch target; the visual disc stays 30 dp.
             if (!isVideo || videoControls) Box(
@@ -867,7 +888,14 @@ internal fun GlassStageArtwork(
                     GlassStageArtworkOption(
                         stringResource(R.string.glass_stage_video),
                         selected = shownIsVideo, ink = ink,
-                    ) { onVideoControlsChange(true); onSelectVideo() }
+                    ) {
+                        onVideoControlsChange(true)
+                        // Already-video tap retries a given-up picture.
+                        if (isVideo && videoId in videoUnavailable) {
+                            MusicVideoEngine.retryExplicit(videoId)
+                        }
+                        onSelectVideo()
+                    }
                 }
             }
         }

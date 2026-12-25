@@ -2,12 +2,29 @@ package com.lilybloom.music.data.lyrics
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class TranslationMarkerTest {
     @Test
     fun aChineseAnswerSplitsBackIntoItsLines() {
         val body = "我会永远爱你\n0001\n今晚你别哭\n0002\n[合唱]"
         assertEquals(listOf("我会永远爱你", "今晚你别哭", "[合唱]"), LyricsTranslation.splitMarked(body))
+    }
+
+    @Test
+    fun aBlankPartFallsBackToItsOriginalSlot() {
+        assertEquals(
+            listOf("one", "two", "three"),
+            LyricsTranslation.withOriginalFallback(
+                listOf("one", "", "  "), listOf("one", "two", "three"),
+            ),
+        )
+        // Only a size mismatch fails the batch.
+        assertNull(
+            LyricsTranslation.withOriginalFallback(
+                listOf("one"), listOf("one", "two"),
+            ),
+        )
     }
 
     @Test

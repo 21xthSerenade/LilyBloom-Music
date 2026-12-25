@@ -218,23 +218,23 @@ class AuditPlaybackLyricsTest {
     @Test
     fun videoArtworkUsesStillAndSizesFallback() {
         val withCover = Song(
-            videoId = "dQw4w9WgXcQ",
+            videoId = "videoId1234",
             title = "T",
             artist = "A",
             thumbnailUrl = "https://lh3.googleusercontent.com/cover=w120-h120",
             isVideo = true,
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg",
             withCover.artworkAt(96),
         )
         val withoutCover = withCover.copy(thumbnailUrl = null)
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg",
             withoutCover.artworkAt(96),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
             withoutCover.artworkAt(720),
         )
     }
