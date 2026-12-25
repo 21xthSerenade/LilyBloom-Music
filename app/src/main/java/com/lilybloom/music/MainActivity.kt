@@ -1173,22 +1173,12 @@ private fun LilyBloomApp(
                 convertedFromVideo
             else -> null
         }
-        if (pairSource != null && lyrics != null) {
-            val sourceMs = pairSource.durationMillis()
-            val targetMs = player.durationMs.takeIf { it > 0L } ?: song.durationMillis()
-            val offset = VersionAudioAligner.getCachedOffsetMs(owner!!, song.videoId)
-            val map = YtMusicRepository.versionTimeMap(owner, song.videoId)
-            val mapShift = map?.let { kotlin.math.abs(it.map(60_000L) - 60_000L) }
-            val aligned = sourceMs > 0L && targetMs > 0L &&
-                kotlin.math.abs(sourceMs - targetMs) <= 2_000L &&
-                (offset == null || kotlin.math.abs(offset) <= 1_000L) &&
-                (mapShift == null || mapShift <= 1_000L)
-            if (aligned) {
-                // Adopt the pair side as owner; lyrics stay untouched.
-                lyricsOwnerId = song.videoId
-                lyricsSettingsKey = settingsKey
-                return@LaunchedEffect
-            }
+        if (pairSource != null && lyrics != null &&
+            lyricsSettingsKey == settingsKey
+        ) {
+            // One logical track: mode never refetches or resets lyrics.
+            lyricsOwnerId = song.videoId
+            return@LaunchedEffect
         }
         lyricsOwnerId = song.videoId
         lyricsSettingsKey = settingsKey

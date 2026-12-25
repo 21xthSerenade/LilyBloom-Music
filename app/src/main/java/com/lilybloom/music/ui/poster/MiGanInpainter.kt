@@ -260,6 +260,8 @@ internal object MiGanInpainter {
         val side = minOf(width, height)
         val radius = (side / 48).coerceIn(12, 36)
         val dilated = dilateAlpha(alpha, width, height, radius)
+        // Feathered hole edge: blurred dilation, intermediate alpha at rim.
+        val feathered = boxBlurAlpha(dilated, width, height, 8)
         val margin = (side * 0.12f).roundToInt()
         fun starts(lo: Int, hi: Int, limit: Int): List<Int> {
             val start = (lo - margin).coerceAtLeast(0)
@@ -313,7 +315,7 @@ internal object MiGanInpainter {
                 val holeAlpha = IntArray(side * side)
                 for (y in 0 until side) {
                     val sourceRow = (cropTop + y) * width + cropLeft
-                    System.arraycopy(dilated, sourceRow, holeAlpha, y * side, side)
+                    System.arraycopy(feathered, sourceRow, holeAlpha, y * side, side)
                 }
                 tiles += Prepared(input, cropLeft, cropTop, side, side, holeAlpha)
             }
@@ -413,7 +415,7 @@ internal object MiGanInpainter {
                         x, prepared.cropWidth,
                         prepared.left == 0, prepared.left + prepared.cropWidth >= photo.width,
                     )
-                    val raw = (hole / 128f).coerceIn(0f, 1f)
+                    val raw = (hole / 255f).coerceIn(0f, 1f)
                     val t = raw * raw * (3f - 2f * raw) * wx * wy
                     if (t <= 0f) continue
                     val from = pixels[targetRow + x]
@@ -429,6 +431,31 @@ internal object MiGanInpainter {
             }
         }
         out.setPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
+        return out
+    }
+
+    private fun boxBlurAlpha(alpha: IntArray, width: Int, height: Int, radius: Int): IntArray {
+        val horizontal = IntArray(alpha.size)
+        for (y in 0 until height) {
+            val row = y * width
+            var sum = 0
+            for (x in -radius..radius) sum += alpha[row + x.coerceIn(0, width - 1)]
+            for (x in 0 until width) {
+                horizontal[row + x] = sum / (radius * 2 + 1)
+                sum -= alpha[row + (x - radius).coerceIn(0, width - 1)]
+                sum += alpha[row + (x + radius + 1).coerceIn(0, width - 1)]
+            }
+        }
+        val out = IntArray(alpha.size)
+        for (x in 0 until width) {
+            var sum = 0
+            for (y in -radius..radius) sum += horizontal[y.coerceIn(0, height - 1) * width + x]
+            for (y in 0 until height) {
+                out[y * width + x] = sum / (radius * 2 + 1)
+                sum -= horizontal[(y - radius).coerceIn(0, height - 1) * width + x]
+                sum += horizontal[(y + radius + 1).coerceIn(0, height - 1) * width + x]
+            }
+        }
         return out
     }
 

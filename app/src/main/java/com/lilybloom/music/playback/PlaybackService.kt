@@ -2294,10 +2294,9 @@ class PlaybackService : MediaLibraryService() {
         val targetSong = targetMediaItem.toSong()
         val sourceGainMb = loudnessGainMb(sourceSong.videoId)
         val targetGainMb = loudnessGainMb(targetSong.videoId)
+        // Never retune the deck that is already audible.
         if (sourceGainMb != null && targetGainMb == null) {
             versionPairGainMb[targetSong.videoId] = sourceGainMb
-        } else if (targetGainMb != null && sourceGainMb == null) {
-            versionPairGainMb[sourceSong.videoId] = targetGainMb
         }
         val officialMap = YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
         val measureAlignment = officialMap == null && AppSettings.smartVersionAlignment.value
@@ -6364,7 +6363,8 @@ class PlaybackService : MediaLibraryService() {
 
     /** The linear gain [LoudnessProcessor] applies to [mediaId]. */
     private fun loudnessGainFor(mediaId: String): Float =
-        (loudnessGainMb(mediaId) ?: versionPairGainMb[mediaId])
+        (loudnessGainMb(mediaId) ?: versionPairGainMb[mediaId]
+            .takeIf { AppSettings.loudnessNormalization.value })
             ?.let { 10.0.pow(it / 2000.0).toFloat() }
             ?: 1f
 

@@ -388,7 +388,10 @@ fun GlassStageHost(
                         }.getOrNull()
                         val person = BitmapFactory.decodeFile(personFile.path)
                         val background = BitmapFactory.decodeFile(backgroundFile.path)
-                        if (parts?.size == 4 && person != null && background != null) {
+                        if (parts?.size == 4 && person != null && background != null &&
+                            background.width == bitmap.width &&
+                            background.height == bitmap.height
+                        ) {
                             PosterSubjectCutout(
                                 person,
                                 com.lilybloom.music.ui.poster.PosterSubjectBounds(
@@ -482,7 +485,10 @@ fun GlassStageHost(
                             } else {
                                 blurBackgroundFile
                             }
-                            if (result.background != null) {
+                            if (result.background == null) {
+                                miganBackgroundFile.delete()
+                                blurBackgroundFile.delete()
+                            } else {
                                 val stale = if (usedModel) {
                                     blurBackgroundFile
                                 } else {
@@ -839,7 +845,7 @@ fun GlassStageHost(
             Modifier.fillMaxSize().layerBackdrop(
                 backdrop,
                 listOf(
-                    song.videoId, usePhoto, depthOn, photo.bitmap,
+                    song.thumbnailUrl, usePhoto, depthOn, photo.bitmap,
                     photo.cutout?.background, photo.scale, photo.offsetX, photo.offsetY,
                 ),
             ),
@@ -1216,9 +1222,9 @@ private fun GlassStageBase(
         val landscapeCover = isLandscapePhoto(bitmap)
         if (!landscapeCover) {
             // Portrait only: blurred fill covers the leftover sides.
-            val fillBitmap = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
+            // Original photo: the cleaned background here shows an offset ghost.
             Image(
-                bitmap = fillBitmap.asImageBitmap(),
+                bitmap = bitmap.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(34.dp)
