@@ -2618,4 +2618,18 @@
     <string name="glass_stage_download_model">मॉडल डाउनलोड करें</string>
     <string name="use_default_cover">डिफ़ॉल्ट कवर का उपयोग करें</string>
     <string name="playlist_cover_reset">डिफ़ॉल्ट कवर बहाल किया गया</string>
+    <string name="show_player_volume">वॉल्यूम स्लाइडर दिखाएँ</string>
+    <string name="show_player_volume_subtitle">प्लेयर के ट्रांसपोर्ट नियंत्रणों के नीचे वॉल्यूम स्लाइडर दिखाएँ</string>
+    <string name="change_playlist_cover">कवर बदलें</string>
+    <string name="playlist_cover">प्लेलिस्ट कवर</string>
+    <string name="choose_from_gallery">गैलरी से चुनें</string>
+    <string name="playlist_cover_hint">ले जाने के लिए खींचें, ज़ूम के लिए पिंच करें</string>
+    <string name="playlist_cover_saved">कवर इस डिवाइस पर सहेजा गया</string>
+    <string name="playlist_cover_failed">उस छवि का उपयोग नहीं हो सका</string>
+    <string name="settings_group_remote">घोषणाएँ और आँकड़े</string>
+    <string name="remote_stats">गुमनाम इंस्टॉल आँकड़े साझा करें</string>
+    <string name="remote_stats_subtitle">एक यादृच्छिक इंस्टॉल ID कुल उपयोगकर्ताओं को गिनती है। कोई खाता नहीं, सुनने का कोई डेटा नहीं।</string>
+    <string name="remote_stats_total">अब तक %1$d उपयोगकर्ता</string>
+    <string name="remote_reset_id">इंस्टॉल ID रीसेट करें</string>
+    <string name="remote_reset_id_subtitle">इस फ़ोन की यादृच्छिक ID भूलकर नई बनाएँ</string>
 </resources>

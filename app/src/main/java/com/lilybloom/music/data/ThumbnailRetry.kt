@@ -66,12 +66,13 @@ internal class RetryBudget(
     private val maxRetries: Int,
     private val windowMs: Long,
 ) {
-    private var windowStartMs = Long.MIN_VALUE
+    private var windowStartMs: Long? = null
     private var used = 0
 
     @Synchronized
     fun tryAcquire(nowMs: Long): Boolean {
-        if (nowMs - windowStartMs >= windowMs) {
+        val start = windowStartMs
+        if (start == null || nowMs - start >= windowMs) {
             windowStartMs = nowMs
             used = 0
         }

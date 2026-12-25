@@ -2575,4 +2575,18 @@
     <string name="glass_stage_download_model">Modelleri indir</string>
     <string name="use_default_cover">Varsayılan kapağı kullan</string>
     <string name="playlist_cover_reset">Varsayılan kapak geri yüklendi</string>
+    <string name="show_player_volume">Ses düzeyi kaydırıcısını göster</string>
+    <string name="show_player_volume_subtitle">Ses düzeyi kaydırıcısını oynatıcı denetimlerinin altında göster</string>
+    <string name="change_playlist_cover">Kapağı değiştir</string>
+    <string name="playlist_cover">Çalma listesi kapağı</string>
+    <string name="choose_from_gallery">Galeriden seç</string>
+    <string name="playlist_cover_hint">Taşımak için sürükleyin, yakınlaştırmak için kıstırın</string>
+    <string name="playlist_cover_saved">Kapak bu cihazda kaydedildi</string>
+    <string name="playlist_cover_failed">Bu görsel kullanılamadı</string>
+    <string name="settings_group_remote">Duyurular ve istatistikler</string>
+    <string name="remote_stats">Anonim kurulum istatistiklerini paylaş</string>
+    <string name="remote_stats_subtitle">Rastgele bir kurulum kimliği toplam kullanıcı sayısını sayar. Hesap yok, dinleme verisi yok.</string>
+    <string name="remote_stats_total">Şimdiye kadar %1$d kullanıcı</string>
+    <string name="remote_reset_id">Kurulum kimliğini sıfırla</string>
+    <string name="remote_reset_id_subtitle">Bu telefonun rastgele kimliğini unut ve yenisini oluştur</string>
 </resources>

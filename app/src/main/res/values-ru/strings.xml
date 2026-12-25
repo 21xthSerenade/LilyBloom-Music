@@ -2663,4 +2663,18 @@
     <string name="glass_stage_download_model">Скачать модели</string>
     <string name="use_default_cover">Использовать обложку по умолчанию</string>
     <string name="playlist_cover_reset">Обложка по умолчанию восстановлена</string>
+    <string name="show_player_volume">Показывать ползунок громкости</string>
+    <string name="show_player_volume_subtitle">Показывать ползунок громкости под кнопками управления плеером</string>
+    <string name="change_playlist_cover">Изменить обложку</string>
+    <string name="playlist_cover">Обложка плейлиста</string>
+    <string name="choose_from_gallery">Выбрать из галереи</string>
+    <string name="playlist_cover_hint">Перетаскивайте для перемещения, сводите пальцы для масштаба</string>
+    <string name="playlist_cover_saved">Обложка сохранена на этом устройстве</string>
+    <string name="playlist_cover_failed">Не удалось использовать это изображение</string>
+    <string name="settings_group_remote">Объявления и статистика</string>
+    <string name="remote_stats">Делиться анонимной статистикой установок</string>
+    <string name="remote_stats_subtitle">Случайный идентификатор установки считает общее число пользователей. Без аккаунта и данных о прослушивании.</string>
+    <string name="remote_stats_total">Пока %1$d пользователей</string>
+    <string name="remote_reset_id">Сбросить идентификатор установки</string>
+    <string name="remote_reset_id_subtitle">Забыть случайный идентификатор этого телефона и создать новый</string>
 </resources>

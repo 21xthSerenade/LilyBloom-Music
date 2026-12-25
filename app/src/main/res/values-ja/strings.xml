@@ -2607,4 +2607,18 @@
     <string name="glass_stage_download_model">モデルをダウンロード</string>
     <string name="use_default_cover">デフォルトのカバーを使う</string>
     <string name="playlist_cover_reset">デフォルトのカバーに戻しました</string>
+    <string name="show_player_volume">音量スライダーを表示</string>
+    <string name="show_player_volume_subtitle">プレーヤーの操作ボタンの下に音量スライダーを表示</string>
+    <string name="change_playlist_cover">カバーを変更</string>
+    <string name="playlist_cover">プレイリストのカバー</string>
+    <string name="choose_from_gallery">ギャラリーから選択</string>
+    <string name="playlist_cover_hint">ドラッグで移動、ピンチで拡大</string>
+    <string name="playlist_cover_saved">カバーをこのデバイスに保存しました</string>
+    <string name="playlist_cover_failed">その画像は使えませんでした</string>
+    <string name="settings_group_remote">お知らせと統計</string>
+    <string name="remote_stats">匿名のインストール統計を共有</string>
+    <string name="remote_stats_subtitle">ランダムなインストールIDで総ユーザー数を数えます。アカウントも再生データもありません。</string>
+    <string name="remote_stats_total">現在 %1$d 人のユーザー</string>
+    <string name="remote_reset_id">インストールIDをリセット</string>
+    <string name="remote_reset_id_subtitle">このスマートフォンのランダムなIDを消して新しく作る</string>
 </resources>

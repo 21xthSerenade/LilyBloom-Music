@@ -2483,4 +2483,18 @@
     <string name="glass_stage_download_model">Ladda ned modeller</string>
     <string name="use_default_cover">Använd standardomslag</string>
     <string name="playlist_cover_reset">Standardomslaget har återställts</string>
+    <string name="show_player_volume">Visa volymreglage</string>
+    <string name="show_player_volume_subtitle">Visa volymreglaget under spelarens transportknappar</string>
+    <string name="change_playlist_cover">Byt omslag</string>
+    <string name="playlist_cover">Spellistans omslag</string>
+    <string name="choose_from_gallery">Välj från galleriet</string>
+    <string name="playlist_cover_hint">Dra för att flytta, nyp för att zooma</string>
+    <string name="playlist_cover_saved">Omslaget sparat på den här enheten</string>
+    <string name="playlist_cover_failed">Det gick inte att använda den bilden</string>
+    <string name="settings_group_remote">Meddelanden och statistik</string>
+    <string name="remote_stats">Dela anonym installationsstatistik</string>
+    <string name="remote_stats_subtitle">Ett slumpmässigt installations-ID räknar det totala antalet användare. Inget konto, inga lyssningsdata.</string>
+    <string name="remote_stats_total">%1$d användare hittills</string>
+    <string name="remote_reset_id">Återställ installations-ID</string>
+    <string name="remote_reset_id_subtitle">Glöm den här telefonens slumpmässiga ID och skapa ett nytt</string>
 </resources>

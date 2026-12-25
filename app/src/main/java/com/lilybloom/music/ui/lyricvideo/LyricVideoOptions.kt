@@ -468,7 +468,7 @@ internal fun codeScaffoldAfter(
                 seg("(());", punct, spaceBefore = false),
             )
         }
-        if (language == LyricCodeLanguage.PYTHON && position == 5) {
+        if (language == LyricCodeLanguage.PYTHON && (position == 5 || last)) {
             rows += scaffoldRow(
                 1,
                 seg("return", kw, spaceBefore = false),

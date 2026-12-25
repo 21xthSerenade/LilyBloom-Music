@@ -2562,4 +2562,18 @@
     <string name="glass_stage_download_model">Scarica modelli</string>
     <string name="use_default_cover">Usa copertina predefinita</string>
     <string name="playlist_cover_reset">Copertina predefinita ripristinata</string>
+    <string name="show_player_volume">Mostra cursore del volume</string>
+    <string name="show_player_volume_subtitle">Mostra il cursore del volume sotto i controlli di trasporto del lettore</string>
+    <string name="change_playlist_cover">Cambia copertina</string>
+    <string name="playlist_cover">Copertina della playlist</string>
+    <string name="choose_from_gallery">Scegli dalla galleria</string>
+    <string name="playlist_cover_hint">Trascina per spostare, pizzica per ingrandire</string>
+    <string name="playlist_cover_saved">Copertina salvata su questo dispositivo</string>
+    <string name="playlist_cover_failed">Impossibile usare quell\'immagine</string>
+    <string name="settings_group_remote">Annunci e statistiche</string>
+    <string name="remote_stats">Condividi statistiche anonime di installazione</string>
+    <string name="remote_stats_subtitle">Un ID di installazione casuale conta il numero totale di utenti. Nessun account, nessun dato di ascolto.</string>
+    <string name="remote_stats_total">Finora %1$d utenti</string>
+    <string name="remote_reset_id">Reimposta ID di installazione</string>
+    <string name="remote_reset_id_subtitle">Dimentica l\'ID casuale di questo telefono e creane uno nuovo</string>
 </resources>

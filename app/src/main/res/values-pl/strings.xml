@@ -2671,4 +2671,18 @@
     <string name="glass_stage_download_model">Pobierz modele</string>
     <string name="use_default_cover">Użyj domyślnej okładki</string>
     <string name="playlist_cover_reset">Przywrócono domyślną okładkę</string>
+    <string name="show_player_volume">Pokaż suwak głośności</string>
+    <string name="show_player_volume_subtitle">Pokaż suwak głośności pod przyciskami transportu odtwarzacza</string>
+    <string name="change_playlist_cover">Zmień okładkę</string>
+    <string name="playlist_cover">Okładka playlisty</string>
+    <string name="choose_from_gallery">Wybierz z galerii</string>
+    <string name="playlist_cover_hint">Przeciągnij, aby przesunąć, uszczypnij, aby powiększyć</string>
+    <string name="playlist_cover_saved">Okładka zapisana na tym urządzeniu</string>
+    <string name="playlist_cover_failed">Nie można użyć tego obrazu</string>
+    <string name="settings_group_remote">Ogłoszenia i statystyki</string>
+    <string name="remote_stats">Udostępniaj anonimowe statystyki instalacji</string>
+    <string name="remote_stats_subtitle">Losowy identyfikator instalacji liczy łączną liczbę użytkowników. Bez konta, bez danych o słuchaniu.</string>
+    <string name="remote_stats_total">Dotychczas %1$d użytkowników</string>
+    <string name="remote_reset_id">Resetuj identyfikator instalacji</string>
+    <string name="remote_reset_id_subtitle">Zapomnij losowy identyfikator tego telefonu i utwórz nowy</string>
 </resources>

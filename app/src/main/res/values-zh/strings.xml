@@ -2589,4 +2589,18 @@
     <string name="glass_stage_download_model">下载模型</string>
     <string name="use_default_cover">使用默认封面</string>
     <string name="playlist_cover_reset">已恢复默认封面</string>
+    <string name="show_player_volume">显示音量滑块</string>
+    <string name="show_player_volume_subtitle">在播放器控制按钮下方显示音量滑块</string>
+    <string name="change_playlist_cover">更换封面</string>
+    <string name="playlist_cover">播放列表封面</string>
+    <string name="choose_from_gallery">从相册中选择</string>
+    <string name="playlist_cover_hint">拖动移动，双指捏合缩放</string>
+    <string name="playlist_cover_saved">封面已保存在此设备上</string>
+    <string name="playlist_cover_failed">无法使用该图片</string>
+    <string name="settings_group_remote">公告与统计</string>
+    <string name="remote_stats">分享匿名安装统计</string>
+    <string name="remote_stats_subtitle">随机安装 ID 用于统计用户总数。无账号，无收听数据。</string>
+    <string name="remote_stats_total">目前共有 %1$d 位用户</string>
+    <string name="remote_reset_id">重置安装 ID</string>
+    <string name="remote_reset_id_subtitle">忘记此手机的随机 ID 并创建一个新的</string>
 </resources>

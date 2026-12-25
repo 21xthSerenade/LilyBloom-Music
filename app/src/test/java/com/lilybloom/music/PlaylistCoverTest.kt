@@ -23,6 +23,12 @@ class PlaylistCoverTest {
             "import:sp_local_123",
             PlaylistCoverStore.normalizedKey("local:playlist:sp_local_123"),
         )
+        assertEquals("library:local:all", PlaylistCoverStore.normalizedKey("local:all"))
+        assertEquals(
+            "library:local:downloads",
+            PlaylistCoverStore.normalizedKey("local:downloads"),
+        )
+        assertEquals("library:local:cache", PlaylistCoverStore.normalizedKey("local:cache"))
     }
 
     @Test
@@ -32,7 +38,6 @@ class PlaylistCoverTest {
         assertNull(PlaylistCoverStore.normalizedKey("local:offline:liked"))
         // A downloaded album shares the local:playlist: prefix.
         assertNull(PlaylistCoverStore.normalizedKey("local:playlist:MPREb_abc"))
-        assertNull(PlaylistCoverStore.normalizedKey("local:all"))
         assertNull(PlaylistCoverStore.normalizedKey("UCchannel"))
         // A bare playlist id is ambiguous with a device playlist id.
         assertNull(PlaylistCoverStore.normalizedKey("PLabc"))

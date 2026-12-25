@@ -80,8 +80,9 @@ class LyricVideoOptionsTest {
     }
 
     @Test fun stylesIncludeTheFullScreenCard() {
-        assertEquals(4, LyricVideoStyle.entries.size)
-        assertEquals(LyricVideoStyle.CARD, LyricVideoStyle.entries.last())
+        assertEquals(5, LyricVideoStyle.entries.size)
+        assertTrue(LyricVideoStyle.CARD in LyricVideoStyle.entries)
+        assertEquals(LyricVideoStyle.CODE_EDITOR, LyricVideoStyle.entries.last())
         LyricVideoRatio.entries.forEach { ratio ->
             LyricVideoQuality.entries.forEach { quality ->
                 val options = LyricVideoOptions(
@@ -197,8 +198,9 @@ class LyricVideoOptionsTest {
         // at all, which is what keeps an empty selection silent.
         val later = passage().drop(1)
         val timeline = lyricVideoTimeline(later, targetDurationMs = null)
-        assertEquals(4_000L, timeline?.segments?.first()?.first)
-        assertEquals(12_000L, timeline?.segments?.last()?.second)
+        assertEquals(3_850L, timeline?.segments?.first()?.first)
+        assertEquals(12_300L, timeline?.segments?.last()?.second)
+        assertEquals(8_450L, timeline?.durationMs)
         assertEquals(null, lyricVideoTimeline(emptyList(), targetDurationMs = null))
     }
 

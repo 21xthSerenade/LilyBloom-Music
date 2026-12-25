@@ -2595,4 +2595,18 @@
     <string name="glass_stage_download_model">Descargar modelos</string>
     <string name="use_default_cover">Usar portada predeterminada</string>
     <string name="playlist_cover_reset">Portada predeterminada restaurada</string>
+    <string name="show_player_volume">Mostrar control deslizante de volumen</string>
+    <string name="show_player_volume_subtitle">Mostrar el control deslizante de volumen bajo los controles de transporte del reproductor</string>
+    <string name="change_playlist_cover">Cambiar portada</string>
+    <string name="playlist_cover">Portada de la playlist</string>
+    <string name="choose_from_gallery">Elegir de la galería</string>
+    <string name="playlist_cover_hint">Arrastra para mover, pellizca para acercar</string>
+    <string name="playlist_cover_saved">Portada guardada en este dispositivo</string>
+    <string name="playlist_cover_failed">No se pudo usar esa imagen</string>
+    <string name="settings_group_remote">Anuncios y estadísticas</string>
+    <string name="remote_stats">Compartir estadísticas anónimas de instalación</string>
+    <string name="remote_stats_subtitle">Un ID de instalación aleatorio cuenta el total de usuarios. Sin cuenta, sin datos de escucha.</string>
+    <string name="remote_stats_total">%1$d usuarios hasta ahora</string>
+    <string name="remote_reset_id">Restablecer ID de instalación</string>
+    <string name="remote_reset_id_subtitle">Olvidar el ID aleatorio de este teléfono y crear uno nuevo</string>
 </resources>

@@ -103,16 +103,14 @@ internal fun posterEncodeLadder(
     }
     val calmFps = minOf(frameRate, 30)
     for ((numerator, denominator) in listOf(2 to 3, 1 to 2)) {
+        // The half frame at 24 fps is the final rung below, after CQ.
+        if (denominator == 2 && calmFps == 24) continue
         add(
             scaledEven(width, numerator, denominator),
             scaledEven(height, numerator, denominator),
             calmFps, bitrate, PosterBitrateMode.VBR,
         )
     }
-    add(
-        scaledEven(width, 1, 2), scaledEven(height, 1, 2),
-        24, bitrate, PosterBitrateMode.VBR,
-    )
     for ((numerator, denominator) in listOf(2 to 3, 1 to 2)) {
         add(
             scaledEven(width, numerator, denominator),

@@ -2465,4 +2465,18 @@
     <string name="glass_stage_download_model">모델 다운로드</string>
     <string name="use_default_cover">기본 커버 사용</string>
     <string name="playlist_cover_reset">기본 커버로 복원됨</string>
+    <string name="show_player_volume">음량 슬라이더 표시</string>
+    <string name="show_player_volume_subtitle">플레이어 조작 버튼 아래에 음량 슬라이더 표시</string>
+    <string name="change_playlist_cover">커버 변경</string>
+    <string name="playlist_cover">재생목록 커버</string>
+    <string name="choose_from_gallery">갤러리에서 선택</string>
+    <string name="playlist_cover_hint">드래그하여 이동, 핀치하여 확대</string>
+    <string name="playlist_cover_saved">커버가 이 기기에 저장되었습니다</string>
+    <string name="playlist_cover_failed">그 이미지를 사용할 수 없습니다</string>
+    <string name="settings_group_remote">공지 및 통계</string>
+    <string name="remote_stats">익명 설치 통계 공유</string>
+    <string name="remote_stats_subtitle">무작위 설치 ID로 전체 사용자 수를 셉니다. 계정도, 청취 데이터도 없습니다.</string>
+    <string name="remote_stats_total">지금까지 %1$d명의 사용자</string>
+    <string name="remote_reset_id">설치 ID 재설정</string>
+    <string name="remote_reset_id_subtitle">이 휴대전화의 무작위 ID를 지우고 새로 만들기</string>
 </resources>

@@ -2595,4 +2595,18 @@
     <string name="glass_stage_download_model">ดาวน์โหลดโมเดล</string>
     <string name="use_default_cover">ใช้ภาพปกเริ่มต้น</string>
     <string name="playlist_cover_reset">คืนค่าภาพปกเริ่มต้นแล้ว</string>
+    <string name="show_player_volume">แสดงแถบเลื่อนระดับเสียง</string>
+    <string name="show_player_volume_subtitle">แสดงแถบเลื่อนระดับเสียงใต้ปุ่มควบคุมเครื่องเล่น</string>
+    <string name="change_playlist_cover">เปลี่ยนภาพปก</string>
+    <string name="playlist_cover">ภาพปกเพลย์ลิสต์</string>
+    <string name="choose_from_gallery">เลือกจากแกลเลอรี</string>
+    <string name="playlist_cover_hint">ลากเพื่อย้าย บีบนิ้วเพื่อซูม</string>
+    <string name="playlist_cover_saved">บันทึกภาพปกไว้ในอุปกรณ์นี้แล้ว</string>
+    <string name="playlist_cover_failed">ใช้ภาพนั้นไม่ได้</string>
+    <string name="settings_group_remote">ประกาศและสถิติ</string>
+    <string name="remote_stats">แชร์สถิติการติดตั้งแบบไม่ระบุตัวตน</string>
+    <string name="remote_stats_subtitle">รหัสการติดตั้งแบบสุ่มจะนับจำนวนผู้ใช้ทั้งหมด ไม่มีบัญชี ไม่มีข้อมูลการฟัง</string>
+    <string name="remote_stats_total">ผู้ใช้ %1$d คนจนถึงตอนนี้</string>
+    <string name="remote_reset_id">รีเซ็ตรหัสการติดตั้ง</string>
+    <string name="remote_reset_id_subtitle">ลืมรหัสสุ่มของโทรศัพท์เครื่องนี้และสร้างรหัสใหม่</string>
 </resources>

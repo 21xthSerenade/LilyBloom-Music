@@ -2624,4 +2624,18 @@
     <string name="glass_stage_download_model">Télécharger les modèles</string>
     <string name="use_default_cover">Utiliser la pochette par défaut</string>
     <string name="playlist_cover_reset">Pochette par défaut restaurée</string>
+    <string name="show_player_volume">Afficher le curseur du volume</string>
+    <string name="show_player_volume_subtitle">Afficher le curseur du volume sous les commandes de lecture du lecteur</string>
+    <string name="change_playlist_cover">Changer la pochette</string>
+    <string name="playlist_cover">Pochette de la playlist</string>
+    <string name="choose_from_gallery">Choisir dans la galerie</string>
+    <string name="playlist_cover_hint">Glissez pour déplacer, pincez pour zoomer</string>
+    <string name="playlist_cover_saved">Pochette enregistrée sur cet appareil</string>
+    <string name="playlist_cover_failed">Impossible d\'utiliser cette image</string>
+    <string name="settings_group_remote">Annonces et statistiques</string>
+    <string name="remote_stats">Partager des statistiques d\'installation anonymes</string>
+    <string name="remote_stats_subtitle">Un identifiant d\'installation aléatoire compte le nombre total d\'utilisateurs. Aucun compte, aucune donnée d\'écoute.</string>
+    <string name="remote_stats_total">%1$d utilisateurs jusqu\'à présent</string>
+    <string name="remote_reset_id">Réinitialiser l\'identifiant d\'installation</string>
+    <string name="remote_reset_id_subtitle">Oublier l\'identifiant aléatoire de ce téléphone et en créer un nouveau</string>
 </resources>

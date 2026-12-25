@@ -108,7 +108,7 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
         }
         PosterArrangement.RING -> {
             List(n) { index ->
-                val angle = -PI / 2 + index * 2 * PI / n
+                val angle = (if (n == 2) 0.0 else -PI / 2) + index * 2 * PI / n
                 slot(
                     0.5f + (cos(angle) * 0.29).toFloat(),
                     0.48f + (sin(angle) * 0.25).toFloat(),
@@ -120,14 +120,16 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
         }
         PosterArrangement.CAROUSEL -> {
             val places = listOf(0, -1, 1, -2, 2)
+            val spacing = if (n <= 3) 0.24f else 0.21f
+            val turn = if (n <= 3) -24f else -20f
             List(n) { index ->
                 val step = places[index]
                 slot(
-                    0.5f + step * 0.24f,
+                    0.5f + step * spacing,
                     0.48f + kotlin.math.abs(step) * 0.03f,
                     0.64f - kotlin.math.abs(step) * 0.13f,
                     rotation = step * 7f,
-                    tilt3d = step * -24f,
+                    tilt3d = step * turn,
                 )
             }
         }

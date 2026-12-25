@@ -2529,4 +2529,18 @@
     <string name="glass_stage_download_model">Tải mô hình</string>
     <string name="use_default_cover">Dùng ảnh bìa mặc định</string>
     <string name="playlist_cover_reset">Đã khôi phục ảnh bìa mặc định</string>
+    <string name="show_player_volume">Hiển thị thanh trượt âm lượng</string>
+    <string name="show_player_volume_subtitle">Hiển thị thanh trượt âm lượng bên dưới các nút điều khiển của trình phát</string>
+    <string name="change_playlist_cover">Đổi ảnh bìa</string>
+    <string name="playlist_cover">Ảnh bìa danh sách phát</string>
+    <string name="choose_from_gallery">Chọn từ thư viện</string>
+    <string name="playlist_cover_hint">Kéo để di chuyển, chụm để thu phóng</string>
+    <string name="playlist_cover_saved">Đã lưu ảnh bìa trên thiết bị này</string>
+    <string name="playlist_cover_failed">Không dùng được hình ảnh đó</string>
+    <string name="settings_group_remote">Thông báo và thống kê</string>
+    <string name="remote_stats">Chia sẻ thống kê cài đặt ẩn danh</string>
+    <string name="remote_stats_subtitle">Một ID cài đặt ngẫu nhiên đếm tổng số người dùng. Không tài khoản, không dữ liệu nghe nhạc.</string>
+    <string name="remote_stats_total">Đến nay có %1$d người dùng</string>
+    <string name="remote_reset_id">Đặt lại ID cài đặt</string>
+    <string name="remote_reset_id_subtitle">Quên ID ngẫu nhiên của điện thoại này và tạo ID mới</string>
 </resources>

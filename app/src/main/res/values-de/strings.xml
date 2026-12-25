@@ -2618,4 +2618,18 @@
     <string name="glass_stage_download_model">Modelle herunterladen</string>
     <string name="use_default_cover">Standardcover verwenden</string>
     <string name="playlist_cover_reset">Standardcover wiederhergestellt</string>
+    <string name="show_player_volume">Lautstärke-Schieberegler anzeigen</string>
+    <string name="show_player_volume_subtitle">Den Lautstärke-Schieberegler unter den Transporttasten des Players anzeigen</string>
+    <string name="change_playlist_cover">Cover ändern</string>
+    <string name="playlist_cover">Playlist-Cover</string>
+    <string name="choose_from_gallery">Aus der Galerie wählen</string>
+    <string name="playlist_cover_hint">Ziehen zum Verschieben, mit zwei Fingern zoomen</string>
+    <string name="playlist_cover_saved">Cover auf diesem Gerät gespeichert</string>
+    <string name="playlist_cover_failed">Dieses Bild konnte nicht verwendet werden</string>
+    <string name="settings_group_remote">Ankündigungen und Statistiken</string>
+    <string name="remote_stats">Anonyme Installationsstatistiken teilen</string>
+    <string name="remote_stats_subtitle">Eine zufällige Installations-ID zählt die Gesamtzahl der Nutzer. Kein Konto, keine Hördaten.</string>
+    <string name="remote_stats_total">Bisher %1$d Nutzer</string>
+    <string name="remote_reset_id">Installations-ID zurücksetzen</string>
+    <string name="remote_reset_id_subtitle">Die zufällige ID dieses Telefons vergessen und eine neue erstellen</string>
 </resources>
