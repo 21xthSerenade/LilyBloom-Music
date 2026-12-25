@@ -216,7 +216,7 @@ class AuditPlaybackLyricsTest {
     }
 
     @Test
-    fun videoArtworkKeepsStatedCoverAndSizesFallback() {
+    fun videoArtworkUsesStillAndSizesFallback() {
         val withCover = Song(
             videoId = "dQw4w9WgXcQ",
             title = "T",
@@ -225,7 +225,7 @@ class AuditPlaybackLyricsTest {
             isVideo = true,
         )
         assertEquals(
-            "https://lh3.googleusercontent.com/cover=w96-h96",
+            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
             withCover.artworkAt(96),
         )
         val withoutCover = withCover.copy(thumbnailUrl = null)
