@@ -1874,6 +1874,7 @@ private fun GlassStageLyricsColumn(
         }
         return
     }
+    val position = positionState.value
     // Recompose only when the active line actually changes, not per tick.
     val currentIndex by remember(pairs) {
         derivedStateOf {
