@@ -95,6 +95,7 @@ fun LibraryScreen(
     contentPadding: PaddingValues,
     /** The device's folders — downloads, local files. */
     links: List<LibraryLink>,
+    onLinkLongPress: (ShelfItem) -> Unit = {},
     /** The "On device" shelf under that list: the releases kept on this device whole. */
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
@@ -148,7 +149,7 @@ fun LibraryScreen(
             item(key = "replay") { replay() }
             item(key = "streak") { streak() }
             if (links.isNotEmpty()) {
-                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
+                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick, onLongPress = onLinkLongPress) }
             }
             if (deviceItems.isNotEmpty()) {
                 item(key = "shelf:$onDevice") {
@@ -344,7 +345,11 @@ private val PRIMARY_LINK_IDS = setOf("local:downloads", "local:all", "local:cach
 
 /** The device folders: Downloads, Local Music. */
 @Composable
-private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Unit) {
+private fun LibraryLinkList(
+    links: List<LibraryLink>,
+    onClick: (ShelfItem) -> Unit,
+    onLongPress: (ShelfItem) -> Unit,
+) {
     val tiles = links.filter { it.item.browseId in PRIMARY_LINK_IDS }
     val rows = links.filter { it.item.browseId !in PRIMARY_LINK_IDS }
     Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(top = 18.dp, bottom = 24.dp)) {
@@ -354,7 +359,12 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                 modifier = Modifier.padding(bottom = LIBRARY_GRID_SPACING),
             ) {
                 rowLinks.forEach { link ->
-                    LibraryLinkTile(link, onClick = { onClick(link.item) }, modifier = Modifier.weight(1f))
+                    LibraryLinkTile(
+                        link,
+                        onClick = { onClick(link.item) },
+                        onLongPress = { onLongPress(link.item) },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 if (rowLinks.size == 1) Spacer(Modifier.weight(1f))
             }
@@ -388,34 +398,57 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
 
 /** One large folder tile: neutral glyph disc, name, and its count (or subtitle). */
 @Composable
-private fun LibraryLinkTile(link: LibraryLink, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun LibraryLinkTile(
+    link: LibraryLink,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
-    Column(
+    val image = link.item.thumbnailUrl
+    Box(
         modifier = modifier
             .heightIn(min = 118.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
     ) {
-        LibraryLinkGlyph(link)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = link.item.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = link.count?.let { "$it songs" } ?: link.item.subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (image != null) {
+            AsyncImage(
+                model = image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.58f)),
+                    ),
+                ),
+            )
+        }
+        Column(Modifier.padding(16.dp)) {
+            LibraryLinkGlyph(link, onImage = image != null)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = link.item.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (image != null) Color.White else MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = link.count?.let { "$it songs" } ?: link.item.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (image != null) Color.White.copy(alpha = 0.82f)
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -461,12 +494,16 @@ private fun LibraryLinkRow(link: LibraryLink, onClick: () -> Unit) {
 
 /** A folder's glyph in a neutral disc; a service logo is tinted the same way. */
 @Composable
-private fun LibraryLinkGlyph(link: LibraryLink) {
+private fun LibraryLinkGlyph(link: LibraryLink, onImage: Boolean = false) {
     Box(
         modifier = Modifier
             .size(LINK_ICON_DISC_SIZE)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f), CircleShape)
+            .background(
+                if (onImage) Color.White.copy(alpha = 0.20f)
+                else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f),
+                CircleShape,
+            )
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -474,14 +511,14 @@ private fun LibraryLinkGlyph(link: LibraryLink) {
             Icon(
                 painter = painterResource(link.logo),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = if (onImage) Color.White else MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(LINK_ICON_SIZE),
             )
         } else {
             Icon(
                 imageVector = link.icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = if (onImage) Color.White else MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(LINK_ICON_SIZE),
             )
         }

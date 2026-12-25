@@ -85,6 +85,7 @@ data class PlaylistCoverTarget(
     val title: String,
     /** The artwork the playlist shows without a custom cover. */
     val fallbackThumbnailUrl: String?,
+    val heading: String? = null,
 )
 
 /**
@@ -226,7 +227,7 @@ fun PlaylistCoverFlow(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.playlist_cover),
+                        text = target.heading ?: stringResource(R.string.playlist_cover),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,

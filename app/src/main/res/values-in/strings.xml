@@ -1373,6 +1373,7 @@
     <string name="cached_songs_empty">Belum ada lagu dalam cache. Lagu yang kamu putar dari YouTube atau JioSaavn akan muncul di sini.</string>
     <string name="videos">Video</string>
     <string name="cached_videos_empty">Belum ada video dalam cache. Video musik resmi yang kamu putar akan muncul di sini.</string>
+    <string name="library_card_image">Gambar kartu</string>
     <string name="cached_song_partial">Sebagian</string>
     <string name="remove_from_cache">Hapus dari cache</string>
     <string name="cached_song_remove">Hapus</string>

@@ -25,6 +25,8 @@ object PlaylistCoverStore {
     /** The folder under `filesDir` the covers live in. */
     const val DIR_NAME = "playlist_covers"
 
+    val LIBRARY_CARD_IDS = setOf("local:downloads", "local:all", "local:cache")
+
     private val lock = Any()
     private var dir: File? = null
 
@@ -64,6 +66,7 @@ object PlaylistCoverStore {
                     else -> null
                 }
             }
+            id in LIBRARY_CARD_IDS -> "library:$id"
             id.startsWith("VL") && id.length > 2 && ':' !in id -> "yt:" + id.removePrefix("VL")
             else -> null
         }

@@ -34,6 +34,7 @@ import com.lilybloom.music.ui.components.ReplayCardRowSkeleton
 import com.lilybloom.music.ui.replay.ReplayCardRow
 import com.lilybloom.music.ui.replay.ReplayHeroCard
 import com.lilybloom.music.ui.replay.ReplayStoryPage
+import com.lilybloom.music.ui.components.rememberPlaylistCoverModel
 
 /** The phone's folders, drawn as tiles under the stats: Downloads, Local Music. */
 @Composable
@@ -54,17 +55,21 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
     val cachedCount by produceState<Int?>(initialValue = null) {
         value = runCatching { AudioCache.cachedSongs().size + AudioCache.cachedVideos().size }.getOrNull()
     }
+    val downloadsImage = rememberPlaylistCoverModel("local:downloads", null)
+    val localImage = rememberPlaylistCoverModel("local:all", null)
+    val cacheImage = rememberPlaylistCoverModel(CACHE_FOLDER_BROWSE_ID, null)
     fun link(
         title: String,
         subtitle: String,
         browseId: String,
         icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud,
         count: Int? = null,
+        image: String? = null,
     ) = LibraryLink(
         item = ShelfItem(
             title = title,
             subtitle = subtitle,
-            thumbnailUrl = null,
+            thumbnailUrl = image,
             videoId = null,
             browseId = browseId,
         ),
@@ -77,18 +82,21 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             stringResource(R.string.downloaded_songs),
             "local:downloads",
             count = downloads.size,
+            image = downloadsImage,
         ),
         link(
             stringResource(R.string.local_music),
             stringResource(R.string.audio_files_on_device),
             "local:all",
             count = localCount,
+            image = localImage,
         ),
         link(
             stringResource(R.string.cached_songs),
             stringResource(R.string.cached_songs_subtitle),
             CACHE_FOLDER_BROWSE_ID,
             count = cachedCount,
+            image = cacheImage,
         ),
         link(
             stringResource(R.string.poster_title),

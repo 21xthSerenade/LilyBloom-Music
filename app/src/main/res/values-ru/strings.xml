@@ -1397,6 +1397,7 @@
     <string name="cached_songs_empty">Кэшированных треков пока нет. Здесь появятся треки, которые вы слушаете из YouTube или JioSaavn.</string>
     <string name="videos">Видео</string>
     <string name="cached_videos_empty">Кэшированных видео пока нет. Официальные музыкальные видео, которые вы воспроизводите, появятся здесь.</string>
+    <string name="library_card_image">Изображение карточки</string>
     <string name="cached_song_partial">Частично</string>
     <string name="remove_from_cache">Удалить из кеша</string>
     <string name="cached_song_remove">Удалить</string>

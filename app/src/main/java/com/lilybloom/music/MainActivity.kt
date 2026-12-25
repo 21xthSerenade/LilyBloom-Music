@@ -3025,6 +3025,16 @@ private fun LilyBloomApp(
                                 links = libraryLinks(
                                     historyCount = (historyState as? UiState.Success)?.data?.size,
                                 ),
+                                onLinkLongPress = { item ->
+                                    if (item.browseId in setOf("local:downloads", "local:all", CACHE_FOLDER_BROWSE_ID)) {
+                                        coverTarget = PlaylistCoverTarget(
+                                            rawId = item.browseId.orEmpty(),
+                                            title = item.title,
+                                            fallbackThumbnailUrl = null,
+                                            heading = context.getString(R.string.library_card_image),
+                                        )
+                                    }
+                                },
                                 deviceItems = libraryDeviceItems(downloadedReleases)
                                     .map { it.withPlaylistCover() } + localPlaylistItems,
                             )

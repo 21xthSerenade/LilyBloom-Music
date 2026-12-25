@@ -1366,6 +1366,7 @@
     <string name="cached_songs_empty">Aucun titre en cache pour l’instant. Les titres lus depuis YouTube ou JioSaavn apparaîtront ici.</string>
     <string name="videos">Vidéos</string>
     <string name="cached_videos_empty">Aucune vidéo en cache pour le moment. Les clips officiels que vous lirez apparaîtront ici.</string>
+    <string name="library_card_image">Image de la carte</string>
     <string name="cached_song_partial">Partiel</string>
     <string name="remove_from_cache">Retirer du cache</string>
     <string name="cached_song_remove">Retirer</string>

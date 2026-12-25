@@ -1400,6 +1400,7 @@
     <string name="cached_songs_empty">No cached songs yet. Songs you play from YouTube or JioSaavn will show up here.</string>
     <string name="videos">Videos</string>
     <string name="cached_videos_empty">No cached videos yet. Official music videos you play will show up here.</string>
+    <string name="library_card_image">Card image</string>
     <string name="cached_song_partial">Partial</string>
     <string name="remove_from_cache">Remove from cache</string>
     <string name="remove_from_history">Remove from history</string>

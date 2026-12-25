@@ -1370,6 +1370,7 @@
     <string name="cached_songs_empty">Ainda não há músicas em cache. As músicas que você tocar do YouTube ou JioSaavn aparecerão aqui.</string>
     <string name="videos">Vídeos</string>
     <string name="cached_videos_empty">Ainda não há vídeos em cache. Os videoclipes oficiais que você reproduzir aparecerão aqui.</string>
+    <string name="library_card_image">Imagem do cartão</string>
     <string name="cached_song_partial">Parcial</string>
     <string name="remove_from_cache">Remover do cache</string>
     <string name="cached_song_remove">Remover</string>

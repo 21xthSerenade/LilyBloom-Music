@@ -1365,6 +1365,7 @@
     <string name="cached_songs_empty">Noch keine zwischengespeicherten Songs. Songs, die du von YouTube oder JioSaavn abspielst, erscheinen hier.</string>
     <string name="videos">Videos</string>
     <string name="cached_videos_empty">Noch keine Videos im Cache. Offizielle Musikvideos, die du abspielst, erscheinen hier.</string>
+    <string name="library_card_image">Kartenbild</string>
     <string name="cached_song_partial">Teilweise</string>
     <string name="remove_from_cache">Aus dem Cache entfernen</string>
     <string name="cached_song_remove">Entfernen</string>

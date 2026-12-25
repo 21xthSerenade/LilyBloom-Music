@@ -1343,6 +1343,7 @@
     <string name="cached_songs_empty">キャッシュ済みの曲はまだありません。YouTubeやJioSaavnで再生した曲がここに表示されます。</string>
     <string name="videos">動画</string>
     <string name="cached_videos_empty">キャッシュ済みの動画はまだありません。再生した公式ミュージックビデオがここに表示されます。</string>
+    <string name="library_card_image">カード画像</string>
     <string name="cached_song_partial">一部のみ</string>
     <string name="remove_from_cache">キャッシュから削除</string>
     <string name="cached_song_remove">削除</string>

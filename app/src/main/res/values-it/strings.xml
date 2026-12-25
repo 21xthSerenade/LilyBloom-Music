@@ -1304,6 +1304,7 @@
     <string name="cached_songs_empty">Ancora nessun brano in cache. I brani che riproduci da YouTube o JioSaavn appariranno qui.</string>
     <string name="videos">Video</string>
     <string name="cached_videos_empty">Nessun video nella cache. I video musicali ufficiali che riproduci appariranno qui.</string>
+    <string name="library_card_image">Immagine della scheda</string>
     <string name="cached_song_partial">Parziale</string>
     <string name="remove_from_cache">Rimuovi dalla cache</string>
     <string name="cached_song_remove">Rimuovi</string>
