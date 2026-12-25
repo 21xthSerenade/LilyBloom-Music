@@ -182,6 +182,8 @@ class ModelsTest {
             video.copy(thumbnailUrl = "file:///covers/koiiro.jpg").artworkAt(1200),
         )
         assertEquals(null, video.copy(isVideo = false, thumbnailUrl = null).artworkAt(1200))
+        assertEquals("https://lh3.googleusercontent.com/abc=w1200-h1200", video.audioArtworkAt(1200))
+        assertEquals(null, stated.audioArtworkAt(1200))
     }
 
     @Test

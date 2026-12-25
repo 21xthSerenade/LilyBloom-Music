@@ -160,6 +160,13 @@ fun Song.artworkAt(px: Int): String? {
     return stated.artworkAt(px)
 }
 
+/** Audio cover only; a video still is never promoted to artwork. */
+fun Song.audioArtworkAt(px: Int): String? {
+    val stated = thumbnailUrl?.takeIf { it.isNotBlank() } ?: return null
+    if (isYouTubeThumbnailHost(stated)) return null
+    return stated.artworkAt(px)
+}
+
 private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
 
 /** Whether a row is the track the player is on, for the now-playing highlight. */

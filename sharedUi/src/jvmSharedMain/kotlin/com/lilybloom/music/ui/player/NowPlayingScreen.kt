@@ -184,6 +184,7 @@ import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.QueueEntryIdentity
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.playback.BACK_RESTARTS_AFTER_MS
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeInputScale
@@ -350,7 +351,7 @@ fun NowPlayingScreen(
     val coverEntry = remember(song.videoId, song.queueEntryId, queue, queueIndex) {
         coverOccurrence(song, queue, queueIndex)
     }
-    val videoRenderedState = remember(song.videoId) { mutableStateOf(false) }
+    val videoRenderedState = remember(song.videoId, song.isVideo, videoMode) { mutableStateOf(false) }
     var videoRendered by videoRenderedState
     val videoAspectState = PlayerPlatform.host.musicVideoAspect.collectAsStateWithLifecycle()
     val screenOrientation = rememberScreenOrientation()
@@ -741,7 +742,7 @@ fun NowPlayingScreen(
             (fullBleedArt && playerFillsWindow(windowWidth))
         )
 
-    val sleeveArt = if (song.isVideo) song.artworkAt(ART_PX) ?: remoteArt else remoteArt
+    val sleeveArt = if (videoMode) song.artworkAt(ART_PX) else song.audioArtworkAt(ART_PX) ?: remoteArt.takeUnless { song.isVideo }
     val art = rememberPlayerArtwork(sleeveArt, trackKey = coverEntry ?: song.videoId)
     val autoMixCover = rememberAutoMixCover(coverEntry, art, artworkGate)
     val autoMixFrames = autoMixCover.framesFor(coverEntry, artworkGate)

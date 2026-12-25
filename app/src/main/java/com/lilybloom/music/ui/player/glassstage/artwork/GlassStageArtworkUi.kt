@@ -159,6 +159,7 @@ import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import android.widget.Toast
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
@@ -230,6 +231,7 @@ internal fun GlassStageArtworkOption(
 @Composable
 internal fun GlassStageArtwork(
     thumbnailUrl: String?,
+    audioThumbnailUrl: String?,
     videoId: String,
     isVideo: Boolean,
     shownIsVideo: Boolean,
@@ -269,7 +271,7 @@ internal fun GlassStageArtwork(
             if (GlassStageArtworkPolicy.artworkShown(isVideo, videoRendered)) {
                 key(artworkIdentity) {
                     AsyncImage(
-                        model = rememberGlassArtRequest(thumbnailUrl, 720),
+                        model = rememberGlassArtRequest(if (isVideo && videoId in videoUnavailable) audioThumbnailUrl else thumbnailUrl, 720),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -443,6 +445,7 @@ internal fun GlassStageSongCard(
             ) {
             GlassStageArtwork(
                 thumbnailUrl = song.artworkAt(720),
+                audioThumbnailUrl = song.audioArtworkAt(720),
                 videoId = song.videoId,
                 isVideo = isVideo,
                 shownIsVideo = shownIsVideo,

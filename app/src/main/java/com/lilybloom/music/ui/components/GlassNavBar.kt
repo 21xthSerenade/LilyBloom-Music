@@ -322,7 +322,7 @@ private fun GlassNowPlaying(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 if (showsPicture) {
-                    MiniPlayerArtwork(song, autoMixArtwork)
+                    MiniPlayerArtwork(song, autoMixArtwork, videoPicture = true)
                 } else {
                     MiniPlayerVinylArt(
                         song = song,

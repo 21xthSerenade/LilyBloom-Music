@@ -63,6 +63,7 @@ import coil3.compose.AsyncImage
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.thumbnailBorder
 import com.lilybloom.music.ui.haptics.Haptic
@@ -340,7 +341,7 @@ fun MiniPlayer(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 if (showsPicture) {
-                    MiniPlayerArtwork(song, autoMixArtwork)
+                    MiniPlayerArtwork(song, autoMixArtwork, videoPicture = true)
                 } else {
                     MiniPlayerVinylArt(
                         song = song,
@@ -452,8 +453,14 @@ fun MiniPlayer(
 }
 
 @Composable
-internal fun MiniPlayerArtwork(song: Song, autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?) {
-    val model = if (song.isVideo) song.artworkAt(ROW_ART_PX) else rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
+internal fun MiniPlayerArtwork(
+    song: Song,
+    autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+    videoPicture: Boolean = false,
+) {
+    val remote = rememberRemoteArtworkUrl(song)
+    val model = if (videoPicture) song.artworkAt(ROW_ART_PX)
+        else song.audioArtworkAt(ROW_ART_PX) ?: remote?.takeUnless { song.isVideo }?.artworkAt(ROW_ART_PX)
     val modifier = Modifier.fillMaxSize()
     key(song.videoId, song.queueEntryId, song.isVideo) {
         if (autoMixArtwork != null) {
