@@ -17,6 +17,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -99,7 +102,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -112,7 +114,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.layout.ContentScale
@@ -359,10 +360,10 @@ fun GlassStageHost(
             try {
                 val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
                 val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-v5-person.png")
-                val miganBackgroundFile = File(dir, "$key-v5-migan-background.png")
-                val blurBackgroundFile = File(dir, "$key-v5-blur-background.png")
-                val boundsFile = File(dir, "$key-v5-bounds.txt")
+                val personFile = File(dir, "$key-v6-person.png")
+                val miganBackgroundFile = File(dir, "$key-v6-migan-background.png")
+                val blurBackgroundFile = File(dir, "$key-v6-blur-background.png")
+                val boundsFile = File(dir, "$key-v6-bounds.txt")
                 suspend fun readCached(backgroundFile: File): PosterSubjectCutout? =
                     withContext(Dispatchers.IO) {
                         if (!personFile.exists() || !backgroundFile.exists() ||
@@ -469,9 +470,17 @@ fun GlassStageHost(
                             } else {
                                 blurBackgroundFile
                             }
-                            result.background?.let { bg ->
+                            if (result.background != null) {
+                                val stale = if (usedModel) {
+                                    blurBackgroundFile
+                                } else {
+                                    miganBackgroundFile
+                                }
+                                stale.delete()
                                 FileOutputStream(backgroundFile).use {
-                                    bg.compress(Bitmap.CompressFormat.PNG, 100, it)
+                                    result.background.compress(
+                                        Bitmap.CompressFormat.PNG, 100, it,
+                                    )
                                 }
                             }
                             val b = result.bounds
@@ -711,7 +720,7 @@ fun GlassStageHost(
     val stableSelectVideo = remember { { selectVideoState.value() } }
     val sheetBackdrop = rememberLayerBackdrop()
     if (stage != GlassStageStage.Active) {
-        Box(Modifier.fillMaxSize().background(Color.Black).glassStageTouchLock()) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
             Box(
                 Modifier.fillMaxSize().layerBackdrop(
                     sheetBackdrop,
@@ -809,7 +818,7 @@ fun GlassStageHost(
     val usePhoto = source == GlassStageSource.Photo && photo.bitmap != null
     val depthOn = usePhoto && depth && photo.cutout?.background != null
 
-    Box(Modifier.fillMaxSize().background(Color.Black).glassStageTouchLock()) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         Box(
             Modifier.fillMaxSize().layerBackdrop(
                 backdrop,
@@ -846,10 +855,10 @@ fun GlassStageHost(
                         videoBuffering, bufferedPercentage,
                         onModeMenu = { showModeMenu = true },
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = 11f + tilt.value.x * 3.2f
-                            rotationX = -tilt.value.y * 2.8f
-                            translationX = tilt.value.x * 13f
-                            translationY = tilt.value.y * 10f
+                            rotationY = 11f + tilt.value.x * 3.52f
+                            rotationX = -tilt.value.y * 3.08f
+                            translationX = tilt.value.x * 14.3f
+                            translationY = tilt.value.y * 11f
                             cameraDistance = 12f * density
                         },
                     )
@@ -862,10 +871,10 @@ fun GlassStageHost(
                         lyricSubMode, lyricSubLoading, ::toggleLyricSub,
                         onSettings = { openSetup() },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = -11f + tilt.value.x * 3.6f
-                            rotationX = -tilt.value.y * 3f
-                            translationX = tilt.value.x * 14f
-                            translationY = tilt.value.y * 10.5f
+                            rotationY = -11f + tilt.value.x * 3.96f
+                            rotationX = -tilt.value.y * 3.3f
+                            translationX = tilt.value.x * 15.4f
+                            translationY = tilt.value.y * 11.55f
                             cameraDistance = 12f * density
                         },
                     )
@@ -997,27 +1006,6 @@ private fun GlassStageDepthModelOverlay(
     }
 }
 
-private val GlassStageNestedScroll = object : NestedScrollConnection {
-    override fun onPostScroll(
-        consumed: Offset,
-        available: Offset,
-        source: NestedScrollSource,
-    ): Offset = available
-    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
-}
-
-/** Consume only leftover touches, so queue and sliders keep their drags. */
-private fun Modifier.glassStageTouchLock(): Modifier =
-    nestedScroll(GlassStageNestedScroll).pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                awaitPointerEvent(PointerEventPass.Final).changes.forEach {
-                    if (!it.isConsumed) it.consume()
-                }
-            }
-        }
-    }
-
 @Composable
 private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0): State<Offset> {
     val context = LocalContext.current
@@ -1065,7 +1053,7 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
                 baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.0002f
                 basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.0002f
                 fun axis(delta: Float): Float {
-                    val value = (delta / 0.28f).coerceIn(-1f, 1f)
+                    val value = (delta / 0.2545f).coerceIn(-1f, 1f)
                     return if (kotlin.math.abs(value) < 0.012f) 0f else value
                 }
                 val target = Offset(
@@ -1074,8 +1062,8 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
                 )
                 // Low-pass smoothing: responsive, no jitter at rest.
                 tilt = Offset(
-                    tilt.x + (target.x - tilt.x) * 0.28f,
-                    tilt.y + (target.y - tilt.y) * 0.28f,
+                    tilt.x + (target.x - tilt.x) * 0.308f,
+                    tilt.y + (target.y - tilt.y) * 0.308f,
                 )
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -1194,8 +1182,8 @@ private fun GlassStageBase(
                 modifier = Modifier.align(Alignment.Center).offset(x = (-24).dp)
                     .size(artSize).clip(RoundedCornerShape(20.dp))
                     .graphicsLayer {
-                        translationX = tilt.value.x * -19f
-                        translationY = tilt.value.y * -13f
+                        translationX = tilt.value.x * -20.9f
+                        translationY = tilt.value.y * -14.3f
                     },
             )
         }
@@ -1251,6 +1239,8 @@ private fun GlassStageBase(
                         scaleX = 1.04f
                         scaleY = 1.04f
                     }
+                    translationX = tilt.value.x * -4.4f
+                    translationY = tilt.value.y * -3.3f
                 },
         )
         val cutout = photo.cutout
@@ -1273,12 +1263,14 @@ private fun GlassStageBase(
                         with(dens) { (rect.height * (b.bottom - b.top)).toDp() },
                     )
                     .graphicsLayer {
-                        rotationY = tilt.value.x * 2.8f
-                        rotationX = -tilt.value.y * 2.4f
-                        translationX = tilt.value.x * 12f
-                        translationY = tilt.value.y * 9f
-                        scaleX = 1.015f
-                        scaleY = 1.015f
+                        rotationY = tilt.value.x * 3.08f
+                        rotationX = -tilt.value.y * 2.64f
+                        translationX = tilt.value.x * 13.2f
+                        translationY = tilt.value.y * 9.9f
+                        // Match the landscape background scale, then parallax.
+                        val baseScale = if (landscapeCover) 1.04f else 1f
+                        scaleX = baseScale * 1.015f
+                        scaleY = baseScale * 1.015f
                         cameraDistance = 14f * density
                     },
             )
@@ -1621,22 +1613,8 @@ private fun GlassStagePanel(
         modifier
             .then(
                 if (brightPanel) {
-                    Modifier
-                        .shadow(
-                            elevation = 34.dp,
-                            shape = RoundedCornerShape(28.dp),
-                            ambientColor = Color.Black.copy(alpha = 0.42f),
-                            spotColor = Color.Black.copy(alpha = 0.42f),
-                        )
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Black.copy(alpha = 0.42f),
-                                    Color.Black.copy(alpha = 0.30f),
-                                ),
-                            ),
-                            RoundedCornerShape(28.dp),
-                        )
+                    // Bright photo: blur like the song card, no flat box.
+                    Modifier.glassStageSurface(style, RoundedCornerShape(28.dp))
                 } else {
                     Modifier
                 },
@@ -1783,6 +1761,9 @@ private fun GlassStageLyricsColumn(
     val currentStyle = MaterialTheme.typography.titleLarge.copy(lineHeight = 27.sp)
     val lineStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp)
     val subStyle = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp)
+    // Spring the column up one row on each line change; highlight stays row two.
+    val lineShift = remember { Animatable(0f) }
+    var shownIndex by remember { mutableStateOf(currentIndex) }
     BoxWithConstraints(modifier.clip(RoundedCornerShape(12.dp))) {
         val textWidthPx = with(density) { (maxWidth - 16.dp).toPx() }.toInt().coerceAtLeast(1)
         fun measured(text: String, style: TextStyle, max: Int): Float =
@@ -1820,8 +1801,19 @@ private fun GlassStageLyricsColumn(
             last++
             used += 5f + cachedHeight(last)
         }
+        LaunchedEffect(currentIndex) {
+            if (currentIndex == shownIndex + 1) {
+                lineShift.snapTo(cachedHeight(first) + 5f)
+                lineShift.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 210f))
+            } else if (currentIndex != shownIndex) {
+                lineShift.snapTo(0f)
+            }
+            shownIndex = currentIndex
+        }
         Column(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().graphicsLayer {
+                translationY = with(density) { lineShift.value.dp.toPx() }
+            },
             verticalArrangement = Arrangement.spacedBy(5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1830,22 +1822,28 @@ private fun GlassStageLyricsColumn(
                 val (line, sub) = pairs[index]
                 val current = index == currentIndex
                 val edge = (index == first && currentIndex > 0) || index == last
+                val rowAlpha by animateFloatAsState(
+                    when {
+                        edge -> 0.34f
+                        !current -> 0.42f
+                        else -> 1f
+                    },
+                    spring(dampingRatio = 0.9f, stiffness = 260f),
+                    label = "lyricAlpha",
+                )
+                val rowBlur by animateFloatAsState(
+                    when {
+                        edge -> 2.8f
+                        !current -> 1.6f
+                        else -> 0f
+                    },
+                    spring(dampingRatio = 0.9f, stiffness = 260f),
+                    label = "lyricBlur",
+                )
                 Column(
                     Modifier.fillMaxWidth()
-                        .then(
-                            when {
-                                edge -> Modifier.blur(2.8.dp)
-                                !current -> Modifier.blur(1.6.dp)
-                                else -> Modifier
-                            },
-                        )
-                        .graphicsLayer {
-                            alpha = when {
-                                edge -> 0.34f
-                                !current -> 0.42f
-                                else -> 1f
-                            }
-                        }
+                        .then(if (rowBlur > 0.05f) Modifier.blur(rowBlur.dp) else Modifier)
+                        .graphicsLayer { alpha = rowAlpha }
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             if (durationMs > 0L) {

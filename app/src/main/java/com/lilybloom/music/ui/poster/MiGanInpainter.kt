@@ -232,7 +232,7 @@ internal object MiGanInpainter {
         val height = photo.height
         val subjectPixels = IntArray(width * height)
         subject.getPixels(subjectPixels, 0, width, 0, 0, width, height)
-        val alpha = IntArray(subjectPixels.size) { Color.alpha(subjectPixels[it]) }
+        val alpha = IntArray(subjectPixels.size) { if (Color.alpha(subjectPixels[it]) > 12) 255 else 0 }
         var left = width
         var right = -1
         var top = height
@@ -268,7 +268,7 @@ internal object MiGanInpainter {
         cropRight = cropLeft + side - 1
         cropBottom = cropTop + side - 1
 
-        val radius = (side / 96).coerceIn(6, 18)
+        val radius = (side / 48).coerceIn(12, 36)
         val dilated = dilateAlpha(alpha, width, height, radius)
         val crop = Bitmap.createBitmap(photo, cropLeft, cropTop, side, side)
         val scaledPhoto = Bitmap.createScaledBitmap(crop, SIZE, SIZE, true)
@@ -292,7 +292,7 @@ internal object MiGanInpainter {
         val plane = SIZE * SIZE
         val input = FloatArray(plane * 4)
         for (i in 0 until plane) {
-            val keep = if (Color.red(scaledMaskPixels[i]) > 24) 0f else 1f
+            val keep = if (Color.red(scaledMaskPixels[i]) > 8) 0f else 1f
             val pixel = photoPixels[i]
             input[i] = keep - 0.5f
             input[plane + i] = (Color.red(pixel) / 127.5f - 1f) * keep
@@ -373,7 +373,8 @@ internal object MiGanInpainter {
             for (x in 0 until prepared.cropWidth) {
                 val hole = prepared.holeAlpha[sourceRow + x]
                 if (hole <= 2) continue
-                val raw = (hole / 64f).coerceIn(0f, 1f)
+                // Hard-replace the hole; feather only its outer edge.
+                val raw = (hole / 128f).coerceIn(0f, 1f)
                 val t = raw * raw * (3f - 2f * raw)
                 val from = pixels[targetRow + x]
                 val to = generatedCrop[sourceRow + x]
