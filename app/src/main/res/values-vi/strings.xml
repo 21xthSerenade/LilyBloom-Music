@@ -1280,6 +1280,8 @@
     <string name="cached_songs">Bài hát đã lưu bộ nhớ đệm</string>
     <string name="cached_songs_subtitle">Bài hát từ YouTube và JioSaavn trong bộ nhớ đệm</string>
     <string name="cached_songs_empty">Chưa có bài hát nào trong bộ nhớ đệm. Bài hát bạn phát từ YouTube hoặc JioSaavn sẽ hiện ở đây.</string>
+    <string name="videos">Video</string>
+    <string name="cached_videos_empty">Chưa có video trong bộ nhớ đệm. Video âm nhạc chính thức bạn phát sẽ xuất hiện ở đây.</string>
     <string name="cached_song_partial">Một phần</string>
     <string name="remove_from_cache">Xóa khỏi bộ nhớ đệm</string>
     <string name="cached_song_remove">Xóa</string>

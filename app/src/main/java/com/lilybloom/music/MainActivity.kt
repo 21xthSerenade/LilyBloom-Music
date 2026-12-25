@@ -5363,7 +5363,11 @@ private fun DetailRoutePage(
             },
             onDownload = if (isCache) downloadFromCache else null,
             onRemoveFromCache = if (isCache) removeFromCache else null,
-            tabs = if (isDevice) LocalFolderTab.DEVICE else LocalFolderTab.BASIC,
+            tabs = when {
+                isDevice -> LocalFolderTab.DEVICE
+                isCache -> LocalFolderTab.CACHE
+                else -> LocalFolderTab.BASIC
+            },
             playlists = if (isDevice) offlinePlaylistGroups else emptyList(),
             onCreatePlaylist = if (isDevice) ({ onCreatingOfflinePlaylist() }) else null,
         )

@@ -1340,6 +1340,8 @@
     <string name="cached_songs">已缓存的歌曲</string>
     <string name="cached_songs_subtitle">歌曲缓存中的 YouTube 和 JioSaavn 歌曲</string>
     <string name="cached_songs_empty">还没有已缓存的歌曲。你从 YouTube 或 JioSaavn 播放的歌曲会显示在这里。</string>
+    <string name="videos">视频</string>
+    <string name="cached_videos_empty">暂无缓存视频。你播放的官方音乐视频会显示在这里。</string>
     <string name="cached_song_partial">部分</string>
     <string name="remove_from_cache">从缓存中移除</string>
     <string name="cached_song_remove">移除</string>

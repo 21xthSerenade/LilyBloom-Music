@@ -124,6 +124,7 @@ class LocalFolder(
 
 enum class LocalFolderTab {
     SONGS,
+    VIDEO,
     ARTISTS,
     ALBUMS,
 
@@ -138,8 +139,11 @@ enum class LocalFolderTab {
         /** Every folder's: the three readings any set of tracks has. */
         val BASIC = listOf(SONGS, ARTISTS, ALBUMS)
 
+        /** Cached songs: audio and music videos in one pool. */
+        val CACHE = listOf(SONGS, VIDEO, ARTISTS, ALBUMS)
+
         /** Local Music's: the whole device, so its playlists and directories too. */
-        val DEVICE = entries.toList()
+        val DEVICE = listOf(SONGS, ARTISTS, ALBUMS, PLAYLISTS, FOLDERS)
     }
 }
 
@@ -199,7 +203,7 @@ fun rememberLocalFolderGroups(
         title.contains(query, ignoreCase = true) ||
         subtitle.contains(query, ignoreCase = true)
     when (tab) {
-        LocalFolderTab.SONGS -> emptyList()
+        LocalFolderTab.SONGS, LocalFolderTab.VIDEO -> emptyList()
         LocalFolderTab.ARTISTS -> LocalGroups.artistsOf(browseId, songs).filter { it.matches() }
         LocalFolderTab.ALBUMS -> LocalGroups.albumsOf(browseId, songs, folder.collections).filter { it.matches() }
         LocalFolderTab.PLAYLISTS -> folder.playlists.filter { it.matches() }
@@ -242,8 +246,14 @@ internal fun LazyListScope.localFolderItems(
     }
 
     val grid = folder.viewType == LibraryViewType.GRID
+    val visibleSongs = when {
+        LocalFolderTab.VIDEO !in tabs -> songs
+        state.tab == LocalFolderTab.VIDEO -> songs.filter { it.isVideo }
+        state.tab == LocalFolderTab.SONGS -> songs.filterNot { it.isVideo }
+        else -> songs
+    }
     val empty = when (state.tab) {
-        LocalFolderTab.SONGS -> songs.isEmpty()
+        LocalFolderTab.SONGS, LocalFolderTab.VIDEO -> visibleSongs.isEmpty()
         else -> groups.isEmpty()
     }
     if (empty) {
@@ -251,6 +261,8 @@ internal fun LazyListScope.localFolderItems(
             MessageState(
                 if (query.isNotBlank()) {
                     stringResource(R.string.nothing_matches, query)
+                } else if (state.tab == LocalFolderTab.VIDEO) {
+                    stringResource(R.string.cached_videos_empty)
                 } else if (state.tab == LocalFolderTab.ALBUMS) {
                     stringResource(R.string.no_local_albums)
                 } else if (state.tab == LocalFolderTab.FOLDERS) {
@@ -264,7 +276,7 @@ internal fun LazyListScope.localFolderItems(
     }
 
     val songClick: (Int) -> Unit = { index ->
-        if (state.selecting) state.toggle(songs[index]) else onSongClick(songs, index)
+        if (state.selecting) state.toggle(visibleSongs[index]) else onSongClick(visibleSongs, index)
     }
     val songHold: (Song) -> Unit = { song ->
         if (folder.selectable) state.select(song) else onSongLongPress(song)
@@ -276,11 +288,11 @@ internal fun LazyListScope.localFolderItems(
         if (folder.selectable && group.type != BrowseType.OTHER) state.select(group) else folder.onGroupLongPress(group)
     }
 
-    val isCurrentRow = playingRowMatcher(songs, currentSong)
+    val isCurrentRow = playingRowMatcher(visibleSongs, currentSong)
     when (state.tab) {
-        LocalFolderTab.SONGS -> if (grid) {
-            gridRows(songs.indices.toList(), columns, key = { "song-${songs[it].videoId}-$it" }) { index ->
-                val song = songs[index]
+        LocalFolderTab.SONGS, LocalFolderTab.VIDEO -> if (grid) {
+            gridRows(visibleSongs.indices.toList(), columns, key = { "song-${visibleSongs[it].videoId}-$it" }) { index ->
+                val song = visibleSongs[index]
                 SongGridCard(
                     song = song,
                     selected = song.videoId in state.selectedIds,
@@ -292,7 +304,7 @@ internal fun LazyListScope.localFolderItems(
                 )
             }
         } else {
-            itemsIndexed(songs, key = { index, song -> "song-${song.videoId}-$index" }) { index, song ->
+            itemsIndexed(visibleSongs, key = { index, song -> "song-${song.videoId}-$index" }) { index, song ->
                 SongRow(
                     song = song,
                     selected = song.videoId in state.selectedIds,
@@ -308,11 +320,11 @@ internal fun LazyListScope.localFolderItems(
                     onLongPress = { songHold(song) },
                     onMore = { onSongLongPress(song) },
                     onSwipeToQueue = { onSongSwipe(song) },
-                    trailing = folder.onDownload?.let { download ->
+                    trailing = folder.onDownload?.takeUnless { song.isVideo }?.let { download ->
                         { RowDownloadButton(song, palette) { download(listOf(song)) } }
                     },
                 )
-                if (index < songs.lastIndex) FolderDivider(palette)
+                if (index < visibleSongs.lastIndex) FolderDivider(palette)
             }
         }
 
@@ -356,6 +368,7 @@ internal fun LazyListScope.localFolderItems(
 private fun LocalFolderTab.label(): String = stringResource(
     when (this) {
         LocalFolderTab.SONGS -> R.string.songs
+        LocalFolderTab.VIDEO -> R.string.videos
         LocalFolderTab.ARTISTS -> R.string.artists
         LocalFolderTab.ALBUMS -> R.string.albums
         LocalFolderTab.PLAYLISTS -> R.string.playlists

@@ -52,7 +52,7 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
         }
     }
     val cachedCount by produceState<Int?>(initialValue = null) {
-        value = runCatching { AudioCache.cachedSongs().size }.getOrNull()
+        value = runCatching { AudioCache.cachedSongs().size + AudioCache.cachedVideos().size }.getOrNull()
     }
     fun link(
         title: String,

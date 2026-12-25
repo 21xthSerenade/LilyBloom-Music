@@ -2595,7 +2595,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The Cached songs folder: the YouTube and JioSaavn tracks the song cache is holding. */
     private suspend fun cachedSongsState(): UiState<List<Song>> {
-        val songs = AudioCache.cachedSongs().map { it.song }
+        val songs = AudioCache.cachedSongs().map { it.song } + AudioCache.cachedVideos().map { it.song }
         return if (songs.isEmpty()) UiState.Error(text(R.string.cached_songs_empty)) else UiState.Success(songs)
     }
 

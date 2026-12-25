@@ -1340,6 +1340,8 @@
     <string name="cached_songs">已快取的歌曲</string>
     <string name="cached_songs_subtitle">歌曲快取中的 YouTube 和 JioSaavn 歌曲</string>
     <string name="cached_songs_empty">還沒有已快取的歌曲。你從 YouTube 或 JioSaavn 播放的歌曲會顯示在這裡。</string>
+    <string name="videos">影片</string>
+    <string name="cached_videos_empty">暫無快取影片。你播放的官方音樂影片會顯示在這裡。</string>
     <string name="cached_song_partial">部分</string>
     <string name="remove_from_cache">從快取中移除</string>
     <string name="cached_song_remove">移除</string>

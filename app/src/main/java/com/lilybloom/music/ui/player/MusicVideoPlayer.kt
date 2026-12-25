@@ -46,6 +46,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.ChunkedDataSource
 import com.lilybloom.music.playback.MusicOnlyPlayback
+import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.ui.player.MusicVideoDiagnosticsUi
 import com.lilybloom.music.ui.rememberIsForeground
@@ -540,6 +541,11 @@ object MusicVideoEngine {
         val generation = loadGeneration
         if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
         loadedId = videoId
+        controller?.currentMediaItem?.toSong()?.let { current ->
+            AudioCache.noteVideo(
+                current.copy(videoId = videoId, isVideo = true, isOfficialMusicVideo = true),
+            )
+        }
         val cap = capFor(videoId)
         loadedCap = cap
         triedFormats += "cap=${cap}p"

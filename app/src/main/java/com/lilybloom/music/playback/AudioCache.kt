@@ -501,11 +501,69 @@ object AudioCache {
         }.sortedByDescending { it.lastUsedMs }
     }
 
+    /** Tags music-video bytes in the shared pool for the Video tab. */
+    fun noteVideo(song: Song) {
+        if (song.videoId.isBlank()) return
+        notedSongs[song.videoId] = song
+        if (!::cache.isInitialized) return
+        scope.launch {
+            cache.keys.filter { it.startsWith("music-video:${song.videoId}:") }.forEach { key ->
+                runCatching {
+                    cache.applyContentMetadataMutations(
+                        key,
+                        ContentMetadataMutations().also { describe(it, song, null) },
+                    )
+                }
+            }
+        }
+    }
+
+    /** Music videos held in the shared pool, newest first. */
+    suspend fun cachedVideos(): List<CachedSong> = withContext(Dispatchers.IO) {
+        if (!::cache.isInitialized) return@withContext emptyList()
+        val byVideo = LinkedHashMap<String, MutableList<String>>()
+        cache.keys.filter { it.startsWith("music-video:") }.forEach { key ->
+            val videoId = key.removePrefix("music-video:").substringBefore(':')
+            if (videoId.isNotBlank()) byVideo.getOrPut(videoId) { mutableListOf() } += key
+        }
+        byVideo.mapNotNull { (videoId, keys) ->
+            val spans = keys.flatMap { cache.getCachedSpans(it) }
+                .filter { it.isCached && it.file?.exists() == true }
+            val bytes = spans.sumOf { it.length }
+            if (bytes <= 0L) return@mapNotNull null
+            val touched = spans.maxOf { it.lastTouchTimestamp }
+            fun field(name: String): String? = keys.firstNotNullOfOrNull { key ->
+                runCatching { cache.getContentMetadata(key).get(name, null as String?) }
+                    .getOrNull()?.takeIf(String::isNotBlank)
+            }
+            val noted = notedSongs[videoId]
+            CachedSong(
+                song = Song(
+                    videoId = videoId,
+                    title = field(META_TITLE) ?: noted?.title?.takeIf(String::isNotBlank) ?: videoId,
+                    artist = field(META_ARTIST) ?: noted?.artist.orEmpty(),
+                    thumbnailUrl = field(META_ART) ?: noted?.thumbnailUrl
+                        ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
+                    durationText = field(META_DURATION) ?: noted?.durationText,
+                    albumName = field(META_ALBUM) ?: noted?.albumName,
+                    downloadFormat = formatBytes(bytes),
+                    localDateAddedSeconds = touched / 1000,
+                    isVideo = true,
+                    isOfficialMusicVideo = true,
+                ),
+                origin = Origin.YOUTUBE,
+                bytes = bytes,
+                lastUsedMs = touched,
+                complete = false,
+            )
+        }.sortedByDescending { it.lastUsedMs }
+    }
+
     /** Every cache key holding a rendition of [mediaId]; see [keyFactory]. */
     private fun keysOf(mediaId: String): List<String> {
         val base = cacheKeyBaseOf(mediaId)
         return cache.keys.filter { key ->
-            key == base || key.startsWith("$base#") ||
+            key == base || key.startsWith("$base#") || key.startsWith("music-video:$mediaId:") ||
                 runCatching { cache.getContentMetadata(key).get(META_MEDIA_ID, null as String?) }
                     .getOrNull() == mediaId
         }

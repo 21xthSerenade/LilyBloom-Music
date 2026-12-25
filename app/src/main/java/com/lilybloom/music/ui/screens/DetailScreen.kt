@@ -435,7 +435,11 @@ fun DetailScreen(
 
     val folderState = folder?.state
     val folderGroups = if (folder != null && folderState != null) {
-        rememberLocalFolderGroups(page.browseId, folder, folderState.tab, rawSongs, query)
+        rememberLocalFolderGroups(
+            page.browseId, folder, folderState.tab,
+            if (LocalFolderTab.VIDEO in folder.tabs) rawSongs.filterNot { it.isVideo } else rawSongs,
+            query,
+        )
     } else {
         emptyList()
     }
