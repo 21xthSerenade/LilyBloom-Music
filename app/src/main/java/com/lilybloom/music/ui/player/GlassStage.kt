@@ -773,8 +773,8 @@ fun GlassStageHost(
                         videoBuffering, bufferedPercentage,
                         onModeMenu = { showModeMenu = true },
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = 11f + tilt.value.x * -8f
-                            rotationX = -tilt.value.y * 6f
+                            rotationY = 11f + tilt.value.x * 3.2f
+                            rotationX = -tilt.value.y * 2.8f
                             translationX = tilt.value.x * 13f
                             translationY = tilt.value.y * 10f
                             cameraDistance = 12f * density
@@ -789,10 +789,10 @@ fun GlassStageHost(
                         lyricSubMode, lyricSubLoading, ::toggleLyricSub,
                         onSettings = { openSetup() },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = -11f + tilt.value.x * 8f
-                            rotationX = -tilt.value.y * 6f
+                            rotationY = -11f + tilt.value.x * 3.6f
+                            rotationX = -tilt.value.y * 3f
                             translationX = tilt.value.x * 14f
-                            translationY = tilt.value.y * 10f
+                            translationY = tilt.value.y * 10.5f
                             cameraDistance = 12f * density
                         },
                     )
@@ -1154,10 +1154,10 @@ private fun GlassStageBase(
                         with(dens) { (rect.height * (b.bottom - b.top)).toDp() },
                     )
                     .graphicsLayer {
-                        rotationY = tilt.value.x * 3f
-                        rotationX = -tilt.value.y * 2.5f
-                        translationX = tilt.value.x * 13f
-                        translationY = tilt.value.y * 10f
+                        rotationY = tilt.value.x * 2.8f
+                        rotationX = -tilt.value.y * 2.4f
+                        translationX = tilt.value.x * 12f
+                        translationY = tilt.value.y * 9f
                         scaleX = 1.015f
                         scaleY = 1.015f
                         cameraDistance = 14f * density
