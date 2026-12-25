@@ -259,7 +259,7 @@ internal fun GlassStagePanel(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Row(
-            Modifier.padding(end = endPad).glassStageSurface(style, RoundedCornerShape(50)).padding(4.dp),
+            Modifier.offset(x = (-8).dp).padding(end = endPad).glassStageSurface(style, RoundedCornerShape(50)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             GlassStageSegment(

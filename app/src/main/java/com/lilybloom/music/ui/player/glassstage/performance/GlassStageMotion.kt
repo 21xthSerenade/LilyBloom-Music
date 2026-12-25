@@ -261,7 +261,7 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
                 baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.0002f
                 basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.0002f
                 fun axis(delta: Float): Float {
-                    val value = (delta / 0.2545f).coerceIn(-1f, 1f)
+                    val value = (delta / 0.22f).coerceIn(-1f, 1f)
                     return if (kotlin.math.abs(value) < 0.012f) 0f else value
                 }
                 val target = Offset(
@@ -270,8 +270,8 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
                 )
                 // Low-pass smoothing: responsive, no jitter at rest.
                 val next = Offset(
-                    tilt.x + (target.x - tilt.x) * 0.308f,
-                    tilt.y + (target.y - tilt.y) * 0.308f,
+                    tilt.x + (target.x - tilt.x) * 0.38f,
+                    tilt.y + (target.y - tilt.y) * 0.38f,
                 )
                 val nowMs = android.os.SystemClock.uptimeMillis()
                 if ((kotlin.math.abs(next.x - tilt.x) > 0.002f ||
