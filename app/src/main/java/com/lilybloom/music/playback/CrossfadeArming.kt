@@ -56,13 +56,13 @@ import kotlin.math.sin
 import java.util.Locale
 import com.lilybloom.music.playback.CrossfadeController.Phase
 import com.lilybloom.music.playback.CrossfadeController.Render
-import com.lilybloom.music.playback.CrossfadeController.TAG
-import com.lilybloom.music.playback.CrossfadeController.MEDIA3_READ_AHEAD_LIMIT_MS
-import com.lilybloom.music.playback.CrossfadeController.HOLD_SAFETY_MS
-import com.lilybloom.music.playback.CrossfadeController.HOLD_AHEAD_MS
-import com.lilybloom.music.playback.CrossfadeController.ARM_TIMEOUT_MS
-import com.lilybloom.music.playback.CrossfadeController.LOCK_START_MS
-import com.lilybloom.music.playback.CrossfadeController.HANDOFF_GUARD_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
+import com.lilybloom.music.playback.CrossfadeController.Companion.MEDIA3_READ_AHEAD_LIMIT_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.HOLD_SAFETY_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.HOLD_AHEAD_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.ARM_TIMEOUT_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOCK_START_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.HANDOFF_GUARD_MS
 
 /** Loads the standby player with the queue, positioned on the incoming track at the plan's. */
 internal fun CrossfadeController.begin(

@@ -337,7 +337,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
     }
 
     /** Sets a context row's words only when they change. */
-    private fun TextView.setContextText(value: String) {
+    internal fun TextView.setContextText(value: String) {
         if (text?.toString() != value) text = value
     }
 
@@ -365,7 +365,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
     /** The ask the playing track's words are currently made under. */
     internal fun currentAskKey(): String? = song?.videoId?.let(::lyricsAskKey)
 
-    private fun View.resetSlotTransform() {
+    internal fun View.resetSlotTransform() {
         translationY = 0f
         scaleX = 1f
         scaleY = 1f
@@ -407,7 +407,7 @@ internal class FloatingLyricsEngine(appContext: Context) {
         }
     }
 
-    private fun String.differsFrom(original: String): Boolean =
+    internal fun String.differsFrom(original: String): Boolean =
         trim().lowercase(Locale.ROOT) != original.trim().lowercase(Locale.ROOT)
 
     private fun <T> boundedCache(): LinkedHashMap<String, T> =

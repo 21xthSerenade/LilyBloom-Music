@@ -55,7 +55,7 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 import java.util.Locale
 import com.lilybloom.music.playback.CrossfadeController.Phase
-import com.lilybloom.music.playback.CrossfadeController.TAG
+import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
 
 
 internal fun CrossfadeController.armAutoMixVisual(out: ExoPlayer, into: ExoPlayer, nextIndex: Int, items: List<MediaItem>) {

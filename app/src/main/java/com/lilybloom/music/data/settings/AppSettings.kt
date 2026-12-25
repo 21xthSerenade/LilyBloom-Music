@@ -41,6 +41,10 @@ object AppSettings {
     /** Encrypted store for Discord, WebDAV, SMB, proxy and other credentials. */
     internal lateinit var authStore: AuthStore
 
+    internal val isPrefsInitialized: Boolean get() = ::prefs.isInitialized
+
+    internal val isAuthStoreInitialized: Boolean get() = ::authStore.isInitialized
+
     /** Quality ceilings, one per kind of connection. */
     val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
 

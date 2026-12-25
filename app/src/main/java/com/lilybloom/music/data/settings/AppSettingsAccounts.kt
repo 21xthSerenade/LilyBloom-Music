@@ -352,7 +352,7 @@ internal fun AppSettings.clearSmbImpl() {
 }
 
 internal fun AppSettings.publishSmbAuth() {
-    if (!this::prefs.isInitialized || !this::authStore.isInitialized) return
+    if (!isPrefsInitialized || !isAuthStoreInitialized) return
     com.lilybloom.music.data.smb.SmbAuth.update(
         smbHost.value,
         smbShare.value,
@@ -363,7 +363,7 @@ internal fun AppSettings.publishSmbAuth() {
 }
 
 internal fun AppSettings.publishWebDavAuth() {
-    if (!this::prefs.isInitialized || !this::authStore.isInitialized) return
+    if (!isPrefsInitialized || !isAuthStoreInitialized) return
     com.lilybloom.music.data.webdav.WebDavAuth.update(
         webdavUrl.value,
         webdavUsername.value,
@@ -415,6 +415,6 @@ internal fun AppSettings.clearDiscordAccountImpl() {
 }
 
 internal fun AppSettings.exportPrefsImpl(): Map<String, Any?> {
-    if (!this::prefs.isInitialized) return emptyMap()
+    if (!isPrefsInitialized) return emptyMap()
     return prefs.all.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
 }

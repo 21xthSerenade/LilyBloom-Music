@@ -57,16 +57,16 @@ import java.util.Locale
 import com.lilybloom.music.playback.CrossfadeController.Phase
 import com.lilybloom.music.playback.CrossfadeController.MixGeometry
 import com.lilybloom.music.playback.CrossfadeController.DeckWave
-import com.lilybloom.music.playback.CrossfadeController.MIX_VIEW_CONTEXT
-import com.lilybloom.music.playback.CrossfadeController.MIX_WAVE_BINS_PER_SECOND
-import com.lilybloom.music.playback.CrossfadeController.MIX_WAVE_MAX_BINS
-import com.lilybloom.music.playback.CrossfadeController.MIX_PREFETCH_PAD_SECONDS
-import com.lilybloom.music.playback.CrossfadeController.MIX_VIEW_FADER_POINTS
-import com.lilybloom.music.playback.CrossfadeController.MIX_WAVE_RETRY_MS
-import com.lilybloom.music.playback.CrossfadeController.MIX_PREVIEW_STALE_MS
-import com.lilybloom.music.playback.CrossfadeController.TAG
-import com.lilybloom.music.playback.CrossfadeController.ANCHOR_TOLERANCE_NANOS
-import com.lilybloom.music.playback.CrossfadeController.TEMPO_TOLERANCE
+import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_VIEW_CONTEXT
+import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_WAVE_BINS_PER_SECOND
+import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_WAVE_MAX_BINS
+import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_PREFETCH_PAD_SECONDS
+import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_VIEW_FADER_POINTS
+import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_WAVE_RETRY_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_PREVIEW_STALE_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
+import com.lilybloom.music.playback.CrossfadeController.Companion.ANCHOR_TOLERANCE_NANOS
+import com.lilybloom.music.playback.CrossfadeController.Companion.TEMPO_TOLERANCE
 
 
 internal fun CrossfadeController.mixGeometry(): MixGeometry {

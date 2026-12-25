@@ -106,8 +106,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.lilybloom.music.floating.FloatingLyricsEngine.FloatingPalette
-import com.lilybloom.music.floating.FloatingLyricsEngine.KARAOKE_POLL_MS
-import com.lilybloom.music.floating.FloatingLyricsEngine.LYRIC_BOUNDARY_REARM_TOLERANCE_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.KARAOKE_POLL_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LYRIC_BOUNDARY_REARM_TOLERANCE_MS
 
 /** System font scale, bounded the way the card's measure is. */
 internal fun FloatingLyricsEngine.lyricFontScale(): Float {

@@ -98,7 +98,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import com.lilybloom.music.island.DynamicIslandEngine.COVER_PLACEHOLDER
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.COVER_PLACEHOLDER
 
 
 internal fun DynamicIslandEngine.rebuild() {

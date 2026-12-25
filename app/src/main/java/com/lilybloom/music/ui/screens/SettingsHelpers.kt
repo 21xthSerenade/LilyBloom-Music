@@ -203,6 +203,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
 
+@Composable
 internal fun AppIconGridTile(
     modifier: Modifier = Modifier,
     selected: Boolean,

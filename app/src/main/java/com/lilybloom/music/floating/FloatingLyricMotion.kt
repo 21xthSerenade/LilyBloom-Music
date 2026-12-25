@@ -108,10 +108,10 @@ import kotlinx.coroutines.withContext
 import com.lilybloom.music.floating.FloatingLyricsEngine.FloatingPalette
 import com.lilybloom.music.floating.FloatingLyricsEngine.BaselineShiftSpan
 import com.lilybloom.music.floating.FloatingLyricsEngine.ShadowSpan
-import com.lilybloom.music.floating.FloatingLyricsEngine.LYRIC_LINE_CHANGE_MS
-import com.lilybloom.music.floating.FloatingLyricsEngine.LYRIC_LINE_CHANGE_MIN_MS
-import com.lilybloom.music.floating.FloatingLyricsEngine.LYRIC_FAN_STEP_MS
-import com.lilybloom.music.floating.FloatingLyricsEngine.SpannedFlag
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LYRIC_LINE_CHANGE_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LYRIC_LINE_CHANGE_MIN_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LYRIC_FAN_STEP_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.SpannedFlag
 
 /** The line change as one continuous roll, ambient's own, precise rather than approximate. */
 internal fun FloatingLyricsEngine.animateLyricLineChange(nextGapMs: Long?) {

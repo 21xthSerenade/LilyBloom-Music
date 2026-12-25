@@ -55,8 +55,8 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 import java.util.Locale
 import com.lilybloom.music.playback.CrossfadeController.Phase
-import com.lilybloom.music.playback.CrossfadeController.TAG
-import com.lilybloom.music.playback.CrossfadeController.BAIL_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
+import com.lilybloom.music.playback.CrossfadeController.Companion.BAIL_MS
 
 /** Starts [Phase.SLEEP_FADE]: the track playing right now is faded to silence on its own. */
 internal fun CrossfadeController.beginSleepFadeOut(fade: Long) {

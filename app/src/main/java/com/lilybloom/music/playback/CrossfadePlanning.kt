@@ -56,14 +56,14 @@ import kotlin.math.sin
 import java.util.Locale
 import com.lilybloom.music.playback.CrossfadeController.Phase
 import com.lilybloom.music.playback.CrossfadeController.Render
-import com.lilybloom.music.playback.CrossfadeController.MIX_PREFETCH_MS
-import com.lilybloom.music.playback.CrossfadeController.PAUSED_MARKER_STEP_MS
-import com.lilybloom.music.playback.CrossfadeController.TAG
-import com.lilybloom.music.playback.CrossfadeController.DEFAULT_SMART_FALLBACK_SECONDS
-import com.lilybloom.music.playback.CrossfadeController.ARM_LEAD_MS
-import com.lilybloom.music.playback.CrossfadeController.MEASURED_ENOUGH_TO_ENTER_ON
-import com.lilybloom.music.playback.CrossfadeController.IDLE_STEP_MS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_ARM_LEAD_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_PREFETCH_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.PAUSED_MARKER_STEP_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
+import com.lilybloom.music.playback.CrossfadeController.Companion.DEFAULT_SMART_FALLBACK_SECONDS
+import com.lilybloom.music.playback.CrossfadeController.Companion.ARM_LEAD_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.MEASURED_ENOUGH_TO_ENTER_ON
+import com.lilybloom.music.playback.CrossfadeController.Companion.IDLE_STEP_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ARM_LEAD_MS
 
 /** Arms a crossfade as the playing track runs out. */
 internal fun CrossfadeController.considerAutoTransition() {

@@ -98,10 +98,10 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import com.lilybloom.music.island.DynamicIslandEngine.ACTION_TOGGLE_EXPANDED
-import com.lilybloom.music.island.DynamicIslandEngine.ACTION_PLAY_PAUSE
-import com.lilybloom.music.island.DynamicIslandEngine.ACTION_PREVIOUS
-import com.lilybloom.music.island.DynamicIslandEngine.ACTION_NEXT
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.ACTION_TOGGLE_EXPANDED
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.ACTION_PLAY_PAUSE
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.ACTION_PREVIOUS
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.ACTION_NEXT
 
 /** The one island window's parameters: exactly the island's current bounds on the camera. */
 internal fun DynamicIslandEngine.islandWindowParams(): WindowManager.LayoutParams =

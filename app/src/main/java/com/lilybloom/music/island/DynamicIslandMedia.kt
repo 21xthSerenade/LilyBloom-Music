@@ -98,8 +98,8 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import com.lilybloom.music.island.DynamicIslandEngine.COVER_PX
-import com.lilybloom.music.island.DynamicIslandEngine.COVER_RETRY_MS
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.COVER_PX
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.COVER_RETRY_MS
 
 /** Decodes [song]'s cover at the exact rung the island draws, into [coverCache]. */
 internal fun DynamicIslandEngine.loadCoverIfNeeded(song: Song) {

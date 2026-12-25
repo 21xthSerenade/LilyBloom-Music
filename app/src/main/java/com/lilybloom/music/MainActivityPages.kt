@@ -106,10 +106,12 @@ internal fun LilyBloomAppState.RootRow() {
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                val currentVisibleEntry = visibleEntry
+                val currentDetail = detail
                 AnimatedContent(
                     targetState = when {
-                        visibleEntry != null -> AppDestination.Route(visibleEntry)
-                        detail != null -> AppDestination.Release(detail.browseId)
+                        currentVisibleEntry != null -> AppDestination.Route(currentVisibleEntry)
+                        currentDetail != null -> AppDestination.Release(currentDetail.browseId)
                         else -> AppDestination.Tab(selectedTab)
                     },
                     contentKey = { it.key },
@@ -725,10 +727,11 @@ internal fun LilyBloomAppState.RootRow() {
                     }
                 }
 
-                val isDetailVisible = detail != null &&
-                    (detail.type == BrowseType.ALBUM ||
-                        detail.type == BrowseType.PLAYLIST ||
-                        detail.type == BrowseType.ARTIST) &&
+                val chromeDetail = detail
+                val isDetailVisible = chromeDetail != null &&
+                    (chromeDetail.type == BrowseType.ALBUM ||
+                        chromeDetail.type == BrowseType.PLAYLIST ||
+                        chromeDetail.type == BrowseType.ARTIST) &&
                     !isLocalDetail
                 val chromePageColor = if (isDetailVisible) {
                     detailPalette.background

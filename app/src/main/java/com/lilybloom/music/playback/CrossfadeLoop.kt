@@ -56,18 +56,18 @@ import kotlin.math.sin
 import java.util.Locale
 import com.lilybloom.music.playback.CrossfadeController.Phase
 import com.lilybloom.music.playback.CrossfadeController.LyricSpans
-import com.lilybloom.music.playback.CrossfadeController.TAG
-import com.lilybloom.music.playback.CrossfadeController.LOOP_SETUP_SECONDS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_ARM_LEAD_MS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_MIN_LEAD_MS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_BUILD_TIMEOUT_MS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_ALIGN_SETTLE_SECONDS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_ALIGN_ROUNDS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_ALIGN_SAMPLES
-import com.lilybloom.music.playback.CrossfadeController.LOOP_ALIGN_SAMPLE_MS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_END_MARGIN_SECONDS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_WRAP_MS
-import com.lilybloom.music.playback.CrossfadeController.LOOP_ANNOUNCE_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_SETUP_SECONDS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ARM_LEAD_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_MIN_LEAD_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_BUILD_TIMEOUT_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ALIGN_SETTLE_SECONDS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ALIGN_ROUNDS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ALIGN_SAMPLES
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ALIGN_SAMPLE_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_END_MARGIN_SECONDS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_WRAP_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ANNOUNCE_MS
 
 /** Asks for [item]'s synced lyrics once; a loop they vouch for needs no vocal mask. */
 internal fun CrossfadeController.askLyrics(item: MediaItem, durationMs: Long) {

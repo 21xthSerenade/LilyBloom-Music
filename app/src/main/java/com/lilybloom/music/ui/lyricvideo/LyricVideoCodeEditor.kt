@@ -58,10 +58,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Layer
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.FlexShot
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.LINE_HEIGHT
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.CODE_WINDOW_LINES
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.CODE_LINE_GAP
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.CODE_PREVIEW_NEIGHBOUR_SCALE
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.LINE_HEIGHT
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.CODE_WINDOW_LINES
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.CODE_LINE_GAP
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.CODE_PREVIEW_NEIGHBOUR_SCALE
 
 
 internal fun LyricVideoPainter.drawStaging(

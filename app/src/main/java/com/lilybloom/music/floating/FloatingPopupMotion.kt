@@ -105,8 +105,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.lilybloom.music.floating.FloatingLyricsEngine.BUBBLE_SIZE_DP
-import com.lilybloom.music.floating.FloatingLyricsEngine.WRAP
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.BUBBLE_SIZE_DP
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.WRAP
 
 /** Dragging the header moves the popup; the place is remembered. */
 internal fun FloatingLyricsEngine.attachPopupDrag(header: LinearLayout) {

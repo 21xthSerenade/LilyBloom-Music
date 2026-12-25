@@ -111,7 +111,7 @@ internal fun AmbientActivity.subLines(): List<LyricLine>? {
 
 /** Fills the slots around the line being sung. */
 internal fun AmbientActivity.updateLyricWindow() {
-    if (!this::lyricViews.isInitialized || lyricViews.isEmpty()) return
+    if (!lyricViewsInitialized || lyricViews.isEmpty()) return
     val centre = lyricViews.size / 2
     val now = SystemClock.elapsedRealtime()
     val lines = originalLines()
@@ -240,7 +240,7 @@ internal fun AmbientActivity.cancelLyricBoundary() {
 
 /** The line change in the style's motion: roll, fade, slide, scale or still. */
 internal fun AmbientActivity.animateLyricLineChange(nextGapMs: Long?) {
-    if (!this::lyricWindow.isInitialized || lyricViews.isEmpty()) return
+    if (!lyricWindowInitialized || lyricViews.isEmpty()) return
     when (style.motionStyle) {
         AmbientMotionStyle.NONE -> return
         AmbientMotionStyle.FADE,
@@ -334,7 +334,7 @@ internal fun AmbientActivity.animateLyricLineChange(nextGapMs: Long?) {
         container.alpha = startAlpha[slot]
     }
     lyricViews.getOrNull(centre)?.alpha = 1f
-    if (this::subLyricView.isInitialized) subLyricView.alpha = 1f
+    if (subLyricViewInitialized) subLyricView.alpha = 1f
 
     val settleMs = (if (nextGapMs == null) {
         LYRIC_LINE_CHANGE_MS
@@ -415,7 +415,7 @@ internal fun AmbientActivity.animateLyricLineSimple(nextGapMs: Long?) {
 
 /** Every lyric slot back at rest: no offset, scale or fade. */
 internal fun AmbientActivity.resetLyricSlotTransforms() {
-    if (this::lyricWindow.isInitialized) {
+    if (lyricWindowInitialized) {
         lyricWindow.animate().cancel()
         lyricWindow.translationY = 0f
         lyricWindow.translationX = 0f
@@ -431,10 +431,10 @@ internal fun AmbientActivity.resetLyricSlotTransforms() {
             }
         }
     }
-    if (this::lyricViews.isInitialized) {
+    if (lyricViewsInitialized) {
         lyricViews.getOrNull(lyricViews.size / 2)?.alpha = 1f
     }
-    if (this::subLyricView.isInitialized) subLyricView.alpha = 1f
+    if (subLyricViewInitialized) subLyricView.alpha = 1f
 }
 
 /** Stops a line roll and leaves the window at rest. */
@@ -446,7 +446,7 @@ internal fun AmbientActivity.cancelLyricLineTransition() {
 
 /** The small line under the sung one: shown only while a conversion for the sung line is. */
 internal fun AmbientActivity.setSubLyric(sub: LyricLine?, sweep: Boolean, revealed: Float) {
-    if (!this::subLyricView.isInitialized || !this::centreLyricSlot.isInitialized) return
+    if (!subLyricViewInitialized || !centreLyricSlotInitialized) return
     val shown = sub != null
     if (shown != subLyricShown) {
         subLyricShown = shown
@@ -612,7 +612,7 @@ internal fun AmbientActivity.ensureModeLines() {
 
 /** Both lyric buttons' lit state and spoken labels follow the mode. */
 internal fun AmbientActivity.updateLyricButtons() {
-    if (!this::globe.isInitialized || !this::translate.isInitialized) return
+    if (!globeInitialized || !translateInitialized) return
     val loading = modeLoading
     translate.background = AmbientStyleRender.transportBackground(
         this, style, lit = lyricMode == AmbientLyricMode.TRANSLATED,

@@ -105,10 +105,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.lilybloom.music.floating.FloatingLyricsEngine.BUBBLE_SIZE_DP
-import com.lilybloom.music.floating.FloatingLyricsEngine.DISMISS_SIZE_DP
-import com.lilybloom.music.floating.FloatingLyricsEngine.LONG_PRESS_MS
-import com.lilybloom.music.floating.FloatingLyricsEngine.TAP_MAX_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.BUBBLE_SIZE_DP
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.DISMISS_SIZE_DP
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LONG_PRESS_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.TAP_MAX_MS
 
 
 internal fun FloatingLyricsEngine.buildBubble() {

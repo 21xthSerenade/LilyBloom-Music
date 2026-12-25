@@ -117,7 +117,8 @@ internal fun LilyBloomAppState.RootBox() {
             enabled = !showUpdateDialog,
         )
 
-        val playerRaised = showNowPlaying && playerSong != null
+        val currentPlayerSong = playerSong
+        val playerRaised = showNowPlaying && currentPlayerSong != null
 
         Isolated {
             val pageMenuUp =
@@ -229,7 +230,7 @@ internal fun LilyBloomAppState.RootBox() {
                         ),
                     ) {
                         CompositionLocalProvider(LocalPlayerDock provides activeDock) {
-                            NowPlayingContent(playerSong)
+                            NowPlayingContent(currentPlayerSong)
                         }
                     }
                     IosMenuPopover(

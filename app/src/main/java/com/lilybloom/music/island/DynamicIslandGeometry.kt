@@ -99,8 +99,8 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.lilybloom.music.island.DynamicIslandEngine.AutoGeometry
-import com.lilybloom.music.island.DynamicIslandEngine.SIDE_RESERVE_DP
-import com.lilybloom.music.island.DynamicIslandEngine.GLASS_TINT_ALPHA
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.SIDE_RESERVE_DP
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.GLASS_TINT_ALPHA
 
 
 internal fun DynamicIslandEngine.isDark(): Boolean = when (AppSettings.themeMode.value) {

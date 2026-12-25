@@ -86,7 +86,7 @@ private const val KEN_BURNS_MS = 24_000L
 
 /** Draws the listener's [style] onto the screen already built. */
 internal fun AmbientActivity.applyStyle() {
-    if (!this::clock.isInitialized) return
+    if (!clockInitialized) return
     val text = style.textColorArgb
     window.attributes = window.attributes.apply {
         screenBrightness = style.brightnessPercent / 100f
@@ -236,7 +236,7 @@ internal fun AmbientActivity.applyStyle() {
 
 /** Battery percent in the corner, refreshed once a minute. */
 internal fun AmbientActivity.updateBattery(nowDate: Date) {
-    if (!this::batteryView.isInitialized || !style.showBattery) return
+    if (!batteryViewInitialized || !style.showBattery) return
     val minute = nowDate.time / 60_000L
     if (minute == lastBatteryMinute) return
     lastBatteryMinute = minute
@@ -257,7 +257,7 @@ internal fun AmbientActivity.updateBattery(nowDate: Date) {
 
 /** The slow artwork drift, only where the style and mode allow it. */
 internal fun AmbientActivity.updateKenBurns() {
-    if (!this::background.isInitialized) return
+    if (!backgroundInitialized) return
     val wanted = style.kenBurns && style.extrasAllowed() &&
         artworkBitmap != null &&
         style.backgroundStyle != AmbientBackgroundStyle.GRADIENT &&
@@ -408,7 +408,7 @@ internal fun AmbientActivity.lyricTypeface(weight: Int): Pair<Typeface, Boolean>
 /** The backdrop on screen, in whichever style the listener chose. */
 internal fun AmbientActivity.setArtwork(bitmap: Bitmap?) {
     artworkBitmap = bitmap
-    if (!this::background.isInitialized) return
+    if (!backgroundInitialized) return
     if (android.os.Build.VERSION.SDK_INT >= 31) {
         background.setRenderEffect(null)
     }

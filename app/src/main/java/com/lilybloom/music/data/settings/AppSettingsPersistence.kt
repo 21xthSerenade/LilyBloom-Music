@@ -56,12 +56,12 @@ internal fun AppSettings.initImpl(context: Context, authStore: AuthStore) {
 }
 
 internal fun AppSettings.reloadImpl() {
-    if (!this::prefs.isInitialized) return
+    if (!isPrefsInitialized) return
     readAll()
 }
 
 internal fun AppSettings.setProxyConfigImpl(config: ProxyConfig) {
-    if (!this::prefs.isInitialized) return
+    if (!isPrefsInitialized) return
     val normalized = config.normalized()
     val previous = proxyConfig
     proxyEnabled.value = normalized.enabled
@@ -419,7 +419,7 @@ internal fun AppSettings.watchConnection(context: Context) {
 }
 
 internal fun AppSettings.importPrefsImpl(values: Map<String, Any?>) {
-    if (!this::prefs.isInitialized) return
+    if (!isPrefsInitialized) return
     val kept = prefs.all.filterKeys { it in SECRETS || it in DEVICE_LOCAL }
     prefs.edit().apply {
         clear()

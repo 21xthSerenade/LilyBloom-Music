@@ -58,8 +58,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.CodeAtom
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Row
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.LINE_HEIGHT
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.CODE_SPACE_SCALE
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.LINE_HEIGHT
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.CODE_SPACE_SCALE
 
 
 internal fun LyricVideoPainter.buildCodeAtoms():

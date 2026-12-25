@@ -485,7 +485,7 @@ internal class PlaybackActions(
                     }
                     return@launch
                 }
-                val activeController = controller
+                val activeController = controller ?: return@launch
                 val activeManualQueue = (0 until activeController.mediaItemCount)
                     .map { activeController.getMediaItemAt(it) }
                     .filterNot { it.fromAutoplay }

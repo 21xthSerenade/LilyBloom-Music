@@ -57,8 +57,8 @@ import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Layer
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.LINE_HEIGHT
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.LYRICS_WINDOW_LINES
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.LINE_HEIGHT
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.LYRICS_WINDOW_LINES
 
 
 internal fun LyricVideoPainter.drawFocus(

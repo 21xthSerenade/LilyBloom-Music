@@ -993,7 +993,8 @@ internal fun LilyBloomAppState.SongMenuBody(heldSong: Song) {
             controller?.currentMediaItem?.mediaId == song.videoId
         ) {
             {
-                controller.upgradeQuality()
+                val activeController = controller
+                activeController?.upgradeQuality()
                 songActions = null
             }
         } else {

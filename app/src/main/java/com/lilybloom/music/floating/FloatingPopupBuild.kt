@@ -106,8 +106,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.lilybloom.music.floating.FloatingLyricsEngine.FloatingPalette
-import com.lilybloom.music.floating.FloatingLyricsEngine.LYRIC_SCROLL_IDLE_MS
-import com.lilybloom.music.floating.FloatingLyricsEngine.WRAP
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LYRIC_SCROLL_IDLE_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.WRAP
 
 
 internal fun FloatingLyricsEngine.buildPopup() {

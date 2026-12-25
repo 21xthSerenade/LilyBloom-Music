@@ -105,10 +105,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.lilybloom.music.floating.FloatingLyricsEngine.ARTWORK_PX
-import com.lilybloom.music.floating.FloatingLyricsEngine.LYRIC_CLOCK_DRIFT_MS
-import com.lilybloom.music.floating.FloatingLyricsEngine.LYRIC_CLOCK_SLEW_MIN_MS
-import com.lilybloom.music.floating.FloatingLyricsEngine.LYRIC_CLOCK_STALL_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.ARTWORK_PX
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LYRIC_CLOCK_DRIFT_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LYRIC_CLOCK_SLEW_MIN_MS
+import com.lilybloom.music.floating.FloatingLyricsEngine.Companion.LYRIC_CLOCK_STALL_MS
 
 
 internal fun FloatingLyricsEngine.prepareIfIdle() {

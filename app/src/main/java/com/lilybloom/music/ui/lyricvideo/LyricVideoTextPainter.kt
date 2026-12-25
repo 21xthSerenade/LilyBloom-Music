@@ -58,9 +58,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.CodeAtom
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Row
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.LINE_HEIGHT
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.DIM_ALPHA
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.SPOTLIGHT_DIM_ALPHA
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.LINE_HEIGHT
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.DIM_ALPHA
+import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.SPOTLIGHT_DIM_ALPHA
 
 
 internal fun LyricVideoPainter.wrap(

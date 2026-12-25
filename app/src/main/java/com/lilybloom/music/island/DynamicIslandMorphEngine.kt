@@ -99,12 +99,12 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.lilybloom.music.island.DynamicIslandEngine.MorphGeometry
-import com.lilybloom.music.island.DynamicIslandEngine.AURORA_DRIFT_MS
-import com.lilybloom.music.island.DynamicIslandEngine.SIDE_RESERVE_DP
-import com.lilybloom.music.island.DynamicIslandEngine.TOUCH_STRIP_DP
-import com.lilybloom.music.island.DynamicIslandEngine.GLASS_ALPHA_FLOOR
-import com.lilybloom.music.island.DynamicIslandEngine.SETTLE_WATCHDOG_MS
-import com.lilybloom.music.island.DynamicIslandEngine.MORPH_SETTLE_EPSILON
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.AURORA_DRIFT_MS
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.SIDE_RESERVE_DP
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.TOUCH_STRIP_DP
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.GLASS_ALPHA_FLOOR
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.SETTLE_WATCHDOG_MS
+import com.lilybloom.music.island.DynamicIslandEngine.Companion.MORPH_SETTLE_EPSILON
 
 
 internal fun DynamicIslandEngine.morphGeometry(settings: DynamicIslandSettings): MorphGeometry {

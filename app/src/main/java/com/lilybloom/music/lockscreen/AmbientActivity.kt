@@ -121,6 +121,16 @@ class AmbientActivity : Activity() {
     internal lateinit var closeButton: ImageButton
     internal lateinit var batteryView: TextView
     private lateinit var hintView: TextView
+
+    internal val backgroundInitialized: Boolean get() = ::background.isInitialized
+    internal val clockInitialized: Boolean get() = ::clock.isInitialized
+    internal val lyricViewsInitialized: Boolean get() = ::lyricViews.isInitialized
+    internal val subLyricViewInitialized: Boolean get() = ::subLyricView.isInitialized
+    internal val centreLyricSlotInitialized: Boolean get() = ::centreLyricSlot.isInitialized
+    internal val lyricWindowInitialized: Boolean get() = ::lyricWindow.isInitialized
+    internal val translateInitialized: Boolean get() = ::translate.isInitialized
+    internal val globeInitialized: Boolean get() = ::globe.isInitialized
+    internal val batteryViewInitialized: Boolean get() = ::batteryView.isInitialized
     internal var customizeView: AmbientCustomizeView? = null
 
     /** System-bar insets, for padding when a swipe reveals the bars. */

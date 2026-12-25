@@ -55,8 +55,8 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 import java.util.Locale
 import com.lilybloom.music.playback.CrossfadeController.Phase
-import com.lilybloom.music.playback.CrossfadeController.TAG
-import com.lilybloom.music.playback.CrossfadeController.LOOP_ARM_LEAD_MS
+import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
+import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ARM_LEAD_MS
 
 /** The detailed Automix line under the stream stats: both songs' analysis while it waits. */
 internal fun CrossfadeController.publishAutomixDetail() {

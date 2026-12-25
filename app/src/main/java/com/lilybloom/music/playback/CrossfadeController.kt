@@ -318,7 +318,7 @@ class CrossfadeController(
     internal val inClock = PositionClock()
 
     /** A player's position between the moments it actually reports one. */
-    private class PositionClock {
+    internal class PositionClock {
         private var player: ExoPlayer? = null
         private var reported = 0L
         private var seenAt = 0L
@@ -534,7 +534,7 @@ class CrossfadeController(
     internal var plannedTransition: Pair<String, Long>? = null
 
     /** LilyBloom Music doesn't carry album metadata on [MediaMetadata] yet. */
-    private fun MediaItem.toTransitionInfo(durationMs: Long) = TransitionTrackInfo(
+    internal fun MediaItem.toTransitionInfo(durationMs: Long) = TransitionTrackInfo(
         id = mediaId,
         durationMs = durationMs,
         title = mediaMetadata.title?.toString().orEmpty(),
