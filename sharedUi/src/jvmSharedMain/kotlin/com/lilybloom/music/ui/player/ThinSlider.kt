@@ -19,6 +19,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -145,23 +147,27 @@ fun ThinSlider(
             .height(activeHeight + 22.dp)
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    dragging = true
-                    onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!pointer.pressed) {
-                            pointer.consume()
-                            break
-                        }
-                        if (pointer.positionChanged()) {
-                            onValueChange((pointer.position.x / size.width).coerceIn(0f, 1f))
-                            pointer.consume()
-                        }
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    // Only a horizontal drag or a clean tap moves the slider;
+                    // vertical scrolls starting on the band pass through.
+                    val slop = awaitTouchSlopOrCancellation(down.id) { change, over ->
+                        if (kotlin.math.abs(over.x) > kotlin.math.abs(over.y)) change.consume()
                     }
-
+                    if (slop == null) {
+                        // Clean tap: jump to the tapped position.
+                        dragging = true
+                        onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
+                        dragging = false
+                        onValueChangeFinished?.invoke()
+                        return@awaitEachGesture
+                    }
+                    if (!slop.isConsumed) return@awaitEachGesture
+                    dragging = true
+                    onValueChange((slop.position.x / size.width).coerceIn(0f, 1f))
+                    horizontalDrag(slop.id) { change ->
+                        onValueChange((change.position.x / size.width).coerceIn(0f, 1f))
+                        change.consume()
+                    }
                     dragging = false
                     onValueChangeFinished?.invoke()
                 }

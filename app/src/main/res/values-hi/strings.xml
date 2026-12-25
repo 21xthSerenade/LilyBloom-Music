@@ -2614,4 +2614,6 @@
     <string name="glass_stage_depth_model_cancelled">डाउनलोड रद्द कर दिया गया, इसलिए पिछली धुंधली पृष्ठभूमि इस्तेमाल हो रही है।</string>
     <string name="lyric_motion_save">सहेजें</string>
     <string name="glass_stage_download_model">मॉडल डाउनलोड करें</string>
+    <string name="use_default_cover">डिफ़ॉल्ट कवर का उपयोग करें</string>
+    <string name="playlist_cover_reset">डिफ़ॉल्ट कवर बहाल किया गया</string>
 </resources>

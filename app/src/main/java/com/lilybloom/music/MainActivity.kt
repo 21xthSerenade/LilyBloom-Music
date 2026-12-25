@@ -1315,6 +1315,10 @@ private fun LilyBloomApp(
             convertedAudioId = audio.videoId
             TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
             val target = audio.copy(
+                // Only the artwork mode changes; cover and labels stay.
+                title = song.title,
+                artist = song.artist,
+                thumbnailUrl = song.thumbnailUrl,
                 isVideoOrigin = true,
                 queueTier = song.queueTier,
                 queueEntryId = song.queueEntryId,
@@ -1389,6 +1393,9 @@ private fun LilyBloomApp(
             convertedVideoId = video.videoId
             TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
             val target = video.copy(
+                title = song.title,
+                artist = song.artist,
+                thumbnailUrl = song.thumbnailUrl,
                 queueTier = song.queueTier,
                 queueEntryId = song.queueEntryId,
                 radioName = song.radioName,

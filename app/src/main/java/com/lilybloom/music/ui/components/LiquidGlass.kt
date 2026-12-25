@@ -179,10 +179,10 @@ private object GlassGovernor {
             Choreographer.getInstance().removeFrameCallback(callback)
         }
     }
-    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.55f; 1 -> 0.78f; else -> 1f }
-    fun cadenceMultiplier(): Long = when (quality) { 0 -> 6L; 1 -> 3L; else -> 1L }
-    fun dispersion(): Float = when (quality) { 0 -> 0.08f; 1 -> 0.18f; else -> 0.32f }
-    fun specMultiplier(): Float = when (quality) { 0 -> 0.25f; 1 -> 0.6f; else -> 1f }
+    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.40f; 1 -> 0.65f; else -> 1f }
+    fun cadenceMultiplier(): Long = when (quality) { 0 -> 4L; 1 -> 2L; else -> 1L }
+    fun dispersion(): Float = when (quality) { 0 -> 0f; 1 -> 0.12f; else -> 0.32f }
+    fun specMultiplier(): Float = when (quality) { 0 -> 0f; 1 -> 0.5f; else -> 1f }
 }
 
 /** QWEA0 material variants: Regular adaptive tint, Clear dimmed. */
@@ -366,7 +366,7 @@ fun Modifier.liquidGlass(
         else -> GLASS_RESOLUTION_SCALE
     }
     val resolutionScale = when {
-        liveExport -> baseResolutionScale
+        liveExport -> baseResolutionScale * 0.65f
         staticCache -> (when {
             glassPerformance && weakTier -> 0.14f
             glassPerformance -> 0.18f
@@ -385,7 +385,8 @@ fun Modifier.liquidGlass(
     val blurPx = blurRadiusPx * material.blurScale * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val hasLens = !glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val hasLens = !glassPerformance && governorQuality > 0 &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
@@ -401,7 +402,7 @@ fun Modifier.liquidGlass(
         }
     }
     val governorDispersion = when {
-        liveExport -> 0.32f
+        liveExport -> 0.12f
         staticCache -> GlassGovernor.dispersion() * 0.6f
         else -> GlassGovernor.dispersion()
     }
@@ -416,7 +417,7 @@ fun Modifier.liquidGlass(
                     dispersion = if (weakTier) governorDispersion / 2f else governorDispersion,
                     lightDir = lightDir,
                     specStrength = material.specBoost * when {
-                        liveExport -> 1f
+                        liveExport -> 0.5f
                         staticCache -> 0.6f * GlassGovernor.specMultiplier()
                         else -> GlassGovernor.specMultiplier()
                     },

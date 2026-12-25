@@ -2461,4 +2461,6 @@
     <string name="glass_stage_depth_model_cancelled">다운로드가 취소되어 기존 흐림 배경을 사용합니다.</string>
     <string name="lyric_motion_save">저장</string>
     <string name="glass_stage_download_model">모델 다운로드</string>
+    <string name="use_default_cover">기본 커버 사용</string>
+    <string name="playlist_cover_reset">기본 커버로 복원됨</string>
 </resources>

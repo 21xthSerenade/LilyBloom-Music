@@ -2591,4 +2591,6 @@
     <string name="glass_stage_depth_model_cancelled">Descarga cancelada, así que se usa el fondo difuminado anterior.</string>
     <string name="lyric_motion_save">Guardar</string>
     <string name="glass_stage_download_model">Descargar modelo</string>
+    <string name="use_default_cover">Usar portada predeterminada</string>
+    <string name="playlist_cover_reset">Portada predeterminada restaurada</string>
 </resources>

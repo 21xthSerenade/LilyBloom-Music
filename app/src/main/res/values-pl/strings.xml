@@ -2667,4 +2667,6 @@
     <string name="glass_stage_depth_model_cancelled">Pobieranie anulowano, więc używane jest poprzednie rozmyte tło.</string>
     <string name="lyric_motion_save">Zapisz</string>
     <string name="glass_stage_download_model">Pobierz model</string>
+    <string name="use_default_cover">Użyj domyślnej okładki</string>
+    <string name="playlist_cover_reset">Przywrócono domyślną okładkę</string>
 </resources>

@@ -178,7 +178,7 @@ fun Modifier.drawBackdrop(
                 onDrawBackdrop = onDrawBackdrop,
                 onDrawSurface = onDrawSurface,
                 onDrawFront = onDrawFront,
-                backdropScale = backdropScale.coerceIn(0.05f, 1f),
+                backdropScale = backdropScale.coerceIn(0.025f, 1f),
                 sharedBlur = sharedBlur,
                 recordEveryDraw = recordEveryDraw
             )

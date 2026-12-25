@@ -2571,4 +2571,6 @@
     <string name="glass_stage_depth_model_cancelled">İndirme iptal edildi, bu yüzden önceki bulanık arka plan kullanılıyor.</string>
     <string name="lyric_motion_save">Kaydet</string>
     <string name="glass_stage_download_model">Modeli indir</string>
+    <string name="use_default_cover">Varsayılan kapağı kullan</string>
+    <string name="playlist_cover_reset">Varsayılan kapak geri yüklendi</string>
 </resources>

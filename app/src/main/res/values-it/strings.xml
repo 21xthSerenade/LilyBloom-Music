@@ -2558,4 +2558,6 @@
     <string name="glass_stage_depth_model_cancelled">Download annullato, quindi viene usato lo sfondo sfocato precedente.</string>
     <string name="lyric_motion_save">Salva</string>
     <string name="glass_stage_download_model">Scarica modello</string>
+    <string name="use_default_cover">Usa copertina predefinita</string>
+    <string name="playlist_cover_reset">Copertina predefinita ripristinata</string>
 </resources>

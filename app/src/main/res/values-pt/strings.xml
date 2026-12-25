@@ -2624,4 +2624,6 @@
     <string name="glass_stage_depth_model_cancelled">Download cancelado, então o fundo desfocado anterior está sendo usado.</string>
     <string name="lyric_motion_save">Salvar</string>
     <string name="glass_stage_download_model">Baixar modelo</string>
+    <string name="use_default_cover">Usar capa padrão</string>
+    <string name="playlist_cover_reset">Capa padrão restaurada</string>
 </resources>

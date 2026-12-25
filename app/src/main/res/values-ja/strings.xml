@@ -2603,4 +2603,6 @@
     <string name="glass_stage_depth_model_cancelled">ダウンロードがキャンセルされたため、従来のぼかした背景を使用しています。</string>
     <string name="lyric_motion_save">保存</string>
     <string name="glass_stage_download_model">モデルをダウンロード</string>
+    <string name="use_default_cover">デフォルトのカバーを使う</string>
+    <string name="playlist_cover_reset">デフォルトのカバーに戻しました</string>
 </resources>

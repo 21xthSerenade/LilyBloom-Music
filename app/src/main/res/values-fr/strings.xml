@@ -2620,4 +2620,6 @@
     <string name="glass_stage_depth_model_cancelled">Téléchargement annulé, l’arrière-plan flou précédent est donc utilisé.</string>
     <string name="lyric_motion_save">Enregistrer</string>
     <string name="glass_stage_download_model">Télécharger le modèle</string>
+    <string name="use_default_cover">Utiliser la pochette par défaut</string>
+    <string name="playlist_cover_reset">Pochette par défaut restaurée</string>
 </resources>

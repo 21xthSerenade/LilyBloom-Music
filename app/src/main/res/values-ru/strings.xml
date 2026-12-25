@@ -2659,4 +2659,6 @@
     <string name="glass_stage_depth_model_cancelled">Загрузка отменена, поэтому применяется прежний размытый фон.</string>
     <string name="lyric_motion_save">Сохранить</string>
     <string name="glass_stage_download_model">Скачать модель</string>
+    <string name="use_default_cover">Использовать обложку по умолчанию</string>
+    <string name="playlist_cover_reset">Обложка по умолчанию восстановлена</string>
 </resources>

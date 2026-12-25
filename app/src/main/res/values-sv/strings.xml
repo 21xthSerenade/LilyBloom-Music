@@ -2479,4 +2479,6 @@
     <string name="glass_stage_depth_model_cancelled">Nedladdningen avbröts, så den tidigare suddiga bakgrunden används.</string>
     <string name="lyric_motion_save">Spara</string>
     <string name="glass_stage_download_model">Ladda ned modell</string>
+    <string name="use_default_cover">Använd standardomslag</string>
+    <string name="playlist_cover_reset">Standardomslaget har återställts</string>
 </resources>

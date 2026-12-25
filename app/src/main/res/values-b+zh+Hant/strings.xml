@@ -2585,4 +2585,6 @@
     <string name="glass_stage_depth_model_cancelled">下載已取消，因此正在使用之前的模糊背景。</string>
     <string name="lyric_motion_save">儲存</string>
     <string name="glass_stage_download_model">下載模型</string>
+    <string name="use_default_cover">使用預設封面</string>
+    <string name="playlist_cover_reset">已還原預設封面</string>
 </resources>

@@ -138,6 +138,7 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.playback.PlaybackPosition
 import com.lilybloom.music.ui.player.MotionLyricLine
 import com.lilybloom.music.ui.components.GlassMaterial
@@ -1076,10 +1077,15 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
                     axis(pitch - (basePitch ?: pitch)),
                 )
                 // Low-pass smoothing: responsive, no jitter at rest.
-                tilt = Offset(
+                val next = Offset(
                     tilt.x + (target.x - tilt.x) * 0.308f,
                     tilt.y + (target.y - tilt.y) * 0.308f,
                 )
+                if (kotlin.math.abs(next.x - tilt.x) > 0.002f ||
+                    kotlin.math.abs(next.y - tilt.y) > 0.002f
+                ) {
+                    tilt = next
+                }
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
@@ -1940,11 +1946,22 @@ private fun GlassStageQueueColumn(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val listState = rememberLazyListState()
         LaunchedEffect(queueIndex) {
-            if (queueIndex in queue.indices) listState.scrollToItem(queueIndex)
+            if (queueIndex in queue.indices && !listState.isScrollInProgress) {
+                listState.scrollToItem(queueIndex)
+            }
+        }
+        val rowKeys = remember(queue) {
+            val seen = mutableMapOf<String, Int>()
+            queue.map { item ->
+                val base = item.queueEntryId ?: item.videoId
+                val occurrence = seen.getOrDefault(base, 0)
+                seen[base] = occurrence + 1
+                "$base#$occurrence"
+            }
         }
         // Autoplay radio refills this queue in the playback service when it runs out.
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            itemsIndexed(queue, key = { index, item -> "$index-${item.videoId}" }) { index, item ->
+            itemsIndexed(queue, key = { index, _ -> rowKeys[index] }) { index, item ->
                 val current = index == queueIndex
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -1954,16 +1971,16 @@ private fun GlassStageQueueColumn(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AsyncImage(item.thumbnailUrl, null, contentScale = ContentScale.Crop,
+                    AsyncImage(item.artworkAt(96), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = Color.White, maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
                         Text(item.artist, color = Color.White.copy(alpha = 0.72f), maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow))
+                            style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

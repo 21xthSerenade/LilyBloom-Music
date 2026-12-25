@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,7 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -400,6 +402,7 @@ private fun LibraryLinkList(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 /** One large folder tile: neutral glyph disc, name, and its count (or subtitle). */
 @Composable
 private fun LibraryLinkTile(
@@ -433,24 +436,6 @@ private fun LibraryLinkTile(
                 ),
             )
         }
-        if (link.editableImage) {
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(10.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.Black.copy(alpha = 0.38f), RoundedCornerShape(50))
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
-                    .clickable(onClick = onLongPress)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.MoreVert,
-                    contentDescription = link.item.title,
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
         Column(Modifier.padding(16.dp)) {
             LibraryLinkGlyph(link, onImage = image != null)
             Spacer(Modifier.height(12.dp))
@@ -470,6 +455,36 @@ private fun LibraryLinkTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (link.editableImage) {
+            val pillBg = if (image != null) Color.Black.copy(alpha = 0.38f)
+                else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
+            val pillInk = if (image != null) Color.White
+                else MaterialTheme.colorScheme.onBackground
+            val pillBorder = if (image != null) Color.White.copy(alpha = 0.25f)
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+            Box(
+                Modifier.align(Alignment.TopEnd).size(width = 48.dp, height = 40.dp)
+                    .combinedClickable(onClick = onLongPress, onLongClick = onLongPress)
+                    .padding(6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(width = 36.dp, height = 28.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(pillBg, RoundedCornerShape(50))
+                        .border(1.dp, pillBorder, RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.MoreHoriz,
+                        contentDescription = link.item.title + ", " +
+                            stringResource(Res.string.more),
+                        tint = pillInk,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }
