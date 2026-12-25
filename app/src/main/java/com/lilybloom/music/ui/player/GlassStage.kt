@@ -106,6 +106,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -149,6 +151,7 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
+import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
 import com.lilybloom.music.ui.poster.PosterSubjectCutout
 import com.lilybloom.music.ui.poster.cutOutPerson
@@ -740,6 +743,7 @@ fun GlassStageHost(
     val stableSelectAudio = remember { { selectAudioState.value() } }
     val stableSelectVideo = remember { { selectVideoState.value() } }
     val sheetBackdrop = rememberLayerBackdrop()
+    val visualPolicy = rememberVisualPerformancePolicy()
     if (stage != GlassStageStage.Active) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Box(
@@ -752,10 +756,10 @@ fun GlassStageHost(
                 if (sheetBitmap != null) {
                     Image(sheetBitmap.asImageBitmap(), null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().blur(28.dp))
+                        modifier = Modifier.fillMaxSize().blur((28f * visualPolicy.fullscreenBlurScale).dp))
                 } else {
                     AsyncImage(song.thumbnailUrl, null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().blur(28.dp))
+                        modifier = Modifier.fillMaxSize().blur((28f * visualPolicy.fullscreenBlurScale).dp))
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
             }
@@ -1030,9 +1034,10 @@ private fun GlassStageDepthModelOverlay(
 @Composable
 private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0): State<Offset> {
     val context = LocalContext.current
+    val policy = rememberVisualPerformancePolicy()
     val tiltState = remember { mutableStateOf(Offset.Zero) }
     var tilt by tiltState
-    DisposableEffect(enabled, calibrateRequest) {
+    DisposableEffect(enabled, calibrateRequest, policy.sensorMinIntervalMs, policy.parallaxScale) {
         if (!enabled) {
             tilt = Offset.Zero
             return@DisposableEffect onDispose { }
@@ -1044,6 +1049,7 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
         var baseRoll: Float? = null
         var basePitch: Float? = null
         var calibrationSamples = 0
+        var lastWriteMs = 0L
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 // Roll drives horizontal parallax, pitch vertical. In
@@ -1078,17 +1084,20 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
                     return if (kotlin.math.abs(value) < 0.012f) 0f else value
                 }
                 val target = Offset(
-                    axis(roll - (baseRoll ?: roll)),
-                    axis(pitch - (basePitch ?: pitch)),
+                    axis(roll - (baseRoll ?: roll)) * policy.parallaxScale,
+                    axis(pitch - (basePitch ?: pitch)) * policy.parallaxScale,
                 )
                 // Low-pass smoothing: responsive, no jitter at rest.
                 val next = Offset(
                     tilt.x + (target.x - tilt.x) * 0.308f,
                     tilt.y + (target.y - tilt.y) * 0.308f,
                 )
-                if (kotlin.math.abs(next.x - tilt.x) > 0.002f ||
-                    kotlin.math.abs(next.y - tilt.y) > 0.002f
+                val nowMs = android.os.SystemClock.uptimeMillis()
+                if ((kotlin.math.abs(next.x - tilt.x) > 0.002f ||
+                    kotlin.math.abs(next.y - tilt.y) > 0.002f) &&
+                    nowMs - lastWriteMs >= policy.sensorMinIntervalMs
                 ) {
+                    lastWriteMs = nowMs
                     tilt = next
                 }
             }
@@ -1186,6 +1195,7 @@ private fun GlassStageBase(
     depthOn: Boolean,
     tilt: State<Offset>,
 ) {
+    val policy = rememberVisualPerformancePolicy()
     val bitmap = photo.bitmap
     if (!usePhoto || bitmap == null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1193,7 +1203,7 @@ private fun GlassStageBase(
                 model = song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(30.dp)
+                modifier = Modifier.fillMaxSize().blur((30f * policy.fullscreenBlurScale).dp)
                     .graphicsLayer {
                         scaleX = 1.08f
                         scaleY = 1.08f
@@ -1227,7 +1237,7 @@ private fun GlassStageBase(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(34.dp)
+                modifier = Modifier.fillMaxSize().blur((34f * policy.fullscreenBlurScale).dp)
                     .graphicsLayer { scaleX = 1.10f; scaleY = 1.10f },
             )
         }
@@ -1804,6 +1814,7 @@ private fun GlassStageLyricsColumn(
     style: GlassStageStyle = GlassStageStyle.Liquid,
     modifier: Modifier = Modifier,
 ) {
+    val policy = rememberVisualPerformancePolicy()
     val textShadow = if (style == GlassStageStyle.DarkLiquid) {
         Shadow(Color.Black.copy(alpha = 0.74f), Offset(0f, 2f), 9f)
     } else {
@@ -1911,10 +1922,10 @@ private fun GlassStageLyricsColumn(
                     spring(dampingRatio = 0.9f, stiffness = 260f),
                     label = "lyricAlpha",
                 )
-                val rowBlur by animateFloatAsState(
+                val rowBlurState = animateFloatAsState(
                     when {
-                        edge -> 2.8f
-                        !current -> 1.6f
+                        edge -> 2.8f * policy.lyricBlurScale
+                        !current -> 1.6f * policy.lyricBlurScale
                         else -> 0f
                     },
                     spring(dampingRatio = 0.9f, stiffness = 260f),
@@ -1922,8 +1933,16 @@ private fun GlassStageLyricsColumn(
                 )
                 Column(
                     Modifier.fillMaxWidth()
-                        .then(if (rowBlur > 0.05f) Modifier.blur(rowBlur.dp) else Modifier)
-                        .graphicsLayer { alpha = rowAlpha }
+                        .graphicsLayer {
+                            // Deferred read: spring frames stay in the layer.
+                            alpha = rowAlpha
+                            val blurPx = rowBlurState.value * density
+                            renderEffect = if (blurPx > 0.05f) {
+                                BlurEffect(blurPx, blurPx, TileMode.Decal)
+                            } else {
+                                null
+                            }
+                        }
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             if (durationMs > 0L) {
@@ -2369,6 +2388,7 @@ private fun GlassStageFraming(
     onDone: (Float, Float, Float) -> Unit,
 ) {
     val ink = Color.White
+    val policy = rememberVisualPerformancePolicy()
     val bitmap = photo.bitmap
     val landscape = bitmap?.let(::isLandscapePhoto) == true
     var scale by remember(photo) {
@@ -2384,7 +2404,7 @@ private fun GlassStageFraming(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().blur(34.dp),
+                        modifier = Modifier.fillMaxSize().blur((34f * policy.fullscreenBlurScale).dp),
                     )
                 }
                 BoxWithConstraints(
