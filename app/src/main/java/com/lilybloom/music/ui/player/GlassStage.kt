@@ -80,8 +80,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -538,7 +536,6 @@ fun GlassStageHost(
             source = GlassStageSource.Photo
             persistPhoto(bitmap)
             stage = GlassStageStage.Framing
-            if (depth) startDepth(target)
         }
     }
     val pickPhoto = rememberLauncherForActivityResult(
@@ -694,7 +691,7 @@ fun GlassStageHost(
                             }
                         }
                     } else {
-                        persistPhoto(photo.bitmap!!)
+                        photo.bitmap?.let { persistPhoto(it) }
                     }
                     if (newDepth && photo.bitmap != null && photo.cutout == null) {
                         startDepth(photo)
@@ -718,6 +715,10 @@ fun GlassStageHost(
                 onCancel = { stage = GlassStageStage.Setup },
                 onDone = { scale, offsetX, offsetY ->
                     photo.scale = scale; photo.offsetX = offsetX; photo.offsetY = offsetY
+                    persistPhoto(photo.bitmap!!)
+                    if (depth && photo.bitmap != null && photo.cutout == null) {
+                        startDepth(photo)
+                    }
                     stage = GlassStageStage.Setup
                 },
             )
@@ -2196,16 +2197,20 @@ private fun GlassStageFramingSlider(
         Text(label, color = ink, style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.width(92.dp), maxLines = 1,
             overflow = TextOverflow.Ellipsis)
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = range,
+        ThinSlider(
+            value = ((value - range.start) / (range.endInclusive - range.start))
+                .coerceIn(0f, 1f),
+            onValueChange = { fraction ->
+                onValueChange(
+                    range.start + fraction.coerceIn(0f, 1f) *
+                        (range.endInclusive - range.start),
+                )
+            },
+            idleHeight = 10.dp,
+            activeHeight = 10.dp,
+            activeColor = ink,
+            inactiveColor = ink.copy(alpha = 0.30f),
             modifier = Modifier.weight(1f),
-            colors = SliderDefaults.colors(
-                thumbColor = ink,
-                activeTrackColor = ink,
-                inactiveTrackColor = ink.copy(alpha = 0.30f),
-            ),
         )
     }
 }
