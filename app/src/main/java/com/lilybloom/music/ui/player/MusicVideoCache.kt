@@ -2,31 +2,19 @@ package com.lilybloom.music.ui.player
 
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheKeyFactory
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
-import androidx.media3.datasource.cache.SimpleCache
+import com.lilybloom.music.playback.AudioCache
 import java.io.File
 
-/** Disk cache for music-video picture bytes, keyed by stable video identity. */
+/** Music-video bytes share the song cache pool and its size limit. */
 @UnstableApi
 internal object MusicVideoCache {
-    private const val CACHE_LIMIT_BYTES = 300L * 1024 * 1024
-    private var cache: SimpleCache? = null
-
     @Synchronized
     fun init(context: Context) {
-        if (cache != null) return
-        val app = context.applicationContext
-        cache = runCatching {
-            SimpleCache(
-                File(app.noBackupFilesDir, "music_video_cache"),
-                LeastRecentlyUsedCacheEvictor(CACHE_LIMIT_BYTES),
-                StandaloneDatabaseProvider(app),
-            )
-        }.getOrNull()
+        val legacy = File(context.applicationContext.noBackupFilesDir, "music_video_cache")
+        if (legacy.exists()) legacy.deleteRecursively()
     }
 
     fun dataSourceFactory(
@@ -35,7 +23,7 @@ internal object MusicVideoCache {
         height: Int,
         segmented: Boolean = true,
     ): DataSource.Factory {
-        val diskCache = cache ?: return upstream
+        val diskCache = AudioCache.sharedCache() ?: return upstream
         val keyFactory = CacheKeyFactory { spec ->
             val uri = spec.uri
             val segment = if (segmented) {

@@ -134,6 +134,9 @@ object AudioCache {
         }
     }
 
+    /** One pool for song audio and music-video bytes. */
+    fun sharedCache(): SimpleCache? = if (::cache.isInitialized) cache else null
+
     /** Moves a cache left in `cacheDir` by an older build to [dir], keeping every track in it. */
     private fun migrateFromCacheDir(legacy: File, dir: File, databaseProvider: StandaloneDatabaseProvider) {
         if (!legacy.isDirectory) return
