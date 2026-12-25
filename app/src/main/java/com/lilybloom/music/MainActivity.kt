@@ -2404,9 +2404,18 @@ private fun LilyBloomApp(
                 videoBuffering = player.isLoading,
                 bufferedPercentage = if (player.isLoading) player.bufferedPercentage else -1,
                 startActive = glassStageDirect,
-                onClose = { showGlassStage = false },
+                onClose = {
+                    // Exit lands on the expanded Portrait player, not mini.
+                    showGlassStage = false
+                    glassStageDirect = false
+                    if (reducePlayerMotion) showNowPlaying = true
+                    else playerSheetMotion.open()
+                },
                 onClassic = {
                     showGlassStage = false
+                    glassStageDirect = false
+                    if (reducePlayerMotion) showNowPlaying = true
+                    else playerSheetMotion.open()
                     (context as? android.app.Activity)?.requestedOrientation =
                         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 },

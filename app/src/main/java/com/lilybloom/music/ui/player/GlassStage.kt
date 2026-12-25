@@ -660,12 +660,15 @@ fun GlassStageHost(
     }
     fun exitToPortrait() {
         lastMode = GlassStageMode.Portrait
+        // Persist before unmount, or the next expand reopens Glass Stage.
+        prefs.edit().putString("last_mode", GlassStageMode.Portrait.name).apply()
         exiting = true
         forceOrientation(landscape = false)
         onClose()
     }
     fun classicLandscape() {
         lastMode = GlassStageMode.Classic
+        prefs.edit().putString("last_mode", GlassStageMode.Classic.name).apply()
         exiting = true
         forceOrientation(landscape = true)
         onClassic()
@@ -759,6 +762,7 @@ fun GlassStageHost(
                 onClassic = { classicLandscape() },
                 onGlassStage = {
                     lastMode = GlassStageMode.GlassStage
+                    prefs.edit().putString("last_mode", GlassStageMode.GlassStage.name).apply()
                     stage = GlassStageStage.Active
                 },
                 onDismiss = { exitToPortrait() },
