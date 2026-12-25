@@ -133,41 +133,114 @@ internal fun rememberWeakGlassTier(): Boolean {
 }
 
 
+/** Visual quality tiers shared by glass, blur, motion, and backdrop capture. */
+internal enum class VisualQuality { High, Balanced, Performance }
+
+/** One policy for every expensive visual path; settings keep their own meaning. */
+internal data class VisualPerformancePolicy(
+    val quality: VisualQuality,
+    val fullscreenBlurScale: Float,
+    val lyricBlurScale: Float,
+    val parallaxScale: Float,
+    val backdropRecordCadenceMs: Long,
+    val ambientAnimated: Boolean,
+    val sensorMinIntervalMs: Long,
+)
+
+internal fun visualPerformancePolicy(
+    glassPerformance: Boolean,
+    weakTier: Boolean,
+    governorQuality: Int,
+    reduceDynamicBlur: Boolean,
+): VisualPerformancePolicy {
+    val quality = when {
+        reduceDynamicBlur || governorQuality <= 0 || (glassPerformance && weakTier) ->
+            VisualQuality.Performance
+        glassPerformance || weakTier || governorQuality == 1 -> VisualQuality.Balanced
+        else -> VisualQuality.High
+    }
+    return when (quality) {
+        VisualQuality.High -> VisualPerformancePolicy(
+            quality, 1f, 1f, 1f, 48L, true, 16L,
+        )
+        VisualQuality.Balanced -> VisualPerformancePolicy(
+            quality, 0.7f, 0.6f, 0.75f, 96L, false, 24L,
+        )
+        VisualQuality.Performance -> VisualPerformancePolicy(
+            quality, 0.45f, 0.35f, 0.5f, 160L, false, 33L,
+        )
+    }
+}
+
+@Composable
+internal fun rememberVisualPerformancePolicy(): VisualPerformancePolicy {
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    return visualPerformancePolicy(
+        glassPerformance = glassPerformance,
+        weakTier = rememberWeakGlassTier(),
+        governorQuality = GlassGovernor.quality,
+        reduceDynamicBlur = reduceDynamicBlur,
+    )
+}
+
+/** Refresh-aware frame classification; intervals are pacing, not GPU time. */
+internal class FrameGovernorLogic(refreshRateHz: Float = 60f) {
+    var refreshRateHz: Float = refreshRateHz.coerceIn(30f, 240f)
+        set(value) { field = value.coerceIn(30f, 240f) }
+    var quality: Int = 2
+        private set
+    private var slowFrames = 0
+    private var cleanFrames = 0
+
+    fun onFrame(frameMs: Float): Int {
+        val budgetMs = 1000f / refreshRateHz
+        when {
+            // Idle or background gaps say nothing about rendering cost.
+            frameMs <= 0f || frameMs > 250f -> {
+                slowFrames = 0; cleanFrames = 0
+            }
+            // Heavy frame: drop at once so touch/scroll keep priority.
+            frameMs > budgetMs * 2.05f -> {
+                cleanFrames = 0; slowFrames = 0
+                if (quality > 0) quality--
+            }
+            frameMs > budgetMs * 1.2f -> {
+                cleanFrames = 0
+                if (++slowFrames >= 2 && quality > 0) { quality--; slowFrames = 0 }
+            }
+            else -> {
+                slowFrames = 0
+                // About four clean seconds raise quality one tier.
+                if (++cleanFrames >= (refreshRateHz * 4f).toInt() && quality < 2) {
+                    quality++; cleanFrames = 0
+                }
+            }
+        }
+        return quality
+    }
+}
+
 /** Governor: slow frames cut resolution, cadence, dispersion, specular. */
 private object GlassGovernor {
     var quality by mutableIntStateOf(2)
         private set
+    private val logic = FrameGovernorLogic()
     private var surfaces = 0
     private var lastFrameNs = 0L
-    private var slowFrames = 0
-    private var cleanFrames = 0
     private val callback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNs: Long) {
             if (surfaces <= 0) { lastFrameNs = 0L; return }
             if (lastFrameNs != 0L) {
-                val frameMs = (frameTimeNs - lastFrameNs) / 1_000_000L
-                when {
-                    // Heavy frame: drop at once so touch/scroll keep priority.
-                    frameMs > 34L -> {
-                        cleanFrames = 0; slowFrames = 0
-                        if (quality > 0) quality--
-                    }
-                    frameMs > 20L -> {
-                        cleanFrames = 0
-                        if (++slowFrames >= 2 && quality > 0) { quality--; slowFrames = 0 }
-                    }
-                    frameMs in 1L..20L -> {
-                        slowFrames = 0
-                        // Idle-clean frames raise quality back in about four seconds.
-                        if (++cleanFrames >= 240 && quality < 2) { quality++; cleanFrames = 0 }
-                    }
-                }
+                val frameMs = (frameTimeNs - lastFrameNs) / 1_000_000f
+                quality = logic.onFrame(frameMs)
             }
             lastFrameNs = frameTimeNs
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
-    fun surfaceEntered() {
+    fun surfaceEntered(refreshRateHz: Float = 60f) {
+        if (refreshRateHz > 0f) logic.refreshRateHz = refreshRateHz
         if (++surfaces == 1) {
             lastFrameNs = 0L
             Choreographer.getInstance().postFrameCallback(callback)
@@ -345,7 +418,7 @@ fun Modifier.liquidGlass(
     val context = LocalContext.current
     val staticCache = LocalLiquidGlassStaticCache.current
     DisposableEffect(staticCache) {
-        GlassGovernor.surfaceEntered()
+        GlassGovernor.surfaceEntered(context.display?.refreshRate ?: 60f)
         if (!staticCache) GlassLight.entered(context)
         onDispose {
             GlassGovernor.surfaceLeft()
@@ -436,7 +509,7 @@ fun Modifier.liquidGlass(
     val latestEffects by rememberUpdatedState(effects)
     val sharedBlur = remember(
         blurPx, blurRadiusPx, resolutionScale, hasLens,
-        glassPerformance, weakTier, sharedEffects, staticCache, material,
+        glassPerformance, weakTier, sharedEffects, staticCache, material, governorQuality,
     ) {
         SharedBlurSpec(
             key = listOf(blurPx, resolutionScale, hasLens, material),
@@ -469,5 +542,7 @@ fun Modifier.liquidGlass(
         backdropScale = resolutionScale,
         sharedBlur = if (liveExport) null else sharedBlur,
         recordEveryDraw = liveExport,
+        // The bar is static while the pill moves; export at half rate.
+        minRecordIntervalMs = if (liveExport) 32L else 0L,
     )
 }
