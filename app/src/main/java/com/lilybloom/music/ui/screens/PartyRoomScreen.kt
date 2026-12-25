@@ -162,7 +162,10 @@ internal fun PartyRoomScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (glassOn) {
             Box(
-                Modifier.fillMaxSize().layerBackdrop(roomBackdrop)
+                Modifier.fillMaxSize().layerBackdrop(
+                    roomBackdrop,
+                    recordKey = MaterialTheme.colorScheme.background,
+                )
                     .background(MaterialTheme.colorScheme.background),
             ) {
                 // Uniform backdrop: a blurred artwork layer broke into a

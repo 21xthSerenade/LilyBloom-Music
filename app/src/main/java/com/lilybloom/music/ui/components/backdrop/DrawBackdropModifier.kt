@@ -126,7 +126,8 @@ fun Modifier.drawBackdrop(
     onDrawFront: (DrawScope.() -> Unit)? = null,
     backdropScale: Float = 1f,
     sharedBlur: SharedBlurSpec? = null,
-    recordEveryDraw: Boolean = false
+    recordEveryDraw: Boolean = false,
+    minRecordIntervalMs: Long = 0L
 ): Modifier {
     val shapeProvider = ShapeProvider(shape)
     return this
@@ -180,7 +181,8 @@ fun Modifier.drawBackdrop(
                 onDrawFront = onDrawFront,
                 backdropScale = backdropScale.coerceIn(0.025f, 1f),
                 sharedBlur = sharedBlur,
-                recordEveryDraw = recordEveryDraw
+                recordEveryDraw = recordEveryDraw,
+                minRecordIntervalMs = minRecordIntervalMs
             )
         )
 }
@@ -197,7 +199,8 @@ private class DrawBackdropElement(
     val onDrawFront: (DrawScope.() -> Unit)?,
     val backdropScale: Float,
     val sharedBlur: SharedBlurSpec?,
-    val recordEveryDraw: Boolean = false
+    val recordEveryDraw: Boolean = false,
+    val minRecordIntervalMs: Long = 0L
 ) : ModifierNodeElement<DrawBackdropNode>() {
 
     override fun create(): DrawBackdropNode {
@@ -213,7 +216,8 @@ private class DrawBackdropElement(
             onDrawFront = onDrawFront,
             backdropScale = backdropScale,
             sharedBlur = sharedBlur,
-            recordEveryDraw = recordEveryDraw
+            recordEveryDraw = recordEveryDraw,
+            minRecordIntervalMs = minRecordIntervalMs
         )
     }
 
@@ -247,6 +251,7 @@ private class DrawBackdropElement(
             node.recordEveryDraw = recordEveryDraw
             if (recordEveryDraw) node.forceRecord = true
         }
+        node.minRecordIntervalMs = minRecordIntervalMs
         if (effectsChanged) node.refreshEffects()
     }
 
@@ -280,6 +285,7 @@ private class DrawBackdropElement(
         if (backdropScale != other.backdropScale) return false
         if (sharedBlur !== other.sharedBlur) return false
         if (recordEveryDraw != other.recordEveryDraw) return false
+        if (minRecordIntervalMs != other.minRecordIntervalMs) return false
 
         return true
     }
@@ -297,6 +303,7 @@ private class DrawBackdropElement(
         result = 31 * result + backdropScale.hashCode()
         result = 31 * result + (sharedBlur?.hashCode() ?: 0)
         result = 31 * result + recordEveryDraw.hashCode()
+        result = 31 * result + minRecordIntervalMs.hashCode()
         return result
     }
 }
@@ -313,7 +320,8 @@ private class DrawBackdropNode(
     var onDrawFront: (DrawScope.() -> Unit)?,
     var backdropScale: Float,
     var sharedBlur: SharedBlurSpec?,
-    var recordEveryDraw: Boolean = false
+    var recordEveryDraw: Boolean = false,
+    var minRecordIntervalMs: Long = 0L
 ) : LayoutModifierNode, DrawModifierNode, GlobalPositionAwareModifierNode, ObserverModifierNode, Modifier.Node() {
 
     private val effectScope =
@@ -409,7 +417,9 @@ private class DrawBackdropNode(
             }
             val cadenceDue = sourceChanged && elapsedMs >= CACHE_REFRESH_MS &&
                 now - lastAnyRecordNanos >= CACHE_STAGGER_NS
-            val shouldRecord = recordEveryDraw || forceRecord ||
+            val liveDue = recordEveryDraw &&
+                (minRecordIntervalMs <= 0L || elapsedMs >= minRecordIntervalMs)
+            val shouldRecord = liveDue || forceRecord ||
                 recordedSize != targetSize ||
                 lastRecordNanos == 0L ||
                 cadenceDue ||
@@ -428,9 +438,11 @@ private class DrawBackdropNode(
                 recordedPosition = position
                 recordedVersion = backdrop.contentVersion
                 forceRecord = false
-            } else if (!recordEveryDraw && !refreshPending) {
+            } else if (!refreshPending) {
                 scheduleRefresh(
-                    if (sourceChanged) {
+                    if (recordEveryDraw && minRecordIntervalMs > 0L) {
+                        (minRecordIntervalMs - elapsedMs).coerceIn(8, minRecordIntervalMs)
+                    } else if (sourceChanged) {
                         (CACHE_REFRESH_MS - elapsedMs).coerceIn(16, CACHE_REFRESH_MS)
                     } else {
                         CACHE_IDLE_CHECK_MS

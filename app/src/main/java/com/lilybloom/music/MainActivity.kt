@@ -344,6 +344,8 @@ import com.lilybloom.music.ui.components.LastfmLoginAlert
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.components.rememberWeakGlassTier
+import com.lilybloom.music.ui.components.visualPerformancePolicy
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -679,6 +681,13 @@ private fun LilyBloomApp(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val visualPolicy = visualPerformancePolicy(
+        glassPerformance = glassPerformance,
+        weakTier = rememberWeakGlassTier(),
+        governorQuality = 2,
+        reduceDynamicBlur = reduceDynamicBlur,
+    )
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(selectedTab) {
@@ -2530,7 +2539,10 @@ private fun LilyBloomApp(
                                 Modifier
                                     .then(
                                         if (glassSamplesBackdrop) {
-                                            Modifier.layerBackdrop(appBackdrop)
+                                            Modifier.layerBackdrop(
+                                                appBackdrop,
+                                                recordCadenceMs = visualPolicy.backdropRecordCadenceMs,
+                                            )
                                         } else {
                                             Modifier
                                         },
@@ -2549,7 +2561,8 @@ private fun LilyBloomApp(
                         .lilyGradientBackground(
                             darkTheme = darkTheme,
                             songColors = auroraSongColors,
-                            animated = !reducePlayerMotion && !showNowPlaying && appForeground,
+                            animated = !reducePlayerMotion && !showNowPlaying && appForeground &&
+                                visualPolicy.ambientAnimated,
                         ),
                     label = "content",
                 ) { destination ->
@@ -5240,15 +5253,8 @@ private fun LibraryRoutesPage(
     val context = LocalContext.current
     val listPadding = contentPadding
     if (pageRoute == AppRoute.History) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .lilyGradientBackground(
-                    darkTheme = darkTheme,
-                    songColors = auroraSongColors,
-                    animated = !reducePlayerMotion && !showNowPlaying && appForeground,
-                ),
-        ) {
+        // Outer content already draws the ambient background.
+        Box(Modifier.fillMaxSize()) {
         HistoryScreen(
             state = historyState,
             listState = historyListState,

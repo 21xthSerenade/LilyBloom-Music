@@ -18,20 +18,26 @@ import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
+import android.os.SystemClock
 import com.lilybloom.music.ui.components.backdrop.internal.recordLayer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 fun Modifier.layerBackdrop(
     backdrop: LayerBackdrop,
     recordKey: Any? = null,
-): Modifier = this then LayerBackdropElement(backdrop, recordKey)
+    recordCadenceMs: Long = 0L,
+): Modifier = this then LayerBackdropElement(backdrop, recordKey, recordCadenceMs)
 
 private class LayerBackdropElement(
     val backdrop: LayerBackdrop,
     val recordKey: Any?,
+    val recordCadenceMs: Long,
 ) : ModifierNodeElement<LayerBackdropNode>() {
 
     override fun create(): LayerBackdropNode {
-        return LayerBackdropNode(backdrop, recordKey)
+        return LayerBackdropNode(backdrop, recordKey, recordCadenceMs)
     }
 
     override fun update(node: LayerBackdropNode) {
@@ -40,11 +46,13 @@ private class LayerBackdropElement(
             node.backdrop = backdrop
             node.recordedKey = null
             node.recordedSize = null
+            node.lastRecordMs = 0L
         }
         if (node.recordKey != recordKey) {
             node.recordKey = recordKey
             node.invalidateDraw()
         }
+        node.recordCadenceMs = recordCadenceMs
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -58,6 +66,7 @@ private class LayerBackdropElement(
 
         if (backdrop != other.backdrop) return false
         if (recordKey != other.recordKey) return false
+        if (recordCadenceMs != other.recordCadenceMs) return false
 
         return true
     }
@@ -70,10 +79,13 @@ private class LayerBackdropElement(
 private class LayerBackdropNode(
     var backdrop: LayerBackdrop,
     var recordKey: Any?,
+    var recordCadenceMs: Long,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
     var recordedKey: Any? = null
     var recordedSize: androidx.compose.ui.geometry.Size? = null
+    var lastRecordMs: Long = 0L
+    private var trailingRecord: Job? = null
 
     override fun ContentDrawScope.draw() {
         if (size.width < 1f || size.height < 1f) {
@@ -81,11 +93,28 @@ private class LayerBackdropNode(
             return
         }
         if (recordKey == null) {
-            recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) {
-                backdrop.onDraw(this@draw)
+            val now = SystemClock.uptimeMillis()
+            val elapsed = now - lastRecordMs
+            if (recordCadenceMs <= 0L || lastRecordMs == 0L || elapsed >= recordCadenceMs) {
+                trailingRecord?.cancel()
+                trailingRecord = null
+                recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) {
+                    backdrop.onDraw(this@draw)
+                }
+                lastRecordMs = now
+                backdrop.bumpVersion()
+                drawLayer(backdrop.graphicsLayer)
+            } else {
+                // Live content stays correct; consumers catch up on the
+                // trailing record instead of a full capture every frame.
+                drawContent()
+                if (trailingRecord?.isActive != true) {
+                    trailingRecord = coroutineScope.launch {
+                        delay(recordCadenceMs - elapsed)
+                        if (isAttached) invalidateDraw()
+                    }
+                }
             }
-            backdrop.bumpVersion()
-            drawLayer(backdrop.graphicsLayer)
             return
         }
         if (recordedKey != recordKey || recordedSize != size) {
@@ -106,6 +135,8 @@ private class LayerBackdropNode(
     }
 
     override fun onDetach() {
+        trailingRecord?.cancel()
+        trailingRecord = null
         backdrop.layerCoordinates = null
     }
 }
