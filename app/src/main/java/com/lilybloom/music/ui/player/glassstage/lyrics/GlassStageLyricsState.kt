@@ -239,6 +239,7 @@ internal fun glassLyricSubOutcome(
 /**
  * Glass Stage's local UI state, retained by the host while Portrait is
  * up. Nothing here is shared with the portrait player.
+ */
 /** Word-clock activation of the next line, or null on the last line. */
 internal fun glassNextLyricActivationMs(
     startTimesMs: List<Long>,
