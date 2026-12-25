@@ -97,6 +97,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -140,6 +141,8 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsTranslation
+import com.lilybloom.music.data.lyrics.lyricLineActivationMs
+import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
@@ -209,6 +212,18 @@ internal fun activeLyricIndex(startTimesMs: List<Long>, positionMs: Long): Int {
         } else {
             high = mid - 1
         }
+    }
+    return result
+}
+
+/** Active line on the word clock, same activation rule as Portrait. */
+internal fun glassActiveLyricIndex(startTimesMs: List<Long>, wordPositionMs: Long): Int {
+    var result = 0
+    for (index in startTimesMs.indices) {
+        val activation = lyricLineActivationMs(
+            startTimesMs.getOrNull(index - 1), startTimesMs[index],
+        )
+        if (wordPositionMs >= activation) result = index else break
     }
     return result
 }
@@ -1981,9 +1996,25 @@ private fun GlassStageLyricsColumn(
     }
     // No position read here: the parent must not subscribe to ticks.
     val startTimes = remember(pairs) { pairs.map { it.first.timeMs } }
-    val currentIndex by remember(startTimes) {
+    val lyricsOffsetMs by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    // Frame clock: extrapolate the 500 ms poll sample so highlight is not late.
+    var frameNanos by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        while (true) withFrameNanos { frameNanos = it }
+    }
+    val currentIndex by remember(startTimes, isPlaying, lyricsOffsetMs) {
         derivedStateOf {
-            activeLyricIndex(startTimes, positionState.value.positionMs)
+            val reading = positionState.value
+            val extrapolated = if (isPlaying && reading.sampledAtNanos > 0L && frameNanos > 0L) {
+                reading.positionMs +
+                    ((frameNanos - reading.sampledAtNanos) / 1_000_000L).coerceAtLeast(0L)
+            } else {
+                reading.positionMs
+            }
+            glassActiveLyricIndex(
+                startTimes, lyricWordPositionMs(extrapolated, lyricsOffsetMs),
+            )
         }
     }
     // Highlight is locked to the second row; no slide offset.

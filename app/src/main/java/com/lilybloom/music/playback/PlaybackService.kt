@@ -117,7 +117,10 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.lyrics.LyricTimelineMapping
+import com.lilybloom.music.data.lyrics.lyricActiveLineIndex
+import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricTimelinePositionMs
+import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
 import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.QueueEntryIdentity
@@ -7052,7 +7055,7 @@ class PlaybackService : MediaLibraryService() {
         lyricsTickerJob = scope.launch(Dispatchers.Main) {
             while (isActive) {
                 updateLyricSubtitle()
-                delay(500L)
+                delay(nextLyricBoundaryDelayMs())
             }
         }
     }
@@ -7061,6 +7064,22 @@ class PlaybackService : MediaLibraryService() {
         lyricsTickerJob?.cancel()
         lyricsTickerJob = null
         updateLyricSubtitle()
+    }
+
+    /** Delay until the next lyric line activates, capped so state stays fresh. */
+    private fun nextLyricBoundaryDelayMs(): Long {
+        val exoPlayer = player ?: return 500L
+        if (!exoPlayer.isPlaying) return 500L
+        val lines = serviceLyrics?.takeIf { it.isNotEmpty() } ?: return 500L
+        val pos = lyricWordPositionMs(
+            exoPlayer.currentPosition.coerceAtLeast(0L), AppSettings.lyricsOffsetMs.value,
+        )
+        val nextIndex = lines.indexOfFirst { it.timeMs > pos }
+        if (nextIndex < 0) return 500L
+        val activation = lyricLineActivationMs(
+            lines.getOrNull(nextIndex - 1)?.timeMs, lines[nextIndex].timeMs,
+        )
+        return (activation - pos).coerceIn(16L, 500L)
     }
 
     private fun updateLyricSubtitle() {
@@ -7078,9 +7097,11 @@ class PlaybackService : MediaLibraryService() {
                     ?.let { LyricTimelineMapping.Offset(it) }
                 ?: LyricTimelineMapping.Unknown
         }
-        val pos = lyricTimelinePositionMs(rawPos, mapping)
+        val pos = lyricWordPositionMs(
+            lyricTimelinePositionMs(rawPos, mapping), AppSettings.lyricsOffsetMs.value,
+        )
         val lyricLine = if (!inCar && lines != null && lines.isNotEmpty() && AppSettings.syncedLyrics.value) {
-            val idx = lines.indexOfLast { it.timeMs <= pos }
+            val idx = lyricActiveLineIndex(lines, pos, { it.timeMs })
             val currentLine = lines.getOrNull(idx)
             if (currentLine != null && !currentLine.isGap && currentLine.text.isNotBlank()) {
                 currentLine.text

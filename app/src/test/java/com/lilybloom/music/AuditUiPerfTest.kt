@@ -11,6 +11,7 @@ import com.lilybloom.music.ui.navigation.decodeSavedStack
 import com.lilybloom.music.ui.navigation.encodeSavedStack
 import com.lilybloom.music.ui.player.LyricMeasureKey
 import com.lilybloom.music.ui.player.activeLyricIndex
+import com.lilybloom.music.ui.player.glassActiveLyricIndex
 import com.lilybloom.music.ui.player.glassStageLayout
 import com.lilybloom.music.ui.screens.SettingsCategory
 import com.lilybloom.music.ui.screens.SettingsChoiceKind
@@ -33,6 +34,15 @@ class AuditUiPerfTest {
         assertEquals(2, activeLyricIndex(starts, 3_999L))
         assertEquals(3, activeLyricIndex(starts, 99_000L))
         assertEquals(0, activeLyricIndex(emptyList(), 1_000L))
+    }
+
+    @Test
+    fun `glass lyric index uses word clock activation`() {
+        val starts = listOf(0L, 5_000L, 10_000L)
+        // Word clock at 4_700: line 2 activates at 5_000 - 400.
+        assertEquals(0, glassActiveLyricIndex(starts, 4_599L))
+        assertEquals(1, glassActiveLyricIndex(starts, 4_600L))
+        assertEquals(2, glassActiveLyricIndex(starts, 9_600L))
     }
 
     @Test

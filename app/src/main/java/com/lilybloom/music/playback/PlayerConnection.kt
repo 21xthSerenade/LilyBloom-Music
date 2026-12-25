@@ -522,7 +522,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
             position.report(live.coerceAtLeast(0L), isPlaying = controller.isPlaying)
             val duration = controller.duration.coerceAtLeast(0L)
             if (duration != state.durationMs) state = state.copy(durationMs = duration)
-            delay(500)
+            delay(100)
         }
     }
     return state

@@ -591,18 +591,22 @@ fun MotionLyricLine(
     nextLineStartMs: Long? = null,
     modifier: Modifier = Modifier,
 ) {
-    val clock = remember(line.timeMs) { mutableLongStateOf(position.positionMs) }
-    LaunchedEffect(line.timeMs, isPlaying) {
-        clock.longValue = position.positionMs
+    val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val clock = remember(line.timeMs) {
+        mutableLongStateOf(lyricWordPositionMs(position.positionMs, offsetMs))
+    }
+    LaunchedEffect(line.timeMs, isPlaying, offsetMs) {
+        clock.longValue = lyricWordPositionMs(position.positionMs, offsetMs)
         if (!isPlaying) return@LaunchedEffect
         while (true) {
             withFrameNanos { frame ->
                 val sampled = position.sampledAtNanos
-                clock.longValue = if (isPlaying && sampled > 0L) {
-                    position.positionMs + (frame - sampled) / 1_000_000L
+                val raw = if (sampled > 0L) {
+                    position.positionMs + ((frame - sampled) / 1_000_000L).coerceAtLeast(0L)
                 } else {
                     position.positionMs
                 }
+                clock.longValue = lyricWordPositionMs(raw, offsetMs)
             }
         }
     }
