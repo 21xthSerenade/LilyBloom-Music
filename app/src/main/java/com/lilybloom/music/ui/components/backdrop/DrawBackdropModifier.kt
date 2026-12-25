@@ -437,7 +437,11 @@ private class DrawBackdropNode(
             val sourceChanged = backdrop.contentVersion.let {
                 it < 0L || it != recordedVersion
             }
-            val cadenceDue = sourceChanged && elapsedMs >= CACHE_REFRESH_MS &&
+            // The fallback chain follows the same cadence as the shared
+            // copy it stands in for; a fixed 280ms here made fallback
+            // surfaces lag behind every other glass surface.
+            val refreshMs = sharedBlur?.cadenceMs ?: CACHE_REFRESH_MS
+            val cadenceDue = sourceChanged && elapsedMs >= refreshMs &&
                 now - lastAnyRecordNanos >= CACHE_STAGGER_NS
             val liveDue = recordEveryDraw &&
                 (minRecordIntervalMs <= 0L || elapsedMs >= minRecordIntervalMs)
@@ -451,7 +455,7 @@ private class DrawBackdropNode(
                 recordedSize != targetSize ||
                 lastRecordNanos == 0L ||
                 cadenceDue ||
-                (movedFar && elapsedMs >= CACHE_MOVE_REFRESH_MS)
+                (movedFar && elapsedMs >= minOf(CACHE_MOVE_REFRESH_MS, refreshMs))
             recordedThisDraw = shouldRecord
             if (shouldRecord) {
                 recordLayer(
@@ -476,7 +480,7 @@ private class DrawBackdropNode(
                 )
             } else if (sourceChanged) {
                 scheduleRefresh(
-                    (CACHE_REFRESH_MS - elapsedMs).coerceIn(16, CACHE_REFRESH_MS)
+                    (refreshMs - elapsedMs).coerceIn(16, max(16L, refreshMs))
                 )
             }
             // Static source: no idle invalidation; the version listener wakes us.

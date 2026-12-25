@@ -46,6 +46,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
+/**
+ * Duration reads: every tick until this song's own duration has settled,
+ * then once a second. A positive value left by the previous song is not
+ * settled, so a track change never waits out the slow cadence.
+ */
+internal fun shouldReadDuration(tick: Int, durationMs: Long, settledForSong: Boolean): Boolean =
+    durationMs <= 0L || !settledForSong || tick % 10 == 0
+
 private val queueSnapshotRefreshRevision = mutableLongStateOf(0L)
 private val queueTierOverrides = mutableStateMapOf<Pair<String, String>, QueueTier>()
 
@@ -518,17 +526,35 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
     val foreground = rememberIsForeground()
     LaunchedEffect(controller, state.isPlaying, foreground) {
         var tick = 0
+        var settledSongId: String? = null
         while (controller != null && state.isPlaying && foreground) {
             val live = StableSessionPlayer.running?.currentPosition ?: controller.currentPosition
-            // This loop only runs while playing; duration settles once,
-            // so neither needs a controller read on every 100 ms tick.
             position.report(live.coerceAtLeast(0L), isPlaying = true)
-            if (state.durationMs <= 0L || tick % 10 == 0) {
+            val songId = state.song?.videoId
+            if (shouldReadDuration(tick, state.durationMs, settledSongId == songId)) {
                 val duration = controller.duration.coerceAtLeast(0L)
                 if (duration != state.durationMs) state = state.copy(durationMs = duration)
+                if (duration > 0L) settledSongId = songId
             }
             tick++
             delay(100)
+        }
+    }
+    // Paused or buffering right after a track change: settle the new
+    // duration promptly instead of leaving scrub and lyric taps on 0.
+    LaunchedEffect(controller, state.song?.videoId, foreground) {
+        val songId = state.song?.videoId ?: return@LaunchedEffect
+        var attempts = 0
+        while (controller != null && foreground && state.song?.videoId == songId &&
+            state.durationMs <= 0L && attempts < 40
+        ) {
+            val duration = controller.duration.coerceAtLeast(0L)
+            if (duration > 0L) {
+                state = state.copy(durationMs = duration)
+                break
+            }
+            attempts++
+            delay(250)
         }
     }
     return state

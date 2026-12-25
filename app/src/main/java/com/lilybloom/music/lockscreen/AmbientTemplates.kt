@@ -439,8 +439,13 @@ object AmbientTemplates {
             base.copy(
                 fontChoice = "mono",
                 clockFontChoice = "mono",
-                lineCount = 3,
-                lyricAlign = AmbientAlign.START,
+                // Centred, full date, neutral accent: the shipped
+                // left clock, ISO date, red progress and square
+                // transport read as a broken layout on the phone,
+                // not as a maker look. Outline mono type on black
+                // keeps the template's character.
+                lineCount = 5,
+                lyricAlign = AmbientAlign.CENTER,
                 lyricBold = false,
                 uppercaseLyrics = true,
                 letterSpacingPercent = 20,
@@ -450,19 +455,19 @@ object AmbientTemplates {
                 vignette = false,
                 kenBurns = false,
                 clockStyle = AmbientClockStyle.OUTLINE,
-                clockAlign = AmbientAlign.START,
+                clockAlign = AmbientAlign.CENTER,
                 clockWeight = AmbientClockWeight.BOLD,
                 clockSizePercent = 18,
-                dateStyle = AmbientDateStyle.NUMERIC,
-                dateAboveClock = false,
+                dateStyle = AmbientDateStyle.FULL,
+                dateAboveClock = true,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.NONE,
                 motionStyle = AmbientMotionStyle.NONE,
                 entranceStyle = AmbientEntranceStyle.NONE,
-                transportStyle = AmbientTransportStyle.SQUARE,
-                progressStyle = AmbientProgressStyle.THICK,
+                transportStyle = AmbientTransportStyle.CIRCLE,
+                progressStyle = AmbientProgressStyle.BAR,
                 textColorArgb = 0xFFFFFFFF.toInt(),
-                accentColorArgb = 0xFFD71921.toInt(),
+                accentColorArgb = 0xFFFFFFFF.toInt(),
                 clockColorArgb = 0,
             )
         },

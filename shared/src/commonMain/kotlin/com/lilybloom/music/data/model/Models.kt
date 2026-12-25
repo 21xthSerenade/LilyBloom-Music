@@ -244,7 +244,9 @@ fun String?.artworkAt(px: Int): String? {
     return when {
         isGoogleImageHost(this) -> {
             val paramSized = sized.replace(PARAM_SIZE_HINT, "=s$px")
-            if (paramSized != sized || SIZE_HINT.containsMatchIn(sized)) {
+            // Presence, not change: =s720 asked at 720 replaces to itself,
+            // and appending =w720-h720 after it breaks the URL.
+            if (PARAM_SIZE_HINT.containsMatchIn(sized) || SIZE_HINT.containsMatchIn(sized)) {
                 paramSized
             } else {
                 // No size hint at all: the server default is small, so

@@ -16,7 +16,12 @@ import com.lilybloom.music.playback.QueueFingerprint
 import com.lilybloom.music.playback.QueueFingerprintEntry
 import com.lilybloom.music.playback.matches
 import com.lilybloom.music.playback.matchesAnchor
+import com.lilybloom.music.playback.VersionTapAction
+import com.lilybloom.music.playback.serviceLyricsRecheckDue
+import com.lilybloom.music.playback.serviceLyricsRetryDelayMs
 import com.lilybloom.music.playback.shouldPublishSwapRejection
+import com.lilybloom.music.playback.shouldReadDuration
+import com.lilybloom.music.playback.versionTapAction
 import com.lilybloom.music.playback.shouldRestoreSwapVolume
 import com.lilybloom.music.ui.VersionPairState
 import com.lilybloom.music.ui.decodeVersionPair
@@ -231,6 +236,56 @@ class AuditPlaybackLyricsTest {
         assertEquals(
             "https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg",
             withoutCover.artworkAt(720),
+        )
+    }
+
+    @Test
+    fun nullServiceLyricsRetryIsBoundedAndRechecksWhenOld() {
+        assertEquals(15_000L, serviceLyricsRetryDelayMs(1))
+        assertEquals(30_000L, serviceLyricsRetryDelayMs(2))
+        assertEquals(60_000L, serviceLyricsRetryDelayMs(3))
+        assertNull(serviceLyricsRetryDelayMs(4))
+        assertFalse(serviceLyricsRecheckDue(0L, 1_000_000L))
+        assertFalse(serviceLyricsRecheckDue(100_000L, 399_999L))
+        assertTrue(serviceLyricsRecheckDue(100_000L, 400_000L))
+    }
+
+    @Test
+    fun durationReadsEveryTickUntilThisSongSettles() {
+        // Previous song's positive duration is not settled for this one.
+        assertTrue(shouldReadDuration(tick = 3, durationMs = 180_000L, settledForSong = false))
+        assertTrue(shouldReadDuration(tick = 3, durationMs = 0L, settledForSong = true))
+        assertFalse(shouldReadDuration(tick = 3, durationMs = 180_000L, settledForSong = true))
+        assertTrue(shouldReadDuration(tick = 10, durationMs = 180_000L, settledForSong = true))
+    }
+
+    @Test
+    fun versionTapSurvivesStaleOptimisticLabelAndLandedPending() {
+        fun action(
+            shown: Boolean,
+            playing: Boolean,
+            pending: String? = null,
+            playingId: String? = "song-a",
+        ) = versionTapAction(
+            toVideo = true,
+            shownIsVideo = shown,
+            playingIsVideo = playing,
+            switching = false,
+            checking = false,
+            pendingTargetId = pending,
+            playingId = playingId,
+        )
+        assertEquals(VersionTapAction.AlreadyThere, action(shown = true, playing = true))
+        // Failed swap left a video label on an audio row: retry proceeds.
+        assertEquals(VersionTapAction.Proceed, action(shown = true, playing = false))
+        assertEquals(VersionTapAction.Proceed, action(shown = false, playing = false))
+        assertEquals(
+            VersionTapAction.Blocked,
+            action(shown = false, playing = false, pending = "video-b"),
+        )
+        assertEquals(
+            VersionTapAction.ClearLandedAndProceed,
+            action(shown = false, playing = true, pending = "song-a"),
         )
     }
 }

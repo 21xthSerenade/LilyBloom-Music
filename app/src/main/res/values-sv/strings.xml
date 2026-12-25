@@ -2470,6 +2470,7 @@
     <string name="glass_stage_move_vertical">Flytta upp/ner</string>
     <string name="glass_stage_romanization">Romanisering</string>
     <string name="glass_stage_translate">Översätt</string>
+    <string name="glass_stage_lyrics_sub_failed">Romanisering eller översättning är inte tillgänglig för den här texten.</string>
     <string name="glass_stage_calibrate_gyro">Kalibrera gyro</string>
     <string name="glass_stage_gyro_calibrated">Gyro kalibrerad</string>
     <string name="glass_stage_depth_model_confirm_title">Ladda ned djupmodellerna?</string>
@@ -2478,6 +2479,8 @@
     <string name="glass_stage_depth_model_body">Engångsnedladdning på 60,8 MB: ORMBG-motivutklipp och MI-GAN-bakgrundsrensning. Efteråt fungerar djup­effekten offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">Djupmodellerna kunde inte användas, så fotot förblir statiskt utan djup- eller 3D-effekt.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN kunde inte rensa bakgrunden, så en suddig fyllning används i stället. Djup- och 3D-effekten förblir på.</string>
+    <string name="glass_stage_photo_load_failed">Det fotot kunde inte laddas. Det förra fotot är oförändrat.</string>
     <string name="glass_stage_depth_model_cancelled">Nedladdningen avbröts, så fotot förblir statiskt utan djup- eller 3D-effekt.</string>
     <string name="lyric_motion_save">Spara</string>
     <string name="glass_stage_download_model">Ladda ned modeller</string>

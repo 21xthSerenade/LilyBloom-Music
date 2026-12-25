@@ -54,6 +54,7 @@ import com.lilybloom.music.ui.components.backdrop.internal.ShapeProvider
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
@@ -96,11 +97,6 @@ private const val WEAK_RESOLUTION_SCALE = 0.06f
 private const val WEAK_FROST_BLUR_RADIUS_DP = 12f
 private const val WEAK_FROST_RESOLUTION_SCALE = 0.05f
 
-/** Shortest gap between shared-blur re-records while the page keeps moving. */
-private const val GLASS_CADENCE_MS = 64L
-private const val WEAK_GLASS_CADENCE_MS = 192L
-private const val FROST_CADENCE_MS = 160L
-private const val WEAK_FROST_CADENCE_MS = 256L
 
 private var weakGlassTierCache: Boolean? = null
 
@@ -178,6 +174,79 @@ internal fun visualPerformancePolicy(
     }
 }
 
+/**
+ * Shared-blur re-record cadence: the same number the root capture uses.
+ * Weak tier, frost and the governor already chose that cadence inside
+ * [visualPerformancePolicy]; multiplying it again per mode stacked the
+ * penalties (weak + governor floor reached 768ms, weak frost 1024ms)
+ * while the root kept recording at 192ms nobody consumed. The shared
+ * copy is a small low-resolution crop, so matching the root cadence
+ * costs no extra full-page capture and bounds glass lag at 192ms.
+ */
+internal fun glassSharedBlurCadenceMs(
+    glassPerformance: Boolean,
+    weakTier: Boolean,
+    governorQuality: Int,
+): Long = visualPerformancePolicy(
+    glassPerformance = glassPerformance,
+    weakTier = weakTier,
+    governorQuality = governorQuality,
+    reduceDynamicBlur = false,
+).backdropRecordCadenceMs
+
+/**
+ * Tilt smoothing for the glass light. The old fixed 0.14 step per
+ * SENSOR_DELAY_UI event (~66ms) needed ~440ms to cover 63% of a tilt
+ * and ~1s for 90%, which read as lag. This filter is time-based
+ * (80ms time constant at any sensor rate) and only publishes when the
+ * direction moved past the deadband and the publish interval elapsed,
+ * so faster sampling never turns into per-event effect rebuilds.
+ */
+internal class GlassTiltFilter(
+    private val tauMs: Float = 80f,
+    private val deadband: Float = 0.02f,
+) {
+    private var x = 0.866f
+    private var y = 0.5f
+    private var published = Offset(0.866f, 0.5f)
+    private var lastSampleMs = Long.MIN_VALUE
+    private var lastPublishMs = Long.MIN_VALUE
+
+    /** Feeds one normalized target; returns the direction to publish, if any. */
+    fun onSample(
+        targetX: Float,
+        targetY: Float,
+        nowMs: Long,
+        minPublishIntervalMs: Long,
+    ): Offset? {
+        val dtMs = if (lastSampleMs == Long.MIN_VALUE) {
+            16L
+        } else {
+            (nowMs - lastSampleMs).coerceIn(1L, 250L)
+        }
+        lastSampleMs = nowMs
+        val alpha = 1f - exp(-dtMs / tauMs)
+        val nx = x + (targetX - x) * alpha
+        val ny = y + (targetY - y) * alpha
+        val len = sqrt(nx * nx + ny * ny).coerceAtLeast(1e-4f)
+        x = nx / len
+        y = ny / len
+        if (abs(x - published.x) <= deadband &&
+            abs(y - published.y) <= deadband
+        ) {
+            return null
+        }
+        if (lastPublishMs != Long.MIN_VALUE &&
+            nowMs - lastPublishMs < minPublishIntervalMs
+        ) {
+            return null
+        }
+        lastPublishMs = nowMs
+        published = Offset(x, y)
+        return published
+    }
+}
+
 @Composable
 internal fun rememberVisualPerformancePolicy(): VisualPerformancePolicy {
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
@@ -226,8 +295,14 @@ internal class FrameGovernorLogic(refreshRateHz: Float = 60f) {
             else -> {
                 if (slowFrames > 0) slowFrames--
                 // About four clean seconds raise quality one tier.
-                if (++cleanFrames >= (refreshRateHz * 4f).toInt() && quality < 2) {
+                // At the top tier the counter stays at zero instead of
+                // growing for the whole session.
+                if (quality < 2 &&
+                    ++cleanFrames >= (refreshRateHz * 4f).toInt()
+                ) {
                     quality++; cleanFrames = 0
+                } else if (quality >= 2) {
+                    cleanFrames = 0
                 }
             }
         }
@@ -297,7 +372,6 @@ private object GlassGovernor {
         }
     }
     fun scaleMultiplier(): Float = when (quality) { 0 -> 0.40f; 1 -> 0.65f; else -> 1f }
-    fun cadenceMultiplier(): Long = when (quality) { 0 -> 4L; 1 -> 2L; else -> 1L }
     fun dispersion(): Float = when (quality) { 0 -> 0f; 1 -> 0.12f; else -> 0.32f }
     fun specMultiplier(): Float = when (quality) { 0 -> 0f; 1 -> 0.5f; else -> 1f }
 }
@@ -315,6 +389,7 @@ internal object GlassLight : SensorEventListener {
     var dir by mutableStateOf(Offset(0.866f, 0.5f))
         private set
     private var surfaces = 0
+    private val tiltFilter = GlassTiltFilter()
     private var manager: SensorManager? = null
     private var displayManager: DisplayManager? = null
     private var displayId = 0
@@ -343,7 +418,11 @@ internal object GlassLight : SensorEventListener {
         val sensor = sm.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
         manager = sm
-        sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
+        // Sample fast, publish slow: the filter throttles direction
+        // updates to ~30Hz (20Hz at the governor floor), so the sensor
+        // rate no longer sets the tilt lag and effect rebuilds stay
+        // bounded while the phone moves.
+        sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
     }
     fun left() {
         if (--surfaces <= 0) {
@@ -370,11 +449,17 @@ internal object GlassLight : SensorEventListener {
             ty = (uy / planar) * tilt + 0.5f * (1f - tilt)
         }
         val len = sqrt(tx * tx + ty * ty).coerceAtLeast(1e-4f)
-        val nx = dir.x + (tx / len - dir.x) * 0.14f
-        val ny = dir.y + (ty / len - dir.y) * 0.14f
-        val nLen = sqrt(nx * nx + ny * ny).coerceAtLeast(1e-4f)
-        val next = Offset(nx / nLen, ny / nLen)
-        if (abs(next.x - dir.x) > 0.035f || abs(next.y - dir.y) > 0.035f) dir = next
+        val publishIntervalMs = when (GlassGovernor.quality) {
+            0 -> 50L
+            1 -> 40L
+            else -> 33L
+        }
+        tiltFilter.onSample(
+            targetX = tx / len,
+            targetY = ty / len,
+            nowMs = event.timestamp / 1_000_000L,
+            minPublishIntervalMs = publishIntervalMs,
+        )?.let { dir = it }
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 }
@@ -593,11 +678,12 @@ fun Modifier.liquidGlass(
         SharedBlurSpec(
             key = listOf(blurPx, resolutionScale, hasLens, material),
             marginPx = blurRadiusPx,
-            cadenceMs = if (staticCache) 60_000L else GlassGovernor.cadenceMultiplier() * when {
-                glassPerformance && weakTier -> WEAK_FROST_CADENCE_MS
-                glassPerformance -> FROST_CADENCE_MS
-                weakTier -> WEAK_GLASS_CADENCE_MS
-                else -> GLASS_CADENCE_MS
+            cadenceMs = if (staticCache) {
+                60_000L
+            } else {
+                glassSharedBlurCadenceMs(
+                    glassPerformance, weakTier, governorQuality,
+                )
             },
             directDraw = staticCache || !hasLens,
             effects = sharedEffects,

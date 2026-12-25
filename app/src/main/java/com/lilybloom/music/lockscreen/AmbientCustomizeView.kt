@@ -22,6 +22,8 @@ import android.widget.SeekBar
 import android.widget.Space
 import android.widget.Switch
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
@@ -102,7 +104,7 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
 
         previewBox = FrameLayout(context).apply {
             layoutParams = LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(300),
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(332),
             ).apply {
                 marginStart = dp(16)
                 marginEnd = dp(16)
@@ -116,10 +118,17 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
 
         tabBar = LinearLayout(context).apply {
             orientation = HORIZONTAL
-            setPadding(dp(16), dp(10), dp(16), dp(4))
+            setPadding(0, dp(10), 0, dp(4))
         }
         addView(HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
+            // End padding lives on the scroller, not the row, so the
+            // first and last tabs are never clipped by the screen edge;
+            // the fading edge shows there is more to scroll.
+            clipToPadding = false
+            setPadding(dp(16), 0, dp(16), 0)
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(24))
             addView(tabBar)
         })
 
@@ -134,6 +143,19 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             addView(content)
         }
         addView(contentScroll)
+
+        // Edge-to-edge window: the header and Done button sit below
+        // the status bar (and clear it again when a swipe reveals it
+        // transiently), and the controls clear the navigation bar.
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout(),
+            )
+            header.setPadding(dp(20), dp(18) + bars.top, dp(16), dp(6))
+            content.setPadding(dp(16), dp(6), dp(16), dp(36) + bars.bottom)
+            insets
+        }
     }
 
     /** Shows the customizer over the ambient screen with its current look. */
@@ -217,9 +239,10 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             Tab.MOTION to R.string.ambient_tab_motion,
             Tab.LAYOUT to R.string.ambient_tab_layout,
         )
+        var selectedTab: View? = null
         for ((value, labelRes) in labels) {
             val selected = value == tab
-            tabBar.addView(TextView(context).apply {
+            val chip = TextView(context).apply {
                 text = context.getString(labelRes)
                 textSize = 14f
                 gravity = Gravity.CENTER
@@ -246,7 +269,24 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
                         contentScroll.scrollTo(0, 0)
                     }
                 }
-            })
+            }
+            if (selected) selectedTab = chip
+            tabBar.addView(chip)
+        }
+        // The selected tab is always fully on screen, never half
+        // clipped at either edge.
+        selectedTab?.let { chip ->
+            (tabBar.parent as? HorizontalScrollView)?.let { scroller ->
+                scrollChipIntoView(scroller, chip)
+            }
+        }
+    }
+
+    /** Scrolls [chip] fully into [scroller]'s viewport. */
+    private fun scrollChipIntoView(scroller: HorizontalScrollView, chip: View) {
+        scroller.post {
+            val target = (chip.left - dp(16)).coerceAtLeast(0)
+            if (scroller.scrollX != target) scroller.smoothScrollTo(target, 0)
         }
     }
 
@@ -370,7 +410,7 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             typeface = face
             paint.isFakeBoldText = fakeBold
             AmbientStyleRender.applyClockPaint(this, s)
-            AmbientStyleRender.applyTextEffect(this, s, 10f)
+            AmbientStyleRender.applyClockTextEffect(this, s, 10f)
         }
         val dateView = TextView(context).apply {
             textSize = 11f * s.scale(s.dateSizePercent)
@@ -401,21 +441,20 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             )
         }
-        val sample = listOf(
-            context.getString(R.string.font_preview_sample),
-            lyricLine?.takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.dynamic_island_preview_lyric),
-            context.getString(R.string.font_preview_sample),
-            context.getString(R.string.dynamic_island_preview_lyric),
-            context.getString(R.string.font_preview_sample),
-            context.getString(R.string.dynamic_island_preview_lyric),
-            context.getString(R.string.font_preview_sample),
-        )
+        // One sample language in every slot: alternating the font
+        // sample with the preview lyric mixed Japanese and English
+        // lines in the same window.
+        val previewLine =
+            context.getString(R.string.dynamic_island_preview_lyric)
+        val sample = List(7) { previewLine }
         val centre = s.lineCount / 2
         for (slot in 0 until s.lineCount) {
             val distance = abs(slot - centre)
-            val raw = sample[(slot + (sample.size - s.lineCount) / 2)
-                .coerceIn(0, sample.lastIndex)]
+            val raw = if (distance == 0) {
+                lyricLine?.takeIf { it.isNotBlank() } ?: sample[slot]
+            } else {
+                sample[slot]
+            }
             val line = if (s.uppercaseLyrics) raw.uppercase() else raw
             lyricPanel.addView(TextView(context).apply {
                 textSize = when (distance) {
@@ -463,8 +502,8 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
                             textColor,
                             when (distance) {
                                 0 -> 1f
-                                1 -> 0.7f
-                                else -> 0.45f
+                                1 -> 0.82f
+                                else -> 0.62f
                             },
                         ),
                     )
@@ -482,7 +521,7 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         val column = LinearLayout(context).apply {
             orientation = VERTICAL
             val side = dp((20 * s.scale(s.edgePaddingPercent)).toInt())
-            setPadding(side, dp(16), side, dp(14))
+            setPadding(side, dp(12), side, dp(10))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -587,15 +626,7 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         if (softenedFor === bitmap && softenedPercent == percent) {
             softened?.let { return it }
         }
-        val divisor = (24f * style.scale(percent)).toInt().coerceIn(6, 48)
-        val result = runCatching {
-            Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width / divisor).coerceAtLeast(8),
-                (bitmap.height / divisor).coerceAtLeast(8),
-                true,
-            )
-        }.getOrDefault(bitmap)
+        val result = AmbientStyleRender.softenedArtwork(bitmap, percent)
         softenedFor = bitmap
         softenedPercent = percent
         softened = result
@@ -603,13 +634,28 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
     }
 
     private fun previewTransport(s: AmbientStyle): LinearLayout {
+        // Shrink the row to the preview width instead of letting the
+        // fixed button sizes overlap on narrow phones.
+        val designDp = (if (s.showTranslateButton) 32 else 0) +
+            (if (s.showFavoriteButton) 32 else 0) + 38 + 46 + 38 +
+            (if (s.showShuffleButton) 32 else 0) +
+            (if (s.showRomanizationButton) 32 else 0)
+        val screenDp = (resources.displayMetrics.widthPixels /
+            resources.displayMetrics.density).toInt()
+        val availableDp = screenDp - 32 -
+            (40 * s.scale(s.edgePaddingPercent)).toInt() -
+            if (s.glassEnabled) 20 else 0
+        val fit = AmbientStyleRender.fittedTransportScale(
+            dp(availableDp), dp(designDp),
+        )
         fun button(iconRes: Int, sizeDp: Int, lit: Boolean = false): ImageView =
             ImageView(context).apply {
-                layoutParams = LayoutParams(dp(sizeDp), dp(sizeDp))
+                val fitted = (sizeDp * fit).toInt().coerceAtLeast(24)
+                layoutParams = LayoutParams(dp(fitted), dp(fitted))
                 setImageResource(iconRes)
                 setColorFilter(s.textColorArgb)
                 background = AmbientStyleRender.transportBackground(context, s, lit)
-                val pad = dp(sizeDp / 4)
+                val pad = dp(fitted / 4)
                 setPadding(pad, pad, pad, pad)
             }
         return LinearLayout(context).apply {
@@ -702,13 +748,15 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         row.addView(Switch(context).apply {
             isChecked = checked
             showText = false
+            // Neutral iOS-style toggle on the dark panel: white track
+            // with a dark thumb when on, quiet grey when off. No green.
             thumbTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(Color.WHITE, 0xFFB8BCC4.toInt()),
+                intArrayOf(0xFF111318.toInt(), Color.WHITE),
             )
             trackTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(0xFF34C759.toInt(), 0x40FFFFFF),
+                intArrayOf(Color.WHITE, 0x40FFFFFF),
             )
             setOnCheckedChangeListener { _, value -> onChange(value) }
         })
@@ -739,9 +787,10 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             }
         })
         val row = LinearLayout(context).apply { orientation = HORIZONTAL }
+        var selectedChip: View? = null
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
-            row.addView(TextView(context).apply {
+            val chip = TextView(context).apply {
                 text = label
                 textSize = 13f
                 gravity = Gravity.CENTER
@@ -758,23 +807,31 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
                 ).apply { marginEnd = dp(8) }
                 isClickable = true
                 setOnClickListener { if (!selected) onSelect(index) }
-            })
+            }
+            if (selected) selectedChip = chip
+            row.addView(chip)
         }
-        addView(HorizontalScrollView(context).apply {
+        val scroller = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, 0, dp(18), 0)
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(24))
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(6) }
             addView(row)
-        })
+        }
+        addView(scroller)
+        selectedChip?.let { scrollChipIntoView(scroller, it) }
     }
 
     private fun LinearLayout.sliderRow(
         labelRes: Int,
         value: Int,
         range: IntRange = AmbientStyle.MIN_PERCENT..AmbientStyle.MAX_PERCENT,
-        format: (Int) -> String = { if (it > 0) "+$it%" else "$it%" },
+        format: (Int) -> String = { AmbientStyleRender.signedPercentLabel(it) },
         onChange: (Int) -> Unit,
     ) {
         val head = LinearLayout(context).apply {
@@ -801,7 +858,7 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         addView(SeekBar(context).apply {
             max = range.last - range.first
             progress = value - range.first
-            progressTintList = ColorStateList.valueOf(style.accentColorArgb)
+            progressTintList = ColorStateList.valueOf(Color.WHITE)
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -926,6 +983,10 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         })
         addView(HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, 0, dp(18), 0)
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(24))
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1219,8 +1280,15 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             }
         }
         if (style.backgroundStyle == AmbientBackgroundStyle.BLUR) {
-            panel.sliderRow(R.string.ambient_blur_amount, style.blurPercent) { value ->
-                update(rebuildContent = false) { it.copy(blurPercent = value) }
+            // Amounts read as absolute percents: thumb position and
+            // label agree (50% at the designed strength).
+            panel.sliderRow(
+                R.string.ambient_blur_amount, style.blurPercent + 50,
+                range = 0..100, format = { "$it%" },
+            ) { value ->
+                update(rebuildContent = false) {
+                    it.copy(blurPercent = value - 50)
+                }
             }
         }
         if (style.backgroundStyle == AmbientBackgroundStyle.GRADIENT) {
@@ -1254,6 +1322,10 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             }
             panel.addView(HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                setPadding(0, 0, dp(18), 0)
+                isHorizontalFadingEdgeEnabled = true
+                setFadingEdgeLength(dp(24))
                 addView(row)
             })
         }
@@ -1271,8 +1343,11 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
                 }
             }
         }
-        panel.sliderRow(R.string.ambient_scrim, style.scrimPercent) { value ->
-            update(rebuildContent = false) { it.copy(scrimPercent = value) }
+        panel.sliderRow(
+            R.string.ambient_scrim, style.scrimPercent + 50,
+            range = 0..100, format = { "$it%" },
+        ) { value ->
+            update(rebuildContent = false) { it.copy(scrimPercent = value - 50) }
         }
         panel.switchRow(R.string.ambient_vignette, style.vignette) { value ->
             update { it.copy(vignette = value) }
@@ -1283,11 +1358,20 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         ) { value -> update { it.copy(kenBurns = value) } }
         panel.sliderRow(
             R.string.ambient_brightness, style.brightnessPercent,
-            range = AmbientStyle.MIN_BRIGHTNESS_PERCENT..
-                AmbientStyle.MAX_BRIGHTNESS_PERCENT,
-            format = { "$it%" },
+            // 0..100 so the thumb sits at the labelled percent; the
+            // stored value still floors at the minimum brightness.
+            range = 0..AmbientStyle.MAX_BRIGHTNESS_PERCENT,
+            format = {
+                "${it.coerceAtLeast(AmbientStyle.MIN_BRIGHTNESS_PERCENT)}%"
+            },
         ) { value ->
-            update(rebuildContent = false) { it.copy(brightnessPercent = value) }
+            update(rebuildContent = false) {
+                it.copy(
+                    brightnessPercent = value.coerceAtLeast(
+                        AmbientStyle.MIN_BRIGHTNESS_PERCENT,
+                    ),
+                )
+            }
         }
     }
 

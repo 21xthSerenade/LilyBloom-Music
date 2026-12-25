@@ -2516,6 +2516,7 @@
     <string name="glass_stage_move_vertical">Di chuyển lên/xuống</string>
     <string name="glass_stage_romanization">Phiên âm Latinh</string>
     <string name="glass_stage_translate">Dịch</string>
+    <string name="glass_stage_lyrics_sub_failed">Không thể phiên âm hoặc dịch lời bài hát này.</string>
     <string name="glass_stage_calibrate_gyro">Hiệu chuẩn con quay</string>
     <string name="glass_stage_gyro_calibrated">Đã hiệu chuẩn con quay</string>
     <string name="glass_stage_depth_model_confirm_title">Tải mô hình chiều sâu?</string>
@@ -2524,6 +2525,8 @@
     <string name="glass_stage_depth_model_body">Tải một lần 60,8 MB: tách chủ thể ORMBG và làm sạch nền MI-GAN. Sau đó, hiệu ứng chiều sâu sẽ dùng được ngoại tuyến.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">Không thể dùng mô hình chiều sâu, nên ảnh giữ tĩnh không có hiệu ứng chiều sâu hay 3D.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN không làm sạch được nền nên dùng phần lấp mờ thay thế. Hiệu ứng chiều sâu và 3D vẫn bật.</string>
+    <string name="glass_stage_photo_load_failed">Không tải được ảnh đó. Ảnh trước vẫn giữ nguyên.</string>
     <string name="glass_stage_depth_model_cancelled">Đã hủy tải xuống, nên ảnh giữ tĩnh không có hiệu ứng chiều sâu hay 3D.</string>
     <string name="lyric_motion_save">Lưu</string>
     <string name="glass_stage_download_model">Tải mô hình</string>

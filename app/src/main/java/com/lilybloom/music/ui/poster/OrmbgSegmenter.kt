@@ -277,6 +277,16 @@ internal object OrmbgSegmenter {
         }
     }
 
+    /**
+     * Min-max normalization stretches background noise up from zero; on
+     * device that noise read as a faint subject over the whole sky and
+     * the background fill bled across it. Subtract the noise floor,
+     * keep the top of the scale so strong alpha still means strong.
+     */
+    internal fun sanitizedAlpha(normalized: Float): Int =
+        ((normalized - 12f / 255f) * 255f / 243f).coerceIn(0f, 1f)
+            .let { (it * 255f).roundToInt() }
+
     private fun subjectBitmap(photo: Bitmap, output: FloatArray): Bitmap? {
         // Recompute the pad geometry used for the input.
         val scale = SIZE.toFloat() / maxOf(photo.width, photo.height)
@@ -297,7 +307,7 @@ internal object OrmbgSegmenter {
             for (x in 0 until scaledW) {
                 val a = ((output[sourceRow + x] - min) / range)
                     .coerceIn(0f, 1f)
-                val v = (a * 255f).roundToInt()
+                val v = sanitizedAlpha(a)
                 alphaPixels[y * scaledW + x] = Color.rgb(v, v, v)
             }
         }
@@ -313,10 +323,10 @@ internal object OrmbgSegmenter {
         photo.getPixels(photoPixels, 0, photo.width, 0, 0, photo.width, photo.height)
         alphaFull.getPixels(alphaValues, 0, photo.width, 0, 0, photo.width, photo.height)
         alphaFull.recycle()
-        val out = IntArray(photoPixels.size)
-        for (i in out.indices) {
+        // Compose in place over the alpha plane: one less full-frame array.
+        for (i in alphaValues.indices) {
             val a = Color.red(alphaValues[i])
-            out[i] = if (a == 0) {
+            alphaValues[i] = if (a == 0) {
                 Color.TRANSPARENT
             } else {
                 Color.argb(
@@ -325,6 +335,8 @@ internal object OrmbgSegmenter {
                 )
             }
         }
-        return Bitmap.createBitmap(out, photo.width, photo.height, Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(
+            alphaValues, photo.width, photo.height, Bitmap.Config.ARGB_8888,
+        )
     }
 }

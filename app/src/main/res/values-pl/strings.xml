@@ -2658,6 +2658,7 @@
     <string name="glass_stage_move_vertical">Przesuń góra/dół</string>
     <string name="glass_stage_romanization">Romanizacja</string>
     <string name="glass_stage_translate">Tłumacz</string>
+    <string name="glass_stage_lyrics_sub_failed">Romanizacja lub tłumaczenie tego tekstu jest niedostępne.</string>
     <string name="glass_stage_calibrate_gyro">Kalibruj żyroskop</string>
     <string name="glass_stage_gyro_calibrated">Żyroskop skalibrowany</string>
     <string name="glass_stage_depth_model_confirm_title">Pobrać modele głębi?</string>
@@ -2666,6 +2667,8 @@
     <string name="glass_stage_depth_model_body">Jednorazowe pobranie 60,8 MB: wycinanie obiektu ORMBG i czyszczenie tła MI-GAN. Potem efekt głębi będzie działał offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">Nie udało się użyć modeli głębi, więc zdjęcie zostaje statyczne bez efektu głębi i 3D.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN nie mógł oczyścić tła, więc użyto rozmytego wypełnienia. Efekt głębi i 3D pozostają włączone.</string>
+    <string name="glass_stage_photo_load_failed">Nie udało się wczytać tego zdjęcia. Poprzednie zdjęcie pozostaje bez zmian.</string>
     <string name="glass_stage_depth_model_cancelled">Pobieranie anulowano, więc zdjęcie zostaje statyczne bez efektu głębi i 3D.</string>
     <string name="lyric_motion_save">Zapisz</string>
     <string name="glass_stage_download_model">Pobierz modele</string>

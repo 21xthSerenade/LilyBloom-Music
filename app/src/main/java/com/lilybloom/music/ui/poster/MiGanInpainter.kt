@@ -186,8 +186,14 @@ internal object MiGanInpainter {
             var cpuOnly = false
             try {
                 val out = photo.copy(Bitmap.Config.ARGB_8888, true)
-                val pixels = IntArray(photo.width * photo.height)
-                out.getPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
+                // Only the tile union is ever rewritten; holding the whole
+                // frame as pixels cost another full-frame array.
+                val pixels = IntArray(prepared.unionWidth * prepared.unionHeight)
+                out.getPixels(
+                    pixels, 0, prepared.unionWidth,
+                    prepared.unionLeft, prepared.unionTop,
+                    prepared.unionWidth, prepared.unionHeight,
+                )
                 val buffers = TileBuffers(prepared.side)
                 // Overlap blend state over the tile union only: the packed
                 // running average of generated colours and its weight sum.
@@ -224,7 +230,11 @@ internal object MiGanInpainter {
                 withContext(Dispatchers.Default) {
                     compositeBlend(photo, prepared, pixels, blend)
                 }
-                out.setPixels(pixels, 0, photo.width, 0, 0, photo.width, photo.height)
+                out.setPixels(
+                    pixels, 0, prepared.unionWidth,
+                    prepared.unionLeft, prepared.unionTop,
+                    prepared.unionWidth, prepared.unionHeight,
+                )
                 out
             } finally {
                 session?.close()
@@ -300,8 +310,10 @@ internal object MiGanInpainter {
 
     private class Prepared(
         val side: Int,
-        val dilated: IntArray,
-        val feathered: IntArray,
+        /** Dilated hole, 0 or 255 per pixel, unsigned byte. */
+        val dilated: ByteArray,
+        /** Blurred hole edge, 0..255 per pixel, unsigned byte. */
+        val feathered: ByteArray,
         val tiles: List<Tile>,
         /** Tile union bounds, the blend state's extent. */
         val unionLeft: Int,
@@ -310,30 +322,45 @@ internal object MiGanInpainter {
         val unionHeight: Int,
     )
 
-    /** Running weighted average of generated colours over the tile union. */
+    /**
+     * Running weighted average of generated colours over the tile union.
+     * The weight sum rides in the average's alpha byte (quantized by
+     * [WEIGHT_SCALE], rounded up so a covered pixel never reads as
+     * uncovered): 4 bytes per union pixel instead of 8.
+     */
     private class BlendState(prepared: Prepared) {
         val average = IntArray(prepared.unionWidth * prepared.unionHeight)
-        val weight = FloatArray(prepared.unionWidth * prepared.unionHeight)
     }
 
     /** Reused per-tile scratch, allocated once per session. */
     private class TileBuffers(side: Int) {
         val input = FloatArray(SIZE * SIZE * 4)
         val photoPixels = IntArray(SIZE * SIZE)
-        val maskPixels = IntArray(side * side)
-        val scaledMaskPixels = IntArray(SIZE * SIZE)
-        val generatedPixels = IntArray(SIZE * SIZE)
-        val generatedCrop = IntArray(side * side)
+        /** Mask crop while building input, generated crop afterwards. */
+        val sidePixels = IntArray(side * side)
+        /** Scaled mask while building input, generated plane afterwards. */
+        val planePixels = IntArray(SIZE * SIZE)
     }
+
+    private const val WEIGHT_SCALE = 63f
 
     private fun prepare(photo: Bitmap, subject: Bitmap): Prepared? {
         val width = photo.width
         val height = photo.height
-        // Subject pixels become the alpha plane in place.
-        val alpha = IntArray(width * height)
-        subject.getPixels(alpha, 0, width, 0, 0, width, height)
-        for (i in alpha.indices) {
-            alpha[i] = Color.alpha(alpha[i])
+        // Alpha plane as bytes, read in strips: the IntArray version of
+        // this plus its scratch copies held ~38 MB on a 2048x1152 photo
+        // before the model even ran, and an OOM here silently disabled
+        // MI-GAN for the session and left the blur fill in charge.
+        val alpha = ByteArray(width * height)
+        val strip = IntArray(width * minOf(256, height))
+        var stripTop = 0
+        while (stripTop < height) {
+            val rows = minOf(256, height - stripTop)
+            subject.getPixels(strip, 0, width, 0, stripTop, width, rows)
+            for (i in 0 until width * rows) {
+                alpha[stripTop * width + i] = Color.alpha(strip[i]).toByte()
+            }
+            stripTop += rows
         }
         // Tile placement follows the strong subject only. The hole keeps
         // the low threshold below, but stray low alpha (petals, cloud
@@ -350,7 +377,7 @@ internal object MiGanInpainter {
         for (y in 0 until height) {
             val row = y * width
             for (x in 0 until width) {
-                val a = alpha[row + x]
+                val a = alpha[row + x].toInt() and 0xFF
                 if (a > 12) {
                     if (x < faintLeft) faintLeft = x
                     if (x > faintRight) faintRight = x
@@ -377,17 +404,30 @@ internal object MiGanInpainter {
         // sheet on the Zenitsu sample: 1152 smeared, 640 ghosted).
         val side = minOf(width, height, MAX_TILE_SIDE)
         val radius = (minOf(width, height) / 48).coerceIn(12, 36)
-        // The hole itself stays low-threshold so faint subject edges and
-        // foreground fragments inside a tile are still replaced.
+        // Hole seed: the strong subject, plus faint alpha near it (thin
+        // hair, petals touching the subject). Faint alpha far from the
+        // subject is sky, cloud and distant petals: seeding the hole
+        // from it dilated into squares across the whole sky (42% of the
+        // Zenitsu sky region in the VM proof) and MI-GAN repainted them
+        // as tile texture. Near-strong keeps the thin edge, drops sky.
+        val strong = ByteArray(alpha.size)
         for (i in alpha.indices) {
-            alpha[i] = if (alpha[i] > 12) 255 else 0
+            val a = alpha[i].toInt() and 0xFF
+            strong[i] = if (a > 64) 255.toByte() else 0
         }
-        val scratch = IntArray(alpha.size)
-        val dilated = IntArray(alpha.size)
-        dilateAlpha(alpha, scratch, dilated, width, height, radius)
+        val scratch = ByteArray(alpha.size)
+        val nearStrong = ByteArray(alpha.size)
+        dilateMask(strong, scratch, nearStrong, width, height, radius * 2)
+        for (i in alpha.indices) {
+            val a = alpha[i].toInt() and 0xFF
+            val seed = a > 64 || (a > 12 && nearStrong[i].toInt() != 0)
+            strong[i] = if (seed) 255.toByte() else 0
+        }
+        val dilated = ByteArray(alpha.size)
+        dilateMask(strong, scratch, dilated, width, height, radius)
         // Feathered hole edge: blurred dilation, intermediate alpha at rim.
-        val feathered = IntArray(alpha.size)
-        boxBlurAlpha(dilated, scratch, feathered, width, height, 8)
+        val feathered = ByteArray(alpha.size)
+        boxBlurMask(dilated, scratch, feathered, width, height, 8)
         val margin = (side * 0.12f).roundToInt()
         fun starts(lo: Int, hi: Int, limit: Int): List<Int> {
             // Evenly spaced: stepping then clamping produced a near
@@ -408,7 +448,7 @@ internal object MiGanInpainter {
                 for (y in 0 until side) {
                     val sourceRow = (cropTop + y) * width + cropLeft
                     for (x in 0 until side) {
-                        if (dilated[sourceRow + x] > 2) holeCount++
+                        if (dilated[sourceRow + x].toInt() != 0) holeCount++
                     }
                 }
                 if (holeCount > 0) tiles += Tile(cropLeft, cropTop)
@@ -443,21 +483,21 @@ internal object MiGanInpainter {
             val sourceRow = (tile.top + y) * width + tile.left
             val targetRow = y * side
             for (x in 0 until side) {
-                val a = prepared.dilated[sourceRow + x]
-                buffers.maskPixels[targetRow + x] = Color.rgb(a, a, a)
+                val a = prepared.dilated[sourceRow + x].toInt() and 0xFF
+                buffers.sidePixels[targetRow + x] = Color.rgb(a, a, a)
             }
         }
         val maskBitmap = Bitmap.createBitmap(
-            buffers.maskPixels, side, side, Bitmap.Config.ARGB_8888,
+            buffers.sidePixels, side, side, Bitmap.Config.ARGB_8888,
         )
         val scaledMask = Bitmap.createScaledBitmap(maskBitmap, SIZE, SIZE, true)
-        scaledMask.getPixels(buffers.scaledMaskPixels, 0, SIZE, 0, 0, SIZE, SIZE)
+        scaledMask.getPixels(buffers.planePixels, 0, SIZE, 0, 0, SIZE, SIZE)
         if (scaledMask !== maskBitmap) scaledMask.recycle()
         maskBitmap.recycle()
         val plane = SIZE * SIZE
         val input = buffers.input
         for (i in 0 until plane) {
-            val keep = if (Color.red(buffers.scaledMaskPixels[i]) > 8) 0f else 1f
+            val keep = if (Color.red(buffers.planePixels[i]) > 8) 0f else 1f
             val pixel = buffers.photoPixels[i]
             input[i] = keep - 0.5f
             input[plane + i] = (Color.red(pixel) / 127.5f - 1f) * keep
@@ -485,17 +525,17 @@ internal object MiGanInpainter {
         for (i in 0 until plane) {
             fun channel(value: Float): Int =
                 ((value.coerceIn(-1f, 1f) + 1f) * 127.5f).roundToInt().coerceIn(0, 255)
-            buffers.generatedPixels[i] = Color.rgb(
+            buffers.planePixels[i] = Color.rgb(
                 channel(output[i]),
                 channel(output[plane + i]),
                 channel(output[plane * 2 + i]),
             )
         }
         val generated = Bitmap.createBitmap(
-            buffers.generatedPixels, SIZE, SIZE, Bitmap.Config.ARGB_8888,
+            buffers.planePixels, SIZE, SIZE, Bitmap.Config.ARGB_8888,
         )
         val scaled = Bitmap.createScaledBitmap(generated, side, side, true)
-        scaled.getPixels(buffers.generatedCrop, 0, side, 0, 0, side, side)
+        scaled.getPixels(buffers.sidePixels, 0, side, 0, 0, side, side)
         if (scaled !== generated) scaled.recycle()
         generated.recycle()
         val ramp = (side / 6).coerceAtLeast(32).toFloat()
@@ -513,8 +553,8 @@ internal object MiGanInpainter {
             for (x in 0 until side) {
                 val photoX = tile.left + x
                 val holeIndex = holeRow + photoX
-                if (prepared.feathered[holeIndex] <= 2 &&
-                    prepared.dilated[holeIndex] == 0
+                if ((prepared.feathered[holeIndex].toInt() and 0xFF) <= 2 &&
+                    prepared.dilated[holeIndex].toInt() == 0
                 ) {
                     continue
                 }
@@ -523,22 +563,28 @@ internal object MiGanInpainter {
                     edgeWeight(side - 1 - x, tile.left + side >= photo.width),
                 )
                 val blendIndex = blendRow + (photoX - prepared.unionLeft)
-                val total = blend.weight[blendIndex] + weight
-                val generatedPixel = buffers.generatedCrop[sourceRow + x]
-                blend.average[blendIndex] = if (blend.weight[blendIndex] <= 0f) {
-                    generatedPixel
+                val old = blend.average[blendIndex]
+                val oldWeight = Color.alpha(old) / WEIGHT_SCALE
+                val total = oldWeight + weight
+                val packedWeight = kotlin.math.ceil(total * WEIGHT_SCALE)
+                    .toInt().coerceIn(1, 255)
+                val generatedPixel = buffers.sidePixels[sourceRow + x]
+                blend.average[blendIndex] = if (oldWeight <= 0f) {
+                    Color.argb(
+                        packedWeight, Color.red(generatedPixel),
+                        Color.green(generatedPixel), Color.blue(generatedPixel),
+                    )
                 } else {
-                    val old = blend.average[blendIndex]
                     val share = weight / total
                     fun channel(a: Int, b: Int): Int =
                         (a + (b - a) * share).roundToInt().coerceIn(0, 255)
-                    Color.rgb(
+                    Color.argb(
+                        packedWeight,
                         channel(Color.red(old), Color.red(generatedPixel)),
                         channel(Color.green(old), Color.green(generatedPixel)),
                         channel(Color.blue(old), Color.blue(generatedPixel)),
                     )
                 }
-                blend.weight[blendIndex] = total
             }
         }
     }
@@ -554,23 +600,25 @@ internal object MiGanInpainter {
         pixels: IntArray,
         blend: BlendState,
     ) {
+        // pixels is the union rect only, indexed like the blend state.
         for (y in 0 until prepared.unionHeight) {
             val photoY = prepared.unionTop + y
             val blendRow = y * prepared.unionWidth
             val holeRow = photoY * photo.width
             for (x in 0 until prepared.unionWidth) {
                 val blendIndex = blendRow + x
-                if (blend.weight[blendIndex] <= 0f) continue
+                if (Color.alpha(blend.average[blendIndex]) == 0) continue
                 val index = holeRow + prepared.unionLeft + x
-                val raw = (prepared.feathered[index] / 255f).coerceIn(0f, 1f)
+                val raw = ((prepared.feathered[index].toInt() and 0xFF) / 255f)
+                    .coerceIn(0f, 1f)
                 var t = raw * raw * (3f - 2f * raw)
-                if (prepared.dilated[index] > 0) t = 1f
+                if (prepared.dilated[index].toInt() != 0) t = 1f
                 if (t <= 0f) continue
-                val from = pixels[index]
+                val from = pixels[blendIndex]
                 val to = blend.average[blendIndex]
                 fun channel(a: Int, b: Int): Int =
                     (a + (b - a) * t).roundToInt().coerceIn(0, 255)
-                pixels[index] = Color.rgb(
+                pixels[blendIndex] = Color.rgb(
                     channel(Color.red(from), Color.red(to)),
                     channel(Color.green(from), Color.green(to)),
                     channel(Color.blue(from), Color.blue(to)),
@@ -579,62 +627,95 @@ internal object MiGanInpainter {
         }
     }
 
-    private fun boxBlurAlpha(
-        alpha: IntArray,
-        horizontal: IntArray,
-        out: IntArray,
+    /** Separable box blur over a byte mask, sliding window, edge clamped. */
+    private fun boxBlurMask(
+        alpha: ByteArray,
+        horizontal: ByteArray,
+        out: ByteArray,
         width: Int,
         height: Int,
         radius: Int,
     ) {
+        fun ByteArray.u(index: Int): Int = this[index].toInt() and 0xFF
         for (y in 0 until height) {
             val row = y * width
             var sum = 0
-            for (x in -radius..radius) sum += alpha[row + x.coerceIn(0, width - 1)]
+            for (x in -radius..radius) sum += alpha.u(row + x.coerceIn(0, width - 1))
             for (x in 0 until width) {
-                horizontal[row + x] = sum / (radius * 2 + 1)
-                sum -= alpha[row + (x - radius).coerceIn(0, width - 1)]
-                sum += alpha[row + (x + radius + 1).coerceIn(0, width - 1)]
+                horizontal[row + x] = (sum / (radius * 2 + 1)).toByte()
+                sum -= alpha.u(row + (x - radius).coerceIn(0, width - 1))
+                sum += alpha.u(row + (x + radius + 1).coerceIn(0, width - 1))
             }
         }
         for (x in 0 until width) {
             var sum = 0
-            for (y in -radius..radius) sum += horizontal[y.coerceIn(0, height - 1) * width + x]
+            for (y in -radius..radius) {
+                sum += horizontal.u(y.coerceIn(0, height - 1) * width + x)
+            }
             for (y in 0 until height) {
-                out[y * width + x] = sum / (radius * 2 + 1)
-                sum -= horizontal[(y - radius).coerceIn(0, height - 1) * width + x]
-                sum += horizontal[(y + radius + 1).coerceIn(0, height - 1) * width + x]
+                out[y * width + x] = (sum / (radius * 2 + 1)).toByte()
+                sum -= horizontal.u((y - radius).coerceIn(0, height - 1) * width + x)
+                sum += horizontal.u((y + radius + 1).coerceIn(0, height - 1) * width + x)
             }
         }
     }
 
-    private fun dilateAlpha(
-        alpha: IntArray,
-        horizontal: IntArray,
-        out: IntArray,
+    /**
+     * Separable dilation of a byte mask. Sliding-window maximum with a
+     * monotone deque, O(width*height) at any radius: the naive version
+     * rescanned 2*radius+1 taps per pixel per pass, which at radius 48
+     * on a 2048x1152 photo was hundreds of millions of operations.
+     */
+    internal fun dilateMask(
+        alpha: ByteArray,
+        horizontal: ByteArray,
+        out: ByteArray,
         width: Int,
         height: Int,
         radius: Int,
     ) {
+        val deque = IntArray(maxOf(width, height) + radius + 2)
+        // Horizontal pass: out row = max over [x-radius, x+radius], clamped.
         for (y in 0 until height) {
             val row = y * width
-            for (x in 0 until width) {
-                var max = 0
-                for (dx in -radius..radius) {
-                    val value = alpha[row + (x + dx).coerceIn(0, width - 1)]
-                    if (value > max) max = value
+            var head = 0
+            var tail = 0
+            fun offer(index: Int) {
+                val value = alpha[row + index].toInt() and 0xFF
+                while (tail > head &&
+                    (alpha[row + deque[tail - 1]].toInt() and 0xFF) <= value
+                ) {
+                    tail--
                 }
-                horizontal[row + x] = max
+                deque[tail++] = index
+            }
+            for (x in 0..minOf(radius, width - 1)) offer(x)
+            for (x in 0 until width) {
+                while (deque[head] < x - radius) head++
+                horizontal[row + x] = alpha[row + deque[head]]
+                val next = x + radius + 1
+                if (next < width) offer(next)
             }
         }
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                var max = 0
-                for (dy in -radius..radius) {
-                    val value = horizontal[(y + dy).coerceIn(0, height - 1) * width + x]
-                    if (value > max) max = value
+        // Vertical pass over the horizontal result.
+        for (x in 0 until width) {
+            var head = 0
+            var tail = 0
+            fun offer(index: Int) {
+                val value = horizontal[index * width + x].toInt() and 0xFF
+                while (tail > head &&
+                    (horizontal[deque[tail - 1] * width + x].toInt() and 0xFF) <= value
+                ) {
+                    tail--
                 }
-                out[y * width + x] = max
+                deque[tail++] = index
+            }
+            for (y in 0..minOf(radius, height - 1)) offer(y)
+            for (y in 0 until height) {
+                while (deque[head] < y - radius) head++
+                out[y * width + x] = horizontal[deque[head] * width + x]
+                val next = y + radius + 1
+                if (next < height) offer(next)
             }
         }
     }

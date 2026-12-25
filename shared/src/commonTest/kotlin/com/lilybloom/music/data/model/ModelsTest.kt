@@ -31,6 +31,19 @@ class ModelsTest {
             "https://lh3.googleusercontent.com/abc=w1200-h1200",
             "https://lh3.googleusercontent.com/abc".artworkAt(1200),
         )
+        // Already at the asked rung: no second size hint may be appended.
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=s720",
+            "https://lh3.googleusercontent.com/abc=s720".artworkAt(720),
+        )
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=s1200",
+            "https://lh3.googleusercontent.com/abc=s1200".artworkAt(1200),
+        )
+        assertEquals(
+            "https://yt3.ggpht.com/ytc/AIdro_x123=s720-c-k-c0x00ffffff-no-rj",
+            "https://yt3.ggpht.com/ytc/AIdro_x123=s720-c-k-c0x00ffffff-no-rj".artworkAt(720),
+        )
         assertEquals(
             "https://lh3.googleusercontent.com/abc=w720-h720?authuser=0",
             "https://lh3.googleusercontent.com/abc?authuser=0".artworkAt(720),

@@ -1006,7 +1006,7 @@ private fun AmbientBackgroundTab(
             },
         )
         if (style.backgroundStyle == AmbientBackgroundStyle.BLUR) {
-            AmbientPercentSliderRow(
+            AmbientAbsolutePercentSliderRow(
                 title = stringResource(R.string.ambient_blur_amount),
                 percent = style.blurPercent,
                 onPercent = { value -> update { it.copy(blurPercent = value) } },
@@ -1064,7 +1064,7 @@ private fun AmbientBackgroundTab(
             )
         }
         RowDivider()
-        AmbientPercentSliderRow(
+        AmbientAbsolutePercentSliderRow(
             title = stringResource(R.string.ambient_scrim),
             percent = style.scrimPercent,
             onPercent = { value -> update { it.copy(scrimPercent = value) } },
@@ -1084,10 +1084,20 @@ private fun AmbientBackgroundTab(
         AmbientValueSliderRow(
             title = stringResource(R.string.ambient_brightness),
             value = style.brightnessPercent,
-            range = AmbientStyle.MIN_BRIGHTNESS_PERCENT..
-                AmbientStyle.MAX_BRIGHTNESS_PERCENT,
-            format = { "$it%" },
-            onValue = { value -> update { it.copy(brightnessPercent = value) } },
+            // 0..100 so the thumb sits at the labelled percent.
+            range = 0..AmbientStyle.MAX_BRIGHTNESS_PERCENT,
+            format = {
+                "${it.coerceAtLeast(AmbientStyle.MIN_BRIGHTNESS_PERCENT)}%"
+            },
+            onValue = { value ->
+                update {
+                    it.copy(
+                        brightnessPercent = value.coerceAtLeast(
+                            AmbientStyle.MIN_BRIGHTNESS_PERCENT,
+                        ),
+                    )
+                }
+            },
         )
     }
 }
@@ -1608,9 +1618,29 @@ private fun AmbientPercentSliderRow(
         title = title,
         value = percent,
         range = AmbientStyle.MIN_PERCENT..AmbientStyle.MAX_PERCENT,
-        format = { if (it > 0) "+$it%" else "$it%" },
+        format = { AmbientStyleRender.signedPercentLabel(it) },
         onValue = onPercent,
         centreMark = true,
+    )
+}
+
+/**
+ * An amount slider (blur, dark overlay) shown as an absolute percent:
+ * the signed style value -50..50 reads 0..100, so the thumb position
+ * and the label agree.
+ */
+@Composable
+private fun AmbientAbsolutePercentSliderRow(
+    title: String,
+    percent: Int,
+    onPercent: (Int) -> Unit,
+) {
+    AmbientValueSliderRow(
+        title = title,
+        value = percent + 50,
+        range = 0..100,
+        format = { "$it%" },
+        onValue = { onPercent(it - 50) },
     )
 }
 
@@ -1889,15 +1919,9 @@ private fun AmbientPreview(style: AmbientStyle) {
     val dateText = remember(style, now) {
         AmbientStyleRender.dateText(style, now)
     }
-    val sampleLines = listOf(
-        stringResource(R.string.font_preview_sample),
-        stringResource(R.string.dynamic_island_preview_lyric),
-        stringResource(R.string.font_preview_sample),
-        stringResource(R.string.dynamic_island_preview_lyric),
-        stringResource(R.string.font_preview_sample),
-        stringResource(R.string.dynamic_island_preview_lyric),
-        stringResource(R.string.font_preview_sample),
-    )
+    // One sample language in every slot, never a mixed window.
+    val sampleLine = stringResource(R.string.dynamic_island_preview_lyric)
+    val sampleLines = List(7) { sampleLine }
     val centre = style.lineCount / 2
     val lyricScale = style.scale(style.lyricSizePercent)
     val glassModifier = if (style.glassEnabled) {
@@ -1908,14 +1932,16 @@ private fun AmbientPreview(style: AmbientStyle) {
                 ),
             )
             .background(
-                Color.White.copy(
-                    alpha = (0.14f * style.scale(style.glassOpacityPercent))
-                        .coerceIn(0.03f, 0.45f),
+                // Dark fill like the ambient screen's glass: a white
+                // wash left white text unreadable over bright art.
+                Color.Black.copy(
+                    alpha = (0.30f * style.scale(style.glassOpacityPercent))
+                        .coerceIn(0.12f, 0.55f),
                 ),
             )
             .border(
                 1.dp,
-                Color.White.copy(alpha = 0.3f),
+                Color.White.copy(alpha = 0.28f),
                 RoundedCornerShape(
                     (24f * style.scale(style.glassCornerPercent)).dp,
                 ),
@@ -2059,8 +2085,8 @@ private fun AmbientPreview(style: AmbientStyle) {
                             color = textColor.copy(
                                 alpha = when (distance) {
                                     0 -> 1f
-                                    1 -> 0.7f
-                                    else -> 0.45f
+                                    1 -> 0.82f
+                                    else -> 0.62f
                                 },
                             ),
                             fontFamily = fontFamily,
@@ -2151,33 +2177,33 @@ private fun AmbientPreview(style: AmbientStyle) {
             ) {
                 if (style.showTranslateButton) {
                     AmbientPreviewButton(
-                        SfIcons.Translate, textColor, style, size = 30.dp,
+                        SfIcons.Translate, textColor, style, size = 28.dp,
                     )
                 }
                 if (style.showFavoriteButton) {
                     AmbientPreviewButton(
-                        SfIcons.Star, textColor, style, size = 30.dp,
+                        SfIcons.Star, textColor, style, size = 28.dp,
                     )
                 }
                 Spacer(Modifier.weight(1f))
                 AmbientPreviewButton(
-                    Icons.Rounded.SkipPrevious, textColor, style, size = 36.dp,
+                    Icons.Rounded.SkipPrevious, textColor, style, size = 34.dp,
                 )
                 AmbientPreviewButton(
-                    Icons.Rounded.PlayArrow, textColor, style, size = 44.dp,
+                    Icons.Rounded.PlayArrow, textColor, style, size = 42.dp,
                 )
                 AmbientPreviewButton(
-                    Icons.Rounded.SkipNext, textColor, style, size = 36.dp,
+                    Icons.Rounded.SkipNext, textColor, style, size = 34.dp,
                 )
                 Spacer(Modifier.weight(1f))
                 if (style.showShuffleButton) {
                     AmbientPreviewButton(
-                        SfIcons.Shuffle, textColor, style, size = 30.dp,
+                        SfIcons.Shuffle, textColor, style, size = 28.dp,
                     )
                 }
                 if (style.showRomanizationButton) {
                     AmbientPreviewButton(
-                        SfIcons.Language, textColor, style, size = 30.dp,
+                        SfIcons.Language, textColor, style, size = 28.dp,
                     )
                 }
             }

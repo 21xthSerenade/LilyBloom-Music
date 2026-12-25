@@ -2499,6 +2499,7 @@
     <string name="glass_stage_move_vertical">Move up/down</string>
     <string name="glass_stage_romanization">Romanization</string>
     <string name="glass_stage_translate">Translate</string>
+    <string name="glass_stage_lyrics_sub_failed">Romanization or translation is not available for these lyrics.</string>
     <string name="glass_stage_calibrate_gyro">Calibrate gyro</string>
     <string name="glass_stage_gyro_calibrated">Gyro calibrated</string>
     <string name="glass_stage_depth_model_confirm_title">Download depth models?</string>
@@ -2507,6 +2508,8 @@
     <string name="glass_stage_depth_model_body">One-time 60.8 MB download: ORMBG subject cut-out and MI-GAN background cleanup. After this, Depth effect works offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">The depth models could not be used, so the photo stays static without depth or 3D effect.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN could not clean the background, so a blurred fill is used instead. Depth and 3D effect stay on.</string>
+    <string name="glass_stage_photo_load_failed">That photo could not be loaded. The previous photo is unchanged.</string>
     <string name="glass_stage_depth_model_cancelled">Download cancelled, so the photo stays static without depth or 3D effect.</string>
     <string name="lyric_motion_save">Save</string>
     <string name="glass_stage_download_model">Download models</string>

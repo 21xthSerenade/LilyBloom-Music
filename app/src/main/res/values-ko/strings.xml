@@ -2452,6 +2452,7 @@
     <string name="glass_stage_move_vertical">상하 이동</string>
     <string name="glass_stage_romanization">로마자 표기</string>
     <string name="glass_stage_translate">번역</string>
+    <string name="glass_stage_lyrics_sub_failed">이 가사는 로마자 표기 또는 번역을 사용할 수 없습니다.</string>
     <string name="glass_stage_calibrate_gyro">자이로 보정</string>
     <string name="glass_stage_gyro_calibrated">자이로 보정됨</string>
     <string name="glass_stage_depth_model_confirm_title">깊이 모델을 다운로드할까요?</string>
@@ -2460,6 +2461,8 @@
     <string name="glass_stage_depth_model_body">60.8MB를 한 번만 다운로드합니다: ORMBG 피사체 오려내기와 MI-GAN 배경 정리. 이후에는 깊이 효과를 오프라인으로 사용할 수 있습니다.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">깊이 모델을 사용할 수 없어 사진은 깊이와 3D 효과 없이 정적으로 유지됩니다.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN이 배경을 정리하지 못해 블러 채우기를 사용합니다. 깊이와 3D 효과는 켜진 상태로 유지됩니다.</string>
+    <string name="glass_stage_photo_load_failed">그 사진을 불러올 수 없습니다. 이전 사진은 그대로 유지됩니다.</string>
     <string name="glass_stage_depth_model_cancelled">다운로드가 취소되어 사진은 깊이와 3D 효과 없이 정적으로 유지됩니다.</string>
     <string name="lyric_motion_save">저장</string>
     <string name="glass_stage_download_model">모델 다운로드</string>

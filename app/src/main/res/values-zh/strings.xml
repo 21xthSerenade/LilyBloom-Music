@@ -2576,6 +2576,7 @@
     <string name="glass_stage_move_vertical">上下移动</string>
     <string name="glass_stage_romanization">罗马音</string>
     <string name="glass_stage_translate">翻译</string>
+    <string name="glass_stage_lyrics_sub_failed">这些歌词无法罗马化或翻译。</string>
     <string name="glass_stage_calibrate_gyro">校准陀螺仪</string>
     <string name="glass_stage_gyro_calibrated">陀螺仪已校准</string>
     <string name="glass_stage_depth_model_confirm_title">下载深度模型？</string>
@@ -2584,6 +2585,8 @@
     <string name="glass_stage_depth_model_body">一次性下载 60.8 MB：ORMBG 主体抠图和 MI-GAN 背景清理。完成后，深度效果可离线使用。</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">无法使用深度模型，因此照片保持静态，没有深度和 3D 效果。</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN 无法清理背景，因此改用模糊填充。深度和 3D 效果保持开启。</string>
+    <string name="glass_stage_photo_load_failed">无法加载该照片，之前的照片保持不变。</string>
     <string name="glass_stage_depth_model_cancelled">下载已取消，因此照片保持静态，没有深度和 3D 效果。</string>
     <string name="lyric_motion_save">保存</string>
     <string name="glass_stage_download_model">下载模型</string>

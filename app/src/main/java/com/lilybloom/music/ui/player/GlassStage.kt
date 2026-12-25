@@ -36,6 +36,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.ripple
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
@@ -131,6 +133,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -143,6 +150,7 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsTranslation
+import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
 import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricWordPositionMs
 import com.lilybloom.music.data.settings.AppSettings
@@ -150,6 +158,8 @@ import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import android.widget.Toast
+import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.PlaybackPosition
 import com.lilybloom.music.ui.player.MotionLyricLine
 import com.lilybloom.music.ui.components.GlassMaterial
@@ -176,7 +186,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import kotlin.math.roundToInt
 
 /**
@@ -225,6 +238,60 @@ internal fun glassStageLayout(availableWidth: Float): GlassStageLayout {
     return GlassStageLayout(card, panel, gap, compact = true)
 }
 
+/** What Back does first: topmost popup, then menu, then the stage. */
+internal enum class GlassStageBackAction {
+    DismissModelConfirm, CancelModelDownload, DismissModelNotice,
+    CloseModeMenu, CancelSetup, ReturnToSetup, Exit,
+}
+
+internal fun glassStageBackAction(
+    showModeMenu: Boolean,
+    showModelConfirm: Boolean,
+    modelDownloading: Boolean,
+    hasModelNotice: Boolean,
+    stage: GlassStageStage,
+): GlassStageBackAction = when {
+    showModelConfirm && !modelDownloading -> GlassStageBackAction.DismissModelConfirm
+    modelDownloading -> GlassStageBackAction.CancelModelDownload
+    hasModelNotice -> GlassStageBackAction.DismissModelNotice
+    showModeMenu -> GlassStageBackAction.CloseModeMenu
+    stage == GlassStageStage.Setup -> GlassStageBackAction.CancelSetup
+    stage == GlassStageStage.Framing -> GlassStageBackAction.ReturnToSetup
+    else -> GlassStageBackAction.Exit
+}
+
+/** Word-clock activation of the next line, or null on the last line. */
+internal fun glassNextLyricActivationMs(
+    startTimesMs: List<Long>,
+    currentIndex: Int,
+): Long? = if (currentIndex in startTimesMs.indices &&
+    currentIndex < startTimesMs.lastIndex
+) {
+    lyricLineActivationMs(startTimesMs[currentIndex], startTimesMs[currentIndex + 1])
+} else {
+    null
+}
+
+/** Sleep before the frame clock is needed near the next line. */
+internal fun glassLyricFrameDelayMs(
+    nextActivationMs: Long,
+    positionMs: Long,
+    lyricsOffsetMs: Int,
+    windowMs: Long = 750L,
+): Long {
+    // Invert lyricWordPositionMs: word = position - offset + lead.
+    val activationPositionMs = nextActivationMs + lyricsOffsetMs - LYRIC_WORD_LEAD_MS
+    return (activationPositionMs - positionMs - windowMs).coerceAtLeast(0L)
+}
+
+/** Artwork height in dp; short cards give height back to controls. */
+internal fun glassStageArtworkHeightDp(cardHeightDp: Float, fontScale: Float): Float =
+    if (cardHeightDp < 400f || fontScale > 1.2f) {
+        (cardHeightDp * 0.38f).coerceIn(72f, 140f)
+    } else {
+        (cardHeightDp * 0.46f).coerceIn(116f, 184f)
+    }
+
 /** Index of the last line starting at or before [positionMs], or 0. */
 internal fun activeLyricIndex(startTimesMs: List<Long>, positionMs: Long): Int {
     var low = 0
@@ -267,7 +334,45 @@ internal data class LyricMeasureKey(
     val subStyle: TextStyle,
 )
 
-private enum class GlassStageStage { Display, Setup, Framing, Active }
+/**
+ * Original lines with their romanized/translated subline. Equal counts pair
+ * by index (duplicate timestamps stay distinct); unequal counts pair by
+ * timestamp only, so another document's lines never land by position.
+ */
+internal fun glassLyricPairs(
+    lyrics: List<LyricLine>?,
+    subLines: List<LyricLine>?,
+): List<Pair<LyricLine, String?>> {
+    val subByTime = subLines.orEmpty().associateBy { it.timeMs }
+    val sameCount = subLines != null && subLines.size == lyrics?.size
+    return lyrics.orEmpty().mapIndexed { index, line ->
+        val subLine = if (sameCount) subLines?.getOrNull(index) else subByTime[line.timeMs]
+        val sub = listOfNotNull(
+            subLine?.text?.takeIf { it.isNotBlank() && it != line.text },
+            subLine?.background?.text?.takeIf {
+                it.isNotBlank() && it != line.background?.text
+            },
+        ).joinToString("\n").takeIf { it.isNotBlank() }
+        line to sub
+    }.filter { it.first.text.isNotBlank() }
+}
+
+/** Tap-to-seek target: highlight reads position minus offset, so seek adds it back. */
+internal fun glassLyricSeekFraction(timeMs: Long, offsetMs: Int, durationMs: Long): Float =
+    if (durationMs <= 0L) {
+        0f
+    } else {
+        ((timeMs + offsetMs).coerceAtLeast(0L).toFloat() / durationMs).coerceIn(0f, 1f)
+    }
+
+/** One style for measuring and rendering the active line, Bold included. */
+internal fun glassCurrentLyricStyle(base: TextStyle): TextStyle = base.copy(
+    lineHeight = 27.sp,
+    fontWeight = FontWeight.Bold,
+    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+)
+
+internal enum class GlassStageStage { Display, Setup, Framing, Active }
 private enum class GlassStageStyle { Default, Liquid, DarkLiquid }
 private enum class GlassStageSource { Cover, Photo }
 private enum class GlassStageMode { Portrait, Classic, GlassStage }
@@ -280,8 +385,60 @@ private tailrec fun Context.findGlassStageActivity(): Activity? = when (this) {
     else -> null
 }
 
+/**
+ * 3D motion needs depth layers for a photo: without the models (and
+ * without a cached cutout) the photo stays static. Cover never needs
+ * the models, so declining the download must not kill its motion.
+ */
+internal fun glassStageMotionEnabled(
+    motion3d: Boolean,
+    photoSource: Boolean,
+    modelReady: Boolean,
+    hasCutout: Boolean,
+): Boolean = motion3d && (!photoSource || modelReady || hasCutout)
+
+/**
+ * Keeps the newest [maxSets] cutout cache sets in [dir] (always
+ * including [keepKey]) and deletes the rest, stale temp files
+ * included. Old cache versions otherwise accumulated forever, and a
+ * bad background from an older pipeline could outlive its fix.
+ */
+internal fun pruneGlassStageCache(dir: File, keepKey: String, maxSets: Int = 3) {
+    val files = dir.listFiles()?.filter { it.isFile } ?: return
+    val pattern = Regex("""^(.+)-v\d+-.*$""")
+    val sets = files.groupBy { pattern.matchEntire(it.name)?.groupValues?.get(1) }
+    val keep = sets.keys.filterNotNull()
+        .sortedByDescending { key ->
+            sets[key]?.maxOfOrNull { it.lastModified() } ?: 0L
+        }
+        .take(maxSets)
+        .toMutableSet()
+    keep += keepKey
+    for (file in files) {
+        val key = pattern.matchEntire(file.name)?.groupValues?.get(1)
+        if (key == null || key !in keep || file.name.endsWith(".tmp")) {
+            file.delete()
+        }
+    }
+}
+
+/** Writes via a temp file and rename, so a killed process never
+ *  leaves a truncated file under the final name. */
+internal fun writeFileAtomically(file: File, write: (FileOutputStream) -> Unit) {
+    val tmp = File(file.parentFile, file.name + ".tmp")
+    FileOutputStream(tmp).use(write)
+    if (!tmp.renameTo(file)) {
+        tmp.copyTo(file, overwrite = true)
+        tmp.delete()
+    }
+}
+
 private class GlassStagePhoto {
     var bitmap by mutableStateOf<Bitmap?>(null)
+    /** Stable identity assigned when the photo is picked and persisted
+     *  with it: the cutout cache key. A pixel hash changed after the
+     *  JPEG re-encode, so the cache never hit after a restart. */
+    var id: String? = null
     var cutout by mutableStateOf<PosterSubjectCutout?>(null)
     var depthState by mutableStateOf(GlassStageDepthState.Idle)
     val processing: Boolean get() = depthState == GlassStageDepthState.Loading
@@ -292,6 +449,10 @@ private class GlassStagePhoto {
     var downloadJob: Job? = null
     var job: Job? = null
     var generation = 0
+    var pickGeneration = 0
+    /** True only when the user tapped Cancel on the download itself;
+     *  leaving Glass Stage mid-download is not a refusal. */
+    var downloadCancelExplicit = false
     var scale by mutableFloatStateOf(1f)
     var offsetX by mutableFloatStateOf(0f)
     var offsetY by mutableFloatStateOf(0f)
@@ -303,6 +464,7 @@ fun GlassStageHost(
     queue: List<Song>,
     queueIndex: Int,
     lyrics: List<LyricLine>?,
+    lyricsChecked: Boolean = true,
     isPlaying: Boolean,
     position: PlaybackPosition,
     durationMs: Long,
@@ -371,10 +533,14 @@ fun GlassStageHost(
     var lyricSubMode by remember { mutableStateOf<String?>(null) }
     var lyricSubLines by remember { mutableStateOf<List<LyricLine>?>(null) }
     var lyricSubLoading by remember { mutableStateOf(false) }
+    // Which lyric document the sub state belongs to; render gates on it, so
+    // a previous song's romanization can never draw under this song's lines.
+    var lyricSubFor by remember { mutableStateOf<String?>(null) }
     var lyricSubJob by remember { mutableStateOf<Job?>(null) }
     var depthModelReady by remember { mutableStateOf(false) }
     var showModelConfirm by remember { mutableStateOf(false) }
     val photo = remember { GlassStagePhoto().apply {
+        id = prefs.getString("photo_id", null)
         scale = prefs.getFloat("photo_scale", 1f)
         offsetX = prefs.getFloat("photo_offset_x", 0f)
         offsetY = prefs.getFloat("photo_offset_y", 0f)
@@ -401,77 +567,73 @@ fun GlassStageHost(
             else java.util.Locale.forLanguageTag(configured).language.ifBlank { "en" }
         }
     }
-    var lyricIdentity by remember { mutableStateOf<String?>(null) }
     var lyricSubGeneration by remember { mutableStateOf(0) }
-    LaunchedEffect(lyrics) {
-        val sourceLines = lyrics.orEmpty()
-        if (sourceLines.isEmpty()) {
-            lyricSubGeneration++
-            lyricSubJob?.cancel()
-            lyricIdentity = null
-            lyricSubMode = null; lyricSubLines = null; lyricSubLoading = false
-            return@LaunchedEffect
-        }
-        // Document identity only: swapping Audio/Video keeps the same
-        // lyrics, so romanization/translation must not reset with it.
-        val identity = LyricsTranslation.subLyricsIdentity("", sourceLines)
-        if (lyricIdentity != null && lyricIdentity != identity) {
-            lyricSubGeneration++
-            lyricSubJob?.cancel()
-            lyricSubMode = null; lyricSubLines = null; lyricSubLoading = false
-        }
-        if (lyricIdentity == identity) return@LaunchedEffect
-        lyricIdentity = identity
+    // Document identity only: swapping Audio/Video keeps the same lyrics,
+    // so romanization/translation must not reset with it. Computed during
+    // composition so the render gate below never waits on an effect pass.
+    val lyricIdentity = remember(lyrics) {
+        lyrics?.takeIf { it.isNotEmpty() }
+            ?.let { LyricsTranslation.subLyricsIdentity("", it) }
     }
+    LaunchedEffect(lyricIdentity) {
+        if (lyricSubFor != null && lyricSubFor != lyricIdentity) {
+            lyricSubGeneration++
+            lyricSubJob?.cancel()
+            lyricSubMode = null; lyricSubLines = null; lyricSubLoading = false
+            lyricSubFor = null
+        }
+    }
+    // Sub state draws only for the document it was made from.
+    val shownSubLines = lyricSubLines.takeIf { lyricSubFor == lyricIdentity }
+    val shownSubMode = lyricSubMode.takeIf { lyricSubFor == lyricIdentity }
+    val shownSubLoading = lyricSubLoading && lyricSubFor == lyricIdentity
     fun toggleLyricSub(mode: String) {
         val sourceLines = lyrics.orEmpty()
+        val identity = lyricIdentity ?: return
         if (sourceLines.isEmpty()) return
-        if (lyricSubMode == mode) {
+        if (lyricSubMode == mode && lyricSubFor == identity) {
             lyricSubJob?.cancel(); lyricSubMode = null; lyricSubLines = null
-            lyricSubLoading = false; return
+            lyricSubLoading = false; lyricSubFor = null; return
         }
         lyricSubMode = mode; lyricSubLines = null; lyricSubLoading = true
+        lyricSubFor = identity
         lyricSubJob?.cancel()
         val generation = ++lyricSubGeneration
-        // Resolve identity now, not from a possibly stale effect pass:
-        // toggling right after a track change must not cache or compare
-        // against the previous document.
-        val identity = LyricsTranslation.subLyricsIdentity("", sourceLines)
-        lyricIdentity = identity
         lyricSubJob = scope.launch {
             val target = translationTarget()
-            val cacheId = identity
             val result = when (mode) {
-                "roman" -> (LyricsTranslation.romanize(cacheId, sourceLines, target)
+                "roman" -> (LyricsTranslation.romanize(identity, sourceLines, target)
                     as? LyricsTranslation.RomanizationResult.Romanized)?.lines
-                else -> (LyricsTranslation.translate(cacheId, sourceLines, target)
+                else -> (LyricsTranslation.translate(identity, sourceLines, target)
                     as? LyricsTranslation.Result.Translated)?.lines
             }
             if (lyricSubMode == mode && generation == lyricSubGeneration &&
-                identity == lyricIdentity
+                lyricSubFor == identity
             ) {
                 lyricSubLines = result; lyricSubLoading = false
-                if (result == null) lyricSubMode = null
+                if (result == null) {
+                    lyricSubMode = null; lyricSubFor = null
+                    Toast.makeText(
+                        context,
+                        R.string.glass_stage_lyrics_sub_failed,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
             } else if (generation == lyricSubGeneration) {
                 lyricSubLoading = false
             }
         }
     }
 
-    fun photoKey(bitmap: Bitmap): String {
-        var hash = bitmap.width * 31 + bitmap.height
-        val stepX = (bitmap.width / 16).coerceAtLeast(1)
-        val stepY = (bitmap.height / 16).coerceAtLeast(1)
-        var y = 0
-        while (y < bitmap.height) {
-            var x = 0
-            while (x < bitmap.width) {
-                hash = hash * 31 + bitmap.getPixel(x, y)
-                x += stepX
-            }
-            y += stepY
-        }
-        return Integer.toHexString(hash)
+    fun photoCacheKey(target: GlassStagePhoto): String {
+        // Legacy photos predate the stored id; mint one once. The id is
+        // persisted with the photo, so the key survives the JPEG
+        // re-encode and the cutout cache hits after a restart.
+        val existing = target.id
+        if (existing != null) return existing
+        val minted = UUID.randomUUID().toString().replace("-", "")
+        target.id = minted
+        return minted
     }
     fun startDepth(target: GlassStagePhoto) {
         val bitmap = target.bitmap ?: return
@@ -490,11 +652,15 @@ fun GlassStageHost(
             }
             try {
                 val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
-                val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-v10-person.png")
-                val miganBackgroundFile = File(dir, "$key-v10-migan-background.png")
-                val blurBackgroundFile = File(dir, "$key-v10-blur-background.png")
-                val boundsFile = File(dir, "$key-v10-bounds.txt")
+                val key = photoCacheKey(target)
+                // v11: alpha sanitation, near-strong hole seed and the
+                // thresholded blur fill change the background; a v10
+                // background (the grey tile texture) must not be reused.
+                val personFile = File(dir, "$key-v11-person.png")
+                val miganBackgroundFile = File(dir, "$key-v11-migan-background.png")
+                val blurBackgroundFile = File(dir, "$key-v11-blur-background.png")
+                val boundsFile = File(dir, "$key-v11-bounds.txt")
+                withContext(Dispatchers.IO) { pruneGlassStageCache(dir, key) }
                 suspend fun readCached(backgroundFile: File): PosterSubjectCutout? =
                     withContext(Dispatchers.IO) {
                         if (!personFile.exists() || !backgroundFile.exists() ||
@@ -536,11 +702,32 @@ fun GlassStageHost(
                 val bundleReady = OrmbgSegmenter.isModelReady(context) &&
                     MiGanInpainter.isModelReady(context)
                 depthModelReady = bundleReady
+                if (!bundleReady || MiGanInpainter.isSessionDisabled()) {
+                    // A blur-fill background from an earlier fallback is
+                    // still a working depth layer; read it instead of
+                    // writing it every time and never using it. When the
+                    // models are ready this is skipped so MI-GAN can
+                    // replace the blur fill.
+                    val cachedBlur = readCached(blurBackgroundFile)
+                    if (cachedBlur != null) {
+                        if (generation != target.generation || !isActive) {
+                            return@launch
+                        }
+                        target.cutout = cachedBlur
+                        target.progress = 1f
+                        target.depthState = GlassStageDepthState.Success
+                        return@launch
+                    }
+                }
                 if (!bundleReady) {
                     if (generation != target.generation || !isActive) return@launch
                     target.depthState = GlassStageDepthState.Idle
                     target.progress = 0f
-                    showModelConfirm = true
+                    // Depth only affects the photo source; never prompt
+                    // for a download while the cover is showing.
+                    if (source == GlassStageSource.Photo) {
+                        showModelConfirm = true
+                    }
                     return@launch
                 }
                 if (generation != target.generation || !isActive) return@launch
@@ -551,8 +738,10 @@ fun GlassStageHost(
                         MiGanInpainter.inpaint(context, photo, subject).also { cleaned ->
                             usedModel = cleaned != null
                             if (cleaned == null) {
+                                // Depth stays on with the blur fill;
+                                // the old notice claimed a static photo.
                                 target.modelNotice =
-                                    R.string.glass_stage_depth_model_fallback
+                                    R.string.glass_stage_depth_blur_fallback
                             }
                         }
                     }
@@ -572,7 +761,7 @@ fun GlassStageHost(
                 if (result != null) {
                     withContext(Dispatchers.IO) {
                         runCatching {
-                            FileOutputStream(personFile).use {
+                            writeFileAtomically(personFile) {
                                 result.person.compress(Bitmap.CompressFormat.PNG, 100, it)
                             }
                             val backgroundFile = if (usedModel) {
@@ -590,20 +779,34 @@ fun GlassStageHost(
                                     miganBackgroundFile
                                 }
                                 stale.delete()
-                                FileOutputStream(backgroundFile).use {
+                                writeFileAtomically(backgroundFile) {
                                     result.background.compress(
                                         Bitmap.CompressFormat.PNG, 100, it,
                                     )
                                 }
                             }
                             val b = result.bounds
-                            boundsFile.writeText("${b.left},${b.top},${b.right},${b.bottom}")
+                            // Bounds last: readCached requires it, so it
+                            // is the commit marker for the whole set.
+                            writeFileAtomically(boundsFile) {
+                                it.write(
+                                    "${b.left},${b.top},${b.right},${b.bottom}"
+                                        .toByteArray(),
+                                )
+                            }
+                            pruneGlassStageCache(dir, key)
                         }
                     }
                 }
                 if (generation != target.generation || !isActive) return@launch
                 target.cutout = result
                 if (result != null) {
+                    if (!usedModel && result.background != null &&
+                        target.modelNotice == null
+                    ) {
+                        target.modelNotice =
+                            R.string.glass_stage_depth_blur_fallback
+                    }
                     target.progress = 1f
                     target.depthState = GlassStageDepthState.Success
                 } else {
@@ -639,9 +842,11 @@ fun GlassStageHost(
     fun declineModelConfirm() {
         showModelConfirm = false
         prefs.edit().putBoolean("depth_models_declined", true).apply()
-        // Cancel means static photo only: no depth effect, no 3D motion.
+        // Cancel means static photo only: no depth effect. Motion 3D
+        // stays as set: it needs no models for the cover source, and
+        // glassStageMotionEnabled already holds it for a photo
+        // without depth layers.
         depth = false
-        motion3d = false
         skipDepth(photo)
     }
     fun confirmModelDownload() {
@@ -649,6 +854,7 @@ fun GlassStageHost(
         if (photo.modelDownloading) return
         prefs.edit().putBoolean("depth_models_declined", false).apply()
         photo.modelNotice = null
+        photo.downloadCancelExplicit = false
         photo.modelDownloading = true
         photo.modelDownloaded = 0L
         val download = scope.async {
@@ -684,18 +890,26 @@ fun GlassStageHost(
                 if (source == GlassStageSource.Photo && photo.bitmap != null) {
                     startDepth(photo)
                 }
-            } else if (cancelled) {
+            } else if (cancelled && photo.downloadCancelExplicit) {
+                // Only the Cancel button is a refusal. Leaving Glass
+                // Stage cancels this scope too, and that used to be
+                // stored as declining the download forever.
                 prefs.edit().putBoolean("depth_models_declined", true).apply()
                 depth = false
-                motion3d = false
                 skipDepth(photo)
                 photo.modelNotice = R.string.glass_stage_depth_model_cancelled
+            } else if (cancelled) {
+                // Scope left mid-download: no refusal, no state change;
+                // the popup can ask again next entry.
+                photo.modelDownloading = false
+                photo.downloadJob = null
             } else {
                 photo.modelNotice = R.string.glass_stage_depth_model_fallback
             }
         }
     }
-    fun cancelDepthModelDownload() {
+    fun cancelDepthModelDownload(explicit: Boolean = true) {
+        photo.downloadCancelExplicit = explicit
         photo.downloadJob?.cancel()
     }
     LaunchedEffect(stage, photo.modelDownloading) {
@@ -703,59 +917,129 @@ fun GlassStageHost(
             val ready = OrmbgSegmenter.isModelReady(context) &&
                 MiGanInpainter.isModelReady(context)
             depthModelReady = ready
-            // Entering Glass Stage asks once before any download.
+            // Entering Glass Stage asks once before any download, and
+            // only for the photo source depth actually affects.
             if (stage == GlassStageStage.Active && !ready && depth &&
+                source == GlassStageSource.Photo &&
                 !prefs.getBoolean("depth_models_declined", false)
             ) {
                 showModelConfirm = true
             }
         }
     }
-    fun persistPhoto(bitmap: Bitmap) {
+    // Serialized: overlapping persists used to write the same file
+    // concurrently and could leave a torn JPEG behind.
+    val persistMutex = remember { Mutex() }
+    fun persistPhoto(target: GlassStagePhoto = photo) {
+        val bitmap = target.bitmap ?: return
+        // Capture now: reading scale/offset inside the IO launch raced
+        // with whatever the user did next.
+        val id = photoCacheKey(target)
+        val scale = target.scale
+        val offsetX = target.offsetX
+        val offsetY = target.offsetY
         scope.launch(Dispatchers.IO) {
-            runCatching {
-                val file = File(context.filesDir, "glass-stage-photo.jpg")
-                FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                prefs.edit().putString("photo_path", file.absolutePath)
-                    .putFloat("photo_scale", photo.scale)
-                    .putFloat("photo_offset_x", photo.offsetX)
-                    .putFloat("photo_offset_y", photo.offsetY).apply()
+            persistMutex.withLock {
+                runCatching {
+                    val file = File(context.filesDir, "glass-stage-photo.jpg")
+                    writeFileAtomically(file) {
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)
+                    }
+                    prefs.edit().putString("photo_path", file.absolutePath)
+                        .putString("photo_id", id)
+                        .putFloat("photo_scale", scale)
+                        .putFloat("photo_offset_x", offsetX)
+                        .putFloat("photo_offset_y", offsetY).apply()
+                }
+            }
+        }
+    }
+    fun deletePersistedPhoto() {
+        prefs.edit().remove("photo_path").remove("photo_id").apply()
+        scope.launch(Dispatchers.IO) {
+            persistMutex.withLock {
+                runCatching {
+                    File(context.filesDir, "glass-stage-photo.jpg").delete()
+                }
             }
         }
     }
     fun openSetup() {
         setupSource = source; setupDepth = depth; setupMotion = motion3d
         setupSnapshot = GlassStagePhoto().apply {
-            bitmap = photo.bitmap; cutout = photo.cutout
+            bitmap = photo.bitmap; cutout = photo.cutout; id = photo.id
+            depthState = photo.depthState; progress = photo.progress
             scale = photo.scale; offsetX = photo.offsetX; offsetY = photo.offsetY
         }
         stage = GlassStageStage.Setup
     }
     fun cancelSetup() {
+        // Invalidate and stop any processing for the unapplied photo
+        // first: its result used to land on the restored old photo.
+        photo.generation++
+        photo.pickGeneration++
+        photo.job?.cancel()
+        photo.job = null
         source = setupSource; depth = setupDepth; motion3d = setupMotion
-        setupSnapshot?.let { saved ->
+        val saved = setupSnapshot
+        var restartDepth = false
+        if (saved != null) {
             photo.bitmap = saved.bitmap; photo.cutout = saved.cutout
+            photo.id = saved.id
+            // A snapshot taken mid-processing has no job anymore.
+            val wasProcessing =
+                saved.depthState == GlassStageDepthState.Loading &&
+                    saved.bitmap != null && saved.cutout == null
+            restartDepth = wasProcessing
+            photo.depthState = if (wasProcessing) {
+                GlassStageDepthState.Cancelled
+            } else {
+                saved.depthState
+            }
+            photo.progress = if (wasProcessing) 0f else saved.progress
             photo.scale = saved.scale; photo.offsetX = saved.offsetX
             photo.offsetY = saved.offsetY
-            saved.bitmap?.let { persistPhoto(it) }
+            if (saved.bitmap != null) {
+                persistPhoto(photo)
+            } else {
+                // Nothing was applied, so nothing may stay persisted:
+                // a picked-then-cancelled photo used to reappear.
+                deletePersistedPhoto()
+            }
         }
         setupSnapshot = null
         stage = GlassStageStage.Active
+        if (restartDepth && depth && source == GlassStageSource.Photo) {
+            startDepth(photo)
+        }
     }
     fun pickInto(target: GlassStagePhoto, uri: android.net.Uri?) {
         if (uri == null) return
-        target.generation++
-        target.job?.cancel()
+        // Load first, disturb nothing yet: cancelling the old job and
+        // bumping the generation before the new photo was known to
+        // decode left the spinner stuck when loading failed.
+        val pick = ++target.pickGeneration
         scope.launch {
-            val bitmap = loadPosterPhoto(context, uri, 2048) ?: return@launch
+            val bitmap = loadPosterPhoto(context, uri, 2048)
+            if (pick != target.pickGeneration) return@launch
+            if (bitmap == null) {
+                target.modelNotice = R.string.glass_stage_photo_load_failed
+                return@launch
+            }
+            target.generation++
+            target.job?.cancel()
+            target.job = null
             target.bitmap = bitmap
+            target.id = UUID.randomUUID().toString().replace("-", "")
             target.cutout = null
             target.depthState = GlassStageDepthState.Idle
+            target.progress = 0f
             target.scale = 1f
             target.offsetX = 0f
             target.offsetY = 0f
             source = GlassStageSource.Photo
-            persistPhoto(bitmap)
+            // Persisted on Apply, not here: a cancelled pick must not
+            // become the stored photo.
             stage = GlassStageStage.Framing
         }
     }
@@ -835,11 +1119,24 @@ fun GlassStageHost(
     }
 
     BackHandler {
-        when (stage) {
-            GlassStageStage.Active -> exitToPortrait()
-            GlassStageStage.Setup -> cancelSetup()
-            GlassStageStage.Framing -> stage = GlassStageStage.Setup
-            GlassStageStage.Display -> exitToPortrait()
+        // Popup and menu close first; Back never exits past them.
+        when (glassStageBackAction(
+            showModeMenu = showModeMenu,
+            showModelConfirm = showModelConfirm,
+            modelDownloading = photo.modelDownloading,
+            hasModelNotice = photo.modelNotice != null,
+            stage = stage,
+        )) {
+            // Dismiss only: declining is the Cancel button's meaning.
+            GlassStageBackAction.DismissModelConfirm -> showModelConfirm = false
+            // Back stops the download without refusing it for good.
+            GlassStageBackAction.CancelModelDownload ->
+                cancelDepthModelDownload(explicit = false)
+            GlassStageBackAction.DismissModelNotice -> photo.modelNotice = null
+            GlassStageBackAction.CloseModeMenu -> showModeMenu = false
+            GlassStageBackAction.CancelSetup -> cancelSetup()
+            GlassStageBackAction.ReturnToSetup -> stage = GlassStageStage.Setup
+            GlassStageBackAction.Exit -> exitToPortrait()
         }
     }
 
@@ -914,16 +1211,14 @@ fun GlassStageHost(
                     if (calibrate) calibrateRequest++
                     setupSnapshot = null
                     if (photo.bitmap == null) {
-                        prefs.edit().remove("photo_path").apply()
-                        scope.launch(Dispatchers.IO) {
-                            runCatching {
-                                File(context.filesDir, "glass-stage-photo.jpg").delete()
-                            }
-                        }
+                        photo.id = null
+                        deletePersistedPhoto()
                     } else {
-                        photo.bitmap?.let { persistPhoto(it) }
+                        persistPhoto(photo)
                     }
-                    if (newDepth && photo.bitmap != null && photo.cutout == null) {
+                    if (newDepth && newSource == GlassStageSource.Photo &&
+                        photo.bitmap != null && photo.cutout == null
+                    ) {
                         startDepth(photo)
                     }
                     stage = GlassStageStage.Active
@@ -936,6 +1231,7 @@ fun GlassStageHost(
                 onRemovePhoto = {
                     skipDepth(photo)
                     photo.bitmap = null
+                    photo.id = null
                     photo.cutout = null
                 },
                 onCancel = { cancelSetup() },
@@ -947,7 +1243,8 @@ fun GlassStageHost(
                 onCancel = { stage = GlassStageStage.Setup },
                 onDone = { scale, offsetX, offsetY ->
                     photo.scale = scale; photo.offsetX = offsetX; photo.offsetY = offsetY
-                    persistPhoto(photo.bitmap!!)
+                    // No persist yet: Setup can still be cancelled, and
+                    // Apply is what stores the photo and its framing.
                     if (depth && photo.bitmap != null && photo.cutout == null) {
                         startDepth(photo)
                     }
@@ -960,14 +1257,25 @@ fun GlassStageHost(
             GlassStageDepthModelOverlay(
                 photo, showModelConfirm,
                 ::confirmModelDownload, ::declineModelConfirm,
-                ::cancelDepthModelDownload,
+                { cancelDepthModelDownload() },
             )
             }
         }
         return
     }
 
-    val tilt = rememberGlassStageTilt(motion3d, calibrateRequest)
+    // Photo without depth layers stays static even if the motion
+    // preference is on; the preference itself is kept for the cover
+    // source and for when the models arrive.
+    val tilt = rememberGlassStageTilt(
+        glassStageMotionEnabled(
+            motion3d = motion3d,
+            photoSource = source == GlassStageSource.Photo,
+            modelReady = depthModelReady,
+            hasCutout = photo.cutout?.background != null,
+        ),
+        calibrateRequest,
+    )
     val backdrop = rememberLayerBackdrop()
     val usePhoto = source == GlassStageSource.Photo && photo.bitmap != null
     val depthOn = usePhoto && depth && photo.cutout?.background != null
@@ -1015,11 +1323,11 @@ fun GlassStageHost(
                     )
                     Spacer(Modifier.weight(1f))
                     GlassStagePanel(
-                        stableQueue, queueIndex, stableLyrics, lyricSubLines, positionState,
-                        durationMs, isPlaying,
+                        stableQueue, queueIndex, stableLyrics, shownSubLines, positionState,
+                        durationMs, isPlaying, lyricsChecked,
                         stableJump, stableSeek, style, panelTab,
                         { panelTab = it },
-                        lyricSubMode, lyricSubLoading, ::toggleLyricSub,
+                        shownSubMode, shownSubLoading, ::toggleLyricSub,
                         onSettings = { openSetup() },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
                             rotationY = -11f + tilt.value.x * 3.96f
@@ -1031,15 +1339,22 @@ fun GlassStageHost(
                     )
                 }
             }
+            // 48 dp touch target around the same visual pill.
             Box(
                 Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
-                    .glassStageSurface(style, RoundedCornerShape(50))
-                    .clickable { exitToPortrait() }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .semantics(mergeDescendants = true) { role = Role.Button }
+                    .clickable { exitToPortrait() },
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ExitToApp,
-                    stringResource(R.string.glass_stage_exit),
-                    tint = Color.White, modifier = Modifier.size(20.dp))
+                Box(
+                    Modifier.glassStageSurface(style, RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.ExitToApp,
+                        stringResource(R.string.glass_stage_exit),
+                        tint = Color.White, modifier = Modifier.size(20.dp))
+                }
             }
             if (showModeMenu) {
                 GlassStageDisplaySheet(
@@ -1054,7 +1369,7 @@ fun GlassStageHost(
             GlassStageDepthModelOverlay(
                 photo, showModelConfirm,
                 ::confirmModelDownload, ::declineModelConfirm,
-                ::cancelDepthModelDownload,
+                { cancelDepthModelDownload() },
             )
         }
     }
@@ -1074,15 +1389,13 @@ private fun GlassStageDepthModelOverlay(
     val ink = glassStageSheetInk()
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { },
+            .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
         Column(
             Modifier.widthIn(max = 460.dp).fillMaxWidth(0.72f)
                 .glassStageSheet(RoundedCornerShape(28.dp))
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1111,7 +1424,7 @@ private fun GlassStageDepthModelOverlay(
                         Modifier.clip(RoundedCornerShape(50))
                             .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(50))
                             .clickable(onClick = onDeclineDownload)
-                            .padding(horizontal = 22.dp, vertical = 10.dp),
+                            .padding(horizontal = 22.dp, vertical = 14.dp),
                     ) {
                         Text(
                             stringResource(R.string.cancel),
@@ -1124,7 +1437,7 @@ private fun GlassStageDepthModelOverlay(
                         Modifier.clip(RoundedCornerShape(50))
                             .background(ink)
                             .clickable(onClick = onConfirmDownload)
-                            .padding(horizontal = 22.dp, vertical = 10.dp),
+                            .padding(horizontal = 22.dp, vertical = 14.dp),
                     ) {
                         Text(
                             stringResource(R.string.glass_stage_download_model),
@@ -1177,7 +1490,7 @@ private fun GlassStageDepthModelOverlay(
                     Modifier.clip(RoundedCornerShape(50))
                         .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(50))
                         .clickable(onClick = onCancelDownload)
-                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
                 ) {
                     Text(
                         stringResource(R.string.cancel),
@@ -1197,7 +1510,7 @@ private fun GlassStageDepthModelOverlay(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(ink)
                         .clickable { photo.modelNotice = null }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                        .padding(horizontal = 24.dp, vertical = 14.dp),
                 ) {
                     Text(
                         stringResource(R.string.got_it),
@@ -1596,6 +1909,39 @@ private fun glassStageSheetInk(): Color =
  * Isolated artwork media: Audio/Video fetching, loading and rendering live
  * here only. Timer, lyrics, progress, volume and playback state stay outside.
  */
+/** Audio/Video choice: 48 dp touch, compact visual label. */
+@Composable
+private fun GlassStageArtworkOption(
+    label: String,
+    selected: Boolean,
+    ink: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                this.selected = selected
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = ink),
+                onClick = onClick,
+            )
+            .padding(horizontal = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = ink, style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.clip(RoundedCornerShape(50))
+                .background(if (selected) ink.copy(alpha = 0.22f) else Color.Transparent)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
+
 @Composable
 private fun GlassStageArtwork(
     thumbnailUrl: String?,
@@ -1626,24 +1972,32 @@ private fun GlassStageArtwork(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            var videoRendered by remember(videoId) { mutableStateOf(false) }
+            val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
+            // The picture rule every other surface follows: a held music
+            // video shows artwork, never a loading spinner for a frame
+            // that is not allowed to come.
+            val pictureAllowed = !isVideo || MusicOnlyPlayback.showsPicture(videoId)
             if (isVideo) {
                 AndroidMusicVideo(
                     videoId = videoId,
                     fit = false,
-                    onRenderedChanged = {},
+                    onRenderedChanged = { videoRendered = it },
                     modifier = Modifier.fillMaxSize(),
                     priority = 2,
                 )
                 Box(Modifier.fillMaxSize().clickable { onVideoControlsChange(!videoControls) })
             }
-            if (versionPending) {
+            val videoLoading = isVideo && pictureAllowed && !videoRendered &&
+                videoId !in videoUnavailable
+            if (versionPending || videoLoading) {
                 Box(
                     Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp)
-                        if (!versionChecking && pendingIsVideo == true &&
+                        if (!versionChecking && (pendingIsVideo == true || videoLoading) &&
                             videoBuffering && bufferedPercentage >= 0
                         ) {
                             Spacer(Modifier.height(6.dp))
@@ -1657,51 +2011,45 @@ private fun GlassStageArtwork(
                     }
                 }
             }
+            // 48 dp touch target; the visual disc stays 30 dp.
             if (!isVideo || videoControls) Box(
-                Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp)
-                    .glassStageSurface(style, CircleShape)
+                Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape)
+                    .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable(onClick = onModeMenu),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.MoreVert,
-                    stringResource(R.string.glass_stage_player_display),
-                    tint = ink, modifier = Modifier.size(17.dp))
+                Box(
+                    Modifier.size(30.dp).glassStageSurface(style, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.MoreVert,
+                        stringResource(R.string.glass_stage_player_display),
+                        tint = ink, modifier = Modifier.size(17.dp))
+                }
             }
-            if (!isVideo || videoControls) Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
-                    .glassStageSurface(style, RoundedCornerShape(50))
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            if (!isVideo || videoControls) Box(
+                Modifier.align(Alignment.BottomCenter),
             ) {
-                Text(
-                    stringResource(R.string.glass_stage_audio),
-                    color = ink, style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (!shownIsVideo) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(if (!shownIsVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = ink),
-                        ) { onVideoControlsChange(true); onSelectAudio() }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                // Visual pill inset inside the 48 dp touch row.
+                Box(
+                    Modifier.matchParentSize().padding(vertical = 8.dp)
+                        .glassStageSurface(style, RoundedCornerShape(50)),
                 )
-                Text("|", color = ink.copy(alpha = 0.6f),
-                    style = MaterialTheme.typography.labelMedium)
-                Text(
-                    stringResource(R.string.glass_stage_video),
-                    color = ink, style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (shownIsVideo) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.clip(RoundedCornerShape(50))
-                        .background(if (shownIsVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = ink),
-                        ) {
-                            onVideoControlsChange(true)
-                            onSelectVideo()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
+                Row(
+                    Modifier.padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GlassStageArtworkOption(
+                        stringResource(R.string.glass_stage_audio),
+                        selected = !shownIsVideo, ink = ink,
+                    ) { onVideoControlsChange(true); onSelectAudio() }
+                    Text("|", color = ink.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.labelMedium)
+                    GlassStageArtworkOption(
+                        stringResource(R.string.glass_stage_video),
+                        selected = shownIsVideo, ink = ink,
+                    ) { onVideoControlsChange(true); onSelectVideo() }
+                }
             }
         }
 }
@@ -1742,94 +2090,129 @@ private fun GlassStageSongCard(
     LaunchedEffect(versionPending, isVideo) {
         if (versionPending || !isVideo) videoControls = true
     }
+    // Video rule: pill and dots hide once the picture is the show; a tap
+    // on the video brings them back for a few seconds.
+    LaunchedEffect(isVideo, versionPending, videoControls) {
+        if (isVideo && !versionPending && videoControls) {
+            delay(2_600)
+            videoControls = false
+        }
+    }
     BoxWithConstraints(
         modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
     ) {
-        val artworkHeight = (maxHeight * 0.46f).coerceIn(116.dp, 184.dp)
-        // Compact card: controls shrink with the card, never clip.
-        val sideButton = ((maxWidth - 24.dp) / 3.4f).coerceIn(30.dp, 42.dp)
-        val playButton = ((maxWidth - 24.dp) / 2.9f).coerceIn(36.dp, 50.dp)
+        val density = LocalDensity.current
+        val compactHeight = maxHeight < 400.dp || density.fontScale > 1.2f
+        val artworkHeight = glassStageArtworkHeightDp(
+            maxHeight.value, density.fontScale,
+        ).dp
+        // 48 dp transport targets when the card width allows them.
+        val roomyWidth = maxWidth >= 168.dp
+        val sideButton = if (roomyWidth) 48.dp
+            else ((maxWidth - 24.dp) / 3.4f).coerceIn(30.dp, 42.dp)
+        val playButton = if (roomyWidth) 48.dp
+            else ((maxWidth - 24.dp) / 2.9f).coerceIn(36.dp, 50.dp)
+        val favoriteButton = if (maxWidth >= 160.dp) 48.dp else 40.dp
+        val cardPadding = if (compactHeight) 10.dp else 12.dp
+        // Short screens scroll instead of clipping the volume row;
+        // the inner min height keeps controls at the bottom when it fits.
         Column(
-            Modifier.fillMaxSize().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(cardPadding),
         ) {
-        GlassStageArtwork(
-            thumbnailUrl = song.artworkAt(720),
-            videoId = song.videoId,
-            isVideo = isVideo,
-            shownIsVideo = shownIsVideo,
-            versionPending = versionPending,
-            versionChecking = versionChecking,
-            pendingIsVideo = pendingIsVideo,
-            videoBuffering = videoBuffering,
-            bufferedPercentage = bufferedPercentage,
-            ink = ink,
-            style = style,
-            videoControls = videoControls,
-            onVideoControlsChange = { videoControls = it },
-            onSelectAudio = onSelectAudio,
-            onSelectVideo = onSelectVideo,
-            onModeMenu = onModeMenu,
-            modifier = Modifier.fillMaxWidth().height(artworkHeight),
-        )
-        Spacer(Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(song.title, style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-                Text(song.artist, style = MaterialTheme.typography.bodySmall,
-                    color = ink.copy(alpha = 0.75f), maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-            }
-            IconButton(onClick = onToggleLike, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    stringResource(R.string.glass_stage_favorite),
-                    tint = ink, modifier = Modifier.size(24.dp),
+            Column(
+                Modifier.heightIn(min = (maxHeight - cardPadding * 2).coerceAtLeast(0.dp)),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+            GlassStageArtwork(
+                thumbnailUrl = song.artworkAt(720),
+                videoId = song.videoId,
+                isVideo = isVideo,
+                shownIsVideo = shownIsVideo,
+                versionPending = versionPending,
+                versionChecking = versionChecking,
+                pendingIsVideo = pendingIsVideo,
+                videoBuffering = videoBuffering,
+                bufferedPercentage = bufferedPercentage,
+                ink = ink,
+                style = style,
+                videoControls = videoControls,
+                onVideoControlsChange = { videoControls = it },
+                onSelectAudio = onSelectAudio,
+                onSelectVideo = onSelectVideo,
+                onModeMenu = onModeMenu,
+                modifier = Modifier.fillMaxWidth().height(artworkHeight),
+            )
+            Spacer(Modifier.height(8.dp))
+            Column(
+                verticalArrangement = Arrangement.spacedBy(
+                    if (compactHeight) 2.dp else 4.dp,
+                ),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(song.title, style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        Text(song.artist, style = MaterialTheme.typography.bodySmall,
+                            color = ink.copy(alpha = 0.75f), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = onToggleLike, modifier = Modifier.size(favoriteButton)) {
+                        Icon(
+                            if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            stringResource(R.string.glass_stage_favorite),
+                            tint = ink, modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                PlayerScrubber(
+                    shown = {
+                        scrubbing ?: if (stableDurationMs > 0L) {
+                            (position.value.positionMs.toFloat() / stableDurationMs).coerceIn(0f, 1f)
+                        } else 0f
+                    },
+                    durationMs = stableDurationMs,
+                    loading = false,
+                    mixing = false,
+                    transitionWindow = null,
+                    onScrub = { scrubbing = it },
+                    onScrubFinished = {
+                        scrubbing?.let(onSeekFraction)
+                        scrubbing = null
+                    },
+                    wavy = true,
+                    isPlaying = isPlaying,
+                    activeColor = ink,
+                    inactiveColor = ink.copy(alpha = 0.3f),
+                    labelColor = ink.copy(alpha = 0.75f),
                 )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onPrevious, modifier = Modifier.size(sideButton)) {
+                        Icon(Icons.Rounded.SkipPrevious,
+                            stringResource(R.string.widget_previous),
+                            tint = ink, modifier = Modifier.size(28.dp))
+                    }
+                    IconButton(onClick = onPlayPause, modifier = Modifier.size(playButton)) {
+                        Icon(
+                            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            stringResource(if (isPlaying) R.string.pause else R.string.play),
+                            tint = ink, modifier = Modifier.size(36.dp),
+                        )
+                    }
+                    IconButton(onClick = onNext, modifier = Modifier.size(sideButton)) {
+                        Icon(Icons.Rounded.SkipNext,
+                            stringResource(R.string.widget_next),
+                            tint = ink, modifier = Modifier.size(28.dp))
+                    }
+                }
+                GlassStageVolume(ink)
             }
-        }
-        PlayerScrubber(
-            shown = {
-                scrubbing ?: if (stableDurationMs > 0L) {
-                    (position.value.positionMs.toFloat() / stableDurationMs).coerceIn(0f, 1f)
-                } else 0f
-            },
-            durationMs = stableDurationMs,
-            loading = false,
-            mixing = false,
-            transitionWindow = null,
-            onScrub = { scrubbing = it },
-            onScrubFinished = {
-                scrubbing?.let(onSeekFraction)
-                scrubbing = null
-            },
-            wavy = true,
-            isPlaying = isPlaying,
-            activeColor = ink,
-            inactiveColor = ink.copy(alpha = 0.3f),
-            labelColor = ink.copy(alpha = 0.75f),
-        )
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onPrevious, modifier = Modifier.size(sideButton)) {
-                Icon(Icons.Rounded.SkipPrevious, null, tint = ink, modifier = Modifier.size(28.dp))
             }
-            IconButton(onClick = onPlayPause, modifier = Modifier.size(playButton)) {
-                Icon(
-                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    null, tint = ink, modifier = Modifier.size(36.dp),
-                )
-            }
-            IconButton(onClick = onNext, modifier = Modifier.size(sideButton)) {
-                Icon(Icons.Rounded.SkipNext, null, tint = ink, modifier = Modifier.size(28.dp))
-            }
-        }
-        GlassStageVolume(ink)
         }
     }
 }
@@ -1905,6 +2288,7 @@ private fun GlassStagePanel(
     position: State<PlaybackPosition>,
     durationMs: Long,
     isPlaying: Boolean,
+    lyricsChecked: Boolean,
     onJumpTo: (Int) -> Unit,
     onSeekFraction: (Float) -> Unit,
     style: GlassStageStyle,
@@ -1933,6 +2317,8 @@ private fun GlassStagePanel(
         val endPad = if (maxWidth < 300.dp) 36.dp else 52.dp
         val segmentWidth = ((maxWidth - endPad - 12.dp) / 2).coerceIn(48.dp, 104.dp)
         val buttonSize = if (maxWidth < 210.dp) 34.dp else 40.dp
+        // 48 dp touch around the same disc when the panel is wide enough.
+        val buttonTouch = if (maxWidth >= 240.dp) 48.dp else buttonSize
         val buttonIcon = if (maxWidth < 210.dp) 18.dp else 20.dp
     Column(
         Modifier.fillMaxSize(),
@@ -1969,8 +2355,8 @@ private fun GlassStagePanel(
         ) { currentTab ->
             when (currentTab) {
                 GlassStagePanelTab.Lyrics -> GlassStageLyricsColumn(
-                    lyrics, lyricSubLines, position, durationMs, isPlaying, onSeekFraction,
-                    style, Modifier.fillMaxSize(),
+                    lyrics, lyricSubLines, position, durationMs, isPlaying, lyricsChecked,
+                    onSeekFraction, style, Modifier.fillMaxSize(),
                 )
                 GlassStagePanelTab.UpNext -> GlassStageQueueColumn(
                     queue, queueIndex, onJumpTo, style,
@@ -1980,12 +2366,16 @@ private fun GlassStagePanel(
         }
         Row(
             Modifier.offset(x = (-10).dp).glassStageSurface(style, RoundedCornerShape(50))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(
+                    horizontal = 10.dp,
+                    vertical = if (buttonTouch > buttonSize) 2.dp else 6.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassStageIconButton(
                 size = buttonSize,
+                touchSize = buttonTouch,
                 active = lyricSubMode == "roman",
                 loading = lyricSubLoading && lyricSubMode == "roman",
                 description = stringResource(R.string.glass_stage_romanization),
@@ -1993,6 +2383,7 @@ private fun GlassStagePanel(
             ) { Icon(Icons.Rounded.Language, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
             GlassStageIconButton(
                 size = buttonSize,
+                touchSize = buttonTouch,
                 active = lyricSubMode == "translate",
                 loading = lyricSubLoading && lyricSubMode == "translate",
                 description = stringResource(R.string.glass_stage_translate),
@@ -2001,6 +2392,7 @@ private fun GlassStagePanel(
             LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, showActiveState = false)
             GlassStageIconButton(
                 size = buttonSize,
+                touchSize = buttonTouch,
                 active = false,
                 loading = false,
                 description = stringResource(R.string.settings),
@@ -2014,6 +2406,7 @@ private fun GlassStagePanel(
 @Composable
 private fun GlassStageIconButton(
     size: Dp = 40.dp,
+    touchSize: Dp = size,
     active: Boolean,
     loading: Boolean,
     description: String,
@@ -2021,14 +2414,27 @@ private fun GlassStageIconButton(
     icon: @Composable () -> Unit,
 ) {
     Box(
-        Modifier.size(size).clip(CircleShape)
-            .background(if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent)
+        Modifier.size(touchSize).clip(CircleShape)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+            }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (loading) {
-            CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-        } else icon()
+        Box(
+            Modifier.size(size).clip(CircleShape)
+                .background(
+                    if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp,
+                )
+            } else icon()
+        }
     }
 }
 
@@ -2047,12 +2453,8 @@ private fun GlassStageCurrentLyricLine(
         line = line,
         position = positionState.value,
         isPlaying = isPlaying,
-        style = MaterialTheme.typography.titleLarge.copy(
-            shadow = textShadow,
-            lineHeight = 27.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        ),
+        style = glassCurrentLyricStyle(MaterialTheme.typography.titleLarge)
+            .copy(shadow = textShadow),
         nextLineStartMs = nextLineStartMs,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -2065,6 +2467,7 @@ private fun GlassStageLyricsColumn(
     positionState: State<PlaybackPosition>,
     durationMs: Long,
     isPlaying: Boolean,
+    lyricsChecked: Boolean,
     onSeekFraction: (Float) -> Unit,
     style: GlassStageStyle = GlassStageStyle.Liquid,
     modifier: Modifier = Modifier,
@@ -2075,45 +2478,38 @@ private fun GlassStageLyricsColumn(
     } else {
         glassStageTextShadow
     }
-    val pairs = remember(lyrics, lyricSubLines) {
-        val subByTime = lyricSubLines.orEmpty().associateBy { it.timeMs }
-        val sameCount = lyricSubLines?.size == lyrics?.size
-        lyrics.orEmpty().mapIndexed { index, line ->
-            // Equal counts pair by index, so duplicate timestamps do not
-            // collapse onto one subline; otherwise fall back to time.
-            val subLine = if (sameCount) {
-                lyricSubLines?.getOrNull(index)
-            } else {
-                subByTime[line.timeMs] ?: lyricSubLines?.getOrNull(index)
-            }
-            val sub = listOfNotNull(
-                subLine?.text?.takeIf { it.isNotBlank() && it != line.text },
-                subLine?.background?.text?.takeIf {
-                    it.isNotBlank() && it != line.background?.text
-                },
-            ).joinToString("\n").takeIf { it.isNotBlank() }
-            line to sub
-        }.filter { it.first.text.isNotBlank() }
-    }
+    val pairs = remember(lyrics, lyricSubLines) { glassLyricPairs(lyrics, lyricSubLines) }
     if (pairs.isEmpty()) {
         Box(modifier, contentAlignment = Alignment.Center) {
-            Text(
-                stringResource(R.string.glass_stage_no_lyrics),
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
-            )
+            if (!lyricsChecked) {
+                // Still looking: loading, not "no lyrics".
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(
+                        Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.floating_lyrics_loading),
+                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
+                    )
+                }
+            } else {
+                Text(
+                    stringResource(R.string.glass_stage_no_lyrics),
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
+                )
+            }
         }
         return
     }
     // No position read here: the parent must not subscribe to ticks.
     val startTimes = remember(pairs) { pairs.map { it.first.timeMs } }
     val lyricsOffsetMs by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
-    // Frame clock: extrapolate the 500 ms poll sample so highlight is not late.
+    // Frame clock only near the next line: extrapolate the 500 ms poll
+    // sample there so the highlight is not late, sleep otherwise.
     var frameNanos by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
-        while (true) withFrameNanos { frameNanos = it }
-    }
     val currentIndex by remember(startTimes, isPlaying, lyricsOffsetMs) {
         derivedStateOf {
             val reading = positionState.value
@@ -2128,10 +2524,47 @@ private fun GlassStageLyricsColumn(
             )
         }
     }
+    val foreground = rememberIsForeground()
+    LaunchedEffect(isPlaying, foreground, currentIndex, startTimes, lyricsOffsetMs) {
+        if (!isPlaying || !foreground) return@LaunchedEffect
+        val activation = glassNextLyricActivationMs(startTimes, currentIndex)
+            ?: return@LaunchedEffect
+        fun extrapolatedNow(): Long {
+            val reading = positionState.value
+            if (reading.sampledAtNanos <= 0L) return reading.positionMs
+            val ageMs = ((System.nanoTime() - reading.sampledAtNanos) / 1_000_000L)
+                .coerceIn(0L, 1_000L)
+            return reading.positionMs + ageMs
+        }
+        while (isActive) {
+            if (!positionState.value.advancing) {
+                delay(250L)
+                continue
+            }
+            val waitMs = glassLyricFrameDelayMs(
+                activation, extrapolatedNow(), lyricsOffsetMs,
+            )
+            if (waitMs > 0L) {
+                // Recheck often enough that a seek is not slept through.
+                delay(minOf(waitMs, 250L))
+                continue
+            }
+            while (isActive && positionState.value.advancing) {
+                withFrameNanos { frameNanos = it }
+                // The index flip restarts this effect; this only guards
+                // a boundary the derived index somehow did not take.
+                if (lyricWordPositionMs(extrapolatedNow(), lyricsOffsetMs) >=
+                    activation + 1_000L
+                ) {
+                    break
+                }
+            }
+        }
+    }
     // Highlight is locked to the second row; no slide offset.
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val currentStyle = MaterialTheme.typography.titleLarge.copy(lineHeight = 27.sp)
+    val currentStyle = glassCurrentLyricStyle(MaterialTheme.typography.titleLarge)
     val lineStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp)
     val subStyle = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp)
     // Spring the column up one row on each line change; highlight stays row two.
@@ -2237,7 +2670,9 @@ private fun GlassStageLyricsColumn(
                         .clickable {
                             if (durationMs > 0L) {
                                 onSeekFraction(
-                                    (line.timeMs.toFloat() / durationMs).coerceIn(0f, 1f),
+                                    glassLyricSeekFraction(
+                                        line.timeMs, lyricsOffsetMs, durationMs,
+                                    ),
                                 )
                             }
                         }
@@ -2356,14 +2791,19 @@ private fun GlassStageDisplaySheet(
     val ink = glassStageSheetInk()
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
-            .clickable(onClick = onDismiss)
+            .clickable(
+                onClickLabel = stringResource(R.string.close),
+                onClick = onDismiss,
+            )
             .statusBarsPadding().navigationBarsPadding().padding(16.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             Modifier.fillMaxWidth().widthIn(max = 720.dp)
                 .glassStageSheet(RoundedCornerShape(30.dp))
-                .clickable(enabled = false) {}
+                // Consume sheet taps; they must not reach onDismiss.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -2407,7 +2847,10 @@ private fun GlassStageDisplayOption(
     onClick: () -> Unit,
 ) {
     Column(
-        modifier.clickable(onClick = onClick),
+        modifier.semantics(mergeDescendants = true) {
+            role = Role.RadioButton
+            this.selected = selected
+        }.clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -2491,6 +2934,7 @@ private fun GlassStageSetup(
         Column(
             Modifier.widthIn(max = 580.dp).fillMaxWidth(0.82f)
                 .glassStageSheet(RoundedCornerShape(28.dp))
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -2510,7 +2954,7 @@ private fun GlassStageSetup(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onCancel) {
-                    Icon(Icons.Rounded.Close, null, tint = ink)
+                    Icon(Icons.Rounded.Close, stringResource(R.string.close), tint = ink)
                 }
                 Text(
                     stringResource(R.string.glass_stage_name),
@@ -2520,10 +2964,13 @@ private fun GlassStageSetup(
                 )
                 IconButton(onClick = {
                     onApply(pendingSource, pendingDepth, pendingMotion, pendingCalibrate)
-                }) { Icon(Icons.Rounded.Check, null, tint = ink) }
+                }) {
+                    Icon(Icons.Rounded.Check, stringResource(R.string.done), tint = ink)
+                }
             }
             Row(
-                Modifier.align(Alignment.CenterHorizontally).width(340.dp)
+                Modifier.align(Alignment.CenterHorizontally)
+                    .widthIn(max = 340.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(50))
                     .background(ink.copy(alpha = 0.08f)).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -2538,13 +2985,14 @@ private fun GlassStageSetup(
                 ) { pendingSource = GlassStageSource.Photo }
             }
             Row(
-                Modifier.align(Alignment.CenterHorizontally),
+                Modifier.align(Alignment.CenterHorizontally)
+                    .widthIn(max = 450.dp).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_change_photo),
                     ink, filled = true, enabled = true,
-                    modifier = Modifier.width(150.dp),
+                    modifier = Modifier.weight(1.15f),
                     onClick = {
                         pendingSource = GlassStageSource.Photo
                         onPickPhoto()
@@ -2553,19 +3001,19 @@ private fun GlassStageSetup(
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_remove_photo),
                     ink, filled = false, enabled = photo.bitmap != null,
-                    modifier = Modifier.width(130.dp),
+                    modifier = Modifier.weight(1f),
                     onClick = onRemovePhoto,
                 )
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_edit_framing),
                     ink, filled = false, enabled = photo.bitmap != null,
-                    modifier = Modifier.width(150.dp),
+                    modifier = Modifier.weight(1.15f),
                     onClick = onEditFraming,
                 )
             }
             if (photo.processing) {
                 Row(
-                    Modifier.fillMaxWidth().height(34.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -2586,7 +3034,7 @@ private fun GlassStageSetup(
                         stringResource(R.string.glass_stage_skip),
                         color = ink, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clickable(onClick = onSkipDepth)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
                     )
                 }
             }
@@ -2601,9 +3049,19 @@ private fun GlassStageSetup(
                     ) { pendingDepth = it }
                 }
                 Box(Modifier.weight(1f)) {
+                    // No models and no cached cutout: a photo has no
+                    // depth layers to move, so the toggle is held.
+                    // The stored preference is not overwritten.
                     GlassStageToggleRow(
                         stringResource(R.string.glass_stage_motion_3d),
                         pendingMotion, ink,
+                        enabled = glassStageMotionEnabled(
+                            motion3d = true,
+                            photoSource =
+                                pendingSource == GlassStageSource.Photo,
+                            modelReady = depthModelReady,
+                            hasCutout = photo.cutout?.background != null,
+                        ),
                     ) { pendingMotion = it }
                 }
             }
@@ -2611,7 +3069,8 @@ private fun GlassStageSetup(
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_download_model),
                     ink, filled = false, enabled = !photo.modelDownloading,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).width(220.dp),
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                        .widthIn(max = 220.dp).fillMaxWidth(),
                     onClick = onDownloadModel,
                 )
             }
@@ -2621,7 +3080,8 @@ private fun GlassStageSetup(
                     else R.string.glass_stage_calibrate_gyro,
                 ),
                 ink, filled = pendingCalibrate, enabled = pendingMotion,
-                modifier = Modifier.align(Alignment.CenterHorizontally).width(220.dp),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+                    .widthIn(max = 220.dp).fillMaxWidth(),
                 onClick = { pendingCalibrate = true },
             )
         }
@@ -2638,7 +3098,7 @@ private fun GlassStageSetupButton(
     onClick: () -> Unit,
 ) {
     Box(
-        modifier.height(46.dp)
+        modifier.height(48.dp)
             .clip(RoundedCornerShape(50))
             .then(
                 if (filled) Modifier.background(ink.copy(alpha = if (enabled) 1f else 0.35f))
@@ -2786,14 +3246,14 @@ private fun GlassStageFraming(
                     stringResource(R.string.cancel), color = ink,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clickable(onClick = onCancel)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
                 )
                 Text(
                     stringResource(R.string.done), color = ink,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { onDone(scale, offsetX, offsetY) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
                 )
             }
         }
@@ -2847,8 +3307,12 @@ private fun GlassStageSegment(
     Box(
         modifier.clip(RoundedCornerShape(50))
             .background(segmentColor)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                this.selected = selected
+            }
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = ink, style = MaterialTheme.typography.labelLarge)
@@ -2860,14 +3324,23 @@ private fun GlassStageToggleRow(
     label: String,
     checked: Boolean,
     ink: Color,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = ink, style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f))
-        IosSwitch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(
+            label,
+            color = ink.copy(alpha = if (enabled) 1f else 0.4f),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        IosSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+        )
     }
 }

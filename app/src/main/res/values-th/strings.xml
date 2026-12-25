@@ -2582,6 +2582,7 @@
     <string name="glass_stage_move_vertical">เลื่อนขึ้นลง</string>
     <string name="glass_stage_romanization">ถอดเป็นอักษรโรมัน</string>
     <string name="glass_stage_translate">แปล</string>
+    <string name="glass_stage_lyrics_sub_failed">ไม่สามารถถอดเสียงหรือแปลเนื้อเพลงนี้ได้</string>
     <string name="glass_stage_calibrate_gyro">ปรับเทียบไจโร</string>
     <string name="glass_stage_gyro_calibrated">ปรับเทียบไจโรแล้ว</string>
     <string name="glass_stage_depth_model_confirm_title">ดาวน์โหลดโมเดลความลึกไหม?</string>
@@ -2590,6 +2591,8 @@
     <string name="glass_stage_depth_model_body">ดาวน์โหลดครั้งเดียว 60.8 MB: แยกวัตถุ ORMBG และทำความสะอาดพื้นหลัง MI-GAN หลังจากนี้เอฟเฟกต์ความลึกจะใช้แบบออฟไลน์ได้</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">ใช้โมเดลความลึกไม่ได้ ภาพจึงอยู่นิ่งไม่มีเอฟเฟกต์ความลึกและ 3D</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN ทำความสะอาดพื้นหลังไม่ได้ จึงใช้การเติมแบบเบลอแทน เอฟเฟกต์ความลึกและ 3D ยังเปิดอยู่</string>
+    <string name="glass_stage_photo_load_failed">โหลดภาพนั้นไม่ได้ ภาพก่อนหน้ายังคงเดิม</string>
     <string name="glass_stage_depth_model_cancelled">ยกเลิกการดาวน์โหลดแล้ว ภาพจึงอยู่นิ่งไม่มีเอฟเฟกต์ความลึกและ 3D</string>
     <string name="lyric_motion_save">บันทึก</string>
     <string name="glass_stage_download_model">ดาวน์โหลดโมเดล</string>

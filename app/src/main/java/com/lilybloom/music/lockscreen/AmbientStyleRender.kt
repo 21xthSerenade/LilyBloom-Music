@@ -1,6 +1,7 @@
 package com.lilybloom.music.lockscreen
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -128,7 +129,9 @@ object AmbientStyleRender {
         when (style.clockStyle) {
             AmbientClockStyle.OUTLINE -> {
                 view.paint.style = Paint.Style.STROKE
-                view.paint.strokeWidth = view.textSize * 0.035f
+                // 0.035 of the text size washed out under any glow or
+                // bright artwork; the outline needs a real stroke.
+                view.paint.strokeWidth = view.textSize * 0.055f
             }
             else -> view.paint.style = Paint.Style.FILL
         }
@@ -145,12 +148,75 @@ object AmbientStyleRender {
         when (style.textEffect) {
             AmbientTextEffect.NONE -> view.setShadowLayer(0f, 0f, 0f, 0)
             AmbientTextEffect.SHADOW ->
-                view.setShadowLayer(radius, 0f, 2f, 0x66000000)
+                view.setShadowLayer(radius, 0f, 2f, 0x59000000)
+            // A 1.8x radius at 85% accent turned white lyrics into an
+            // unreadable halo over bright artwork; keep the glow a
+            // tint around the glyphs, not a fog over them.
             AmbientTextEffect.GLOW -> view.setShadowLayer(
-                radius * 1.8f, 0f, 0f, withAlpha(style.accentColorArgb, 0.85f),
+                radius * 1.15f, 0f, 0f, withAlpha(style.accentColorArgb, 0.5f),
             )
         }
     }
+
+    /** Clock text effect: glow never sits on an outline clock. */
+    fun applyClockTextEffect(view: TextView, style: AmbientStyle, radius: Float) {
+        if (style.clockStyle == AmbientClockStyle.OUTLINE &&
+            style.textEffect == AmbientTextEffect.GLOW
+        ) {
+            view.setShadowLayer(radius, 0f, 2f, 0x59000000)
+        } else {
+            applyTextEffect(view, style, radius)
+        }
+    }
+
+    /** Downscale factor for the blur backdrop at a signed percent. */
+    fun blurDivisor(percent: Int): Int =
+        (10f + percent.coerceIn(
+            AmbientStyle.MIN_PERCENT, AmbientStyle.MAX_PERCENT,
+        ) * 0.16f).toInt().coerceIn(2, 18)
+
+    /**
+     * The cover blurred smooth: shrunk, then scaled back up with
+     * filtering so the result is soft, never a mosaic of square
+     * pixels. The old path handed the tiny bitmap straight to the
+     * ImageView, which upscaled it into visible blocks.
+     */
+    fun softenedArtwork(bitmap: Bitmap, percent: Int): Bitmap {
+        val divisor = blurDivisor(percent)
+        if (divisor <= 1) return bitmap
+        return runCatching {
+            val small = Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width / divisor).coerceAtLeast(8),
+                (bitmap.height / divisor).coerceAtLeast(8),
+                true,
+            )
+            val targetWidth = minOf(bitmap.width, 512)
+            val targetHeight = (bitmap.height.toFloat() *
+                targetWidth / bitmap.width).toInt().coerceAtLeast(8)
+            val softened = Bitmap.createScaledBitmap(
+                small, targetWidth, targetHeight, true,
+            )
+            if (small !== softened && small !== bitmap) small.recycle()
+            softened
+        }.getOrDefault(bitmap)
+    }
+
+    /** Transport button scale so the row fits [availablePx] without overlap. */
+    fun fittedTransportScale(availablePx: Int, designPx: Int): Float =
+        if (designPx <= 0 || availablePx <= 0) {
+            1f
+        } else {
+            (availablePx.toFloat() / designPx).coerceIn(0.68f, 1f)
+        }
+
+    /** A signed adjustment percent, signed at zero too: "+0%". */
+    fun signedPercentLabel(value: Int): String =
+        if (value >= 0) "+$value%" else "$value%"
+
+    /** A signed percent shown as an absolute amount: -50..50 -> 0..100. */
+    fun absolutePercentLabel(signedPercent: Int): String =
+        "${signedPercent + 50}%"
 
     /** The dark gradient over the backdrop, strengthened or eased by the style. */
     fun scrimDrawable(style: AmbientStyle): GradientDrawable {
@@ -179,7 +245,7 @@ object AmbientStyleRender {
             gradient.colors.toIntArray(),
         )
 
-    /** A glass panel: translucent fill, hairline edge, the style's corners. */
+    /** A glass panel: dark translucent fill, hairline edge, style corners. */
     fun glassDrawable(context: Context, style: AmbientStyle): GradientDrawable {
         val opacity = (0.14f * style.scale(style.glassOpacityPercent))
             .coerceIn(0.03f, 0.45f)
@@ -187,10 +253,13 @@ object AmbientStyleRender {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = corner
-            setColor(withAlpha(Color.WHITE, opacity))
+            // Dark fill, not white: a white wash over bright artwork
+            // left white clock and lyric text unreadable inside the
+            // card. The hairline edge keeps the glass read.
+            setColor(withAlpha(Color.BLACK, (opacity + 0.16f).coerceAtMost(0.55f)))
             setStroke(
                 dp(context, 1).coerceAtLeast(1),
-                withAlpha(Color.WHITE, (opacity + 0.16f).coerceAtMost(0.6f)),
+                withAlpha(Color.WHITE, 0.28f),
             )
         }
     }

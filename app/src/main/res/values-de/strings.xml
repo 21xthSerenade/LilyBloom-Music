@@ -2605,6 +2605,7 @@
     <string name="glass_stage_move_vertical">Hoch/runter verschieben</string>
     <string name="glass_stage_romanization">Romanisierung</string>
     <string name="glass_stage_translate">Übersetzen</string>
+    <string name="glass_stage_lyrics_sub_failed">Romanisierung oder Übersetzung ist für diesen Songtext nicht verfügbar.</string>
     <string name="glass_stage_calibrate_gyro">Gyro kalibrieren</string>
     <string name="glass_stage_gyro_calibrated">Gyro kalibriert</string>
     <string name="glass_stage_depth_model_confirm_title">Tiefenmodelle herunterladen?</string>
@@ -2613,6 +2614,8 @@
     <string name="glass_stage_depth_model_body">Einmaliger Download von 60,8 MB: ORMBG-Motivausschnitt und MI-GAN-Hintergrundbereinigung. Danach funktioniert der Tiefeneffekt offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">Die Tiefenmodelle konnten nicht verwendet werden, das Foto bleibt statisch ohne Tiefen- oder 3D-Effekt.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN konnte den Hintergrund nicht bereinigen, stattdessen wird eine weiche Füllung verwendet. Tiefen- und 3D-Effekt bleiben an.</string>
+    <string name="glass_stage_photo_load_failed">Dieses Foto konnte nicht geladen werden. Das vorherige Foto bleibt unverändert.</string>
     <string name="glass_stage_depth_model_cancelled">Download abgebrochen, das Foto bleibt statisch ohne Tiefen- oder 3D-Effekt.</string>
     <string name="lyric_motion_save">Speichern</string>
     <string name="glass_stage_download_model">Modelle herunterladen</string>

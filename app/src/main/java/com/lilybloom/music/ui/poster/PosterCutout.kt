@@ -215,22 +215,24 @@ private fun subjectColoursFromPhoto(photo: Bitmap, separated: Bitmap): Bitmap {
     val subjectPixels = IntArray(width * height)
     photo.getPixels(photoPixels, 0, width, 0, 0, width, height)
     separated.getPixels(subjectPixels, 0, width, 0, 0, width, height)
-    val alpha = IntArray(subjectPixels.size) { Color.alpha(subjectPixels[it]) }
+    // Alpha in place, result in place: two fewer full-frame arrays.
+    for (i in subjectPixels.indices) {
+        subjectPixels[i] = Color.alpha(subjectPixels[i])
+    }
     val radius = (minOf(width, height) / 400).coerceIn(2, 6)
-    val blurred = boxBlurAlpha(alpha, width, height, radius)
-    val out = IntArray(subjectPixels.size)
-    for (i in out.indices) {
+    val blurred = boxBlurAlpha(subjectPixels, width, height, radius)
+    for (i in subjectPixels.indices) {
         // Erode: edge alpha only survives where the neighbourhood is solid.
         val inner = ((blurred[i] - 32) * 255 / 191).coerceIn(0, 255)
-        val a = minOf(alpha[i], inner)
-        out[i] = if (a == 0) {
+        val a = minOf(subjectPixels[i], inner)
+        subjectPixels[i] = if (a == 0) {
             Color.TRANSPARENT
         } else {
             Color.argb(a, Color.red(photoPixels[i]),
                 Color.green(photoPixels[i]), Color.blue(photoPixels[i]))
         }
     }
-    return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
+    return Bitmap.createBitmap(subjectPixels, width, height, Bitmap.Config.ARGB_8888)
 }
 
 /** Trims fully transparent borders, so the person fills their own frame. */
@@ -493,9 +495,9 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
     val height = photo.height
     val pixels = IntArray(width * height)
     photo.getPixels(pixels, 0, width, 0, 0, width, height)
-    val subjectPixels = IntArray(width * height)
-    subject.getPixels(subjectPixels, 0, width, 0, 0, width, height)
-    val alpha = IntArray(pixels.size) { Color.alpha(subjectPixels[it]) }
+    val alpha = IntArray(width * height)
+    subject.getPixels(alpha, 0, width, 0, 0, width, height)
+    for (i in alpha.indices) alpha[i] = Color.alpha(alpha[i])
     val dilateRadius = (minOf(width, height) / 55).coerceIn(10, 48)
     val dilated = boxBlurAlpha(alpha, width, height, dilateRadius)
 
@@ -509,7 +511,10 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
         val row = y * width
         val gridRow = (y / cell) * gridW
         for (x in 0 until width) {
-            if (alpha[row + x] > 4 || dilated[row + x] > 2) continue
+            // Alpha at or below the noise floor is background, not
+            // subject: excluding it starved the fill grid and the
+            // push-pull average then greyed the whole sky.
+            if (alpha[row + x] > 32 || dilated[row + x] > 32) continue
             val g = gridRow + x / cell
             val colour = pixels[row + x]
             sums[g * 3] += Color.red(colour)
@@ -572,25 +577,25 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
     val fillPixels = IntArray(width * height)
     fill.getPixels(fillPixels, 0, width, 0, 0, width, height)
 
-    val out = IntArray(pixels.size)
     for (i in pixels.indices) {
         // Dilated mask fully replaces subject pixels; only a thin outer
-        // band blends, so no residual subject colour survives.
-        val raw = (dilated[i] / 48f).coerceIn(0f, 1f)
+        // band blends, so no residual subject colour survives. The
+        // blend starts above the alpha noise floor: starting at zero
+        // let faint background noise tint the fill across clean sky,
+        // which is the grey texture the phone showed and the VM (clean
+        // alpha, MI-GAN succeeding) never did.
+        val raw = ((dilated[i] - 32) / 48f).coerceIn(0f, 1f)
         val t = raw * raw * (3f - 2f * raw)
-        if (t <= 0f) {
-            out[i] = pixels[i]
-            continue
-        }
+        if (t <= 0f) continue
         val from = pixels[i]
         val to = fillPixels[i]
         fun channel(a: Int, b: Int): Int =
             (a + (b - a) * t).roundToInt().coerceIn(0, 255)
-        out[i] = Color.rgb(
+        pixels[i] = Color.rgb(
             channel(Color.red(from), Color.red(to)),
             channel(Color.green(from), Color.green(to)),
             channel(Color.blue(from), Color.blue(to)),
         )
     }
-    return Bitmap.createBitmap(out, width, height, Bitmap.Config.ARGB_8888)
+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
 }

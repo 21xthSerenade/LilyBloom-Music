@@ -1,9 +1,14 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.components.FrameGovernorLogic
+import com.lilybloom.music.ui.components.GlassTiltFilter
+import com.lilybloom.music.ui.components.glassSharedBlurCadenceMs
 import com.lilybloom.music.ui.components.VisualQuality
 import com.lilybloom.music.ui.components.visualPerformancePolicy
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VisualPerformancePolicyTest {
@@ -96,5 +101,55 @@ class VisualPerformancePolicyTest {
         logic.refreshRateHz = 120f
         repeat(5) { assertEquals(2, logic.onFrame(16.7f)) }
         assertEquals(1, logic.onFrame(16.7f))
+    }
+
+    @Test
+    fun `shared blur cadence matches root capture and never stacks penalties`() {
+        // Weak tier, frost and governor floor used to multiply into
+        // 768-1024ms shared-blur lag while the root recorded at 192ms.
+        for (glassPerformance in listOf(false, true)) {
+            for (weakTier in listOf(false, true)) {
+                for (governorQuality in 0..2) {
+                    val cadence = glassSharedBlurCadenceMs(
+                        glassPerformance, weakTier, governorQuality,
+                    )
+                    assertEquals(
+                        visualPerformancePolicy(
+                            glassPerformance, weakTier, governorQuality, false,
+                        ).backdropRecordCadenceMs,
+                        cadence,
+                    )
+                    assertTrue(cadence in 64L..192L)
+                }
+            }
+        }
+        assertEquals(64L, glassSharedBlurCadenceMs(false, false, 2))
+        assertEquals(128L, glassSharedBlurCadenceMs(false, true, 2))
+        assertEquals(192L, glassSharedBlurCadenceMs(true, true, 0))
+    }
+
+    @Test
+    fun `tilt filter covers most of a tilt within 100ms`() {
+        val filter = GlassTiltFilter()
+        var published = filter.onSample(-1f, 0f, 0L, 33L)
+        for (step in 1..5) {
+            filter.onSample(-1f, 0f, step * 20L, 33L)?.let { published = it }
+        }
+        assertNotNull(published)
+        // Old fixed-step smoothing was still near the start here.
+        assertTrue(published!!.x < -0.8f)
+    }
+
+    @Test
+    fun `tilt filter throttles publishing and ignores deadband moves`() {
+        val filter = GlassTiltFilter()
+        assertNotNull(filter.onSample(-1f, 0f, 0L, 33L))
+        assertNull(filter.onSample(-1f, 0f, 10L, 33L))
+        assertNull(filter.onSample(-1f, 0f, 20L, 33L))
+        assertNotNull(filter.onSample(-1f, 0f, 40L, 33L))
+
+        val still = GlassTiltFilter()
+        assertNull(still.onSample(0.87f, 0.5f, 0L, 33L))
+        assertNull(still.onSample(0.866f, 0.5f, 100L, 33L))
     }
 }

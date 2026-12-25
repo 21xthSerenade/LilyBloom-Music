@@ -2562,6 +2562,7 @@
     <string name="glass_stage_move_vertical">Yukarı/aşağı kaydır</string>
     <string name="glass_stage_romanization">Romanizasyon</string>
     <string name="glass_stage_translate">Çevir</string>
+    <string name="glass_stage_lyrics_sub_failed">Bu sözler için romanizasyon veya çeviri kullanılamıyor.</string>
     <string name="glass_stage_calibrate_gyro">Jiroskopu kalibre et</string>
     <string name="glass_stage_gyro_calibrated">Jiroskop kalibre edildi</string>
     <string name="glass_stage_depth_model_confirm_title">Derinlik modelleri indirilsin mi?</string>
@@ -2570,6 +2571,8 @@
     <string name="glass_stage_depth_model_body">Tek seferlik 60,8 MB indirme: ORMBG nesne kesimi ve MI-GAN arka plan temizliği. Bundan sonra Derinlik efekti çevrimdışı çalışır.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">Derinlik modelleri kullanılamadı, bu yüzden fotoğraf derinlik ve 3D efekti olmadan statik kalıyor.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN arka planı temizleyemedi, bu yüzden bulanık dolgu kullanılıyor. Derinlik ve 3D efekti açık kalıyor.</string>
+    <string name="glass_stage_photo_load_failed">Bu fotoğraf yüklenemedi. Önceki fotoğraf değişmeden kalıyor.</string>
     <string name="glass_stage_depth_model_cancelled">İndirme iptal edildi, bu yüzden fotoğraf derinlik ve 3D efekti olmadan statik kalıyor.</string>
     <string name="lyric_motion_save">Kaydet</string>
     <string name="glass_stage_download_model">Modelleri indir</string>

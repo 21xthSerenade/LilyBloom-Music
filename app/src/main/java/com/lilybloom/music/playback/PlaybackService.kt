@@ -1004,6 +1004,12 @@ class PlaybackService : MediaLibraryService() {
 
     /** Settings the held or checked lines were fetched under. */
     private var serviceLyricsKey: String? = null
+
+    /** Null-result retries: a network miss is not "checked forever". */
+    private var serviceLyricsRetryJob: Job? = null
+    private var serviceLyricsAttempts = 0
+    private var serviceLyricsAttemptFor: String? = null
+    private var serviceLyricsCheckedAtMs = 0L
     private var lastPublishedSubtitle: String? = null
 
     /** The lyric line the home-screen widgets and ambient display show. */
@@ -7043,6 +7049,11 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsFor = null
         serviceLyricsPairFrom = null
         serviceLyricsKey = null
+        serviceLyricsRetryJob?.cancel()
+        serviceLyricsRetryJob = null
+        serviceLyricsAttempts = 0
+        serviceLyricsAttemptFor = null
+        serviceLyricsCheckedAtMs = 0L
     }
 
     private fun loadLyricsForCurrentTrack() {
@@ -7078,9 +7089,14 @@ class PlaybackService : MediaLibraryService() {
             startLyricsTicker()
             return
         }
-        // Already checked under these settings and nothing was found.
+        // Already checked and nothing was found: stay quiet while a retry
+        // is scheduled, ask again once the empty verdict is old. A null
+        // can be a network miss, so it never sticks for the whole song.
         if (serviceLyricsFor == currentSong.videoId && serviceLyrics == null &&
-            serviceLyricsKey == settingsKey && serviceLyricsPairFrom == null
+            serviceLyricsKey == settingsKey && serviceLyricsPairFrom == null &&
+            !serviceLyricsRecheckDue(
+                serviceLyricsCheckedAtMs, System.currentTimeMillis(),
+            )
         ) {
             return
         }
@@ -7109,6 +7125,14 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsFor = currentSong.videoId
         serviceLyricsKey = settingsKey
         serviceLyricsJobFor = currentSong.videoId
+        val attemptKey = "${currentSong.videoId}|$settingsKey"
+        if (serviceLyricsAttemptFor != attemptKey) {
+            serviceLyricsAttemptFor = attemptKey
+            serviceLyricsAttempts = 0
+        }
+        serviceLyricsAttempts++
+        serviceLyricsRetryJob?.cancel()
+        serviceLyricsRetryJob = null
         serviceLyricsJob?.cancel()
         serviceLyricsJob = scope.launch(Dispatchers.IO) {
             val localUri = currentSong.localUri
@@ -7144,6 +7168,27 @@ class PlaybackService : MediaLibraryService() {
                 serviceLyricsFor = currentId
                 serviceLyricsKey = settingsKey
                 if (currentId == currentSong.videoId) serviceLyricsPairFrom = null
+                if (lines == null) {
+                    serviceLyricsCheckedAtMs = System.currentTimeMillis()
+                    val retryDelay = serviceLyricsRetryDelayMs(serviceLyricsAttempts)
+                    if (retryDelay != null) {
+                        serviceLyricsRetryJob?.cancel()
+                        serviceLyricsRetryJob = scope.launch(Dispatchers.Main) {
+                            delay(retryDelay)
+                            // Re-ask only if this empty verdict still stands.
+                            if (serviceLyrics == null &&
+                                serviceLyricsFor == player?.currentMediaItem?.mediaId &&
+                                serviceLyricsKey == settingsKey
+                            ) {
+                                serviceLyricsKey = null
+                                loadLyricsForCurrentTrack()
+                            }
+                        }
+                    }
+                } else {
+                    serviceLyricsAttempts = 0
+                    serviceLyricsCheckedAtMs = 0L
+                }
                 updateLyricSubtitle()
             }
         }
@@ -9499,6 +9544,18 @@ internal fun safeCurrentIndex(current: Int, count: Int): Int =
 
 /** Version swaps are local-only; a remote speaker would be left playing the old cut. */
 internal fun shouldDeferVersionSwap(remoteSpeakerActive: Boolean): Boolean = remoteSpeakerActive
+
+/** Delay before re-asking after a null lyrics result; null when attempts are spent. */
+internal fun serviceLyricsRetryDelayMs(attempt: Int): Long? = when (attempt) {
+    1 -> 15_000L
+    2 -> 30_000L
+    3 -> 60_000L
+    else -> null
+}
+
+/** A checked-and-empty result may be asked again after this long. */
+internal fun serviceLyricsRecheckDue(checkedAtMs: Long, nowMs: Long): Boolean =
+    checkedAtMs > 0L && nowMs - checkedAtMs >= 300_000L
 
 /** Releases old focus owners before starting the replacement player. */
 internal fun retireThenStart(oldActive: ExoPlayer, oldSpare: ExoPlayer, newActive: ExoPlayer, playWhenReady: Boolean) {

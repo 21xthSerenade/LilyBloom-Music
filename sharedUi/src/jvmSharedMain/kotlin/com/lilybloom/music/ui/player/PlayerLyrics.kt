@@ -2892,30 +2892,41 @@ internal fun rememberLyricsTranslation(
     val translationUnavailableMessage = stringResource(Res.string.lyrics_translation_unavailable)
     val alreadyRomanizedMessage = stringResource(Res.string.lyrics_already_romanized)
     val romanizationUnavailableMessage = stringResource(Res.string.lyrics_romanization_unavailable)
-    var translationState by remember(trackId, translationLanguage, lyrics) {
+    // Explicit holders, captured by the jobs below: a job from the previous
+    // track writes into its own discarded holder, never into the new
+    // track's state through a delegated variable that has moved on.
+    val translationStateHolder = remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
-    var romanizationState by remember(trackId, translationLanguage, lyrics) {
+    var translationState by translationStateHolder
+    val romanizationStateHolder = remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
-    var lyricsDisplayMode by remember(trackId, translationLanguage, lyrics) {
+    var romanizationState by romanizationStateHolder
+    val lyricsDisplayModeHolder = remember(trackId, translationLanguage, lyrics) {
         mutableStateOf(LyricsDisplayMode.Original)
     }
+    var lyricsDisplayMode by lyricsDisplayModeHolder
     val showingTranslation = lyricsDisplayMode == LyricsDisplayMode.Translated
     val showingRomanization = lyricsDisplayMode == LyricsDisplayMode.Romanized
-    var translationTransition by remember(trackId) { mutableIntStateOf(0) }
-    var translationJob by remember(trackId, translationLanguage, lyrics) {
+    val translationTransitionHolder = remember(trackId) { mutableIntStateOf(0) }
+    var translationTransition by translationTransitionHolder
+    val translationJobHolder = remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<Job?>(null)
     }
-    var romanizationJob by remember(trackId, translationLanguage, lyrics) {
+    var translationJob by translationJobHolder
+    val romanizationJobHolder = remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<Job?>(null)
     }
-    DisposableEffect(trackId, translationLanguage, lyrics) {
+    var romanizationJob by romanizationJobHolder
+    DisposableEffect(translationJobHolder, romanizationJobHolder) {
         onDispose {
-            translationJob?.cancel()
-            romanizationJob?.cancel()
+            translationJobHolder.value?.cancel()
+            romanizationJobHolder.value?.cancel()
         }
     }
+    val currentTranslationHolder by rememberUpdatedState(translationStateHolder)
+    val currentRomanizationHolder by rememberUpdatedState(romanizationStateHolder)
     val displayedLyrics = when (lyricsDisplayMode) {
         LyricsDisplayMode.Translated ->
             (translationState as? LyricsTranslationUiState.Ready)?.lines ?: lyrics.orEmpty()
@@ -2955,6 +2966,9 @@ internal fun rememberLyricsTranslation(
                     romanizationState = LyricsTranslationUiState.Idle
                 }
                 translationJob?.cancel()
+                val stateHolder = translationStateHolder
+                val modeHolder = lyricsDisplayModeHolder
+                val transitionHolder = translationTransitionHolder
                 translationJob = translationScope.launch {
                     when (
                         val result = PlayerPlatform.host.translateLyrics(
@@ -2964,18 +2978,24 @@ internal fun rememberLyricsTranslation(
                         )
                     ) {
                         is LyricsTranslationResult.Translated -> {
-                            translationState = LyricsTranslationUiState.Ready(result.lines)
-                            lyricsDisplayMode = LyricsDisplayMode.Translated
-                            translationTransition++
-                            haptics.play(Haptic.ToggleOn)
+                            stateHolder.value = LyricsTranslationUiState.Ready(result.lines)
+                            modeHolder.value = LyricsDisplayMode.Translated
+                            transitionHolder.intValue++
+                            if (stateHolder === currentTranslationHolder) {
+                                haptics.play(Haptic.ToggleOn)
+                            }
                         }
                         is LyricsTranslationResult.SameLanguage -> {
-                            translationState = LyricsTranslationUiState.SameLanguage
-                            PlayerPlatform.host.showMessage(alreadyInLanguageMessage)
+                            stateHolder.value = LyricsTranslationUiState.SameLanguage
+                            if (stateHolder === currentTranslationHolder) {
+                                PlayerPlatform.host.showMessage(alreadyInLanguageMessage)
+                            }
                         }
                         LyricsTranslationResult.Unavailable -> {
-                            translationState = LyricsTranslationUiState.Idle
-                            PlayerPlatform.host.showMessage(translationUnavailableMessage)
+                            stateHolder.value = LyricsTranslationUiState.Idle
+                            if (stateHolder === currentTranslationHolder) {
+                                PlayerPlatform.host.showMessage(translationUnavailableMessage)
+                            }
                         }
                     }
                 }
@@ -3008,6 +3028,9 @@ internal fun rememberLyricsTranslation(
                     translationState = LyricsTranslationUiState.Idle
                 }
                 romanizationJob?.cancel()
+                val stateHolder = romanizationStateHolder
+                val modeHolder = lyricsDisplayModeHolder
+                val transitionHolder = translationTransitionHolder
                 romanizationJob = translationScope.launch {
                     when (
                         val result = PlayerPlatform.host.romanizeLyrics(
@@ -3017,18 +3040,24 @@ internal fun rememberLyricsTranslation(
                         )
                     ) {
                         is LyricsRomanizationResult.Romanized -> {
-                            romanizationState = LyricsTranslationUiState.Ready(result.lines)
-                            lyricsDisplayMode = LyricsDisplayMode.Romanized
-                            translationTransition++
-                            haptics.play(Haptic.ToggleOn)
+                            stateHolder.value = LyricsTranslationUiState.Ready(result.lines)
+                            modeHolder.value = LyricsDisplayMode.Romanized
+                            transitionHolder.intValue++
+                            if (stateHolder === currentRomanizationHolder) {
+                                haptics.play(Haptic.ToggleOn)
+                            }
                         }
                         LyricsRomanizationResult.AlreadyRomanized -> {
-                            romanizationState = LyricsTranslationUiState.SameLanguage
-                            PlayerPlatform.host.showMessage(alreadyRomanizedMessage)
+                            stateHolder.value = LyricsTranslationUiState.SameLanguage
+                            if (stateHolder === currentRomanizationHolder) {
+                                PlayerPlatform.host.showMessage(alreadyRomanizedMessage)
+                            }
                         }
                         LyricsRomanizationResult.Unavailable -> {
-                            romanizationState = LyricsTranslationUiState.Idle
-                            PlayerPlatform.host.showMessage(romanizationUnavailableMessage)
+                            stateHolder.value = LyricsTranslationUiState.Idle
+                            if (stateHolder === currentRomanizationHolder) {
+                                PlayerPlatform.host.showMessage(romanizationUnavailableMessage)
+                            }
                         }
                     }
                 }

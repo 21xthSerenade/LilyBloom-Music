@@ -2582,6 +2582,7 @@
     <string name="glass_stage_move_vertical">Mover arriba/abajo</string>
     <string name="glass_stage_romanization">Romanización</string>
     <string name="glass_stage_translate">Traducir</string>
+    <string name="glass_stage_lyrics_sub_failed">La romanización o traducción no está disponible para esta letra.</string>
     <string name="glass_stage_calibrate_gyro">Calibrar giroscopio</string>
     <string name="glass_stage_gyro_calibrated">Giroscopio calibrado</string>
     <string name="glass_stage_depth_model_confirm_title">¿Descargar los modelos de profundidad?</string>
@@ -2590,6 +2591,8 @@
     <string name="glass_stage_depth_model_body">Descarga única de 60,8 MB: recorte del sujeto con ORMBG y limpieza del fondo con MI-GAN. Después, el efecto de profundidad funcionará sin conexión.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">No se pudieron usar los modelos de profundidad, así que la foto queda estática sin efecto de profundidad ni 3D.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN no pudo limpiar el fondo, así que se usa un relleno difuminado. La profundidad y el efecto 3D siguen activos.</string>
+    <string name="glass_stage_photo_load_failed">No se pudo cargar esa foto. La foto anterior no cambia.</string>
     <string name="glass_stage_depth_model_cancelled">Descarga cancelada, así que la foto queda estática sin efecto de profundidad ni 3D.</string>
     <string name="lyric_motion_save">Guardar</string>
     <string name="glass_stage_download_model">Descargar modelos</string>

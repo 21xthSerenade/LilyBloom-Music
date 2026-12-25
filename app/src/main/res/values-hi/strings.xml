@@ -2605,6 +2605,7 @@
     <string name="glass_stage_move_vertical">ऊपर/नीचे खिसकाएँ</string>
     <string name="glass_stage_romanization">रोमनीकरण</string>
     <string name="glass_stage_translate">अनुवाद करें</string>
+    <string name="glass_stage_lyrics_sub_failed">इन लिरिक्स के लिए रोमन रूप या अनुवाद उपलब्ध नहीं है।</string>
     <string name="glass_stage_calibrate_gyro">जायरो कैलिब्रेट करें</string>
     <string name="glass_stage_gyro_calibrated">जायरो कैलिब्रेट हो गया</string>
     <string name="glass_stage_depth_model_confirm_title">डेप्थ मॉडल डाउनलोड करें?</string>
@@ -2613,6 +2614,8 @@
     <string name="glass_stage_depth_model_body">एक बार 60.8 MB डाउनलोड: ORMBG विषय अलग करना और MI-GAN पृष्ठभूमि सफ़ाई। इसके बाद डेप्थ इफ़ेक्ट ऑफ़लाइन काम करेगा।</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">डेप्थ मॉडल इस्तेमाल नहीं हो सके, इसलिए फ़ोटो बिना डेप्थ और 3D इफ़ेक्ट के स्थिर रहेगी।</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN पृष्ठभूमि साफ़ नहीं कर सका, इसलिए ब्लर फ़िल इस्तेमाल हो रही है। डेप्थ और 3D इफ़ेक्ट चालू रहेंगे।</string>
+    <string name="glass_stage_photo_load_failed">वह फ़ोटो लोड नहीं हो सकी। पिछली फ़ोटो वैसी ही रहेगी।</string>
     <string name="glass_stage_depth_model_cancelled">डाउनलोड रद्द कर दिया गया, इसलिए फ़ोटो बिना डेप्थ और 3D इफ़ेक्ट के स्थिर रहेगी।</string>
     <string name="lyric_motion_save">सहेजें</string>
     <string name="glass_stage_download_model">मॉडल डाउनलोड करें</string>

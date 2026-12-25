@@ -2650,6 +2650,7 @@
     <string name="glass_stage_move_vertical">Сдвинуть вверх/вниз</string>
     <string name="glass_stage_romanization">Романизация</string>
     <string name="glass_stage_translate">Перевести</string>
+    <string name="glass_stage_lyrics_sub_failed">Романизация или перевод этого текста недоступны.</string>
     <string name="glass_stage_calibrate_gyro">Калибровать гироскоп</string>
     <string name="glass_stage_gyro_calibrated">Гироскоп откалиброван</string>
     <string name="glass_stage_depth_model_confirm_title">Скачать модели глубины?</string>
@@ -2658,6 +2659,8 @@
     <string name="glass_stage_depth_model_body">Однократная загрузка 60,8 МБ: вырезание объекта ORMBG и очистка фона MI-GAN. После этого эффект глубины будет работать офлайн.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">Модели глубины не удалось использовать, поэтому фото остаётся статичным без эффекта глубины и 3D.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN не смог очистить фон, поэтому используется размытая заливка. Глубина и 3D-эффект остаются включёнными.</string>
+    <string name="glass_stage_photo_load_failed">Не удалось загрузить это фото. Предыдущее фото осталось без изменений.</string>
     <string name="glass_stage_depth_model_cancelled">Загрузка отменена, поэтому фото остаётся статичным без эффекта глубины и 3D.</string>
     <string name="lyric_motion_save">Сохранить</string>
     <string name="glass_stage_download_model">Скачать модели</string>

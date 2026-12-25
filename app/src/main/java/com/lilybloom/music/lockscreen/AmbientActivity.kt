@@ -41,6 +41,10 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Space
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import coil3.SingletonImageLoader
 import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
@@ -119,6 +123,10 @@ class AmbientActivity : Activity() {
     private lateinit var batteryView: TextView
     private lateinit var hintView: TextView
     private var customizeView: AmbientCustomizeView? = null
+
+    /** System-bar insets, for padding when a swipe reveals the bars. */
+    private var topInsetPx = 0
+    private var bottomInsetPx = 0
     private var kenBurnsAnimator: ValueAnimator? = null
     private var lastBatteryMinute: Long = -1L
     private val transportButtons = mutableListOf<ImageButton>()
@@ -287,6 +295,7 @@ class AmbientActivity : Activity() {
             )
         }
         setContentView(buildLayout())
+        hideSystemBars()
         applyStyle()
         playEntrance()
         showGestureHint()
@@ -312,6 +321,7 @@ class AmbientActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        hideSystemBars()
         AmbientFullScreen.isShowing = true
         updateKenBurns()
         AmbientFullScreen.cancel(this)
@@ -338,6 +348,8 @@ class AmbientActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!isFinishing && !isDestroyed) {
+            applyColumnPadding()
+            fitTransport()
             refresh()
             refreshNotifications()
         }
@@ -458,6 +470,67 @@ class AmbientActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    /**
+     * Ambient is the whole display: the status bar's clock and battery
+     * duplicated the ambient clock and battery readout and collided
+     * with the date and close button. Bars hide; a swipe reveals them
+     * transiently, and the insets listener keeps content clear then.
+     */
+    private fun hideSystemBars() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    /** Column padding that always clears the bars and the cutout. */
+    private fun applyColumnPadding() {
+        if (!::column.isInitialized) return
+        val side = dp((28 * style.scale(style.edgePaddingPercent)).toInt())
+        column.setPadding(
+            side, topInsetPx + dp(28), side, bottomInsetPx + dp(26),
+        )
+        if (::closeButton.isInitialized) {
+            (closeButton.layoutParams as FrameLayout.LayoutParams).apply {
+                topMargin = topInsetPx + dp(12)
+            }
+            closeButton.requestLayout()
+        }
+        if (::batteryView.isInitialized) {
+            (batteryView.layoutParams as FrameLayout.LayoutParams).apply {
+                topMargin = topInsetPx + dp(16)
+            }
+            batteryView.requestLayout()
+        }
+    }
+
+    /**
+     * Sizes the transport row to the screen: seven fixed buttons at
+     * design size total 344dp and overlapped each other inside the
+     * glass pill on a 360dp phone. Buttons shrink together instead.
+     */
+    private fun fitTransport() {
+        if (!::transportPanel.isInitialized) return
+        val visible = transportButtons.filter { it.visibility != View.GONE }
+        if (visible.isEmpty()) return
+        val designPx = visible.sumOf { dp((it.tag as? Int) ?: 44) }
+        val sidePx = dp((28 * style.scale(style.edgePaddingPercent)).toInt())
+        val panelPadPx = if (style.glassEnabled) dp(28) else 0
+        val availablePx = resources.displayMetrics.widthPixels -
+            sidePx * 2 - panelPadPx
+        val fit = AmbientStyleRender.fittedTransportScale(availablePx, designPx)
+        for (button in visible) {
+            val designDp = (button.tag as? Int) ?: 44
+            val fittedDp = (designDp * fit).toInt().coerceAtLeast(32)
+            button.layoutParams = LinearLayout.LayoutParams(
+                dp(fittedDp), dp(fittedDp),
+            )
+            val pad = dp(fittedDp / 4)
+            button.setPadding(pad, pad, pad, pad)
+        }
+    }
+
     private fun buildLayout(): View {
         background = ImageView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -551,6 +624,7 @@ class AmbientActivity : Activity() {
         }
 
         translate = ImageButton(this).apply {
+            tag = 44
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             setImageResource(R.drawable.ic_widget_translate)
             background = AmbientStyleRender.transportBackground(
@@ -566,6 +640,7 @@ class AmbientActivity : Activity() {
         )
         toggle = transportButton(R.drawable.ic_widget_play, R.string.widget_play, MediaWidgetActions.ACTION_TOGGLE, 64)
         globe = ImageButton(this).apply {
+            tag = 44
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             setImageResource(R.drawable.ic_widget_globe)
             background = AmbientStyleRender.transportBackground(
@@ -622,7 +697,7 @@ class AmbientActivity : Activity() {
         column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(28), dp(44), dp(28), dp(26))
+            setPadding(dp(28), dp(28), dp(28), dp(26))
             addView(clockPanel)
             addView(Space(this@AmbientActivity), LinearLayout.LayoutParams(1, 0, 1f))
             addView(lyricWindow)
@@ -642,7 +717,7 @@ class AmbientActivity : Activity() {
             )
             contentDescription = getString(R.string.cancel)
             layoutParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(20)
+                topMargin = dp(12)
                 marginEnd = dp(16)
             }
             val pad = dp(14)
@@ -661,7 +736,7 @@ class AmbientActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.START,
             ).apply {
-                topMargin = dp(30)
+                topMargin = dp(16)
                 marginStart = dp(22)
             }
         }
@@ -711,6 +786,16 @@ class AmbientActivity : Activity() {
             setOnTouchListener(gestures)
             column.setOnTouchListener(gestures)
         }
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout(),
+            )
+            topInsetPx = bars.top
+            bottomInsetPx = bars.bottom
+            applyColumnPadding()
+            insets
+        }
         return rootLayout
     }
 
@@ -723,6 +808,7 @@ class AmbientActivity : Activity() {
 
     private fun transportButton(icon: Int, description: Int, action: String, sizeDp: Int): ImageButton =
         ImageButton(this).apply {
+            tag = sizeDp
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
             setImageResource(icon)
             background = AmbientStyleRender.transportBackground(
@@ -1033,8 +1119,7 @@ class AmbientActivity : Activity() {
         window.attributes = window.attributes.apply {
             screenBrightness = style.brightnessPercent / 100f
         }
-        val side = dp((28 * style.scale(style.edgePaddingPercent)).toInt())
-        column.setPadding(side, dp(44), side, dp(26))
+        applyColumnPadding()
         column.gravity = AmbientStyleRender.gravityOf(style.clockAlign)
 
         clockPanel.gravity = AmbientStyleRender.gravityOf(style.clockAlign)
@@ -1055,7 +1140,7 @@ class AmbientActivity : Activity() {
         clock.typeface = clockFace
         clock.paint.isFakeBoldText = clockFakeBold
         AmbientStyleRender.applyClockPaint(clock, style)
-        AmbientStyleRender.applyTextEffect(clock, style, 12f)
+        AmbientStyleRender.applyClockTextEffect(clock, style, 12f)
         date.visibility = if (style.showDate) View.VISIBLE else View.GONE
         date.textSize = 15f * style.scale(style.dateSizePercent)
         date.setTextColor(withAlpha(text, 0.90f))
@@ -1149,6 +1234,7 @@ class AmbientActivity : Activity() {
             if (glass != null) dp(14) else 0,
             if (glass != null) dp(8) else 0,
         )
+        fitTransport()
         scrimView.background = AmbientStyleRender.scrimDrawable(style)
         scrimView.visibility =
             if (style.backgroundStyle == AmbientBackgroundStyle.SOLID) {
@@ -1244,8 +1330,8 @@ class AmbientActivity : Activity() {
                         style.textColorArgb,
                         when (distance) {
                             0 -> 1f
-                            1 -> 0.70f
-                            else -> 0.45f
+                            1 -> 0.82f
+                            else -> 0.62f
                         },
                     ),
                 )
@@ -1266,14 +1352,26 @@ class AmbientActivity : Activity() {
                 letterSpacing = style.letterSpacingPercent / 500f
                 maxLines = if (distance == 0) 2 else 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
+                if (distance == 0) {
+                    // A long sung line shrinks to fit instead of
+                    // wrapping one orphan character onto line two.
+                    setAutoSizeTextTypeUniformWithConfiguration(
+                        (15f * scale).toInt().coerceAtLeast(12),
+                        (25f * scale).toInt().coerceAtLeast(16),
+                        1,
+                        android.util.TypedValue.COMPLEX_UNIT_SP,
+                    )
+                }
                 AmbientStyleRender.applyTextEffect(this, style, 14f)
                 if (distance > 0 && style.unfocusedLyricBlur &&
                     style.extrasAllowed() &&
                     android.os.Build.VERSION.SDK_INT >= 31
                 ) {
+                    // 6px at these sizes erased the neighbouring
+                    // lines; 2.5px softens without deleting them.
                     setRenderEffect(
                         android.graphics.RenderEffect.createBlurEffect(
-                            6f, 6f, android.graphics.Shader.TileMode.CLAMP,
+                            2.5f, 2.5f, android.graphics.Shader.TileMode.CLAMP,
                         ),
                     )
                 }
@@ -1283,9 +1381,9 @@ class AmbientActivity : Activity() {
                     dp(
                         (
                             when (distance) {
-                                0 -> 72
-                                1 -> 38
-                                else -> 32
+                                0 -> 64
+                                1 -> 34
+                                else -> 28
                             } * scale *
                                 style.scale(style.lyricLineSpacingPercent)
                             ).toInt().coerceAtLeast(24),
@@ -1295,7 +1393,7 @@ class AmbientActivity : Activity() {
         }
         centreSlotBaseHeightPx =
             (lyricViews[centre].layoutParams as LinearLayout.LayoutParams).height
-        centreSubHeightPx = dp((42 * scale).toInt().coerceAtLeast(28))
+        centreSubHeightPx = dp((38 * scale).toInt().coerceAtLeast(28))
         subLyricView = TextView(this).apply {
             setTextColor(withAlpha(style.textColorArgb, 0.85f))
             textSize = 15f * scale
@@ -1422,12 +1520,9 @@ class AmbientActivity : Activity() {
         ) {
             blurredArtwork?.let { return it }
         }
-        val divisor = (24f * style.scale(style.blurPercent)).toInt().coerceIn(6, 48)
-        val width = (bitmap.width / divisor).coerceAtLeast(8)
-        val height = (bitmap.height / divisor).coerceAtLeast(8)
-        val softened = runCatching {
-            Bitmap.createScaledBitmap(bitmap, width, height, true)
-        }.getOrDefault(bitmap)
+        val softened = AmbientStyleRender.softenedArtwork(
+            bitmap, style.blurPercent,
+        )
         blurredArtwork = softened
         blurredArtworkFor = bitmap
         blurredArtworkPercent = style.blurPercent

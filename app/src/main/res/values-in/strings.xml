@@ -2592,6 +2592,7 @@
     <string name="glass_stage_move_vertical">Geser atas/bawah</string>
     <string name="glass_stage_romanization">Romanisasi</string>
     <string name="glass_stage_translate">Terjemahkan</string>
+    <string name="glass_stage_lyrics_sub_failed">Romanisasi atau terjemahan tidak tersedia untuk lirik ini.</string>
     <string name="glass_stage_calibrate_gyro">Kalibrasi gyro</string>
     <string name="glass_stage_gyro_calibrated">Gyro terkalibrasi</string>
     <string name="glass_stage_depth_model_confirm_title">Unduh model kedalaman?</string>
@@ -2600,6 +2601,8 @@
     <string name="glass_stage_depth_model_body">Unduhan sekali 60,8 MB: pemisahan objek ORMBG dan pembersihan latar MI-GAN. Setelah ini, Efek kedalaman bisa dipakai offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">Model kedalaman tidak bisa dipakai, jadi foto tetap statis tanpa efek kedalaman dan 3D.</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GAN tidak bisa membersihkan latar, jadi dipakai isian blur. Efek kedalaman dan 3D tetap aktif.</string>
+    <string name="glass_stage_photo_load_failed">Foto itu tidak bisa dimuat. Foto sebelumnya tidak berubah.</string>
     <string name="glass_stage_depth_model_cancelled">Unduhan dibatalkan, jadi foto tetap statis tanpa efek kedalaman dan 3D.</string>
     <string name="lyric_motion_save">Simpan</string>
     <string name="glass_stage_download_model">Unduh model</string>

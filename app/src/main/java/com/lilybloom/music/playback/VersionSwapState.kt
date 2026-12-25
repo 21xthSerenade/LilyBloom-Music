@@ -54,3 +54,28 @@ fun shouldRestoreSwapVolume(
 /** Only the current swap may publish a refusal the UI rolls back on. */
 fun shouldPublishSwapRejection(generation: Int, currentGeneration: Int): Boolean =
     generation == currentGeneration
+
+/** What an Audio/Video tap may do right now. */
+enum class VersionTapAction { Proceed, Blocked, AlreadyThere, ClearLandedAndProceed }
+
+/**
+ * A tap is only "already there" when the playing row and the shown row
+ * agree: an optimistic label left by a failed swap must not swallow the
+ * retry. A pending target that already landed is cleared, not a block.
+ */
+fun versionTapAction(
+    toVideo: Boolean,
+    shownIsVideo: Boolean,
+    playingIsVideo: Boolean,
+    switching: Boolean,
+    checking: Boolean,
+    pendingTargetId: String?,
+    playingId: String?,
+): VersionTapAction = when {
+    switching || checking -> VersionTapAction.Blocked
+    pendingTargetId != null && pendingTargetId == playingId ->
+        VersionTapAction.ClearLandedAndProceed
+    pendingTargetId != null -> VersionTapAction.Blocked
+    shownIsVideo == toVideo && playingIsVideo == toVideo -> VersionTapAction.AlreadyThere
+    else -> VersionTapAction.Proceed
+}

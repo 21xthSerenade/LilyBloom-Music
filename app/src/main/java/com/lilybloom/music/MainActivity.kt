@@ -276,6 +276,8 @@ import com.lilybloom.music.playback.commitRadioQueue
 import com.lilybloom.music.playback.moveQueueEntryToUser
 import com.lilybloom.music.playback.replayFromHistory
 import com.lilybloom.music.playback.QueueScreenUndo
+import com.lilybloom.music.playback.VersionTapAction
+import com.lilybloom.music.playback.versionTapAction
 import com.lilybloom.music.playback.removeQueueItemWithUndo
 import com.lilybloom.music.playback.removeQueueEntriesWithUndo
 import com.lilybloom.music.playback.clearUserQueueWithUndo
@@ -1478,14 +1480,33 @@ private fun LilyBloomApp(
 
     /** Glass Stage uses the same original-row and cache paths as the song menu. */
     fun selectGlassVersion(displayed: Song, toVideo: Boolean) {
-        if (switchingAudioVersion || pendingVersionTargetId != null || versionChecking) return
-        if (displayed.isVideo == toVideo) return
+        val current = player.song ?: displayed
+        when (
+            versionTapAction(
+                toVideo = toVideo,
+                shownIsVideo = displayed.isVideo,
+                playingIsVideo = current.isVideo,
+                switching = switchingAudioVersion,
+                checking = versionChecking,
+                pendingTargetId = pendingVersionTargetId,
+                playingId = current.videoId,
+            )
+        ) {
+            VersionTapAction.Blocked, VersionTapAction.AlreadyThere -> return
+            VersionTapAction.ClearLandedAndProceed -> clearPendingVersion()
+            VersionTapAction.Proceed -> Unit
+        }
+        if (current.isVideo == toVideo) {
+            // Playing row already is the asked version; only the shown
+            // label was stale, so drop it instead of swapping again.
+            optimisticVersionSong = null
+            return
+        }
         if (partyState.inParty) {
             showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
             return
         }
         val c = controller ?: return
-        val current = player.song ?: displayed
         fun returnToOriginal(original: Song) {
             pendingVersionSourceId = current.videoId
             pendingVersionTargetId = original.videoId
@@ -2457,6 +2478,7 @@ private fun LilyBloomApp(
                 queue = player.queue,
                 queueIndex = player.queueIndex,
                 lyrics = lyrics,
+                lyricsChecked = lyricsChecked,
                 isPlaying = player.isPlaying,
                 position = player.position,
                 durationMs = player.durationMs,

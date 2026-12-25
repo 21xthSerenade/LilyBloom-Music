@@ -7,7 +7,11 @@ import com.lilybloom.music.lockscreen.AmbientBackgroundStyle
 import com.lilybloom.music.lockscreen.AmbientClockStyle
 import com.lilybloom.music.lockscreen.AmbientGradients
 import com.lilybloom.music.lockscreen.AmbientPerformanceMode
+import com.lilybloom.music.lockscreen.AmbientDateStyle
+import com.lilybloom.music.lockscreen.AmbientProgressStyle
 import com.lilybloom.music.lockscreen.AmbientStyle
+import com.lilybloom.music.lockscreen.AmbientStyleRender
+import com.lilybloom.music.lockscreen.AmbientTransportStyle
 import com.lilybloom.music.lockscreen.AmbientTemplates
 import com.lilybloom.music.lockscreen.edited
 import org.junit.Assert.assertEquals
@@ -188,6 +192,62 @@ class AmbientStyleTest {
         assertFalse(source.contains("BottomSheet"))
         assertFalse(source.contains("Popup"))
         assertTrue(source.contains("AmbientTemplates.all"))
+    }
+
+    @Test
+    fun blurDivisor_mapsAbsoluteAmountWithoutMosaicStrength() {
+        assertEquals(2, AmbientStyleRender.blurDivisor(-50))
+        assertEquals(10, AmbientStyleRender.blurDivisor(0))
+        assertEquals(18, AmbientStyleRender.blurDivisor(50))
+    }
+
+    @Test
+    fun percentLabels_matchThumbPositions() {
+        assertEquals("+0%", AmbientStyleRender.signedPercentLabel(0))
+        assertEquals("-20%", AmbientStyleRender.signedPercentLabel(-20))
+        assertEquals("0%", AmbientStyleRender.absolutePercentLabel(-50))
+        assertEquals("50%", AmbientStyleRender.absolutePercentLabel(0))
+        assertEquals("100%", AmbientStyleRender.absolutePercentLabel(50))
+    }
+
+    @Test
+    fun transportFit_shrinksSevenButtonsIntoPhoneWidth() {
+        // 344dp of buttons in a 360dp phone minus padding and pill.
+        val scale = AmbientStyleRender.fittedTransportScale(276, 344)
+        assertTrue(scale < 0.85f)
+        assertTrue(344 * scale <= 276f)
+        assertEquals(
+            1f, AmbientStyleRender.fittedTransportScale(500, 344), 0.001f,
+        )
+    }
+
+    @Test
+    fun nothingTemplate_isCentredNeutralAndFilled() {
+        val applied = AmbientTemplates.apply(
+            AmbientTemplates.byId("nothing")!!, AmbientStyle(),
+        )
+        assertEquals(AmbientAlign.CENTER, applied.clockAlign)
+        assertEquals(AmbientAlign.CENTER, applied.lyricAlign)
+        assertEquals(AmbientDateStyle.FULL, applied.dateStyle)
+        assertTrue(applied.dateAboveClock)
+        assertEquals(5, applied.lineCount)
+        assertEquals(AmbientTransportStyle.CIRCLE, applied.transportStyle)
+        assertEquals(AmbientProgressStyle.BAR, applied.progressStyle)
+        assertEquals(0xFFFFFFFF.toInt(), applied.accentColorArgb)
+    }
+
+    @Test
+    fun ambientScreen_hidesSystemBarsAndCustomizerIsNeutral() {
+        val activity = ambientSource("AmbientActivity.kt")
+        assertTrue(activity.contains("hideSystemBars()"))
+        assertTrue(activity.contains("BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE"))
+        assertTrue(activity.contains("fitTransport()"))
+        val customize = ambientSource("AmbientCustomizeView.kt")
+        assertFalse(customize.contains("0xFF34C759"))
+        assertFalse(customize.contains("font_preview_sample"))
+        assertTrue(customize.contains("WindowInsetsCompat"))
+        val settings = ambientSource("AmbientSettings.kt")
+        assertFalse(settings.contains("font_preview_sample"))
     }
 
     private fun ambientSource(name: String): String {

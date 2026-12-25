@@ -2594,6 +2594,7 @@
     <string name="glass_stage_move_vertical">上下に移動</string>
     <string name="glass_stage_romanization">ローマ字</string>
     <string name="glass_stage_translate">翻訳</string>
+    <string name="glass_stage_lyrics_sub_failed">この歌詞のローマ字化または翻訳は利用できません。</string>
     <string name="glass_stage_calibrate_gyro">ジャイロを校正</string>
     <string name="glass_stage_gyro_calibrated">ジャイロ校正済み</string>
     <string name="glass_stage_depth_model_confirm_title">深度モデルをダウンロードしますか？</string>
@@ -2602,6 +2603,8 @@
     <string name="glass_stage_depth_model_body">60.8 MBを一度だけダウンロードします：ORMBGの被写体切り抜きとMI-GANの背景クリーニング。完了後は深度エフェクトをオフラインで使えます。</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
     <string name="glass_stage_depth_model_fallback">深度モデルを使用できなかったため、写真は深度も3D効果もない静止表示になります。</string>
+    <string name="glass_stage_depth_blur_fallback">MI-GANで背景をきれいにできなかったため、ぼかしで埋めています。深度と3D効果は有効なままです。</string>
+    <string name="glass_stage_photo_load_failed">その写真を読み込めませんでした。前の写真はそのままです。</string>
     <string name="glass_stage_depth_model_cancelled">ダウンロードがキャンセルされたため、写真は深度も3D効果もない静止表示になります。</string>
     <string name="lyric_motion_save">保存</string>
     <string name="glass_stage_download_model">モデルをダウンロード</string>
