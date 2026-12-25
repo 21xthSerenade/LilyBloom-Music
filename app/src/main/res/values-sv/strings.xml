@@ -2472,13 +2472,15 @@
     <string name="glass_stage_translate">Översätt</string>
     <string name="glass_stage_calibrate_gyro">Kalibrera gyro</string>
     <string name="glass_stage_gyro_calibrated">Gyro kalibrerad</string>
-    <string name="glass_stage_depth_model_title">Laddar ner djupmodellen</string>
-    <string name="glass_stage_depth_model_body">Engångsnedladdning på 16,3 MB för att rensa bakgrunden bakom motivet. Efteråt fungerar djup­effekten offline.</string>
+    <string name="glass_stage_depth_model_confirm_title">Ladda ned djupmodellerna?</string>
+    <string name="glass_stage_depth_model_confirm_body">Glass Stage-djupet använder ORMBG för att klippa ut motivet och MI-GAN för att rensa bakgrunden. Engångsnedladdning på 60,8 MB, sedan offline. Avbryt håller fotot statiskt, utan djup- eller 3D-effekt.</string>
+    <string name="glass_stage_depth_model_title">Laddar ner djupmodellerna</string>
+    <string name="glass_stage_depth_model_body">Engångsnedladdning på 60,8 MB: ORMBG-motivutklipp och MI-GAN-bakgrundsrensning. Efteråt fungerar djup­effekten offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Djupmodellen kunde inte användas, så den tidigare suddiga bakgrunden används.</string>
-    <string name="glass_stage_depth_model_cancelled">Nedladdningen avbröts, så den tidigare suddiga bakgrunden används.</string>
+    <string name="glass_stage_depth_model_fallback">Djupmodellerna kunde inte användas, så fotot förblir statiskt utan djup- eller 3D-effekt.</string>
+    <string name="glass_stage_depth_model_cancelled">Nedladdningen avbröts, så fotot förblir statiskt utan djup- eller 3D-effekt.</string>
     <string name="lyric_motion_save">Spara</string>
-    <string name="glass_stage_download_model">Ladda ned modell</string>
+    <string name="glass_stage_download_model">Ladda ned modeller</string>
     <string name="use_default_cover">Använd standardomslag</string>
     <string name="playlist_cover_reset">Standardomslaget har återställts</string>
 </resources>

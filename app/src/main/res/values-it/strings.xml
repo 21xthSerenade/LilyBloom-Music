@@ -2551,13 +2551,15 @@
     <string name="glass_stage_translate">Traduci</string>
     <string name="glass_stage_calibrate_gyro">Calibra giroscopio</string>
     <string name="glass_stage_gyro_calibrated">Giroscopio calibrato</string>
-    <string name="glass_stage_depth_model_title">Download del modello di profondità</string>
-    <string name="glass_stage_depth_model_body">Download unico di 16,3 MB per pulire lo sfondo dietro il soggetto. Dopo, l’effetto profondità funzionerà offline.</string>
+    <string name="glass_stage_depth_model_confirm_title">Scaricare i modelli di profondità?</string>
+    <string name="glass_stage_depth_model_confirm_body">La profondità Glass Stage usa ORMBG per ritagliare il soggetto e MI-GAN per pulire lo sfondo. Download unico di 60,8 MB, poi offline. Annullare mantiene la foto statica, senza effetto profondità né 3D.</string>
+    <string name="glass_stage_depth_model_title">Download dei modelli di profondità</string>
+    <string name="glass_stage_depth_model_body">Download unico di 60,8 MB: ritaglio del soggetto ORMBG e pulizia dello sfondo MI-GAN. Dopo, l’effetto profondità funzionerà offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Non è stato possibile usare il modello di profondità, quindi viene usato lo sfondo sfocato precedente.</string>
-    <string name="glass_stage_depth_model_cancelled">Download annullato, quindi viene usato lo sfondo sfocato precedente.</string>
+    <string name="glass_stage_depth_model_fallback">Non è stato possibile usare i modelli di profondità, quindi la foto resta statica senza effetto profondità né 3D.</string>
+    <string name="glass_stage_depth_model_cancelled">Download annullato, quindi la foto resta statica senza effetto profondità né 3D.</string>
     <string name="lyric_motion_save">Salva</string>
-    <string name="glass_stage_download_model">Scarica modello</string>
+    <string name="glass_stage_download_model">Scarica modelli</string>
     <string name="use_default_cover">Usa copertina predefinita</string>
     <string name="playlist_cover_reset">Copertina predefinita ripristinata</string>
 </resources>

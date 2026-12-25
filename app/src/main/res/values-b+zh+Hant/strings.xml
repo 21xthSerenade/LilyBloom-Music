@@ -2578,11 +2578,13 @@
     <string name="glass_stage_translate">翻譯</string>
     <string name="glass_stage_calibrate_gyro">校準陀螺儀</string>
     <string name="glass_stage_gyro_calibrated">陀螺儀已校準</string>
+    <string name="glass_stage_depth_model_confirm_title">下載深度模型？</string>
+    <string name="glass_stage_depth_model_confirm_body">Glass Stage 深度使用 ORMBG 摳出主體、MI-GAN 清理背景。一次性下載 60.8 MB，之後可離線使用。取消則照片保持靜態，沒有深度和 3D 效果。</string>
     <string name="glass_stage_depth_model_title">正在下載深度模型</string>
-    <string name="glass_stage_depth_model_body">一次性下載 16.3 MB，用於清理主體後方的背景。完成後，深度效果可離線使用。</string>
+    <string name="glass_stage_depth_model_body">一次性下載 60.8 MB：ORMBG 主體摳圖和 MI-GAN 背景清理。完成後，深度效果可離線使用。</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">無法使用深度模型，因此正在使用之前的模糊背景。</string>
-    <string name="glass_stage_depth_model_cancelled">下載已取消，因此正在使用之前的模糊背景。</string>
+    <string name="glass_stage_depth_model_fallback">無法使用深度模型，因此照片保持靜態，沒有深度和 3D 效果。</string>
+    <string name="glass_stage_depth_model_cancelled">下載已取消，因此照片保持靜態，沒有深度和 3D 效果。</string>
     <string name="lyric_motion_save">儲存</string>
     <string name="glass_stage_download_model">下載模型</string>
     <string name="use_default_cover">使用預設封面</string>

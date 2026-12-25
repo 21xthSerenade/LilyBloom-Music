@@ -2607,13 +2607,15 @@
     <string name="glass_stage_translate">Übersetzen</string>
     <string name="glass_stage_calibrate_gyro">Gyro kalibrieren</string>
     <string name="glass_stage_gyro_calibrated">Gyro kalibriert</string>
-    <string name="glass_stage_depth_model_title">Tiefenmodell wird heruntergeladen</string>
-    <string name="glass_stage_depth_model_body">Einmaliger Download von 16,3 MB, um den Hintergrund hinter dem Motiv zu bereinigen. Danach funktioniert der Tiefeneffekt offline.</string>
+    <string name="glass_stage_depth_model_confirm_title">Tiefenmodelle herunterladen?</string>
+    <string name="glass_stage_depth_model_confirm_body">Die Glass-Stage-Tiefe nutzt ORMBG zum Ausschneiden des Motivs und MI-GAN zum Bereinigen des Hintergrunds. Einmaliger Download von 60,8 MB, danach offline. Abbrechen hält das Foto statisch, ohne Tiefen- oder 3D-Effekt.</string>
+    <string name="glass_stage_depth_model_title">Tiefenmodelle werden heruntergeladen</string>
+    <string name="glass_stage_depth_model_body">Einmaliger Download von 60,8 MB: ORMBG-Motivausschnitt und MI-GAN-Hintergrundbereinigung. Danach funktioniert der Tiefeneffekt offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Das Tiefenmodell konnte nicht verwendet werden, daher wird der bisherige verschwommene Hintergrund verwendet.</string>
-    <string name="glass_stage_depth_model_cancelled">Download abgebrochen, daher wird der bisherige verschwommene Hintergrund verwendet.</string>
+    <string name="glass_stage_depth_model_fallback">Die Tiefenmodelle konnten nicht verwendet werden, das Foto bleibt statisch ohne Tiefen- oder 3D-Effekt.</string>
+    <string name="glass_stage_depth_model_cancelled">Download abgebrochen, das Foto bleibt statisch ohne Tiefen- oder 3D-Effekt.</string>
     <string name="lyric_motion_save">Speichern</string>
-    <string name="glass_stage_download_model">Modell herunterladen</string>
+    <string name="glass_stage_download_model">Modelle herunterladen</string>
     <string name="use_default_cover">Standardcover verwenden</string>
     <string name="playlist_cover_reset">Standardcover wiederhergestellt</string>
 </resources>

@@ -2564,13 +2564,15 @@
     <string name="glass_stage_translate">Çevir</string>
     <string name="glass_stage_calibrate_gyro">Jiroskopu kalibre et</string>
     <string name="glass_stage_gyro_calibrated">Jiroskop kalibre edildi</string>
-    <string name="glass_stage_depth_model_title">Derinlik modeli indiriliyor</string>
-    <string name="glass_stage_depth_model_body">Nesnenin arkasındaki arka planı temizlemek için tek seferlik 16,3 MB indirme. Bundan sonra Derinlik efekti çevrimdışı çalışır.</string>
+    <string name="glass_stage_depth_model_confirm_title">Derinlik modelleri indirilsin mi?</string>
+    <string name="glass_stage_depth_model_confirm_body">Glass Stage derinliği, nesneyi kesmek için ORMBG ve arka planı temizlemek için MI-GAN kullanır. Tek seferlik 60,8 MB indirme, sonra çevrimdışı. İptal, fotoğrafı derinlik ve 3D efekti olmadan statik tutar.</string>
+    <string name="glass_stage_depth_model_title">Derinlik modelleri indiriliyor</string>
+    <string name="glass_stage_depth_model_body">Tek seferlik 60,8 MB indirme: ORMBG nesne kesimi ve MI-GAN arka plan temizliği. Bundan sonra Derinlik efekti çevrimdışı çalışır.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Derinlik modeli kullanılamadı, bu yüzden önceki bulanık arka plan kullanılıyor.</string>
-    <string name="glass_stage_depth_model_cancelled">İndirme iptal edildi, bu yüzden önceki bulanık arka plan kullanılıyor.</string>
+    <string name="glass_stage_depth_model_fallback">Derinlik modelleri kullanılamadı, bu yüzden fotoğraf derinlik ve 3D efekti olmadan statik kalıyor.</string>
+    <string name="glass_stage_depth_model_cancelled">İndirme iptal edildi, bu yüzden fotoğraf derinlik ve 3D efekti olmadan statik kalıyor.</string>
     <string name="lyric_motion_save">Kaydet</string>
-    <string name="glass_stage_download_model">Modeli indir</string>
+    <string name="glass_stage_download_model">Modelleri indir</string>
     <string name="use_default_cover">Varsayılan kapağı kullan</string>
     <string name="playlist_cover_reset">Varsayılan kapak geri yüklendi</string>
 </resources>

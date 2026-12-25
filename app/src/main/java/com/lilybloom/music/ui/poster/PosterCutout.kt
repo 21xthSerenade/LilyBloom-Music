@@ -173,8 +173,12 @@ internal data class PosterSubjectCutout(
 internal suspend fun cutOutPerson(
     photo: Bitmap,
     backgroundCleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? = null,
+    precomputedSubject: Bitmap? = null,
 ): PosterSubjectCutout? {
-    val fromModel = runCatching { mlKitCutout(photo) }.getOrNull()
+    // Glass Stage passes the ormbg subject; ML Kit stays the fallback.
+    val fromModel = precomputedSubject?.takeIf {
+        it.width == photo.width && it.height == photo.height
+    } ?: runCatching { mlKitCutout(photo) }.getOrNull()
     val separated = when {
         fromModel != null && hasSubject(fromModel) -> fromModel
         else -> withContext(Dispatchers.Default) {

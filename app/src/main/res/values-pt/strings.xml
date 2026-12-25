@@ -2617,13 +2617,15 @@
     <string name="glass_stage_translate">Traduzir</string>
     <string name="glass_stage_calibrate_gyro">Calibrar giroscópio</string>
     <string name="glass_stage_gyro_calibrated">Giroscópio calibrado</string>
-    <string name="glass_stage_depth_model_title">Baixando o modelo de profundidade</string>
-    <string name="glass_stage_depth_model_body">Download único de 16,3 MB para limpar o fundo atrás do objeto. Depois disso, o efeito de profundidade funcionará offline.</string>
+    <string name="glass_stage_depth_model_confirm_title">Baixar os modelos de profundidade?</string>
+    <string name="glass_stage_depth_model_confirm_body">A profundidade do Glass Stage usa ORMBG para recortar o objeto e MI-GAN para limpar o fundo. Download único de 60,8 MB, depois offline. Cancelar mantém a foto estática, sem efeito de profundidade nem 3D.</string>
+    <string name="glass_stage_depth_model_title">Baixando os modelos de profundidade</string>
+    <string name="glass_stage_depth_model_body">Download único de 60,8 MB: recorte do objeto ORMBG e limpeza do fundo MI-GAN. Depois disso, o efeito de profundidade funcionará offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Não foi possível usar o modelo de profundidade, então o fundo desfocado anterior está sendo usado.</string>
-    <string name="glass_stage_depth_model_cancelled">Download cancelado, então o fundo desfocado anterior está sendo usado.</string>
+    <string name="glass_stage_depth_model_fallback">Não foi possível usar os modelos de profundidade, então a foto fica estática sem efeito de profundidade nem 3D.</string>
+    <string name="glass_stage_depth_model_cancelled">Download cancelado, então a foto fica estática sem efeito de profundidade nem 3D.</string>
     <string name="lyric_motion_save">Salvar</string>
-    <string name="glass_stage_download_model">Baixar modelo</string>
+    <string name="glass_stage_download_model">Baixar modelos</string>
     <string name="use_default_cover">Usar capa padrão</string>
     <string name="playlist_cover_reset">Capa padrão restaurada</string>
 </resources>

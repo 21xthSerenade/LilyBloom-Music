@@ -2652,13 +2652,15 @@
     <string name="glass_stage_translate">Перевести</string>
     <string name="glass_stage_calibrate_gyro">Калибровать гироскоп</string>
     <string name="glass_stage_gyro_calibrated">Гироскоп откалиброван</string>
-    <string name="glass_stage_depth_model_title">Загрузка модели глубины</string>
-    <string name="glass_stage_depth_model_body">Однократная загрузка 16,3 МБ, чтобы очистить фон за объектом. После этого эффект глубины будет работать офлайн.</string>
+    <string name="glass_stage_depth_model_confirm_title">Скачать модели глубины?</string>
+    <string name="glass_stage_depth_model_confirm_body">Глубина Glass Stage использует ORMBG для вырезания объекта и MI-GAN для очистки фона. Однократная загрузка 60,8 МБ, затем офлайн. Отмена оставит фото статичным, без эффекта глубины и 3D.</string>
+    <string name="glass_stage_depth_model_title">Загрузка моделей глубины</string>
+    <string name="glass_stage_depth_model_body">Однократная загрузка 60,8 МБ: вырезание объекта ORMBG и очистка фона MI-GAN. После этого эффект глубины будет работать офлайн.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Модель глубины не удалось использовать, поэтому применяется прежний размытый фон.</string>
-    <string name="glass_stage_depth_model_cancelled">Загрузка отменена, поэтому применяется прежний размытый фон.</string>
+    <string name="glass_stage_depth_model_fallback">Модели глубины не удалось использовать, поэтому фото остаётся статичным без эффекта глубины и 3D.</string>
+    <string name="glass_stage_depth_model_cancelled">Загрузка отменена, поэтому фото остаётся статичным без эффекта глубины и 3D.</string>
     <string name="lyric_motion_save">Сохранить</string>
-    <string name="glass_stage_download_model">Скачать модель</string>
+    <string name="glass_stage_download_model">Скачать модели</string>
     <string name="use_default_cover">Использовать обложку по умолчанию</string>
     <string name="playlist_cover_reset">Обложка по умолчанию восстановлена</string>
 </resources>

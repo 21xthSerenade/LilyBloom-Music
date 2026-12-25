@@ -2518,11 +2518,13 @@
     <string name="glass_stage_translate">Dịch</string>
     <string name="glass_stage_calibrate_gyro">Hiệu chuẩn con quay</string>
     <string name="glass_stage_gyro_calibrated">Đã hiệu chuẩn con quay</string>
+    <string name="glass_stage_depth_model_confirm_title">Tải mô hình chiều sâu?</string>
+    <string name="glass_stage_depth_model_confirm_body">Chiều sâu Glass Stage dùng ORMBG để tách chủ thể và MI-GAN để làm sạch nền. Tải một lần 60,8 MB, sau đó ngoại tuyến. Hủy sẽ giữ ảnh tĩnh, không có hiệu ứng chiều sâu hay 3D.</string>
     <string name="glass_stage_depth_model_title">Đang tải mô hình chiều sâu</string>
-    <string name="glass_stage_depth_model_body">Tải một lần 16,3 MB để làm sạch nền phía sau chủ thể. Sau đó, hiệu ứng chiều sâu sẽ dùng được ngoại tuyến.</string>
+    <string name="glass_stage_depth_model_body">Tải một lần 60,8 MB: tách chủ thể ORMBG và làm sạch nền MI-GAN. Sau đó, hiệu ứng chiều sâu sẽ dùng được ngoại tuyến.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Không thể dùng mô hình chiều sâu, nên nền mờ cũ đang được dùng.</string>
-    <string name="glass_stage_depth_model_cancelled">Đã hủy tải xuống, nên nền mờ cũ đang được dùng.</string>
+    <string name="glass_stage_depth_model_fallback">Không thể dùng mô hình chiều sâu, nên ảnh giữ tĩnh không có hiệu ứng chiều sâu hay 3D.</string>
+    <string name="glass_stage_depth_model_cancelled">Đã hủy tải xuống, nên ảnh giữ tĩnh không có hiệu ứng chiều sâu hay 3D.</string>
     <string name="lyric_motion_save">Lưu</string>
     <string name="glass_stage_download_model">Tải mô hình</string>
     <string name="use_default_cover">Dùng ảnh bìa mặc định</string>

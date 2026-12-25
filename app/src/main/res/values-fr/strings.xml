@@ -2613,13 +2613,15 @@
     <string name="glass_stage_translate">Traduire</string>
     <string name="glass_stage_calibrate_gyro">Calibrer le gyroscope</string>
     <string name="glass_stage_gyro_calibrated">Gyroscope calibré</string>
-    <string name="glass_stage_depth_model_title">Téléchargement du modèle de profondeur</string>
-    <string name="glass_stage_depth_model_body">Téléchargement unique de 16,3 Mo pour nettoyer l’arrière-plan derrière le sujet. Ensuite, l’effet de profondeur fonctionnera hors ligne.</string>
+    <string name="glass_stage_depth_model_confirm_title">Télécharger les modèles de profondeur ?</string>
+    <string name="glass_stage_depth_model_confirm_body">La profondeur Glass Stage utilise ORMBG pour détourer le sujet et MI-GAN pour nettoyer l’arrière-plan. Téléchargement unique de 60,8 Mo, puis hors ligne. Annuler garde la photo statique, sans effet de profondeur ni 3D.</string>
+    <string name="glass_stage_depth_model_title">Téléchargement des modèles de profondeur</string>
+    <string name="glass_stage_depth_model_body">Téléchargement unique de 60,8 Mo : détourage du sujet ORMBG et nettoyage de l’arrière-plan MI-GAN. Ensuite, l’effet de profondeur fonctionnera hors ligne.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Le modèle de profondeur n’a pas pu être utilisé, l’arrière-plan flou précédent est donc utilisé.</string>
-    <string name="glass_stage_depth_model_cancelled">Téléchargement annulé, l’arrière-plan flou précédent est donc utilisé.</string>
+    <string name="glass_stage_depth_model_fallback">Les modèles de profondeur n’ont pas pu être utilisés, la photo reste statique sans effet de profondeur ni 3D.</string>
+    <string name="glass_stage_depth_model_cancelled">Téléchargement annulé, la photo reste statique sans effet de profondeur ni 3D.</string>
     <string name="lyric_motion_save">Enregistrer</string>
-    <string name="glass_stage_download_model">Télécharger le modèle</string>
+    <string name="glass_stage_download_model">Télécharger les modèles</string>
     <string name="use_default_cover">Utiliser la pochette par défaut</string>
     <string name="playlist_cover_reset">Pochette par défaut restaurée</string>
 </resources>

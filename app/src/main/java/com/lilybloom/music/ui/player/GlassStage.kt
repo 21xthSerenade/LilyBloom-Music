@@ -159,6 +159,7 @@ import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
+import com.lilybloom.music.ui.poster.OrmbgSegmenter
 import com.lilybloom.music.ui.rememberIsForeground
 import com.lilybloom.music.ui.poster.PosterSubjectCutout
 import com.lilybloom.music.ui.poster.cutOutPerson
@@ -346,6 +347,7 @@ fun GlassStageHost(
     var lyricSubLoading by remember { mutableStateOf(false) }
     var lyricSubJob by remember { mutableStateOf<Job?>(null) }
     var depthModelReady by remember { mutableStateOf(false) }
+    var showModelConfirm by remember { mutableStateOf(false) }
     val photo = remember { GlassStagePhoto().apply {
         scale = prefs.getFloat("photo_scale", 1f)
         offsetX = prefs.getFloat("photo_offset_x", 0f)
@@ -437,7 +439,7 @@ fun GlassStageHost(
         }
         return Integer.toHexString(hash)
     }
-    fun startDepth(target: GlassStagePhoto, forceModelDownload: Boolean = false) {
+    fun startDepth(target: GlassStagePhoto) {
         val bitmap = target.bitmap ?: return
         target.job?.cancel()
         target.downloadJob?.cancel()
@@ -455,10 +457,10 @@ fun GlassStageHost(
             try {
                 val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
                 val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-v8-person.png")
-                val miganBackgroundFile = File(dir, "$key-v8-migan-background.png")
-                val blurBackgroundFile = File(dir, "$key-v8-blur-background.png")
-                val boundsFile = File(dir, "$key-v8-bounds.txt")
+                val personFile = File(dir, "$key-v9-person.png")
+                val miganBackgroundFile = File(dir, "$key-v9-migan-background.png")
+                val blurBackgroundFile = File(dir, "$key-v9-blur-background.png")
+                val boundsFile = File(dir, "$key-v9-bounds.txt")
                 suspend fun readCached(backgroundFile: File): PosterSubjectCutout? =
                     withContext(Dispatchers.IO) {
                         if (!personFile.exists() || !backgroundFile.exists() ||
@@ -494,55 +496,23 @@ fun GlassStageHost(
                     target.depthState = GlassStageDepthState.Success
                     return@launch
                 }
-                var modelReady = MiGanInpainter.isModelReady(context)
-                val cachedBlur = readCached(blurBackgroundFile)
-                if (cachedBlur != null && !modelReady && !forceModelDownload) {
+                // No download without the confirmation popup. Until the
+                // bundle is on device the photo stays static: no depth,
+                // no 3D layers.
+                val bundleReady = OrmbgSegmenter.isModelReady(context) &&
+                    MiGanInpainter.isModelReady(context)
+                depthModelReady = bundleReady
+                if (!bundleReady) {
                     if (generation != target.generation || !isActive) return@launch
-                    target.cutout = cachedBlur
-                    target.progress = 1f
-                    target.depthState = GlassStageDepthState.Success
+                    target.depthState = GlassStageDepthState.Idle
+                    target.progress = 0f
+                    showModelConfirm = true
                     return@launch
                 }
-                if (!modelReady &&
-                    (forceModelDownload || !prefs.getBoolean("migan_download_declined", false))
-                ) {
-                    target.modelDownloading = true
-                    target.modelDownloaded = 0L
-                    val download = async {
-                        MiGanInpainter.download(context) { downloaded, _ ->
-                            target.modelDownloaded = downloaded
-                        }
-                    }
-                    target.downloadJob = download
-                    var cancelled = false
-                    modelReady = try {
-                        download.await()
-                    } catch (e: CancellationException) {
-                        if (generation != target.generation || !isActive) throw e
-                        cancelled = true
-                        false
-                    } catch (e: Throwable) {
-                        false
-                    } finally {
-                        target.modelDownloading = false
-                        target.downloadJob = null
-                    }
-                    if (!modelReady) {
-                        if (cancelled) {
-                            prefs.edit().putBoolean("migan_download_declined", true).apply()
-                        }
-                        target.modelNotice = if (cancelled) {
-                            R.string.glass_stage_depth_model_cancelled
-                        } else {
-                            R.string.glass_stage_depth_model_fallback
-                        }
-                    }
-                }
                 if (generation != target.generation || !isActive) return@launch
-                depthModelReady = modelReady
                 var usedModel = false
                 val cleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? =
-                    if (modelReady && !MiGanInpainter.isSessionDisabled()) {
+                    if (!MiGanInpainter.isSessionDisabled()) {
                     { photo, subject ->
                         MiGanInpainter.inpaint(context, photo, subject).also { cleaned ->
                             usedModel = cleaned != null
@@ -555,7 +525,15 @@ fun GlassStageHost(
                     } else {
                         null
                     }
-                val result = runCatching { cutOutPerson(bitmap, cleaner) }.getOrNull()
+                val subject = if (!OrmbgSegmenter.isSessionDisabled()) {
+                    runCatching { OrmbgSegmenter.segment(context, bitmap) }.getOrNull()
+                } else {
+                    null
+                }
+                if (generation != target.generation || !isActive) return@launch
+                val result = runCatching {
+                    cutOutPerson(bitmap, cleaner, precomputedSubject = subject)
+                }.getOrNull()
                 if (generation != target.generation || !isActive) return@launch
                 if (result != null) {
                     withContext(Dispatchers.IO) {
@@ -621,18 +599,35 @@ fun GlassStageHost(
         target.cutout = null
     }
     fun downloadDepthModel() {
-        prefs.edit().putBoolean("migan_download_declined", false).apply()
-        if (photo.bitmap != null) {
-            startDepth(photo, forceModelDownload = true)
-            return
-        }
+        // Settings entry still asks first; nothing downloads unconfirmed.
+        if (!photo.modelDownloading) showModelConfirm = true
+    }
+    fun declineModelConfirm() {
+        showModelConfirm = false
+        prefs.edit().putBoolean("depth_models_declined", true).apply()
+        // Cancel means static photo only: no depth effect, no 3D motion.
+        depth = false
+        motion3d = false
+        skipDepth(photo)
+    }
+    fun confirmModelDownload() {
+        showModelConfirm = false
         if (photo.modelDownloading) return
+        prefs.edit().putBoolean("depth_models_declined", false).apply()
         photo.modelNotice = null
         photo.modelDownloading = true
         photo.modelDownloaded = 0L
         val download = scope.async {
-            MiGanInpainter.download(context) { downloaded, _ ->
+            // One bundle, one progress bar: ormbg then MI-GAN.
+            val ormbgReady = OrmbgSegmenter.download(context) { downloaded, _ ->
                 photo.modelDownloaded = downloaded
+            }
+            if (!ormbgReady) {
+                false
+            } else {
+                MiGanInpainter.download(context) { downloaded, _ ->
+                    photo.modelDownloaded = OrmbgSegmenter.MODEL_BYTES + downloaded
+                }
             }
         }
         photo.downloadJob = download
@@ -650,25 +645,36 @@ fun GlassStageHost(
                 photo.downloadJob = null
             }
             depthModelReady = ready
-            if (!ready) {
-                if (cancelled) {
-                    prefs.edit().putBoolean("migan_download_declined", true).apply()
+            if (ready) {
+                depth = true
+                if (source == GlassStageSource.Photo && photo.bitmap != null) {
+                    startDepth(photo)
                 }
-                photo.modelNotice = if (cancelled) {
-                    R.string.glass_stage_depth_model_cancelled
-                } else {
-                    R.string.glass_stage_depth_model_fallback
-                }
+            } else if (cancelled) {
+                prefs.edit().putBoolean("depth_models_declined", true).apply()
+                depth = false
+                motion3d = false
+                skipDepth(photo)
+                photo.modelNotice = R.string.glass_stage_depth_model_cancelled
+            } else {
+                photo.modelNotice = R.string.glass_stage_depth_model_fallback
             }
         }
     }
     fun cancelDepthModelDownload() {
-        prefs.edit().putBoolean("migan_download_declined", true).apply()
         photo.downloadJob?.cancel()
     }
     LaunchedEffect(stage, photo.modelDownloading) {
         if (!photo.modelDownloading) {
-            depthModelReady = MiGanInpainter.isModelReady(context)
+            val ready = OrmbgSegmenter.isModelReady(context) &&
+                MiGanInpainter.isModelReady(context)
+            depthModelReady = ready
+            // Entering Glass Stage asks once before any download.
+            if (stage == GlassStageStage.Active && !ready && depth &&
+                !prefs.getBoolean("depth_models_declined", false)
+            ) {
+                showModelConfirm = true
+            }
         }
     }
     fun persistPhoto(bitmap: Bitmap) {
@@ -916,7 +922,11 @@ fun GlassStageHost(
         }
         GlassStageStage.Active -> Unit
     }
-            GlassStageDepthModelOverlay(photo, ::cancelDepthModelDownload)
+            GlassStageDepthModelOverlay(
+                photo, showModelConfirm,
+                ::confirmModelDownload, ::declineModelConfirm,
+                ::cancelDepthModelDownload,
+            )
             }
         }
         return
@@ -1006,7 +1016,11 @@ fun GlassStageHost(
                     onDismiss = { showModeMenu = false },
                 )
             }
-            GlassStageDepthModelOverlay(photo, ::cancelDepthModelDownload)
+            GlassStageDepthModelOverlay(
+                photo, showModelConfirm,
+                ::confirmModelDownload, ::declineModelConfirm,
+                ::cancelDepthModelDownload,
+            )
         }
     }
 }
@@ -1015,10 +1029,13 @@ fun GlassStageHost(
 @Composable
 private fun GlassStageDepthModelOverlay(
     photo: GlassStagePhoto,
+    showConfirm: Boolean,
+    onConfirmDownload: () -> Unit,
+    onDeclineDownload: () -> Unit,
     onCancelDownload: () -> Unit,
 ) {
     val notice = photo.modelNotice
-    if (!photo.modelDownloading && notice == null) return
+    if (!showConfirm && !photo.modelDownloading && notice == null) return
     val ink = glassStageSheetInk()
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f))
@@ -1035,8 +1052,56 @@ private fun GlassStageDepthModelOverlay(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (photo.modelDownloading) {
-                val total = MiGanInpainter.MODEL_BYTES
+            if (showConfirm && !photo.modelDownloading) {
+                Text(
+                    stringResource(R.string.glass_stage_depth_model_confirm_title),
+                    color = ink,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Text(
+                    stringResource(R.string.glass_stage_depth_model_confirm_body),
+                    color = ink.copy(alpha = 0.82f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Text(
+                    "ORMBG \u00b7 Apache-2.0 \u00b7 MI-GAN \u00b7 MIT",
+                    color = ink.copy(alpha = 0.55f),
+                    style = MaterialTheme.typography.labelSmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(50))
+                            .clickable(onClick = onDeclineDownload)
+                            .padding(horizontal = 22.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.cancel),
+                            color = ink,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50))
+                            .background(ink)
+                            .clickable(onClick = onConfirmDownload)
+                            .padding(horizontal = 22.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.glass_stage_download_model),
+                            color = if (ink == Color.White) Color.Black
+                            else MaterialTheme.colorScheme.surface,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            } else if (photo.modelDownloading) {
+                val total = OrmbgSegmenter.MODEL_BYTES + MiGanInpainter.MODEL_BYTES
                 val downloaded = photo.modelDownloaded.coerceIn(0L, total)
                 val percent = (downloaded * 100 / total).toInt()
                 Text(
@@ -1069,7 +1134,7 @@ private fun GlassStageDepthModelOverlay(
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Text(
-                    "MI-GAN · MIT",
+                    "ORMBG \u00b7 Apache-2.0 \u00b7 MI-GAN \u00b7 MIT",
                     color = ink.copy(alpha = 0.55f),
                     style = MaterialTheme.typography.labelSmall,
                 )

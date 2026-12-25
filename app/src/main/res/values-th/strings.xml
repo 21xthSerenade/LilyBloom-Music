@@ -2584,11 +2584,13 @@
     <string name="glass_stage_translate">แปล</string>
     <string name="glass_stage_calibrate_gyro">ปรับเทียบไจโร</string>
     <string name="glass_stage_gyro_calibrated">ปรับเทียบไจโรแล้ว</string>
+    <string name="glass_stage_depth_model_confirm_title">ดาวน์โหลดโมเดลความลึกไหม?</string>
+    <string name="glass_stage_depth_model_confirm_body">ความลึก Glass Stage ใช้ ORMBG แยกวัตถุและ MI-GAN ทำความสะอาดพื้นหลัง ดาวน์โหลดครั้งเดียว 60.8 MB แล้วใช้แบบออฟไลน์ได้ ยกเลิกจะให้ภาพอยู่นิ่ง ไม่มีเอฟเฟกต์ความลึกและ 3D</string>
     <string name="glass_stage_depth_model_title">กำลังดาวน์โหลดโมเดลความลึก</string>
-    <string name="glass_stage_depth_model_body">ดาวน์โหลดครั้งเดียว 16.3 MB เพื่อทำความสะอาดพื้นหลังด้านหลังวัตถุ หลังจากนี้เอฟเฟกต์ความลึกจะใช้แบบออฟไลน์ได้</string>
+    <string name="glass_stage_depth_model_body">ดาวน์โหลดครั้งเดียว 60.8 MB: แยกวัตถุ ORMBG และทำความสะอาดพื้นหลัง MI-GAN หลังจากนี้เอฟเฟกต์ความลึกจะใช้แบบออฟไลน์ได้</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">ใช้โมเดลความลึกไม่ได้ จึงใช้พื้นหลังเบลอแบบเดิม</string>
-    <string name="glass_stage_depth_model_cancelled">ยกเลิกการดาวน์โหลดแล้ว จึงใช้พื้นหลังเบลอแบบเดิม</string>
+    <string name="glass_stage_depth_model_fallback">ใช้โมเดลความลึกไม่ได้ ภาพจึงอยู่นิ่งไม่มีเอฟเฟกต์ความลึกและ 3D</string>
+    <string name="glass_stage_depth_model_cancelled">ยกเลิกการดาวน์โหลดแล้ว ภาพจึงอยู่นิ่งไม่มีเอฟเฟกต์ความลึกและ 3D</string>
     <string name="lyric_motion_save">บันทึก</string>
     <string name="glass_stage_download_model">ดาวน์โหลดโมเดล</string>
     <string name="use_default_cover">ใช้ภาพปกเริ่มต้น</string>

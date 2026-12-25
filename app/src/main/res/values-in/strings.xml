@@ -2594,11 +2594,13 @@
     <string name="glass_stage_translate">Terjemahkan</string>
     <string name="glass_stage_calibrate_gyro">Kalibrasi gyro</string>
     <string name="glass_stage_gyro_calibrated">Gyro terkalibrasi</string>
+    <string name="glass_stage_depth_model_confirm_title">Unduh model kedalaman?</string>
+    <string name="glass_stage_depth_model_confirm_body">Kedalaman Glass Stage memakai ORMBG untuk memisahkan objek dan MI-GAN untuk membersihkan latar. Unduhan sekali 60,8 MB, setelah itu bisa offline. Batal berarti foto tetap statis, tanpa efek kedalaman dan 3D.</string>
     <string name="glass_stage_depth_model_title">Mengunduh model kedalaman</string>
-    <string name="glass_stage_depth_model_body">Unduhan sekali 16,3 MB untuk membersihkan latar tepat di belakang objek. Setelah ini, Efek kedalaman bisa dipakai offline.</string>
+    <string name="glass_stage_depth_model_body">Unduhan sekali 60,8 MB: pemisahan objek ORMBG dan pembersihan latar MI-GAN. Setelah ini, Efek kedalaman bisa dipakai offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Model kedalaman tidak bisa dipakai, jadi latar blur lama yang dipakai.</string>
-    <string name="glass_stage_depth_model_cancelled">Unduhan dibatalkan, jadi latar blur lama yang dipakai.</string>
+    <string name="glass_stage_depth_model_fallback">Model kedalaman tidak bisa dipakai, jadi foto tetap statis tanpa efek kedalaman dan 3D.</string>
+    <string name="glass_stage_depth_model_cancelled">Unduhan dibatalkan, jadi foto tetap statis tanpa efek kedalaman dan 3D.</string>
     <string name="lyric_motion_save">Simpan</string>
     <string name="glass_stage_download_model">Unduh model</string>
 </resources>

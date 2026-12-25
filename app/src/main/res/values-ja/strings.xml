@@ -2596,11 +2596,13 @@
     <string name="glass_stage_translate">翻訳</string>
     <string name="glass_stage_calibrate_gyro">ジャイロを校正</string>
     <string name="glass_stage_gyro_calibrated">ジャイロ校正済み</string>
+    <string name="glass_stage_depth_model_confirm_title">深度モデルをダウンロードしますか？</string>
+    <string name="glass_stage_depth_model_confirm_body">Glass Stageの深度は、ORMBGで被写体を切り抜き、MI-GANで背景をきれいにします。60.8 MBを一度だけダウンロードすればオフラインで使えます。キャンセルすると写真は静止したまま、深度も3D効果も付きません。</string>
     <string name="glass_stage_depth_model_title">深度モデルをダウンロード中</string>
-    <string name="glass_stage_depth_model_body">被写体の後ろの背景をきれいにするため、16.3 MBを一度だけダウンロードします。完了後は深度エフェクトをオフラインで使えます。</string>
+    <string name="glass_stage_depth_model_body">60.8 MBを一度だけダウンロードします：ORMBGの被写体切り抜きとMI-GANの背景クリーニング。完了後は深度エフェクトをオフラインで使えます。</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">深度モデルを使用できなかったため、従来のぼかした背景を使用しています。</string>
-    <string name="glass_stage_depth_model_cancelled">ダウンロードがキャンセルされたため、従来のぼかした背景を使用しています。</string>
+    <string name="glass_stage_depth_model_fallback">深度モデルを使用できなかったため、写真は深度も3D効果もない静止表示になります。</string>
+    <string name="glass_stage_depth_model_cancelled">ダウンロードがキャンセルされたため、写真は深度も3D効果もない静止表示になります。</string>
     <string name="lyric_motion_save">保存</string>
     <string name="glass_stage_download_model">モデルをダウンロード</string>
     <string name="use_default_cover">デフォルトのカバーを使う</string>

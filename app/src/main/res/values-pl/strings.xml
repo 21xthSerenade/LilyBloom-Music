@@ -2660,13 +2660,15 @@
     <string name="glass_stage_translate">Tłumacz</string>
     <string name="glass_stage_calibrate_gyro">Kalibruj żyroskop</string>
     <string name="glass_stage_gyro_calibrated">Żyroskop skalibrowany</string>
-    <string name="glass_stage_depth_model_title">Pobieranie modelu głębi</string>
-    <string name="glass_stage_depth_model_body">Jednorazowe pobranie 16,3 MB, aby oczyścić tło za obiektem. Potem efekt głębi będzie działał offline.</string>
+    <string name="glass_stage_depth_model_confirm_title">Pobrać modele głębi?</string>
+    <string name="glass_stage_depth_model_confirm_body">Głębia Glass Stage używa ORMBG do wycinania obiektu i MI-GAN do czyszczenia tła. Jednorazowe pobranie 60,8 MB, potem offline. Anulowanie zostawia zdjęcie statyczne, bez efektu głębi i 3D.</string>
+    <string name="glass_stage_depth_model_title">Pobieranie modeli głębi</string>
+    <string name="glass_stage_depth_model_body">Jednorazowe pobranie 60,8 MB: wycinanie obiektu ORMBG i czyszczenie tła MI-GAN. Potem efekt głębi będzie działał offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">Nie udało się użyć modelu głębi, więc używane jest poprzednie rozmyte tło.</string>
-    <string name="glass_stage_depth_model_cancelled">Pobieranie anulowano, więc używane jest poprzednie rozmyte tło.</string>
+    <string name="glass_stage_depth_model_fallback">Nie udało się użyć modeli głębi, więc zdjęcie zostaje statyczne bez efektu głębi i 3D.</string>
+    <string name="glass_stage_depth_model_cancelled">Pobieranie anulowano, więc zdjęcie zostaje statyczne bez efektu głębi i 3D.</string>
     <string name="lyric_motion_save">Zapisz</string>
-    <string name="glass_stage_download_model">Pobierz model</string>
+    <string name="glass_stage_download_model">Pobierz modele</string>
     <string name="use_default_cover">Użyj domyślnej okładki</string>
     <string name="playlist_cover_reset">Przywrócono domyślną okładkę</string>
 </resources>

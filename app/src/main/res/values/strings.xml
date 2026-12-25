@@ -2501,11 +2501,13 @@
     <string name="glass_stage_translate">Translate</string>
     <string name="glass_stage_calibrate_gyro">Calibrate gyro</string>
     <string name="glass_stage_gyro_calibrated">Gyro calibrated</string>
-    <string name="glass_stage_depth_model_title">Downloading depth model</string>
-    <string name="glass_stage_depth_model_body">One-time 16.3 MB download to clean the background behind the subject. After this, Depth effect works offline.</string>
+    <string name="glass_stage_depth_model_confirm_title">Download depth models?</string>
+    <string name="glass_stage_depth_model_confirm_body">Glass Stage depth uses ORMBG to cut out the subject and MI-GAN to clean the background. One-time 60.8 MB download, then it works offline. Cancel keeps the photo static, with no depth or 3D effect.</string>
+    <string name="glass_stage_depth_model_title">Downloading depth models</string>
+    <string name="glass_stage_depth_model_body">One-time 60.8 MB download: ORMBG subject cut-out and MI-GAN background cleanup. After this, Depth effect works offline.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">The depth model could not be used, so the previous blurred background is being used.</string>
-    <string name="glass_stage_depth_model_cancelled">Download cancelled, so the previous blurred background is being used.</string>
+    <string name="glass_stage_depth_model_fallback">The depth models could not be used, so the photo stays static without depth or 3D effect.</string>
+    <string name="glass_stage_depth_model_cancelled">Download cancelled, so the photo stays static without depth or 3D effect.</string>
     <string name="lyric_motion_save">Save</string>
-    <string name="glass_stage_download_model">Download model</string>
+    <string name="glass_stage_download_model">Download models</string>
 </resources>

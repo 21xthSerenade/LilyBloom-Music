@@ -2454,11 +2454,13 @@
     <string name="glass_stage_translate">번역</string>
     <string name="glass_stage_calibrate_gyro">자이로 보정</string>
     <string name="glass_stage_gyro_calibrated">자이로 보정됨</string>
+    <string name="glass_stage_depth_model_confirm_title">깊이 모델을 다운로드할까요?</string>
+    <string name="glass_stage_depth_model_confirm_body">Glass Stage 깊이는 ORMBG로 피사체를 오려내고 MI-GAN으로 배경을 깨끗하게 만듭니다. 60.8MB를 한 번만 다운로드하면 오프라인으로 사용할 수 있습니다. 취소하면 사진은 깊이와 3D 효과 없이 정적으로 유지됩니다.</string>
     <string name="glass_stage_depth_model_title">깊이 모델 다운로드 중</string>
-    <string name="glass_stage_depth_model_body">피사체 뒤 배경을 깨끗하게 만들기 위해 16.3MB를 한 번만 다운로드합니다. 이후에는 깊이 효과를 오프라인으로 사용할 수 있습니다.</string>
+    <string name="glass_stage_depth_model_body">60.8MB를 한 번만 다운로드합니다: ORMBG 피사체 오려내기와 MI-GAN 배경 정리. 이후에는 깊이 효과를 오프라인으로 사용할 수 있습니다.</string>
     <string name="glass_stage_depth_model_progress">%1$d%% · %2$s / %3$s MB</string>
-    <string name="glass_stage_depth_model_fallback">깊이 모델을 사용할 수 없어 기존 흐림 배경을 사용합니다.</string>
-    <string name="glass_stage_depth_model_cancelled">다운로드가 취소되어 기존 흐림 배경을 사용합니다.</string>
+    <string name="glass_stage_depth_model_fallback">깊이 모델을 사용할 수 없어 사진은 깊이와 3D 효과 없이 정적으로 유지됩니다.</string>
+    <string name="glass_stage_depth_model_cancelled">다운로드가 취소되어 사진은 깊이와 3D 효과 없이 정적으로 유지됩니다.</string>
     <string name="lyric_motion_save">저장</string>
     <string name="glass_stage_download_model">모델 다운로드</string>
     <string name="use_default_cover">기본 커버 사용</string>
