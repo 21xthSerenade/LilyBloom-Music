@@ -630,8 +630,8 @@ private class DrawBackdropNode(
             // participant registration leak for the process lifetime.
             sharedEntry?.let { old ->
                 if (old !== next) {
-                    if (old.participants[this]?.generation == attachGeneration) {
-                        old.participants.remove(this)
+                    if (old.participants[this@DrawBackdropNode]?.generation == attachGeneration) {
+                        old.participants.remove(this@DrawBackdropNode)
                     }
                     if (old.participants.isEmpty()) releaseSharedEntry(old)
                 }
