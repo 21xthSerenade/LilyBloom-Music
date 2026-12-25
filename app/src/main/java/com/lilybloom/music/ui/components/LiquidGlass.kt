@@ -146,12 +146,21 @@ private object GlassGovernor {
             if (surfaces <= 0) { lastFrameNs = 0L; return }
             if (lastFrameNs != 0L) {
                 val frameMs = (frameTimeNs - lastFrameNs) / 1_000_000L
-                if (frameMs > 18L) {
-                    cleanFrames = 0
-                    if (++slowFrames >= 2 && quality > 0) { quality--; slowFrames = 0 }
-                } else if (frameMs in 1L..18L) {
-                    slowFrames = 0
-                    if (++cleanFrames >= 600 && quality < 2) { quality++; cleanFrames = 0 }
+                when {
+                    // Heavy frame: drop at once so touch/scroll keep priority.
+                    frameMs > 34L -> {
+                        cleanFrames = 0; slowFrames = 0
+                        if (quality > 0) quality--
+                    }
+                    frameMs > 20L -> {
+                        cleanFrames = 0
+                        if (++slowFrames >= 2 && quality > 0) { quality--; slowFrames = 0 }
+                    }
+                    frameMs in 1L..20L -> {
+                        slowFrames = 0
+                        // Idle-clean frames raise quality back in about four seconds.
+                        if (++cleanFrames >= 240 && quality < 2) { quality++; cleanFrames = 0 }
+                    }
                 }
             }
             lastFrameNs = frameTimeNs
@@ -170,7 +179,7 @@ private object GlassGovernor {
             Choreographer.getInstance().removeFrameCallback(callback)
         }
     }
-    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.45f; 1 -> 0.7f; else -> 1f }
+    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.55f; 1 -> 0.78f; else -> 1f }
     fun cadenceMultiplier(): Long = when (quality) { 0 -> 6L; 1 -> 3L; else -> 1L }
     fun dispersion(): Float = when (quality) { 0 -> 0.08f; 1 -> 0.18f; else -> 0.32f }
     fun specMultiplier(): Float = when (quality) { 0 -> 0.25f; 1 -> 0.6f; else -> 1f }
@@ -336,19 +345,15 @@ fun Modifier.liquidGlass(
     val context = LocalContext.current
     val staticCache = LocalLiquidGlassStaticCache.current
     DisposableEffect(staticCache) {
-        if (!staticCache) {
-            GlassGovernor.surfaceEntered()
-            GlassLight.entered(context)
-        }
+        GlassGovernor.surfaceEntered()
+        if (!staticCache) GlassLight.entered(context)
         onDispose {
-            if (!staticCache) {
-                GlassGovernor.surfaceLeft()
-                GlassLight.left()
-            }
+            GlassGovernor.surfaceLeft()
+            if (!staticCache) GlassLight.left()
         }
     }
     val lightDir = if (staticCache) Offset(0.866f, 0.5f) else GlassLight.dir
-    val governorQuality = if (staticCache) 1 else GlassGovernor.quality
+    val governorQuality = GlassGovernor.quality
     val weakTier = rememberWeakGlassTier()
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
@@ -362,12 +367,12 @@ fun Modifier.liquidGlass(
     }
     val resolutionScale = when {
         liveExport -> baseResolutionScale
-        staticCache -> when {
+        staticCache -> (when {
             glassPerformance && weakTier -> 0.14f
             glassPerformance -> 0.18f
             weakTier -> 0.20f
             else -> 0.28f
-        }
+        } * GlassGovernor.scaleMultiplier()).coerceAtLeast(0.12f)
         else -> baseResolutionScale * GlassGovernor.scaleMultiplier()
     }
     val blurRadiusDp = when {
@@ -397,7 +402,7 @@ fun Modifier.liquidGlass(
     }
     val governorDispersion = when {
         liveExport -> 0.32f
-        staticCache -> 0.18f
+        staticCache -> GlassGovernor.dispersion() * 0.6f
         else -> GlassGovernor.dispersion()
     }
     val effects: BackdropEffectScope.() -> Unit =
@@ -412,7 +417,7 @@ fun Modifier.liquidGlass(
                     lightDir = lightDir,
                     specStrength = material.specBoost * when {
                         liveExport -> 1f
-                        staticCache -> 0.6f
+                        staticCache -> 0.6f * GlassGovernor.specMultiplier()
                         else -> GlassGovernor.specMultiplier()
                     },
                     adaptiveTint = material.adaptiveTint,

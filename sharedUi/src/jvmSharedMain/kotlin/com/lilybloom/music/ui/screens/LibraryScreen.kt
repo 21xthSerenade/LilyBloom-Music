@@ -39,6 +39,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -243,6 +245,8 @@ data class LibraryLink(
     val logo: DrawableResource? = null,
     /** How many songs the folder holds, when the platform can count them cheaply. */
     val count: Int? = null,
+    /** Shows the cover menu pill for a custom card image. */
+    val editableImage: Boolean = false,
 )
 
 /** A section heading for Library and Radio: title, optional subtitle. */
@@ -428,6 +432,24 @@ private fun LibraryLinkTile(
                     ),
                 ),
             )
+        }
+        if (link.editableImage) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Black.copy(alpha = 0.38f), RoundedCornerShape(50))
+                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
+                    .clickable(onClick = onLongPress)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = link.item.title,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
         Column(Modifier.padding(16.dp)) {
             LibraryLinkGlyph(link, onImage = image != null)
