@@ -233,7 +233,9 @@ internal fun PosterArrangement.slots(count: Int, seed: Long = 1L): List<PosterAr
                     0.26f + random.nextFloat() * 0.48f,
                     0.40f + random.nextFloat() * 0.24f,
                     rotation = -18f + random.nextFloat() * 36f,
-                    tilt3d = -24f + random.nextFloat() * 48f,
+                    // Guaranteed visible turn, alternating direction.
+                    tilt3d = (if (index % 2 == 0) 1f else -1f) *
+                        (12f + random.nextFloat() * 16f),
                 )
             }
         }
