@@ -418,7 +418,9 @@ for _ in 1 2 3 4 5 6; do
   if has_label "Home" 1 && has_label "Library" 1 && has_label "Search" 1; then
     break
   fi
-  if has_label "Skip sign in" 1; then
+  if has_label "Remind Me Later" 1; then
+    tap_label "Remind Me Later" 1 0 1 3
+  elif has_label "Skip sign in" 1; then
     tap_label "Skip sign in" 1 0 1 3
   elif has_label "Welcome!" 1 || has_label "Your name" 1; then
     tap_label "Skip" 1 0 1 3 || tap_label "Next" 1 0 1 3
@@ -438,6 +440,8 @@ else
 fi
 
 # --- Search -------------------------------------------------------------------
+dump_current
+has_label "Remind Me Later" 1 && tap_label "Remind Me Later" 1 0 1 3
 tap_tab "Search" 0.90
 shot 03-search 1
 dump_current
@@ -704,7 +708,10 @@ fi
 tap_tab "Home" 0.10
 shot 21-home-return 1
 SETTINGS_OK=0
-if tap_label "Switch account" 1 0 0.3 3 && wait_label "Settings" 1 10; then
+dump_current
+has_label "Remind Me Later" 1 && tap_label "Remind Me Later" 1 0 1 3
+tap_label "Switch account" 1 0 0.3 3 || tap_frac 0.92 0.055 3
+if wait_label "Settings" 1 10; then
   shot 22-account-selector 1
   if tap_label "Settings" 1 0 1 3 && wait_any 0 "Search settings|Ambient display|Appearance" 15; then
     shot 23-settings 1
