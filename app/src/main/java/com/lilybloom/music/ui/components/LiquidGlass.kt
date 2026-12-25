@@ -169,7 +169,7 @@ private object GlassGovernor {
             Choreographer.getInstance().removeFrameCallback(callback)
         }
     }
-    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.18f; 1 -> 0.4f; else -> 1f }
+    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.45f; 1 -> 0.7f; else -> 1f }
     fun cadenceMultiplier(): Long = when (quality) { 0 -> 6L; 1 -> 3L; else -> 1L }
     fun dispersion(): Float = when (quality) { 0 -> 0.08f; 1 -> 0.18f; else -> 0.32f }
     fun specMultiplier(): Float = when (quality) { 0 -> 0.25f; 1 -> 0.6f; else -> 1f }
@@ -198,7 +198,7 @@ internal object GlassLight : SensorEventListener {
         val sensor = sm.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
         manager = sm
-        sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+        sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
     }
     fun left() {
         if (--surfaces <= 0) {
@@ -227,7 +227,7 @@ internal object GlassLight : SensorEventListener {
         val ny = dir.y + (ty / len - dir.y) * 0.14f
         val nLen = sqrt(nx * nx + ny * ny).coerceAtLeast(1e-4f)
         val next = Offset(nx / nLen, ny / nLen)
-        if (abs(next.x - dir.x) > 0.02f || abs(next.y - dir.y) > 0.02f) dir = next
+        if (abs(next.x - dir.x) > 0.035f || abs(next.y - dir.y) > 0.035f) dir = next
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 }
@@ -361,7 +361,12 @@ fun Modifier.liquidGlass(
     }
     val resolutionScale = when {
         liveExport -> baseResolutionScale
-        staticCache -> baseResolutionScale * 0.4f
+        staticCache -> when {
+            glassPerformance && weakTier -> 0.14f
+            glassPerformance -> 0.18f
+            weakTier -> 0.20f
+            else -> 0.28f
+        }
         else -> baseResolutionScale * GlassGovernor.scaleMultiplier()
     }
     val blurRadiusDp = when {

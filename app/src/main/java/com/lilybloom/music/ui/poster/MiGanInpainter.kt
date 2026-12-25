@@ -246,7 +246,7 @@ internal object MiGanInpainter {
         cropRight = cropLeft + side - 1
         cropBottom = cropTop + side - 1
 
-        val radius = (side / 160).coerceIn(3, 10)
+        val radius = (side / 96).coerceIn(6, 18)
         val dilated = dilateAlpha(alpha, width, height, radius)
         val crop = Bitmap.createBitmap(photo, cropLeft, cropTop, side, side)
         val scaledPhoto = Bitmap.createScaledBitmap(crop, SIZE, SIZE, true)
@@ -351,7 +351,7 @@ internal object MiGanInpainter {
             for (x in 0 until prepared.cropWidth) {
                 val hole = prepared.holeAlpha[sourceRow + x]
                 if (hole <= 2) continue
-                val raw = (hole / 96f).coerceIn(0f, 1f)
+                val raw = (hole / 64f).coerceIn(0f, 1f)
                 val t = raw * raw * (3f - 2f * raw)
                 val from = pixels[targetRow + x]
                 val to = generatedCrop[sourceRow + x]

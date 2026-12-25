@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -272,7 +273,10 @@ fun GlassStageHost(
         offsetX = prefs.getFloat("photo_offset_x", 0f)
         offsetY = prefs.getFloat("photo_offset_y", 0f)
     } }
-    style = if (photo.bitmap?.let { photoLuminance(it) > 0.78f } == true) {
+    val photoBitmap = photo.bitmap
+    style = if (remember(photoBitmap) {
+            photoBitmap?.let { photoLuminance(it, rightRegion = true) > 0.72f } == true
+        }) {
         GlassStageStyle.DarkLiquid
     } else {
         GlassStageStyle.Liquid
@@ -1086,14 +1090,15 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
 }
 
 /** Mean luminance from a coarse sample, for adaptive contrast only. */
-private fun photoLuminance(bitmap: Bitmap): Float {
+private fun photoLuminance(bitmap: Bitmap, rightRegion: Boolean = false): Float {
     val stepX = (bitmap.width / 32).coerceAtLeast(1)
     val stepY = (bitmap.height / 32).coerceAtLeast(1)
     var total = 0f
     var count = 0
     var y = 0
+    val startX = if (rightRegion) (bitmap.width * 0.58f).toInt() else 0
     while (y < bitmap.height) {
-        var x = 0
+        var x = startX
         while (x < bitmap.width) {
             val pixel = bitmap.getPixel(x, y)
             total += 0.2126f * android.graphics.Color.red(pixel) / 255f +
@@ -1176,8 +1181,6 @@ private fun GlassStageBase(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(30.dp)
                     .graphicsLayer {
-                        translationX = tilt.value.x * -17f
-                        translationY = tilt.value.y * -12f
                         scaleX = 1.08f
                         scaleY = 1.08f
                     },
@@ -1211,22 +1214,9 @@ private fun GlassStageBase(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(34.dp)
-                    .graphicsLayer { translationX = tilt.value.x * -17f; translationY = tilt.value.y * -12f; scaleX = 1.10f; scaleY = 1.10f },
+                    .graphicsLayer { scaleX = 1.10f; scaleY = 1.10f },
             )
         }
-        val luminance = remember(bitmap) { photoLuminance(bitmap) }
-        val brightShare = ((luminance - 0.72f) / 0.23f).coerceIn(0f, 1f)
-        val scrimAlpha = 0.18f + brightShare * 0.28f
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(
-                    0f to Color.Black.copy(alpha = scrimAlpha),
-                    0.42f to Color.Black.copy(alpha = scrimAlpha * 0.55f),
-                    0.68f to Color.Black.copy(alpha = scrimAlpha * 0.72f),
-                    1f to Color.Black.copy(alpha = scrimAlpha),
-                ),
-            ),
-        )
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
         val base = fitRect(bitmap, boxW, boxH)
         val effectiveScale = if (landscapeCover) maxOf(photo.scale, 1f) else photo.scale
@@ -1251,13 +1241,12 @@ private fun GlassStageBase(
         Image(
             bitmap = fitted.asImageBitmap(),
             contentDescription = null,
+            contentScale = ContentScale.FillBounds,
             modifier = Modifier
                 .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
-                .size(with(dens) { rect.width.toDp() }, with(dens) { rect.height.toDp() })
+                .requiredSize(with(dens) { rect.width.toDp() }, with(dens) { rect.height.toDp() })
                 .then(if (landscapeCover) Modifier else Modifier.featherEdges(0.08f))
                 .graphicsLayer {
-                    translationX = tilt.value.x * -12f
-                    translationY = tilt.value.y * -9f
                     if (landscapeCover) {
                         scaleX = 1.04f
                         scaleY = 1.04f
@@ -1271,6 +1260,7 @@ private fun GlassStageBase(
             Image(
                 bitmap = cutout.person.asImageBitmap(),
                 contentDescription = null,
+                contentScale = ContentScale.FillBounds,
                 modifier = Modifier
                     .offset {
                         IntOffset(
@@ -1278,7 +1268,7 @@ private fun GlassStageBase(
                             (rect.top + b.top * rect.height).roundToInt(),
                         )
                     }
-                    .size(
+                    .requiredSize(
                         with(dens) { (rect.width * (b.right - b.left)).toDp() },
                         with(dens) { (rect.height * (b.bottom - b.top)).toDp() },
                     )
@@ -1293,6 +1283,19 @@ private fun GlassStageBase(
                     },
             )
         }
+        val luminance = remember(bitmap) { photoLuminance(bitmap) }
+        val brightShare = ((luminance - 0.72f) / 0.23f).coerceIn(0f, 1f)
+        val scrimAlpha = 0.18f + brightShare * 0.28f
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to Color.Black.copy(alpha = scrimAlpha),
+                    0.42f to Color.Black.copy(alpha = scrimAlpha * 0.55f),
+                    0.68f to Color.Black.copy(alpha = scrimAlpha * 0.72f),
+                    1f to Color.Black.copy(alpha = scrimAlpha),
+                ),
+            ),
+        )
     }
 }
 
@@ -1553,10 +1556,11 @@ private fun GlassStageVolume(ink: Color) {
             if (!dragging) {
                 audio?.let {
                     val max = it.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                    level = it.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+                    val next = it.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
+                    if (next != level) level = next
                 }
             }
-            delay(250)
+            delay(500)
         }
     }
     Row(
@@ -1619,16 +1623,16 @@ private fun GlassStagePanel(
                 if (brightPanel) {
                     Modifier
                         .shadow(
-                            elevation = 22.dp,
+                            elevation = 34.dp,
                             shape = RoundedCornerShape(28.dp),
-                            ambientColor = Color.Black.copy(alpha = 0.62f),
-                            spotColor = Color.Black.copy(alpha = 0.62f),
+                            ambientColor = Color.Black.copy(alpha = 0.42f),
+                            spotColor = Color.Black.copy(alpha = 0.42f),
                         )
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.Black.copy(alpha = 0.34f),
-                                    Color.Black.copy(alpha = 0.22f),
+                                    Color.Black.copy(alpha = 0.42f),
+                                    Color.Black.copy(alpha = 0.30f),
                                 ),
                             ),
                             RoundedCornerShape(28.dp),
@@ -1675,7 +1679,7 @@ private fun GlassStagePanel(
                     style, Modifier.fillMaxSize(),
                 )
                 GlassStagePanelTab.UpNext -> GlassStageQueueColumn(
-                    queue, queueIndex, onJumpTo,
+                    queue, queueIndex, onJumpTo, style,
                     Modifier.fillMaxSize(),
                 )
             }
@@ -1905,8 +1909,14 @@ private fun GlassStageQueueColumn(
     queue: List<Song>,
     queueIndex: Int,
     onJumpTo: (Int) -> Unit,
+    style: GlassStageStyle = GlassStageStyle.Liquid,
     modifier: Modifier = Modifier,
 ) {
+    val textShadow = if (style == GlassStageStyle.DarkLiquid) {
+        Shadow(Color.Black.copy(alpha = 0.74f), Offset(0f, 2f), 9f)
+    } else {
+        glassStageTextShadow
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val listState = rememberLazyListState()
         LaunchedEffect(queueIndex) {
@@ -1929,11 +1939,11 @@ private fun GlassStageQueueColumn(
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = Color.White, maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodyLarge.copy(shadow = glassStageTextShadow),
+                            style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
                             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
                         Text(item.artist, color = Color.White.copy(alpha = 0.72f), maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall.copy(shadow = glassStageTextShadow))
+                            style = MaterialTheme.typography.bodySmall.copy(shadow = textShadow))
                     }
                 }
             }
@@ -2269,93 +2279,110 @@ private fun GlassStageFraming(
     onCancel: () -> Unit,
     onDone: (Float, Float, Float) -> Unit,
 ) {
-    val ink = glassStageSheetInk()
-    var scale by remember(photo) { mutableFloatStateOf(photo.scale) }
+    val ink = Color.White
+    val bitmap = photo.bitmap
+    val landscape = bitmap?.let(::isLandscapePhoto) == true
+    var scale by remember(photo) {
+        mutableFloatStateOf(if (landscape) maxOf(photo.scale, 1f) else photo.scale)
+    }
     var offsetX by remember(photo) { mutableFloatStateOf(photo.offsetX) }
     var offsetY by remember(photo) { mutableFloatStateOf(photo.offsetY) }
-    Box(
-        Modifier.fillMaxSize().background(Color.Black)
-            .statusBarsPadding().navigationBarsPadding(),
-    ) {
-        val bitmap = photo.bitmap
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(34.dp),
-            )
-            BoxWithConstraints(
-                Modifier.fillMaxSize().padding(bottom = 132.dp)
-                    .pointerInput(photo) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize()) {
+            if (bitmap != null) {
+                if (!landscape) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().blur(34.dp),
+                    )
+                }
+                BoxWithConstraints(
+                    Modifier.fillMaxSize().pointerInput(photo, landscape) {
                         detectTransformGestures { _, pan, zoom, _ ->
-                            scale = (scale * zoom).coerceIn(0.5f, 3f)
+                            val minScale = if (landscape) 1f else 0.5f
+                            scale = (scale * zoom).coerceIn(minScale, 3f)
                             offsetX = (offsetX + pan.x / size.width).coerceIn(-0.6f, 0.6f)
                             offsetY = (offsetY + pan.y / size.height).coerceIn(-0.6f, 0.6f)
                         }
                     },
-            ) {
-                val density = LocalDensity.current
-                val boxW = with(density) { maxWidth.toPx() }
-                val boxH = with(density) { maxHeight.toPx() }
-                val base = fitRect(bitmap, boxW, boxH)
-                Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                (boxW / 2f - base.width * scale / 2f + offsetX * boxW).roundToInt(),
-                                (boxH / 2f - base.height * scale / 2f + offsetY * boxH).roundToInt(),
+                ) {
+                    val density = LocalDensity.current
+                    val boxW = with(density) { maxWidth.toPx() }
+                    val boxH = with(density) { maxHeight.toPx() }
+                    val base = fitRect(bitmap, boxW, boxH)
+                    val rectWidth = base.width * scale
+                    val rectHeight = base.height * scale
+                    val rawLeft = boxW / 2f - rectWidth / 2f + offsetX * boxW
+                    val rawTop = boxH / 2f - rectHeight / 2f + offsetY * boxH
+                    val left = if (landscape) {
+                        rawLeft.coerceIn(minOf(0f, boxW - rectWidth), maxOf(0f, boxW - rectWidth))
+                    } else rawLeft
+                    val top = if (landscape) {
+                        rawTop.coerceIn(minOf(0f, boxH - rectHeight), maxOf(0f, boxH - rectHeight))
+                    } else rawTop
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier
+                            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+                            .requiredSize(
+                                with(density) { rectWidth.toDp() },
+                                with(density) { rectHeight.toDp() },
                             )
-                        }
-                        .size(
-                            with(density) { (base.width * scale).toDp() },
-                            with(density) { (base.height * scale).toDp() },
-                        )
-                        .then(
-                            if (isLandscapePhoto(bitmap)) Modifier
-                            else Modifier.featherEdges(0.08f),
-                        ),
-                )
+                            .then(
+                                if (landscape) Modifier
+                                else Modifier.featherEdges(0.08f),
+                            ),
+                    )
+                }
             }
         }
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .glassStageSheet(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+    }        Column(
+            Modifier.align(Alignment.CenterStart).width(288.dp).fillMaxHeight()
+                .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp))
+                .statusBarsPadding().navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.glass_stage_edit_framing), color = ink,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.cancel), color = ink,
+            Text(
+                stringResource(R.string.glass_stage_edit_framing), color = ink,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            GlassStageFramingSlider(
+                stringResource(R.string.glass_stage_zoom), scale,
+                if (landscape) 1f..3f else 0.5f..3f, ink,
+            ) { scale = it }
+            GlassStageFramingSlider(
+                stringResource(R.string.glass_stage_move_horizontal),
+                offsetX, -0.6f..0.6f, ink,
+            ) { offsetX = it }
+            GlassStageFramingSlider(
+                stringResource(R.string.glass_stage_move_vertical),
+                offsetY, -0.6f..0.6f, ink,
+            ) { offsetY = it }
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.cancel), color = ink,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clickable(onClick = onCancel)
-                        .padding(horizontal = 12.dp, vertical = 8.dp))
-                Text(stringResource(R.string.done), color = ink,
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+                Text(
+                    stringResource(R.string.done), color = ink,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable { onDone(scale, offsetX, offsetY) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp))
-            }
-            GlassStageFramingSlider(
-                stringResource(R.string.glass_stage_zoom), scale, 0.5f..3f, ink,
-            ) { scale = it }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.weight(1f)) {
-                    GlassStageFramingSlider(
-                        stringResource(R.string.glass_stage_move_horizontal),
-                        offsetX, -0.6f..0.6f, ink,
-                    ) { offsetX = it }
-                }
-                Box(Modifier.weight(1f)) {
-                    GlassStageFramingSlider(
-                        stringResource(R.string.glass_stage_move_vertical),
-                        offsetY, -0.6f..0.6f, ink,
-                    ) { offsetY = it }
-                }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                )
             }
         }
     }
@@ -2369,10 +2396,11 @@ private fun GlassStageFramingSlider(
     ink: Color,
     onValueChange: (Float) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = ink, style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.width(92.dp), maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            label, color = ink, style = MaterialTheme.typography.labelLarge,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
         ThinSlider(
             value = ((value - range.start) / (range.endInclusive - range.start))
                 .coerceIn(0f, 1f),
@@ -2386,7 +2414,7 @@ private fun GlassStageFramingSlider(
             activeHeight = 10.dp,
             activeColor = ink,
             inactiveColor = ink.copy(alpha = 0.30f),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
