@@ -2,7 +2,7 @@ package com.lilybloom.music.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +56,7 @@ fun QueuePlaylistPicker(
     if (submitted || finished || selected.isEmpty()) return
 
     val choices = if (device) {
-        val playlists by OfflinePlaylists.playlists.collectAsState()
+        val playlists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
         remember(playlists, context) {
             playlists.map { playlist ->
                 UserPlaylist(
@@ -71,9 +71,9 @@ fun QueuePlaylistPicker(
             }
         }
     } else {
-        viewModel.playlists.collectAsState().value
+        viewModel.playlists.collectAsStateWithLifecycle().value
     }
-    val loading = if (device) false else viewModel.playlistsLoading.collectAsState().value
+    val loading = if (device) false else viewModel.playlistsLoading.collectAsStateWithLifecycle().value
 
     PlaylistPickerSheet(
         playlists = choices,

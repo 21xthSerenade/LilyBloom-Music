@@ -5,7 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
@@ -100,16 +100,16 @@ object LyricsRepository {
                 null
             } else {
                 var winner: Result? = null
-                while (winner == null && racing.any { !it.second.isCompleted }) {
-                    for ((_, job) in racing) {
-                        if (!job.isCompleted || job.isCancelled) continue
-                        val found = runCatching { job.await() }.getOrNull() ?: continue
-                        if (found.lines.any { it.timeMs > 0 } && fitsTrack(found.lines, durationMs)) {
-                            winner = found
-                            break
-                        }
+                val pending = racing.toMutableList()
+                while (winner == null && pending.any { it.first != LyricsSource.GENIUS }) {
+                    val done = select {
+                        pending.forEach { (_, job) -> job.onAwait { job } }
                     }
-                    if (winner == null) delay(40L)
+                    pending.removeAll { it.second === done }
+                    val found = runCatching { done.await() }.getOrNull() ?: continue
+                    if (found.lines.any { it.timeMs > 0 } && fitsTrack(found.lines, durationMs)) {
+                        winner = found
+                    }
                 }
                 winner
             }

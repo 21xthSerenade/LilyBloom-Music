@@ -244,7 +244,7 @@ private fun RoomSongCard(state: ListenTogether.State, onBack: () -> Unit, compac
     LaunchedEffect(state.playback.seq, state.playback.isPlaying) {
         while (true) {
             positionMs = ListenTogether.partyPositionMs() ?: 0L
-            delay(250)
+            delay(if (state.playback.isPlaying) 250L else 1_000L)
         }
     }
     val localDurationMs by ListenTogether.localTrackDurationMs.collectAsStateWithLifecycle()
@@ -665,7 +665,7 @@ private fun RoomLyrics(state: ListenTogether.State) {
                 (ListenTogether.partyPositionMs() ?: 0L).coerceAtLeast(0L),
                 isPlaying = state.playback.isPlaying,
             )
-            delay(50)
+            delay(if (state.playback.isPlaying) 50L else 250L)
         }
     }
     fun toggleSub(mode: String) {
