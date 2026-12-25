@@ -418,6 +418,8 @@ fun GlassStageHost(
                         if (generation != target.generation || !isActive) throw e
                         cancelled = true
                         false
+                    } catch (e: Throwable) {
+                        false
                     } finally {
                         target.modelDownloading = false
                         target.downloadJob = null
@@ -525,6 +527,8 @@ fun GlassStageHost(
                 download.await()
             } catch (e: CancellationException) {
                 cancelled = true
+                false
+            } catch (e: Throwable) {
                 false
             } finally {
                 photo.modelDownloading = false

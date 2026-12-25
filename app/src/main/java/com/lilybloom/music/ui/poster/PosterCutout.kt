@@ -186,8 +186,15 @@ internal suspend fun cutOutPerson(
             subjectColoursFromPhoto(photo, separated)
         }.getOrDefault(separated)
         val trimmed = trimToSubject(exact)
+        val cleaned = try {
+            backgroundCleaner?.invoke(photo, exact)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
+        }
         trimmed.copy(
-            background = backgroundCleaner?.invoke(photo, exact)
+            background = cleaned
                 ?: runCatching { cleanBackground(photo, exact) }.getOrNull(),
         )
     }

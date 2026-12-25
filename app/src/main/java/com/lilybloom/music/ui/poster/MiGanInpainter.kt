@@ -42,6 +42,7 @@ internal object MiGanInpainter {
         File(File(context.filesDir, "models"), "migan_fp16.tflite")
 
     suspend fun isModelReady(context: Context): Boolean = withContext(Dispatchers.IO) {
+        try {
         val file = modelFile(context)
         if (!file.isFile || file.length() != MODEL_BYTES) return@withContext false
         val signature = "${file.absolutePath}:${file.length()}:${file.lastModified()}"
@@ -54,6 +55,11 @@ internal object MiGanInpainter {
             verifiedSignature = null
         }
         valid
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            false
+        }
     }
 
     suspend fun download(
@@ -115,9 +121,9 @@ internal object MiGanInpainter {
                 onProgress(MODEL_BYTES, MODEL_BYTES)
                 true
             }
-        } catch (e: Exception) {
-            partial.delete()
-            if (e is kotlinx.coroutines.CancellationException) throw e
+        } catch (e: Throwable) {
+            runCatching { partial.delete() }
+            if (e is CancellationException) throw e
             false
         } finally {
             cancellation.dispose()
@@ -126,17 +132,25 @@ internal object MiGanInpainter {
 
     /** Inpaints only the dilated subject hole, focused on a crop around it. */
     suspend fun inpaint(context: Context, photo: Bitmap, subject: Bitmap): Bitmap? {
-        if (photo.width != subject.width || photo.height != subject.height) return null
-        if (!isModelReady(context)) return null
-        val prepared = withContext(Dispatchers.Default) {
-            runCatching { prepare(photo, subject) }.getOrNull()
-        } ?: return null
-        val output = withContext(Dispatchers.IO) {
-            runCatching { runModel(context, prepared.input) }.getOrNull()
-                ?: runCatching { runModel(context, prepared.input, cpuOnly = true) }.getOrNull()
-        } ?: return null
-        return withContext(Dispatchers.Default) {
-            runCatching { composite(photo, prepared, output) }.getOrNull()
+        return try {
+            if (photo.width != subject.width || photo.height != subject.height) return null
+            if (!isModelReady(context)) return null
+            val prepared = withContext(Dispatchers.Default) {
+                runCatching { prepare(photo, subject) }.getOrNull()
+            } ?: return null
+            val output = withContext(Dispatchers.IO) {
+                runCatching { runModel(context, prepared.input) }.getOrNull()
+                    ?: runCatching {
+                        runModel(context, prepared.input, cpuOnly = true)
+                    }.getOrNull()
+            } ?: return null
+            withContext(Dispatchers.Default) {
+                runCatching { composite(photo, prepared, output) }.getOrNull()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
         }
     }
 
