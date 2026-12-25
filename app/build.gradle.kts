@@ -287,6 +287,7 @@ dependencies {
 
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("com.google.android.gms:play-services-litert:17.0.0")
+    compileOnly("org.checkerframework:checker-qual:3.49.0")
     implementation("androidx.wear:wear-remote-interactions:1.1.0")
 
     implementation("com.github.MuntashirAkon:libadb-android:3.1.1") {
