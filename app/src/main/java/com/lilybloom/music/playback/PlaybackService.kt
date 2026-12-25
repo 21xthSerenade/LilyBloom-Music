@@ -2292,6 +2292,13 @@ class PlaybackService : MediaLibraryService() {
 
         val sourceSong = currentItem.toSong()
         val targetSong = targetMediaItem.toSong()
+        val sourceGainMb = loudnessGainMb(sourceSong.videoId)
+        val targetGainMb = loudnessGainMb(targetSong.videoId)
+        if (sourceGainMb != null && targetGainMb == null) {
+            versionPairGainMb[targetSong.videoId] = sourceGainMb
+        } else if (targetGainMb != null && sourceGainMb == null) {
+            versionPairGainMb[sourceSong.videoId] = targetGainMb
+        }
         val officialMap = YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
         val measureAlignment = officialMap == null && AppSettings.smartVersionAlignment.value
         val holdsSwitchBar = measureAlignment || officialMap != null
@@ -2465,13 +2472,11 @@ class PlaybackService : MediaLibraryService() {
                         standbyPlayer.playWhenReady = activePlayer.playWhenReady
                     }
 
-                    val inGain = sin(progress * (PI / 2.0)).toFloat()
-                    val outGain = cos(progress * (PI / 2.0)).toFloat()
-                    standbyPlayer.volume = inGain
-                    activePlayer.volume = outGain
-                    val swapTrim = 1f / sqrt((inGain + outGain).coerceAtLeast(1f))
-                    loudnessA.setBlendTrim(swapTrim)
-                    loudnessB.setBlendTrim(swapTrim)
+                    // Same track on both decks: linear fade keeps amplitude flat.
+                    standbyPlayer.volume = progress
+                    activePlayer.volume = 1f - progress
+                    loudnessA.setBlendTrim(1f)
+                    loudnessB.setBlendTrim(1f)
 
                     if (progress >= 1f) break
                     delay(16)
@@ -6354,10 +6359,14 @@ class PlaybackService : MediaLibraryService() {
         spatialAudioProcessorB.enabled = enabled
     }
 
+    // Version-pair gain when one cut has no loudness reading.
+    private val versionPairGainMb = ConcurrentHashMap<String, Int>()
+
     /** The linear gain [LoudnessProcessor] applies to [mediaId]. */
-    private fun loudnessGainFor(mediaId: String): Float = loudnessGainMb(mediaId)
-        ?.let { 10.0.pow(it / 2000.0).toFloat() }
-        ?: 1f
+    private fun loudnessGainFor(mediaId: String): Float =
+        (loudnessGainMb(mediaId) ?: versionPairGainMb[mediaId])
+            ?.let { 10.0.pow(it / 2000.0).toFloat() }
+            ?: 1f
 
     private fun loudnessGainMb(mediaId: String?): Int? {
         if (!AppSettings.loudnessNormalization.value) return null

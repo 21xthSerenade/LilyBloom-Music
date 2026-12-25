@@ -1141,20 +1141,45 @@ private fun LilyBloomApp(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
+    var lyricsOwnerId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(
         player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
         lyricsSourceOrder, prioritizeSyllableSync,
     ) {
-        player.song?.let {
-            viewModel.loadLyrics(
-                it.videoId,
-                it.title,
-                it.artist,
-                player.durationMs.takeIf { ms -> ms > 0L } ?: it.durationMillis(),
-                it.albumName,
-                it.localUri,
-            )
+        val song = player.song ?: return@LaunchedEffect
+        val owner = lyricsOwnerId
+        // Audio/Video pair: keep the same lyrics when timers align.
+        val pairSource = when {
+            owner == null || owner == song.videoId -> null
+            convertedFromAudio?.videoId == owner && convertedVideoId == song.videoId ->
+                convertedFromAudio
+            convertedFromVideo?.videoId == owner && convertedAudioId == song.videoId ->
+                convertedFromVideo
+            pendingVersionSourceId == owner && pendingVersionTargetId == song.videoId ->
+                convertedFromAudio ?: convertedFromVideo
+            else -> null
         }
+        if (pairSource != null && lyrics != null) {
+            val sourceMs = pairSource.durationMillis()
+            val targetMs = player.durationMs.takeIf { it > 0L } ?: song.durationMillis()
+            val offset = VersionAudioAligner.getCachedOffsetMs(owner!!, song.videoId)
+            val map = YtMusicRepository.versionTimeMap(owner, song.videoId)
+            val mapShift = map?.let { kotlin.math.abs(it.map(60_000L) - 60_000L) }
+            val aligned = sourceMs > 0L && targetMs > 0L &&
+                kotlin.math.abs(sourceMs - targetMs) <= 2_000L &&
+                (offset == null || kotlin.math.abs(offset) <= 1_000L) &&
+                (mapShift == null || mapShift <= 1_000L)
+            if (aligned) return@LaunchedEffect
+        }
+        lyricsOwnerId = song.videoId
+        viewModel.loadLyrics(
+            song.videoId,
+            song.title,
+            song.artist,
+            player.durationMs.takeIf { ms -> ms > 0L } ?: song.durationMillis(),
+            song.albumName,
+            song.localUri,
+        )
     }
 
     val (
