@@ -256,6 +256,13 @@ internal fun GlassStageArtwork(
             )
             var videoRendered by remember(artworkIdentity) { mutableStateOf(false) }
             val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            val videoUnavailableText = stringResource(R.string.no_video_version)
+            LaunchedEffect(videoId, isVideo, videoId in videoUnavailable) {
+                if (isVideo && videoId in videoUnavailable) {
+                    Toast.makeText(context, videoUnavailableText, Toast.LENGTH_SHORT).show()
+                }
+            }
             val shownVideo = GlassStageArtworkPolicy.videoShown(isVideo, videoRendered)
             // Audio identity always owns this layer; a video still is
             // only a placeholder while Video mode has no frame yet.
