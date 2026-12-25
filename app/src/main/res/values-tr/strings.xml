@@ -1323,6 +1323,7 @@
     <string name="videos">Videolar</string>
     <string name="cached_videos_empty">Henüz önbelleğe alınmış video yok. Oynattığınız resmi müzik videoları burada görünür.</string>
     <string name="library_card_image">Kart resmi</string>
+    <string name="change_image">Resmi değiştir</string>
     <string name="cached_song_partial">Kısmi</string>
     <string name="remove_from_cache">Önbellekten kaldır</string>
     <string name="cached_song_remove">Kaldır</string>

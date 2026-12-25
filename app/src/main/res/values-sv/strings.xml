@@ -1243,6 +1243,7 @@
     <string name="videos">Videor</string>
     <string name="cached_videos_empty">Inga cachade videor ännu. Officiella musikvideor du spelar visas här.</string>
     <string name="library_card_image">Kortbild</string>
+    <string name="change_image">Byt bild</string>
     <string name="cached_song_partial">Delvis</string>
     <string name="remove_from_cache">Ta bort från cache</string>
     <string name="remove_from_history">Ta bort från historik</string>

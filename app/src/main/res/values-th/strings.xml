@@ -1349,6 +1349,7 @@
     <string name="videos">วิดีโอ</string>
     <string name="cached_videos_empty">ยังไม่มีวิดีโอในแคช มิวสิกวิดีโออย่างเป็นทางการที่คุณเล่นจะแสดงที่นี่</string>
     <string name="library_card_image">รูปภาพการ์ด</string>
+    <string name="change_image">เปลี่ยนรูปภาพ</string>
     <string name="cached_song_partial">บางส่วน</string>
     <string name="remove_from_cache">นำออกจากแคช</string>
     <string name="cached_song_remove">นำออก</string>

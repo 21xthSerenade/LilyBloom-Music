@@ -1343,6 +1343,7 @@
     <string name="videos">视频</string>
     <string name="cached_videos_empty">暂无缓存视频。你播放的官方音乐视频会显示在这里。</string>
     <string name="library_card_image">卡片图片</string>
+    <string name="change_image">更换图片</string>
     <string name="cached_song_partial">部分</string>
     <string name="remove_from_cache">从缓存中移除</string>
     <string name="cached_song_remove">移除</string>

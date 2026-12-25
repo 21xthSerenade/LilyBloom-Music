@@ -341,6 +341,7 @@ import com.lilybloom.music.ui.components.FrostedTopBar
 import com.lilybloom.music.ui.components.LastfmLoginAlert
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -804,6 +805,7 @@ private fun LilyBloomApp(
     var browseRenameInSheet by remember { mutableStateOf(false) }
     /** The playlist whose local cover is being changed, or null. */
     var coverTarget by remember { mutableStateOf<PlaylistCoverTarget?>(null) }
+    var libraryCardMenu by remember { mutableStateOf<ShelfItem?>(null) }
     /** The playlist being rearranged, or null when the reorder page is shut. */
     var reorderTarget by remember { mutableStateOf<UserPlaylist?>(null) }
     /** Its entries as YouTube has them now — fetched fresh when the sheet opens. */
@@ -3027,12 +3029,7 @@ private fun LilyBloomApp(
                                 ),
                                 onLinkLongPress = { item ->
                                     if (item.browseId in setOf("local:downloads", "local:all", CACHE_FOLDER_BROWSE_ID)) {
-                                        coverTarget = PlaylistCoverTarget(
-                                            rawId = item.browseId.orEmpty(),
-                                            title = item.title,
-                                            fallbackThumbnailUrl = null,
-                                            heading = context.getString(R.string.library_card_image),
-                                        )
+                                        libraryCardMenu = item
                                     }
                                 },
                                 deviceItems = libraryDeviceItems(downloadedReleases)
@@ -4368,6 +4365,55 @@ private fun LilyBloomApp(
                     browseMenuOrigin = null
                     browseMenuAnchor = null
                     browseRenameInSheet = false
+                }
+            }
+        }
+
+        libraryCardMenu?.let { item ->
+            val shape = RoundedCornerShape(24.dp)
+            Dialog(onDismissRequest = { libraryCardMenu = null }) {
+                Column(
+                    Modifier
+                        .width(300.dp)
+                        .then(
+                            if (LocalLiquidGlassEnabled.current) Modifier.liquidGlass(shape)
+                            else Modifier.background(MaterialTheme.colorScheme.surface, shape),
+                        )
+                        .padding(10.dp),
+                ) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.change_image),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            libraryCardMenu = null
+                            coverTarget = PlaylistCoverTarget(
+                                rawId = item.browseId.orEmpty(),
+                                title = item.title,
+                                fallbackThumbnailUrl = null,
+                                heading = context.getString(R.string.library_card_image),
+                            )
+                        }.padding(horizontal = 14.dp, vertical = 13.dp),
+                    )
+                    if (PlaylistCoverStore.hasCover(item.browseId)) {
+                        Text(
+                            text = stringResource(R.string.use_default_cover),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                libraryCardMenu = null
+                                scope.launch {
+                                    PlaylistCoverStore.reset(context, item.browseId)
+                                    showQueueNotice(context.getString(R.string.playlist_cover_reset))
+                                }
+                            }.padding(horizontal = 14.dp, vertical = 13.dp),
+                        )
+                    }
                 }
             }
         }

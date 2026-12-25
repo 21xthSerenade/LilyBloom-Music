@@ -1406,6 +1406,7 @@
     <string name="videos">Filmy</string>
     <string name="cached_videos_empty">Brak filmów w pamięci podręcznej. Odtwarzane oficjalne teledyski pojawią się tutaj.</string>
     <string name="library_card_image">Obraz karty</string>
+    <string name="change_image">Zmień obraz</string>
     <string name="cached_song_partial">Częściowo</string>
     <string name="remove_from_cache">Usuń z pamięci podręcznej</string>
     <string name="cached_song_remove">Usuń</string>

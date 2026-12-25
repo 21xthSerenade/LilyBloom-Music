@@ -1366,6 +1366,7 @@
     <string name="videos">Videos</string>
     <string name="cached_videos_empty">Noch keine Videos im Cache. Offizielle Musikvideos, die du abspielst, erscheinen hier.</string>
     <string name="library_card_image">Kartenbild</string>
+    <string name="change_image">Bild ändern</string>
     <string name="cached_song_partial">Teilweise</string>
     <string name="remove_from_cache">Aus dem Cache entfernen</string>
     <string name="cached_song_remove">Entfernen</string>

@@ -1343,6 +1343,7 @@
     <string name="videos">影片</string>
     <string name="cached_videos_empty">暫無快取影片。你播放的官方音樂影片會顯示在這裡。</string>
     <string name="library_card_image">卡片圖片</string>
+    <string name="change_image">更換圖片</string>
     <string name="cached_song_partial">部分</string>
     <string name="remove_from_cache">從快取中移除</string>
     <string name="cached_song_remove">移除</string>

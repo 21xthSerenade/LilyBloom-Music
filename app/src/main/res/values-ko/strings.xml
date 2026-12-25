@@ -1261,6 +1261,7 @@
     <string name="videos">동영상</string>
     <string name="cached_videos_empty">아직 캐시된 동영상이 없습니다. 재생한 공식 뮤직비디오가 여기에 표시됩니다.</string>
     <string name="library_card_image">카드 이미지</string>
+    <string name="change_image">이미지 변경</string>
     <string name="show_cache_folder">캐시된 음악 폴더 표시</string>
     <string name="show_cache_folder_subtitle">YouTube와 JioSaavn에서 가져와 캐시로 저장한 음악이 든 \'캐시된 음악\' 폴더를 라이브러리에 추가합니다</string>
     <string name="song_cache_unlimited">무제한</string>
