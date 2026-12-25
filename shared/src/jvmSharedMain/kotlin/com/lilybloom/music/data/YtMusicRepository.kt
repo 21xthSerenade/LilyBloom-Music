@@ -51,7 +51,8 @@ object YtMusicRepository {
     private val versionTimeMaps = ConcurrentHashMap<Pair<String, String>, VersionTimeMap>()
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
-    fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
+    fun cachedVideoVersion(videoId: String): Song? =
+        videoVersionCache[videoId]?.takeIf { it.isOfficialMusicVideo }
 
     /** True only after a completed lookup found no distinct video version. */
     fun isVideoVersionMissing(videoId: String): Boolean = videoId in missingVideoVersions
@@ -63,6 +64,7 @@ object YtMusicRepository {
 
     /** Switching [audioId] back to video returns to [video], the row it was converted from. */
     fun rememberVideoVersion(audioId: String, video: Song) {
+        if (!video.isOfficialMusicVideo) return
         missingVideoVersions.remove(audioId)
         videoVersionCache[audioId] = video
     }
@@ -382,7 +384,7 @@ object YtMusicRepository {
     /** The inverse of [resolveAudio]: finds the video/music-video version of an audio-only. */
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
-        videoVersionCache[song.videoId]?.let { return it }
+        cachedVideoVersion(song.videoId)?.let { return it }
         if (song.videoId in missingVideoVersions) return null
         officialVersion(song, wantAudio = false)?.let { video ->
             missingVideoVersions.remove(song.videoId)
@@ -396,7 +398,8 @@ object YtMusicRepository {
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
-            TrackMatcher.best(candidates, target)?.let { match ->
+            val official = candidates.filter { it.isVideo && it.isOfficialMusicVideo }
+            TrackMatcher.best(official, target)?.let { match ->
                 Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
                 missingVideoVersions.remove(song.videoId)
                 videoVersionCache[song.videoId] = match

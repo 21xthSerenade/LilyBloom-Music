@@ -71,15 +71,15 @@ object MusicVideoEngine {
     private const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    private const val SEEK_DRIFT_MS = 650L
+    private const val SEEK_DRIFT_MS = 1_200L
     private const val IGNORE_DRIFT_MS = 25L
-    private const val SYNC_EVERY_MS = 400L
+    private const val SYNC_EVERY_MS = 700L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 2_500L
+    private const val SEEK_COOLDOWN_MS = 4_000L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
-    private const val RELEASE_GRACE_MS = 4_000L
+    private const val RELEASE_GRACE_MS = 60_000L
 
     /** Bounded ranges, for the same reason as the audio — see [ChunkedDataSource]. */
     private const val CHUNK_BYTES = 1L * 1024 * 1024
@@ -372,7 +372,7 @@ object MusicVideoEngine {
         }
         val exo = ensurePlayer(app)
         if (top() === view) {
-            _frameOn.value = null
+            if (_shownVideoId.value != loadedId) _frameOn.value = null
             exo.setVideoTextureView(view)
             repaint()
             markFrameWhenReady(view, exo)
@@ -403,8 +403,8 @@ object MusicVideoEngine {
         val id = loadedId ?: return
         val generation = loadGeneration
         scope.launch {
-            repeat(20) {
-                delay(300L)
+            repeat(60) {
+                delay(100L)
                 if (top() !== view || _frameOn.value === view) return@launch
                 if (loadedId != id || generation != loadGeneration || !sourceIsCurrent()) return@launch
                 if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
@@ -423,7 +423,7 @@ object MusicVideoEngine {
     )
         .setLoadControl(
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(8_000, 30_000, 1_500, 3_000)
+                .setBufferDurationsMs(12_000, 45_000, 800, 1_200)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build(),
         )
@@ -477,9 +477,11 @@ object MusicVideoEngine {
         }
         val song = if (surfaces.isEmpty()) null else wanted(raw)
         if (song == null) {
-            if (surfaces.isNotEmpty() || raw?.videoId != loadedId) unload()
+            retainLoaded()
             return
         }
+        releaseJob?.cancel()
+        releaseJob = null
         if (song.videoId == loadedId) {
             if (capFor(song.videoId) != loadedCap) load(song.videoId) else startSync()
             return
@@ -613,6 +615,7 @@ object MusicVideoEngine {
                         ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
                         videoId,
                         stream.height,
+                        segmented = false,
                     ),
                 ).createMediaSource(mediaItem)
             }
@@ -682,7 +685,21 @@ object MusicVideoEngine {
         return stream
     }
 
+    private fun retainLoaded() {
+        if (loadedId == null) return
+        player?.playWhenReady = false
+        syncJob?.cancel()
+        syncJob = null
+        if (releaseJob?.isActive == true) return
+        releaseJob = scope.launch {
+            delay(RELEASE_GRACE_MS)
+            if (rawWanted() == null) unload()
+        }
+    }
+
     private fun unload() {
+        releaseJob?.cancel()
+        releaseJob = null
         loadGeneration++
         sourceGeneration = -1
         watchdogJob?.cancel()
@@ -759,7 +776,7 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** How long a picture gets to land its first frame before the watchdog acts. */
-    private const val FIRST_FRAME_TIMEOUT_MS = 20_000L
+    private const val FIRST_FRAME_TIMEOUT_MS = 12_000L
 
     /** Heights to walk down when a picture will not decode or land. */
     private val LADDER = listOf(720, 480)

@@ -75,7 +75,16 @@ class VersionPairTest {
 
         assertEquals("omv1", pair.song.videoId)
         assertTrue(pair.song.isVideo)
+        assertTrue(pair.song.isOfficialMusicVideo)
         assertEquals(42_000L, pair.timeMap!!.map(30_000L))
+    }
+
+    @Test
+    fun userGeneratedVideoIsNotOffered() {
+        val upload = panel(
+            "ugc1", "Song (Lyrics)", "MUSIC_VIDEO_TYPE_UGC", "Random Channel • 10M views",
+        )
+        assertNull(InnertubeParser.parseVersionPair(wrapper(upload, audio), "atv1", wantAudio = false))
     }
 
     @Test

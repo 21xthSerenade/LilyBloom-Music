@@ -33,17 +33,20 @@ internal object MusicVideoCache {
         upstream: DataSource.Factory,
         videoId: String,
         height: Int,
+        segmented: Boolean = true,
     ): DataSource.Factory {
         val diskCache = cache ?: return upstream
         val keyFactory = CacheKeyFactory { spec ->
             val uri = spec.uri
-            val segment = listOfNotNull(
-                uri.lastPathSegment?.takeIf { it.isNotBlank() },
-                uri.getQueryParameter("itag")?.let { "itag$it" },
-                uri.getQueryParameter("sq")?.let { "sq$it" },
-                uri.getQueryParameter("range")?.let { "range$it" },
-                uri.getQueryParameter("ump")?.let { "ump$it" },
-            ).joinToString("-").ifBlank { "stream" }
+            val segment = if (segmented) {
+                listOfNotNull(
+                    uri.lastPathSegment?.takeIf { it.isNotBlank() },
+                    uri.getQueryParameter("itag")?.let { "itag$it" },
+                    uri.getQueryParameter("sq")?.let { "sq$it" },
+                ).joinToString("-").ifBlank { "stream" }
+            } else {
+                uri.getQueryParameter("itag")?.let { "itag$it" } ?: "stream"
+            }
             "music-video:$videoId:${height}p:$segment"
         }
         return CacheDataSource.Factory()

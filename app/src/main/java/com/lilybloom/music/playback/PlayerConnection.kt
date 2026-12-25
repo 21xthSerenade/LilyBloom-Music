@@ -232,6 +232,7 @@ fun Song.toSongBundle(): Bundle = bundleOf(
     "albumName" to albumName,
     "isVideo" to isVideo,
     "isVideoOrigin" to isVideoOrigin,
+    "isOfficialMusicVideo" to isOfficialMusicVideo,
     "setVideoId" to setVideoId,
     "fromAutoplay" to fromAutoplay,
     "radioName" to radioName,
@@ -278,6 +279,7 @@ fun songFromBundle(b: Bundle): Song {
         isExplicit = if (b.containsKey("isExplicit")) b.getBoolean("isExplicit") else null,
         queueTier = queueTier,
         queueEntryId = b.getString("queueEntryId"),
+        isOfficialMusicVideo = b.getBoolean("isOfficialMusicVideo"),
     )
 }
 
@@ -550,6 +552,7 @@ fun MediaItem.toSong() = Song(
     playbackSourceId = mediaMetadata.extras?.getString(EXTRA_PLAYBACK_SOURCE_ID),
     localUri = mediaMetadata.extras?.getString(EXTRA_LOCAL_URI),
     localPath = mediaMetadata.extras?.getString(EXTRA_LOCAL_PATH),
+    isOfficialMusicVideo = mediaMetadata.extras?.getBoolean(EXTRA_OFFICIAL_VIDEO) == true,
 )
 
 internal val mediaItemTiers = java.util.Collections.synchronizedMap(java.util.WeakHashMap<MediaItem, QueueTier>())
@@ -632,6 +635,7 @@ private const val EXTRA_SOURCE_QUALITY = "lilybloom.sourceQuality"
 private const val EXTRA_SOURCE_HI_RES = "lilybloom.sourceHiRes"
 private const val EXTRA_IS_VIDEO = "lilybloom.isVideo"
 private const val EXTRA_VIDEO_ORIGIN = "lilybloom.isVideoOrigin"
+private const val EXTRA_OFFICIAL_VIDEO = "lilybloom.isOfficialMusicVideo"
 private const val EXTRA_IS_PODCAST = "lilybloom.isPodcast"
 
 /** Set only on the replacement item produced by [QualityUpgrade]. */
@@ -728,6 +732,7 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_EXPLICIT to isExplicit,
                             EXTRA_IS_VIDEO to isVideo,
                             EXTRA_VIDEO_ORIGIN to isVideoOrigin,
+                            EXTRA_OFFICIAL_VIDEO to isOfficialMusicVideo,
                             EXTRA_IS_PODCAST to isPodcast,
                             EXTRA_SOURCE_QUALITY to sourceQuality,
                             EXTRA_SOURCE_HI_RES to sourceHiRes,

@@ -77,6 +77,8 @@ data class Song(
     val playbackSourceId: String? = null,
     /** Feedback token extracted from the watch-queue row's menu. */
     val feedbackToken: String? = null,
+    /** YouTube stated OMV for this row. */
+    val isOfficialMusicVideo: Boolean = false,
 ) {
     /** Legacy derived property: true if and only if [queueTier] is [QueueTier.AUTOPLAY]. */
     val fromAutoplay: Boolean get() = queueTier == QueueTier.AUTOPLAY

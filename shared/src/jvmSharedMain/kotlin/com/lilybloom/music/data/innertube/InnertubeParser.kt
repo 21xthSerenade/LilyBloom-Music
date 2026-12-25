@@ -572,6 +572,7 @@ object InnertubeParser {
             albumName = credits.albumName ?: fallback.albumName,
             setVideoId = renderer.o("playlistItemData").s("playlistSetVideoId"),
             isVideo = !episode && (rowType == "video" || (videoType ?: thumbnails.isNotSquare())),
+            isOfficialMusicVideo = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_OMV,
             isPodcast = episode,
             isExplicit = renderer.hasExplicitBadge(),
             feedbackToken = extractFeedbackToken(renderer),
@@ -674,6 +675,9 @@ object InnertubeParser {
             albumId = credits.albumId,
             albumName = credits.albumName,
             isVideo = rowType == "video" || (videoType ?: thumbnails.isNotSquare()),
+            isOfficialMusicVideo =
+                renderer.o("onTap").o("watchEndpoint").watchMusicVideoType() ==
+                    MUSIC_VIDEO_TYPE_OMV,
             isExplicit = renderer["subtitleBadges"].hasExplicitBadge(),
         )
     }
@@ -1011,6 +1015,7 @@ object InnertubeParser {
             albumId = credits.albumId,
             albumName = credits.albumName,
             isVideo = byline.any { it.contains("views", ignoreCase = true) },
+            isOfficialMusicVideo = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_OMV,
             isPodcast = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_PODCAST_EPISODE,
             isExplicit = renderer.hasExplicitBadge(),
         )
@@ -1018,7 +1023,8 @@ object InnertubeParser {
 
     /** The other version of [videoId] as YouTube Music itself pairs it. */
     fun parseVersionPair(root: JsonElement, videoId: String, wantAudio: Boolean): VersionPair? {
-        fun JsonObject.fits(): Boolean = musicVideoType()?.let { (it == MUSIC_VIDEO_TYPE_ATV) == wantAudio } ?: true
+        fun JsonObject.fits(): Boolean =
+            musicVideoType() == if (wantAudio) MUSIC_VIDEO_TYPE_ATV else MUSIC_VIDEO_TYPE_OMV
 
         collectRenderers(root, "playlistPanelVideoWrapperRenderer").forEach { wrapper ->
             val primary = wrapper.o("primaryRenderer").o("playlistPanelVideoRenderer") ?: return@forEach
@@ -1028,12 +1034,12 @@ object InnertubeParser {
             if (primary.s("videoId") == videoId) {
                 val match = counterparts.firstOrNull { it.renderer()?.fits() == true } ?: return@forEach
                 val song = panelSong(match.renderer() ?: return@forEach) ?: return@forEach
-                return VersionPair(song.copy(isVideo = !wantAudio), timeMapOf(match))
+                return VersionPair(song.copy(isVideo = !wantAudio, isOfficialMusicVideo = !wantAudio), timeMapOf(match))
             }
             val asCounterpart = counterparts.firstOrNull { it.renderer().s("videoId") == videoId } ?: return@forEach
             if (!primary.fits()) return@forEach
             val song = panelSong(primary) ?: return@forEach
-            return VersionPair(song.copy(isVideo = !wantAudio), timeMapOf(asCounterpart)?.inverted())
+            return VersionPair(song.copy(isVideo = !wantAudio, isOfficialMusicVideo = !wantAudio), timeMapOf(asCounterpart)?.inverted())
         }
         return null
     }
