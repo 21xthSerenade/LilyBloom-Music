@@ -438,7 +438,8 @@ fun GlassStageHost(
                 if (generation != target.generation || !isActive) return@launch
                 depthModelReady = modelReady
                 var usedModel = false
-                val cleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? = if (modelReady) {
+                val cleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? =
+                    if (modelReady && !MiGanInpainter.isSessionDisabled()) {
                     { photo, subject ->
                         MiGanInpainter.inpaint(context, photo, subject).also { cleaned ->
                             usedModel = cleaned != null
@@ -448,9 +449,9 @@ fun GlassStageHost(
                             }
                         }
                     }
-                } else {
-                    null
-                }
+                    } else {
+                        null
+                    }
                 val result = runCatching { cutOutPerson(bitmap, cleaner) }.getOrNull()
                 if (generation != target.generation || !isActive) return@launch
                 if (result != null) {

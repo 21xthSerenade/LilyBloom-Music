@@ -38,6 +38,22 @@ internal object MiGanInpainter {
     @Volatile
     private var verifiedSignature: String? = null
 
+    @Volatile
+    private var sessionDisabled = false
+
+    fun isSessionDisabled(): Boolean = sessionDisabled
+
+    private fun noteFailure(e: Throwable) {
+        var cause: Throwable? = e
+        while (cause != null) {
+            if (cause is OutOfMemoryError) {
+                sessionDisabled = true
+                return
+            }
+            cause = cause.cause
+        }
+    }
+
     fun modelFile(context: Context): File =
         File(File(context.filesDir, "models"), "migan_fp16.tflite")
 
@@ -58,6 +74,7 @@ internal object MiGanInpainter {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            noteFailure(e)
             false
         }
     }
@@ -122,6 +139,7 @@ internal object MiGanInpainter {
                 true
             }
         } catch (e: Throwable) {
+            noteFailure(e)
             runCatching { partial.delete() }
             if (e is CancellationException) throw e
             false
@@ -132,24 +150,48 @@ internal object MiGanInpainter {
 
     /** Inpaints only the dilated subject hole, focused on a crop around it. */
     suspend fun inpaint(context: Context, photo: Bitmap, subject: Bitmap): Bitmap? {
+        if (sessionDisabled) return null
         return try {
             if (photo.width != subject.width || photo.height != subject.height) return null
             if (!isModelReady(context)) return null
             val prepared = withContext(Dispatchers.Default) {
-                runCatching { prepare(photo, subject) }.getOrNull()
+                try {
+                    prepare(photo, subject)
+                } catch (e: Throwable) {
+                    noteFailure(e)
+                    null
+                }
             } ?: return null
             val output = withContext(Dispatchers.IO) {
-                runCatching { runModel(context, prepared.input) }.getOrNull()
-                    ?: runCatching {
+                val gpuOutput = try {
+                    runModel(context, prepared.input)
+                } catch (e: Throwable) {
+                    noteFailure(e)
+                    null
+                }
+                gpuOutput ?: if (sessionDisabled) {
+                    null
+                } else {
+                    try {
                         runModel(context, prepared.input, cpuOnly = true)
-                    }.getOrNull()
+                    } catch (e: Throwable) {
+                        noteFailure(e)
+                        null
+                    }
+                }
             } ?: return null
             withContext(Dispatchers.Default) {
-                runCatching { composite(photo, prepared, output) }.getOrNull()
+                try {
+                    composite(photo, prepared, output)
+                } catch (e: Throwable) {
+                    noteFailure(e)
+                    null
+                }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            noteFailure(e)
             null
         }
     }
