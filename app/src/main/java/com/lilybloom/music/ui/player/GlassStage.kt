@@ -246,7 +246,7 @@ fun GlassStageHost(
     var lastMode by remember { mutableStateOf(
         runCatching { GlassStageMode.valueOf(prefs.getString("last_mode", null) ?: "") }
             .getOrDefault(GlassStageMode.Portrait)) }
-    val style = GlassStageStyle.Liquid
+    var style = GlassStageStyle.Liquid
     var source by remember { mutableStateOf(
         runCatching { GlassStageSource.valueOf(prefs.getString("source", null) ?: "") }
             .getOrDefault(GlassStageSource.Cover)) }
@@ -270,6 +270,11 @@ fun GlassStageHost(
         offsetX = prefs.getFloat("photo_offset_x", 0f)
         offsetY = prefs.getFloat("photo_offset_y", 0f)
     } }
+    style = if (photo.bitmap?.let { photoLuminance(it) > 0.68f } == true) {
+        GlassStageStyle.DarkLiquid
+    } else {
+        GlassStageStyle.Liquid
+    }
     LaunchedEffect(lastMode, source, depth, motion3d, panelTab) {
         prefs.edit().putString("last_mode", lastMode.name).putString("source", source.name)
             .putBoolean("depth", depth).putBoolean("motion3d", motion3d)
@@ -1013,6 +1018,28 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
     return tiltState
 }
 
+/** Mean luminance from a coarse sample, for adaptive contrast only. */
+private fun photoLuminance(bitmap: Bitmap): Float {
+    val stepX = (bitmap.width / 32).coerceAtLeast(1)
+    val stepY = (bitmap.height / 32).coerceAtLeast(1)
+    var total = 0f
+    var count = 0
+    var y = 0
+    while (y < bitmap.height) {
+        var x = 0
+        while (x < bitmap.width) {
+            val pixel = bitmap.getPixel(x, y)
+            total += 0.2126f * android.graphics.Color.red(pixel) / 255f +
+                0.7152f * android.graphics.Color.green(pixel) / 255f +
+                0.0722f * android.graphics.Color.blue(pixel) / 255f
+            count++
+            x += stepX
+        }
+        y += stepY
+    }
+    return if (count == 0) 0f else total / count
+}
+
 /** Landscape photos cover the scene; portrait photos stay whole in the centre. */
 private data class FitRect(val left: Float, val top: Float, val width: Float, val height: Float)
 
@@ -1120,7 +1147,19 @@ private fun GlassStageBase(
                     .graphicsLayer { translationX = tilt.value.x * -17f; translationY = tilt.value.y * -12f; scaleX = 1.10f; scaleY = 1.10f },
             )
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
+        val luminance = remember(bitmap) { photoLuminance(bitmap) }
+        val scrimAlpha = (0.18f + (luminance - 0.55f).coerceAtLeast(0f) * 0.62f)
+            .coerceIn(0.18f, 0.46f)
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(
+                    0f to Color.Black.copy(alpha = scrimAlpha),
+                    0.42f to Color.Black.copy(alpha = scrimAlpha * 0.55f),
+                    0.68f to Color.Black.copy(alpha = scrimAlpha * 0.72f),
+                    1f to Color.Black.copy(alpha = scrimAlpha),
+                ),
+            ),
+        )
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
         val base = fitRect(bitmap, boxW, boxH)
         // Framing moves the whole canvas, background and subject together.
