@@ -1142,21 +1142,35 @@ private fun LilyBloomApp(
     val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
     val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
     var lyricsOwnerId by remember { mutableStateOf<String?>(null) }
+    // Audio/Video pair identity, kept both ways so returning never refetches.
+    var lyricsPair by remember { mutableStateOf<Pair<Song, String>?>(null) }
+    var lyricsSettingsKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(
         player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
         lyricsSourceOrder, prioritizeSyllableSync,
     ) {
         val song = player.song ?: return@LaunchedEffect
         val owner = lyricsOwnerId
+        val settingsKey = "$syncedLyricsEnabled|$lyricsSources|" +
+            "$lyricsSourceOrder|$prioritizeSyllableSync"
+        // Same owner with lyrics in hand: duration ticks never refetch.
+        if (owner == song.videoId && lyrics != null &&
+            lyricsSettingsKey == settingsKey
+        ) {
+            return@LaunchedEffect
+        }
         // Audio/Video pair: keep the same lyrics when timers align.
+        val pair = lyricsPair
         val pairSource = when {
             owner == null || owner == song.videoId -> null
+            pair != null && pair.first.videoId == owner && pair.second == song.videoId ->
+                pair.first
+            pair != null && pair.second == owner && pair.first.videoId == song.videoId ->
+                pair.first
             convertedFromAudio?.videoId == owner && convertedVideoId == song.videoId ->
                 convertedFromAudio
             convertedFromVideo?.videoId == owner && convertedAudioId == song.videoId ->
                 convertedFromVideo
-            pendingVersionSourceId == owner && pendingVersionTargetId == song.videoId ->
-                convertedFromAudio ?: convertedFromVideo
             else -> null
         }
         if (pairSource != null && lyrics != null) {
@@ -1169,9 +1183,15 @@ private fun LilyBloomApp(
                 kotlin.math.abs(sourceMs - targetMs) <= 2_000L &&
                 (offset == null || kotlin.math.abs(offset) <= 1_000L) &&
                 (mapShift == null || mapShift <= 1_000L)
-            if (aligned) return@LaunchedEffect
+            if (aligned) {
+                // Adopt the pair side as owner; lyrics stay untouched.
+                lyricsOwnerId = song.videoId
+                lyricsSettingsKey = settingsKey
+                return@LaunchedEffect
+            }
         }
         lyricsOwnerId = song.videoId
+        lyricsSettingsKey = settingsKey
         viewModel.loadLyrics(
             song.videoId,
             song.title,
@@ -1313,6 +1333,7 @@ private fun LilyBloomApp(
 
             convertedFromVideo = song
             convertedAudioId = audio.videoId
+            lyricsPair = song to audio.videoId
             TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
             val target = audio.copy(
                 // Only the artwork mode changes; cover and labels stay.
@@ -1391,6 +1412,7 @@ private fun LilyBloomApp(
 
             convertedFromAudio = song
             convertedVideoId = video.videoId
+            lyricsPair = song to video.videoId
             TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
             val target = video.copy(
                 title = song.title,
@@ -2683,6 +2705,7 @@ private fun LilyBloomApp(
                         } else if (page != null) {
                             DetailRoutePage(
                                 page = page,
+                                onCollectionImageMenu = { libraryCardMenu = it },
                                 savedCollections = savedCollections,
                                 localFolderStates = localFolderStates,
                                 folderSortOf = folderSortOf,
@@ -3070,11 +3093,6 @@ private fun LilyBloomApp(
                                 links = libraryLinks(
                                     historyCount = (historyState as? UiState.Success)?.data?.size,
                                 ),
-                                onLinkLongPress = { item ->
-                                    if (item.browseId in setOf("local:downloads", "local:all", CACHE_FOLDER_BROWSE_ID)) {
-                                        libraryCardMenu = item
-                                    }
-                                },
                                 deviceItems = libraryDeviceItems(downloadedReleases)
                                     .map { it.withPlaylistCover() } + localPlaylistItems,
                             )
@@ -5375,6 +5393,7 @@ private fun LibraryRoutesPage(
 @Composable
 private fun DetailRoutePage(
     page: DetailPage,
+    onCollectionImageMenu: (ShelfItem) -> Unit,
     savedCollections: Map<String, SavedCollection>,
     localFolderStates: MutableMap<String, LocalFolderState>,
     folderSortOf: (String) -> LocalMusicSort,
@@ -5530,6 +5549,21 @@ private fun DetailRoutePage(
     }
     DetailScreen(
         page = pageWithCover,
+        onCollectionImageMenu = if (page.browseId in PlaylistCoverStore.LIBRARY_CARD_IDS) {
+            {
+                onCollectionImageMenu(
+                    ShelfItem(
+                        title = page.title,
+                        subtitle = page.subtitle,
+                        thumbnailUrl = null,
+                        videoId = null,
+                        browseId = page.browseId,
+                    ),
+                )
+            }
+        } else {
+            null
+        },
         currentSong = player.song,
         isPlaying = player.isPlaying,
         listState = pageDetailListState,

@@ -65,7 +65,6 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
         icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud,
         count: Int? = null,
         image: String? = null,
-        editableImage: Boolean = false,
     ) = LibraryLink(
         item = ShelfItem(
             title = title,
@@ -76,7 +75,6 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
         ),
         icon = icon,
         count = count,
-        editableImage = editableImage,
     )
     return listOfNotNull(
         link(
@@ -85,7 +83,6 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             "local:downloads",
             count = downloads.size,
             image = downloadsImage,
-            editableImage = true,
         ),
         link(
             stringResource(R.string.local_music),
@@ -93,7 +90,6 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             "local:all",
             count = localCount,
             image = localImage,
-            editableImage = true,
         ),
         link(
             stringResource(R.string.cached_songs),
@@ -101,7 +97,6 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             CACHE_FOLDER_BROWSE_ID,
             count = cachedCount,
             image = cacheImage,
-            editableImage = true,
         ),
         link(
             stringResource(R.string.poster_title),

@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -99,7 +97,6 @@ fun LibraryScreen(
     contentPadding: PaddingValues,
     /** The device's folders — downloads, local files. */
     links: List<LibraryLink>,
-    onLinkLongPress: (ShelfItem) -> Unit = {},
     /** The "On device" shelf under that list: the releases kept on this device whole. */
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
@@ -153,7 +150,7 @@ fun LibraryScreen(
             item(key = "replay") { replay() }
             item(key = "streak") { streak() }
             if (links.isNotEmpty()) {
-                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick, onLongPress = onLinkLongPress) }
+                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
             if (deviceItems.isNotEmpty()) {
                 item(key = "shelf:$onDevice") {
@@ -247,8 +244,6 @@ data class LibraryLink(
     val logo: DrawableResource? = null,
     /** How many songs the folder holds, when the platform can count them cheaply. */
     val count: Int? = null,
-    /** Shows the cover menu pill for a custom card image. */
-    val editableImage: Boolean = false,
 )
 
 /** A section heading for Library and Radio: title, optional subtitle. */
@@ -354,7 +349,6 @@ private val PRIMARY_LINK_IDS = setOf("local:downloads", "local:all", "local:cach
 private fun LibraryLinkList(
     links: List<LibraryLink>,
     onClick: (ShelfItem) -> Unit,
-    onLongPress: (ShelfItem) -> Unit,
 ) {
     val tiles = links.filter { it.item.browseId in PRIMARY_LINK_IDS }
     val rows = links.filter { it.item.browseId !in PRIMARY_LINK_IDS }
@@ -368,7 +362,6 @@ private fun LibraryLinkList(
                     LibraryLinkTile(
                         link,
                         onClick = { onClick(link.item) },
-                        onLongPress = { onLongPress(link.item) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -402,13 +395,11 @@ private fun LibraryLinkList(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 /** One large folder tile: neutral glyph disc, name, and its count (or subtitle). */
 @Composable
 private fun LibraryLinkTile(
     link: LibraryLink,
     onClick: () -> Unit,
-    onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
@@ -419,7 +410,7 @@ private fun LibraryLinkTile(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
+            .clickable(onClick = onClick),
     ) {
         if (image != null) {
             AsyncImage(
@@ -455,36 +446,6 @@ private fun LibraryLinkTile(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-        if (link.editableImage) {
-            val pillBg = if (image != null) Color.Black.copy(alpha = 0.38f)
-                else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)
-            val pillInk = if (image != null) Color.White
-                else MaterialTheme.colorScheme.onBackground
-            val pillBorder = if (image != null) Color.White.copy(alpha = 0.25f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-            Box(
-                Modifier.align(Alignment.TopEnd).size(width = 48.dp, height = 40.dp)
-                    .combinedClickable(onClick = onLongPress, onLongClick = onLongPress)
-                    .padding(6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.size(width = 36.dp, height = 28.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(pillBg, RoundedCornerShape(50))
-                        .border(1.dp, pillBorder, RoundedCornerShape(50)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.MoreHoriz,
-                        contentDescription = link.item.title + ", " +
-                            stringResource(Res.string.more),
-                        tint = pillInk,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
         }
     }
 }

@@ -25,6 +25,7 @@ import com.lilybloom.music.ui.components.FadingText
 import com.lilybloom.music.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,6 +58,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Check
 import com.lilybloom.music.data.model.LibraryState
 import androidx.compose.material.icons.rounded.Close
@@ -355,6 +357,8 @@ fun DetailScreen(
     onOpenPoster: ((List<Song>) -> Unit)? = null,
     /** Opens the lyric video studio for the one song picked from this playlist. */
     onOpenLyricVideo: ((Song) -> Unit)? = null,
+    /** Collection artwork menu; only Downloads, Local Music, Cached Songs. */
+    onCollectionImageMenu: (() -> Unit)? = null,
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     val folderSort = folder?.sort
@@ -606,6 +610,7 @@ fun DetailScreen(
                         onToggleLibrary = onToggleLibrary,
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
                         shortcut = shortcutUi,
+                        onCollectionImageMenu = onCollectionImageMenu,
                     )
                 }
             }
@@ -983,6 +988,33 @@ fun DetailScreen(
 }
 }
 
+/** The artwork menu pill inside a collection header. */
+@Composable
+private fun BoxScope.CollectionImageMenuPill(onClick: () -> Unit, topPadding: Dp) {
+    Box(
+        Modifier.align(Alignment.TopEnd).padding(top = topPadding, end = 10.dp)
+            .size(width = 48.dp, height = 40.dp)
+            .clickable(onClick = onClick)
+            .padding(6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(width = 36.dp, height = 28.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.Black.copy(alpha = 0.38f), RoundedCornerShape(50))
+                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.MoreHoriz,
+                contentDescription = stringResource(R.string.more),
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
 /** An album or playlist, laid out as Apple Music does. */
 @Composable
 private fun ReleaseHeader(
@@ -1001,6 +1033,7 @@ private fun ReleaseHeader(
     onDownloadAll: (() -> Unit)? = null,
     /** A playlist's create shortcut, beside the plus. */
     shortcut: PlaylistShortcutUi? = null,
+    onCollectionImageMenu: (() -> Unit)? = null,
 ) {
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
     val artist = songs.firstOrNull()
@@ -1069,6 +1102,9 @@ private fun ReleaseHeader(
                         modifier = Modifier.matchParentSize(),
                     )
                 }
+                onCollectionImageMenu?.let {
+                    CollectionImageMenuPill(it, topPadding = topBarContentPadding() + 10.dp)
+                }
             }
         } else Box(
             Modifier
@@ -1098,6 +1134,9 @@ private fun ReleaseHeader(
                     isPlaying = true,
                     modifier = Modifier.matchParentSize(),
                 )
+            }
+            onCollectionImageMenu?.let {
+                CollectionImageMenuPill(it, topPadding = 10.dp)
             }
         }
 
