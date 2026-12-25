@@ -1621,8 +1621,10 @@ private fun GlassStagePanel(
                         )
                         .background(
                             Brush.verticalGradient(
-                                Color.Black.copy(alpha = 0.34f),
-                                Color.Black.copy(alpha = 0.22f),
+                                listOf(
+                                    Color.Black.copy(alpha = 0.34f),
+                                    Color.Black.copy(alpha = 0.22f),
+                                ),
                             ),
                             RoundedCornerShape(28.dp),
                         )
