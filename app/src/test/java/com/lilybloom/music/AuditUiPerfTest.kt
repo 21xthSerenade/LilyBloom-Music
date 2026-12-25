@@ -160,6 +160,8 @@ class AuditUiPerfTest {
     fun `lyric measure cache key covers density and font scale`() {
         val base = LyricMeasureKey(
             index = 3,
+            mainText = "line",
+            subText = null,
             current = false,
             textWidthPx = 600,
             density = 2f,
