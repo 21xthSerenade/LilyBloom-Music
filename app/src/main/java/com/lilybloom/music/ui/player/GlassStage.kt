@@ -1013,16 +1013,21 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
     return tiltState
 }
 
-/** Fitted photo rect inside the scene; portrait keeps to the middle band. */
+/** Landscape photos cover the scene; portrait photos stay whole in the centre. */
 private data class FitRect(val left: Float, val top: Float, val width: Float, val height: Float)
 
+private fun isLandscapePhoto(bitmap: Bitmap): Boolean =
+    bitmap.width >= bitmap.height * 1.2f
+
 private fun fitRect(bitmap: Bitmap, boxW: Float, boxH: Float): FitRect {
-    val bandTop = 0f
-    val bandH = boxH
-    val scale = minOf(boxW / bitmap.width, bandH / bitmap.height)
+    val scale = if (isLandscapePhoto(bitmap)) {
+        maxOf(boxW / bitmap.width, boxH / bitmap.height)
+    } else {
+        minOf(boxW / bitmap.width, boxH / bitmap.height)
+    }
     val w = bitmap.width * scale
     val h = bitmap.height * scale
-    return FitRect((boxW - w) / 2f, bandTop + (bandH - h) / 2f, w, h)
+    return FitRect((boxW - w) / 2f, (boxH - h) / 2f, w, h)
 }
 
 /** Gradient alpha on every edge, so the fitted photo blends into the fill. */
@@ -1103,16 +1108,18 @@ private fun GlassStageBase(
         val dens = LocalDensity.current
         val boxW = with(dens) { maxWidth.toPx() }
         val boxH = with(dens) { maxHeight.toPx() }
-        // Blurred fill covers every leftover side; with depth on it is the
-        // cleaned background, never the original subject blurred behind.
-        val fillBitmap = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
-        Image(
-            bitmap = fillBitmap.asImageBitmap(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(34.dp)
-                .graphicsLayer { translationX = tilt.value.x * -17f; translationY = tilt.value.y * -12f; scaleX = 1.10f; scaleY = 1.10f },
-        )
+        val landscapeCover = isLandscapePhoto(bitmap)
+        if (!landscapeCover) {
+            // Portrait only: blurred fill covers the leftover sides.
+            val fillBitmap = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
+            Image(
+                bitmap = fillBitmap.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(34.dp)
+                    .graphicsLayer { translationX = tilt.value.x * -17f; translationY = tilt.value.y * -12f; scaleX = 1.10f; scaleY = 1.10f },
+            )
+        }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
         val base = fitRect(bitmap, boxW, boxH)
@@ -1129,10 +1136,14 @@ private fun GlassStageBase(
             modifier = Modifier
                 .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
                 .size(with(dens) { rect.width.toDp() }, with(dens) { rect.height.toDp() })
-                .featherEdges(0.08f)
+                .then(if (landscapeCover) Modifier else Modifier.featherEdges(0.08f))
                 .graphicsLayer {
                     translationX = tilt.value.x * -12f
                     translationY = tilt.value.y * -9f
+                    if (landscapeCover) {
+                        scaleX = 1.04f
+                        scaleY = 1.04f
+                    }
                 },
         )
         val cutout = photo.cutout
@@ -2140,7 +2151,10 @@ private fun GlassStageFraming(
                             with(density) { (base.width * scale).toDp() },
                             with(density) { (base.height * scale).toDp() },
                         )
-                        .featherEdges(0.08f),
+                        .then(
+                            if (isLandscapePhoto(bitmap)) Modifier
+                            else Modifier.featherEdges(0.08f),
+                        ),
                 )
             }
         }
