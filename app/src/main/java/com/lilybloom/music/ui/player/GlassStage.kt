@@ -271,7 +271,7 @@ fun GlassStageHost(
         offsetX = prefs.getFloat("photo_offset_x", 0f)
         offsetY = prefs.getFloat("photo_offset_y", 0f)
     } }
-    style = if (photo.bitmap?.let { photoLuminance(it) > 0.68f } == true) {
+    style = if (photo.bitmap?.let { photoLuminance(it) > 0.78f } == true) {
         GlassStageStyle.DarkLiquid
     } else {
         GlassStageStyle.Liquid
@@ -1149,8 +1149,8 @@ private fun GlassStageBase(
             )
         }
         val luminance = remember(bitmap) { photoLuminance(bitmap) }
-        val scrimAlpha = (0.18f + (luminance - 0.55f).coerceAtLeast(0f) * 0.62f)
-            .coerceIn(0.18f, 0.46f)
+        val brightShare = ((luminance - 0.72f) / 0.23f).coerceIn(0f, 1f)
+        val scrimAlpha = 0.18f + brightShare * 0.28f
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(
