@@ -2609,4 +2609,5 @@
     <string name="glass_stage_depth_model_fallback">Das Tiefenmodell konnte nicht verwendet werden, daher wird der bisherige verschwommene Hintergrund verwendet.</string>
     <string name="glass_stage_depth_model_cancelled">Download abgebrochen, daher wird der bisherige verschwommene Hintergrund verwendet.</string>
     <string name="lyric_motion_save">Speichern</string>
+    <string name="glass_stage_download_model">Modell herunterladen</string>
 </resources>

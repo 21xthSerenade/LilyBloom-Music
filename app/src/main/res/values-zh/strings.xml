@@ -2580,4 +2580,5 @@
     <string name="glass_stage_depth_model_fallback">无法使用深度模型，因此正在使用之前的模糊背景。</string>
     <string name="glass_stage_depth_model_cancelled">下载已取消，因此正在使用之前的模糊背景。</string>
     <string name="lyric_motion_save">保存</string>
+    <string name="glass_stage_download_model">下载模型</string>
 </resources>

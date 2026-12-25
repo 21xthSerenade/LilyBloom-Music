@@ -2566,4 +2566,5 @@
     <string name="glass_stage_depth_model_fallback">Derinlik modeli kullanılamadı, bu yüzden önceki bulanık arka plan kullanılıyor.</string>
     <string name="glass_stage_depth_model_cancelled">İndirme iptal edildi, bu yüzden önceki bulanık arka plan kullanılıyor.</string>
     <string name="lyric_motion_save">Kaydet</string>
+    <string name="glass_stage_download_model">Modeli indir</string>
 </resources>

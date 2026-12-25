@@ -2586,4 +2586,5 @@
     <string name="glass_stage_depth_model_fallback">ใช้โมเดลความลึกไม่ได้ จึงใช้พื้นหลังเบลอแบบเดิม</string>
     <string name="glass_stage_depth_model_cancelled">ยกเลิกการดาวน์โหลดแล้ว จึงใช้พื้นหลังเบลอแบบเดิม</string>
     <string name="lyric_motion_save">บันทึก</string>
+    <string name="glass_stage_download_model">ดาวน์โหลดโมเดล</string>
 </resources>

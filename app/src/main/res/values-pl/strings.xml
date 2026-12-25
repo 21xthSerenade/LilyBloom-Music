@@ -2662,4 +2662,5 @@
     <string name="glass_stage_depth_model_fallback">Nie udało się użyć modelu głębi, więc używane jest poprzednie rozmyte tło.</string>
     <string name="glass_stage_depth_model_cancelled">Pobieranie anulowano, więc używane jest poprzednie rozmyte tło.</string>
     <string name="lyric_motion_save">Zapisz</string>
+    <string name="glass_stage_download_model">Pobierz model</string>
 </resources>

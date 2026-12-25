@@ -2586,4 +2586,5 @@
     <string name="glass_stage_depth_model_fallback">No se pudo usar el modelo de profundidad, así que se usa el fondo difuminado anterior.</string>
     <string name="glass_stage_depth_model_cancelled">Descarga cancelada, así que se usa el fondo difuminado anterior.</string>
     <string name="lyric_motion_save">Guardar</string>
+    <string name="glass_stage_download_model">Descargar modelo</string>
 </resources>

@@ -2456,4 +2456,5 @@
     <string name="glass_stage_depth_model_fallback">깊이 모델을 사용할 수 없어 기존 흐림 배경을 사용합니다.</string>
     <string name="glass_stage_depth_model_cancelled">다운로드가 취소되어 기존 흐림 배경을 사용합니다.</string>
     <string name="lyric_motion_save">저장</string>
+    <string name="glass_stage_download_model">모델 다운로드</string>
 </resources>

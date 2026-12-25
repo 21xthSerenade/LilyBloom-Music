@@ -2619,4 +2619,5 @@
     <string name="glass_stage_depth_model_fallback">Não foi possível usar o modelo de profundidade, então o fundo desfocado anterior está sendo usado.</string>
     <string name="glass_stage_depth_model_cancelled">Download cancelado, então o fundo desfocado anterior está sendo usado.</string>
     <string name="lyric_motion_save">Salvar</string>
+    <string name="glass_stage_download_model">Baixar modelo</string>
 </resources>

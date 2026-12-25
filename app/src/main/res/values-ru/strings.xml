@@ -2654,4 +2654,5 @@
     <string name="glass_stage_depth_model_fallback">Модель глубины не удалось использовать, поэтому применяется прежний размытый фон.</string>
     <string name="glass_stage_depth_model_cancelled">Загрузка отменена, поэтому применяется прежний размытый фон.</string>
     <string name="lyric_motion_save">Сохранить</string>
+    <string name="glass_stage_download_model">Скачать модель</string>
 </resources>

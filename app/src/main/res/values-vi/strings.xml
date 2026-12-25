@@ -2520,4 +2520,5 @@
     <string name="glass_stage_depth_model_fallback">Không thể dùng mô hình chiều sâu, nên nền mờ cũ đang được dùng.</string>
     <string name="glass_stage_depth_model_cancelled">Đã hủy tải xuống, nên nền mờ cũ đang được dùng.</string>
     <string name="lyric_motion_save">Lưu</string>
+    <string name="glass_stage_download_model">Tải mô hình</string>
 </resources>

@@ -266,6 +266,7 @@ fun GlassStageHost(
     var lyricSubLines by remember(song.videoId) { mutableStateOf<List<LyricLine>?>(null) }
     var lyricSubLoading by remember(song.videoId) { mutableStateOf(false) }
     var lyricSubJob by remember { mutableStateOf<Job?>(null) }
+    var depthModelReady by remember { mutableStateOf(false) }
     val photo = remember { GlassStagePhoto().apply {
         scale = prefs.getFloat("photo_scale", 1f)
         offsetX = prefs.getFloat("photo_offset_x", 0f)
@@ -336,7 +337,7 @@ fun GlassStageHost(
         }
         return Integer.toHexString(hash)
     }
-    fun startDepth(target: GlassStagePhoto) {
+    fun startDepth(target: GlassStagePhoto, forceModelDownload: Boolean = false) {
         val bitmap = target.bitmap ?: return
         target.job?.cancel()
         target.downloadJob?.cancel()
@@ -392,14 +393,16 @@ fun GlassStageHost(
                 }
                 var modelReady = MiGanInpainter.isModelReady(context)
                 val cachedBlur = readCached(blurBackgroundFile)
-                if (cachedBlur != null && !modelReady) {
+                if (cachedBlur != null && !modelReady && !forceModelDownload) {
                     if (generation != target.generation || !isActive) return@launch
                     target.cutout = cachedBlur
                     target.progress = 1f
                     target.depthState = GlassStageDepthState.Success
                     return@launch
                 }
-                if (!modelReady) {
+                if (!modelReady &&
+                    (forceModelDownload || !prefs.getBoolean("migan_download_declined", false))
+                ) {
                     target.modelDownloading = true
                     target.modelDownloaded = 0L
                     val download = async {
@@ -420,6 +423,9 @@ fun GlassStageHost(
                         target.downloadJob = null
                     }
                     if (!modelReady) {
+                        if (cancelled) {
+                            prefs.edit().putBoolean("migan_download_declined", true).apply()
+                        }
                         target.modelNotice = if (cancelled) {
                             R.string.glass_stage_depth_model_cancelled
                         } else {
@@ -428,6 +434,7 @@ fun GlassStageHost(
                     }
                 }
                 if (generation != target.generation || !isActive) return@launch
+                depthModelReady = modelReady
                 var usedModel = false
                 val cleaner: (suspend (Bitmap, Bitmap) -> Bitmap?)? = if (modelReady) {
                     { photo, subject ->
@@ -495,6 +502,55 @@ fun GlassStageHost(
         target.depthState = GlassStageDepthState.Cancelled
         target.progress = 0f
         target.cutout = null
+    }
+    fun downloadDepthModel() {
+        prefs.edit().putBoolean("migan_download_declined", false).apply()
+        if (photo.bitmap != null) {
+            startDepth(photo, forceModelDownload = true)
+            return
+        }
+        if (photo.modelDownloading) return
+        photo.modelNotice = null
+        photo.modelDownloading = true
+        photo.modelDownloaded = 0L
+        val download = scope.async {
+            MiGanInpainter.download(context) { downloaded, _ ->
+                photo.modelDownloaded = downloaded
+            }
+        }
+        photo.downloadJob = download
+        scope.launch {
+            var cancelled = false
+            val ready = try {
+                download.await()
+            } catch (e: CancellationException) {
+                cancelled = true
+                false
+            } finally {
+                photo.modelDownloading = false
+                photo.downloadJob = null
+            }
+            depthModelReady = ready
+            if (!ready) {
+                if (cancelled) {
+                    prefs.edit().putBoolean("migan_download_declined", true).apply()
+                }
+                photo.modelNotice = if (cancelled) {
+                    R.string.glass_stage_depth_model_cancelled
+                } else {
+                    R.string.glass_stage_depth_model_fallback
+                }
+            }
+        }
+    }
+    fun cancelDepthModelDownload() {
+        prefs.edit().putBoolean("migan_download_declined", true).apply()
+        photo.downloadJob?.cancel()
+    }
+    LaunchedEffect(stage, photo.modelDownloading) {
+        if (!photo.modelDownloading) {
+            depthModelReady = MiGanInpainter.isModelReady(context)
+        }
     }
     fun persistPhoto(bitmap: Bitmap) {
         scope.launch(Dispatchers.IO) {
@@ -707,6 +763,8 @@ fun GlassStageHost(
                 onPickPhoto = { launchPicker() },
                 onEditFraming = { stage = GlassStageStage.Framing },
                 onSkipDepth = { skipDepth(photo) },
+                depthModelReady = depthModelReady,
+                onDownloadModel = { downloadDepthModel() },
                 onRemovePhoto = {
                     skipDepth(photo)
                     photo.bitmap = null
@@ -731,7 +789,7 @@ fun GlassStageHost(
         }
         GlassStageStage.Active -> Unit
     }
-            GlassStageDepthModelOverlay(photo)
+            GlassStageDepthModelOverlay(photo, ::cancelDepthModelDownload)
             }
         }
         return
@@ -824,14 +882,17 @@ fun GlassStageHost(
                     onDismiss = { showModeMenu = false },
                 )
             }
-            GlassStageDepthModelOverlay(photo)
+            GlassStageDepthModelOverlay(photo, ::cancelDepthModelDownload)
         }
     }
 }
 
 /** Elegant one-time model download and honest fallback notice. */
 @Composable
-private fun GlassStageDepthModelOverlay(photo: GlassStagePhoto) {
+private fun GlassStageDepthModelOverlay(
+    photo: GlassStagePhoto,
+    onCancelDownload: () -> Unit,
+) {
     val notice = photo.modelNotice
     if (!photo.modelDownloading && notice == null) return
     val ink = glassStageSheetInk()
@@ -891,7 +952,7 @@ private fun GlassStageDepthModelOverlay(photo: GlassStagePhoto) {
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
                         .border(1.dp, ink.copy(alpha = 0.35f), RoundedCornerShape(50))
-                        .clickable { photo.downloadJob?.cancel() }
+                        .clickable(onClick = onCancelDownload)
                         .padding(horizontal = 22.dp, vertical = 10.dp),
                 ) {
                     Text(
@@ -1985,6 +2046,8 @@ private fun GlassStageSetup(
     photo: GlassStagePhoto,
     onApply: (GlassStageSource, Boolean, Boolean, Boolean) -> Unit,
     onSkipDepth: () -> Unit,
+    depthModelReady: Boolean,
+    onDownloadModel: () -> Unit,
     onPickPhoto: () -> Unit,
     onEditFraming: () -> Unit,
     onRemovePhoto: () -> Unit,
@@ -2133,6 +2196,14 @@ private fun GlassStageSetup(
                         pendingMotion, ink,
                     ) { pendingMotion = it }
                 }
+            }
+            if (!depthModelReady) {
+                GlassStageSetupButton(
+                    stringResource(R.string.glass_stage_download_model),
+                    ink, filled = false, enabled = !photo.modelDownloading,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).width(220.dp),
+                    onClick = onDownloadModel,
+                )
             }
             GlassStageSetupButton(
                 stringResource(

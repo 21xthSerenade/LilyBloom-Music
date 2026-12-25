@@ -2474,4 +2474,5 @@
     <string name="glass_stage_depth_model_fallback">Djupmodellen kunde inte användas, så den tidigare suddiga bakgrunden används.</string>
     <string name="glass_stage_depth_model_cancelled">Nedladdningen avbröts, så den tidigare suddiga bakgrunden används.</string>
     <string name="lyric_motion_save">Spara</string>
+    <string name="glass_stage_download_model">Ladda ned modell</string>
 </resources>

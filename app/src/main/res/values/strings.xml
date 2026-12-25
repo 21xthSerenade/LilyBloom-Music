@@ -2503,4 +2503,5 @@
     <string name="glass_stage_depth_model_fallback">The depth model could not be used, so the previous blurred background is being used.</string>
     <string name="glass_stage_depth_model_cancelled">Download cancelled, so the previous blurred background is being used.</string>
     <string name="lyric_motion_save">Save</string>
+    <string name="glass_stage_download_model">Download model</string>
 </resources>

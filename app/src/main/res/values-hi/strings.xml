@@ -2609,4 +2609,5 @@
     <string name="glass_stage_depth_model_fallback">डेप्थ मॉडल इस्तेमाल नहीं हो सका, इसलिए पिछली धुंधली पृष्ठभूमि इस्तेमाल हो रही है।</string>
     <string name="glass_stage_depth_model_cancelled">डाउनलोड रद्द कर दिया गया, इसलिए पिछली धुंधली पृष्ठभूमि इस्तेमाल हो रही है।</string>
     <string name="lyric_motion_save">सहेजें</string>
+    <string name="glass_stage_download_model">मॉडल डाउनलोड करें</string>
 </resources>

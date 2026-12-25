@@ -2553,4 +2553,5 @@
     <string name="glass_stage_depth_model_fallback">Non è stato possibile usare il modello di profondità, quindi viene usato lo sfondo sfocato precedente.</string>
     <string name="glass_stage_depth_model_cancelled">Download annullato, quindi viene usato lo sfondo sfocato precedente.</string>
     <string name="lyric_motion_save">Salva</string>
+    <string name="glass_stage_download_model">Scarica modello</string>
 </resources>
