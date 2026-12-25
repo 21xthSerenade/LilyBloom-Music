@@ -32,6 +32,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -135,6 +137,7 @@ import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.playback.PlaybackPosition
+import com.lilybloom.music.ui.player.MotionLyricLine
 import com.lilybloom.music.ui.components.GlassMaterial
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.components.LocalAppBackdrop
@@ -201,6 +204,9 @@ fun GlassStageHost(
     isVideo: Boolean = false,
     onSelectAudio: () -> Unit = {},
     onSelectVideo: () -> Unit = {},
+    videoSwitching: Boolean = false,
+    videoBuffering: Boolean = false,
+    bufferedPercentage: Int = 0,
     onClose: () -> Unit,
     onClassic: () -> Unit = onClose,
     startActive: Boolean = false,
@@ -333,9 +339,9 @@ fun GlassStageHost(
             try {
                 val dir = File(context.cacheDir, "glass-stage").apply { mkdirs() }
                 val key = photoKey(bitmap)
-                val personFile = File(dir, "$key-v3-person.png")
-                val backgroundFile = File(dir, "$key-v3-background.png")
-                val boundsFile = File(dir, "$key-v3-bounds.txt")
+                val personFile = File(dir, "$key-v4-person.png")
+                val backgroundFile = File(dir, "$key-v4-background.png")
+                val boundsFile = File(dir, "$key-v4-bounds.txt")
                 val cached = withContext(Dispatchers.IO) {
                     if (personFile.exists() && backgroundFile.exists() && boundsFile.exists()) {
                         val parts = runCatching {
@@ -638,27 +644,28 @@ fun GlassStageHost(
                         song, style, isPlaying, position, durationMs,
                         onPlayPause, onNext, onPrevious, onSeekFraction,
                         liked, onToggleLike, isVideo, onSelectAudio, onSelectVideo,
+                        videoSwitching, videoBuffering, bufferedPercentage,
                         onModeMenu = { showModeMenu = true },
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = 11f + tilt.value.x * -13f
-                            rotationX = -tilt.value.y * 9f
-                            translationX = tilt.value.x * 20f
-                            translationY = tilt.value.y * 15f
+                            rotationY = 11f + tilt.value.x * -8f
+                            rotationX = -tilt.value.y * 6f
+                            translationX = tilt.value.x * 13f
+                            translationY = tilt.value.y * 10f
                             cameraDistance = 12f * density
                         },
                     )
                     Spacer(Modifier.weight(1f))
                     GlassStagePanel(
-                        queue, queueIndex, lyrics, lyricSubLines, position, durationMs,
+                        queue, queueIndex, lyrics, lyricSubLines, position, durationMs, isPlaying,
                         onJumpTo, onSeekFraction, style, panelTab,
                         { panelTab = it },
                         lyricSubMode, lyricSubLoading, ::toggleLyricSub,
                         onSettings = { openSetup() },
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
-                            rotationY = -11f + tilt.value.x * 12f
-                            rotationX = -tilt.value.y * 9f
-                            translationX = tilt.value.x * 22f
-                            translationY = tilt.value.y * 15f
+                            rotationY = -11f + tilt.value.x * 8f
+                            rotationX = -tilt.value.y * 6f
+                            translationX = tilt.value.x * 14f
+                            translationY = tilt.value.y * 10f
                             cameraDistance = 12f * density
                         },
                     )
@@ -756,7 +763,7 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
                 baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.0002f
                 basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.0002f
                 fun axis(delta: Float): Float {
-                    val value = (delta / 0.23f).coerceIn(-1f, 1f)
+                    val value = (delta / 0.31f).coerceIn(-1f, 1f)
                     return if (kotlin.math.abs(value) < 0.012f) 0f else value
                 }
                 val target = Offset(
@@ -765,8 +772,8 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
                 )
                 // Low-pass smoothing: responsive, no jitter at rest.
                 tilt = Offset(
-                    tilt.x + (target.x - tilt.x) * 0.34f,
-                    tilt.y + (target.y - tilt.y) * 0.34f,
+                    tilt.x + (target.x - tilt.x) * 0.25f,
+                    tilt.y + (target.y - tilt.y) * 0.25f,
                 )
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -844,8 +851,8 @@ private fun GlassStageBase(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(30.dp)
                     .graphicsLayer {
-                        translationX = tilt.value.x * -26f
-                        translationY = tilt.value.y * -18f
+                        translationX = tilt.value.x * -17f
+                        translationY = tilt.value.y * -12f
                         scaleX = 1.08f
                         scaleY = 1.08f
                     },
@@ -859,8 +866,8 @@ private fun GlassStageBase(
                 modifier = Modifier.align(Alignment.Center).offset(x = (-24).dp)
                     .size(artSize).clip(RoundedCornerShape(20.dp))
                     .graphicsLayer {
-                        translationX = tilt.value.x * -30f
-                        translationY = tilt.value.y * -20f
+                        translationX = tilt.value.x * -19f
+                        translationY = tilt.value.y * -13f
                     },
             )
         }
@@ -870,13 +877,15 @@ private fun GlassStageBase(
         val dens = LocalDensity.current
         val boxW = with(dens) { maxWidth.toPx() }
         val boxH = with(dens) { maxHeight.toPx() }
-        // Blurred fill covers every leftover side; the sharp photo stays whole.
+        // Blurred fill covers every leftover side; with depth on it is the
+        // cleaned background, never the original subject blurred behind.
+        val fillBitmap = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
         Image(
-            bitmap = bitmap.asImageBitmap(),
+            bitmap = fillBitmap.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().blur(34.dp)
-                .graphicsLayer { translationX = tilt.value.x * -26f; translationY = tilt.value.y * -18f; scaleX = 1.10f; scaleY = 1.10f },
+                .graphicsLayer { translationX = tilt.value.x * -17f; translationY = tilt.value.y * -12f; scaleX = 1.10f; scaleY = 1.10f },
         )
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
         val fitted = if (depthOn) photo.cutout?.background ?: bitmap else bitmap
@@ -896,8 +905,8 @@ private fun GlassStageBase(
                 .size(with(dens) { rect.width.toDp() }, with(dens) { rect.height.toDp() })
                 .featherEdges(0.08f)
                 .graphicsLayer {
-                    translationX = tilt.value.x * -18f
-                    translationY = tilt.value.y * -13f
+                    translationX = tilt.value.x * -12f
+                    translationY = tilt.value.y * -9f
                 },
         )
         val cutout = photo.cutout
@@ -919,10 +928,10 @@ private fun GlassStageBase(
                         with(dens) { (rect.height * (b.bottom - b.top)).toDp() },
                     )
                     .graphicsLayer {
-                        rotationY = tilt.value.x * 7f
-                        rotationX = -tilt.value.y * 5f
-                        translationX = tilt.value.x * 38f
-                        translationY = tilt.value.y * 27f
+                        rotationY = tilt.value.x * 5f
+                        rotationX = -tilt.value.y * 4f
+                        translationX = tilt.value.x * 25f
+                        translationY = tilt.value.y * 18f
                         scaleX = 1.03f
                         scaleY = 1.03f
                         cameraDistance = 14f * density
@@ -988,12 +997,29 @@ private fun GlassStageSongCard(
     isVideo: Boolean = false,
     onSelectAudio: () -> Unit = {},
     onSelectVideo: () -> Unit = {},
+    videoSwitching: Boolean = false,
+    videoBuffering: Boolean = false,
+    bufferedPercentage: Int = 0,
     onModeMenu: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val ink = glassStageInk(style)
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     var videoControls by remember(song.videoId) { mutableStateOf(!isVideo) }
+    var pendingVideo by remember(song.videoId) { mutableStateOf(false) }
+    var wasSwitching by remember(song.videoId) { mutableStateOf(false) }
+    LaunchedEffect(isVideo, videoSwitching, videoBuffering) {
+        if (videoSwitching) wasSwitching = true
+        if (pendingVideo && isVideo && !videoSwitching && !videoBuffering) {
+            pendingVideo = false
+            wasSwitching = false
+        } else if (pendingVideo && wasSwitching && !videoSwitching && !isVideo) {
+            // Fetch failed: fall back to Audio, pill already says Audio.
+            pendingVideo = false
+            wasSwitching = false
+            videoControls = true
+        }
+    }
     BoxWithConstraints(
         modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
     ) {
@@ -1022,6 +1048,23 @@ private fun GlassStageSongCard(
                 )
                 Box(Modifier.fillMaxSize().clickable { videoControls = !videoControls })
             }
+            if (pendingVideo) {
+                Box(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "$bufferedPercentage%",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(8.dp).size(30.dp)
                     .graphicsLayer { alpha = if (!isVideo || videoControls) 1f else 0f }
@@ -1046,8 +1089,12 @@ private fun GlassStageSongCard(
                     fontWeight = if (!isVideo) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (!isVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
-                        .clickable(enabled = !isVideo || videoControls) { videoControls = true; onSelectAudio() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .clickable(
+                            enabled = !isVideo || videoControls,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = ink),
+                        ) { pendingVideo = false; videoControls = true; onSelectAudio() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
                 Text("|", color = ink.copy(alpha = 0.6f),
                     style = MaterialTheme.typography.labelMedium)
@@ -1057,8 +1104,16 @@ private fun GlassStageSongCard(
                     fontWeight = if (isVideo) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (isVideo) ink.copy(alpha = 0.22f) else Color.Transparent)
-                        .clickable(enabled = !isVideo || videoControls) { videoControls = false; onSelectVideo() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .clickable(
+                            enabled = !isVideo || videoControls,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = ink),
+                        ) {
+                            if (!isVideo) pendingVideo = true
+                            videoControls = false
+                            onSelectVideo()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
         }
@@ -1190,6 +1245,7 @@ private fun GlassStagePanel(
     lyricSubLines: List<LyricLine>?,
     position: PlaybackPosition,
     durationMs: Long,
+    isPlaying: Boolean,
     onJumpTo: (Int) -> Unit,
     onSeekFraction: (Float) -> Unit,
     style: GlassStageStyle,
@@ -1237,7 +1293,7 @@ private fun GlassStagePanel(
         ) { currentTab ->
             when (currentTab) {
                 GlassStagePanelTab.Lyrics -> GlassStageLyricsColumn(
-                    lyrics, lyricSubLines, position, durationMs, onSeekFraction,
+                    lyrics, lyricSubLines, position, durationMs, isPlaying, onSeekFraction,
                     Modifier.fillMaxSize(),
                 )
                 GlassStagePanelTab.UpNext -> GlassStageQueueColumn(
@@ -1303,6 +1359,7 @@ private fun GlassStageLyricsColumn(
     lyricSubLines: List<LyricLine>?,
     position: PlaybackPosition,
     durationMs: Long,
+    isPlaying: Boolean,
     onSeekFraction: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1395,8 +1452,20 @@ private fun GlassStageLyricsColumn(
                 val edge = (index == first && currentIndex > 0) || index == last
                 Column(
                     Modifier.fillMaxWidth()
-                        .then(if (edge) Modifier.blur(2.5.dp) else Modifier)
-                        .graphicsLayer { alpha = if (edge) 0.42f else 1f }
+                        .then(
+                            when {
+                                edge -> Modifier.blur(2.5.dp)
+                                !current -> Modifier.blur(1.1.dp)
+                                else -> Modifier
+                            },
+                        )
+                        .graphicsLayer {
+                            alpha = when {
+                                edge -> 0.38f
+                                !current -> 0.48f
+                                else -> 1f
+                            }
+                        }
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
                             if (durationMs > 0L) {
@@ -1408,24 +1477,38 @@ private fun GlassStageLyricsColumn(
                         .padding(horizontal = 8.dp, vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        line.text,
-                        color = Color.White,
-                        style = (if (current) MaterialTheme.typography.titleLarge
-                        else MaterialTheme.typography.bodyLarge).copy(
-                            shadow = glassStageTextShadow,
-                            lineHeight = if (current) 27.sp else 23.sp,
-                        ),
-                        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 3,
-                        softWrap = true,
-                        overflow = TextOverflow.Visible,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
+                    if (current) {
+                        MotionLyricLine(
+                            line = line,
+                            position = position,
+                            isPlaying = isPlaying,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                shadow = glassStageTextShadow,
+                                lineHeight = 27.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            ),
+                            nextLineStartMs = pairs.getOrNull(index + 1)?.first?.timeMs,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        Text(
+                            line.text,
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                shadow = glassStageTextShadow,
+                                lineHeight = 23.sp,
+                            ),
+                            maxLines = 3,
+                            softWrap = true,
+                            overflow = TextOverflow.Visible,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
                     if (sub != null) {
                         Text(
                             sub,
-                            color = Color.White.copy(alpha = 0.78f),
+                            color = Color.White.copy(alpha = if (current) 0.85f else 0.55f),
                             style = MaterialTheme.typography.bodySmall.copy(
                                 shadow = glassStageTextShadow, lineHeight = 18.sp,
                             ),

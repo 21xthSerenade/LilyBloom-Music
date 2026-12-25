@@ -400,6 +400,8 @@ import com.lilybloom.music.ui.player.MusicVideoEngine
 import com.lilybloom.music.ui.player.PlayerSheetMotion
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Outline
@@ -1937,6 +1939,7 @@ private fun LilyBloomApp(
                         it.memberId == playback.startedBy
                     }?.displayName?.takeIf(String::isNotBlank)
             }
+        if (!showGlassStage) {
         NowPlayingScreen(
             song = displayedSong,
             playedBy = playedBy,
@@ -2215,7 +2218,21 @@ private fun LilyBloomApp(
                 }
             },
         )
+        } else {
+            Box(Modifier.fillMaxSize().background(Color.Black))
+        }
         if (showGlassStage) {
+            // Separate full-screen window, not the player bottom sheet:
+            // pulling from the top can only reveal the status bar.
+            Dialog(
+                onDismissRequest = { showGlassStage = false },
+                properties = DialogProperties(
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false,
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false,
+                ),
+            ) {
             GlassStageHost(
                 song = displayedSong,
                 queue = player.queue,
@@ -2253,6 +2270,9 @@ private fun LilyBloomApp(
                 onSelectVideo = {
                     scope.launch { switchToVideo(displayedSong, pauseWhileResolving = false) }
                 },
+                videoSwitching = switchingAudioVersion,
+                videoBuffering = player.isLoading,
+                bufferedPercentage = player.bufferedPercentage,
                 startActive = glassStageDirect,
                 onClose = { showGlassStage = false },
                 onClassic = {
@@ -2261,6 +2281,7 @@ private fun LilyBloomApp(
                         android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 },
             )
+            }
         }
     }
 

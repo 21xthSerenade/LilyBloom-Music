@@ -80,6 +80,8 @@ data class PlayerState(
     val error: String? = null,
     /** True while ExoPlayer is buffering — including our own stream-URL resolution. */
     val isLoading: Boolean = false,
+    /** Buffered share of the current item, 0..100, straight from the player. */
+    val bufferedPercentage: Int = 0,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
     val queue: List<Song> = emptyList(),
     val queueIndex: Int = 0,
@@ -427,6 +429,7 @@ fun rememberPlayerState(controller: MediaController?): PlayerState {
                 durationMs = player.duration.coerceAtLeast(0L),
                 error = error,
                 isLoading = player.playbackState == Player.STATE_BUFFERING,
+                bufferedPercentage = player.bufferedPercentage.coerceIn(0, 100),
                 repeatMode = player.repeatMode,
                 queueRepeatMode = queueRepeat,
                 queuePresentationPending = queuePending,

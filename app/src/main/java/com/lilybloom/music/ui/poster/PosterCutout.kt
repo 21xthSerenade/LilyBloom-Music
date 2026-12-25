@@ -481,7 +481,7 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
     val subjectPixels = IntArray(width * height)
     subject.getPixels(subjectPixels, 0, width, 0, 0, width, height)
     val alpha = IntArray(pixels.size) { Color.alpha(subjectPixels[it]) }
-    val dilateRadius = (minOf(width, height) / 90).coerceIn(6, 32)
+    val dilateRadius = (minOf(width, height) / 55).coerceIn(10, 48)
     val dilated = boxBlurAlpha(alpha, width, height, dilateRadius)
 
     // Push-pull fill on a coarse grid of background-only averages.
@@ -494,7 +494,7 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
         val row = y * width
         val gridRow = (y / cell) * gridW
         for (x in 0 until width) {
-            if (alpha[row + x] > 8 || dilated[row + x] > 8) continue
+            if (alpha[row + x] > 4 || dilated[row + x] > 2) continue
             val g = gridRow + x / cell
             val colour = pixels[row + x]
             sums[g * 3] += Color.red(colour)

@@ -581,6 +581,41 @@ private fun rememberLyricClock(
 /** A frame time this close to [System.nanoTime] is on the same clock. */
 private const val SAME_CLOCK_NANOS = 250_000_000L
 
+/** The active line staged in the listener's motion style, for other players. */
+@Composable
+fun MotionLyricLine(
+    line: LyricLine,
+    position: com.lilybloom.music.playback.PlaybackPosition,
+    isPlaying: Boolean,
+    style: TextStyle,
+    nextLineStartMs: Long? = null,
+    modifier: Modifier = Modifier,
+) {
+    val clock = remember(line.timeMs) { mutableLongStateOf(position.positionMs) }
+    LaunchedEffect(line.timeMs, isPlaying) {
+        while (true) {
+            withFrameNanos { frame ->
+                val sampled = position.sampledAtNanos
+                clock.longValue = if (isPlaying && sampled > 0L) {
+                    position.positionMs + (frame - sampled) / 1_000_000L
+                } else {
+                    position.positionMs
+                }
+            }
+        }
+    }
+    SweptLyricLine(
+        line = line,
+        clock = clock,
+        style = style,
+        dimAlpha = 0.35f,
+        modifier = modifier,
+        maxLines = 3,
+        overflow = TextOverflow.Visible,
+        nextLineStartMs = nextLineStartMs,
+    )
+}
+
 /** A lyric line with the sung part of it lit, the rest dimmed. */
 @Composable
 internal fun SweptLyricLine(
