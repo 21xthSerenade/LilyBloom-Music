@@ -69,7 +69,9 @@ internal object MiGanInpainter {
         partial.delete()
         val request = Request.Builder().url(MODEL_URL).build()
         val call = Http.transportClient.newCall(request)
-        val cancellation = coroutineContext.job.invokeOnCancellation { call.cancel() }
+        val cancellation = coroutineContext.job.invokeOnCompletion { cause ->
+            if (cause is CancellationException) call.cancel()
+        }
         try {
             call.execute().use { response ->
                 if (!response.isSuccessful) return@withContext false
