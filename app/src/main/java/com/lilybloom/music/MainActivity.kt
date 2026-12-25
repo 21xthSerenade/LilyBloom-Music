@@ -2657,6 +2657,7 @@ private fun LilyBloomApp(
                                 onShowWebDavEditor = { showWebDavEditor = true },
                                 onShowSmbEditor = { showSmbEditor = true },
                                 playFrom = { songs, index, source -> playFrom(songs, index, source) },
+                                onCollectionImageMenu = { libraryCardMenu = it },
                                 contentPadding = listPadding,
                             )
                         } else if (
@@ -4473,11 +4474,13 @@ private fun LilyBloomApp(
                         text = item.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     )
                     Text(
                         text = stringResource(R.string.change_image),
                         style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth().clickable {
                             libraryCardMenu = null
                             coverTarget = PlaylistCoverTarget(
@@ -4492,7 +4495,7 @@ private fun LilyBloomApp(
                         Text(
                             text = stringResource(R.string.use_default_cover),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.error,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.fillMaxWidth().clickable {
                                 libraryCardMenu = null
                                 scope.launch {
@@ -5272,6 +5275,7 @@ private fun LibraryRoutesPage(
     onShowWebDavEditor: () -> Unit,
     onShowSmbEditor: () -> Unit,
     playFrom: (List<Song>, Int, QueueSource) -> Unit,
+    onCollectionImageMenu: (ShelfItem) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val context = LocalContext.current
@@ -5292,7 +5296,35 @@ private fun LibraryRoutesPage(
                 openSongMenu(song)
             },
             onSongSwipe = onSongSwipe,
-            onRetry = viewModel::loadHistory,
+            onPlay = { songs ->
+                if (songs.isNotEmpty()) {
+                    QueueShuffle.disableForNextQueue()
+                    playFrom(songs, 0, QueueSource(historyLabel, PlaybackSourceType.HISTORY))
+                }
+            },
+            onShuffle = { songs ->
+                if (songs.isNotEmpty()) {
+                    QueueShuffle.enableForNextQueue()
+                    playFrom(
+                        songs, songs.indices.random(),
+                        QueueSource(historyLabel, PlaybackSourceType.HISTORY),
+                    )
+                }
+            },
+            onArtistClick = { id, name ->
+                openByName(id, name, null, BrowseType.ARTIST, null)
+            },
+            onCollectionImageMenu = {
+                onCollectionImageMenu(
+                    ShelfItem(
+                        title = historyLabel,
+                        subtitle = context.getString(R.string.listening_history),
+                        thumbnailUrl = null,
+                        videoId = null,
+                        browseId = HISTORY_BROWSE_ID,
+                    ),
+                )
+            },
             contentPadding = listPadding,
         )
         }

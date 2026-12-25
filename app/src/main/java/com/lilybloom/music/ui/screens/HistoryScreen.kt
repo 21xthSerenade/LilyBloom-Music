@@ -1,29 +1,22 @@
 package com.lilybloom.music.ui.screens
 
-import com.lilybloom.music.R
-
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import com.lilybloom.music.R
+import com.lilybloom.music.data.model.BrowseType
+import com.lilybloom.music.data.model.DetailPage
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.UiState
-import com.lilybloom.music.data.model.playingRowMatcher
-import com.lilybloom.music.ui.components.MessageState
-import com.lilybloom.music.ui.components.ROW_DIVIDER_INSET
-import com.lilybloom.music.ui.components.SongRow
-import com.lilybloom.music.ui.components.songListSkeleton
+import com.lilybloom.music.ui.components.rememberPlaylistCoverModel
 
-/** What the account has been listening to, most recent first. */
+/**
+ * Listening history, laid out like Downloads, Local Music and Cached
+ * Songs: big artwork header with the three-dot custom image pill in
+ * its top-right corner.
+ */
 @Composable
 fun HistoryScreen(
     state: UiState<List<Song>>,
@@ -31,59 +24,38 @@ fun HistoryScreen(
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
-    onRetry: () -> Unit,
+    onPlay: (List<Song>) -> Unit,
+    onShuffle: (List<Song>) -> Unit,
+    onArtistClick: (String, String) -> Unit,
+    onCollectionImageMenu: () -> Unit,
     contentPadding: PaddingValues,
     currentSong: Song? = null,
     isPlaying: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxSize().background(Color.Transparent),
+    val cover = rememberPlaylistCoverModel(HISTORY_BROWSE_ID, null)
+    DetailScreen(
+        page = DetailPage(
+            browseId = HISTORY_BROWSE_ID,
+            title = stringResource(R.string.history),
+            subtitle = stringResource(R.string.listening_history),
+            thumbnailUrl = cover,
+            songs = state,
+            type = BrowseType.PLAYLIST,
+        ),
+        currentSong = currentSong,
+        isPlaying = isPlaying,
+        listState = listState,
+        onSongClick = onSongClick,
+        onSongLongPress = onSongLongPress,
+        onSongSwipe = onSongSwipe,
+        onPlay = onPlay,
+        onShuffle = onShuffle,
+        onSectionItemClick = {},
+        onArtistClick = onArtistClick,
+        onAddSuggested = {},
+        onCollectionImageMenu = onCollectionImageMenu,
         contentPadding = contentPadding,
-    ) {
-        when (state) {
-            is UiState.Loading -> songListSkeleton(count = 10, keyPrefix = "skeleton:history")
-
-            is UiState.Error -> item(key = "history:message") {
-                MessageState(
-                    message = state.message,
-                    actionLabel = stringResource(R.string.try_again),
-                    onAction = onRetry,
-                )
-            }
-
-            is UiState.Success -> {
-                val songs = state.data
-                val isCurrentRow = playingRowMatcher(songs, currentSong)
-                itemsIndexed(songs) { index, song ->
-                    SongRow(
-                        song = song,
-                        onClick = { onSongClick(songs, index) },
-                        onLongPress = { onSongLongPress(song) },
-                        onSwipeToQueue = { onSongSwipe(song) },
-                        isCurrent = isCurrentRow(song),
-                        isPlaying = isCurrentRow(song) && isPlaying,
-                        searchPlayingStyle = true,
-                    )
-                    if (index < songs.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        )
-                    }
-                }
-            }
-        }
-    }
+        modifier = modifier,
+    )
 }
-
-/** Keyed on both, for the reason given at the call site. */
-private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexed(
-    songs: List<Song>,
-    row: @Composable (Int, Song) -> Unit,
-) = items(
-    count = songs.size,
-    key = { "${songs[it].videoId}:$it" },
-) { index -> row(index, songs[index]) }

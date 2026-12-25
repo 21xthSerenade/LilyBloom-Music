@@ -25,7 +25,7 @@ object PlaylistCoverStore {
     /** The folder under `filesDir` the covers live in. */
     const val DIR_NAME = "playlist_covers"
 
-    val LIBRARY_CARD_IDS = setOf("local:downloads", "local:all", "local:cache")
+    val LIBRARY_CARD_IDS = setOf("local:downloads", "local:all", "local:cache", "app:history")
 
     private val lock = Any()
     private var dir: File? = null

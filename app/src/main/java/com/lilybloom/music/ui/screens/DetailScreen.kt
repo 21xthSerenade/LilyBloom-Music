@@ -357,7 +357,7 @@ fun DetailScreen(
     onOpenPoster: ((List<Song>) -> Unit)? = null,
     /** Opens the lyric video studio for the one song picked from this playlist. */
     onOpenLyricVideo: ((Song) -> Unit)? = null,
-    /** Collection artwork menu; only Downloads, Local Music, Cached Songs. */
+    /** Collection artwork menu; Downloads, Local Music, Cached Songs, History. */
     onCollectionImageMenu: (() -> Unit)? = null,
 ) {
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()

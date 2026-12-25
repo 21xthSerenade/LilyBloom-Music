@@ -58,6 +58,7 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
     val downloadsImage = rememberPlaylistCoverModel("local:downloads", null)
     val localImage = rememberPlaylistCoverModel("local:all", null)
     val cacheImage = rememberPlaylistCoverModel(CACHE_FOLDER_BROWSE_ID, null)
+    val historyImage = rememberPlaylistCoverModel(HISTORY_BROWSE_ID, null)
     fun link(
         title: String,
         subtitle: String,
@@ -116,6 +117,7 @@ fun libraryLinks(historyCount: Int? = null): List<LibraryLink> {
             HISTORY_BROWSE_ID,
             icon = Icons.Rounded.History,
             count = historyCount,
+            image = historyImage,
         ),
         link(
             stringResource(R.string.webdav),
@@ -155,6 +157,7 @@ fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
     "local:downloads" -> Icons.Rounded.Download
     "local:all" -> Icons.Rounded.Folder
     CACHE_FOLDER_BROWSE_ID -> Icons.Rounded.Storage
+    HISTORY_BROWSE_ID -> Icons.Rounded.History
     com.lilybloom.music.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud
     com.lilybloom.music.data.smb.SmbConfig.BROWSE_ID -> Icons.Rounded.Lan
     else -> null

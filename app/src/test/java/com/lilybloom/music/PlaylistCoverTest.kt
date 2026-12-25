@@ -29,6 +29,7 @@ class PlaylistCoverTest {
             PlaylistCoverStore.normalizedKey("local:downloads"),
         )
         assertEquals("library:local:cache", PlaylistCoverStore.normalizedKey("local:cache"))
+        assertEquals("library:app:history", PlaylistCoverStore.normalizedKey("app:history"))
     }
 
     @Test
