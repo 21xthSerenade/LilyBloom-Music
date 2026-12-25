@@ -593,6 +593,8 @@ fun MotionLyricLine(
 ) {
     val clock = remember(line.timeMs) { mutableLongStateOf(position.positionMs) }
     LaunchedEffect(line.timeMs, isPlaying) {
+        clock.longValue = position.positionMs
+        if (!isPlaying) return@LaunchedEffect
         while (true) {
             withFrameNanos { frame ->
                 val sampled = position.sampledAtNanos

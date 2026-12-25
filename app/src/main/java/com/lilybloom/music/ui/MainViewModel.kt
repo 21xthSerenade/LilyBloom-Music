@@ -356,6 +356,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var embeddedPlain: List<LyricLine>? = null
             if (localUri != null) {
                 EmbeddedLyrics.forUri(getApplication(), localUri)?.let { embedded ->
+                    if (generation != lyricsGeneration) return@launch
                     _lyrics.value = embedded
                     _lyricsSource.value = null
                     _lyricsChecked.value = true
@@ -376,6 +377,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 onSourceCancelled = { source -> providerCancelled(generation, source) },
             )
+            // A stale flight must never overwrite the current track's lyrics.
+            if (generation != lyricsGeneration) return@launch
             val picked = selectedLyricsSource?.let(lyricsProviderResults::get)
             val selected = picked
                 ?: found?.takeIf { embeddedPlain == null || EmbeddedLyrics.isSynced(it.lines) }

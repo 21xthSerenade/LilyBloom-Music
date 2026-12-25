@@ -90,6 +90,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -302,21 +303,34 @@ fun GlassStageHost(
         }
     }
     var lyricIdentity by remember { mutableStateOf<String?>(null) }
+    var lyricSubGeneration by remember { mutableStateOf(0) }
     LaunchedEffect(lyrics) {
         val sourceLines = lyrics.orEmpty()
-        if (sourceLines.isEmpty()) return@LaunchedEffect
-        // Only a genuinely different lyric set resets Romanization/Translate.
-        val identity = sourceLines.first().timeMs.toString() + "|" +
-            sourceLines.first().text + "|" + sourceLines.size
+        if (sourceLines.isEmpty()) {
+            lyricSubGeneration++
+            lyricSubJob?.cancel()
+            lyricIdentity = null
+            lyricSubMode = null; lyricSubLines = null; lyricSubLoading = false
+            return@LaunchedEffect
+        }
+        // Full-set identity: same lyrics survive an Audio/Video pair swap,
+        // a different set never inherits the previous sublines.
+        var hash = sourceLines.size
+        for (line in sourceLines) {
+            hash = hash * 31 + line.timeMs.hashCode()
+            hash = hash * 31 + line.text.hashCode()
+        }
+        val identity = "lyrics-" + Integer.toHexString(hash)
         if (lyricIdentity != null && lyricIdentity != identity) {
+            lyricSubGeneration++
             lyricSubJob?.cancel()
             lyricSubMode = null; lyricSubLines = null; lyricSubLoading = false
         }
         if (lyricIdentity == identity) return@LaunchedEffect
         lyricIdentity = identity
         val target = translationTarget()
-        launch { runCatching { LyricsTranslation.romanize(song.videoId, sourceLines, target) } }
-        launch { runCatching { LyricsTranslation.translate(song.videoId, sourceLines, target) } }
+        launch { runCatching { LyricsTranslation.romanize(identity, sourceLines, target) } }
+        launch { runCatching { LyricsTranslation.translate(identity, sourceLines, target) } }
     }
     fun toggleLyricSub(mode: String) {
         val sourceLines = lyrics.orEmpty()
@@ -327,15 +341,20 @@ fun GlassStageHost(
         }
         lyricSubMode = mode; lyricSubLines = null; lyricSubLoading = true
         lyricSubJob?.cancel()
+        val generation = ++lyricSubGeneration
+        val identity = lyricIdentity
         lyricSubJob = scope.launch {
             val target = translationTarget()
+            val cacheId = identity ?: song.videoId
             val result = when (mode) {
-                "roman" -> (LyricsTranslation.romanize(song.videoId, sourceLines, target)
+                "roman" -> (LyricsTranslation.romanize(cacheId, sourceLines, target)
                     as? LyricsTranslation.RomanizationResult.Romanized)?.lines
-                else -> (LyricsTranslation.translate(song.videoId, sourceLines, target)
+                else -> (LyricsTranslation.translate(cacheId, sourceLines, target)
                     as? LyricsTranslation.Result.Translated)?.lines
             }
-            if (lyricSubMode == mode) {
+            if (lyricSubMode == mode && generation == lyricSubGeneration &&
+                identity == lyricIdentity
+            ) {
                 lyricSubLines = result; lyricSubLoading = false
                 if (result == null) lyricSubMode = null
             }
@@ -743,13 +762,15 @@ fun GlassStageHost(
     val stableSelectAudio = remember { { selectAudioState.value() } }
     val stableSelectVideo = remember { { selectVideoState.value() } }
     val sheetBackdrop = rememberLayerBackdrop()
+    var coverReadyUrl by remember { mutableStateOf<String?>(null) }
     val visualPolicy = rememberVisualPerformancePolicy()
     if (stage != GlassStageStage.Active) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             Box(
                 Modifier.fillMaxSize().layerBackdrop(
                     sheetBackdrop,
-                    listOf(stage, source, song.videoId, photo.bitmap),
+                    listOf(stage, source, song.videoId, photo.bitmap,
+                        visualPolicy.fullscreenBlurScale, coverReadyUrl),
                 ),
             ) {
                 val sheetBitmap = if (source == GlassStageSource.Photo) photo.bitmap else null
@@ -759,6 +780,7 @@ fun GlassStageHost(
                         modifier = Modifier.fillMaxSize().blur((28f * visualPolicy.fullscreenBlurScale).dp))
                 } else {
                     AsyncImage(song.thumbnailUrl, null, contentScale = ContentScale.Crop,
+                        onSuccess = { coverReadyUrl = song.thumbnailUrl },
                         modifier = Modifier.fillMaxSize().blur((28f * visualPolicy.fullscreenBlurScale).dp))
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
@@ -851,10 +873,11 @@ fun GlassStageHost(
                 listOf(
                     song.thumbnailUrl, usePhoto, depthOn, photo.bitmap,
                     photo.cutout?.background, photo.scale, photo.offsetX, photo.offsetY,
+                    visualPolicy.fullscreenBlurScale, coverReadyUrl,
                 ),
             ),
         ) {
-            GlassStageBase(song, photo, usePhoto, depthOn, tilt)
+            GlassStageBase(song, photo, usePhoto, depthOn, tilt) { coverReadyUrl = song.thumbnailUrl }
         }
         CompositionLocalProvider(LocalAppBackdrop provides backdrop, LocalLiquidGlassStaticCache provides true) {
             BoxWithConstraints(
@@ -1034,10 +1057,10 @@ private fun GlassStageDepthModelOverlay(
 @Composable
 private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0): State<Offset> {
     val context = LocalContext.current
-    val policy = rememberVisualPerformancePolicy()
+    val policyState = rememberUpdatedState(rememberVisualPerformancePolicy())
     val tiltState = remember { mutableStateOf(Offset.Zero) }
     var tilt by tiltState
-    DisposableEffect(enabled, calibrateRequest, policy.sensorMinIntervalMs, policy.parallaxScale) {
+    DisposableEffect(enabled, calibrateRequest) {
         if (!enabled) {
             tilt = Offset.Zero
             return@DisposableEffect onDispose { }
@@ -1084,8 +1107,8 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
                     return if (kotlin.math.abs(value) < 0.012f) 0f else value
                 }
                 val target = Offset(
-                    axis(roll - (baseRoll ?: roll)) * policy.parallaxScale,
-                    axis(pitch - (basePitch ?: pitch)) * policy.parallaxScale,
+                    axis(roll - (baseRoll ?: roll)) * policyState.value.parallaxScale,
+                    axis(pitch - (basePitch ?: pitch)) * policyState.value.parallaxScale,
                 )
                 // Low-pass smoothing: responsive, no jitter at rest.
                 val next = Offset(
@@ -1095,7 +1118,7 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
                 val nowMs = android.os.SystemClock.uptimeMillis()
                 if ((kotlin.math.abs(next.x - tilt.x) > 0.002f ||
                     kotlin.math.abs(next.y - tilt.y) > 0.002f) &&
-                    nowMs - lastWriteMs >= policy.sensorMinIntervalMs
+                    nowMs - lastWriteMs >= policyState.value.sensorMinIntervalMs
                 ) {
                     lastWriteMs = nowMs
                     tilt = next
@@ -1108,7 +1131,6 @@ private fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0):
         }
         onDispose { manager?.unregisterListener(listener) }
     }
-    if (!enabled && tilt != Offset.Zero) tilt = Offset.Zero
     return tiltState
 }
 
@@ -1201,6 +1223,7 @@ private fun GlassStageBase(
     usePhoto: Boolean,
     depthOn: Boolean,
     tilt: State<Offset>,
+    onCoverLoaded: () -> Unit = {},
 ) {
     val policy = rememberVisualPerformancePolicy()
     val bitmap = photo.bitmap
@@ -1210,6 +1233,7 @@ private fun GlassStageBase(
                 model = song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onSuccess = { onCoverLoaded() },
                 modifier = Modifier.fillMaxSize().blur((30f * policy.fullscreenBlurScale).dp)
                     .graphicsLayer {
                         scaleX = 1.08f
@@ -1850,9 +1874,13 @@ private fun GlassStageLyricsColumn(
         }
         return
     }
-    val position = positionState.value
-    val currentIndex = pairs.indexOfLast { it.first.timeMs <= position.positionMs }
-        .coerceAtLeast(0)
+    // Recompose only when the active line actually changes, not per tick.
+    val currentIndex by remember(pairs) {
+        derivedStateOf {
+            pairs.indexOfLast { it.first.timeMs <= positionState.value.positionMs }
+                .coerceAtLeast(0)
+        }
+    }
     // Highlight is locked to the second row; no slide offset.
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -1931,6 +1959,7 @@ private fun GlassStageLyricsColumn(
                 )
                 val rowBlurState = animateFloatAsState(
                     when {
+                        policy.lyricBlurScale <= 0.35f -> 0f
                         edge -> 2.8f * policy.lyricBlurScale
                         !current -> 1.6f * policy.lyricBlurScale
                         else -> 0f

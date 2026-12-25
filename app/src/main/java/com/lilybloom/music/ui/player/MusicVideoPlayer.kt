@@ -124,6 +124,8 @@ object MusicVideoEngine {
     private val networkRetried = HashSet<String>()
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
+    private var framePollJob: Job? = null
+    private var needsReload = false
     private var lastSeekAt = 0L
     private var seekStartedAt = 0L
 
@@ -154,6 +156,8 @@ object MusicVideoEngine {
                 _unavailable.value = emptySet()
                 streams.clear()
                 refused.clear()
+                ageGated.clear()
+                stepDown.clear()
                 refresh()
             }
         }
@@ -391,6 +395,11 @@ object MusicVideoEngine {
                 markFrameWhenReady(next, exo)
             } else {
                 exo.clearVideoTextureView(view)
+                // No surface: stop decoding, keep the source for a quick return.
+                exo.playWhenReady = false
+                syncJob?.cancel()
+                syncJob = null
+                releaseJob?.cancel()
                 releaseJob = scope.launch {
                     delay(RELEASE_GRACE_MS)
                     if (surfaces.isEmpty()) unload()
@@ -403,9 +412,10 @@ object MusicVideoEngine {
     private fun markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
         val id = loadedId ?: return
         val generation = loadGeneration
-        scope.launch {
-            repeat(60) {
-                delay(100L)
+        framePollJob?.cancel()
+        framePollJob = scope.launch {
+            repeat(60) { attempt ->
+                if (attempt > 0) delay(100L)
                 if (top() !== view || _frameOn.value === view) return@launch
                 if (loadedId != id || generation != loadGeneration || !sourceIsCurrent()) return@launch
                 if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
@@ -484,7 +494,7 @@ object MusicVideoEngine {
         releaseJob?.cancel()
         releaseJob = null
         if (song.videoId == loadedId) {
-            if (capFor(song.videoId) != loadedCap) load(song.videoId) else startSync()
+            if (needsReload || capFor(song.videoId) != loadedCap) load(song.videoId) else startSync()
             return
         }
         load(song.videoId)
@@ -537,6 +547,21 @@ object MusicVideoEngine {
     }
 
     private fun load(videoId: String) {
+        if (surfaces.isEmpty()) {
+            // Defer reloads until a surface returns; never decode unseen.
+            needsReload = true
+            player?.playWhenReady = false
+            syncJob?.cancel()
+            syncJob = null
+            if (releaseJob?.isActive != true) {
+                releaseJob = scope.launch {
+                    delay(RELEASE_GRACE_MS)
+                    if (surfaces.isEmpty()) unload()
+                }
+            }
+            return
+        }
+        needsReload = false
         unload()
         val generation = loadGeneration
         if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
@@ -697,6 +722,7 @@ object MusicVideoEngine {
         syncJob?.cancel()
         syncJob = null
         if (releaseJob?.isActive == true) return
+        releaseJob?.cancel()
         releaseJob = scope.launch {
             delay(RELEASE_GRACE_MS)
             if (rawWanted() == null) unload()
@@ -714,6 +740,9 @@ object MusicVideoEngine {
         loadJob = null
         syncJob?.cancel()
         syncJob = null
+        framePollJob?.cancel()
+        framePollJob = null
+        needsReload = false
         loadedId = null
         loadedProfile = null
         loadedCap = 0
@@ -742,10 +771,22 @@ object MusicVideoEngine {
     private fun sync() {
         val audio = controller ?: return
         val exo = player ?: return
-        if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
+        if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE) return
         val speed = audio.playbackParameters.speed
         val audioPos = audio.currentPosition
         val now = System.currentTimeMillis()
+        if (exo.playbackState == Player.STATE_ENDED) {
+            // Repeat or seek-back after the picture ended: revive it in place.
+            val videoDuration = exo.duration
+            if (now - lastSeekAt > 1_000L &&
+                (videoDuration <= 0L || audioPos < videoDuration - 250L)
+            ) {
+                seek(exo, audioPos)
+                exo.prepare()
+                exo.playWhenReady = audio.isPlaying
+            }
+            return
+        }
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
@@ -831,7 +872,7 @@ internal fun AndroidMusicVideo(
     val rendered = view != null && frameOn === view && shown == videoId
     val playing by MusicVideoEngine.playing.collectAsStateWithLifecycle()
 
-    val awake = rendered && playing
+    val awake = rendered && playing && priority >= 1
     LaunchedEffect(view, awake) { view?.keepScreenOn = awake }
 
     val report by rememberUpdatedState(onRenderedChanged)
