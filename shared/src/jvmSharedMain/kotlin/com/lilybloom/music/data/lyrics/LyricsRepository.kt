@@ -2,6 +2,7 @@ package com.lilybloom.music.data.lyrics
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -17,8 +18,47 @@ object LyricsRepository {
     /** Lyrics, and which source they turned out to come from. */
     data class Result(val source: LyricsSource, val lines: List<LyricLine>)
 
+    private val flightScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlight = ConcurrentHashMap<String, Deferred<Result?>>()
+
     /** [sources] is the user's pick from Settings; anything not in it is not contacted at all. */
     suspend fun lyrics(
+        videoId: String,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        album: String? = null,
+        sources: Set<LyricsSource> = LyricsSource.entries.toSet(),
+        order: List<LyricsSource> = LyricsSource.entries,
+        prioritizeSyllableSync: Boolean = false,
+        isrc: String? = null,
+        onSourceStarted: ((LyricsSource) -> Unit)? = null,
+        onSourceResult: ((LyricsSource, Result?) -> Unit)? = null,
+        onSourceCancelled: ((LyricsSource) -> Unit)? = null,
+    ): Result? {
+        val key = cacheKey(videoId, sequence(sources, order), prioritizeSyllableSync)
+            ?.let { "$it|${durationMs / 1000}" }
+            ?: return lyricsRace(
+                videoId, title, artist, durationMs, album, sources, order,
+                prioritizeSyllableSync, isrc, onSourceStarted, onSourceResult, onSourceCancelled,
+            )
+        val flight = inFlight.computeIfAbsent(key) {
+            flightScope.async {
+                try {
+                    lyricsRace(
+                        videoId, title, artist, durationMs, album, sources, order,
+                        prioritizeSyllableSync, isrc, onSourceStarted, onSourceResult,
+                        onSourceCancelled,
+                    )
+                } finally {
+                    inFlight.remove(key)
+                }
+            }
+        }
+        return flight.await()
+    }
+
+    private suspend fun lyricsRace(
         videoId: String,
         title: String,
         artist: String,

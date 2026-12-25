@@ -221,7 +221,11 @@ private class DrawBackdropElement(
         val effectsChanged = node.effects !== effects ||
             node.backdropScale != backdropScale ||
             node.shapeProvider.shapeBlock !== shapeProvider.shapeBlock
-        if (node.backdrop != backdrop || node.sharedBlur !== sharedBlur) {
+        val sharedChanged = node.sharedBlur?.key != sharedBlur?.key ||
+            node.sharedBlur?.cadenceMs != sharedBlur?.cadenceMs ||
+            node.sharedBlur?.directDraw != sharedBlur?.directDraw ||
+            node.sharedBlur?.marginPx != sharedBlur?.marginPx
+        if (node.backdrop != backdrop || sharedChanged) {
             node.leaveSharedBlur()
             node.forceRecord = true
         }

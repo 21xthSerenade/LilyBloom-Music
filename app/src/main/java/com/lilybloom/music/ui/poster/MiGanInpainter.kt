@@ -19,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
@@ -40,6 +42,8 @@ internal object MiGanInpainter {
 
     @Volatile
     private var sessionDisabled = false
+
+    private val workMutex = Mutex()
 
     fun isSessionDisabled(): Boolean = sessionDisabled
 
@@ -82,7 +86,8 @@ internal object MiGanInpainter {
     suspend fun download(
         context: Context,
         onProgress: (downloaded: Long, total: Long) -> Unit,
-    ): Boolean = withContext(Dispatchers.IO) {
+    ): Boolean = workMutex.withLock {
+        withContext(Dispatchers.IO) {
         if (isModelReady(context)) {
             onProgress(MODEL_BYTES, MODEL_BYTES)
             return@withContext true
@@ -111,9 +116,13 @@ internal object MiGanInpainter {
                             val read = input.read(buffer)
                             if (read < 0) break
                             if (read == 0) continue
+                            downloaded += read
+                            if (downloaded > MODEL_BYTES) {
+                                partial.delete()
+                                return@withContext false
+                            }
                             output.write(buffer, 0, read)
                             digest.update(buffer, 0, read)
-                            downloaded += read
                             val percent = (downloaded * 100 / MODEL_BYTES).toInt()
                             if (percent != lastPercent) {
                                 lastPercent = percent
@@ -146,10 +155,14 @@ internal object MiGanInpainter {
         } finally {
             cancellation.dispose()
         }
+        }
     }
 
     /** Inpaints only the dilated subject hole, focused on a crop around it. */
-    suspend fun inpaint(context: Context, photo: Bitmap, subject: Bitmap): Bitmap? {
+    suspend fun inpaint(context: Context, photo: Bitmap, subject: Bitmap): Bitmap? =
+        workMutex.withLock { inpaintLocked(context, photo, subject) }
+
+    private suspend fun inpaintLocked(context: Context, photo: Bitmap, subject: Bitmap): Bitmap? {
         if (sessionDisabled) return null
         return try {
             if (photo.width != subject.width || photo.height != subject.height) return null
@@ -157,6 +170,8 @@ internal object MiGanInpainter {
             val prepared = withContext(Dispatchers.Default) {
                 try {
                     prepare(photo, subject)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     noteFailure(e)
                     null
@@ -165,16 +180,21 @@ internal object MiGanInpainter {
             val output = withContext(Dispatchers.IO) {
                 val gpuOutput = try {
                     runModel(context, prepared.input)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     noteFailure(e)
                     null
                 }
+                ensureActive()
                 gpuOutput ?: if (sessionDisabled) {
                     null
                 } else {
                     try {
                         runModel(context, prepared.input, cpuOnly = true)
-                    } catch (e: Throwable) {
+                    } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
                         noteFailure(e)
                         null
                     }
@@ -183,6 +203,8 @@ internal object MiGanInpainter {
             withContext(Dispatchers.Default) {
                 try {
                     composite(photo, prepared, output)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     noteFailure(e)
                     null

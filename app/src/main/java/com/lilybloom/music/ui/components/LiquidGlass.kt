@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -426,9 +427,10 @@ fun Modifier.liquidGlass(
             }
         }
         }
+    val latestEffects by rememberUpdatedState(effects)
     val sharedBlur = remember(
         blurPx, blurRadiusPx, resolutionScale, hasLens,
-        glassPerformance, weakTier, sharedEffects, effects, governorQuality, staticCache,
+        glassPerformance, weakTier, sharedEffects, staticCache, material,
     ) {
         SharedBlurSpec(
             key = listOf(blurPx, resolutionScale, hasLens, material),
@@ -441,7 +443,7 @@ fun Modifier.liquidGlass(
             },
             directDraw = staticCache || !hasLens,
             effects = sharedEffects,
-            fallbackEffects = { sharedEffects(this); effects(this) },
+            fallbackEffects = { sharedEffects(this); latestEffects(this) },
         )
     }
     val highlight = remember { { Highlight.Default } }

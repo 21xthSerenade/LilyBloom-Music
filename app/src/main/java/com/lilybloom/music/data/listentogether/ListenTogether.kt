@@ -628,6 +628,8 @@ object ListenTogether {
     @Volatile
     private var session: DefaultClientWebSocketSession? = null
     private var socketJob: Job? = null
+    private val sendMutex = Mutex()
+    @Volatile private var socketGeneration = 0L
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -1210,9 +1212,13 @@ object ListenTogether {
 
     private fun send(frame: JsonObject) {
         val live = session ?: return
+        val generation = socketGeneration
         scope.launch {
-            runCatching { live.send(Frame.Text(frame.toString())) }
-                .onFailure { Log.w(TAG, "control not sent: ${redact(it.message)}") }
+            sendMutex.withLock {
+                if (session !== live || generation != socketGeneration) return@withLock
+                runCatching { live.send(Frame.Text(frame.toString())) }
+                    .onFailure { Log.w(TAG, "control not sent: ${redact(it.message)}") }
+            }
         }
     }
 
@@ -1247,27 +1253,32 @@ object ListenTogether {
 
     private fun connect() {
         socketJob?.cancel()
-        socketJob = scope.launch { runSocketLoop() }
+        val generation = ++socketGeneration
+        socketJob = scope.launch { runSocketLoop(generation) }
     }
 
     /** Connect, pump frames until the connection goes away for any reason, back off. */
-    private suspend fun runSocketLoop() {
+    private suspend fun runSocketLoop(generation: Long) {
         var backoffMs = 1_000L
-        while (currentScopeActive()) {
+        while (currentScopeActive() && generation == socketGeneration) {
             val code = _state.value.code ?: return
             val held = token ?: return
+            var mine: DefaultClientWebSocketSession? = null
             try {
                 _state.update { it.copy(connection = Connection.CONNECTING) }
                 http.webSocket(
                     urlString = "${wsBase()}/ws/parties/$code",
                     request = { header("Authorization", "Bearer $held") },
                 ) {
+                    if (generation != socketGeneration || _state.value.code != code) return@webSocket
+                    mine = this
                     session = this
                     backoffMs = 1_000L
                     _state.update { it.copy(connection = Connection.LIVE, error = null) }
                     launch { pingLoop() }
                     launch { reportLoop() }
                     for (frame in incoming) {
+                        if (generation != socketGeneration || _state.value.code != code) break
                         if (frame is Frame.Text) onFrame(frame.readText())
                     }
                 }
@@ -1276,9 +1287,9 @@ object ListenTogether {
             } catch (failure: Exception) {
                 Log.w(TAG, "party socket dropped: ${redact(failure.message)}")
             } finally {
-                session = null
+                if (session === mine) session = null
             }
-            if (!currentScopeActive()) return
+            if (!currentScopeActive() || generation != socketGeneration) return
             _state.update { it.copy(connection = Connection.CONNECTING) }
             clock.reset()
             _state.update { it.copy(clockSynced = false) }
