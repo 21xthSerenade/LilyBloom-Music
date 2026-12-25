@@ -58,6 +58,19 @@ class VisualPerformancePolicyTest {
     }
 
     @Test
+    fun `gyro parallax is not reduced by device tier`() {
+        val policies = listOf(
+            visualPerformancePolicy(false, false, 2, false),
+            visualPerformancePolicy(true, false, 2, false),
+            visualPerformancePolicy(true, true, 0, true),
+        )
+        policies.forEach {
+            assertEquals(1f, it.parallaxScale)
+            assertEquals(16L, it.sensorMinIntervalMs)
+        }
+    }
+
+    @Test
     fun `governor uses refresh budget at 120hz`() {
         val logic = FrameGovernorLogic(120f)
         // 16.7ms misses a 120Hz vsync; sustained slow frames drop a tier.
