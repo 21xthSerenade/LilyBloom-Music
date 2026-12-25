@@ -25,7 +25,9 @@ class YouTubeThumbnailFallback : Interceptor {
 
     private companion object {
         /** Renditions proven absent, least-recently-used and capped. */
-        val missing = object {
+        val missing = MissingRenditions()
+
+        private class MissingRenditions {
             private val entries = object : LinkedHashMap<String, Unit>(16, 0.75f, true) {
                 override fun removeEldestEntry(eldest: Map.Entry<String, Unit>) = size > 512
             }

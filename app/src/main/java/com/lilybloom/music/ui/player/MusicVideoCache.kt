@@ -36,14 +36,14 @@ internal object MusicVideoCache {
                     val spans = diskCache.getCachedSpans(key)
                     Triple(
                         key,
-                        spans.sumOf { it.length },
-                        spans.maxOfOrNull { it.lastAccessTimestamp } ?: 0L,
+                        spans.fold(0L) { total, span -> total + span.length },
+                        spans.maxOfOrNull { it.lastTouchTimestamp } ?: 0L,
                     )
                 }
             // Active bytes count toward the quota but are never evicted here.
             val activeBytes = diskCache.keys
                 .filter { it.startsWith(keepPrefix) }
-                .sumOf { key -> diskCache.getCachedSpans(key).sumOf { it.length } }
+                .fold(0L) { total, key -> total + diskCache.getCachedSpans(key).fold(0L) { sum, span -> sum + span.length } }
             val evict = VideoLifecyclePolicy.cacheEvictions(
                 entries, (quota - activeBytes).coerceAtLeast(0L),
             )
