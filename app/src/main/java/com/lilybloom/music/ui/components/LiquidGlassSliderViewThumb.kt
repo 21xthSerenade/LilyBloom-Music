@@ -45,13 +45,15 @@ internal fun drawLiquidGlassSliderViewThumb(
         paint.alpha = 255
         return
     }
+    val frost = (0.2126f * Color.red(activeColor) + 0.7152f * Color.green(activeColor) +
+        0.0722f * Color.blue(activeColor)) / 255f <= 0.55f
     paint.shader = RadialGradient(
         centerX - radius * 0.34f,
         centerY - radius * 0.38f,
         radius * 1.45f,
         intArrayOf(
-            Color.argb((184f * alpha).toInt(), 255, 255, 255),
-            Color.argb((87f * alpha).toInt(), Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor)),
+            Color.argb(((if (frost) 230f else 117f) * alpha).toInt(), 255, 255, 255),
+            Color.argb(((if (frost) 46f else 56f) * alpha).toInt(), Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor)),
             Color.argb((41f * alpha).toInt(), 255, 255, 255),
         ),
         floatArrayOf(0f, 0.58f, 1f),
@@ -69,7 +71,11 @@ internal fun drawLiquidGlassSliderViewThumb(
         -148f, 104f, false, paint,
     )
     paint.strokeWidth = 0.8f * density
-    paint.color = Color.argb(((87f + 56f * press) * alpha).toInt(), 255, 255, 255)
+    paint.color = if (frost) {
+        Color.argb(((71f + 56f * press) * alpha).toInt(), 0, 0, 0)
+    } else {
+        Color.argb(((87f + 56f * press) * alpha).toInt(), 255, 255, 255)
+    }
     canvas.drawCircle(centerX, centerY, radius, paint)
     if (press <= 0.01f || !enabled) return
     paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)

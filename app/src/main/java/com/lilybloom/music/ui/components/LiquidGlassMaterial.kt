@@ -228,12 +228,17 @@ fun Modifier.liquidGlass(
     val edgeWidthPx = with(density) { paneParams.edgeWidthDp.dp.toPx() } * resolutionScale
     val hasLens = effectiveMode == LiquidGlassMaterialMode.LIGHT_LENS ||
         effectiveMode == LiquidGlassMaterialMode.FULL_LENS
-    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
+    val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val themeTint = if (lightTheme) Color(0xFFFAFAFA) else Color(0xFF121212)
+    // Light mode frosts for visibility; dark mode stays clear.
+    val themedSurfaceAlpha = if (lightTheme) {
+        maxOf(paneParams.surfaceAlpha, 0.58f)
     } else {
-        Color(0xFF121212)
+        minOf(paneParams.surfaceAlpha, 0.28f)
     }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = paneParams.surfaceAlpha.coerceIn(0f, 1f))
+    val surfaceTintColor = surfaceTint ?: themeTint.copy(
+        alpha = themedSurfaceAlpha.coerceIn(0f, 1f),
+    )
 
     val shapeLambda = remember(shape) { { shape } }
     val sharedEffects: BackdropEffectScope.() -> Unit = remember(blurPx) {

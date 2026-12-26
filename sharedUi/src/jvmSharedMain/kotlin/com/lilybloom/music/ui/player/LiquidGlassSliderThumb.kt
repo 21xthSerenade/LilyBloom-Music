@@ -48,8 +48,8 @@ fun DrawScope.drawLiquidGlassSliderThumb(
     if (radius <= 0f) return
     val press = pressedAmount.coerceIn(0f, 1f)
     val alpha = if (enabled) 1f else 0.38f
-    val lightSurface = activeColor.luminance() > 0.55f
-    val ink = if (lightSurface) Color.Black else Color.White
+    val frost = activeColor.luminance() <= 0.55f
+    val ink = if (frost) Color.Black else Color.White
 
     drawCircle(
         color = Color.Black.copy(alpha = 0.20f * alpha),
@@ -63,9 +63,9 @@ fun DrawScope.drawLiquidGlassSliderThumb(
 
     val body = Brush.radialGradient(
         colors = listOf(
-            Color.White.copy(alpha = 0.72f * alpha),
-            activeColor.copy(alpha = 0.34f * alpha),
-            ink.copy(alpha = 0.16f * alpha),
+            Color.White.copy(alpha = (if (frost) 0.90f else 0.46f) * alpha),
+            activeColor.copy(alpha = (if (frost) 0.18f else 0.22f) * alpha),
+            ink.copy(alpha = (if (frost) 0.10f else 0.08f) * alpha),
         ),
         center = center + Offset(-radius * 0.34f, -radius * 0.38f),
         radius = radius * 1.45f,
@@ -107,7 +107,7 @@ fun DrawScope.drawLiquidGlassSliderThumb(
         style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round),
     )
     drawCircle(
-        color = Color.White.copy(alpha = (0.34f + 0.22f * press) * alpha),
+        color = ink.copy(alpha = ((if (frost) 0.28f else 0.34f) + 0.22f * press) * alpha),
         radius = radius,
         center = center,
         style = Stroke(width = 0.8.dp.toPx()),

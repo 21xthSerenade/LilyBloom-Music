@@ -203,10 +203,18 @@ internal class IslandBackgroundDrawable : Drawable() {
             paint.isAntiAlias = true
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2.4f * density
-            paint.color = Color.argb(
-                (255f * finishing.haloAlpha * glass * drawableAlpha / 255f).roundToInt(),
-                255, 255, 255,
-            )
+            val lightFill = ColorUtils.calculateLuminance(fillColor) > 0.55
+            paint.color = if (lightFill) {
+                Color.argb(
+                    (255f * finishing.haloAlpha * glass * drawableAlpha / 255f).roundToInt(),
+                    0, 0, 0,
+                )
+            } else {
+                Color.argb(
+                    (255f * finishing.haloAlpha * glass * drawableAlpha / 255f).roundToInt(),
+                    255, 255, 255,
+                )
+            }
             val haloInset = paint.strokeWidth / 2f
             insetRect.set(
                 rect.left + haloInset, rect.top + haloInset,
