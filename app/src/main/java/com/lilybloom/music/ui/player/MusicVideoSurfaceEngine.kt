@@ -207,7 +207,11 @@ internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(id: String, generat
         delay(15_000L)
         val exo = player ?: return@launch
         if (generation != loadGeneration || loadedId != id || surfaces.isEmpty()) return@launch
-        val throughput = lastWarmThroughputKbps ?: return@launch
+        val throughput = freshWarmThroughputKbps(
+            lastWarmThroughputKbps,
+            lastWarmThroughputAtMs,
+            android.os.SystemClock.elapsedRealtime(),
+        ) ?: return@launch
         if (throughput < 5_000L || exo.totalBufferedDuration < 10_000L) return@launch
         recordPreparation(
             VideoReadiness.FIRST_FRAME_RENDERED,

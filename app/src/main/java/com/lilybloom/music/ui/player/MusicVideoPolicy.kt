@@ -165,7 +165,11 @@ internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean
         held = _quality.value.held,
         stepDownCeiling = stepDown[videoId],
         metered = AppSettings.meteredConnection.value == true,
-        measuredThroughputKbps = lastWarmThroughputKbps,
+        measuredThroughputKbps = freshWarmThroughputKbps(
+            lastWarmThroughputKbps,
+            lastWarmThroughputAtMs,
+            android.os.SystemClock.elapsedRealtime(),
+        ),
     )
     if (cap != AUTO_HEIGHT && _quality.value.held == null) {
         recordPreparation(

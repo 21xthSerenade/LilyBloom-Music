@@ -2,7 +2,10 @@ package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.OneTimeVideoLifecycle
 import com.lilybloom.music.ui.player.oneTimeWarmRanges
+import com.lilybloom.music.ui.player.WarmNetworkBytes
+import com.lilybloom.music.ui.player.freshWarmThroughputKbps
 import com.lilybloom.music.ui.player.runOneTimeWarm
+import com.lilybloom.music.ui.player.warmThroughputKbps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -152,5 +155,19 @@ class OneTimeVideoCacheTest {
         assertEquals(null, lifecycle.ready)
         val retry = lifecycle.prefetchEntry("song", "720", 1_000L, ::key)
         assertNotEquals(warming.key, retry?.key)
+    }
+
+    @Test
+    fun `throughput counts only actual network bytes and fresh measurements`() {
+        val bytes = WarmNetworkBytes()
+        bytes.onProgress(250_000L)
+        bytes.onProgress(500_000L)
+        bytes.nextRange()
+        bytes.onProgress(125_000L)
+        assertEquals(625_000L, bytes.total)
+        assertEquals(5_000L, warmThroughputKbps(bytes.total, 1_000L))
+        assertEquals(null, warmThroughputKbps(0L, 1_000L))
+        assertEquals(5_000L, freshWarmThroughputKbps(5_000L, 1_000L, 2_000L, ttlMs = 2_000L))
+        assertEquals(null, freshWarmThroughputKbps(5_000L, 1_000L, 4_000L, ttlMs = 2_000L))
     }
 }
