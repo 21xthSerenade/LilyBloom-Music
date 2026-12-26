@@ -57,7 +57,7 @@ class MusicVideoEngineParityTest {
             "src/main/java/com/lilybloom/music/ui/player/MusicVideoResolve.kt",
         )
         assertTrue(text.contains("VISIONOS_DELAY_MS = 2_000L") || engine().contains("VISIONOS_DELAY_MS = 2_000L"))
-        assertTrue(text.indexOf("withVisionOsFallback") < text.indexOf("newPipeVideo"))
+        assertTrue(text.indexOf("withVisionOsFallback") < text.indexOf("StreamResolver.newPipeVideo"))
         assertTrue(text.contains("e.reason !in NEWPIPE_REASONS"))
     }
 
