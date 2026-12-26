@@ -1,3 +1,8 @@
+/*
+ * Vendored from Kyant0/backdrop v2.0.0 (io.github.kyant0:backdrop)
+ * https://github.com/Kyant0/backdrop — Copyright 2025 Kyant0, Apache License 2.0
+ * Split from DrawBackdropModifier.kt during the responsibility refactor.
+ */
 package com.lilybloom.music.ui.components.backdrop
 
 import androidx.compose.ui.graphics.GraphicsLayerScope

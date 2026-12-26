@@ -471,6 +471,99 @@ class VideoVersionDiscoveryTest {
     }
 
     @Test
+    fun requestedTwiceAndYoasobiCatalogueRowsPairOfficialMvs() {
+        data class Case(
+            val artist: String,
+            val title: String,
+            val audioDuration: String,
+            val mvTitle: String,
+            val mvArtist: String,
+            val mvDuration: String,
+        )
+
+        val cases = listOf(
+            Case("TWICE", "What is Love?", "3:29", "TWICE 'What is Love?' M/V", "TWICE", "3:44"),
+            Case("TWICE", "TT", "3:32", "TWICE 'TT' M/V", "TWICE", "3:39"),
+            Case("TWICE", "FANCY", "3:34", "TWICE 'FANCY' M/V", "JYP Entertainment", "3:38"),
+            Case("TWICE", "Feel Special", "3:27", "TWICE 'Feel Special' M/V", "TWICE", "3:38"),
+            Case(
+                "TWICE", "I CAN'T STOP ME", "3:32",
+                "TWICE 'I CAN'T STOP ME' M/V", "TWICE", "4:02",
+            ),
+            Case("TWICE", "SET ME FREE", "3:01", "TWICE 'SET ME FREE' M/V", "TWICE", "3:17"),
+            Case(
+                "YOASOBI", "アイドル", "3:33",
+                "YOASOBI「アイドル」 Official Music Video", "YOASOBI", "3:34",
+            ),
+            Case(
+                "YOASOBI", "怪物", "3:26",
+                "YOASOBI「怪物」Official Music Video", "YOASOBI", "3:33",
+            ),
+            Case(
+                "YOASOBI", "群青", "4:08",
+                "YOASOBI「群青」Official Music Video", "Sony Music Entertainment (Japan) Inc.", "4:20",
+            ),
+            Case(
+                "YOASOBI", "夜に駆ける", "4:21",
+                "YOASOBI「夜に駆ける」Official Music Video", "YOASOBI", "4:22",
+            ),
+            Case(
+                "YOASOBI", "勇者", "3:14",
+                "YOASOBI「勇者」 Official Music Video", "YOASOBI", "3:24",
+            ),
+            Case(
+                "YOASOBI", "祝福", "3:16",
+                "YOASOBI「祝福」 Official Music Video", "YOASOBI", "3:24",
+            ),
+        )
+
+        cases.forEachIndexed { index, case ->
+            val cover = "https://lh3.googleusercontent.com/catalogue-$index"
+            val catalogueAudio = Song(
+                videoId = "catalogue$index",
+                title = case.title,
+                artist = "${case.artist} - Topic",
+                thumbnailUrl = cover,
+                durationText = case.audioDuration,
+                artists = listOf(ArtistRef(case.artist)),
+            )
+            val mv = Song(
+                videoId = "official$index",
+                title = case.mvTitle,
+                artist = case.mvArtist,
+                thumbnailUrl = "https://i.ytimg.com/vi/official$index/hqdefault.jpg",
+                durationText = case.mvDuration,
+                isVideo = true,
+                isOfficialMusicVideo = true,
+            )
+            val lyric = mv.copy(
+                videoId = "lyric$index",
+                title = "${case.title} Lyrics",
+                artist = "fan channel",
+                durationText = case.audioDuration,
+                isOfficialMusicVideo = false,
+            )
+            val coverUpload = mv.copy(
+                videoId = "cover$index",
+                title = "${case.title} Cover",
+                artist = "fan channel",
+                durationText = case.audioDuration,
+                isOfficialMusicVideo = false,
+            )
+
+            val match = bestOfficialVideo(
+                listOf(lyric, coverUpload, mv),
+                videoTargetOf(catalogueAudio),
+            )
+            assertEquals("${case.artist} ${case.title}", mv.videoId, match?.videoId)
+            assertEquals(cover, catalogueAudio.thumbnailUrl)
+            assertNull(
+                bestOfficialVideo(listOf(lyric, coverUpload), videoTargetOf(catalogueAudio)),
+            )
+        }
+    }
+
+    @Test
     fun twiceAudioPairsLabelChannelMvWithoutSharedChannel() {
         val labelMv = candidate(
             "omv1", "TWICE 'What is Love?' M/V", artist = "JYP Entertainment",

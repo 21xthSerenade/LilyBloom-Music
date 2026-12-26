@@ -1,4 +1,11 @@
 @file:OptIn(ExperimentalSharedTransitionApi::class)
+
+/*
+ * FloatingTabBar v1.0.1 by Elyes Mansour
+ * https://github.com/elyesmansour/compose-floating-tab-bar
+ * Licensed under the Apache License, Version 2.0
+ * Split from FloatingTabBar.kt during the responsibility refactor.
+ */
 package com.lilybloom.music.ui.components.floatingtabbar
 
 import androidx.compose.animation.AnimatedVisibilityScope
