@@ -129,7 +129,7 @@ target_include_directories(lilybloom_libusb
 target_compile_options(lilybloom_libusb PRIVATE -O2 -fvisibility=hidden -pthread -w)
 set_target_properties(lilybloom_libusb PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-add_library(lilybloom_usb SHARED bitperfect/usb_transport.cpp)
+add_library(lilybloom_usb SHARED bitperfect/usb_transport.cpp bitperfect/usb_session.cpp)
 target_compile_options(lilybloom_usb PRIVATE -O2 -Wall -Wextra -fvisibility=hidden)
 target_link_libraries(lilybloom_usb PRIVATE lilybloom_libusb ${log-lib})
 target_link_options(lilybloom_usb PRIVATE

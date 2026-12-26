@@ -54,12 +54,12 @@ import kotlinx.coroutines.launch
  */
 internal class PlaybackActions(
     private val context: android.content.Context,
-    private val versionContext: android.content.Context,
-    private val scope: CoroutineScope,
-    private val viewModel: MainViewModel,
-    private val missingVersions: androidx.compose.runtime.snapshots.SnapshotStateList<String>,
+    internal val versionContext: android.content.Context,
+    internal val scope: CoroutineScope,
+    internal val viewModel: MainViewModel,
+    internal val missingVersions: androidx.compose.runtime.snapshots.SnapshotStateList<String>,
     private val refusedByHost: () -> Boolean,
-    private val showQueueNotice: (String) -> Unit,
+    internal val showQueueNotice: (String) -> Unit,
     private val getController: () -> MediaController?,
     private val getPlayer: () -> PlayerState,
     private val getPartyState: () -> ListenTogether.State,
@@ -94,281 +94,25 @@ internal class PlaybackActions(
     private val getVersionOrigin: () -> PlayerSurface?,
     private val setVersionOrigin: (PlayerSurface?) -> Unit,
 ) {
-    private val controller: MediaController? get() = getController()
-    private val player: PlayerState get() = getPlayer()
-    private val partyState: ListenTogether.State get() = getPartyState()
+    internal val controller: MediaController? get() = getController()
+    internal val player: PlayerState get() = getPlayer()
+    internal val partyState: ListenTogether.State get() = getPartyState()
     private val topPicks: List<TopPick>? get() = getTopPicks()
     private val queueLabel: String get() = getQueueLabel()
     private var activeRadioSeed: Pair<String, String>? get() = getActiveRadioSeed(); set(value) = setActiveRadioSeed(value)
-    private var convertedAudioId: String? get() = getConvertedAudioId(); set(value) = setConvertedAudioId(value)
-    private var convertedFromAudio: Song? get() = getConvertedFromAudio(); set(value) = setConvertedFromAudio(value)
-    private var convertedFromVideo: Song? get() = getConvertedFromVideo(); set(value) = setConvertedFromVideo(value)
-    private var convertedVideoId: String? get() = getConvertedVideoId(); set(value) = setConvertedVideoId(value)
-    private var keepVideoId: String? get() = getKeepVideoId(); set(value) = setKeepVideoId(value)
-    private var optimisticVersionSong: Song? get() = getOptimisticVersionSong(); set(value) = setOptimisticVersionSong(value)
-    private var pendingVersionIsVideo: Boolean? get() = getPendingVersionIsVideo(); set(value) = setPendingVersionIsVideo(value)
-    private var pendingVersionSourceId: String? get() = getPendingVersionSourceId(); set(value) = setPendingVersionSourceId(value)
-    private var pendingVersionTargetId: String? get() = getPendingVersionTargetId(); set(value) = setPendingVersionTargetId(value)
+    internal var convertedAudioId: String? get() = getConvertedAudioId(); set(value) = setConvertedAudioId(value)
+    internal var convertedFromAudio: Song? get() = getConvertedFromAudio(); set(value) = setConvertedFromAudio(value)
+    internal var convertedFromVideo: Song? get() = getConvertedFromVideo(); set(value) = setConvertedFromVideo(value)
+    internal var convertedVideoId: String? get() = getConvertedVideoId(); set(value) = setConvertedVideoId(value)
+    internal var keepVideoId: String? get() = getKeepVideoId(); set(value) = setKeepVideoId(value)
+    internal var optimisticVersionSong: Song? get() = getOptimisticVersionSong(); set(value) = setOptimisticVersionSong(value)
+    internal var pendingVersionIsVideo: Boolean? get() = getPendingVersionIsVideo(); set(value) = setPendingVersionIsVideo(value)
+    internal var pendingVersionSourceId: String? get() = getPendingVersionSourceId(); set(value) = setPendingVersionSourceId(value)
+    internal var pendingVersionTargetId: String? get() = getPendingVersionTargetId(); set(value) = setPendingVersionTargetId(value)
     private var playRequestGeneration: Int get() = getPlayRequestGeneration(); set(value) = setPlayRequestGeneration(value)
-    private var switchingAudioVersion: Boolean get() = getSwitchingAudioVersion(); set(value) = setSwitchingAudioVersion(value)
-    private var versionChecking: Boolean get() = getVersionChecking(); set(value) = setVersionChecking(value)
-    private var versionOrigin: PlayerSurface? get() = getVersionOrigin(); set(value) = setVersionOrigin(value)
-
-    fun clearPendingVersion() {
-        pendingVersionSourceId = null
-        pendingVersionTargetId = null
-        pendingVersionIsVideo = null
-        versionChecking = false
-        versionOrigin = null
-    }
-
-    fun versionAlignmentPending(fromId: String, targetId: String): Boolean =
-        AppSettings.smartVersionAlignment.value &&
-            VersionAudioAligner.getCachedOffsetMs(fromId, targetId) == null &&
-            YtMusicRepository.versionTimeMap(fromId, targetId) == null
-
-    /** Resolve and apply the catalogue release without replacing the video row up front. */
-    suspend fun switchToMusicOnly(song: Song, pauseWhileResolving: Boolean, origin: PlayerSurface) {
-        val c = controller ?: return
-        val index = c.currentMediaItemIndex
-        if (index !in 0 until c.mediaItemCount ||
-            c.currentMediaItem?.mediaId != song.videoId ||
-            switchingAudioVersion
-        ) return
-
-        val resumeAfterResolution = pauseWhileResolving && c.playWhenReady
-        switchingAudioVersion = true
-        versionOrigin = origin
-        val cachedAudio = YtMusicRepository.cachedAudioVersion(song.videoId)
-            ?.takeIf { it.videoId != song.videoId }
-        pendingVersionSourceId = song.videoId
-        pendingVersionTargetId = cachedAudio?.videoId
-        pendingVersionIsVideo = false
-        versionChecking = cachedAudio == null
-        keepVideoId = null
-        val holdUntilAligned = AppSettings.smartVersionAlignment.value
-        if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = true
-        if (pauseWhileResolving) c.pause()
-        try {
-            TrackLog.d("Player", "audio switch requested for '${song.title}'", song.videoId)
-            val audio = runCatching { YtMusicRepository.resolveAudio(song) }.getOrNull()
-            val stillCurrent = c.currentMediaItemIndex == index &&
-                c.currentMediaItem?.mediaId == song.videoId
-
-            if (audio == null || audio.videoId == song.videoId) {
-                TrackLog.w("Player", "audio switch found no distinct official song", song.videoId)
-                if (song.videoId !in missingVersions) missingVersions += song.videoId
-                clearPendingVersion()
-                if (stillCurrent) showQueueNotice(versionContext.getString(R.string.no_audio_version))
-                if (stillCurrent && resumeAfterResolution) c.play()
-                return
-            }
-            if (!stillCurrent) {
-                TrackLog.d("Player", "audio switch discarded; listener changed track", song.videoId)
-                clearPendingVersion()
-                return
-            }
-
-            convertedFromVideo = song
-            convertedAudioId = audio.videoId
-            viewModel.rememberVersionPair(song, audio.videoId)
-            TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
-            val target = audio.copy(
-                // Labels stay; artwork belongs to the audio identity.
-                title = song.title,
-                artist = song.artist,
-                thumbnailUrl = audio.thumbnailUrl,
-                isVideoOrigin = true,
-                queueTier = song.queueTier,
-                queueEntryId = song.queueEntryId,
-                setVideoId = song.setVideoId,
-                feedbackToken = song.feedbackToken,
-                radioName = song.radioName,
-                playbackSource = song.playbackSource,
-                playbackSourceType = song.playbackSourceType,
-                playbackSourceId = song.playbackSourceId,
-            )
-            if (!holdUntilAligned ||
-                VersionAudioAligner.getCachedOffsetMs(song.videoId, target.videoId) != null ||
-                YtMusicRepository.versionTimeMap(song.videoId, target.videoId) != null
-            ) {
-                optimisticVersionSong = target
-            }
-            if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
-            pendingVersionTargetId = target.videoId
-            versionChecking = false
-            c.swapToVersion(target)
-        } finally {
-            if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
-            switchingAudioVersion = false
-            versionChecking = false
-        }
-    }
-
-    /** Resolve and apply the video version without replacing the audio row up front. */
-    suspend fun switchToVideo(song: Song, pauseWhileResolving: Boolean, origin: PlayerSurface) {
-        val c = controller ?: return
-        val index = c.currentMediaItemIndex
-        if (index !in 0 until c.mediaItemCount ||
-            c.currentMediaItem?.mediaId != song.videoId ||
-            switchingAudioVersion
-        ) return
-
-        if (YtMusicRepository.isVideoVersionMissing(song.videoId)) {
-            if (song.videoId !in missingVersions) missingVersions += song.videoId
-            showQueueNotice(versionContext.getString(R.string.no_video_version))
-            return
-        }
-        val resumeAfterResolution = pauseWhileResolving && c.playWhenReady
-        switchingAudioVersion = true
-        versionOrigin = origin
-        val cachedVideo = YtMusicRepository.cachedVideoVersion(song.videoId)
-            ?.takeIf { it.videoId != song.videoId }
-        pendingVersionSourceId = song.videoId
-        pendingVersionTargetId = cachedVideo?.videoId
-        pendingVersionIsVideo = true
-        versionChecking = cachedVideo == null
-        val holdUntilAligned = AppSettings.smartVersionAlignment.value
-        if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = true
-        if (pauseWhileResolving) c.pause()
-        try {
-            TrackLog.d("Player", "video switch requested for '${song.title}'", song.videoId)
-            val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
-            val stillCurrent = c.currentMediaItemIndex == index &&
-                c.currentMediaItem?.mediaId == song.videoId
-
-            if (video == null || video.videoId == song.videoId) {
-                TrackLog.w("Player", "video switch found no distinct video", song.videoId)
-                if (song.videoId !in missingVersions) missingVersions += song.videoId
-                clearPendingVersion()
-                if (stillCurrent) showQueueNotice(versionContext.getString(R.string.no_video_version))
-                if (stillCurrent && resumeAfterResolution) c.play()
-                return
-            }
-            if (!stillCurrent) {
-                TrackLog.d("Player", "video switch discarded; listener changed track", song.videoId)
-                clearPendingVersion()
-                return
-            }
-
-            convertedFromAudio = song
-            convertedVideoId = video.videoId
-            viewModel.rememberVersionPair(song, video.videoId)
-            TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
-            val target = video.copy(
-                title = song.title,
-                artist = song.artist,
-                thumbnailUrl = video.thumbnailUrl,
-                queueTier = song.queueTier,
-                queueEntryId = song.queueEntryId,
-                setVideoId = song.setVideoId,
-                feedbackToken = song.feedbackToken,
-                radioName = song.radioName,
-                playbackSource = song.playbackSource,
-                playbackSourceType = song.playbackSourceType,
-                playbackSourceId = song.playbackSourceId,
-            )
-            if (!holdUntilAligned ||
-                VersionAudioAligner.getCachedOffsetMs(song.videoId, target.videoId) != null ||
-                YtMusicRepository.versionTimeMap(song.videoId, target.videoId) != null
-            ) {
-                optimisticVersionSong = target
-            }
-            if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
-            pendingVersionTargetId = target.videoId
-            versionChecking = false
-            c.swapToVersion(target)
-        } finally {
-            if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
-            switchingAudioVersion = false
-            versionChecking = false
-        }
-    }
-
-    /** Glass Stage uses the same original-row and cache paths as the song menu. */
-    fun selectGlassVersion(displayed: Song, toVideo: Boolean) {
-        val current = player.song ?: displayed
-        when (
-            versionTapAction(
-                toVideo = toVideo,
-                shownIsVideo = displayed.isVideo,
-                playingIsVideo = current.isVideo,
-                switching = switchingAudioVersion,
-                checking = versionChecking,
-                pendingTargetId = pendingVersionTargetId,
-                playingId = current.videoId,
-            )
-        ) {
-            VersionTapAction.Blocked -> return
-            VersionTapAction.AlreadyThere -> {
-                // Already on video: an explicit Video tap retries a
-                // failed/unavailable engine instead of doing nothing.
-                if (toVideo) {
-                    if (partyState.inParty) {
-                        showQueueNotice(
-                            versionContext.getString(R.string.version_switch_in_party),
-                        )
-                    } else {
-                        MusicVideoEngine.retryExplicit(current.videoId)
-                    }
-                }
-                return
-            }
-            VersionTapAction.ClearLandedAndProceed -> clearPendingVersion()
-            VersionTapAction.Proceed -> Unit
-        }
-        if (current.isVideo == toVideo) {
-            // Playing row already is the asked version; only the shown
-            // label was stale, so drop it instead of swapping again.
-            if (versionOrigin == PlayerSurface.GlassStage) optimisticVersionSong = null
-            if (toVideo) {
-                if (partyState.inParty) {
-                    showQueueNotice(
-                        versionContext.getString(R.string.version_switch_in_party),
-                    )
-                } else {
-                    MusicVideoEngine.retryExplicit(current.videoId)
-                }
-            }
-            return
-        }
-        if (partyState.inParty) {
-            showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
-            return
-        }
-        val c = controller ?: return
-        fun returnToOriginal(original: Song) {
-            versionOrigin = PlayerSurface.GlassStage
-            pendingVersionSourceId = current.videoId
-            pendingVersionTargetId = original.videoId
-            pendingVersionIsVideo = original.isVideo
-            versionChecking = false
-            if (!versionAlignmentPending(current.videoId, original.videoId)) {
-                optimisticVersionSong = original
-            }
-            c.swapToVersion(original)
-        }
-        when {
-            !toVideo && convertedFromVideo != null &&
-                (convertedAudioId == displayed.videoId || convertedAudioId == current.videoId) -> {
-                val original = convertedFromVideo!!
-                keepVideoId = original.videoId
-                // Pair stays until the swap lands or is refused.
-                returnToOriginal(original)
-            }
-            toVideo && convertedFromAudio != null &&
-                (convertedVideoId == displayed.videoId || convertedVideoId == current.videoId) -> {
-                val original = convertedFromAudio!!
-                returnToOriginal(original)
-            }
-            toVideo -> scope.launch {
-                switchToVideo(current, pauseWhileResolving = false, PlayerSurface.GlassStage)
-            }
-            else -> scope.launch {
-                switchToMusicOnly(current, pauseWhileResolving = false, PlayerSurface.GlassStage)
-            }
-        }
-    }
+    internal var switchingAudioVersion: Boolean get() = getSwitchingAudioVersion(); set(value) = setSwitchingAudioVersion(value)
+    internal var versionChecking: Boolean get() = getVersionChecking(); set(value) = setVersionChecking(value)
+    internal var versionOrigin: PlayerSurface? get() = getVersionOrigin(); set(value) = setVersionOrigin(value)
 
     fun playFrom(
         allSongs: List<Song>,

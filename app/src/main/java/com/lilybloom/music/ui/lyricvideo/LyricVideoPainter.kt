@@ -5,57 +5,23 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.ColorUtils
-import coil3.SingletonImageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import com.lilybloom.music.R
-import com.lilybloom.music.data.lyrics.LyricMotionSample
-import com.lilybloom.music.data.lyrics.LyricMotionStyle
-import com.lilybloom.music.data.lyrics.lyricLineActivationMs
-import com.lilybloom.music.data.lyrics.lyricMotionParticles
-import com.lilybloom.music.data.lyrics.lyricMotionWordColor
 import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
-import com.lilybloom.music.data.lyrics.rustTokenColor
-import com.lilybloom.music.data.lyrics.rustTokens
-import com.lilybloom.music.data.lyrics.sampleLyricMotion
-import com.lilybloom.music.data.lyrics.sampleLyricMotionChar
-import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
-import com.lilybloom.music.ui.fonts.ImportedFonts
-import com.lilybloom.music.ui.fonts.builtInTypeface
 import com.lilybloom.music.ui.player.LyricsShareLine
 import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.player.ShareFramePainter
-import com.lilybloom.music.ui.replay.ellipsised
-import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.replay.paletteOf
-import com.lilybloom.music.ui.watermark.watermarkPillOrigin
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
-import kotlin.math.sin
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** A lyric video frame, drawn on a software canvas at the export's own size. */
 internal class LyricVideoPainter(
@@ -125,19 +91,9 @@ internal class LyricVideoPainter(
     // The blur style's mask filter, kept for the radius it was built
     // at: rebuilding one per word per frame is allocation the export
     // does not owe, and neighbouring words share a radius bucket.
-    private var blurFilter: BlurMaskFilter? = null
-    private var blurFilterRadius = -1f
+    internal var blurFilter: BlurMaskFilter? = null
+    internal var blurFilterRadius = -1f
 
-    internal fun blurFilterFor(radius: Float): BlurMaskFilter {
-        val bucket = (radius * 2f).toInt() / 2f
-        if (blurFilter == null || blurFilterRadius != bucket) {
-            blurFilter = BlurMaskFilter(
-                bucket.coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL,
-            )
-            blurFilterRadius = bucket
-        }
-        return blurFilter!!
-    }
 
     /** The playing stretches, live like [effectIntensity]. */
     var segments: List<Pair<Long, Long>> = initialSegments
@@ -294,26 +250,12 @@ internal class LyricVideoPainter(
     }
 
     /** Ellipsised title/artist/sub lines, measured once per size. */
-    private val ellipsisedCache = HashMap<Int, String>()
+    internal val ellipsisedCache = HashMap<Int, String>()
 
-    internal fun ellipsisedCached(text: String, paint: Paint, maxWidth: Float): String {
-        val key = (text.hashCode() * 31 + paint.textSize.toBits()) * 31 +
-            maxWidth.toBits()
-        ellipsisedCache[key]?.let { return it }
-        if (ellipsisedCache.size > 64) ellipsisedCache.clear()
-        return ellipsised(text, paint, maxWidth).also { ellipsisedCache[key] = it }
-    }
 
     /** Word and character widths, measured once per face and size. */
-    private val measureCache = HashMap<Int, Float>()
+    internal val measureCache = HashMap<Int, Float>()
 
-    internal fun measureCached(paint: Paint, text: String): Float {
-        val key = (text.hashCode() * 31 + paint.textSize.toBits()) * 31 +
-            (paint.typeface?.hashCode() ?: 0)
-        measureCache[key]?.let { return it }
-        if (measureCache.size > 512) measureCache.clear()
-        return paint.measureText(text).also { measureCache[key] = it }
-    }
 
     /** The picked stretch's total length, for the progress bars. */
     internal var segmentsTotalMs: Long = initialSegments.sumOf { it.second - it.first }
@@ -559,14 +501,6 @@ internal class LyricVideoPainter(
         return bitmap
     }
 
-    /** Only the Code header and watermark, transparent elsewhere. */
-    fun renderCodeChrome(positionMs: Float?, into: Bitmap): Bitmap {
-        into.eraseColor(android.graphics.Color.TRANSPARENT)
-        val canvas = Canvas(into)
-        drawCodeHeaderPill(canvas, positionMs)
-        drawFooter(canvas)
-        return into
-    }
 
     /** One flexible-camera shot state: scale, drift in code-size units. */
     internal data class FlexShot(

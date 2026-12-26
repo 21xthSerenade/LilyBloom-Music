@@ -1,151 +1,25 @@
 package com.lilybloom.music.ui.lyricvideo
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.RadialGradient
-import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.ColorUtils
-import coil3.SingletonImageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
-import com.lilybloom.music.R
 import com.lilybloom.music.data.lyrics.LyricMotionSample
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
-import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.lyricMotionParticles
-import com.lilybloom.music.data.lyrics.lyricMotionWordColor
-import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
 import com.lilybloom.music.data.lyrics.rustTokenColor
 import com.lilybloom.music.data.lyrics.rustTokens
 import com.lilybloom.music.data.lyrics.sampleLyricMotion
 import com.lilybloom.music.data.lyrics.sampleLyricMotionChar
-import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
-import com.lilybloom.music.ui.fonts.ImportedFonts
-import com.lilybloom.music.ui.fonts.builtInTypeface
-import com.lilybloom.music.ui.player.LyricsShareLine
-import com.lilybloom.music.ui.player.LyricsShareRequest
-import com.lilybloom.music.ui.player.ShareFramePainter
-import com.lilybloom.music.ui.replay.ellipsised
-import com.lilybloom.music.ui.replay.loadBitmap
-import com.lilybloom.music.ui.replay.paletteOf
-import com.lilybloom.music.ui.watermark.watermarkPillOrigin
-import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 import kotlin.math.sin
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.CodeAtom
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Row
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.LINE_HEIGHT
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.DIM_ALPHA
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.SPOTLIGHT_DIM_ALPHA
 
-
-internal fun LyricVideoPainter.wrap(
-    lineIndex: Int,
-    size: Float,
-    maxWidth: Float,
-    mono: Boolean = false,
-    /** Words other than the lyric's own: the generated code line. */
-    wordsOverride: List<TimedWord>? = null,
-    /** Whether a space stands before each word, for generated code whose brackets close. */
-    spaceBefore: List<Boolean>? = null,
-    /** The indent wrapped continuation rows start at, code only. */
-    continuationIndent: Float = 0f,
-    /** Token spacing multiplier; code breathes wider than prose. */
-    spaceScale: Float = 1f,
-): List<Row> {
-    val maxWidth = maxWidth * 0.96f
-    val words = wordsOverride ?: timed.getOrElse(lineIndex) { emptyList() }
-    if (words.isEmpty()) return emptyList()
-    if (mono) wordPaint.typeface = Typeface.MONOSPACE
-    wordPaint.textSize = size
-    val space = (wordPaint.measureText("x x") -
-        wordPaint.measureText("xx")).coerceAtLeast(size * 0.18f) *
-        spaceScale
-    val rows = mutableListOf<Row>()
-    var current = mutableListOf<Int>()
-    var offsets = mutableListOf<Float>()
-    var widths = mutableListOf<Float>()
-    var x = 0f
-    words.forEachIndexed { index, word ->
-        val w = wordPaint.measureText(word.text)
-        val spaced = spaceBefore?.getOrNull(index) ?: true
-        var gapBefore = if (current.isEmpty() || !spaced) 0f else space
-        if (current.isNotEmpty() && spaced && x + gapBefore + w > maxWidth) {
-            rows += Row(current, offsets, widths, x)
-            current = mutableListOf()
-            offsets = mutableListOf()
-            widths = mutableListOf()
-            x = continuationIndent
-            gapBefore = 0f
-        }
-        current += index
-        offsets += x + gapBefore
-        widths += w
-        x += gapBefore + w
-    }
-    if (current.isNotEmpty()) rows += Row(current, offsets, widths, x)
-    if (mono) wordPaint.typeface = face
-    return rows
-}
-
-/** The largest size at or under [start] where every line wraps inside [width] in at most. */
-internal fun LyricVideoPainter.fittedSize(
-    start: Float,
-    maxRows: Int,
-    fitWindowLines: Int = 0,
-    width: Float = contentWidth,
-    maxBlockHeight: Float = Float.MAX_VALUE,
-    mono: Boolean = false,
-): Float {
-    var size = start
-    val floor = start * 0.16f
-    while (size > floor) {
-        val rowsPerLine = lines.indices.map { wrap(it, size, width, mono) }
-        val fits = rowsPerLine.all { rows ->
-            rows.size <= maxRows &&
-                rows.all { it.width <= width * 0.96f } &&
-                rows.size * size * LINE_HEIGHT <= maxBlockHeight
-        }
-        val heightFits = fitWindowLines <= 0 || run {
-            val rows = rowsPerLine.map { it.size }
-            val tallest = (0..(rows.size - fitWindowLines).coerceAtLeast(0)).maxOf { from ->
-                rows.subList(from, min(rows.size, from + fitWindowLines)).sum()
-            }
-            tallest * size * LINE_HEIGHT +
-                (fitWindowLines - 1).coerceAtLeast(0) * size * 0.85f <= height * 0.66f
-        }
-        if (fits && heightFits) return size
-        size *= 0.92f
-    }
-    return floor
-}
-
-internal fun LyricVideoPainter.focusBlockHeight(active: Int): Float =
-    (focusRows.getOrElse(active) { emptyList() }.size.coerceAtLeast(1)) * focusSize * LINE_HEIGHT
 
 /** [lineIndex]'s rows centred on [centreX]. */
 internal fun LyricVideoPainter.drawLineRows(

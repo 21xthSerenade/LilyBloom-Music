@@ -1,26 +1,12 @@
 package com.lilybloom.music.ui.player
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BlendMode
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.graphics.SurfaceTexture
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
-import android.view.PixelCopy
-import android.view.Surface
 import android.view.TextureView
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -29,7 +15,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -48,35 +33,19 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.annotation.RequiresApi
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import com.lilybloom.music.ui.graphics.FADE_CURVE_STOPS
-import com.lilybloom.music.ui.graphics.smootherStep
 import com.lilybloom.music.ui.rememberIsForeground
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.canvas.CanvasArtwork
-import com.lilybloom.music.data.canvas.CanvasCache
 import com.lilybloom.music.data.settings.AppSettings
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
-import kotlin.math.ceil
-import kotlin.math.roundToInt
-import java.util.Locale
 
-private const val TAG = "CanvasArtworkPlayer"
+internal const val TAG = "CanvasArtworkPlayer"
 
 /** How long a clip gets to paint itself onto a surface it was just handed back before the. */
 private const val REPAINT_TIMEOUT_MS = 700L
@@ -84,7 +53,7 @@ private const val REPAINT_TIMEOUT_MS = 700L
 /** How long after a clip leaves the screen its player is released — see its onDispose. */
 private const val DEFERRED_RELEASE_MS = 1_000L
 
-private val mainHandler = Handler(Looper.getMainLooper())
+internal val mainHandler = Handler(Looper.getMainLooper())
 
 /** Whether and when a clip plays on — see the playback gate and [onResumed]. */
 private class ResumeGate {
@@ -96,7 +65,7 @@ private class ResumeGate {
 }
 
 /** What a clip's player needs to leave the screen without blocking it. */
-private class Teardown {
+internal class Teardown {
     var disposed = false
 
     /** A surface taken away while the player was closing or collapsing. */
@@ -472,457 +441,4 @@ internal fun AndroidCanvasArtworkPlayer(
         },
         modifier = modifier.onSizeChanged { bounds = it },
     )
-}
-
-/** A frame off the clip, no bigger than [maxPx] on its longest edge. */
-private fun TextureView.captureAt(
-    maxPx: Int,
-    clipAspect: Float,
-    contentMode: CanvasContentMode,
-    alignPortraitTop: Boolean,
-): Bitmap? {
-    val viewWidth = width
-    val viewHeight = height
-    if (viewWidth <= 0 || viewHeight <= 0) return null
-    val scale = maxPx.toFloat() / maxOf(viewWidth, viewHeight)
-    return runCatching {
-        val frame = if (scale >= 1f) {
-            getBitmap()
-        } else {
-            getBitmap(
-                (viewWidth * scale).roundToInt().coerceAtLeast(1),
-                (viewHeight * scale).roundToInt().coerceAtLeast(1),
-            )
-        } ?: return null
-        if (contentMode != CanvasContentMode.FIT_PORTRAIT || clipAspect >= 1f || clipAspect <= 0f) {
-            return frame
-        }
-
-        val viewAspect = viewWidth.toFloat() / viewHeight
-        val contentWidth = if (clipAspect < viewAspect) frame.height * clipAspect else frame.width.toFloat()
-        val contentHeight = if (clipAspect < viewAspect) frame.height.toFloat() else frame.width / clipAspect
-        val left = ceil((frame.width - contentWidth) / 2f).toInt().coerceIn(0, frame.width - 1)
-        val top = if (alignPortraitTop) 0 else
-            ceil((frame.height - contentHeight) / 2f).toInt().coerceIn(0, frame.height - 1)
-        val right = (frame.width - left).coerceAtLeast(left + 1)
-        val bottom = if (alignPortraitTop) contentHeight.toInt().coerceIn(1, frame.height) else
-            (frame.height - top).coerceAtLeast(top + 1)
-        Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
-    }.getOrNull()
-}
-
-/** The clip's current frame at the size it is shown, for a caller to draw in its place. */
-private suspend fun TextureView.copyStill(
-    video: VideoSize,
-    clipAspect: Float,
-    contentMode: CanvasContentMode,
-    alignPortraitTop: Boolean,
-): Bitmap? {
-    val texture = surfaceTexture ?: return null
-    val videoWidth = (video.width * video.pixelWidthHeightRatio).roundToInt()
-    val videoHeight = video.height
-    if (videoWidth <= 0 || videoHeight <= 0 || width <= 0 || height <= 0) return null
-    val contained = contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect > 0f && clipAspect < 1f
-    val scale = minOf(
-        1f,
-        if (contained) {
-            width.toFloat() / videoWidth
-        } else {
-            maxOf(width.toFloat() / videoWidth, height.toFloat() / videoHeight)
-        },
-    )
-    val bitmap = Bitmap.createBitmap(
-        (videoWidth * scale).roundToInt().coerceAtLeast(1),
-        (videoHeight * scale).roundToInt().coerceAtLeast(1),
-        Bitmap.Config.ARGB_8888,
-    )
-    val result = suspendCancellableCoroutine<Int> { continuation ->
-        val surface = Surface(texture)
-        try {
-            PixelCopy.request(
-                surface,
-                bitmap,
-                { result ->
-                    surface.release()
-                    if (continuation.isActive) continuation.resume(result) else bitmap.recycle()
-                },
-                mainHandler,
-            )
-        } catch (_: IllegalArgumentException) {
-            surface.release()
-            continuation.resume(PixelCopy.ERROR_SOURCE_INVALID)
-        }
-    }
-    if (result == PixelCopy.SUCCESS) return bitmap
-    Log.w(TAG, "still copy failed ($result), reading the view instead")
-    bitmap.recycle()
-    val fallback = captureAt(maxOf(width, height), clipAspect, contentMode, alignPortraitTop) ?: return null
-    if (fallback.getPixel(fallback.width / 2, fallback.height / 2) ushr 24 == 0) {
-        fallback.recycle()
-        return null
-    }
-    return fallback
-}
-
-/** Big enough that averaging it is stable, small enough that reading it back off the GPU. */
-private const val FRAME_CAPTURE_PX = 128
-
-/** A TextureView stretches its content to its own bounds. */
-private fun TextureView.applyContentTransform(
-    clipAspect: Float,
-    contentMode: CanvasContentMode,
-    alignPortraitTop: Boolean,
-): Boolean {
-    val bounds = IntSize(width, height)
-    if (bounds.width <= 0 || bounds.height <= 0 || !clipAspect.isFinite() || clipAspect <= 0f) {
-        setTransform(Matrix())
-        return false
-    }
-    val viewAspect = bounds.width.toFloat() / bounds.height
-    val pivotX = bounds.width / 2f
-    val pivotY = if (alignPortraitTop && contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect < 1f) {
-        0f
-    } else bounds.height / 2f
-    val matrix = Matrix().apply {
-        val fit = contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect < 1f
-        if (fit && clipAspect > viewAspect) {
-            setScale(1f, viewAspect / clipAspect, pivotX, pivotY)
-        } else if (fit) {
-            setScale(clipAspect / viewAspect, 1f, pivotX, pivotY)
-        } else if (clipAspect > viewAspect) {
-            setScale(clipAspect / viewAspect, 1f, pivotX, pivotY)
-        } else {
-            setScale(1f, viewAspect / clipAspect, pivotX, pivotY)
-        }
-    }
-    setTransform(matrix)
-    return true
-}
-
-/** Dissolves the clip's bottom edge into whatever is behind it. */
-@RequiresApi(Build.VERSION_CODES.S)
-private fun createBottomFade(fraction: Float, bounds: IntSize, endPx: Float?): LinearGradient? {
-    val endY = endPx?.coerceIn(0f, bounds.height.toFloat()) ?: bounds.height.toFloat()
-    if (fraction <= 0.001f || endY <= 0f) return null
-    return LinearGradient(
-        0f,
-        endY * (1f - fraction.coerceAtMost(1f)),
-        0f,
-        endY,
-        IntArray(FADE_CURVE_STOPS + 1) { i ->
-            android.graphics.Color.argb(1f - smootherStep(i / FADE_CURVE_STOPS.toFloat()), 0f, 0f, 0f)
-        },
-        FloatArray(FADE_CURVE_STOPS + 1) { i -> i / FADE_CURVE_STOPS.toFloat() },
-        Shader.TileMode.CLAMP,
-    )
-}
-
-/** The pre-[Build.VERSION_CODES.S] bottom fade. */
-/** What the update block last applied to the clip's view. */
-private class AppliedLook {
-    private var aspect = Float.NaN
-    private var mode: CanvasContentMode? = null
-    private var alignTop = false
-    private var width = -1
-    private var height = -1
-
-    private var fade = Float.NaN
-    private var fadeBounds = IntSize(-1, -1)
-    private var fadeEnd: Float? = Float.NaN
-
-    fun transformDiffers(
-        clipAspect: Float,
-        contentMode: CanvasContentMode,
-        alignPortraitTop: Boolean,
-        viewWidth: Int,
-        viewHeight: Int,
-    ): Boolean {
-        if (clipAspect == aspect && contentMode == mode && alignPortraitTop == alignTop &&
-            viewWidth == width && viewHeight == height
-        ) return false
-        aspect = clipAspect
-        mode = contentMode
-        alignTop = alignPortraitTop
-        width = viewWidth
-        height = viewHeight
-        return true
-    }
-
-    fun fadeDiffers(fraction: Float, bounds: IntSize, endPx: Float?): Boolean {
-        if (fraction == fade && bounds == fadeBounds && endPx == fadeEnd) return false
-        fade = fraction
-        fadeBounds = bounds
-        fadeEnd = endPx
-        return true
-    }
-}
-
-private class FadingBottomFrame(context: Context) : FrameLayout(context) {
-    /** See [AppliedLook]. */
-    val applied = AppliedLook()
-    private var bottomShader: LinearGradient? = null
-    var bottomEffect: RenderEffect? = null
-        private set
-    private var textureOpacity = 0
-    private var reveal: LiveAutoMixMask? = null
-    private var revealFailed = false
-    private var revealProgress = 0f
-    private var revealBounds = IntSize.Zero
-    private var revealGeneration: Long? = null
-    private var outgoingMask: OutgoingStillRevealMask? = null
-    private var outgoingMaskFailed = false
-    private var stillBounds = IntSize.Zero
-    private var stillFraction = 0f
-    private var stillShader: LinearGradient? = null
-    private var outgoingEffectApplied = false
-
-    @RequiresApi(Build.VERSION_CODES.S)
-    fun updateBottomFade(fraction: Float, bounds: IntSize, endPx: Float?) {
-        bottomShader = createBottomFade(fraction, bounds, endPx)
-        bottomEffect = bottomShader?.let {
-            RenderEffect.createBlendModeEffect(
-                RenderEffect.createOffsetEffect(0f, 0f),
-                RenderEffect.createShaderEffect(it),
-                BlendMode.DST_IN,
-            )
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun applyOrganicReveal(
-        view: TextureView,
-        generation: Long?,
-        progress: Float,
-        fadeChanged: Boolean,
-        outgoingStill: CanvasStillRevealTarget?,
-    ): Boolean {
-        val bounds = IntSize(view.width, view.height)
-        if (generation == null || !view.isHardwareAccelerated || !(progress > 0f && progress < 1f) ||
-            bounds.width <= 0 || bounds.height <= 0
-        ) {
-            restoreBottomEffect(view, fadeChanged)
-            return false
-        }
-        if (outgoingStill != null) {
-            if (outgoingMaskFailed || !stillRevealMaskAvailable() || outgoingStill.bounds.width != bounds.width ||
-                outgoingStill.bounds.height !in 1..bounds.height
-            ) {
-                restoreBottomEffect(view, fadeChanged)
-                return false
-            }
-            val stillChanged = stillBounds != outgoingStill.bounds || stillFraction != outgoingStill.bottomFade
-            if (stillChanged) {
-                stillBounds = outgoingStill.bounds
-                stillFraction = outgoingStill.bottomFade
-                stillShader = createBottomFade(stillFraction, stillBounds, null)
-            }
-            val feather = stillShader
-            if (feather == null) {
-                restoreBottomEffect(view, fadeChanged)
-                return false
-            }
-            if (!fadeChanged && !stillChanged && outgoingEffectApplied &&
-                progress == revealProgress && bounds == revealBounds && generation == revealGeneration
-            ) return true
-            return runCatching {
-                val mask = outgoingMask ?: OutgoingStillRevealMask().also { outgoingMask = it }
-                view.setRenderEffect(
-                    mask.effect(stillBounds.width.toFloat(), stillBounds.height.toFloat(), progress, generation, bottomShader, feather),
-                )
-                outgoingEffectApplied = true
-                revealProgress = progress
-                revealBounds = bounds
-                revealGeneration = generation
-                true
-            }.getOrElse {
-                outgoingMaskFailed = true
-                restoreBottomEffect(view, fadeChanged)
-                false
-            }
-        }
-        if (revealFailed) {
-            restoreBottomEffect(view, fadeChanged)
-            return false
-        }
-        if (!fadeChanged && !outgoingEffectApplied && progress == revealProgress &&
-            bounds == revealBounds && generation == revealGeneration
-        ) return true
-        return runCatching {
-            val mask = reveal ?: LiveAutoMixMask().also { reveal = it }
-            view.setRenderEffect(mask.effect(bounds.width.toFloat(), bounds.height.toFloat(), progress, generation, bottomShader))
-            outgoingEffectApplied = false
-            revealProgress = progress
-            revealBounds = bounds
-            revealGeneration = generation
-            true
-        }.getOrElse {
-            revealFailed = true
-            restoreBottomEffect(view, fadeChanged)
-            false
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.S)
-    private fun restoreBottomEffect(view: TextureView, fadeChanged: Boolean) {
-        if (revealProgress == 0f && !fadeChanged) return
-        view.setRenderEffect(bottomEffect)
-        revealProgress = 0f
-        outgoingEffectApplied = false
-    }
-
-    fun setTextureOpacity(view: TextureView, opacity: Float) {
-        val alpha = (opacity.coerceIn(0f, 1f) * 255).roundToInt()
-        if (alpha == textureOpacity) return
-        textureOpacity = alpha
-        view.setLayerPaint(if (alpha == 255) null else Paint().apply { this.alpha = alpha })
-    }
-
-    /** Share of the height, from the bottom, over which the child dissolves. */
-    var fadeFraction: Float = 0f
-        set(value) {
-            val clamped = value.coerceIn(0f, 1f)
-            if (clamped == field) return
-            field = clamped
-            gradient = null
-            invalidate()
-        }
-    /** Optional video bottom in this frame's pixels; null retains the historical view bottom. */
-    var fadeEndPx: Float? = null
-        set(value) {
-            if (value == field) return
-            field = value
-            gradient = null
-            invalidate()
-        }
-
-    private val maskPaint = Paint().apply {
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-    }
-    private var gradient: LinearGradient? = null
-    private var gradientHeight = 0
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
-        gradient = null
-    }
-
-    override fun dispatchDraw(canvas: Canvas) {
-        val fade = fadeFraction
-        val endY = fadeEndPx?.coerceIn(0f, height.toFloat()) ?: height.toFloat()
-        if (fade <= 0.001f || endY <= 0f) {
-            super.dispatchDraw(canvas)
-            return
-        }
-        val shader = gradient?.takeIf { gradientHeight == height } ?: LinearGradient(
-            0f,
-            endY * (1f - fade),
-            0f,
-            endY,
-            IntArray(FADE_CURVE_STOPS + 1) { i ->
-                android.graphics.Color.argb(1f - smootherStep(i / FADE_CURVE_STOPS.toFloat()), 0f, 0f, 0f)
-            },
-            FloatArray(FADE_CURVE_STOPS + 1) { i -> i / FADE_CURVE_STOPS.toFloat() },
-            Shader.TileMode.CLAMP,
-        ).also {
-            gradient = it
-            gradientHeight = height
-        }
-        maskPaint.shader = shader
-        val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-        super.dispatchDraw(canvas)
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), maskPaint)
-        canvas.restoreToCount(layer)
-    }
-}
-
-/** Apple serves HLS, Tidal and the community index serve MP4. */
-internal fun mimeTypeOf(url: String): String? {
-    val path = url.substringBefore('?').lowercase(Locale.ROOT)
-    return when {
-        path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
-        path.endsWith(".mp4") -> MimeTypes.VIDEO_MP4
-        else -> null
-    }
-}
-
-/** Shared by the displayed clip and the AutoMix standby; silent and no audio focus. */
-internal fun newCanvasDecoder(context: Context): ExoPlayer {
-    val player = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(
-            DefaultMediaSourceFactory(CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client))),
-        )
-        .build()
-    try {
-        player.volume = 0f
-        player.repeatMode = Player.REPEAT_MODE_ONE
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-            .apply { CanvasPlaybackLimits.maxFrameRate?.let(::setMaxVideoFrameRate) }
-            .build()
-        return player
-    } catch (e: Exception) {
-        runCatching { player.release() }
-        throw e
-    }
-}
-
-@Composable
-private fun rememberNowPlayingDecoder(context: Context, teardown: Teardown): NowPlayingCanvasDecoders.Lease? {
-    var lease by remember(context) { mutableStateOf<NowPlayingCanvasDecoders.Lease?>(null) }
-    LaunchedEffect(context) {
-        NowPlayingCanvasDecoders.awaitCapacity()
-        val opened = NowPlayingCanvasDecoders.open(context) ?: return@LaunchedEffect
-        try {
-            lease = opened
-            awaitCancellation()
-        } finally {
-            teardown.disposed = true
-            opened.close { teardown.releaseOrphan() }
-        }
-    }
-    return lease
-}
-
-/** The phone's decoder behind [CanvasArtworkPlayer] — see [PlayerHost.CanvasVideo]. */
-@Composable
-internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
-    key(spec.canvas.url.takeIf { spec.nowPlaying }) {
-        AndroidCanvasVideoContents(spec, modifier)
-    }
-}
-
-@Composable
-private fun AndroidCanvasVideoContents(spec: CanvasVideoSpec, modifier: Modifier) {
-    AndroidCanvasArtworkPlayer(
-        canvas = spec.canvas,
-        isPlaying = spec.isPlaying,
-        modifier = modifier,
-        contentMode = spec.contentMode,
-        alignPortraitTop = spec.alignPortraitTop,
-        onAspectRatioChanged = spec.onAspectRatioChanged,
-        portraitRevealBounds = spec.portraitRevealBounds,
-        presentationAlpha = spec.presentationAlpha,
-        organicReveal = spec.organicReveal,
-        onRenderedChanged = spec.onRenderedChanged,
-        onFrameCaptured = spec.onFrameCaptured,
-        refreshFrameEveryMs = spec.refreshFrameEveryMs,
-        frameCapturePx = spec.frameCapturePx,
-        onCoverChanged = spec.onCoverChanged,
-        bottomFade = spec.bottomFade,
-        bottomFadeEndPx = spec.bottomFadeEndPx,
-        pausedForTransition = spec.pausedForTransition,
-        resumeDelayMs = spec.resumeDelayMs,
-        startPositionMs = spec.startPositionMs,
-        revealInstantly = spec.revealInstantly,
-        captureStill = spec.captureStill,
-        onStillCaptured = spec.onStillCaptured,
-        onResumed = spec.onResumed,
-        nowPlaying = spec.nowPlaying,
-    )
-}
-
-/** A ceiling on the frame rate canvas videos are decoded at, or null for none. */
-object CanvasPlaybackLimits {
-    @Volatile
-    var maxFrameRate: Int? = null
 }

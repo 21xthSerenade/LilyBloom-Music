@@ -2,95 +2,27 @@ package com.lilybloom.music.ui.poster
 
 import android.graphics.Bitmap
 import android.net.Uri
-import android.widget.Toast
-import android.graphics.Typeface
-import android.widget.TextView
-import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollFactory
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.GifBox
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.MotionPhotosOn
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -98,83 +30,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import coil3.compose.AsyncImage
-import com.lilybloom.music.R
-import com.lilybloom.music.data.YtMusicRepository
-import com.lilybloom.music.data.model.SearchFilter
-import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.ui.components.IosAlertPopup
-import com.lilybloom.music.ui.components.IosSwitch
-import com.lilybloom.music.ui.components.LiquidBubbleSlider
-import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.isGlassSupported
-import com.lilybloom.music.ui.components.lightweightLiquidGlass
-import com.lilybloom.music.ui.components.liquidGlassRim
-import com.lilybloom.music.ui.components.StudioPillTab
-import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.components.TopBarContentHeight
-import com.lilybloom.music.ui.components.floatingBarInsets
-import com.lilybloom.music.ui.replay.year.BestParts
-import com.lilybloom.music.ui.watermark.WatermarkPosition
 import com.lilybloom.music.ui.watermark.WatermarkPreference
-import com.lilybloom.music.ui.watermark.labelRes
 import com.lilybloom.music.data.model.POSTER_ART_PX
-import com.lilybloom.music.data.model.ROW_ART_PX
-import com.lilybloom.music.data.model.artworkAt
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import java.io.File
-import java.util.Locale
-import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 
 /** The song poster editor: up to five songs as floating cards, the user's own photo cut out in
@@ -235,7 +107,8 @@ internal fun PosterScreen(
     var exportSheetOpen by exportSheetOpenState
     val arrangementState = remember { mutableStateOf<PosterArrangement?>(null) }
     var arrangement by arrangementState
-    var transformAnimJob by remember { mutableStateOf<Job?>(null) }
+    val transformAnimJobState = remember { mutableStateOf<Job?>(null) }
+    var transformAnimJob by transformAnimJobState
 
     val photoUriState = remember { mutableStateOf<Uri?>(null) }
     var photoUri by photoUriState
@@ -284,31 +157,9 @@ internal fun PosterScreen(
     }
     var cardTransforms by cardTransformsState
     fun animateCardTransforms(target: Map<String, PosterCardTransform>) {
-        transformAnimJob?.cancel()
-        val from = cardTransforms
-        if (from == target) return
-        transformAnimJob = scope.launch {
-            val progress = Animatable(0f)
-            progress.animateTo(
-                1f,
-                tween(durationMillis = 460, easing = FastOutSlowInEasing),
-            ) {
-                val fraction = value
-                cardTransforms = (from.keys + target.keys).associateWith { id ->
-                    val start = from[id] ?: PosterCardTransform()
-                    val end = target[id] ?: PosterCardTransform()
-                    end.copy(
-                        offsetX = lerp(start.offsetX, end.offsetX, fraction),
-                        offsetY = lerp(start.offsetY, end.offsetY, fraction),
-                        scale = lerp(start.scale, end.scale, fraction),
-                        rotation = lerp(start.rotation, end.rotation, fraction),
-                        tilt3d = lerp(start.tilt3d, end.tilt3d, fraction),
-                    )
-                }
-            }
-            cardTransforms = target
-        }
+        animatePosterCardTransforms(scope, transformAnimJobState, cardTransformsState, target)
     }
+
     val editingCardIdState = remember { mutableStateOf<String?>(null) }
     var editingCardId by editingCardIdState
     val activeCardIdState = remember { mutableStateOf<String?>(null) }
@@ -328,70 +179,23 @@ internal fun PosterScreen(
     val videoInfoState = remember { mutableStateOf<PosterVideoInfo?>(null) }
     var videoInfo by videoInfoState
 
-    var artwork by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
+    val artworkState = remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
+    var artwork by artworkState
     val artworkCache = remember {
         LinkedHashMap<String, Pair<Int, Bitmap>>(16, 0.75f, true)
     }
     val artworkInFlight = remember { mutableSetOf<String>() }
     val currentSelected by rememberUpdatedState(selected)
-    fun publishArtwork() {
-        artwork = currentSelected.mapNotNull { song ->
-            artworkCache[song.videoId]?.let { song.videoId to it.second }
-        }.toMap()
-    }
-    fun trimArtworkCache() {
-        val keep = currentSelected.map { it.videoId }.toSet()
-        val iterator = artworkCache.entries.iterator()
-        while (artworkCache.size > 8 && iterator.hasNext()) {
-            val entry = iterator.next()
-            if (entry.key !in keep) iterator.remove()
-        }
-    }
-    fun prefetchArtwork(songs: List<Song>): List<Job> = songs.mapNotNull { song ->
-        val held = artworkCache[song.videoId]
-        if (held != null && held.first >= POSTER_ART_PX) return@mapNotNull null
-        if (!artworkInFlight.add(song.videoId)) return@mapNotNull null
-        scope.launch {
-            try {
-                if (held == null) {
-                    loadPosterArtwork(context, listOf(song), ROW_ART_PX)[song.videoId]
-                        ?.let { small ->
-                            val placeholder = withContext(Dispatchers.Default) {
-                                blurredPlaceholder(small)
-                            }
-                            artworkCache[song.videoId] = ROW_ART_PX to placeholder
-                            publishArtwork()
-                        }
-                }
-                loadPosterArtwork(context, listOf(song), POSTER_ART_PX)[song.videoId]
-                    ?.let { sharp ->
-                        artworkCache[song.videoId] = POSTER_ART_PX to sharp
-                        trimArtworkCache()
-                        publishArtwork()
-                    }
-            } finally {
-                artworkInFlight.remove(song.videoId)
-            }
-        }
-    }
-    fun neighbourSongs(): List<Song> {
-        val picked = currentSelected.map { it.videoId }.toSet()
-        val neighbours = LinkedHashMap<String, Song>()
-        for (list in listOf(recent, library)) {
-            list.forEachIndexed { index, song ->
-                if (song.videoId in picked) {
-                    for (near in listOf(index - 1, index + 1)) {
-                        list.getOrNull(near)?.let { neighbour ->
-                            if (neighbour.videoId !in picked) {
-                                neighbours[neighbour.videoId] = neighbour
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return neighbours.values.take(6)
-    }
+    fun publishArtwork() =
+        publishPosterArtwork(artworkState, artworkCache) { currentSelected }
+    fun trimArtworkCache() =
+        trimPosterArtworkCache(artworkCache) { currentSelected }
+    fun prefetchArtwork(songs: List<Song>): List<Job> = prefetchPosterArtwork(
+        context, scope, artworkState, artworkCache, artworkInFlight, { currentSelected }, songs,
+    )
+    fun neighbourSongs(): List<Song> =
+        posterNeighbourSongs(currentSelected, recent, library)
+
     LaunchedEffect(selectedIds) {
         publishArtwork()
         val pickedJobs = prefetchArtwork(selected)
@@ -501,39 +305,18 @@ internal fun PosterScreen(
         }
     }
 
-    fun buildScene(): PosterScene {
-        val source = photo ?: videoInfo?.frame
-        val shownPhoto = if (enhance == PosterEnhance.OFF) {
-            source
-        } else {
-            enhancedPhoto?.takeIf { it.first === source }?.second ?: source
-        }
-        val shownPerson = if (enhance == PosterEnhance.OFF) {
-            person
-        } else {
-            enhancedPerson?.takeIf { it.first === person }?.second ?: person
-        }
-        return PosterScene(
-            songs = selected,
-            ratio = ratio,
-            design = design,
-            person = if (videoUri == null) shownPerson else null,
-            photo = shownPhoto,
-            cutout = cutoutOn && videoUri == null,
-            splitLayers = splitLayers && videoUri == null,
-            subjectBounds = if (videoUri == null) subjectBounds else null,
-            splitPhotoScale = splitPhotoScale,
-            splitPhotoOffsetX = splitPhotoOffsetX,
-            splitPhotoOffsetY = splitPhotoOffsetY,
-            personSize = personSize,
-            personShift = personShift,
-            backgroundPhoto = backgroundPhoto,
-            cardTransforms = cardTransforms,
-            overlayBrightness = videoUri != null,
-            watermarkPosition = watermarkPosition,
-            importedFontPath = importedFontPath,
-        )
-    }
+    fun buildScene(): PosterScene = buildPosterScene(
+        photo = photo, videoInfo = videoInfo, enhance = enhance,
+        enhancedPhoto = enhancedPhoto, person = person, enhancedPerson = enhancedPerson,
+        selected = selected, ratio = ratio, design = design, videoUri = videoUri,
+        cutoutOn = cutoutOn, splitLayers = splitLayers, subjectBounds = subjectBounds,
+        splitPhotoScale = splitPhotoScale, splitPhotoOffsetX = splitPhotoOffsetX,
+        splitPhotoOffsetY = splitPhotoOffsetY, personSize = personSize,
+        personShift = personShift, backgroundPhoto = backgroundPhoto,
+        cardTransforms = cardTransforms, watermarkPosition = watermarkPosition,
+        importedFontPath = importedFontPath,
+    )
+
     val renderer = remember {
         PosterRenderer(
             context,
@@ -571,7 +354,8 @@ internal fun PosterScreen(
     // The honest note when this device's encoder could not use the
     // chosen settings and the export stepped down; shown in the
     // app's own elegant popup, never a stock dialog.
-    var exportFallbackNote by remember { mutableStateOf<String?>(null) }
+    val exportFallbackNoteState = remember { mutableStateOf<String?>(null) }
+    var exportFallbackNote by exportFallbackNoteState
     val exportProgressState = remember { mutableIntStateOf(0) }
     var exportProgress by exportProgressState
     val audioSongState = remember(seed?.videoId) { mutableStateOf(seed) }
@@ -613,163 +397,24 @@ internal fun PosterScreen(
     }
 
     fun runExport(action: ExportAction) {
-        if (selected.isEmpty()) {
-            Toast.makeText(context, R.string.poster_need_song, Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (exporting) return
-        exporting = true
-        exportProgress = 0
-        scope.launch {
-            val unfinished = selected.filter {
-                (artworkCache[it.videoId]?.first ?: 0) < POSTER_ART_PX
-            }
-            if (unfinished.isNotEmpty()) {
-                loadPosterArtwork(context, unfinished, POSTER_ART_PX)
-                    .forEach { (videoId, sleeve) ->
-                        artworkCache[videoId] = POSTER_ART_PX to sleeve
-                    }
-                trimArtworkCache()
-                publishArtwork()
-            }
-            val scene = buildScene()
-            renderer.scene = scene
-            renderer.artwork = artwork
-            val result = try {
-                when (exportKind) {
-                    PosterExportKind.IMAGE -> exportPosterImage(context, renderer, ratio, shortSide)
-                    PosterExportKind.GIF -> exportPosterGif(
-                        context, renderer, ratio, durationSeconds,
-                    ) { exportProgress = it }
-                    PosterExportKind.MOTION -> {
-                        val videoScene = if (videoUri != null) {
-                            scene.copy(
-                                person = null, photo = null, cutout = false,
-                                splitLayers = false, subjectBounds = null,
-                                overlayBrightness = true,
-                            )
-                        } else {
-                            scene
-                        }
-                        exportPosterMotionPhoto(
-                            context = context,
-                            stillRenderer = PosterRenderer(context, scene, artwork),
-                            videoRenderer = PosterRenderer(context, videoScene, artwork),
-                            ratio = ratio,
-                            shortSide = shortSide,
-                            durationSeconds = durationSeconds,
-                            frameRate = frameRate,
-                            userVideo = videoUri,
-                            userVideoDurationMs = videoInfo?.durationMs ?: 0L,
-                            song = audioSong ?: selected.firstOrNull(),
-                            silent = silent,
-                            audioStartMs = (audioStartSeconds * 1000).toLong(),
-                            onProgress = { exportProgress = it },
-                        )
-                    }
-                    PosterExportKind.VIDEO -> {
-                        val videoScene = if (videoUri != null) {
-                            scene.copy(
-                                person = null, photo = null, cutout = false,
-                                splitLayers = false, subjectBounds = null,
-                                overlayBrightness = true,
-                            )
-                        } else {
-                            scene
-                        }
-                        exportPosterVideo(
-                            context = context,
-                            renderer = PosterRenderer(context, videoScene, artwork),
-                            ratio = ratio,
-                            shortSide = shortSide,
-                            durationSeconds = durationSeconds,
-                            frameRate = frameRate,
-                            userVideo = videoUri,
-                            userVideoDurationMs = videoInfo?.durationMs ?: 0L,
-                            song = audioSong ?: selected.firstOrNull(),
-                            silent = silent,
-                            audioStartMs = (audioStartSeconds * 1000).toLong(),
-                            onProgress = { exportProgress = it },
-                        )
-                    }
-                }
-            } catch (e: Exception) {
-                null
-            }
-            exporting = false
-            if (result == null) {
-                Toast.makeText(context, posterExportLastError()?.let { context.getString(R.string.poster_export_failed_detail, it) } ?: context.getString(R.string.poster_export_failed), Toast.LENGTH_LONG).show()
-                return@launch
-            }
-            if (!result.audioIncluded) {
-                Toast.makeText(context, R.string.poster_audio_unavailable, Toast.LENGTH_LONG).show()
-            }
-            if (exportKind == PosterExportKind.VIDEO ||
-                exportKind == PosterExportKind.MOTION
-            ) {
-                // The encoder refused the requested settings and the
-                // export stepped down the ladder; say what the file
-                // really carries instead of hiding the step.
-                val requestedWidth = ratio.size(shortSide).first
-                if (result.frameRateUsed in 1 until frameRate ||
-                    result.widthUsed in 1 until requestedWidth
-                ) {
-                    exportFallbackNote = context.getString(
-                        R.string.poster_encoder_fallback,
-                        result.widthUsed, result.heightUsed,
-                        result.frameRateUsed,
-                    )
-                }
-            }
-            val label = selected.firstOrNull()?.title ?: "poster"
-            when (action) {
-                ExportAction.SAVE -> {
-                    val saved = savePosterToGallery(context, result, label)
-                    Toast.makeText(
-                        context,
-                        if (saved) R.string.poster_saved else R.string.poster_export_failed,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-                ExportAction.INSTAGRAM -> sharePosterToInstagramStory(
-                    context, result, context.getString(R.string.poster_share_instagram),
-                )
-                ExportAction.SHARE -> sharePoster(
-                    context, result, context.getString(R.string.poster_share_other),
-                )
-            }
-        }
+        runPosterExport(
+            action = action, context = context, scope = scope,
+            selectedState = selectedState, exportingState = exportingState,
+            exportProgressState = exportProgressState, artworkCache = artworkCache,
+            artworkState = artworkState, renderer = renderer,
+            buildScene = ::buildScene, trimArtworkCache = ::trimArtworkCache,
+            publishArtwork = ::publishArtwork, exportKindState = exportKindState,
+            ratioState = ratioState, shortSideState = shortSideState,
+            durationSecondsState = durationSecondsState, frameRateState = frameRateState,
+            videoUriState = videoUriState, videoInfoState = videoInfoState,
+            audioSongState = audioSongState, silentState = silentState,
+            audioStartSecondsState = audioStartSecondsState,
+            exportFallbackNoteState = exportFallbackNoteState,
+        )
     }
 
     exportFallbackNote?.let { note ->
-        IosAlertPopup(
-            onDismiss = { exportFallbackNote = null },
-            widthFraction = 0.86f,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    note,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    stringResource(R.string.karaoke_failed_ok),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { exportFallbackNote = null }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
-        }
+        PosterExportFallbackPopup(note) { exportFallbackNote = null }
     }
 
     val controlsScroll = rememberScrollState()

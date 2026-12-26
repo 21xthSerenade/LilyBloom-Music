@@ -1,311 +1,35 @@
-﻿import { ChevronDown, Maximize, Minimize } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, Maximize, Minimize } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import {
-  BackwardIcon,
-  ForwardIcon,
-  LyricsActiveIcon,
-  LyricsIcon,
-  PlayPauseIcon,
-  RepeatIcon,
-  RepeatOneIcon,
-  ShuffleIcon,
-  UpNextIcon,
-} from '@/components/icons/Transport';
+import { LyricsActiveIcon, LyricsIcon, UpNextIcon } from '@/components/icons/Transport';
 import { ExplicitBadge } from '@/components/music/ExplicitBadge';
-import { PillLoader } from '@/components/PillLoader';
 import { FavoriteButton } from '@/components/music/FavoriteButton';
 import { TrackMenu } from '@/components/music/TrackMenu';
 import { albumHref } from '@/components/music/links';
-import { MotionArtwork } from '@/components/music/MotionArtwork';
 import { VideoSurface } from '@/components/music/VideoSurface';
-import { useTrackMotion } from '@/data/apple/motionArt';
 import { highestArtwork, sizedArtwork } from '@/lib/artwork';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { desktop } from '@/desktop';
 import { useHasVideo } from '@/state/video';
-import { useLyrics } from '@/lyrics/useLyrics';
 import { Credits, PageLink, pageLink } from './Lcd';
-import { LyricsPanel, preloadLyricFont } from './LyricsPanel';
+import { LyricsPanel } from './LyricsPanel';
 import { MeshBackdrop } from './MeshBackdrop';
 import { albumPageFor } from './nowPlayingLinks';
 import { UpNext } from './UpNext';
-import { MixWindowHighlight, NerdStats } from './NerdStats';
-import { QualityBadge } from './QualityBadge';
-import { useScrubber } from './useScrubber';
+import { NerdStats } from './NerdStats';
 import { VideoQuality } from './VideoQuality';
 import { VOLUME_LEAVE_GRACE_MS, VolumeControl } from './VolumeControl';
-
-/** Full screen, backed by the OS window when running in the desktop app (so it remembers. */
-function useWindowFullScreen(open: boolean): { maximized: boolean; fullscreen: boolean; toggle: () => void } {
-  const [maximized, setMaximized] = useState(false);
-  const [fullscreen, setFullscreen] = useState(() =>
-    desktop?.window ? false : document.fullscreenElement !== null,
-  );
-  const entered = useRef(false);
-  useEffect(() => {
-    if (!desktop?.window) return;
-    let cancelled = false;
-    void desktop.window.state().then((s) => {
-      if (cancelled) return;
-      setMaximized(s.maximized);
-      setFullscreen(s.fullscreen);
-    });
-    const off = desktop.window.onStateChange?.((s) => {
-      setMaximized(s.maximized);
-      setFullscreen(s.fullscreen);
-    });
-    return () => {
-      cancelled = true;
-      off?.();
-    };
-  }, []);
-  useEffect(() => {
-    if (desktop?.window) return;
-    const onChange = () => setFullscreen(document.fullscreenElement !== null);
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
-  const toggle = useCallback(() => {
-    if (desktop?.window) {
-      if (!fullscreen) entered.current = true;
-      void desktop.window.setFullScreen(!fullscreen);
-    } else if (fullscreen) {
-      void document.exitFullscreen();
-    } else {
-      void document.documentElement.requestFullscreen().then(() => (entered.current = true), () => undefined);
-    }
-  }, [fullscreen]);
-  useEffect(() => {
-    if (open) return;
-    if (desktop?.window && entered.current) void desktop.window.setFullScreen(false);
-    else if (!desktop?.window && document.fullscreenElement) void document.exitFullscreen();
-  }, [open]);
-  useEffect(() => {
-    return () => {
-      if (desktop?.window && entered.current) void desktop.window.setFullScreen(false);
-      else if (!desktop?.window && document.fullscreenElement) void document.exitFullscreen();
-    };
-  }, []);
-  useEffect(() => {
-    if (!desktop?.window) return;
-    const win = desktop.window;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !entered.current) return;
-      void win.setFullScreen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  return { maximized, fullscreen, toggle };
-}
-
-/** The seek line under the track's names: thicker on hover. */
-function Scrubber({ paused = false }: { paused?: boolean }) {
-  const { bar, elapsed, remaining, mixLabel, dragging, handlers } = useScrubber(paused);
-  return (
-    <div className="group/scrub" data-dragging={dragging || undefined}>
-      <div className="group/hit flex h-4 cursor-pointer touch-none items-center" {...handlers}>
-        <div
-          className="relative h-1 flex-1 overflow-hidden rounded-pill bg-quaternary transition-[height] duration-120 ease-in group-hover/hit:h-2 group-data-dragging/scrub:h-2"
-          aria-hidden="true"
-        >
-          <MixWindowHighlight />
-          <div
-            ref={bar}
-            className="relative size-full origin-left [transform:scaleX(0)] bg-secondary transition-[background-color] duration-120 ease-in group-hover/hit:bg-primary group-data-dragging/scrub:bg-primary"
-          />
-        </div>
-      </div>
-      <div className="relative mt-0.5 flex justify-between type-[500_11px/14px] tabular-nums text-tertiary">
-        <span ref={elapsed} />
-        <span className="pointer-events-none absolute inset-x-0 flex justify-center">
-          <QualityBadge />
-        </span>
-        <span ref={mixLabel} className="pointer-events-none absolute inset-x-0 text-center text-secondary opacity-0" aria-hidden="true">
-          Mixing
-        </span>
-        <span ref={remaining} />
-      </div>
-    </div>
-  );
-}
-
-const transportButton =
-  'grid place-items-center rounded-full transition-[background-color,scale] duration-100 ease-in enabled:hover:bg-quinary enabled:active:scale-90 disabled:opacity-40';
-const toggle = `${transportButton} size-9 text-tertiary aria-pressed:text-primary`;
-const skip = `${transportButton} size-12 text-primary`;
-
-/** Shuffle, previous, play/pause, next, repeat. */
-function Transport() {
-  const hasTrack = usePlayer((s) => s.nowPlaying !== null);
-  const playing = usePlayer((s) => s.status === 'playing');
-  const loading = usePlayer((s) => s.status === 'loading' || s.status === 'buffering');
-  const hasNext = usePlayer((s) => s.index + 1 < s.queue.length || s.repeat !== 'off' || (s.autoplay && s.index >= 0));
-  const shuffle = usePlayer((s) => s.shuffle);
-  const repeat = usePlayer((s) => s.repeat);
-  const prevPulse = usePlayer((s) => s.prevPulse);
-  const nextPulse = usePlayer((s) => s.nextPulse);
-  const [shufflePulse, setShufflePulse] = useState(0);
-  const [repeatPulse, setRepeatPulse] = useState(0);
-  const { togglePlay, next, previous, toggleShuffle, cycleRepeat } = usePlayer.getState();
-
-  return (
-    <div className="flex h-13 w-full items-center justify-between">
-      <button
-        className={toggle}
-        aria-label="Shuffle"
-        aria-pressed={shuffle}
-        onClick={() => (setShufflePulse((n) => n + 1), toggleShuffle())}
-      >
-        <ShuffleIcon size={30} pulse={shufflePulse} />
-      </button>
-      <button
-        className={skip}
-        disabled={!hasTrack}
-        aria-label="Previous"
-        onClick={previous}
-      >
-        <BackwardIcon size={40} pulse={prevPulse} />
-      </button>
-      <button
-        className={`${transportButton} size-14 text-primary`}
-        disabled={!hasTrack}
-        aria-label={loading ? 'Loading' : playing ? 'Pause' : 'Play'}
-        onClick={togglePlay}
-      >
-        {loading ? <PillLoader size={30} /> : <PlayPauseIcon playing={playing} size={48} />}
-      </button>
-      <button
-        className={skip}
-        disabled={!hasTrack || !hasNext}
-        aria-label="Next"
-        onClick={next}
-      >
-        <ForwardIcon size={40} pulse={nextPulse} />
-      </button>
-      <button
-        className={toggle}
-        aria-label={repeat === 'one' ? 'Repeat one' : repeat === 'all' ? 'Repeat all' : 'Repeat'}
-        aria-pressed={repeat !== 'off'}
-        onClick={() => (setRepeatPulse((n) => n + 1), cycleRepeat())}
-      >
-        {repeat === 'one' ? <RepeatOneIcon size={30} pulse={repeatPulse} /> : <RepeatIcon size={30} pulse={repeatPulse} />}
-      </button>
-    </div>
-  );
-}
-
-const chromeButton =
-  'grid size-8 place-items-center rounded-full text-secondary transition-[background-color,color] duration-100 ease-in hover:bg-quinary hover:text-primary';
-const chrome = `absolute z-1 ${chromeButton}`;
-const artworkLayer = 'absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-300 ease-in';
-
-/** How long the pointer can rest before a playing music video hides its controls. */
-const IDLE_MS = 3000;
-
-/** Measures the floating player pill so the lightweight backdrop bubble matches its exact. */
-function getPillClipPath(): string {
-  const pill = document.querySelector<HTMLElement>('[data-player-pill]');
-  if (!pill) return 'inset(calc(100% - 76px) 20px 20px 20px round 28px)';
-  const r = pill.getBoundingClientRect();
-  if (r.width === 0 || r.height === 0) return 'inset(calc(100% - 76px) 20px 20px 20px round 28px)';
-  const top = Math.max(0, r.top);
-  const right = Math.max(0, window.innerWidth - r.right);
-  const bottom = Math.max(0, window.innerHeight - r.bottom);
-  const left = Math.max(0, r.left);
-  return `inset(${top}px ${right}px ${bottom}px ${left}px round ${Math.round(r.height / 2)}px)`;
-}
-
-const OPEN_CLIP = 'inset(0px 0px 0px 0px round 0px)';
-
-/** Computes the FLIP transform placing the cover directly over the pill thumbnail. */
-function artFlipTransform(slot: HTMLElement | null, isPlaying: boolean): string | null {
-  if (!slot) return null;
-  const pillArt = document.querySelector<HTMLElement>('[data-pill-artwork]');
-  if (!pillArt) return null;
-  const from = pillArt.getBoundingClientRect();
-  const to = slot.getBoundingClientRect();
-  if (from.width === 0 || from.height === 0 || to.width === 0 || to.height === 0) return null;
-  const scale = isPlaying ? 1 : 0.92;
-  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-  const sx = from.width / (to.width * scale);
-  const sy = from.height / (to.height * scale);
-  return `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-}
-
-const IDENTITY_TRANSFORM = 'translate3d(0px, 0px, 0px) scale(1, 1)';
-
-const cachedEasings = new Map<string, string>();
-function readEasing(varName: string, fallback: string): string {
-  let value = cachedEasings.get(varName);
-  if (value !== undefined) return value;
-  value = getComputedStyle(document.documentElement).getPropertyValue(varName).trim() || fallback;
-  cachedEasings.set(varName, value);
-  return value;
-}
-
-function runAnim(
-  el: HTMLElement,
-  keyframes: Keyframe[],
-  options: KeyframeAnimationOptions,
-  fallbackEasing = 'cubic-bezier(0.22, 1, 0.36, 1)',
-): Animation | null {
-  if (typeof el.animate !== 'function') return null;
-  try {
-    return el.animate(keyframes, options);
-  } catch {
-    return el.animate(keyframes, { ...options, easing: fallbackEasing });
-  }
-}
-
-function readMorphState(root: HTMLElement, artFly: HTMLElement | null, fallbackClip: string) {
-  const csRoot = getComputedStyle(root);
-  const clip =
-    csRoot.clipPath && csRoot.clipPath !== 'none' && csRoot.clipPath !== 'inset(0px)' ? csRoot.clipPath : fallbackClip;
-  const parsedOpacity = Number.parseFloat(csRoot.opacity);
-  const opacity = Number.isFinite(parsedOpacity) ? parsedOpacity : 1;
-  const transform = csRoot.transform && csRoot.transform !== 'none' ? csRoot.transform : IDENTITY_TRANSFORM;
-  const borderRadius = csRoot.borderRadius && csRoot.borderRadius !== '0px' ? csRoot.borderRadius : '0px';
-  const csArt = artFly ? getComputedStyle(artFly).transform : null;
-  const art = csArt && csArt !== 'none' ? csArt : IDENTITY_TRANSFORM;
-  return { clip, opacity, transform, borderRadius, art };
-}
-
-function LyricsPrewarmer() {
-  useLyrics();
-  useEffect(() => {
-    void preloadLyricFont();
-  }, []);
-  return null;
-}
-
-function DeferredMotionArtwork({
-  title,
-  artist,
-  album,
-  playing,
-}: {
-  title: string | undefined;
-  artist: string | undefined;
-  album: string | undefined;
-  playing: boolean;
-}) {
-  const motion = useTrackMotion(title, artist, album);
-  if (!motion) return null;
-  return (
-    <MotionArtwork
-      key={motion.url}
-      motion={motion}
-      className="absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-600 ease-in data-ready:opacity-100"
-      playing={playing}
-    />
-  );
-}
-
-/** The full-screen player (report ┬º7): the artwork on the left with the track's names. */
+import {
+  Scrubber,
+  Transport,
+  artworkLayer,
+  chromeButton,
+  toggle,
+  useWindowFullScreen,
+} from './fullScreenPlayer/controls';
+import { DeferredMotionArtwork, IDLE_MS, LyricsPrewarmer } from './fullScreenPlayer/morph';
+import { useMorphTransition, usePanelFlip, useTopPullDown } from './fullScreenPlayer/hooks';
 export function FullScreenPlayer() {
   const nowPlaying = usePlayer((s) => s.nowPlaying);
   const track = usePlayer((s) => {
@@ -347,147 +71,19 @@ export function FullScreenPlayer() {
   const playingRef = useRef(playing);
   playingRef.current = playing;
 
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const artFly = artFlyRef.current;
-    if (!root) return;
-
-    const cancelAnims = () => {
-      for (const a of animsRef.current) a.cancel();
-      animsRef.current = [];
-    };
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const launchOpen = (fromClip: string, fromArt: string | null, fromOpacity = 1) => {
-      hasOpenedRef.current = true;
-      cancelAnims();
-      root.style.clipPath = '';
-      root.style.opacity = '';
-      root.style.transform = '';
-      root.style.borderRadius = '';
-      root.style.transition = '';
-      if (artFly) artFly.style.transform = '';
-      if (!reducedMotion) {
-        root.style.willChange = 'clip-path, opacity';
-        const nextAnims: Animation[] = [];
-        const clipAnim = runAnim(root, [{ clipPath: fromClip }, { clipPath: OPEN_CLIP }], {
-          duration: 420,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        });
-        if (clipAnim) nextAnims.push(clipAnim);
-        if (fromOpacity < 0.99) {
-          const opacityAnim = runAnim(root, [{ opacity: fromOpacity }, { opacity: 1 }], {
-            duration: 120,
-            easing: 'ease-out',
-          });
-          if (opacityAnim) nextAnims.push(opacityAnim);
-        }
-        if (artFly && fromArt && fromArt !== IDENTITY_TRANSFORM) {
-          artFly.style.willChange = 'transform';
-          const artAnim = runAnim(artFly, [{ transform: fromArt }, { transform: IDENTITY_TRANSFORM }], {
-            duration: 520,
-            easing: readEasing('--spring-hero', 'cubic-bezier(0.22, 1, 0.36, 1)'),
-          });
-          if (artAnim) nextAnims.push(artAnim);
-        }
-        animsRef.current = nextAnims;
-      }
-      root.dataset.fsPhase = 'open';
-      setFullScreenPhase('open');
-    };
-
-    if (fullScreenPhase === 'opening') {
-      if (hasOpenedRef.current) {
-        const cur = readMorphState(root, artFly, getPillClipPath());
-        launchOpen(cur.clip, cur.art, cur.opacity);
-        return;
-      }
-
-      const pillClip = getPillClipPath();
-      const artFlip = reducedMotion ? null : artFlipTransform(artSlotRef.current, playingRef.current);
-
-      root.dataset.fsPhase = 'entering';
-      root.style.willChange = 'clip-path, opacity';
-      root.style.clipPath = reducedMotion ? '' : pillClip;
-      if (artFly && artFlip) {
-        artFly.style.willChange = 'transform';
-        artFly.style.transform = artFlip;
-      }
-
-      const raf = requestAnimationFrame(() => launchOpen(pillClip, artFlip));
-      return () => cancelAnimationFrame(raf);
-    }
-
-    if (fullScreenPhase === 'open') {
-      root.dataset.fsPhase = 'open';
-      const settleTimer = setTimeout(() => {
-        root.style.willChange = 'auto';
-        if (artFly) artFly.style.willChange = 'auto';
-        setSettled(true);
-      }, reducedMotion ? 16 : 430);
-      const blurTimer = setTimeout(() => {
-        setBlurReady(true);
-      }, reducedMotion ? 16 : 630);
-      return () => {
-        clearTimeout(settleTimer);
-        clearTimeout(blurTimer);
-      };
-    }
-
-    if (fullScreenPhase === 'closing') {
-      const cur = readMorphState(root, artFly, OPEN_CLIP);
-      cancelAnims();
-      root.style.clipPath = '';
-      root.style.transform = '';
-      root.style.borderRadius = '';
-      root.style.transition = '';
-      if (artFly) artFly.style.transform = '';
-
-      const pillClip = getPillClipPath();
-      const artFlip = reducedMotion ? null : artFlipTransform(artSlotRef.current, playingRef.current);
-
-      root.dataset.fsPhase = 'closing';
-      if (!reducedMotion) {
-        root.style.willChange = 'clip-path, transform, border-radius, opacity';
-        const nextAnims: Animation[] = [];
-        const clipAnim = runAnim(
-          root,
-          [
-            { clipPath: cur.clip, transform: cur.transform, borderRadius: cur.borderRadius },
-            { clipPath: pillClip, transform: IDENTITY_TRANSFORM, borderRadius: '0px' },
-          ],
-          {
-            duration: 360,
-            easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
-            fill: 'forwards',
-          },
-        );
-        const opacityAnim = runAnim(root, [{ opacity: cur.opacity }, { opacity: 0 }], {
-          duration: 140,
-          delay: 280,
-          easing: 'ease-out',
-          fill: 'forwards',
-        });
-        if (clipAnim) nextAnims.push(clipAnim);
-        if (opacityAnim) nextAnims.push(opacityAnim);
-        if (artFly && artFlip) {
-          artFly.style.willChange = 'transform';
-          const artAnim = runAnim(artFly, [{ transform: cur.art }, { transform: artFlip }], {
-            duration: 360,
-            easing: readEasing('--spring-close', 'cubic-bezier(0.32, 0.72, 0, 1)'),
-            fill: 'forwards',
-          });
-          if (artAnim) nextAnims.push(artAnim);
-        }
-        animsRef.current = nextAnims;
-      }
-
-      const timer = setTimeout(() => finishCloseFullScreen(), reducedMotion ? 16 : 430);
-      return () => clearTimeout(timer);
-    }
-  }, [fullScreenPhase, setFullScreenPhase, finishCloseFullScreen]);
-
+  useMorphTransition({
+    rootRef,
+    artFlyRef,
+    artSlotRef,
+    animsRef,
+    hasOpenedRef,
+    playingRef,
+    fullScreenPhase,
+    setFullScreenPhase,
+    finishCloseFullScreen,
+    setSettled,
+    setBlurReady,
+  });
   const wasModalOpenRef = useRef(false);
   useEffect(() => {
     if (modalOpen === wasModalOpenRef.current) return;
@@ -512,56 +108,7 @@ export function FullScreenPlayer() {
     setPanel(panel === p ? null : p);
   };
 
-  useEffect(() => {
-    const el = playerColRef.current;
-    if (!el) return;
-    const syncSettled = () => {
-      settledPlayerLeftRef.current = !video ? el.getBoundingClientRect().left : null;
-    };
-    const ro = new ResizeObserver(syncSettled);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [video]);
-
-  useLayoutEffect(() => {
-    const el = playerColRef.current;
-    const prevLeft = prevPlayerLeftRef.current ?? settledPlayerLeftRef.current;
-    prevPlayerLeftRef.current = null;
-    if (!el || prevLeft === null || video) {
-      settledPlayerLeftRef.current = !video && el ? el.getBoundingClientRect().left : null;
-      return;
-    }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      settledPlayerLeftRef.current = el.getBoundingClientRect().left;
-      return;
-    }
-
-    const nextLeft = el.getBoundingClientRect().left;
-    settledPlayerLeftRef.current = nextLeft;
-    const dx = prevLeft - nextLeft;
-    if (Math.abs(dx) < 1) return;
-
-    el.style.willChange = 'transform';
-    el.style.transition = 'none';
-    el.style.transform = `translate3d(${dx.toFixed(2)}px, 0, 0)`;
-    void el.offsetWidth;
-
-    let settleTimer: ReturnType<typeof setTimeout> | null = null;
-    const raf = requestAnimationFrame(() => {
-      el.style.transition = 'transform 0.62s var(--spring-hero)';
-      el.style.transform = 'translate3d(0px, 0px, 0px)';
-      settleTimer = setTimeout(() => {
-        el.style.willChange = 'auto';
-        el.style.transition = '';
-        el.style.transform = '';
-        settledPlayerLeftRef.current = el.getBoundingClientRect().left;
-      }, 660);
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-      if (settleTimer) clearTimeout(settleTimer);
-    };
-  }, [showLyrics, showQueue, video]);
+  usePanelFlip({ playerColRef, prevPlayerLeftRef, settledPlayerLeftRef, video, showLyrics, showQueue });
 
   useEffect(() => {
     if (!volumeRevealToken) return;
@@ -605,112 +152,7 @@ export function FullScreenPlayer() {
     if (pathname !== openedAt.current) setFullScreen(false);
   }, [pathname, setFullScreen]);
 
-  const pullCleanupRef = useRef<(() => void) | null>(null);
-  const pullSettleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      pullCleanupRef.current?.();
-      if (pullSettleRef.current) clearTimeout(pullSettleRef.current);
-    },
-    [],
-  );
-
-  const handleTopPullDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    wake();
-    const root = rootRef.current;
-    if (!root || fullScreenPhase !== 'open' || modalOpen || e.button !== 0) return;
-
-    const target = e.target as HTMLElement;
-    const fromGrabber = Boolean(target.closest('[data-fs-grabber]'));
-    if (!fromGrabber && (e.clientY > 128 || target.closest('button, a, input, [role="slider"]'))) return;
-
-    pullCleanupRef.current?.();
-    if (pullSettleRef.current) {
-      clearTimeout(pullSettleRef.current);
-      pullSettleRef.current = null;
-    }
-    const pointerId = e.pointerId;
-    const startX = e.clientX;
-    const startY = e.clientY;
-    let lastY = startY;
-    let lastTime = performance.now();
-    let velocityY = 0;
-    let dragging = false;
-
-    const resetPullStyles = () => {
-      root.style.transition = 'transform 0.32s var(--spring-soft), border-radius 0.32s ease-out';
-      root.style.transform = 'translate3d(0px, 0px, 0px)';
-      root.style.borderRadius = '0px';
-      pullSettleRef.current = setTimeout(() => {
-        pullSettleRef.current = null;
-        if (rootRef.current) {
-          rootRef.current.style.willChange = 'auto';
-          rootRef.current.style.transition = '';
-        }
-      }, 340);
-    };
-
-    const onMove = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      const dy = ev.clientY - startY;
-      const dx = Math.abs(ev.clientX - startX);
-      if (!dragging) {
-        if (dy <= 6 || (!fromGrabber && dx > dy)) return;
-        dragging = true;
-        root.style.transition = 'none';
-        root.style.willChange = 'transform, border-radius';
-      }
-      const now = performance.now();
-      const dt = Math.max(1, now - lastTime);
-      velocityY = (ev.clientY - lastY) / dt;
-      lastY = ev.clientY;
-      lastTime = now;
-
-      const clamped = Math.max(0, dy);
-      const progress = Math.min(1, clamped / 240);
-      const offset = clamped * 0.55;
-      const scale = 1 - progress * 0.035;
-      const radius = progress * 24;
-      root.style.transform = `translate3d(0px, ${offset.toFixed(1)}px, 0px) scale(${scale.toFixed(4)})`;
-      root.style.borderRadius = `${radius.toFixed(1)}px`;
-    };
-
-    const cleanupListeners = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onEnd);
-      window.removeEventListener('pointercancel', onCancel);
-      pullCleanupRef.current = null;
-    };
-
-    const onCancel = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      cleanupListeners();
-      if (dragging) resetPullStyles();
-    };
-
-    const onEnd = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      cleanupListeners();
-      const dy = ev.clientY - startY;
-      const dx = Math.abs(ev.clientX - startX);
-      if (dragging) {
-        if (dy >= 64 || (dy >= 28 && velocityY >= 0.35)) {
-          setFullScreen(false);
-        } else {
-          resetPullStyles();
-        }
-        return;
-      }
-      if (fromGrabber && Math.abs(dy) < 6 && dx < 6) {
-        setFullScreen(false);
-      }
-    };
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onEnd);
-    window.addEventListener('pointercancel', onCancel);
-    pullCleanupRef.current = cleanupListeners;
-  };
+  const handleTopPullDown = useTopPullDown({ rootRef, fullScreenPhase, modalOpen, wake, setFullScreen });
 
   useEffect(() => {
     if (!nowPlaying) finishCloseFullScreen();
