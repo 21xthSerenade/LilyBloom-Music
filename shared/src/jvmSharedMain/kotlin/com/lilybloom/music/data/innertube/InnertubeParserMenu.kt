@@ -30,7 +30,7 @@ internal fun extractFeedbackToken(renderer: JsonObject): String? {
 internal fun findFeedbackTokenInSubtree(root: JsonElement?): String? {
     if (root == null) return null
     if (root is JsonObject) {
-        val fe = root["feedbackEndpoint"] as? JsonObject ?: let {
+        val fe = root["feedbackEndpoint"] as? JsonObject ?: run {
             for (value in root.values) {
                 findFeedbackTokenInSubtree(value)?.let { return it }
             }

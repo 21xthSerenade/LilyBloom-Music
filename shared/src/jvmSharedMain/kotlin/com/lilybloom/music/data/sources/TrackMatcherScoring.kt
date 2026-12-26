@@ -38,7 +38,7 @@ internal fun durationScore(wanted: Int?, got: Int?, allowVideoDrift: Boolean = f
     if (wanted == null || got == null) return 0
     val drift = abs(wanted - got)
     return when {
-        drift > TrackMatcher.DURATION_LIMIT_SEC && allowVideoDrift && drift <= VIDEO_TrackMatcher.DURATION_LIMIT_SEC -> 0
+        drift > TrackMatcher.DURATION_LIMIT_SEC && allowVideoDrift && drift <= VIDEO_DURATION_LIMIT_SEC -> 0
         drift > TrackMatcher.DURATION_LIMIT_SEC -> null
         drift <= DURATION_TIGHT_SEC -> DURATION_TIGHT
         else -> DURATION_LOOSE
