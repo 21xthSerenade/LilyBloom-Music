@@ -355,4 +355,6 @@
     <string name="lyric_motion_split_letters">विभाजित अक्षर</string>
     <string name="lyric_motion_code_editor">कोड संपादक</string>
     <string name="lyric_motion_save">सहेजें</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
 </resources>

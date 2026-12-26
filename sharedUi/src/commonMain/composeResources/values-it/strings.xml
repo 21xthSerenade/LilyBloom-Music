@@ -355,4 +355,6 @@
     <string name="lyric_motion_split_letters">Lettere separate</string>
     <string name="lyric_motion_code_editor">Editor di codice</string>
     <string name="lyric_motion_save">Salva</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
 </resources>

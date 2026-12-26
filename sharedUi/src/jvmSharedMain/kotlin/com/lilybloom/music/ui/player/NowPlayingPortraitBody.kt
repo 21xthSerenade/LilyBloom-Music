@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.verticalDrag
@@ -22,8 +23,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.ColumnScope
 
 
@@ -77,6 +81,14 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
         var dismissBandTop by dismissBandTopState
         var dismissBandBottom by dismissBandBottomState
         var dismissBandSpace by dismissBandSpaceState
+        var videoControlsShown by remember(song.videoId, videoMode) { mutableStateOf(true) }
+        var videoControlTouches by remember(song.videoId, videoMode) { mutableIntStateOf(0) }
+        LaunchedEffect(videoMode, videoControlsShown, videoControlTouches, audioVersionSwitching) {
+            if (videoMode && videoControlsShown && !audioVersionSwitching) {
+                delay(2_600)
+                videoControlsShown = false
+            }
+        }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val queueHostHeight = maxHeight
         Column(
@@ -373,7 +385,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                         song = song,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (videoMode) 8.dp else 60.dp)
                             .graphicsLayer {
                                 alpha = (1f - p() * 2f) * spotifyChromeAlpha
                                 translationY = BEST_PART_DROP.toPx() * (1f - p()) +
@@ -385,6 +397,19 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             },
                         bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
                     )
+                    if (!videoMode && !queueOpen && !lyricsOpen) {
+                        PortraitVersionPill(
+                            videoMode = false,
+                            onSelectVersion = onSelectVersion,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 8.dp)
+                                .graphicsLayer {
+                                    alpha = ((1f - p() * 2f) * spotifyChromeAlpha)
+                                        .coerceIn(0f, 1f)
+                                },
+                        )
+                    }
                 }
             }
 
@@ -433,14 +458,46 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(10.dp)),
                         )
-                        VideoCornerControls(
-                            fullscreen = false,
-                            onToggleFullscreen = enterFullscreen,
-                            onOpenQuality = { showVideoQuality = true },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(8.dp),
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .pointerInput(song.videoId) {
+                                    detectTapGestures(
+                                        onTap = {
+                                            videoControlsShown = !videoControlsShown
+                                            videoControlTouches++
+                                        },
+                                        onLongPress = { onArtworkLongPress() },
+                                    )
+                                },
                         )
+                        if (videoControlsShown) {
+                            VideoCornerControls(
+                                fullscreen = false,
+                                onToggleFullscreen = {
+                                    videoControlTouches++
+                                    enterFullscreen()
+                                },
+                                onOpenQuality = {
+                                    videoControlTouches++
+                                    showVideoQuality = true
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp),
+                            )
+                            PortraitVersionPill(
+                                videoMode = true,
+                                onSelectVersion = { toVideo ->
+                                    videoControlsShown = true
+                                    videoControlTouches++
+                                    onSelectVersion(toVideo)
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 8.dp),
+                            )
+                        }
                     }
                 }
             }

@@ -75,6 +75,7 @@ internal fun rememberNowPlayingScreenStage(
     lyricsProviderStates: Map<LyricsSource, LyricsProviderState>, onSelectLyricsProvider: (LyricsSource) -> Unit, lyricsUnavailable: Boolean, lyricsOffsetOpen: Boolean,
     onDismissLyricsOffset: () -> Unit, windowWidth: Dp, windowHeight: Dp,
     menuOpen: () -> Boolean, onLiveCanvasChanged: (Boolean) -> Unit, onArtworkLongPress: () -> Unit,
+    onSelectVersion: (Boolean) -> Unit,
 ): NowPlayingScreenStage {
     val density = LocalDensity.current
     val haptics = rememberHaptics()
@@ -468,6 +469,7 @@ internal fun rememberNowPlayingScreenStage(
             expandedSquareState = expandedSquareState, canvasBottom = canvasBottom, clipBottom = clipBottom, clipFadeFraction = clipFadeFraction,
             statusBarTop = statusBarTop, topStrip = topStrip, dismissBandTopState = dismissBandTopState, dismissBandBottomState = dismissBandBottomState,
             dismissBandSpaceState = dismissBandSpaceState, openPlaybackOrigin = openPlaybackOrigin, skipSwipeGesture = skipSwipeGesture, artworkLongPressGesture = artworkLongPressGesture,
+            onArtworkLongPress = onArtworkLongPress, onSelectVersion = onSelectVersion,
             onScrub = onScrub, onScrubFinished = onScrubFinished, queuePlaybackControls = queuePlaybackControls, playerActions = playerActions,
             tabletArtworkBackdrop = tabletArtworkBackdrop, ambient = ambient, blurAvailable = blurAvailable, fullArtworkBlurContent = fullArtworkBlurContent,
             dock = dock, dockFrame = dockFrame, dockT = dockT, docking = docking,

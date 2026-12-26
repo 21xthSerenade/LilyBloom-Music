@@ -355,4 +355,6 @@
     <string name="lyric_motion_split_letters">Chia chữ</string>
     <string name="lyric_motion_code_editor">Trình chỉnh sửa mã</string>
     <string name="lyric_motion_save">Lưu</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
 </resources>

@@ -355,4 +355,6 @@
     <string name="lyric_motion_split_letters">Delade bokstäver</string>
     <string name="lyric_motion_code_editor">Kodredigerare</string>
     <string name="lyric_motion_save">Spara</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
 </resources>

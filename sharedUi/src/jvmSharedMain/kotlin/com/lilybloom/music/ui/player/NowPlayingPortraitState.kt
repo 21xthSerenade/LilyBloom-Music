@@ -200,6 +200,8 @@ internal class NowPlayingPortraitState(
     val openPlaybackOrigin: () -> Unit,
     val skipSwipeGesture: Modifier,
     val artworkLongPressGesture: Modifier,
+    val onArtworkLongPress: () -> Unit,
+    val onSelectVersion: (Boolean) -> Unit,
     val onScrub: (Float) -> Unit,
     val onScrubFinished: () -> Unit,
     val queuePlaybackControls: @Composable () -> Unit,

@@ -167,6 +167,9 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
         menuOpen = { songActions != null && menuFromPlayer && songMenuOrigin == null },
         onLiveCanvasChanged = { playerLiveCanvas = it },
         onArtworkLongPress = { glassStageDirect = false; showGlassStage = true },
+        onSelectVersion = { toVideo ->
+            playbackActions.selectGlassVersion(displayedSong, toVideo, PlayerSurface.Portrait)
+        },
         isPlaying = player.isPlaying,
         isLoading = playPauseBusy,
         position = player.position,

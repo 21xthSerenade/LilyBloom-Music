@@ -109,6 +109,7 @@ fun NowPlayingScreen(
     /** Whether a full-screen Spotify Canvas is the player's picture. */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
     onArtworkLongPress: () -> Unit = {},
+    onSelectVersion: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val stage = rememberNowPlayingScreenStage(
@@ -128,7 +129,7 @@ fun NowPlayingScreen(
         lyricsTimelineMapping, lyricsTranslationState, lyricsSource, lyricsProviderStates,
         onSelectLyricsProvider, lyricsUnavailable, lyricsOffsetOpen, onDismissLyricsOffset,
         windowWidth, windowHeight, menuOpen, onLiveCanvasChanged,
-        onArtworkLongPress,
+        onArtworkLongPress, onSelectVersion,
     )
     FrostedPlayerFrame(
         modifier = modifier,

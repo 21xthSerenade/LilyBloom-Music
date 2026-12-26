@@ -355,4 +355,6 @@
     <string name="lyric_motion_split_letters">Ayrık harfler</string>
     <string name="lyric_motion_code_editor">Kod düzenleyici</string>
     <string name="lyric_motion_save">Kaydet</string>
+    <string name="version_audio">Audio</string>
+    <string name="version_video">Video</string>
 </resources>
