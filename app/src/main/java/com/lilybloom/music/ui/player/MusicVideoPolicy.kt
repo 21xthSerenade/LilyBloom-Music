@@ -158,3 +158,43 @@ internal fun MusicVideoEngine.isRefusal(error: PlaybackException): Boolean =
     generateSequence<Throwable>(error) { it.cause }
         .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
         .any { it.responseCode in REFUSAL_CODES }
+
+/** What the first-frame watchdog does when its wait expires. */
+internal enum class WatchdogAction {
+    /** Buffering is progressing: keep the valid stream, wait again. */
+    Wait,
+
+    /** Step down to a cap whose stream is already cached: no re-resolve. */
+    StepDownCached,
+
+    /** Step down and resolve that cap fresh. */
+    StepDownResolve,
+
+    /** No lower cap: one fresh resolve at the same cap. */
+    RetryFresh,
+
+    GiveUp,
+}
+
+/** Extensions a progressing buffer may earn before the watchdog acts. */
+internal const val WATCHDOG_MAX_EXTENSIONS = 3
+
+/** Buffered growth that counts as progress between watchdog checks. */
+internal const val WATCHDOG_PROGRESS_MS = 250L
+
+internal fun watchdogAction(
+    bufferingProgressing: Boolean,
+    extensionsUsed: Int,
+    retries: Int,
+    hasNextCap: Boolean,
+    nextCapCached: Boolean,
+    ladderSize: Int,
+): WatchdogAction = when {
+    bufferingProgressing && extensionsUsed < WATCHDOG_MAX_EXTENSIONS ->
+        WatchdogAction.Wait
+    retries < ladderSize && hasNextCap ->
+        if (nextCapCached) WatchdogAction.StepDownCached
+        else WatchdogAction.StepDownResolve
+    retries == 0 -> WatchdogAction.RetryFresh
+    else -> WatchdogAction.GiveUp
+}

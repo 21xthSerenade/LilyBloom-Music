@@ -78,4 +78,46 @@ class OneTimeVideoCacheTest {
         assertTrue(ranges.size >= 2)
         assertTrue(ranges.last().first in 40L * 1024 * 1024..52L * 1024 * 1024)
     }
+
+    @Test
+    fun `prefetch generation is consumed once warmed, lifecycle unchanged`() {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val warmed = lifecycle.prefetchEntry("song", "720", 0L, ::key)
+        assertEquals(warmed?.key, lifecycle.ready?.key)
+        // A second prefetch never allocates over the held generation.
+        assertEquals(null, lifecycle.prefetchEntry("song", "720", 1L, ::key))
+        lifecycle.warmFinished(warmed!!.key, success = true)
+        val load = lifecycle.begin("song", "720", 2_000L, ::key)
+        assertTrue(load.consumed)
+        assertEquals(warmed.key, load.entry.key)
+        assertNotEquals(warmed.key, load.fresh?.key)
+        lifecycle.firstFrame()
+        assertEquals(listOf(warmed.key), lifecycle.unload())
+        assertEquals(load.fresh?.key, lifecycle.ready?.key)
+    }
+
+    @Test
+    fun `load adopts a prefetch generation still warming`() {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
+        val load = lifecycle.begin("song", "720", 1_000L, ::key)
+        assertFalse(load.consumed)
+        assertEquals(warming.key, load.entry.key)
+        assertEquals(emptyList<String>(), load.pruneKeys)
+        lifecycle.warmFinished(warming.key, success = true)
+        lifecycle.firstFrame()
+        assertEquals(warming.key, lifecycle.ready?.key)
+        assertEquals(emptyList<String>(), lifecycle.unload())
+    }
+
+    @Test
+    fun `failed prefetch warm frees the generation`() {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
+        lifecycle.warmFinished(warming.key, success = false)
+        assertEquals(null, lifecycle.ready)
+        val load = lifecycle.begin("song", "720", 1_000L, ::key)
+        assertFalse(load.consumed)
+        assertNotEquals(warming.key, load.entry.key)
+    }
 }

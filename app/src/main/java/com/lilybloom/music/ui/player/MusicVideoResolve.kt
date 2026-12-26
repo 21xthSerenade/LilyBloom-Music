@@ -12,6 +12,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -211,6 +212,23 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
  */
 fun MusicVideoEngine.prefetch(videoId: String) {
     val cap = capFor(videoId, ignoreMiniSurface = true)
-    if (cachedStream(videoId, cap) != null) return
-    resolveSingleFlight(videoId, cap)
+    cachedStream(videoId, cap)?.let { stream ->
+        if (stream.aspect >= MIN_VIDEO_ASPECT) prefetchWarmHead(stream, cap)
+        return
+    }
+    val flight = resolveSingleFlight(videoId, cap)
+    scope.launch {
+        val stream = try {
+            flight.await()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // Unjoined failure is not cached; the explicit tap retries.
+            TrackLog.d(TAG, "video prefetch failed: ${failure.message}", about = videoId)
+            null
+        }
+        if (stream != null && stream.aspect >= MIN_VIDEO_ASPECT) {
+            prefetchWarmHead(stream, cap)
+        }
+    }
 }
