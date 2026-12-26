@@ -306,6 +306,10 @@ internal fun PlayerActionPill(
         modifier = modifier
             .shadow(elevation = 14.dp, shape = pillShape, clip = false)
             .playerGlassSurface()
+            .background(
+                if (light) Color.Transparent else Color.Black.copy(alpha = 0.38f),
+                pillShape,
+            )
             .padding(horizontal = 4.dp, vertical = 4.dp),
     ) {
         content(if (light) Color.Black else Color.White)

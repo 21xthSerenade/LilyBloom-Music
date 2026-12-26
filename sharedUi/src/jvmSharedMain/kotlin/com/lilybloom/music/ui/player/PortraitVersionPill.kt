@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.player
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -28,6 +30,8 @@ internal fun PortraitVersionPill(
     Row(
         modifier = modifier
             .playerGlassSurface()
+            .background(Color.Black.copy(alpha = 0.42f), RoundedCornerShape(percent = 50))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(percent = 50))
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -436,7 +436,7 @@ internal fun Modifier.glassStageSurface(style: GlassStageStyle, shape: RoundedCo
     val glassOn = LocalLiquidGlassEnabled.current
     return when {
         style == GlassStageStyle.Liquid && glassOn ->
-            liquidGlass(shape, surfaceTint = Color.White.copy(alpha = 0.16f))
+            liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f))
         style == GlassStageStyle.DarkLiquid && glassOn ->
             liquidGlass(
                 shape,
@@ -447,8 +447,8 @@ internal fun Modifier.glassStageSurface(style: GlassStageStyle, shape: RoundedCo
             background(Color.Black.copy(alpha = 0.78f), shape)
                 .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
         style == GlassStageStyle.Liquid ->
-            background(Color.White.copy(alpha = 0.20f), shape)
-                .border(1.dp, Color.White.copy(alpha = 0.30f), shape)
+            background(Color.Black.copy(alpha = 0.55f), shape)
+                .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
         else ->
             background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), shape)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), shape)

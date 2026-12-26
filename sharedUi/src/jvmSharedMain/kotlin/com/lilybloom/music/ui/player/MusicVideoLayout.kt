@@ -209,7 +209,7 @@ internal fun VideoCornerControls(
             modifier = Modifier
                 .size(30.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color.Black.copy(alpha = 0.38f))
+                .background(Color.Black.copy(alpha = 0.52f))
                 .clickable(onClick = onToggleFullscreen),
             contentAlignment = Alignment.Center,
         ) {
@@ -238,7 +238,7 @@ private fun VideoQualityBox(onClick: () -> Unit) {
             .height(30.dp)
             .widthIn(min = 44.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color.Black.copy(alpha = 0.38f))
+            .background(Color.Black.copy(alpha = 0.52f))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
