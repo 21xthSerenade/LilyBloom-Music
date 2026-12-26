@@ -18,6 +18,7 @@ import androidx.media3.common.Player
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.MusicVideoEngine
+import com.lilybloom.music.ui.player.prefetch
 import kotlinx.coroutines.launch
 
 /** The audio/video version switch: resolving and applying the other rendition. */
