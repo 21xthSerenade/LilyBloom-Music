@@ -89,6 +89,11 @@ class MusicVideoPreparationCoordinatorTest {
         org.junit.Assert.assertFalse(
             com.lilybloom.music.ui.player.shouldStartVideoPreparation(identity, identity, false, true),
         )
+        org.junit.Assert.assertFalse(
+            com.lilybloom.music.ui.player.shouldStartVideoPreparation(
+                identity, identity, false, false, candidateUnavailable = true,
+            ),
+        )
         org.junit.Assert.assertTrue(
             com.lilybloom.music.ui.player.shouldStartVideoPreparation(
                 identity,

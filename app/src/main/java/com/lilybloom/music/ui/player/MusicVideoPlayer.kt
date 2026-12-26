@@ -60,6 +60,7 @@ object MusicVideoEngine {
     internal var preparationIdentity: VideoPreparationIdentity? = null
     internal var preparationSource: com.lilybloom.music.data.model.Song? = null
     internal var preparationCandidate: com.lilybloom.music.data.model.Song? = null
+    internal var preparationCandidateUnavailable: VideoPreparationIdentity? = null
     internal var preparationJob: Job? = null
     internal var preparationStreamJob: Job? = null
     internal var preparationStreamVideoId: String? = null
@@ -309,7 +310,7 @@ object MusicVideoEngine {
     internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             val id = loadedId ?: return
-            confirmFirstFrame(top(), id, loadGeneration, "frame rendered")
+            confirmRenderedFrame(top(), id, loadGeneration)
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {

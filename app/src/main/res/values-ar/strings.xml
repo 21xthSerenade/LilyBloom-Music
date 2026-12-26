@@ -1493,7 +1493,7 @@
     <string name="signed_by">وقّعه %1$s</string>
     <string name="find_your_mood">اعثر على مزاجك</string>
     <string name="no_audio_version">لم يُعثر على نسخة صوتية لهذا الفيديو</string>
-    <string name="no_video_version">لم يُعثر على نسخة فيديو لهذه الأغنية</string>
+    <string name="no_video_version">الفيديو الرسمي غير متاح</string>
     <string name="video_cannot_play">عُثر على الفيديو، لكن لا يمكن تشغيله الآن</string>
     <string name="version_switch_in_party">يسمع الجميع في الاستماع معًا النسخة نفسها</string>
     <string name="queue_removed_song">أُزيل %1$s</string>

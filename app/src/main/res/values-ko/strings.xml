@@ -1371,7 +1371,7 @@
     <string name="song_info_retry">재시도</string>
     <string name="find_your_mood">분위기 찾기</string>
     <string name="no_audio_version">이 동영상의 오디오 버전을 찾을 수 없습니다</string>
-    <string name="no_video_version">이 노래의 동영상 버전을 찾을 수 없습니다</string>
+    <string name="no_video_version">공식 동영상을 사용할 수 없습니다</string>
     <string name="video_cannot_play">동영상을 찾았지만 지금 재생할 수 없습니다</string>
     <string name="version_switch_in_party">함께 듣기에서는 모두가 같은 버전을 듣습니다</string>
     <string name="addon_blocked_title">이 노래를 재생할 수 없음</string>

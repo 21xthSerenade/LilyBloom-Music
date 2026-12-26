@@ -1397,7 +1397,7 @@
     <string name="signed_by">Ondertekend door %1$s</string>
     <string name="find_your_mood">Vind je stemming</string>
     <string name="no_audio_version">Geen audioversie gevonden voor deze video</string>
-    <string name="no_video_version">Geen videoversie gevonden voor dit nummer</string>
+    <string name="no_video_version">Officiële video niet beschikbaar</string>
     <string name="video_cannot_play">Video gevonden, maar kan nu niet worden afgespeeld</string>
     <string name="version_switch_in_party">Iedereen in Samen luisteren hoort dezelfde versie</string>
     <string name="queue_removed_song">%1$s verwijderd</string>

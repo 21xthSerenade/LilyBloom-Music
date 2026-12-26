@@ -43,12 +43,21 @@ class VideoFetchFrameIslandTest {
     @Test
     fun `first frame confirms once per generation`() {
         val gate = FirstFrameGate()
-        // Rendered-frame callback wins; the ready poll for the same load loses.
+        // Only the rendered-frame callback confirms.
         assertTrue(gate.tryConfirm(3, 3, "song", "song"))
         assertFalse(gate.tryConfirm(3, 3, "song", "song"))
         assertTrue(gate.isConfirmed(3))
         // The next load is a new generation and confirms again.
         assertTrue(gate.tryConfirm(4, 4, "next", "next"))
+    }
+
+    @Test
+    fun `ready poll does not lock rendered gate`() {
+        val gate = FirstFrameGate()
+        // markFrameWhenReady records READY_TO_RENDER without tryConfirm.
+        assertFalse(gate.isConfirmed(3))
+        assertTrue(gate.tryConfirm(3, 3, "song", "song"))
+        assertFalse(gate.tryConfirm(3, 3, "song", "song"))
     }
 
     @Test

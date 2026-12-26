@@ -84,10 +84,9 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
 }
 
 /**
- * Exactly one first-frame confirmation per load generation, whichever
- * signal arrives first: the decoder's rendered-frame callback or the
- * ready-state poll. A stale generation, or a different video than the one
- * loaded, never confirms.
+ * Exactly one rendered-frame confirmation per load generation, from the
+ * decoder callback only. Ready-state polling never confirms. A stale
+ * generation, or a different video than the one loaded, never confirms.
  */
 internal class FirstFrameGate {
     private var confirmedGeneration = -1
@@ -103,34 +102,28 @@ internal class FirstFrameGate {
 }
 
 /**
- * The one place a first frame becomes real: shown, one-time cache ready,
- * watchdog stood down. Both the rendered-frame callback and the
- * ready-state poll land here, and the gate keeps it to once per load, so
- * the one-time successor is warmed once, not once per signal.
+ * The one place a rendered frame becomes real: shown, one-time cache
+ * ready, watchdog stood down. Only onRenderedFirstFrame may call this;
+ * STATE_READY plus video size is readiness, not a presented frame.
  */
-internal fun MusicVideoEngine.confirmFirstFrame(
+internal fun MusicVideoEngine.confirmRenderedFrame(
     view: TextureView?,
     id: String,
     generation: Int,
-    how: String,
 ): Boolean {
     if (!sourceIsCurrent()) return false
     if (!firstFrameGate.tryConfirm(generation, loadGeneration, loadedId, id)) return false
     _frameOn.value = view ?: top()
     _shownVideoId.value = id
-    if (how == "frame rendered") firstFrameAtMs = android.os.SystemClock.elapsedRealtime()
+    firstFrameAtMs = android.os.SystemClock.elapsedRealtime()
     recordPreparation(
-        if (how == "frame rendered") {
-            VideoReadiness.FIRST_FRAME_RENDERED
-        } else {
-            VideoReadiness.READY_TO_RENDER
-        },
-        if (how == "frame rendered") "first-frame-rendered" else "ready-frame-poll",
-        "how=$how generation=$generation",
+        VideoReadiness.FIRST_FRAME_RENDERED,
+        "first-frame-rendered",
+        "generation=$generation",
         officialVideoId = id,
     )
     oneTimeFirstFrame()
-    diag(id, "first-frame", "$how ${player?.videoSize?.width}x${player?.videoSize?.height}")
+    diag(id, "first-frame", "rendered ${player?.videoSize?.width}x${player?.videoSize?.height}")
     watchdogRetried.remove(id)
     scheduleAdaptiveQualityUpgrade(id, generation)
     watchdogJob?.cancel()
@@ -141,11 +134,9 @@ internal fun MusicVideoEngine.confirmFirstFrame(
 }
 
 /**
- * A decoder handed a new surface mid-stream may not re-fire
- * onRenderedFirstFrame, and a fresh prepare may land its frame before any
- * surface claim polls for it. Poll the ready state until the frame is
- * confirmed or the load moves on; one poll at a time, superseded by the
- * next claim or load.
+ * Poll readiness after a surface claim. STATE_READY and a video size
+ * prove READY_TO_RENDER only: fallback, watchdog, one-time cache, and
+ * the rendered gate all stay untouched until onRenderedFirstFrame.
  */
 internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
     val id = loadedId ?: return
@@ -163,7 +154,13 @@ internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlay
                 return@launch
             }
             if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
-                confirmFirstFrame(view, id, generation, "frame ready")
+                recordPreparation(
+                    VideoReadiness.READY_TO_RENDER,
+                    "ready-to-render-poll",
+                    "surfaceAvailable=${view.isAvailable} " +
+                        "size=${exo.videoSize.width}x${exo.videoSize.height}",
+                    officialVideoId = id,
+                )
                 return@launch
             }
         }

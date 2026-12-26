@@ -25,7 +25,16 @@ internal fun shouldStartVideoPreparation(
     next: VideoPreparationIdentity,
     jobActive: Boolean,
     candidateKnown: Boolean,
-): Boolean = current != next || (!jobActive && !candidateKnown)
+    candidateUnavailable: Boolean = false,
+): Boolean = current != next || (!jobActive && !candidateKnown && !candidateUnavailable)
+
+internal fun MusicVideoEngine.isOfficialCandidateUnavailable(
+    sourceVideoId: String,
+    queueEntryId: String?,
+): Boolean = preparationCandidateUnavailable?.let {
+    it.sourceVideoId == sourceVideoId &&
+        !com.lilybloom.music.playback.queueEntriesProveMismatch(it.queueEntryId, queueEntryId)
+} == true
 
 internal enum class VideoPreparationLevel {
     FULL,
@@ -76,6 +85,7 @@ internal fun MusicVideoEngine.onPlaybackTransition(
             identity,
             preparationJob?.isActive == true,
             preparationCandidate != null,
+            preparationCandidateUnavailable == identity,
         )
     ) {
         recordPreparation(
@@ -93,6 +103,7 @@ internal fun MusicVideoEngine.onPlaybackTransition(
     preparationIdentity = identity
     preparationSource = song
     preparationCandidate = null
+    preparationCandidateUnavailable = null
     preparationForeground = false
     recordPreparation(
         VideoReadiness.SEARCHING,
@@ -127,6 +138,7 @@ internal fun MusicVideoEngine.onPlaybackTransition(
             return@launch
         }
         if (candidate == null) {
+            preparationCandidateUnavailable = identity
             recordPreparation(
                 VideoReadiness.FAILED,
                 "video-candidate-not-found",
@@ -317,6 +329,7 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
     preparationIdentity = null
     preparationSource = null
     preparationCandidate = null
+    preparationCandidateUnavailable = null
     if (surfaces.isEmpty() && loadedId != null && !preparationForeground) unload()
 }
 

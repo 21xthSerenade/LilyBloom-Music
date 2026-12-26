@@ -25,6 +25,7 @@ import com.lilybloom.music.ui.player.onVideoTap
 import com.lilybloom.music.ui.player.prefetch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.lilybloom.music.ui.player.isOfficialCandidateUnavailable
 
 /** The audio/video version switch: resolving and applying the other rendition. */
 internal fun PlaybackActions.clearPendingVersion() {
@@ -230,10 +231,15 @@ internal suspend fun PlaybackActions.switchToVideo(
     ) return
 
     if (!song.isOwnVideoItem() &&
-        YtMusicRepository.isVideoVersionMissing(song.videoId)
+        (YtMusicRepository.isVideoVersionMissing(song.videoId) ||
+            MusicVideoEngine.isOfficialCandidateUnavailable(song.videoId, song.queueEntryId))
     ) {
         if (song.videoId !in missingVersions) missingVersions += song.videoId
-        showQueueNotice(versionContext.getString(R.string.no_video_version))
+        android.widget.Toast.makeText(
+            versionContext,
+            R.string.no_video_version,
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
         versionResolveOwner.finish(token)
         return
     }
@@ -279,7 +285,11 @@ internal suspend fun PlaybackActions.switchToVideo(
             TrackLog.w("Player", "video switch found no distinct video", song.videoId)
             if (song.videoId !in missingVersions) missingVersions += song.videoId
             clearPendingVersion()
-            showQueueNotice(versionContext.getString(R.string.no_video_version))
+            android.widget.Toast.makeText(
+                versionContext,
+                R.string.no_video_version,
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
             if (resumeAfterResolution) c.play()
             return
         }

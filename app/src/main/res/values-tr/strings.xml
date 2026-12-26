@@ -1461,7 +1461,7 @@
     <string name="wear_os_done">Bitti</string>
     <string name="signed_by">%1$s tarafından imzalandı</string>
     <string name="no_audio_version">Bu video için ses sürümü bulunamadı</string>
-    <string name="no_video_version">Bu şarkı için video sürümü bulunamadı</string>
+    <string name="no_video_version">Resmi video kullanılamıyor</string>
     <string name="video_cannot_play">Video bulundu ancak şu anda oynatılamıyor</string>
     <string name="version_switch_in_party">Listen Together içindeki herkes aynı sürümü duyar</string>
     <string name="opened_file">Açılan dosya</string>
