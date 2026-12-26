@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.content.res.ResourcesCompat
 import com.lilybloom.music.R
+import com.lilybloom.music.data.lyrics.lyricSweepPositionMs
 import com.lilybloom.music.ui.replay.Fonts
 import com.lilybloom.music.ui.replay.drawArtwork
 import com.lilybloom.music.ui.replay.drawLogo
@@ -208,11 +209,19 @@ internal fun LyricsCardPainter.drawRowImpl(canvas: Canvas, placed: PlacedRow, po
         return
     }
 
+    val sweepAtMs = lyricSweepPositionMs(
+        positionMs,
+        timing.timeMs,
+        timing.words.lastOrNull()?.endMs ?: timing.endMs,
+        timing.words.lastOrNull()?.startMs ?: timing.timeMs,
+        lines.drop(row.line + 1).firstOrNull { !it.isGap }
+            ?.let { it.startMs ?: it.timing?.timeMs },
+    )
     val revealedInLine = if (row.isSub) {
         val lead = timing.text.length.coerceAtLeast(1)
-        (timing.revealedChars(positionMs) / lead).coerceIn(0f, 1f) * (line.subText?.length ?: 0)
+        (timing.revealedChars(sweepAtMs) / lead).coerceIn(0f, 1f) * (line.subText?.length ?: 0)
     } else {
-        timing.revealedChars(positionMs)
+        timing.revealedChars(sweepAtMs)
     }
     val revealed = (revealedInLine - row.start).coerceIn(0f, row.text.length.toFloat())
     val sung = positionMs >= timing.endMs
@@ -236,7 +245,7 @@ internal fun LyricsCardPainter.drawRowImpl(canvas: Canvas, placed: PlacedRow, po
     if (revealed <= 0f || (sung && overlayFactor <= 0.001f)) {
         scratch.set(row.paint)
         scratch.alpha = (alpha * baseAlphaFactor).roundToInt()
-        drawPieces(canvas, placed, scratch, positionMs, timing, lifts, bloom = false)
+        drawPieces(canvas, placed, scratch, sweepAtMs, timing, lifts, bloom = false)
         return
     }
 
@@ -248,7 +257,7 @@ internal fun LyricsCardPainter.drawRowImpl(canvas: Canvas, placed: PlacedRow, po
 
     scratch.set(row.paint)
     scratch.alpha = (alpha * baseAlphaFactor).roundToInt()
-    drawPieces(canvas, placed, scratch, positionMs, timing, lifts, bloom = false)
+    drawPieces(canvas, placed, scratch, sweepAtMs, timing, lifts, bloom = false)
 
     val overlayAlpha = alpha * overlayFactor
     if (overlayAlpha > 0.001f) {
@@ -262,7 +271,7 @@ internal fun LyricsCardPainter.drawRowImpl(canvas: Canvas, placed: PlacedRow, po
                 canvas.clipRect(clipLeft, top, clipRight, bottom)
                 scratch.set(row.paint)
                 scratch.alpha = overlayAlpha.roundToInt().coerceIn(0, 255)
-                drawPieces(canvas, placed, scratch, positionMs, timing, lifts, bloom = true)
+                drawPieces(canvas, placed, scratch, sweepAtMs, timing, lifts, bloom = true)
                 if (feather > 0.5f) {
                     fade.shader = LinearGradient(
                         edge - feather, 0f, edge, 0f,
@@ -280,7 +289,7 @@ internal fun LyricsCardPainter.drawRowImpl(canvas: Canvas, placed: PlacedRow, po
                 canvas.clipRect(0f, top, edge + feather, bottom)
                 scratch.set(row.paint)
                 scratch.alpha = overlayAlpha.roundToInt().coerceIn(0, 255)
-                drawPieces(canvas, placed, scratch, positionMs, timing, lifts, bloom = true)
+                drawPieces(canvas, placed, scratch, sweepAtMs, timing, lifts, bloom = true)
                 if (feather > 0.5f) {
                     fade.shader = LinearGradient(
                         edge, 0f, edge + feather, 0f,

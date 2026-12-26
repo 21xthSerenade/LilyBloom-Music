@@ -262,7 +262,7 @@ internal fun FloatingLyricsEngine.updateLyricWindow(positionMs: Long, palette: F
             )
             motionSweep -> setKaraokeText(
                 view, sungEffective, revealed, palette, isSub = false,
-                positionMs = sungAtMs, motionStyle = motionStyle,
+                positionMs = sweepAtMs, motionStyle = motionStyle,
             )
             else -> view.setPlainText(sung.text, sungSpannable)
         }
@@ -286,7 +286,7 @@ internal fun FloatingLyricsEngine.updateLyricWindow(positionMs: Long, palette: F
             sub == null -> setPlainText("", subSpannable)
             sweep -> setKaraokeText(
                 this, sub, subRevealed, palette, isSub = true,
-                positionMs = sungAtMs,
+                positionMs = sweepAtMs,
                 motionStyle = LyricMotionStyle.KaraokeSweep,
             )
             else -> setPlainText(sub.text, subSpannable)

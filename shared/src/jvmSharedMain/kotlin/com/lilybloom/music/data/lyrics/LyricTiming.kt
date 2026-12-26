@@ -83,8 +83,14 @@ inline fun <T> lyricActiveLineIndex(
 }
 
 /**
- * The sweep reads the clock as-is: no tail rush toward the next line, so
- * the last word lands when its own timestamp says, not before.
+ * The position the sweep and motion staging read for a line.
+ *
+ * Source timestamps stay as-is through the body of the line. Only the
+ * tail is compressed, and only enough for the last word to land whole
+ * one frame before the line ends or the next line takes over, whichever
+ * comes first. Providers often stamp the last word's end at or after
+ * the next line's start; reading the raw clock there demoted the line
+ * mid-sweep, so the highlight never reached the end of the text.
  */
 fun lyricSweepPositionMs(
     positionMs: Long,
@@ -92,13 +98,49 @@ fun lyricSweepPositionMs(
     lineEndMs: Long,
     lastWordStartMs: Long,
     nextStartMs: Long?,
-): Long = positionMs
+): Long {
+    if (nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
+    val deadline = minOf(nextStartMs, lineEndMs)
+    if (deadline <= lineStartMs) {
+        return if (positionMs >= deadline) lineEndMs else positionMs
+    }
+    val completionMs = deadline - SWEEP_COMPLETION_FRAME_MS
+    if (positionMs >= completionMs) return lineEndMs
+    if (positionMs <= lineStartMs) return positionMs
+    val tailStartMs = minOf(lastWordStartMs, completionMs - SWEEP_TAIL_MS)
+        .coerceIn(lineStartMs, completionMs - 1L)
+    if (positionMs <= tailStartMs) return positionMs
+    val through = (positionMs - tailStartMs).toFloat() /
+        (completionMs - tailStartMs).coerceAtLeast(1L)
+    return tailStartMs + (through * (lineEndMs - tailStartMs)).toLong()
+}
 
-/** The same at sub-millisecond precision, for the painter. */
+/** The same tail compression at sub-millisecond precision, for the painter. */
 fun lyricSweepPositionMs(
     positionMs: Float,
     lineStartMs: Long,
     lineEndMs: Long,
     lastWordStartMs: Long,
     nextStartMs: Long?,
-): Float = positionMs
+): Float {
+    if (nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
+    val deadline = minOf(nextStartMs, lineEndMs)
+    if (deadline <= lineStartMs) {
+        return if (positionMs >= deadline) lineEndMs.toFloat() else positionMs
+    }
+    val completionMs = deadline - SWEEP_COMPLETION_FRAME_MS
+    if (positionMs >= completionMs) return lineEndMs.toFloat()
+    if (positionMs <= lineStartMs) return positionMs
+    val tailStartMs = minOf(lastWordStartMs, completionMs - SWEEP_TAIL_MS)
+        .coerceIn(lineStartMs, completionMs - 1L)
+    if (positionMs <= tailStartMs) return positionMs
+    val through = (positionMs - tailStartMs) /
+        (completionMs - tailStartMs).coerceAtLeast(1L)
+    return tailStartMs + through * (lineEndMs - tailStartMs)
+}
+
+/** The sweep lands whole this long before the line ends or hands over. */
+private const val SWEEP_COMPLETION_FRAME_MS = 24L
+
+/** The shortest runway the tail compression spreads itself over. */
+private const val SWEEP_TAIL_MS = 350L
