@@ -39,7 +39,7 @@ object MusicVideoEngine {
     internal const val SEEK_COOLDOWN_MS = 1_500L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
-    internal const val RELEASE_GRACE_MS = 4_000L
+    internal const val RELEASE_GRACE_MS = 10_000L
 
     /** Bounded ranges, for the same reason as the audio — see [ChunkedDataSource]. */
     internal const val CHUNK_BYTES = 1L * 1024 * 1024
