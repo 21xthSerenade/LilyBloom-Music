@@ -1,26 +1,8 @@
 package com.lilybloom.music.data
 
-import android.content.Context
-import android.content.Intent
-import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
-import com.lilybloom.music.data.model.SearchFilter
-import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
 import java.text.Normalizer
 import java.util.Locale
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Scoring a heard transcript against catalogue titles and suggestions. */
 /** One transcript the recognizer offered, and how sure it was. */

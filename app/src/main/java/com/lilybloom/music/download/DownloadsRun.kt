@@ -1,57 +1,15 @@
 package com.lilybloom.music.download
 
-import android.os.SystemClock
 import android.content.Context
-import android.content.Intent
-import android.content.SharedPreferences
-import android.media.MediaMetadataRetriever
-import android.net.Uri
 import com.lilybloom.music.data.DebugLog as Log
-import androidx.core.content.ContextCompat
-import androidx.work.BackoffPolicy
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.OutOfQuotaPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.data.settings.DownloadQuality
-import com.lilybloom.music.data.sources.SourceRegistry
-import com.lilybloom.music.data.sources.SourceResolver
-import com.lilybloom.music.data.sources.SourceStream
-import com.lilybloom.music.data.sources.StreamFormat
-import com.lilybloom.music.data.sources.TrackMatcher
 import com.lilybloom.music.playback.AudioCache
-import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.updateAndGet
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
-import java.io.OutputStream
-import java.io.File
-import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /** The next track to fetch, or null when the queue is empty. */
 internal fun Downloads.takeNext(): Song? = synchronized(lock) {

@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
@@ -13,12 +12,9 @@ import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
-import com.lilybloom.music.MainActivity
 import com.lilybloom.music.R
-import com.lilybloom.music.lockscreen.AmbientFullScreen
 import com.lilybloom.music.floating.FloatingLyricsPreferences
 import com.lilybloom.music.lockscreen.AmbientPreferences
-import com.lilybloom.music.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

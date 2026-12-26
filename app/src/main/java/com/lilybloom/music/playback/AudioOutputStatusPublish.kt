@@ -10,17 +10,9 @@
 
 package com.lilybloom.music.playback
 
-import android.media.AudioDeviceInfo
 import android.media.AudioFormat
-import android.media.AudioManager
 import com.lilybloom.music.data.settings.OutputPcmMode
-import com.lilybloom.music.playback.audio.DirectAudioProbe
-import com.lilybloom.music.playback.audio.FallbackReason
 import com.lilybloom.music.playback.audio.OutputNegotiationResult
-import com.lilybloom.music.playback.audio.PcmEncoding
-import com.lilybloom.music.playback.audio.TransportType
-import com.lilybloom.music.playback.audio.bluetooth.BluetoothTelemetry
-import kotlinx.coroutines.flow.MutableStateFlow
 
 internal fun AudioOutputStatus.publishNegotiationImpl(result: OutputNegotiationResult) {
     val baseSnapshot = current.value.copy(

@@ -9,9 +9,6 @@
  */
 package com.lilybloom.music.playback.audio
 
-import android.media.AudioFormat
-import com.lilybloom.music.data.settings.OutputPcmMode
-import com.lilybloom.music.playback.AudioOutputPolicy
 import com.lilybloom.music.playback.AudioRouting
 import com.lilybloom.music.playback.audio.bluetooth.BluetoothTelemetry
 

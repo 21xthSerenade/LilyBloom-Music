@@ -1,27 +1,17 @@
 package com.lilybloom.music.data.sources.module
 
-import android.util.Log
 import com.lilybloom.music.data.TrackLog
-import com.lilybloom.music.data.sources.readBounded
 import com.dokar.quickjs.QuickJs
-import com.dokar.quickjs.binding.AsyncFunctionBinding
-import com.dokar.quickjs.binding.FunctionBinding
-import com.dokar.quickjs.binding.define
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.lilybloom.music.data.Http
-import com.lilybloom.music.data.proxy.ProxyRouter
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
 import java.util.concurrent.TimeUnit
-import java.util.Locale
 
 /** Sandboxed QuickJS engine pool for executing module JS. */
 internal object QuickJsExecutor {

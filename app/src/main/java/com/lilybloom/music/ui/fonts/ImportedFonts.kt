@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import com.lilybloom.music.R
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers

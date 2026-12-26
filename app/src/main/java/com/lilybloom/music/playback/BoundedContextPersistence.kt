@@ -2,8 +2,6 @@ package com.lilybloom.music.playback
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.lilybloom.music.data.model.ArtistRef
-import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
 import kotlinx.serialization.Serializable

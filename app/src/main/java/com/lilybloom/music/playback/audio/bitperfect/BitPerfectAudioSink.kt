@@ -24,7 +24,6 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 
 /** Writes decoded PCM to a [BitPerfectTransport] untouched. */
 @OptIn(UnstableApi::class)

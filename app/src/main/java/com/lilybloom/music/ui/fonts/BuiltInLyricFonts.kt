@@ -1,24 +1,14 @@
 package com.lilybloom.music.ui.fonts
 
 import android.content.Context
-import android.graphics.Paint
 import android.graphics.Typeface
-import android.net.Uri
 import android.os.Build
-import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.lilybloom.music.R
-import java.io.File
-import java.security.MessageDigest
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
 
 /** One built-in lyric face: the app's bundled faces and the families Android ships. */
 data class BuiltInLyricFont(

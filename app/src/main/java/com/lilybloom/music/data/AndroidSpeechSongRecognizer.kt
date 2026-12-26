@@ -8,8 +8,6 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
-import com.lilybloom.music.data.model.Song
-import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

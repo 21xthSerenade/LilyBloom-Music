@@ -1,10 +1,7 @@
 package com.lilybloom.music.floating
 
-import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
-import com.lilybloom.music.widget.MediaWidget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

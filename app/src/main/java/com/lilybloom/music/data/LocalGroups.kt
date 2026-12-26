@@ -2,7 +2,6 @@ package com.lilybloom.music.data
 
 import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.settings.LocalMusicSort
 import com.lilybloom.music.download.DownloadedCollection
 import com.lilybloom.music.download.Downloads
 import java.util.Locale

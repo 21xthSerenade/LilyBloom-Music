@@ -1,39 +1,13 @@
 package com.lilybloom.music.playback
 
-import android.content.Intent
-import android.media.AudioManager
-import android.net.Uri
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.ResolvingDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.session.DefaultMediaNotificationProvider
-import androidx.media3.session.MediaLibraryService.MediaLibrarySession
-import com.lilybloom.music.playback.cast.CastController
-import com.lilybloom.music.playback.dsd.DsdExtractorsFactory
-import com.lilybloom.music.data.listentogether.ListenTogether
-import com.lilybloom.music.R
 import com.lilybloom.music.data.OfflinePlaylists
-import com.lilybloom.music.data.sources.SourceRegistry
-import com.lilybloom.music.data.Http
 import com.lilybloom.music.auth.SignedIn
 import com.lilybloom.music.data.LikeState
-import com.lilybloom.music.data.NerdStats
-import com.lilybloom.music.data.TrackLog
-import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.permits
 import com.lilybloom.music.data.sources.SourceKind
-import com.lilybloom.music.data.sources.SourceResolver
-import com.lilybloom.music.data.sources.SourceStream
-import com.lilybloom.music.data.sources.StreamFormat
-import com.lilybloom.music.playback.smart.AutomixAnalysisSource
 import com.lilybloom.music.ui.player.KaraokeStatus
-import com.lilybloom.music.lockscreen.AmbientFullScreen
-import com.lilybloom.music.widget.MediaWidget
-import com.lilybloom.music.widget.MediaWidgetSnapshot
 import com.lilybloom.music.wear.WearBridge
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.collect
@@ -41,11 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.TimeoutCancellationException
 
 internal fun PlaybackService.launchServiceCollectors() {
     scope.launch {

@@ -2,37 +2,16 @@ package com.lilybloom.music
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
-import com.lilybloom.music.data.model.HomeShelf
-import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.settings.ThemeMode
-import com.lilybloom.music.ui.components.backdrop.backdropForceDue
-import com.lilybloom.music.ui.navigation.AppRoute
-import com.lilybloom.music.ui.navigation.decodeSavedStack
-import com.lilybloom.music.ui.navigation.encodeSavedStack
-import com.lilybloom.music.ui.player.GlassStageBackAction
-import com.lilybloom.music.ui.player.GlassStageStage
 import com.lilybloom.music.ui.player.LyricMeasureKey
 import com.lilybloom.music.ui.player.glassLyricFrameDelayMs
 import com.lilybloom.music.ui.player.glassNextLyricActivationMs
-import com.lilybloom.music.ui.player.glassStageArtworkHeightDp
-import com.lilybloom.music.ui.player.glassStageBackAction
 import com.lilybloom.music.ui.player.activeLyricIndex
 import com.lilybloom.music.ui.player.glassActiveLyricIndex
-import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.ui.player.glassCurrentLyricStyle
-import com.lilybloom.music.ui.player.glassLyricPairs
 import com.lilybloom.music.ui.player.glassLyricSeekFraction
-import com.lilybloom.music.ui.player.glassLyricSubOutcome
-import com.lilybloom.music.ui.player.GlassLyricSubNotice
-import com.lilybloom.music.ui.player.glassStageLayout
 import androidx.compose.ui.text.font.FontWeight
-import com.lilybloom.music.ui.screens.SettingsCategory
-import com.lilybloom.music.ui.screens.SettingsChoiceKind
-import com.lilybloom.music.ui.theme.effectiveDarkTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Glass lyric index/measure/clock regressions, split out of AuditUiPerfTest. */

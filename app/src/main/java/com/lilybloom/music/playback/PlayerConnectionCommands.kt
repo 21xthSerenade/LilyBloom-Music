@@ -1,50 +1,15 @@
 package com.lilybloom.music.playback
 
-import android.content.ComponentName
-import android.net.Uri
 import android.os.Bundle
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.core.os.bundleOf
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
-import androidx.media3.common.Player
-import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import androidx.media3.session.SessionToken
-import com.lilybloom.music.data.model.ArtistRef
-import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
-import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.QueueEntryIdentity
-import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.data.model.youTubeThumbnailFallback
-import com.lilybloom.music.data.sources.SourceKind
-import com.lilybloom.music.data.sources.SourceRegistry
-import com.lilybloom.music.data.sources.SourceResolver
-import com.lilybloom.music.data.sources.TrackMatcher
-import com.lilybloom.music.download.Downloads
-import com.lilybloom.music.ui.rememberIsForeground
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.guava.await
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
 
 /** Routes the player-screen AutoPlay button through the playback service. */
 fun MediaController.toggleAutoplay() {

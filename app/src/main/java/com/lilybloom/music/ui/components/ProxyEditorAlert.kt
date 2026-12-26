@@ -18,13 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lilybloom.music.R
-import com.lilybloom.music.data.proxy.ProxyConfig
 import com.lilybloom.music.data.proxy.ProxyMode
 import com.lilybloom.music.data.proxy.ProxyProtocol
 import com.lilybloom.music.data.proxy.ProxyTester
-import com.lilybloom.music.data.proxy.ProxyValidationError
-import com.lilybloom.music.data.proxy.SourceProxy
-import com.lilybloom.music.data.proxy.isValidProxyHost
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.sources.SourceConfig
 import com.lilybloom.music.data.sources.SourceRegistry

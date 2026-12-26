@@ -12,7 +12,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /** Pull-to-refresh for the tab feeds, with the usual circular puck suppressed. The feeds sit under
  * a frosted bar that already occupies the top 96dp, so a puck drawn here would be blurred out by

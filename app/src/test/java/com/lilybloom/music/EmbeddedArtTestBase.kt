@@ -1,10 +1,6 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.data.remote.EmbeddedArt
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 /** Shared reader/byte fixtures for the per-container embedded-art tests split out of EmbeddedArtTest. */
 abstract class EmbeddedArtTestBase {

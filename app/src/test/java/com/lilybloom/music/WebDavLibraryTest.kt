@@ -1,18 +1,12 @@
 package com.lilybloom.music
 
-import com.lilybloom.music.data.webdav.update
-import coil3.network.NetworkHeaders
-import com.lilybloom.music.data.webdav.WebDavAuth
 import com.lilybloom.music.data.webdav.WebDavClient
-import com.lilybloom.music.data.webdav.WebDavCoilAuth
-import com.lilybloom.music.data.webdav.WebDavConfig
 import com.lilybloom.music.data.webdav.WebDavRepository
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test

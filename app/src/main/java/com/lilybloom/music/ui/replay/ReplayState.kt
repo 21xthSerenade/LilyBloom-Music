@@ -1,6 +1,5 @@
 package com.lilybloom.music.ui.replay
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -12,15 +11,12 @@ import com.lilybloom.music.data.stats.ArtistFacts
 import com.lilybloom.music.data.stats.ListeningStats
 import com.lilybloom.music.data.stats.ReplayPeriod
 import com.lilybloom.music.data.stats.ReplaySummary
-import com.lilybloom.music.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** The Replay's state: which stretch of listening is being shown, and the numbers for it. */

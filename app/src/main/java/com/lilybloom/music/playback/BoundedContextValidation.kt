@@ -1,17 +1,8 @@
 package com.lilybloom.music.playback
 
-import android.content.Context
-import android.content.SharedPreferences
-import com.lilybloom.music.data.model.ArtistRef
 import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import java.nio.charset.StandardCharsets
-import java.util.concurrent.Executor
-import java.util.concurrent.Executors
 import com.lilybloom.music.playback.BoundedContextPersistence.State
 
 /** Validation of a persisted bounded-context snapshot before it is trusted. */

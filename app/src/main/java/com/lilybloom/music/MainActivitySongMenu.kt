@@ -44,7 +44,6 @@ import com.lilybloom.music.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.lilybloom.music.playback.hasYouTubeOriginal
 import com.lilybloom.music.playback.upgradeQuality
 import com.lilybloom.music.playback.revertToOriginal
-import com.lilybloom.music.playback.swapToVersion
 import com.lilybloom.music.playback.smart.VersionAudioAligner
 import com.lilybloom.music.ui.components.SongActionsMenu
 import com.lilybloom.music.ui.player.PlayerSurface

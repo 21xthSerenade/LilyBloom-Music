@@ -1,16 +1,5 @@
 package com.lilybloom.music
 
-import com.lilybloom.music.download.FlacTagger
-import com.lilybloom.music.download.Mp4Tagger
-import com.lilybloom.music.download.WebmTagger
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 /** Shared byte-fixture helpers for the per-container tagger tests split out of MediaTaggerTest. */
 abstract class MediaTaggerTestBase {

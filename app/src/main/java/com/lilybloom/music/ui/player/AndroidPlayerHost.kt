@@ -2,11 +2,8 @@ package com.lilybloom.music.ui.player
 
 import com.lilybloom.music.wear.WearBridge
 import android.content.Context
-import android.database.ContentObserver
-import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
@@ -14,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.canvas.CanvasArtwork
@@ -30,29 +26,21 @@ import com.lilybloom.music.playback.AudioOutputStatus
 import com.lilybloom.music.playback.AudioRouting
 import com.lilybloom.music.playback.AutoMixVisualFeed
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
-import com.lilybloom.music.playback.audio.bitperfect.DacVolume
 import com.lilybloom.music.playback.cast.CastController
-import com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
-import com.lilybloom.music.ui.components.menuBackdropFrost
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.globalFontFamily
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /** The phone's answers to [PlayerHost]: AppSettings, the Media3 Canvas decoder. */
 class AndroidPlayerHost(context: Context) : PlayerHost {

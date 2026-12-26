@@ -2,33 +2,16 @@ package com.lilybloom.music.ui.replay
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.Typeface
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.ColorUtils
-import androidx.palette.graphics.Palette
-import coil3.SingletonImageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.request.allowHardware
-import coil3.toBitmap
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.CARD_ART_PX
-import com.lilybloom.music.data.model.POSTER_ART_PX
-import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.stats.ReplaySummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /** The Replay as one picture, drawn to a bitmap you can send. */
 suspend fun renderReplayPoster(

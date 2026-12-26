@@ -3,13 +3,11 @@ package com.lilybloom.music
 import com.lilybloom.music.data.sources.AddonSource
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.data.sources.StreamRequest
-import com.lilybloom.music.data.sources.TrackMatcher
 import com.lilybloom.music.data.sources.addon.AddonQualityOption
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Addon quality negotiation, split out of AddonSearchTest. */

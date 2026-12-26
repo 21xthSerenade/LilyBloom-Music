@@ -5,7 +5,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.canvas.CanvasArtwork
 
 /** How a clip fills the bounds supplied by its caller. */

@@ -55,10 +55,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.PlaylistCoverStore
-import com.lilybloom.music.data.model.HomeShelf
-import com.lilybloom.music.data.model.LibraryPage
-import com.lilybloom.music.data.model.ShelfItem
-import com.lilybloom.music.data.model.UiState
 import com.lilybloom.music.ui.poster.loadPosterPhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

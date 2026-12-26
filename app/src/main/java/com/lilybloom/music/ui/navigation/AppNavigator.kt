@@ -2,10 +2,6 @@ package com.lilybloom.music.ui.navigation
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
-import com.lilybloom.music.data.model.HomeShelf
-import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.ui.screens.SettingsCategory
-import com.lilybloom.music.ui.screens.SettingsChoiceKind
 
 /** One route on the stack. */
 data class RouteEntry(val id: Long, val route: AppRoute, val detailDepth: Int)

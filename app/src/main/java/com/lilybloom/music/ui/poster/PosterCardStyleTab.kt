@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,13 +39,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.IosAlertPopup
-import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.components.liquidGlassRim
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt

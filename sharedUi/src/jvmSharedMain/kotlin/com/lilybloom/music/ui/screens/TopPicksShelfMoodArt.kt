@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.PathOperation
 import kotlin.math.exp
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Rect
@@ -32,7 +31,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.model.TopPickMood
 import com.lilybloom.music.sharedui.resources.*

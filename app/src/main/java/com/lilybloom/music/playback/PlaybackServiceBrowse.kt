@@ -10,7 +10,6 @@ import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaSession
-import kotlinx.coroutines.guava.await
 import com.lilybloom.music.R
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.model.NOTIFICATION_ART_PX

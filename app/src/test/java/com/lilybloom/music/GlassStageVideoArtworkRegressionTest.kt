@@ -1,12 +1,7 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.VideoLifecyclePolicy
-import com.lilybloom.music.ui.player.VideoLifecyclePolicy.EndedRevive
-import com.lilybloom.music.ui.player.VideoLifecyclePolicy.Phase
-import com.lilybloom.music.ui.player.VideoSeekGate
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 

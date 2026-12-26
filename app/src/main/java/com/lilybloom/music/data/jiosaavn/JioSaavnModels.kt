@@ -1,26 +1,8 @@
 package com.lilybloom.music.data.jiosaavn
 
-import android.util.Base64
-import com.lilybloom.music.data.Http
-import com.lilybloom.music.data.TrackLog
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
-import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import javax.crypto.Cipher
-import javax.crypto.spec.SecretKeySpec
 
 @Serializable
 data class RawArtistMapItem(

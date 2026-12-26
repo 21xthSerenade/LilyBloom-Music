@@ -2,14 +2,7 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.graphics.Bitmap
 
-import com.lilybloom.music.data.lyrics.LyricLine
-import com.lilybloom.music.data.lyrics.LYRIC_WORD_LEAD_MS
-import com.lilybloom.music.data.lyrics.lyricLineActivationMs
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
-import com.lilybloom.music.ui.player.LineWindow
-import com.lilybloom.music.ui.player.LyricsShareLine
-import com.lilybloom.music.ui.player.ShareTimeline
-import com.lilybloom.music.ui.player.shareTimeline
 import com.lilybloom.music.ui.watermark.WatermarkPosition
 
 

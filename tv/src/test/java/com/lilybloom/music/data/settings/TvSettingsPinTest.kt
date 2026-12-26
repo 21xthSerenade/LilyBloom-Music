@@ -1,6 +1,5 @@
 package com.lilybloom.music.data.settings
 
-import android.content.SharedPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

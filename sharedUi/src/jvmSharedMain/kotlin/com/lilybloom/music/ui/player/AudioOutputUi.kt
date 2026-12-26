@@ -1,7 +1,6 @@
 package com.lilybloom.music.ui.player
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.StateFlow
 

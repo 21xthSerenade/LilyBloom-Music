@@ -1,12 +1,10 @@
 package com.lilybloom.music.auth
 
 import android.annotation.SuppressLint
-import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
-import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -18,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.net.toUri
 import com.lilybloom.music.data.web.QuietWebChromeClient
 
 private const val LOGIN_URL =

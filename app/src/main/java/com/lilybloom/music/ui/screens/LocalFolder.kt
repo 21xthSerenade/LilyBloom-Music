@@ -18,9 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,9 +34,6 @@ import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.playingRowMatcher
 import com.lilybloom.music.data.settings.LibraryViewType
-import com.lilybloom.music.data.settings.LocalMusicSort
-import com.lilybloom.music.download.DownloadedCollection
-import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.ui.components.LIBRARY_GRID_SPACING
 import com.lilybloom.music.ui.components.MessageState
 import com.lilybloom.music.ui.components.PAGE_GUTTER

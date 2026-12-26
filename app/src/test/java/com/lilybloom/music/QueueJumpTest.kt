@@ -9,7 +9,6 @@ import com.lilybloom.music.playback.QueueShuffle
 import com.lilybloom.music.playback.queueEntryId
 import com.lilybloom.music.playback.queueTier
 import com.lilybloom.music.playback.toMediaItem
-import com.lilybloom.music.playback.canonicalIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,7 +1,6 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.data.innertube.InnertubeParser
-import com.lilybloom.music.data.model.ArtistNameIndex
 import com.lilybloom.music.data.model.SearchResult
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject

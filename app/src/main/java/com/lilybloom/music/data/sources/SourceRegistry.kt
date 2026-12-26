@@ -3,13 +3,11 @@ package com.lilybloom.music.data.sources
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
-import android.util.Log
 import com.lilybloom.music.auth.EncryptedPrefs
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.proxy.ProxyConfig
 import com.lilybloom.music.data.proxy.ProxyRouter
-import com.lilybloom.music.data.proxy.SourceProxy
 import com.lilybloom.music.data.proxy.SourceRoute
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.permits
@@ -21,14 +19,11 @@ import com.lilybloom.music.data.sources.addon.AddonUrlCodec
 import com.lilybloom.music.data.sources.addon.DetectedFormat
 import com.lilybloom.music.data.sources.addon.SourceFormats
 import com.lilybloom.music.data.settings.AudioQuality
-import com.lilybloom.music.playback.audio.LosslessOutput
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
-import java.util.UUID
 
 /** The user's sources, always tried in the fixed order [SourceKind] declares. */
 object SourceRegistry {

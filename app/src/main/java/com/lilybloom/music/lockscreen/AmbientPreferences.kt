@@ -2,7 +2,6 @@ package com.lilybloom.music.lockscreen
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Color
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

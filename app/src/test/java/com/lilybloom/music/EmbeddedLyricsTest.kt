@@ -14,8 +14,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import kotlin.io.path.createTempDirectory
 
 /** Lyrics read back out of tagged containers. */
 class EmbeddedLyricsTest : EmbeddedLyricsTestBase() {

@@ -8,7 +8,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.partyQueueIndexOf
-import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.playback.PlayerState
 import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.Song
@@ -22,8 +21,6 @@ import com.lilybloom.music.playback.cast.CastController
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.playback.beginRadioQueue
 import com.lilybloom.music.playback.commitRadioQueue
-import com.lilybloom.music.playback.VersionTapAction
-import com.lilybloom.music.playback.versionTapAction
 import com.lilybloom.music.playback.fromAutoplay
 import com.lilybloom.music.playback.loadAutoplayTracks
 import com.lilybloom.music.playback.playSongs
@@ -31,18 +28,13 @@ import com.lilybloom.music.playback.BoundedQueuePlanner
 import com.lilybloom.music.playback.playBoundedContext
 import com.lilybloom.music.playback.toMediaItem
 import com.lilybloom.music.playback.toSong
-import com.lilybloom.music.playback.swapToVersion
-import com.lilybloom.music.playback.smart.VersionAudioAligner
 import androidx.media3.session.MediaController
 import com.lilybloom.music.ui.MainViewModel
-import androidx.media3.common.Player
-import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.TopPicks
 import com.lilybloom.music.data.model.TopPick
 import com.lilybloom.music.data.model.TopPickKind
 import com.lilybloom.music.data.model.TopPickMood
 import com.lilybloom.music.ui.player.PlayerSurface
-import com.lilybloom.music.ui.player.MusicVideoEngine
 import kotlinx.coroutines.launch
 
 /**

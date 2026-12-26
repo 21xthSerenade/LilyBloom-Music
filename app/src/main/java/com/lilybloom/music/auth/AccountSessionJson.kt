@@ -2,7 +2,6 @@ package com.lilybloom.music.auth
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
 
 internal fun List<GoogleAccountSession>.toJson(): String = JSONArray().apply {
     forEach { session ->

@@ -1,15 +1,6 @@
 package com.lilybloom.music.ui.components
 
-import android.content.Context
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.hardware.display.DisplayManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.view.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -17,7 +8,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -46,7 +36,6 @@ import com.lilybloom.music.ui.components.backdrop.internal.ShapeProvider
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
 import androidx.compose.ui.unit.dp
 import kotlin.math.atan2
-import kotlin.math.sqrt
 
 /** QWEA0 material variants: Regular adaptive tint, Clear dimmed. */
 enum class GlassMaterial(val blurScale: Float, val dimAmount: Float,

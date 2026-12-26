@@ -13,7 +13,6 @@ import coil3.compose.LocalPlatformContext
 import com.lilybloom.music.ui.graphics.forPixelAccess
 import com.lilybloom.music.ui.graphics.paletteSwatches
 import com.lilybloom.music.ui.graphics.toImageBitmap
-import androidx.compose.ui.unit.dp
 import com.lilybloom.music.ui.graphics.ColorUtils
 import coil3.SingletonImageLoader
 import coil3.PlatformContext

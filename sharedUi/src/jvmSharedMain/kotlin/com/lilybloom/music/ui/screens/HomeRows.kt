@@ -5,7 +5,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.model.HomeLayout
 import com.lilybloom.music.data.model.HomeSectionPref
 import com.lilybloom.music.data.model.HomeShelf

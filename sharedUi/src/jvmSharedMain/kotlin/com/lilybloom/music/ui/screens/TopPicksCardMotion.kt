@@ -27,7 +27,6 @@ import com.lilybloom.music.ui.player.CanvasArtworkPlayer
 import com.lilybloom.music.ui.player.PlayerSettings
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.model.TopPick
 import com.lilybloom.music.sharedui.resources.*
 

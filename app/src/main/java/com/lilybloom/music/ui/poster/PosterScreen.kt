@@ -2,8 +2,6 @@ package com.lilybloom.music.ui.poster
 
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,13 +38,10 @@ import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.TopBarContentHeight
 import com.lilybloom.music.ui.watermark.WatermarkPreference
-import com.lilybloom.music.data.model.POSTER_ART_PX
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The song poster editor: up to five songs as floating cards, the user's own photo cut out in

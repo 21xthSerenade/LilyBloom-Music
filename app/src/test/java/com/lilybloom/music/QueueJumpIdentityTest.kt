@@ -1,9 +1,6 @@
 package com.lilybloom.music
 
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import com.lilybloom.music.data.model.QueueTier
-import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.playback.QueueCoordinator
 import com.lilybloom.music.playback.QueueShuffle
 import com.lilybloom.music.playback.queueEntryId
@@ -11,8 +8,6 @@ import com.lilybloom.music.playback.queueTier
 import com.lilybloom.music.playback.toMediaItem
 import com.lilybloom.music.playback.canonicalIndex
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Item identity preserved across a queue jump, split out of QueueJumpTest. */

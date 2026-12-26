@@ -2,23 +2,8 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.core.graphics.ColorUtils
-import com.lilybloom.music.data.lyrics.LyricMotionSample
-import com.lilybloom.music.data.lyrics.LyricMotionStyle
-import com.lilybloom.music.data.lyrics.lyricMotionParticles
-import com.lilybloom.music.data.lyrics.rustTokenColor
-import com.lilybloom.music.data.lyrics.rustTokens
-import com.lilybloom.music.data.lyrics.sampleLyricMotion
-import com.lilybloom.music.data.lyrics.sampleLyricMotionChar
-import kotlin.math.floor
-import kotlin.math.roundToInt
-import kotlin.math.sin
 import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.CodeAtom
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Row
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.LINE_HEIGHT
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.DIM_ALPHA
-import com.lilybloom.music.ui.lyricvideo.LyricVideoPainter.Companion.SPOTLIGHT_DIM_ALPHA
 
 internal fun LyricVideoPainter.drawLineCaret(
     canvas: Canvas,

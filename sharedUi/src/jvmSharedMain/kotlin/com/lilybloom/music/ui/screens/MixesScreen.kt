@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -58,13 +56,11 @@ import com.lilybloom.music.sharedui.resources.all_filter
 import com.lilybloom.music.ui.components.MessageState
 import com.lilybloom.music.ui.components.PAGE_GUTTER
 import com.lilybloom.music.ui.components.PullToRefresh
-import com.lilybloom.music.ui.components.ShelfRow
 import com.lilybloom.music.ui.components.SignInBanner
 import com.lilybloom.music.ui.components.contextClick
 import com.lilybloom.music.ui.components.feedSkeleton
 import com.lilybloom.music.ui.components.longPressMenuClickable
 import com.lilybloom.music.data.model.ROW_ART_PX
-import com.lilybloom.music.data.model.CARD_ART_PX
 import org.jetbrains.compose.resources.stringResource
 
 /** YouTube Music's "Mixed for you" cards, laid out the way Apple Music lays out its. */

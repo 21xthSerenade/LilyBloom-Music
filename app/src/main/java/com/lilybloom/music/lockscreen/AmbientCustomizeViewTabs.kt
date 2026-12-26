@@ -1,34 +1,15 @@
 package com.lilybloom.music.lockscreen
 
-import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Space
-import android.widget.Switch
 import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.lilybloom.music.R
-import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
-import com.lilybloom.music.ui.fonts.ImportedFonts
-import java.util.Date
-import kotlin.math.abs
 
 internal fun AmbientCustomizeView.dp(value: Int): Int = AmbientStyleRender.dp(context, value)
 

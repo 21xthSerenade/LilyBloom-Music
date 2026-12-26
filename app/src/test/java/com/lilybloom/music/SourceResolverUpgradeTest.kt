@@ -1,23 +1,15 @@
 package com.lilybloom.music
 
-import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.sources.MusicSource
-import com.lilybloom.music.data.sources.SourceHealth
-import com.lilybloom.music.data.sources.SourceKind
 import com.lilybloom.music.data.sources.SourceResolver
-import com.lilybloom.music.data.sources.SourceStream
 import com.lilybloom.music.data.sources.StreamFormat
 import com.lilybloom.music.data.sources.StreamRequest
 import com.lilybloom.music.data.sources.TrackMatcher
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.system.measureTimeMillis
 
 /** Upgrading to a better copy, split out of SourceResolverTest. */
 class SourceResolverUpgradeTest : SourceResolverTestBase() {

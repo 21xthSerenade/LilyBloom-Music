@@ -1,7 +1,6 @@
 package com.lilybloom.music.ui.player
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.listentogether.PartyMember
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.model.Song
