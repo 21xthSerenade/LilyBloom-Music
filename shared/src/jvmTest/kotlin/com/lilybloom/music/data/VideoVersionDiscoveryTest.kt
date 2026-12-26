@@ -40,15 +40,15 @@ class VideoVersionDiscoveryTest {
     )
 
     @Test
-    fun plainQueriesRunFirstThenVideoIntentFallback() {
+    fun videoIntentQueriesRunFirstThenPlainFallback() {
         val queries = videoVersionQueries(TrackMatcher.targetOf(audio))
 
         assertEquals(
             listOf(
-                "what is love twice",
-                "what is love",
                 "what is love twice official music video",
                 "what is love official music video",
+                "what is love twice",
+                "what is love",
             ),
             queries,
         )
@@ -110,10 +110,10 @@ class VideoVersionDiscoveryTest {
         // The Topic suffix is not part of the artist worth searching for.
         assertEquals(
             listOf(
-                "what is love twice",
-                "what is love",
                 "what is love twice official music video",
                 "what is love official music video",
+                "what is love twice",
+                "what is love",
             ),
             videoVersionQueries(TrackMatcher.targetOf(topicAudio)),
         )
@@ -147,12 +147,12 @@ class VideoVersionDiscoveryTest {
         )) {
             val labelAudio = audio.copy(artist = label)
             // A label credit is not matched as the artist; it only
-            // steers the last search phrasing to the label's roster.
+            // steers a label search phrasing to the label's roster.
             assertEquals(
                 listOf(
-                    "what is love",
                     "what is love official music video",
                     "what is love ${label.lowercase()} official music video",
+                    "what is love",
                 ),
                 videoVersionQueries(TrackMatcher.targetOf(labelAudio)),
                 label,
@@ -186,7 +186,7 @@ class VideoVersionDiscoveryTest {
 
         assertEquals("TWICE", videoTargetOf(labelAudio).artist)
         assertEquals(
-            "what is love twice",
+            "what is love twice official music video",
             videoVersionQueries(videoTargetOf(labelAudio)).first(),
         )
         assertEquals(
@@ -305,7 +305,7 @@ class VideoVersionDiscoveryTest {
 
         val target = videoTargetOf(yoasobiAudio)
         assertEquals("YOASOBI", target.artist)
-        assertEquals("アイドル yoasobi", videoVersionQueries(target).first())
+        assertEquals("アイドル yoasobi official music video", videoVersionQueries(target).first())
 
         val match = bestOfficialVideo(
             listOf(lyricUpload, coverUpload, otherMv, mv),
@@ -347,7 +347,7 @@ class VideoVersionDiscoveryTest {
         )) {
             val labelAudio = gunjouAudio.copy(artist = label)
             assertEquals(true, isGeneratedCredit(label), label)
-            assertEquals("群青", videoVersionQueries(videoTargetOf(labelAudio)).first(), label)
+            assertEquals("群青 official music video", videoVersionQueries(videoTargetOf(labelAudio)).first(), label)
             assertEquals(
                 "omvGunjou",
                 bestOfficialVideo(
@@ -576,6 +576,19 @@ class VideoVersionDiscoveryTest {
                 bestOfficialVideo(listOf(lyric, coverUpload), videoTargetOf(catalogueAudio)),
             )
         }
+    }
+
+    @Test
+    fun indonesianDottedDurationsStillPairOfficialMv() {
+        val dottedAudio = audio.copy(artist = "TWICE - Topic", durationText = "3.29")
+        val mv = candidate("omv1", "What is Love?", duration = "3.44")
+
+        assertEquals(209, TrackMatcher.secondsOf(dottedAudio.durationText))
+        assertEquals(224, TrackMatcher.secondsOf(mv.durationText))
+        assertEquals(
+            "omv1",
+            bestOfficialVideo(listOf(mv), videoTargetOf(dottedAudio))?.videoId,
+        )
     }
 
     @Test

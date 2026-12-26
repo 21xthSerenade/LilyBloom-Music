@@ -33,10 +33,11 @@ internal fun parseResponsiveListItem(
         .o("musicResponsiveListItemFlexColumnRenderer").o("text").a("runs").orEmpty()
     val subtitle = subtitleRuns.joinToString("") { it.s("text").orEmpty() }
     val parts = subtitle.split(" • ").filter { it.isNotBlank() }
-    val duration = parts.lastOrNull()?.takeIf { it.matches(DURATION) }
+    val duration = normalizedDuration(parts.lastOrNull())
         ?: renderer.a("fixedColumns").orEmpty().firstNotNullOfOrNull { column ->
-            column.o("musicResponsiveListItemFixedColumnRenderer")
-                .o("text").runs().takeIf { it.matches(DURATION) }
+            normalizedDuration(
+                column.o("musicResponsiveListItemFixedColumnRenderer").o("text").runs(),
+            )
         }
     val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }?.lowercase(Locale.ROOT)
     val artist = parts.firstOrNull {
@@ -153,7 +154,7 @@ internal fun parseCardShelfSong(renderer: JsonObject): Song? {
     val subtitleRuns = renderer.o("subtitle").a("runs").orEmpty()
     val subtitle = subtitleRuns.joinToString("") { it.s("text").orEmpty() }
     val parts = subtitle.split(" • ").filter { it.isNotBlank() }
-    val duration = parts.lastOrNull()?.takeIf { it.matches(DURATION) }
+    val duration = normalizedDuration(parts.lastOrNull())
     val rowType = parts.firstOrNull { it.lowercase(Locale.ROOT) in TYPE_WORDS }
         ?.lowercase(Locale.ROOT)
     val credits = creditsOf(subtitleRuns)

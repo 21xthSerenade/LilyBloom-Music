@@ -49,7 +49,8 @@ internal fun panelSong(renderer: JsonObject): Song? {
         title = title,
         artist = artist,
         thumbnailUrl = renderer.o("thumbnail").a("thumbnails").best(),
-        durationText = renderer.o("lengthText").runs().takeIf { it.isNotBlank() },
+        durationText = normalizedDuration(renderer.o("lengthText").runs())
+            ?: renderer.o("lengthText").runs().takeIf { it.isNotBlank() },
         artistId = credits.artistId,
         artists = completeArtistCredits(artist.orEmpty(), credits.artists),
         albumId = credits.albumId,

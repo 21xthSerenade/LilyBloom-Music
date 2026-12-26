@@ -2,10 +2,11 @@ package com.lilybloom.music.data.model
 
 fun Song.durationMillis(): Long = durationText.durationMillis()
 
-/** As [Song.durationMillis], for a `M:SS` or `H:MM:SS` string on its own. */
+/** As [Song.durationMillis], for `M:SS`, `H:MM:SS`, or locale-dotted `M.SS`. */
 fun String?.durationMillis(): Long {
-    val parts = this?.trim()?.takeIf { it.isNotEmpty() }?.split(":") ?: return 0L
+    val parts = this?.trim()?.takeIf { it.isNotEmpty() }?.split(':', '.') ?: return 0L
     val numbers = parts.map { it.trim().toLongOrNull() ?: return 0L }
+    if (numbers.drop(1).any { it !in 0L..59L }) return 0L
     val seconds = when (numbers.size) {
         2 -> numbers[0] * 60 + numbers[1]
         3 -> numbers[0] * 3_600 + numbers[1] * 60 + numbers[2]

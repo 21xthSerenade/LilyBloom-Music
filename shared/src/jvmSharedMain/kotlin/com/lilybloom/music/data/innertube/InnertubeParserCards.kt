@@ -57,7 +57,12 @@ internal fun JsonElement?.hasExplicitBadge(): Boolean? =
         }
     }
 
-internal val DURATION = Regex("""\d+:\d{2}""")
+/** A runtime; some locales render the separator as a dot ("3.44"). */
+internal val DURATION = Regex("""\d+(?:[:.][0-5]\d){1,2}""")
+
+/** [DURATION] text in the colon form every other row states. */
+internal fun normalizedDuration(text: String?): String? =
+    text?.trim()?.takeIf { it.matches(DURATION) }?.replace('.', ':')
 /** One unit of an episode's runtime — "2 hr", "43 min", "10 sec". */
 internal val RUNTIME_PART = Regex("""(\d+)\s*(hours?|hr|min|sec)""", RegexOption.IGNORE_CASE)
 internal val YEAR = Regex("""\d{4}""")

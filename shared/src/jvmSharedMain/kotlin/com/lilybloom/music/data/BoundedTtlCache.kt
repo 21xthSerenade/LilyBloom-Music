@@ -54,8 +54,11 @@ class BoundedTtlCache<K, V>(
 
 /** Why a version lookup came back empty, and how long that answer may be reused. */
 enum class VersionLookupMiss(val ttlMs: Long) {
-    /** A completed search and pairing check found no counterpart. */
-    NOT_FOUND(6 * 60 * 60_000L),
+    /**
+     * A completed search found no counterpart. Search ranking moves,
+     * so a miss is only trusted briefly before asking again.
+     */
+    NOT_FOUND(15 * 60_000L),
 
     /** Signed out or rejected: pairing data was unavailable, not absent. */
     AUTH_UNAVAILABLE(5 * 60_000L),

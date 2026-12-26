@@ -399,10 +399,11 @@ object TrackMatcher {
         return out.toString()
     }
 
-    /** "3:45" or "1:02:03" as whole seconds; null for anything else. */
+    /** "3:45", "1:02:03", or locale-dotted "3.45" as whole seconds. */
     fun secondsOf(text: String?): Int? {
-        val parts = text?.trim()?.split(':')?.takeIf { it.size in 2..3 } ?: return null
+        val parts = text?.trim()?.split(':', '.')?.takeIf { it.size in 2..3 } ?: return null
         val numbers = parts.map { it.trim().toIntOrNull() ?: return null }
+        if (numbers.drop(1).any { it !in 0..59 }) return null
         return numbers.fold(0) { total, part -> total * 60 + part }.takeIf { it > 0 }
     }
 

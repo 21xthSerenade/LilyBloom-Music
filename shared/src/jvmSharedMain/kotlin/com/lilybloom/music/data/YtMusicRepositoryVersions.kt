@@ -93,13 +93,14 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
 }
 
 /**
- * Search phrasings for the video counterpart, plain ones first.
+ * Search phrasings for the video counterpart, video intent first.
  *
- * The plain audio-style queries bury some official music videos under
- * uploads and official-source rows on the first Videos page (TWICE's
- * "What is Love?" is the known case), so a video-intent phrasing follows
- * as a fallback. It only runs when the plain queries found no eligible
- * video, leaving tracks that already resolve untouched.
+ * Plain audio-style queries can bury the official music video under
+ * uploads, official-source rows, or a retitled live performance that
+ * still passes the matcher. Asking for the official music video first
+ * puts the intended row at the top of the first Videos page; plain
+ * phrasings remain as fallbacks for catalogues that do not answer the
+ * video-intent wording.
  */
 internal fun videoVersionQueries(target: TrackMatcher.Target): List<String> {
     val plain = TrackMatcher.queries(target.copy(artist = videoSearchArtist(target.artist)))
@@ -111,7 +112,7 @@ internal fun videoVersionQueries(target: TrackMatcher.Target): List<String> {
     } else {
         emptyList()
     }
-    return (plain + official + byLabel).distinct()
+    return (official + byLabel + plain).distinct()
 }
 
 /**
