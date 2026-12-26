@@ -94,7 +94,9 @@ internal fun AndroidMusicVideo(
     }
     LaunchedEffect(view, foreground, priority, surfaceAvailable) {
         val target = view
-        if (target == null || !foreground) {
+        if (target == null || !foreground || !surfaceAvailable ||
+            !target.isAvailable || !target.isAttachedToWindow
+        ) {
             claim.clear()
         } else if (claim.release == null || claim.heldPriority != priority) {
             claim.clear()

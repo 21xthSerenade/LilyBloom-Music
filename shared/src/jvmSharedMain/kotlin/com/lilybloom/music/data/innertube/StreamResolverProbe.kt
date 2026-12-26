@@ -61,6 +61,45 @@ internal fun StreamResolver.probe(url: String): Probe {
     }
 }
 
+/** Read a picture URL before ExoPlayer spends its first-frame budget on it. */
+fun StreamResolver.probeVideo(stream: InnerTubeXResolver.VideoStream): Boolean {
+    if ("mpegurl" in stream.mimeType.lowercase()) return true
+    val url = stream.url
+    val length = url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()
+    val start = if (length != null && length > AUTH_BOUNDARY_BYTES + PROBE_READ_BYTES) {
+        AUTH_BOUNDARY_BYTES
+    } else {
+        0L
+    }
+    val window = PlayerClient.rangeBytesFor(url)
+    val range = when {
+        window != Long.MAX_VALUE -> "bytes=$start-${minOf(start + window, length ?: Long.MAX_VALUE) - 1}"
+        length != null -> "bytes=$start-${length - 1}"
+        else -> "bytes=$start-"
+    }
+    val builder = okhttp3.Request.Builder().url(url).header("Range", range)
+    val sentHeaders = stream.headers.ifEmpty { mediaHeadersFor(url) }
+    sentHeaders.forEach { (name, value) -> builder.header(name, value) }
+    return try {
+        videoProber.newCall(builder.build()).execute().use { response ->
+            val contentType = response.header("Content-Type").orEmpty()
+            val ok = response.code in 200..299 &&
+                (contentType.startsWith("video/") || contentType.startsWith("application/octet-stream")) &&
+                response.body?.source()?.request(PROBE_READ_BYTES) == true
+            TrackLog.d(
+                TAG,
+                "video probe ${if (ok) "ok" else "refused"}: HTTP ${response.code} " +
+                    "type=$contentType ${stream.height}p ${stream.codec} via ${stream.profileId}",
+                about = stream.videoId,
+            )
+            ok
+        }
+    } catch (e: Exception) {
+        TrackLog.w(TAG, "video probe failed: ${e.message}", about = stream.videoId)
+        false
+    }
+}
+
 internal val REFUSAL_CODES = setOf(403, 404, 410)
 
 /** A stream URL reduced to what describes it and nothing that could be replayed. */
@@ -76,6 +115,12 @@ internal fun StreamResolver.describeMediaUrl(url: String): String {
 internal val prober by lazy {
     Http.client.newBuilder()
         .callTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .build()
+}
+
+private val videoProber by lazy {
+    Http.client.newBuilder()
+        .callTimeout(2_500L, TimeUnit.MILLISECONDS)
         .build()
 }
 

@@ -125,7 +125,7 @@ internal fun GlassStageArtwork(
             if (GlassStageArtworkPolicy.artworkShown(isVideo, videoRendered)) {
                 key(artworkIdentity) {
                     AsyncImage(
-                        model = rememberGlassArtRequest(if (isVideo && videoId in videoUnavailable) audioThumbnailUrl else thumbnailUrl, 720),
+                        model = rememberGlassArtRequest(if (isVideo && videoId in videoUnavailable) audioThumbnailUrl ?: thumbnailUrl else thumbnailUrl, 720),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -136,7 +136,7 @@ internal fun GlassStageArtwork(
             // video shows artwork, never a loading spinner for a frame
             // that is not allowed to come.
             val pictureAllowed = !isVideo || MusicOnlyPlayback.showsPicture(videoId)
-            if (isVideo) {
+            if (isVideo && pictureAllowed && videoId !in videoUnavailable) {
                 AndroidMusicVideo(
                     videoId = videoId,
                     fit = false,

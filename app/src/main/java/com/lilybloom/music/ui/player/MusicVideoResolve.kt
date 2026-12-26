@@ -6,6 +6,7 @@ import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
 import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.innertube.newPipeVideo
+import com.lilybloom.music.data.innertube.probeVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +90,7 @@ private suspend fun MusicVideoEngine.racePicture(
     null
 }
 
-private fun checked(
+private suspend fun checked(
     stream: InnerTubeXResolver.VideoStream?,
     cap: Int,
 ): InnerTubeXResolver.VideoStream? {
@@ -99,6 +100,9 @@ private fun checked(
     }
     check(!stream.codec.startsWith("av01", ignoreCase = true)) {
         "AV1 picture is not the instant HD path"
+    }
+    check(withContext(Dispatchers.IO) { StreamResolver.probeVideo(stream) }) {
+        "picture stream refused probe via ${stream.profileId}"
     }
     return stream
 }

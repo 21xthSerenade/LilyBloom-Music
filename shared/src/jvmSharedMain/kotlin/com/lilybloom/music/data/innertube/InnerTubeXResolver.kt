@@ -311,6 +311,7 @@ object InnerTubeXResolver {
                 allowSabr = false,
                 allowBoundedRange = true,
                 allowProgressive = true,
+                allowWebmVideo = false,
             ),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,

@@ -132,7 +132,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
                     deferLoad(videoId)
                 }
             } else {
-                _unavailable.value = _unavailable.value + videoId
+                rememberNoPicture(videoId)
             }
             return@launch
         } catch (e: Exception) {
@@ -147,7 +147,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
             }
             loadedId = null
             phase = VideoLifecyclePolicy.Phase.Idle
-            _unavailable.value = _unavailable.value + videoId
+            rememberNoPicture(videoId)
             return@launch
         }
         resolveWatchdogJob?.cancel()
@@ -300,7 +300,7 @@ internal fun MusicVideoEngine.startResolveWatchdog(videoId: String, generation: 
         } else {
             loadedId = null
             phase = VideoLifecyclePolicy.Phase.Idle
-            _unavailable.value = _unavailable.value + videoId
+            rememberNoPicture(videoId)
         }
     }
 }
