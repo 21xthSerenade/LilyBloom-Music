@@ -70,6 +70,7 @@ object MusicVideoEngine {
     internal var syncSettledGeneration = -1
     internal var lastWarmThroughputKbps: Long? = null
     internal var qualityUpgradeJob: Job? = null
+    internal var preparationDowngradeJob: Job? = null
     internal class Surface(val view: TextureView, val priority: Int)
 
     internal val surfaces = ArrayList<Surface>()

@@ -7,6 +7,8 @@ import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.model.Song
 import kotlinx.coroutines.CancellationException
+import android.app.ActivityManager
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class VideoPreparationIdentity(
@@ -24,6 +26,26 @@ internal fun shouldStartVideoPreparation(
     jobActive: Boolean,
     candidateKnown: Boolean,
 ): Boolean = current != next || (!jobActive && !candidateKnown)
+
+internal enum class VideoPreparationLevel {
+    FULL,
+    STREAM_AND_WARM,
+    CACHE_ONLY,
+    STOPPED,
+}
+
+internal fun videoPreparationLevel(
+    lowRam: Boolean,
+    playing: Boolean,
+    pausedForMs: Long,
+    foreground: Boolean,
+): VideoPreparationLevel = when {
+    foreground -> VideoPreparationLevel.FULL
+    !playing && pausedForMs >= 60_000L -> VideoPreparationLevel.CACHE_ONLY
+    !playing -> VideoPreparationLevel.STREAM_AND_WARM
+    lowRam -> VideoPreparationLevel.STREAM_AND_WARM
+    else -> VideoPreparationLevel.FULL
+}
 
 internal fun isCurrentVideoPreparation(
     generation: Int,
@@ -241,6 +263,26 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             warmPreparedRange(stream, cap, force = false)
             return@launch
         }
+        val lowRam = appContext?.getSystemService(ActivityManager::class.java)
+            ?.isLowRamDevice == true
+        if (videoPreparationLevel(
+                lowRam = lowRam,
+                playing = audioIsPlaying(),
+                pausedForMs = 0L,
+                foreground = preparationForeground,
+            ) == VideoPreparationLevel.STREAM_AND_WARM && !preparationForeground
+        ) {
+            recordPreparation(
+                VideoReadiness.STREAM_RESOLVED,
+                "preparation-resource-level",
+                "level=STREAM_AND_WARM lowRam=$lowRam",
+                officialVideoId = candidate.videoId,
+                cap = cap,
+                trackGeneration = generation,
+            )
+            prefetchWarmHead(stream, cap)
+            return@launch
+        }
         // A foreground picture for another video owns the one player.
         if (surfaces.isNotEmpty() && loadedId != null && loadedId != candidate.videoId) {
             return@launch
@@ -275,15 +317,52 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
     preparationIdentity = null
     preparationSource = null
     preparationCandidate = null
+    if (surfaces.isEmpty() && loadedId != null && !preparationForeground) unload()
 }
 
 internal fun MusicVideoEngine.onPreparationPaused() {
-    // Resource downgrade is tightened in the resource-policy commit.
     oneTimeWarmJob?.cancel()
     oneTimeWarmJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
     if (!preparationForeground) player?.playWhenReady = false
+    preparationDowngradeJob?.cancel()
+    val generation = preparationGeneration
+    preparationDowngradeJob = scope.launch {
+        delay(60_000L)
+        if (generation != preparationGeneration || audioIsPlaying() || preparationForeground) {
+            return@launch
+        }
+        recordPreparation(
+            VideoReadiness.CANCELLED,
+            "preparation-resource-level",
+            "level=CACHE_ONLY pausedMs=60000",
+        )
+        if (surfaces.isEmpty()) unload()
+    }
+}
+
+internal fun MusicVideoEngine.onPreparationTrimMemory(level: Int) {
+    recordPreparation(
+        _preparation.value.readiness,
+        "preparation-trim-memory",
+        "level=$level foreground=$preparationForeground",
+    )
+    oneTimeWarmJob?.cancel()
+    oneTimeWarmJob = null
+    preparationWarmJob?.cancel()
+    preparationWarmJob = null
+    if (!preparationForeground && surfaces.isEmpty()) {
+        player?.playWhenReady = false
+        unload()
+    }
+}
+
+internal fun MusicVideoEngine.stopPreparation(reason: String) {
+    supersedePreparation(reason)
+    preparationDowngradeJob?.cancel()
+    preparationDowngradeJob = null
+    if (surfaces.isEmpty()) unload()
 }
 
 /** Video tap joins the running session and raises its priority. */

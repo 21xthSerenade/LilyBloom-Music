@@ -63,7 +63,21 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
             exo.clearVideoTextureView(view)
             releaseJob = scope.launch {
                 delay(RELEASE_GRACE_MS)
-                if (surfaces.isEmpty()) unload()
+                if (surfaces.isEmpty()) {
+                    val keepPrepared = preparationCandidate?.videoId == loadedId &&
+                        audioIsPlaying()
+                    if (keepPrepared) {
+                        player?.playWhenReady = false
+                        recordPreparation(
+                            _preparation.value.readiness,
+                            "prepared-video-retained",
+                            "surface released while audio playing",
+                            officialVideoId = loadedId,
+                        )
+                    } else {
+                        unload()
+                    }
+                }
             }
         }
     }

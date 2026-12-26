@@ -299,6 +299,21 @@ internal fun PlaybackService.createAnalyticsListener(): AnalyticsListener = obje
         }
     }
 
+    override fun onAudioUnderrun(
+        eventTime: AnalyticsListener.EventTime,
+        bufferSize: Int,
+        bufferSizeMs: Long,
+        elapsedSinceLastFeedMs: Long,
+    ) {
+        MusicVideoEngine.recordPreparation(
+            MusicVideoEngine.preparation.value.readiness,
+            "audio-underrun",
+            "bufferSize=$bufferSize bufferSizeMs=$bufferSizeMs elapsedSinceLastFeedMs=$elapsedSinceLastFeedMs",
+            officialVideoId = MusicVideoEngine.preparation.value.officialVideoId,
+            sourceVideoId = eventTime.mediaId(),
+        )
+    }
+
     override fun onAudioDecoderInitialized(
         eventTime: AnalyticsListener.EventTime,
         decoderName: String,
