@@ -245,7 +245,7 @@ private fun MusicVideoEngine.warmOneTime(
                     .setUri(stream.url)
                     .setPosition(start)
                     .setLength(length)
-                    .setCustomCacheKey(entry.key)
+                    .setKey(entry.key)
                     .build()
                 val writer = CacheWriter(factory.createDataSource(), spec, null, null)
                 val handle = coroutineContext[Job]?.invokeOnCompletion { writer.cancel() }
