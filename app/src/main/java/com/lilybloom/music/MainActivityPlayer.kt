@@ -39,12 +39,14 @@ import com.lilybloom.music.playback.setQueueDragActive
 import com.lilybloom.music.ui.components.QueueActionNoticeHost
 import androidx.media3.common.Player
 import com.lilybloom.music.data.YtMusicRepository
+import com.lilybloom.music.ui.player.MusicVideoEngine
 import com.lilybloom.music.ui.player.NowPlayingScreen
 import com.lilybloom.music.ui.player.GlassStageHost
 import com.lilybloom.music.ui.player.GlassStageLyricTimeline
 import com.lilybloom.music.ui.player.PlaybackCommands
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.SurfacePlaybackSnapshot
+import com.lilybloom.music.ui.player.portraitSongWithOriginalAudioArtwork
 import com.lilybloom.music.ui.player.surfaceDisplayedSong
 import com.lilybloom.music.ui.player.versionPresentationFor
 import com.lilybloom.music.data.lyrics.LyricTimelineMapping
@@ -85,7 +87,17 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
             }
             ?: effective
     }
-    val displayedSong = displayedFor(PlayerSurface.Portrait)
+    val portraitSong = displayedFor(PlayerSurface.Portrait)
+    // Leaving Glass Stage on an unavailable video counterpart lands
+    // here: Portrait restores the original audio cover for that same
+    // queue entry instead of the dark placeholder.
+    val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
+    val displayedSong = portraitSongWithOriginalAudioArtwork(
+        displayed = portraitSong,
+        originalAudio = convertedFromAudio,
+        convertedVideoId = convertedVideoId,
+        videoUnavailable = portraitSong.videoId in videoUnavailable,
+    )
     val glassDisplayedSong = displayedFor(PlayerSurface.GlassStage)
     val lyricsTimelineMapping = player.song?.videoId
         ?.let { viewModel.lyricTimelineMappingFor(it) }

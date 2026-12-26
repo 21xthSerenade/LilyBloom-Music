@@ -2,11 +2,14 @@ package com.lilybloom.music
 
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.ui.player.GLASS_ART_CACHE_EXTRA
 import com.lilybloom.music.ui.player.GlassStageUiState
 import com.lilybloom.music.ui.player.LyricsSnapshot
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.glassArtCacheKeyExtra
+import com.lilybloom.music.ui.player.portraitSongWithOriginalAudioArtwork
 import com.lilybloom.music.ui.player.surfaceDisplayedSong
 import com.lilybloom.music.ui.player.versionPresentationFor
 import org.junit.Assert.assertEquals
@@ -19,11 +22,16 @@ import org.junit.Test
 /** Glass Stage and Portrait never mutate each other's displayed state. */
 class SurfaceStateTest {
 
-    private fun song(id: String, entry: String? = "e1", video: Boolean = false) = Song(
+    private fun song(
+        id: String,
+        entry: String? = "e1",
+        video: Boolean = false,
+        thumbnail: String? = null,
+    ) = Song(
         videoId = id,
         title = id,
         artist = "artist",
-        thumbnailUrl = null,
+        thumbnailUrl = thumbnail,
         queueEntryId = entry,
         isVideo = video,
     )
@@ -53,6 +61,88 @@ class SurfaceStateTest {
             optimistic, playing, null, "video", null, null, null,
         )
         assertSame(playing, shown)
+    }
+
+    @Test
+    fun portraitRestoresOriginalAudioArtworkWhenVideoUnavailable() {
+        val cover = "https://lh3.googleusercontent.com/abc=w544-h544"
+        val original = song("audioId1234", thumbnail = cover)
+        val video = song(
+            "videoId1234", video = true,
+            thumbnail = "https://i.ytimg.com/vi/videoId1234/hq720.jpg",
+        )
+        // The unavailable counterpart has no audio cover of its own:
+        // Portrait's sleeve would fall to the dark placeholder.
+        assertNull(video.audioArtworkAt(720))
+
+        val shown = portraitSongWithOriginalAudioArtwork(
+            video, original, convertedVideoId = "videoId1234",
+            videoUnavailable = true,
+        )
+        assertEquals(cover, shown.thumbnailUrl)
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w720-h720",
+            shown.audioArtworkAt(720),
+        )
+        // Playback identity is untouched, and the video still still
+        // wins as artwork whenever the picture is available again.
+        assertEquals("videoId1234", shown.videoId)
+        assertTrue(shown.isVideo)
+        assertEquals("e1", shown.queueEntryId)
+        assertEquals(
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
+            shown.artworkAt(1200),
+        )
+    }
+
+    @Test
+    fun portraitArtworkRestorationKeepsEveryOtherRowUntouched() {
+        val cover = "https://lh3.googleusercontent.com/abc=w544-h544"
+        val original = song("audioId1234", thumbnail = cover)
+        val video = song(
+            "videoId1234", video = true,
+            thumbnail = "https://i.ytimg.com/vi/videoId1234/hq720.jpg",
+        )
+        // Available video, wrong counterpart, duplicate entry, and a
+        // video row that already states an audio cover all stay as-is.
+        assertSame(
+            video,
+            portraitSongWithOriginalAudioArtwork(
+                video, original, "videoId1234", videoUnavailable = false,
+            ),
+        )
+        assertSame(
+            video,
+            portraitSongWithOriginalAudioArtwork(
+                video, original, "otherVideo1", videoUnavailable = true,
+            ),
+        )
+        assertSame(
+            video,
+            portraitSongWithOriginalAudioArtwork(
+                video, original.copy(queueEntryId = "e2"),
+                "videoId1234", videoUnavailable = true,
+            ),
+        )
+        assertSame(
+            video,
+            portraitSongWithOriginalAudioArtwork(
+                video, null, "videoId1234", videoUnavailable = true,
+            ),
+        )
+        val stated = video.copy(thumbnailUrl = cover)
+        assertSame(
+            stated,
+            portraitSongWithOriginalAudioArtwork(
+                stated, original, "videoId1234", videoUnavailable = true,
+            ),
+        )
+        assertSame(
+            original,
+            portraitSongWithOriginalAudioArtwork(
+                original, original, "audioId1234", videoUnavailable = true,
+            ),
+        )
     }
 
     @Test
