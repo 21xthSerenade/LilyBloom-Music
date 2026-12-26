@@ -226,4 +226,266 @@ class VideoVersionDiscoveryTest {
 
         assertEquals("omv2", match?.videoId)
     }
+
+    // YOASOBI pattern: catalogue audio on a Topic or generated label
+    // channel, with declared artwork, while the official MV lives on
+    // the artist or label channel under a quoted Japanese title.
+    private val yoasobiAudio = Song(
+        videoId = "yoasobiAudio1",
+        title = "アイドル",
+        artist = "YOASOBI - Topic",
+        thumbnailUrl = "https://lh3.googleusercontent.com/idol-cover",
+        durationText = "3:33",
+        artists = listOf(ArtistRef("YOASOBI")),
+        albumName = "アイドル",
+    )
+
+    private fun yoasobiCandidate(
+        id: String,
+        title: String,
+        artist: String = "YOASOBI",
+        duration: String? = "3:34",
+        official: Boolean = true,
+        album: String? = null,
+    ) = Song(
+        videoId = id,
+        title = title,
+        artist = artist,
+        thumbnailUrl = "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+        durationText = duration,
+        albumName = album,
+        isVideo = true,
+        isOfficialMusicVideo = official,
+    )
+
+    @Test
+    fun quotedJapaneseTitleUnwrapsToTheSong() {
+        assertEquals(
+            "アイドル (yoasobi)",
+            unwrapQuotedTitle("YOASOBI「アイドル」 Official Music Video"),
+        )
+        assertEquals(
+            "怪物 (yoasobi instrumental)",
+            unwrapQuotedTitle("YOASOBI「怪物」(Instrumental) Official Music Video"),
+        )
+        assertNull(unwrapQuotedTitle("What is Love?"))
+    }
+
+    @Test
+    fun yoasobiTopicAudioPairsOfficialArtistChannelMv() {
+        val mv = yoasobiCandidate("omvIdol", "YOASOBI「アイドル」 Official Music Video")
+        // Same artist, same packaging, different song: the quoted
+        // title is the identity, not "official music video".
+        val otherMv = yoasobiCandidate(
+            "omvKaibutsu", "YOASOBI「怪物」Official Music Video", duration = "3:33",
+        )
+        val lyricUpload = yoasobiCandidate(
+            "ugcLyric", "YOASOBI「アイドル」【歌詞付き】",
+            artist = "fan channel", duration = "3:33", official = false,
+        )
+        val coverUpload = yoasobiCandidate(
+            "ugcCover", "アイドル 歌ってみた",
+            artist = "fan channel", duration = "3:33", official = false,
+        )
+
+        val target = videoTargetOf(yoasobiAudio)
+        assertEquals("YOASOBI", target.artist)
+        assertEquals("アイドル yoasobi", videoVersionQueries(target).first())
+
+        val match = bestOfficialVideo(
+            listOf(lyricUpload, coverUpload, otherMv, mv),
+            target,
+        )
+        assertEquals("omvIdol", match?.videoId)
+        // The MV row comes back as listed; the audio artwork is the
+        // audio row's own and is not overwritten by pairing.
+        assertEquals("https://i.ytimg.com/vi/omvIdol/hqdefault.jpg", match?.thumbnailUrl)
+        assertEquals(
+            "https://lh3.googleusercontent.com/idol-cover",
+            yoasobiAudio.thumbnailUrl,
+        )
+    }
+
+    @Test
+    fun yoasobiGeneratedLabelAudioPairsOfficialArtistChannelMv() {
+        // Drift past the credit-override window, so only the
+        // generated-credit waiver can pair these rows.
+        val gunjouAudio = yoasobiAudio.copy(
+            title = "群青",
+            durationText = "4:08",
+            artists = emptyList(),
+            albumName = "THE BOOK",
+        )
+        val mv = yoasobiCandidate(
+            "omvGunjou", "YOASOBI「群青」Official Music Video", duration = "4:20",
+        )
+        val otherMv = yoasobiCandidate(
+            "omvOther", "群青 Official Music Video",
+            artist = "別のアーティスト", duration = "4:47",
+        )
+
+        for (label in listOf(
+            "Sony Music Labels Inc.",
+            "Sony Music Entertainment (Japan) Inc.",
+            "SMEJ",
+            "ソニー・ミュージックレーベルズ",
+        )) {
+            val labelAudio = gunjouAudio.copy(artist = label)
+            assertEquals(true, isGeneratedCredit(label), label)
+            assertEquals("群青", videoVersionQueries(videoTargetOf(labelAudio)).first(), label)
+            assertEquals(
+                "omvGunjou",
+                bestOfficialVideo(
+                    listOf(otherMv, mv),
+                    videoTargetOf(labelAudio),
+                )?.videoId,
+                label,
+            )
+            // Without the artist MV, nothing else is substituted.
+            assertNull(
+                bestOfficialVideo(listOf(otherMv), videoTargetOf(labelAudio)),
+                label,
+            )
+        }
+
+        // A credited artist on the label row is preferred for search,
+        // and the pairing still needs no shared channel.
+        val credited = gunjouAudio.copy(
+            artist = "Sony Music Labels Inc.",
+            artists = listOf(ArtistRef("YOASOBI")),
+        )
+        assertEquals("YOASOBI", videoTargetOf(credited).artist)
+        assertEquals(
+            "omvGunjou",
+            bestOfficialVideo(listOf(mv), videoTargetOf(credited))?.videoId,
+        )
+    }
+
+    @Test
+    fun yoasobiAudioPairsLabelChannelMvWithoutSharedChannel() {
+        val gunjouAudio = yoasobiAudio.copy(
+            title = "群青",
+            artist = "YOASOBI",
+            durationText = "4:08",
+            albumName = "THE BOOK",
+        )
+        // Label channel, visual intro well past the tight runtime
+        // window: the title naming the artist is the agreement.
+        val labelMv = yoasobiCandidate(
+            "omvGunjou",
+            "YOASOBI「群青」Official Music Video",
+            artist = "Sony Music Entertainment (Japan) Inc.",
+            duration = "4:41",
+        )
+        assertEquals(
+            "omvGunjou",
+            bestOfficialVideo(listOf(labelMv), videoTargetOf(gunjouAudio))?.videoId,
+        )
+
+        // Same label channel and title, but nothing names the artist:
+        // only a tight runtime may pair it.
+        val unnamedFar = yoasobiCandidate(
+            "omvFar", "群青 Official Music Video",
+            artist = "Sony Music Entertainment (Japan) Inc.", duration = "4:41",
+        )
+        assertNull(bestOfficialVideo(listOf(unnamedFar), videoTargetOf(gunjouAudio)))
+        val unnamedClose = unnamedFar.copy(videoId = "omvClose", durationText = "4:13")
+        assertEquals(
+            "omvClose",
+            bestOfficialVideo(listOf(unnamedClose), videoTargetOf(gunjouAudio))?.videoId,
+        )
+    }
+
+    @Test
+    fun yoasobiRejectsFanLyricAndCoverPackaging() {
+        val labelAudio = yoasobiAudio.copy(
+            artist = "Sony Music Labels Inc.",
+            artists = emptyList(),
+        )
+        val packaged = listOf(
+            yoasobiCandidate("omvLyric", "YOASOBI「アイドル」【歌詞付き】", duration = "3:33"),
+            yoasobiCandidate("omvCover", "YOASOBI「アイドル」カバー", duration = "3:33"),
+            yoasobiCandidate("omvUta", "アイドル 歌ってみた", duration = "3:33"),
+            yoasobiCandidate(
+                "omvColor", "アイドル (Color Coded Lyrics)", duration = "3:33",
+            ),
+            yoasobiCandidate("omvFan", "YOASOBI「アイドル」Fanmade MV", duration = "3:33"),
+        )
+
+        assertNull(bestOfficialVideo(packaged, videoTargetOf(labelAudio)))
+    }
+
+    @Test
+    fun yoasobiDifferentSongWithSamePackagingDoesNotPair() {
+        val yoruAudio = yoasobiAudio.copy(
+            title = "夜に駆ける",
+            durationText = "4:21",
+            albumName = "THE BOOK",
+        )
+        val wrongSongs = listOf(
+            yoasobiCandidate(
+                "omvKaibutsu", "YOASOBI「怪物」Official Music Video", duration = "4:21",
+            ),
+            yoasobiCandidate(
+                "omvIdol", "YOASOBI「アイドル」 Official Music Video", duration = "4:20",
+            ),
+        )
+        assertNull(bestOfficialVideo(wrongSongs, videoTargetOf(yoruAudio)))
+
+        val mv = yoasobiCandidate(
+            "omvYoru", "YOASOBI「夜に駆ける」Official Music Video", duration = "4:22",
+        )
+        assertEquals(
+            "omvYoru",
+            bestOfficialVideo(wrongSongs + mv, videoTargetOf(yoruAudio))?.videoId,
+        )
+    }
+
+    @Test
+    fun yoasobiReleaseBreaksTieBetweenLabelChannelMvs() {
+        val labelAudio = yoasobiAudio.copy(
+            artist = "Sony Music Labels Inc.",
+            artists = emptyList(),
+            albumName = "THE BOOK 3",
+        )
+        val otherRelease = yoasobiCandidate(
+            "omvOtherRelease", "アイドル Official Music Video",
+            artist = "Sony Music Entertainment (Japan) Inc.",
+            duration = "3:40",
+            album = "THE BOOK",
+        )
+        val sameRelease = yoasobiCandidate(
+            "omvSameRelease", "アイドル Official Music Video",
+            artist = "Sony Music Entertainment (Japan) Inc.",
+            duration = "3:40",
+            album = "THE BOOK 3",
+        )
+
+        assertEquals(
+            "omvSameRelease",
+            bestOfficialVideo(
+                listOf(otherRelease, sameRelease),
+                videoTargetOf(labelAudio),
+            )?.videoId,
+        )
+    }
+
+    @Test
+    fun twiceAudioPairsLabelChannelMvWithoutSharedChannel() {
+        val labelMv = candidate(
+            "omv1", "TWICE 'What is Love?' M/V", artist = "JYP Entertainment",
+        )
+        assertEquals(
+            "omv1",
+            bestOfficialVideo(listOf(labelMv), TrackMatcher.targetOf(audio))?.videoId,
+        )
+
+        // Nothing names the artist and the runtime is far: the label
+        // channel alone does not substitute another recording.
+        val unnamedFar = candidate(
+            "omvFar", "What is Love? Official Music Video",
+            artist = "JYP Entertainment", duration = "4:14",
+        )
+        assertNull(bestOfficialVideo(listOf(unnamedFar), TrackMatcher.targetOf(audio)))
+    }
 }
