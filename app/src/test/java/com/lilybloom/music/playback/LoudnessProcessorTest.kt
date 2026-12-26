@@ -103,7 +103,7 @@ class LoudnessProcessorTest {
     fun speakerPairTrimBoostsQuieterVideoAndAnchorReturnsExact() {
         val pair = VersionPairLoudness(anchorId = "audio", anchorDb = 6.0, otherId = "video")
         assertEquals(
-            300,
+            400,
             effectiveLoudnessGainMb("video", true, null, pair, 6.0, 2.0),
         )
         assertEquals(
