@@ -12,6 +12,7 @@ import androidx.media3.datasource.TransferListener
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.innertube.PlayerClient
 import com.lilybloom.music.data.innertube.StreamResolver
+import java.io.IOException
 import java.io.InterruptedIOException
 
 /** Fetches a stream as a run of bounded ranges instead of one open-ended read. googlevideo. */
@@ -75,7 +76,13 @@ class ChunkedDataSource(
             .setLength(length)
             .build()
         try {
-            upstream.open(spec)
+            val opened = upstream.open(spec)
+            ChunkedRangePolicy.validateOpened(
+                position = position,
+                requested = length,
+                opened = opened,
+                headers = upstream.responseHeaders,
+            )?.let { throw IOException(it) }
         } catch (e: Exception) {
             if (e !is InterruptedIOException) {
                 TrackLog.w(
@@ -104,7 +111,8 @@ class ChunkedDataSource(
         if (passthrough) return upstream.read(buffer, offset, length)
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
-        repeat(MAX_EMPTY_RANGES) {
+        var emptyRanges = 0
+        while (true) {
             if (chunkRemaining == 0L) {
                 closeChunk()
                 openChunk()
@@ -116,9 +124,15 @@ class ChunkedDataSource(
                 bytesRemaining -= read
                 return read
             }
+            emptyRanges++
+            if (!ChunkedRangePolicy.shouldRetryEmpty(emptyRanges, bytesRemaining)) {
+                throw IOException(
+                    "Truncated range at byte $position: $bytesRemaining bytes remain " +
+                        "after $emptyRanges empty responses",
+                )
+            }
             chunkRemaining = 0L
         }
-        return C.RESULT_END_OF_INPUT
     }
 
     private fun closeChunk() {
@@ -142,8 +156,6 @@ class ChunkedDataSource(
     private companion object {
         const val TAG = "LilyBloom Music"
 
-        /** Enough to ride out a truncated range, not enough to hang on a dead one. */
-        const val MAX_EMPTY_RANGES = 3
     }
 
     /** Wraps [upstream]'s sources so everything opened through it is ranged. */
@@ -153,5 +165,42 @@ class ChunkedDataSource(
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
             ChunkedDataSource(upstream.createDataSource(), chunkBytes)
+    }
+}
+
+/** Pure range checks, kept apart so truncation cannot masquerade as EOF. */
+internal object ChunkedRangePolicy {
+    const val MAX_EMPTY_RANGES = 3
+
+    fun shouldRetryEmpty(emptyRanges: Int, bytesRemaining: Long): Boolean =
+        bytesRemaining > 0 && emptyRanges < MAX_EMPTY_RANGES
+
+    fun validateOpened(
+        position: Long,
+        requested: Long,
+        opened: Long,
+        headers: Map<String, List<String>>,
+    ): String? {
+        if (opened != C.LENGTH_UNSET.toLong() && opened < requested) {
+            return "Truncated range at byte $position: opened $opened of $requested bytes"
+        }
+        val normalized = headers.entries.associate { it.key.lowercase() to it.value }
+        normalized["content-length"]?.firstOrNull()?.toLongOrNull()?.let { contentLength ->
+            if (contentLength < requested) {
+                return "Truncated range at byte $position: " +
+                    "Content-Length $contentLength of $requested bytes"
+            }
+        }
+        normalized["content-range"]?.firstOrNull()?.let { contentRange ->
+            val match = Regex("""bytes (\d+)-(\d+)/(\d+|\*)""").matchEntire(contentRange.trim())
+                ?: return "Invalid Content-Range at byte $position: $contentRange"
+            val start = match.groupValues[1].toLong()
+            val end = match.groupValues[2].toLong()
+            if (start != position || end - start + 1 < requested) {
+                return "Wrong Content-Range at byte $position: $contentRange " +
+                    "for $requested bytes"
+            }
+        }
+        return null
     }
 }

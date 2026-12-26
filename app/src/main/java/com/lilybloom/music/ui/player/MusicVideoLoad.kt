@@ -102,6 +102,9 @@ internal fun MusicVideoEngine.load(videoId: String) {
         if (stream.aspect > 0f) _aspect.value = stream.aspect
         _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
         loadedProfile = stream.profileId
+        loadedMime = stream.mimeType
+        loadedHeight = stream.height
+        decoderName = null
         val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
         triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
         diag(

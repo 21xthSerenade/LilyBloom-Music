@@ -95,6 +95,9 @@ object MusicVideoEngine {
 
     /** The client that minted the loaded picture, for [refused]. */
     internal var loadedProfile: String? = null
+    internal var loadedMime: String? = null
+    internal var loadedHeight = 0
+    internal var decoderName: String? = null
 
     init {
         scope.launch {
@@ -184,6 +187,17 @@ object MusicVideoEngine {
     }
 
     internal val playerListener = object : Player.Listener {
+        override fun onVideoDecoderInitialized(
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long,
+        ) {
+            this@MusicVideoEngine.decoderName = decoderName
+            loadedId?.let {
+                diag(it, "decoder-init", "decoder=$decoderName initMs=$initializationDurationMs")
+            }
+        }
+
         override fun onRenderedFirstFrame() {
             if (!sourceIsCurrent()) return
             _frameOn.value = top()
