@@ -47,6 +47,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         if (_frameOn.value !== view) _frameOn.value = null
         exo.setVideoTextureView(view)
         repaint()
+        markFrameWhenReady(view, exo)
     }
     refresh()
     return release@{
@@ -60,6 +61,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         if (next != null) {
             current?.setVideoTextureView(next)
             repaint()
+            current?.let { markFrameWhenReady(next, it) }
             // Collapse or handoff: re-evaluate the cap with hysteresis.
             scheduleCapReevaluation()
             sync()
@@ -77,17 +79,32 @@ internal fun MusicVideoEngine.reassertSurface(view: TextureView) {
     if (_frameOn.value !== view) _frameOn.value = null
     exo.setVideoTextureView(view)
     repaint()
+    markFrameWhenReady(view, exo)
     refresh()
+}
+
+/** Main parity: READY plus video size proves a frame after handoff. */
+internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
+    val id = loadedId ?: return
+    val epoch = sourceEpoch
+    frameProofJob?.cancel()
+    frameProofJob = scope.launch {
+        repeat(20) {
+            delay(300L)
+            if (top() !== view || _frameOn.value === view) return@launch
+            if (loadedId != id || epoch != sourceEpoch || !sourceIsCurrent()) return@launch
+            if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
+                onFrameProven()
+                return@launch
+            }
+        }
+    }
 }
 
 /** Zero surfaces: cancel resolves, never prepare or play, keep one intent. */
 internal fun MusicVideoEngine.onLastSurfaceDetached() {
-    loadGeneration++
-    loadJob?.cancel()
-    loadJob = null
-    inFlightId = null
-    resolveWatchdogJob?.cancel()
-    resolveWatchdogJob = null
+    frameProofJob?.cancel()
+    frameProofJob = null
     firstFrameWatchdogJob?.cancel()
     firstFrameWatchdogJob = null
     capChangeJob?.cancel()
@@ -122,9 +139,8 @@ internal fun MusicVideoEngine.ensurePlayer(context: Context): ExoPlayer = player
     )
     .setLoadControl(
         DefaultLoadControl.Builder()
-            .setBufferDurationsMs(12_000, 45_000, 800, 1_200)
-            .setTargetBufferBytes(playerBufferBytes)
-            .setPrioritizeTimeOverSizeThresholds(false)
+            .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
+            .setPrioritizeTimeOverSizeThresholds(true)
             .build(),
     )
     .build()

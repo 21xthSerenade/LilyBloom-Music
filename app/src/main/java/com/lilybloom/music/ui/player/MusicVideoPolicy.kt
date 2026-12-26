@@ -87,6 +87,14 @@ internal fun MusicVideoEngine.onFrameProven() {
     if (_shownVideoId.value != loadedId) _shownVideoId.value = loadedId
     if (firstForEpoch) {
         loadedId?.let { diag(it, "first-frame", "frame rendered ${player?.videoSize?.width}x${player?.videoSize?.height}") }
+        val shownHeight = VideoLifecyclePolicy.shownQualityHeight(
+            true, player?.videoSize?.height?.takeIf { it > 0 } ?: pendingQualityHeight,
+        )
+        if (shownHeight != null) {
+            _quality.value = _quality.value.copy(activeHeight = shownHeight)
+        }
+        playBudgetId = null
+        playDeadlineMs = 0L
         loadedId?.let { watchdogRetried.remove(it) }
         // Surface priority may have changed while this stream resolved.
         scheduleCapReevaluation()
@@ -107,7 +115,34 @@ internal fun MusicVideoEngine.forgetVerdict(id: String) {
     watchdogRetried.remove(id)
     networkRetried.remove(id)
     runtimeRecovered.remove(id)
+    stepDown.remove(id)
+    refused.remove(id)
+    if (playBudgetId == id) {
+        playBudgetId = null
+        playDeadlineMs = 0L
+    }
     if (id in _unavailable.value) _unavailable.value = _unavailable.value - id
+}
+
+/** One bounded recovery: HD fresh profile first, then one step down. */
+internal fun MusicVideoEngine.recoverVideo(id: String, reason: String): Boolean {
+    val attempt = watchdogRetried[id] ?: 0
+    val nextCap = VideoLifecyclePolicy.recoveryCap(loadedCap, attempt)
+    val remaining = VideoLifecyclePolicy.remainingBudgetMs(
+        playDeadlineMs, System.currentTimeMillis(),
+    )
+    if (nextCap == null || remaining < 2_500L || surfaces.isEmpty()) return false
+    watchdogRetried[id] = attempt + 1
+    loadedProfile?.let { refused.getOrPut(id) { LinkedHashSet() } += it }
+    if (nextCap < loadedCap) stepDown[id] = nextCap
+    streams.remove(id)
+    TrackLog.w(
+        TAG,
+        "video: $reason; recovery ${attempt + 1} at ${nextCap}p, ${remaining}ms left",
+        about = id,
+    )
+    load(id)
+    return true
 }
 
 /** No picture for [id]: remember it and tell the player to show artwork. */
@@ -165,11 +200,11 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     releaseJob = null
     if (song.videoId == loadedId) {
         when {
+            loadJob?.isActive == true && inFlightId == song.videoId -> Unit
             needsReload || deferredLoadId == song.videoId -> {
                 deferredLoadId = null
                 load(song.videoId)
             }
-            loadJob?.isActive == true && inFlightId == song.videoId -> Unit
             // Intent survived but its source did not (cancelled resolve,
             // released player): reload instead of resuming nothing.
             !sourceIsCurrent() ||
@@ -212,7 +247,7 @@ internal fun MusicVideoEngine.scheduleCapReevaluation() {
         0L
     }
     val delayMs = VideoLifecyclePolicy.capChangeDelayMs(
-        loadedCap, capFor(id), suppressedUntil, System.currentTimeMillis(),
+        loadedCap, capFor(id), suppressedUntil, System.currentTimeMillis(), phase,
     ) ?: return
     capChangeJob?.cancel()
     capChangeJob = scope.launch {
@@ -227,7 +262,7 @@ internal fun MusicVideoEngine.scheduleCapReevaluation() {
             0L
         }
         if (VideoLifecyclePolicy.capChangeDelayMs(
-                loadedCap, desired, until, System.currentTimeMillis(),
+                loadedCap, desired, until, System.currentTimeMillis(), phase,
             ) == null
         ) return@launch
         load(id)

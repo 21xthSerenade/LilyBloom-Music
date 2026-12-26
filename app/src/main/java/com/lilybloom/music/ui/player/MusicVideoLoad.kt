@@ -44,10 +44,19 @@ internal fun MusicVideoEngine.load(videoId: String) {
         frameShown = _shownVideoId.value == videoId && frameSourceEpoch == sourceEpoch,
         sourceCurrent = sourceIsCurrent(),
     )
+    if (!keepCurrent && (playBudgetId != videoId || playDeadlineMs == 0L)) {
+        playBudgetId = videoId
+        playDeadlineMs = System.currentTimeMillis() + VideoLifecyclePolicy.PLAY_BUDGET_MS
+    }
     needsReload = false
     deferredLoadId = null
     capChangeJob?.cancel()
     capChangeJob = null
+    frameProofJob?.cancel()
+    frameProofJob = null
+    firstFrameEpoch = -1
+    firstFrameDeadlineMs = 0L
+    pendingQualityHeight = null
     loadJob?.cancel()
     loadJob = null
     if (!keepCurrent) unload()
@@ -104,9 +113,13 @@ internal fun MusicVideoEngine.load(videoId: String) {
             phase = VideoLifecyclePolicy.Phase.Idle
             if (e.reason != StreamResolveException.Reason.NETWORK) {
                 rememberNoPicture(videoId)
-            } else if (networkRetried.add(videoId)) {
+            } else if (networkRetried.add(videoId) &&
+                VideoLifecyclePolicy.remainingBudgetMs(
+                    playDeadlineMs, System.currentTimeMillis(),
+                ) >= 5_000L
+            ) {
                 TrackLog.w(TAG, "video: resolve hit the network; retrying once", about = videoId)
-                delay(1_500L)
+                delay(300L)
                 if (generation == loadGeneration && loadedId == null &&
                     surfaces.isNotEmpty() && rawWanted()?.videoId == videoId
                 ) {
@@ -141,7 +154,9 @@ internal fun MusicVideoEngine.load(videoId: String) {
         resolveWatchdogJob = null
         if (generation != loadGeneration) return@launch
         inFlightId = null
-        if (stream == null || !VideoLifecyclePolicy.acceptsAspect(stream.aspect)) {
+        if (stream == null || !VideoLifecyclePolicy.acceptsAspect(stream.aspect) ||
+            !VideoLifecyclePolicy.streamFitsCap(stream.height, cap)
+        ) {
             diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
             if (keepCurrent) {
                 onCapReplacementFailed(videoId, cap)
@@ -194,7 +209,8 @@ internal fun MusicVideoEngine.load(videoId: String) {
             ).createMediaSource(mediaItem)
         }
         if (stream.aspect > 0f) _aspect.value = stream.aspect
-        _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
+        pendingQualityHeight = stream.height
+        _quality.value = _quality.value.copy(heights = stream.heights)
         loadedProfile = stream.profileId
         loadedStreamUrl = stream.url
         loadedCap = cap
@@ -218,6 +234,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
         exo.prepare()
         seekGate.onCacheRestore(System.currentTimeMillis())
         armFirstFrameWatchdog()
+        top()?.let { markFrameWhenReady(it, exo) }
         startSync()
     }
 }
@@ -259,7 +276,13 @@ internal fun MusicVideoEngine.ensurePlayerForLoad(): ExoPlayer? {
 internal fun MusicVideoEngine.startResolveWatchdog(videoId: String, generation: Int, cap: Int, keepCurrent: Boolean) {
     resolveWatchdogJob?.cancel()
     resolveWatchdogJob = scope.launch {
-        delay(VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS)
+        delay(
+            VideoLifecyclePolicy.attemptTimeoutMs(
+                playDeadlineMs,
+                System.currentTimeMillis(),
+                VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS,
+            ),
+        )
         if (generation != loadGeneration || loadedId != videoId) return@launch
         if (!VideoLifecyclePolicy.resolveWatchdogArmed(phase)) return@launch
         diag(
@@ -272,10 +295,6 @@ internal fun MusicVideoEngine.startResolveWatchdog(videoId: String, generation: 
         inFlightId = null
         if (keepCurrent) {
             onCapReplacementFailed(videoId, cap)
-        } else if (networkRetried.add(videoId) && surfaces.isNotEmpty() &&
-            rawWanted()?.videoId == videoId
-        ) {
-            load(videoId)
         } else if (surfaces.isEmpty() || controller?.currentMediaItem == null) {
             deferLoad(videoId)
         } else {
@@ -291,9 +310,22 @@ internal fun MusicVideoEngine.armFirstFrameWatchdog() {
     val videoId = loadedId ?: return
     if (!VideoLifecyclePolicy.firstFrameWatchdogArmed(phase, surfaces.size)) return
     val epoch = sourceEpoch
+    if (firstFrameEpoch != epoch) {
+        firstFrameEpoch = epoch
+        firstFrameDeadlineMs = System.currentTimeMillis() +
+            VideoLifecyclePolicy.attemptTimeoutMs(
+                playDeadlineMs,
+                System.currentTimeMillis(),
+                VideoLifecyclePolicy.FIRST_FRAME_TIMEOUT_MS,
+            )
+    }
     firstFrameWatchdogJob?.cancel()
     firstFrameWatchdogJob = scope.launch {
-        delay(VideoLifecyclePolicy.FIRST_FRAME_TIMEOUT_MS)
+        delay(
+            VideoLifecyclePolicy.remainingBudgetMs(
+                firstFrameDeadlineMs, System.currentTimeMillis(),
+            ),
+        )
         if (epoch != sourceEpoch || loadedId != videoId) return@launch
         if (frameSourceEpoch == epoch || surfaces.isEmpty()) return@launch
         diag(
@@ -302,22 +334,8 @@ internal fun MusicVideoEngine.armFirstFrameWatchdog() {
                 "hung at stage=$loadStage exoState=${player?.playbackState} " +
                 "buffered=${player?.bufferedPosition}",
         )
-        val retries = watchdogRetried[videoId] ?: 0
-        val nextCap = LADDER.firstOrNull { it < loadedCap }
-        if (retries < LADDER.size && nextCap != null) {
-            watchdogRetried[videoId] = retries + 1
-            loadedProfile?.let { refused.getOrPut(videoId) { LinkedHashSet() } += it }
-            stepDown[videoId] = nextCap
-            TrackLog.w(TAG, "video: no first frame; retrying at ${nextCap}p with a fresh stream", about = videoId)
-            streams.remove(videoId)
-            load(videoId)
-        } else if (retries == 0) {
-            watchdogRetried[videoId] = 1
-            TrackLog.w(TAG, "video: no first frame; retrying with a fresh stream", about = videoId)
-            streams.remove(videoId)
-            load(videoId)
-        } else {
-            TrackLog.w(TAG, "video: no first frame after retry; showing artwork", about = videoId)
+        if (!recoverVideo(videoId, "no first frame")) {
+            TrackLog.w(TAG, "video: no first frame after recovery; showing artwork", about = videoId)
             giveUp(videoId)
         }
     }
@@ -387,6 +405,11 @@ internal fun MusicVideoEngine.unload(releasePlayer: Boolean = false) {
     firstFrameWatchdogJob = null
     capChangeJob?.cancel()
     capChangeJob = null
+    frameProofJob?.cancel()
+    frameProofJob = null
+    firstFrameEpoch = -1
+    firstFrameDeadlineMs = 0L
+    pendingQualityHeight = null
     loadJob?.cancel()
     loadJob = null
     syncJob?.cancel()

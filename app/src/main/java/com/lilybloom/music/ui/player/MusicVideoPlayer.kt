@@ -64,6 +64,12 @@ object MusicVideoEngine {
     internal var resolveWatchdogJob: Job? = null
     internal var firstFrameWatchdogJob: Job? = null
     internal var capChangeJob: Job? = null
+    internal var frameProofJob: Job? = null
+    internal var playBudgetId: String? = null
+    internal var playDeadlineMs = 0L
+    internal var firstFrameEpoch = -1
+    internal var firstFrameDeadlineMs = 0L
+    internal var pendingQualityHeight: Int? = null
 
     /** Which resolve attempt is current; bumped to invalidate stale completions. */
     internal var loadGeneration = 0
@@ -135,6 +141,8 @@ object MusicVideoEngine {
                 ageGated.clear()
                 stepDown.clear()
                 runtimeRecovered.clear()
+                playBudgetId = null
+                playDeadlineMs = 0L
                 refresh(explicitIntent = true)
             }
         }
@@ -240,7 +248,10 @@ object MusicVideoEngine {
             val width = videoSize.width * videoSize.pixelWidthHeightRatio
             if (width > 0f && videoSize.height > 0) {
                 _aspect.value = width / videoSize.height
-                _quality.value = _quality.value.copy(activeHeight = videoSize.height)
+                pendingQualityHeight = videoSize.height
+                if (_shownVideoId.value == loadedId && frameSourceEpoch == sourceEpoch) {
+                    _quality.value = _quality.value.copy(activeHeight = videoSize.height)
+                }
             }
         }
 
@@ -277,7 +288,9 @@ object MusicVideoEngine {
                 .map { it.javaClass.name }.toList()
             if (VideoLifecyclePolicy.runtimeRecovery(
                     error.errorCode, causeNames, id in runtimeRecovered,
-                )
+                ) && VideoLifecyclePolicy.remainingBudgetMs(
+                    playDeadlineMs, System.currentTimeMillis(),
+                ) >= 2_500L
             ) {
                 runtimeRecovered += id
                 TrackLog.w(TAG, "video: runtime surface or codec failure; fresh player", about = id)
@@ -289,24 +302,8 @@ object MusicVideoEngine {
             _shownVideoId.value = null
             _frameOn.value = null
             frameSourceEpoch = -1
-            val profile = loadedProfile
-            if (profile != null && isRefusal(error)) {
-                val skip = refused.getOrPut(id) { HashSet() }
-                if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
-                    TrackLog.w(TAG, "video: $profile refused; asking the next client", about = id)
-                    InnerTubeXResolver.onVideoRefused()
-                    load(id)
-                    return
-                }
-            }
-            val nextCap = LADDER.firstOrNull { it < loadedCap }
-            if (nextCap != null && (stepDown[id] ?: Int.MAX_VALUE) > nextCap) {
-                stepDown[id] = nextCap
-                TrackLog.w(TAG, "video: stepping down to ${nextCap}p", about = id)
-                load(id)
-                return
-            }
-            giveUp(id)
+            if (isRefusal(error)) InnerTubeXResolver.onVideoRefused()
+            if (!recoverVideo(id, "player error ${error.errorCodeName}")) giveUp(id)
         }
     }
 
