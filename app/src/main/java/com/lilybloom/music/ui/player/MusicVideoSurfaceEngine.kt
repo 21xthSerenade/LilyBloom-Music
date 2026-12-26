@@ -90,6 +90,7 @@ internal fun MusicVideoEngine.ensurePlayer(context: Context): ExoPlayer = player
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .build()
         addListener(playerListener)
+        addAnalyticsListener(analyticsListener)
     }
     .also { player = it }
 

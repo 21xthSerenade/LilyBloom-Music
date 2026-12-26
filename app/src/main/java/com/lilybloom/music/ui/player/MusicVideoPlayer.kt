@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
@@ -186,8 +187,9 @@ object MusicVideoEngine {
         }
     }
 
-    internal val playerListener = object : Player.Listener {
+    internal val analyticsListener = object : AnalyticsListener {
         override fun onVideoDecoderInitialized(
+            eventTime: AnalyticsListener.EventTime,
             decoderName: String,
             initializedTimestampMs: Long,
             initializationDurationMs: Long,
@@ -197,7 +199,9 @@ object MusicVideoEngine {
                 diag(it, "decoder-init", "decoder=$decoderName initMs=$initializationDurationMs")
             }
         }
+    }
 
+    internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             if (!sourceIsCurrent()) return
             _frameOn.value = top()
