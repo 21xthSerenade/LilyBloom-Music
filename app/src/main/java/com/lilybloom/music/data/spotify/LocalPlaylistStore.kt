@@ -54,6 +54,9 @@ object LocalPlaylistStore {
                         albumId = sObj.optString("albumId", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         albumName = sObj.optString("albumName", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         isVideo = sObj.optBoolean("isVideo", false),
+                        isVideoOrigin = sObj.optBoolean("isVideoOrigin", sObj.optBoolean("isVideo", false)),
+                        isOfficialMusicVideo = sObj.optBoolean("isOfficialMusicVideo", false),
+                        thumbnailFromOriginalVideo = sObj.optBoolean("thumbnailFromOriginalVideo", false),
                     )
                     songs.add(song)
                 }
@@ -139,6 +142,9 @@ object LocalPlaylistStore {
                     sObj.put("albumId", song.albumId)
                     sObj.put("albumName", song.albumName)
                     sObj.put("isVideo", song.isVideo)
+                    sObj.put("isVideoOrigin", song.isVideoOrigin)
+                    sObj.put("isOfficialMusicVideo", song.isOfficialMusicVideo)
+                    sObj.put("thumbnailFromOriginalVideo", song.thumbnailFromOriginalVideo)
                     songsArray.put(sObj)
                 }
                 pObj.put("songs", songsArray)

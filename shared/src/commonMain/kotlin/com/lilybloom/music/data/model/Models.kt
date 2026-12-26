@@ -55,6 +55,13 @@ data class ShelfItem(
     val browseId: String?,
     /** A music-video upload rather than a catalogue track: widescreen art. */
     val isVideo: Boolean = false,
+    val durationText: String? = null,
+    val artistId: String? = null,
+    val albumId: String? = null,
+    val albumName: String? = null,
+    val isVideoOrigin: Boolean = isVideo,
+    val isOfficialMusicVideo: Boolean = false,
+    val thumbnailFromOriginalVideo: Boolean = false,
 )
 
 /** A "Mixed for you" card and its English title. */

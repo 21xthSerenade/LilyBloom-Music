@@ -356,7 +356,14 @@ internal class BrowseMenuActions(
                 title = item.title,
                 artist = InnertubeParser.artistFromSubtitle(item.subtitle),
                 thumbnailUrl = item.thumbnailUrl,
+                durationText = item.durationText,
+                artistId = item.artistId,
+                albumId = item.albumId,
+                albumName = item.albumName,
                 isVideo = item.isVideo,
+                isVideoOrigin = item.isVideoOrigin,
+                isOfficialMusicVideo = item.isOfficialMusicVideo,
+                thumbnailFromOriginalVideo = item.thumbnailFromOriginalVideo,
             )
         }
     }

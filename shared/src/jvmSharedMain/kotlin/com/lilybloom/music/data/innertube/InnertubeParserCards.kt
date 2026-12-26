@@ -40,6 +40,8 @@ internal fun parseTwoRowItem(renderer: JsonObject?): ShelfItem? {
         videoId = videoId,
         browseId = resolvedBrowseId,
         isVideo = isVideo,
+        durationText = subtitle.split(" • ").firstNotNullOfOrNull { normalizedDuration(it) },
+        isOfficialMusicVideo = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_OMV,
     )
 }
 

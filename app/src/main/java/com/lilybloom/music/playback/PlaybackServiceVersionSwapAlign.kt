@@ -182,7 +182,8 @@ internal fun PlaybackService.swapCurrentToVersion(args: Bundle) {
     val targetVideoId = args.getString("targetVideoId")
     val targetIsVideo = args.getBoolean("targetIsVideo", false)
 
-    if (targetVideoId == null || targetVideoId == song.videoId) return
+    if (targetVideoId == null) return
+    if (targetVideoId == song.videoId && targetIsVideo == song.isVideo) return
 
     val position = activePlayer.currentPosition
     val wasPlaying = activePlayer.isPlaying

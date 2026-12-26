@@ -609,4 +609,19 @@ class VideoVersionDiscoveryTest {
         )
         assertNull(bestOfficialVideo(listOf(unnamedFar), TrackMatcher.targetOf(audio)))
     }
+
+    @Test
+    fun sameArtistChannelProvesVideoWhenOmvFlagIsMissing() {
+        val catalogue = audio.copy(artistId = "UCartist")
+        val mv = candidate("omv1", "What is Love?", official = false)
+            .copy(artistId = "UCartist")
+        val fan = candidate("fan1", "What is Love?", official = false)
+            .copy(artistId = "UCfan")
+
+        assertEquals(
+            "omv1",
+            bestOfficialVideo(listOf(fan, mv), videoTargetOf(catalogue))?.videoId,
+        )
+        assertNull(bestOfficialVideo(listOf(fan), videoTargetOf(catalogue)))
+    }
 }

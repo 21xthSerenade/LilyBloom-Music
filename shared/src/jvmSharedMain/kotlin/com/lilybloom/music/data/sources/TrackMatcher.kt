@@ -20,6 +20,7 @@ object TrackMatcher {
         val isExplicit: Boolean? = null,
         /** Music-video timing includes visual intros/outros that catalogue audio omits. */
         val isVideo: Boolean = false,
+        val artistId: String? = null,
     )
 
     fun targetOf(song: Song) = Target(
@@ -29,6 +30,7 @@ object TrackMatcher {
         song.albumName,
         song.isExplicit,
         song.isVideo,
+        song.artistId,
     )
 
     /** What to put to a source's search box, best query first. */

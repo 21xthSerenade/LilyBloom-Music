@@ -218,6 +218,14 @@ internal fun ShelfItem.toSongOrNull(): Song? {
         title = title,
         artist = InnertubeParser.artistFromSubtitle(subtitle),
         thumbnailUrl = thumbnailUrl,
+        durationText = durationText,
+        artistId = artistId,
+        albumId = albumId,
+        albumName = albumName,
+        isVideo = isVideo,
+        isVideoOrigin = isVideoOrigin,
+        isOfficialMusicVideo = isOfficialMusicVideo,
+        thumbnailFromOriginalVideo = thumbnailFromOriginalVideo,
     )
 }
 

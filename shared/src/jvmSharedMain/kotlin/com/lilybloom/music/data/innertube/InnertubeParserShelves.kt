@@ -66,7 +66,7 @@ internal fun carouselShelf(carousel: JsonObject): HomeShelf? {
         parseTwoRowItem(item.o("musicTwoRowItemRenderer"))
             ?: parseResponsiveListItem(item.o("musicResponsiveListItemRenderer"))
                 ?.let { song ->
-                    ShelfItem(song.title, song.artist, song.thumbnailUrl, song.videoId, null, isVideo = song.isVideo)
+                    ShelfItem(song.title, song.artist, song.thumbnailUrl, song.videoId, null, isVideo = song.isVideo, durationText = song.durationText, artistId = song.artistId, albumId = song.albumId, albumName = song.albumName, isVideoOrigin = song.isVideoOrigin, isOfficialMusicVideo = song.isOfficialMusicVideo, thumbnailFromOriginalVideo = song.thumbnailFromOriginalVideo)
                 }
             ?: parseArtistRow(item.o("musicResponsiveListItemRenderer"))
     }
@@ -81,7 +81,7 @@ internal fun plainShelf(shelf: JsonObject): HomeShelf? {
     val title = shelf.o("title").runs()
     val items = shelf.a("contents").orEmpty().mapNotNull {
         parseResponsiveListItem(it.o("musicResponsiveListItemRenderer"))
-    }.map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null, isVideo = it.isVideo) }
+    }.map { ShelfItem(it.title, it.artist, it.thumbnailUrl, it.videoId, null, isVideo = it.isVideo, durationText = it.durationText, artistId = it.artistId, albumId = it.albumId, albumName = it.albumName, isVideoOrigin = it.isVideoOrigin, isOfficialMusicVideo = it.isOfficialMusicVideo, thumbnailFromOriginalVideo = it.thumbnailFromOriginalVideo) }
     if (items.isEmpty()) return null
     val shelfTitle = title.ifBlank { "For you" }
     return HomeShelf(shelfTitle, items, layout = shelfLayoutFor(shelfTitle, items, fromList = true))

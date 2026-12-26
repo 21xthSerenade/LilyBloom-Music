@@ -285,7 +285,7 @@ fun Song.versionSwapTarget(targetVideoId: String, targetIsVideo: Boolean): Song 
         return copy(
             videoId = targetVideoId,
             isVideo = true,
-            isVideoOrigin = false,
+            isVideoOrigin = targetVideoId == videoId && isOwnVideoItem(),
             thumbnailUrl = declared ?: provenStill ?: thumbnailUrl,
             thumbnailFromOriginalVideo = declared == null && provenStill != null,
         )

@@ -339,5 +339,8 @@ class ModelsArtworkCoverTest {
             "https://lh3.googleusercontent.com/cover=w544-h544",
         )
         assertFalse(catalogue.isOwnVideoItem())
+        val sameIdVideo = audio.versionSwapTarget(audio.videoId, targetIsVideo = true)
+        assertTrue(sameIdVideo.isVideo)
+        assertTrue(sameIdVideo.isVideoOrigin)
     }
 }

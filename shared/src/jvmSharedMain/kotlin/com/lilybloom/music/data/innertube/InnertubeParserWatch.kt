@@ -3,6 +3,8 @@ package com.lilybloom.music.data.innertube
 import com.lilybloom.music.data.model.completeArtistCredits
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.VersionTimeMap
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 
@@ -16,9 +18,27 @@ internal fun JsonObject.isAudioTrack(): Boolean = musicVideoType() == MUSIC_VIDE
 /** The kind YouTube says this row is, where it says so. */
 internal fun JsonObject.musicVideoType(): String? =
     o("navigationEndpoint").o("watchEndpoint").watchMusicVideoType()
+        ?: o("onTap").o("watchEndpoint").watchMusicVideoType()
         ?: o("overlay").o("musicItemThumbnailOverlayRenderer").o("content")
             .o("musicPlayButtonRenderer").o("playNavigationEndpoint")
             .o("watchEndpoint").watchMusicVideoType()
+        ?: findWatchMusicVideoType(this, s("videoId"))
+
+/** Menu and counterpart endpoints state the type in different nests. */
+private fun findWatchMusicVideoType(element: JsonElement, videoId: String?): String? {
+    if (videoId.isNullOrBlank()) return null
+    return when (element) {
+        is JsonObject -> {
+            val endpoint = element.o("watchEndpoint")
+            if (endpoint?.s("videoId") == videoId) {
+                endpoint.watchMusicVideoType()?.let { return it }
+            }
+            element.values.firstNotNullOfOrNull { findWatchMusicVideoType(it, videoId) }
+        }
+        is JsonArray -> element.firstNotNullOfOrNull { findWatchMusicVideoType(it, videoId) }
+        else -> null
+    }
+}
 
 internal fun JsonObject?.watchMusicVideoType(): String? =
     o("watchEndpointMusicSupportedConfigs").o("watchEndpointMusicConfig").s("musicVideoType")
@@ -55,7 +75,8 @@ internal fun panelSong(renderer: JsonObject): Song? {
         artists = completeArtistCredits(artist.orEmpty(), credits.artists),
         albumId = credits.albumId,
         albumName = credits.albumName,
-        isVideo = byline.any { it.contains("views", ignoreCase = true) },
+        isVideo = renderer.musicVideoType().asVideoOrNull()
+            ?: byline.any { it.contains("views", ignoreCase = true) },
         isOfficialMusicVideo = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_OMV,
         isPodcast = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_PODCAST_EPISODE,
         isExplicit = renderer.hasExplicitBadge(),

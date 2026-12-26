@@ -56,7 +56,9 @@ internal suspend fun YtMusicRepository.resolveAudioUncached(song: Song): Song {
         }
     }
     Log.w(TAG, "audio switch: no official song match for '${song.title}' by '${song.artist}'")
-    missingAudioVersions.put(missKey(song.videoId), miss, miss.ttlMs)
+    if (song.durationText != null && song.artist.isNotBlank()) {
+        missingAudioVersions.put(missKey(song.videoId), miss, miss.ttlMs)
+    }
     return song
 }
 
@@ -93,7 +95,9 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
         }
     }
     Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-    missingVideoVersions.put(missKey(song.videoId), miss, miss.ttlMs)
+    if (song.durationText != null && song.artist.isNotBlank()) {
+        missingVideoVersions.put(missKey(song.videoId), miss, miss.ttlMs)
+    }
     return null
 }
 
@@ -230,7 +234,9 @@ internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Targ
     val wantedTitle = unwrapQuotedTitle(target.title) ?: target.title
     val wanted = TrackMatcher.parseTitle(wantedTitle, target.artist)
     val official = candidates.filter { candidate ->
-        candidate.isVideo && candidate.isOfficialMusicVideo &&
+        candidate.isVideo &&
+            (candidate.isOfficialMusicVideo ||
+                (target.artistId != null && candidate.artistId == target.artistId)) &&
             !hasNonMvPackaging(candidate, wanted)
     }
     val (plain, marked) = official.partition { candidate ->
@@ -382,9 +388,6 @@ private fun officialChannelMatch(
 
 /** The other version of [song] as YouTube Music pairs it. */
 internal suspend fun YtMusicRepository.officialVersion(song: Song, wantAudio: Boolean): OfficialVersion {
-    if (Innertube.cookie == null) {
-        return OfficialVersion.Unavailable(VersionLookupMiss.AUTH_UNAVAILABLE)
-    }
     val pair = try {
         InnertubeParser.parseVersionPair(Innertube.next(song.videoId), song.videoId, wantAudio)
     } catch (e: CancellationException) {

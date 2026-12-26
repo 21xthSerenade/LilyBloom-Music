@@ -122,4 +122,12 @@ class VersionPairTest {
         assertEquals(120_000L, map.map(200_000L))
         assertEquals(120_000L, map.inverted().map(90_000L))
     }
+
+    @Test
+    fun watchOmvWithoutViewsBylineIsStillVideo() {
+        val omv = panel("omv2", "Song", "MUSIC_VIDEO_TYPE_OMV", "Artist • Album • 2024")
+        val pair = InnertubeParser.parseVersionPair(wrapper(omv, audio), "atv1", wantAudio = false)!!
+        assertTrue(pair.song.isVideo)
+        assertTrue(pair.song.isOfficialMusicVideo)
+    }
 }
