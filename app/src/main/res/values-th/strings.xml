@@ -2739,10 +2739,10 @@
     <string name="download_location">ตำแหน่งดาวน์โหลด</string>
     <string name="download_location_private">พื้นที่จัดเก็บส่วนตัวของแอป</string>
     <string name="download_location_private_detail">เฉพาะ LilyBloom Music เท่านั้นที่เห็นไฟล์ดาวน์โหลดเหล่านี้</string>
-    <string name="download_location_music">โฟลเดอร์ Music</string>
-    <string name="download_location_music_detail">Music/LilyBloom Music แอปเพลงอื่นมองเห็นได้</string>
-    <string name="download_location_custom">โฟลเดอร์กำหนดเอง (การ์ด SD)</string>
-    <string name="download_location_custom_detail">เลือกโฟลเดอร์ในการ์ด SD หรือพื้นที่จัดเก็บอื่น</string>
-    <string name="download_location_footer">การเปลี่ยนตำแหน่งมีผลเฉพาะไฟล์ดาวน์โหลดใหม่ ไฟล์เดิมจะไม่ถูกย้ายหรือลบ แตะโฟลเดอร์กำหนดเองอีกครั้งเพื่อเลือกโฟลเดอร์อื่น</string>
+    <string name="download_location_music">พื้นที่จัดเก็บภายใน</string>
+    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_custom">การ์ด SD</string>
+    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_footer">เลือกโฟลเดอร์ Music ในการ์ด SD ไฟล์ดาวน์โหลดจะอยู่ใน Music/LilyBloom Music การเปลี่ยนแปลงมีผลเฉพาะไฟล์ใหม่ ไฟล์เดิมจะไม่ถูกย้ายหรือลบ</string>
     <string name="download_location_unavailable">โฟลเดอร์ดาวน์โหลดไม่พร้อมใช้งาน</string>
 </resources>

@@ -274,8 +274,9 @@ fun SettingsChoicePage(
                 val customFolderUri by AppSettings.customDownloadTreeUri
                     .collectAsStateWithLifecycle()
                 val folderPicker = rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenDocumentTree(),
-                ) { folder ->
+                    ActivityResultContracts.StartActivityForResult(),
+                ) { result ->
+                    val folder = result.data?.data
                     if (folder == null) return@rememberLauncherForActivityResult
                     val granted = runCatching {
                         context.contentResolver.takePersistableUriPermission(
@@ -326,7 +327,7 @@ fun SettingsChoicePage(
                     when {
                         location == DownloadLocation.CUSTOM_FOLDER &&
                             (customFolderUri.isBlank() || selected == DownloadLocation.CUSTOM_FOLDER) ->
-                            folderPicker.launch(null)
+                            folderPicker.launch(DownloadStoreSaf.sdMusicPickerIntent(context))
                         else -> {
                             AppSettings.setDownloadLocation(location)
                             onChosen()

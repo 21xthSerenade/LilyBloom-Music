@@ -2673,10 +2673,10 @@
     <string name="download_location">Vị trí tải xuống</string>
     <string name="download_location_private">Bộ nhớ riêng của ứng dụng</string>
     <string name="download_location_private_detail">Chỉ LilyBloom Music mới thấy các bản tải xuống này</string>
-    <string name="download_location_music">Thư mục Music</string>
-    <string name="download_location_music_detail">Music/LilyBloom Music, các ứng dụng nhạc khác có thể thấy</string>
-    <string name="download_location_custom">Thư mục tùy chỉnh (thẻ SD)</string>
-    <string name="download_location_custom_detail">Chọn thư mục trên thẻ SD hoặc bộ nhớ khác</string>
-    <string name="download_location_footer">Thay đổi chỉ áp dụng cho bản tải xuống mới. Bản tải xuống hiện có không bị di chuyển hoặc xóa. Nhấn Thư mục tùy chỉnh lần nữa để chọn thư mục khác.</string>
+    <string name="download_location_music">Bộ nhớ trong</string>
+    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_custom">Thẻ SD</string>
+    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_footer">Chọn thư mục Music trên thẻ SD. Bản tải xuống sẽ vào Music/LilyBloom Music. Thay đổi chỉ áp dụng cho bản tải xuống mới; bản hiện có không bị di chuyển hoặc xóa.</string>
     <string name="download_location_unavailable">Thư mục tải xuống không khả dụng</string>
 </resources>

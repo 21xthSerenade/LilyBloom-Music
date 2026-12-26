@@ -2733,10 +2733,10 @@
     <string name="download_location">下载位置</string>
     <string name="download_location_private">应用私有存储</string>
     <string name="download_location_private_detail">只有 LilyBloom Music 可以看到这些下载</string>
-    <string name="download_location_music">Music 文件夹</string>
-    <string name="download_location_music_detail">Music/LilyBloom Music，其他音乐应用也可以看到</string>
-    <string name="download_location_custom">自定义文件夹（SD 卡）</string>
-    <string name="download_location_custom_detail">选择 SD 卡或其他存储中的文件夹</string>
-    <string name="download_location_footer">更改位置只影响新的下载。现有下载不会被移动或删除。再次点按自定义文件夹可选择其他文件夹。</string>
+    <string name="download_location_music">内部存储</string>
+    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_custom">SD 卡</string>
+    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_footer">选择 SD 卡上的 Music 文件夹。下载将保存到 Music/LilyBloom Music。更改只影响新的下载；现有下载不会被移动或删除。</string>
     <string name="download_location_unavailable">下载文件夹不可用</string>
 </resources>

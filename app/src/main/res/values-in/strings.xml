@@ -2733,10 +2733,10 @@
     <string name="download_location">Lokasi unduhan</string>
     <string name="download_location_private">Penyimpanan pribadi aplikasi</string>
     <string name="download_location_private_detail">Hanya LilyBloom Music yang dapat melihat unduhan ini</string>
-    <string name="download_location_music">Folder Music</string>
-    <string name="download_location_music_detail">Music/LilyBloom Music, terlihat oleh aplikasi musik lain</string>
-    <string name="download_location_custom">Folder khusus (kartu SD)</string>
-    <string name="download_location_custom_detail">Pilih folder di kartu SD atau penyimpanan lain</string>
-    <string name="download_location_footer">Perubahan lokasi hanya berlaku untuk unduhan baru. Unduhan lama tidak dipindahkan atau dihapus. Ketuk Folder khusus lagi untuk memilih folder lain.</string>
+    <string name="download_location_music">Penyimpanan internal</string>
+    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_custom">Kartu SD</string>
+    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_footer">Pilih folder Music di kartu SD. Unduhan masuk ke Music/LilyBloom Music. Perubahan lokasi hanya berlaku untuk unduhan baru; unduhan lama tidak dipindahkan atau dihapus.</string>
     <string name="download_location_unavailable">Folder unduhan tidak tersedia</string>
 </resources>

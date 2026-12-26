@@ -2751,10 +2751,10 @@
     <string name="download_location">ダウンロード先</string>
     <string name="download_location_private">アプリ専用ストレージ</string>
     <string name="download_location_private_detail">これらのダウンロードは LilyBloom Music だけが表示できます</string>
-    <string name="download_location_music">Music フォルダー</string>
-    <string name="download_location_music_detail">Music/LilyBloom Music、他の音楽アプリからも表示できます</string>
-    <string name="download_location_custom">カスタムフォルダー（SDカード）</string>
-    <string name="download_location_custom_detail">SDカードやその他のストレージのフォルダーを選択</string>
-    <string name="download_location_footer">変更は新しいダウンロードにのみ適用されます。既存のダウンロードは移動も削除もされません。別のフォルダーを選ぶにはカスタムフォルダーをもう一度タップしてください。</string>
+    <string name="download_location_music">内部ストレージ</string>
+    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_custom">SDカード</string>
+    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_footer">SDカードの Music フォルダーを選択してください。ダウンロードは Music/LilyBloom Music に保存されます。変更は新しいダウンロードのみに適用され、既存のダウンロードは移動も削除もされません。</string>
     <string name="download_location_unavailable">ダウンロードフォルダーが利用できません</string>
 </resources>

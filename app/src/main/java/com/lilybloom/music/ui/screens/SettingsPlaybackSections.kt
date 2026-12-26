@@ -117,7 +117,7 @@ internal fun SettingsDownloadsPlaybackSections(
                 subtitle = when (downloadLocation) {
                     DownloadLocation.PRIVATE ->
                         stringResource(R.string.download_location_private_detail)
-                    DownloadLocation.MUSIC -> "Music/LilyBloom Music"
+                    DownloadLocation.MUSIC -> stringResource(R.string.download_location_music_detail)
                     DownloadLocation.CUSTOM_FOLDER -> customFolderName.ifBlank {
                         stringResource(R.string.download_location_unavailable)
                     }

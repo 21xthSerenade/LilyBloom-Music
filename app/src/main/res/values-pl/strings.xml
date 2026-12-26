@@ -2815,10 +2815,10 @@
     <string name="download_location">Lokalizacja pobierania</string>
     <string name="download_location_private">Prywatna pamięć aplikacji</string>
     <string name="download_location_private_detail">Tylko LilyBloom Music widzi te pobrania</string>
-    <string name="download_location_music">Folder Music</string>
-    <string name="download_location_music_detail">Music/LilyBloom Music, widoczny dla innych aplikacji muzycznych</string>
-    <string name="download_location_custom">Folder niestandardowy (karta SD)</string>
-    <string name="download_location_custom_detail">Wybierz folder na karcie SD lub innym nośniku</string>
-    <string name="download_location_footer">Zmiana dotyczy tylko nowych pobrań. Istniejące pliki nie są przenoszone ani usuwane. Dotknij ponownie Folder niestandardowy, aby wybrać inny folder.</string>
+    <string name="download_location_music">Pamięć wewnętrzna</string>
+    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_custom">Karta SD</string>
+    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_footer">Wybierz folder Music na karcie SD. Pobrane pliki trafią do Music/LilyBloom Music. Zmiana dotyczy tylko nowych pobrań; istniejące pliki nie są przenoszone ani usuwane.</string>
     <string name="download_location_unavailable">Folder pobierania niedostępny</string>
 </resources>

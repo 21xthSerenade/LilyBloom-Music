@@ -2706,10 +2706,10 @@
     <string name="download_location">Posizione download</string>
     <string name="download_location_private">Archiviazione privata dell’app</string>
     <string name="download_location_private_detail">Solo LilyBloom Music può vedere questi download</string>
-    <string name="download_location_music">Cartella Music</string>
-    <string name="download_location_music_detail">Music/LilyBloom Music, visibile alle altre app musicali</string>
-    <string name="download_location_custom">Cartella personalizzata (scheda SD)</string>
-    <string name="download_location_custom_detail">Scegli una cartella su una scheda SD o altro spazio</string>
-    <string name="download_location_footer">La modifica riguarda solo i nuovi download. Quelli esistenti non vengono spostati né eliminati. Tocca di nuovo Cartella personalizzata per sceglierne un’altra.</string>
+    <string name="download_location_music">Archiviazione interna</string>
+    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_custom">Scheda SD</string>
+    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_footer">Scegli la cartella Music sulla scheda SD. I download vanno in Music/LilyBloom Music. La modifica riguarda solo i nuovi download; quelli esistenti non vengono spostati né eliminati.</string>
     <string name="download_location_unavailable">Cartella download non disponibile</string>
 </resources>

@@ -2719,10 +2719,10 @@
     <string name="download_location">İndirme konumu</string>
     <string name="download_location_private">Özel uygulama depolaması</string>
     <string name="download_location_private_detail">Bu indirmeleri yalnızca LilyBloom Music görebilir</string>
-    <string name="download_location_music">Music klasörü</string>
-    <string name="download_location_music_detail">Music/LilyBloom Music, diğer müzik uygulamalarında görünür</string>
-    <string name="download_location_custom">Özel klasör (SD kart)</string>
-    <string name="download_location_custom_detail">SD kartta veya başka bir depolamada klasör seçin</string>
-    <string name="download_location_footer">Konum değişikliği yalnızca yeni indirmeleri etkiler. Mevcut indirmeler taşınmaz veya silinmez. Başka klasör seçmek için Özel klasör seçeneğine tekrar dokunun.</string>
+    <string name="download_location_music">Dahili depolama</string>
+    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_custom">SD kart</string>
+    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_footer">SD karttaki Music klasörünü seçin. İndirmeler Music/LilyBloom Music klasörüne gider. Değişiklik yalnızca yeni indirmeleri etkiler; mevcut indirmeler taşınmaz veya silinmez.</string>
     <string name="download_location_unavailable">İndirme klasörü kullanılamıyor</string>
 </resources>
