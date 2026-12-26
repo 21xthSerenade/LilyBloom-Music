@@ -13,6 +13,7 @@ import androidx.media3.datasource.TransferListener
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.withAudioArtworkHierarchy
 import com.lilybloom.music.data.settings.AppSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,9 +136,8 @@ object MusicOnlyPlayback {
 }
 
 /** This audio version, standing in [video]'s place in the queue. */
-fun Song.asMusicOnlyOf(video: Song): Song = copy(
+fun Song.asMusicOnlyOf(video: Song): Song = withAudioArtworkHierarchy(video).copy(
     isVideoOrigin = false,
-    thumbnailUrl = thumbnailUrl ?: video.thumbnailUrl,
     durationText = durationText ?: video.durationText,
     artistId = artistId ?: video.artistId,
     artists = artists.ifEmpty { video.artists },

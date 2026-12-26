@@ -9,6 +9,7 @@ import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.PlaybackTracker
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.versionSwapTarget
 import com.lilybloom.music.playback.smart.AutomixAnalysisSource
 import com.lilybloom.music.playback.smart.VersionAudioAligner
 import kotlinx.coroutines.CompletableDeferred
@@ -196,11 +197,9 @@ internal fun PlaybackService.swapCurrentToVersion(args: Bundle) {
     swappingMediaId = targetVideoId
     PlaybackTracker.onVersionSwapped(song.videoId, targetVideoId)
 
-    val targetSong = song.copy(
-        videoId = targetVideoId,
-        isVideo = targetIsVideo,
-        isVideoOrigin = if (targetIsVideo) false else song.isVideoOrigin,
-    )
+    // Artwork hierarchy rides the swap: declared Audio artwork is
+    // carried both ways, an original still only into Audio as proven.
+    val targetSong = song.versionSwapTarget(targetVideoId, targetIsVideo)
     val currentItem = activePlayer.getMediaItemAt(index)
     val stamped = QueueShuffle.withQueueMetadata(
         targetSong.toMediaItem(),

@@ -32,7 +32,11 @@ fun MediaItem.toSong() = Song(
     videoId = mediaId,
     title = mediaMetadata.title?.toString().orEmpty(),
     artist = mediaMetadata.artist?.toString().orEmpty(),
-    thumbnailUrl = mediaMetadata.artworkUri?.toString()?.let(CarArtwork::original),
+    // The stated thumbnail travels in extras: artworkUri is the
+    // notification picture (a video still for video rows), and reading
+    // it back would overwrite declared Audio artwork with that still.
+    thumbnailUrl = mediaMetadata.extras?.getString(EXTRA_THUMBNAIL_URL)
+        ?: mediaMetadata.artworkUri?.toString()?.let(CarArtwork::original),
     durationText = mediaMetadata.extras?.getString(EXTRA_DURATION),
     artistId = mediaMetadata.extras?.getString(EXTRA_ARTIST_ID),
     artists = mediaMetadata.extras?.artistsFromBundle() ?: emptyList(),
@@ -58,6 +62,8 @@ fun MediaItem.toSong() = Song(
     localUri = mediaMetadata.extras?.getString(EXTRA_LOCAL_URI),
     localPath = mediaMetadata.extras?.getString(EXTRA_LOCAL_PATH),
     isOfficialMusicVideo = mediaMetadata.extras?.getBoolean(EXTRA_OFFICIAL_VIDEO) == true,
+    thumbnailFromOriginalVideo = mediaMetadata.extras
+        ?.getBoolean(EXTRA_THUMBNAIL_FROM_ORIGINAL_VIDEO) == true,
 )
 
 internal val mediaItemTiers = java.util.Collections.synchronizedMap(java.util.WeakHashMap<MediaItem, QueueTier>())
@@ -152,6 +158,9 @@ private const val EXTRA_SOURCE_HI_RES = "lilybloom.sourceHiRes"
 private const val EXTRA_IS_VIDEO = "lilybloom.isVideo"
 private const val EXTRA_VIDEO_ORIGIN = "lilybloom.isVideoOrigin"
 private const val EXTRA_OFFICIAL_VIDEO = "lilybloom.isOfficialMusicVideo"
+private const val EXTRA_THUMBNAIL_URL = "lilybloom.thumbnailUrl"
+private const val EXTRA_THUMBNAIL_FROM_ORIGINAL_VIDEO =
+    "lilybloom.thumbnailFromOriginalVideo"
 private const val EXTRA_IS_PODCAST = "lilybloom.isPodcast"
 
 /** Set only on the replacement item produced by [QualityUpgrade]. */
@@ -228,6 +237,7 @@ fun Song.toMediaItem(): MediaItem {
                     artistId != null || albumId != null || setVideoId != null ||
                     feedbackToken != null ||
                     isExplicit != null || isVideo || isVideoOrigin || isPodcast || radioName != null ||
+                    thumbnailUrl != null || thumbnailFromOriginalVideo ||
                     sourceQuality != null ||
                     playbackSource != null || playbackSourceType != null || playbackSourceId != null
                 ) {
@@ -251,6 +261,9 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_IS_VIDEO to isVideo,
                             EXTRA_VIDEO_ORIGIN to isVideoOrigin,
                             EXTRA_OFFICIAL_VIDEO to isOfficialMusicVideo,
+                            EXTRA_THUMBNAIL_URL to thumbnailUrl,
+                            EXTRA_THUMBNAIL_FROM_ORIGINAL_VIDEO to
+                                thumbnailFromOriginalVideo,
                             EXTRA_IS_PODCAST to isPodcast,
                             EXTRA_SOURCE_QUALITY to sourceQuality,
                             EXTRA_SOURCE_HI_RES to sourceHiRes,

@@ -3,7 +3,7 @@ package com.lilybloom.music.ui.player
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.audioArtworkAt
+import com.lilybloom.music.data.model.declaredAudioArtworkUrl
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.ui.LyricsProviderState
 
@@ -72,9 +72,10 @@ fun surfaceDisplayedSong(
 }
 
 /**
- * Portrait's row when the playing video counterpart cannot show its
- * picture: the original audio cover returns, bound to the same queue
- * entry and counterpart id. Playback identity is untouched, so the
+ * A surface's row when the playing video counterpart cannot show its
+ * picture: the original declared Audio cover returns, bound to the
+ * same queue entry and counterpart id, so the paired MV thumbnail
+ * never stands in for it. Playback identity is untouched, so the
  * video still still wins whenever the picture is available again; a
  * duplicate row elsewhere never inherits the cover.
  */
@@ -85,7 +86,7 @@ fun portraitSongWithOriginalAudioArtwork(
     videoUnavailable: Boolean,
 ): Song {
     if (!videoUnavailable || !displayed.isVideo) return displayed
-    if (displayed.audioArtworkAt(720) != null) return displayed
+    if (displayed.declaredAudioArtworkUrl() != null) return displayed
     val original = originalAudio ?: return displayed
     if (original.isVideo || original.videoId == displayed.videoId) return displayed
     if (convertedVideoId != displayed.videoId) return displayed
@@ -94,8 +95,11 @@ fun portraitSongWithOriginalAudioArtwork(
     ) {
         return displayed
     }
-    if (original.audioArtworkAt(720) == null) return displayed
-    return displayed.copy(thumbnailUrl = original.thumbnailUrl)
+    val declared = original.declaredAudioArtworkUrl() ?: return displayed
+    return displayed.copy(
+        thumbnailUrl = declared,
+        thumbnailFromOriginalVideo = false,
+    )
 }
 
 /** Pending/checking state for [surface]; empty for the other surface. */

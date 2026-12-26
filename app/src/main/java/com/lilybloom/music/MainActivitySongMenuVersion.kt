@@ -5,6 +5,8 @@ import androidx.compose.runtime.setValue
 import com.lilybloom.music.data.YtMusicRepository
 import kotlinx.coroutines.launch
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.withAudioArtworkHierarchy
+import com.lilybloom.music.data.model.withVideoArtworkHierarchy
 import com.lilybloom.music.playback.swapToVersion
 import com.lilybloom.music.ui.player.PlayerSurface
 
@@ -62,7 +64,7 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                         !versionAlignmentPending(cached.videoId)
                     ) {
                         versionOrigin = PlayerSurface.Portrait
-                        optimisticVersionSong = cached.copy(
+                        optimisticVersionSong = cached.withAudioArtworkHierarchy(song).copy(
                             isVideoOrigin = true,
                             queueTier = song.queueTier,
                             queueEntryId = song.queueEntryId,
@@ -81,7 +83,7 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                         !versionAlignmentPending(cached.videoId)
                     ) {
                         versionOrigin = PlayerSurface.Portrait
-                        optimisticVersionSong = cached.copy(
+                        optimisticVersionSong = cached.withVideoArtworkHierarchy(song).copy(
                             queueTier = song.queueTier,
                             queueEntryId = song.queueEntryId,
                             radioName = song.radioName,

@@ -71,9 +71,13 @@ class SurfaceStateTest {
             "videoId1234", video = true,
             thumbnail = "https://i.ytimg.com/vi/videoId1234/hq720.jpg",
         )
-        // The unavailable counterpart has no audio cover of its own:
-        // Portrait's sleeve would fall to the dark placeholder.
-        assertNull(video.audioArtworkAt(720))
+        // The unavailable counterpart states no declared cover, only
+        // its MV thumbnail: the declared original cover must win over
+        // that still, not merely over the dark placeholder.
+        assertEquals(
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
+            video.audioArtworkAt(720),
+        )
 
         val shown = portraitSongWithOriginalAudioArtwork(
             video, original, convertedVideoId = "videoId1234",

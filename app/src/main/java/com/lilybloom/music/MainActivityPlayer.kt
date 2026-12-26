@@ -98,7 +98,15 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
         convertedVideoId = convertedVideoId,
         videoUnavailable = portraitSong.videoId in videoUnavailable,
     )
-    val glassDisplayedSong = displayedFor(PlayerSurface.GlassStage)
+    val glassSong = displayedFor(PlayerSurface.GlassStage)
+    // Glass Stage follows the same hierarchy: an unavailable paired
+    // MV shows the original declared Audio cover, not its thumbnail.
+    val glassDisplayedSong = portraitSongWithOriginalAudioArtwork(
+        displayed = glassSong,
+        originalAudio = convertedFromAudio,
+        convertedVideoId = convertedVideoId,
+        videoUnavailable = glassSong.videoId in videoUnavailable,
+    )
     val lyricsTimelineMapping = player.song?.videoId
         ?.let { viewModel.lyricTimelineMappingFor(it) }
         ?: LyricTimelineMapping.Identity

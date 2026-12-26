@@ -79,6 +79,13 @@ data class Song(
     val feedbackToken: String? = null,
     /** YouTube stated OMV for this row. */
     val isOfficialMusicVideo: Boolean = false,
+    /**
+     * [thumbnailUrl] is proven to be the original video/cover item's own
+     * thumbnail, inherited when this row was converted from that item.
+     * Audio may use it as its cover when no declared artwork exists; an
+     * unproven video still never earns this.
+     */
+    val thumbnailFromOriginalVideo: Boolean = false,
 ) {
     /** Legacy derived property: true if and only if [queueTier] is [QueueTier.AUTOPLAY]. */
     val fromAutoplay: Boolean get() = queueTier == QueueTier.AUTOPLAY
@@ -160,11 +167,114 @@ fun Song.artworkAt(px: Int): String? {
     return stated.artworkAt(px)
 }
 
-/** Audio cover only; a video still is never promoted to artwork. */
+/**
+ * Declared Audio artwork: a stated cover that is not a YouTube video
+ * still. It always wins in Audio; a paired MV thumbnail never
+ * overwrites it.
+ */
+fun Song.declaredAudioArtworkUrl(): String? =
+    thumbnailUrl?.takeIf { it.isNotBlank() && !isYouTubeThumbnailHost(it) }
+
+/** Whether the stated still is proven to be the original item's own. */
+private fun Song.hasProvenOriginalVideoThumbnail(stated: String): Boolean =
+    thumbnailFromOriginalVideo ||
+        (isVideo && youTubeThumbnailVideoId(stated) == videoId)
+
+/**
+ * Audio cover, by hierarchy: declared Audio artwork first; else the
+ * original cover/video item's own thumbnail when source identity
+ * proves it; else nothing, so the placeholder shows. A paired MV
+ * still, or a still on an unknown normal audio row, is not promoted.
+ */
 fun Song.audioArtworkAt(px: Int): String? {
+    declaredAudioArtworkUrl()?.let { return it.artworkAt(px) }
     val stated = thumbnailUrl?.takeIf { it.isNotBlank() } ?: return null
-    if (isYouTubeThumbnailHost(stated)) return null
+    if (!isYouTubeThumbnailHost(stated)) return null
+    if (!hasProvenOriginalVideoThumbnail(stated)) return null
     return stated.artworkAt(px)
+}
+
+/**
+ * This audio counterpart's artwork against its [original] cover/video
+ * item: declared Audio artwork wins untouched; with none, the
+ * original item's thumbnail becomes the Audio cover, proven as such.
+ */
+fun Song.withAudioArtworkHierarchy(original: Song): Song {
+    if (declaredAudioArtworkUrl() != null) {
+        return copy(thumbnailFromOriginalVideo = false)
+    }
+    original.declaredAudioArtworkUrl()?.let { declared ->
+        return copy(thumbnailUrl = declared, thumbnailFromOriginalVideo = false)
+    }
+    val originalStill = original.thumbnailUrl
+        ?.takeIf { it.isNotBlank() && isYouTubeThumbnailHost(it) }
+        ?.takeIf { original.hasProvenOriginalVideoThumbnail(it) }
+        ?: original.takeIf { it.isVideo }?.artworkAt(NOTIFICATION_ART_PX)
+            ?.takeIf { youTubeThumbnailVideoId(it) == original.videoId }
+    return when {
+        originalStill != null ->
+            copy(thumbnailUrl = originalStill, thumbnailFromOriginalVideo = true)
+        // Already carrying a proven original still: keep it.
+        thumbnailFromOriginalVideo && thumbnailUrl != null &&
+            isYouTubeThumbnailHost(thumbnailUrl) -> this
+        else -> copy(thumbnailFromOriginalVideo = false)
+    }
+}
+
+/**
+ * This video counterpart's artwork against its [original] audio row:
+ * declared Audio artwork is carried onto the video row, so the paired
+ * MV thumbnail never overwrites it in Audio; the video picture itself
+ * still comes from [artworkAt]. A proven original still is carried
+ * the same way when no declared cover exists.
+ */
+fun Song.withVideoArtworkHierarchy(original: Song): Song {
+    original.declaredAudioArtworkUrl()?.let { declared ->
+        return copy(thumbnailUrl = declared, thumbnailFromOriginalVideo = false)
+    }
+    val originalStill = original.thumbnailUrl
+        ?.takeIf { it.isNotBlank() && isYouTubeThumbnailHost(it) }
+        ?.takeIf { original.hasProvenOriginalVideoThumbnail(it) }
+    return if (originalStill != null) {
+        copy(thumbnailUrl = originalStill, thumbnailFromOriginalVideo = true)
+    } else {
+        copy(thumbnailFromOriginalVideo = false)
+    }
+}
+
+/**
+ * The row an id-only version swap lands on. Declared Audio artwork is
+ * carried across both ways, so the paired MV thumbnail never replaces
+ * it; an original video item's own still is carried into Audio as its
+ * proven cover; an unproven still is dropped to the placeholder.
+ */
+fun Song.versionSwapTarget(targetVideoId: String, targetIsVideo: Boolean): Song {
+    val declared = declaredAudioArtworkUrl()
+    val stated = thumbnailUrl?.takeIf { it.isNotBlank() }
+    if (targetIsVideo) {
+        val provenStill = stated?.takeIf {
+            isYouTubeThumbnailHost(it) && hasProvenOriginalVideoThumbnail(it)
+        }
+        return copy(
+            videoId = targetVideoId,
+            isVideo = true,
+            isVideoOrigin = false,
+            thumbnailUrl = declared ?: provenStill ?: thumbnailUrl,
+            thumbnailFromOriginalVideo = declared == null && provenStill != null,
+        )
+    }
+    val provenStill = stated?.takeIf {
+        isYouTubeThumbnailHost(it) &&
+            (thumbnailFromOriginalVideo ||
+                (isVideo && isVideoOrigin && youTubeThumbnailVideoId(it) == videoId))
+    }
+    return copy(
+        videoId = targetVideoId,
+        isVideo = false,
+        isVideoOrigin = isVideoOrigin || provenStill != null,
+        thumbnailUrl = declared ?: provenStill,
+        thumbnailFromOriginalVideo = declared == null && provenStill != null,
+    )
 }
 
 private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")

@@ -4,8 +4,10 @@ import com.lilybloom.music.data.model.ArtistRef
 import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.audioArtworkAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MusicOnlyConversionTest {
@@ -72,5 +74,29 @@ class MusicOnlyConversionTest {
         assertEquals(true, converted.isExplicit)
         assertEquals("set-video", converted.setVideoId)
         assertEquals("feedback", converted.feedbackToken)
+    }
+
+    @Test
+    fun convertedRowArtworkFollowsTheHierarchy() {
+        val originalVideo = video.copy(
+            videoId = "coverId1234",
+            thumbnailUrl = "https://i.ytimg.com/vi/coverId1234/hq720.jpg",
+        )
+        // No declared Audio artwork: the original item's thumbnail
+        // is the Audio cover, proven, even as an ordinary row.
+        val inherited = audio.asMusicOnlyOf(originalVideo)
+        assertEquals(originalVideo.thumbnailUrl, inherited.thumbnailUrl)
+        assertTrue(inherited.thumbnailFromOriginalVideo)
+        assertFalse(inherited.isVideoOrigin)
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            inherited.audioArtworkAt(1200),
+        )
+        // Declared Audio artwork wins over the original thumbnail.
+        val declared = "https://lh3.googleusercontent.com/abc=w544-h544"
+        val kept = audio.copy(thumbnailUrl = declared)
+            .asMusicOnlyOf(originalVideo)
+        assertEquals(declared, kept.thumbnailUrl)
+        assertFalse(kept.thumbnailFromOriginalVideo)
     }
 }

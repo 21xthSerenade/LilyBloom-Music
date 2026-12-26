@@ -34,6 +34,7 @@ fun Song.toSongBundle(): Bundle = bundleOf(
     "isVideo" to isVideo,
     "isVideoOrigin" to isVideoOrigin,
     "isOfficialMusicVideo" to isOfficialMusicVideo,
+    "thumbnailFromOriginalVideo" to thumbnailFromOriginalVideo,
     "setVideoId" to setVideoId,
     "feedbackToken" to feedbackToken,
     "fromAutoplay" to fromAutoplay,
@@ -83,5 +84,6 @@ fun songFromBundle(b: Bundle): Song {
         queueTier = queueTier,
         queueEntryId = b.getString("queueEntryId"),
         isOfficialMusicVideo = b.getBoolean("isOfficialMusicVideo"),
+        thumbnailFromOriginalVideo = b.getBoolean("thumbnailFromOriginalVideo"),
     )
 }

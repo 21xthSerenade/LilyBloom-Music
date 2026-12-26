@@ -42,8 +42,12 @@ internal fun MiniPlayerArtwork(
     videoPicture: Boolean = false,
 ) {
     val remote = rememberRemoteArtworkUrl(song)
+    // The remote fallback only fills a missing cover; it must not
+    // reintroduce a stated still the hierarchy just rejected.
     val model = if (videoPicture) song.artworkAt(ROW_ART_PX)
-        else song.audioArtworkAt(ROW_ART_PX) ?: remote?.takeUnless { song.isVideo }?.artworkAt(ROW_ART_PX)
+        else song.audioArtworkAt(ROW_ART_PX)
+            ?: remote?.takeIf { it != song.thumbnailUrl && !song.isVideo }
+                ?.artworkAt(ROW_ART_PX)
     val modifier = Modifier.fillMaxSize()
     key(song.videoId, song.queueEntryId, song.isVideo) {
         if (autoMixArtwork != null) {

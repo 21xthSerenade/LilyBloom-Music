@@ -191,7 +191,11 @@ internal fun rememberNowPlayingHero(
             (fullBleedArt && playerFillsWindow(windowWidth))
         )
 
-    val sleeveArt = if (videoMode) song.artworkAt(ART_PX) else song.audioArtworkAt(ART_PX) ?: remoteArt.takeUnless { song.isVideo }
+    // The remote fallback only fills a missing cover; it must not
+    // reintroduce a stated still the hierarchy just rejected.
+    val sleeveArt = if (videoMode) song.artworkAt(ART_PX)
+        else song.audioArtworkAt(ART_PX)
+            ?: remoteArt?.takeIf { it != song.thumbnailUrl && !song.isVideo }
     val art = rememberPlayerArtwork(sleeveArt, trackKey = coverEntry ?: song.videoId)
     val autoMixCover = rememberAutoMixCover(coverEntry, art, artworkGate)
     val autoMixFrames = autoMixCover.framesFor(coverEntry, artworkGate)

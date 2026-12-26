@@ -39,6 +39,7 @@ internal data class StoredSong(
     val playbackSource: String? = null,
     val playbackSourceType: String? = null,
     val playbackSourceId: String? = null,
+    val thumbnailFromOriginalVideo: Boolean = false,
 ) {
     fun toSong(): Song? {
         if (videoId.isBlank()) return null
@@ -73,6 +74,7 @@ internal data class StoredSong(
             playbackSource = playbackSource,
             playbackSourceType = sourceType,
             playbackSourceId = playbackSourceId,
+            thumbnailFromOriginalVideo = thumbnailFromOriginalVideo,
         )
     }
 
@@ -103,6 +105,7 @@ internal data class StoredSong(
             playbackSource = song.playbackSource,
             playbackSourceType = song.playbackSourceType?.name,
             playbackSourceId = song.playbackSourceId,
+            thumbnailFromOriginalVideo = song.thumbnailFromOriginalVideo,
         )
     }
 }

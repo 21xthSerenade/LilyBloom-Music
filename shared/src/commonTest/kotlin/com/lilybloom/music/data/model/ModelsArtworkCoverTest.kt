@@ -2,6 +2,9 @@ package com.lilybloom.music.data.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Cover rendition selection, split out of ModelsTest. */
 class ModelsArtworkCoverTest {
@@ -107,7 +110,11 @@ class ModelsArtworkCoverTest {
         )
         assertEquals(null, video.copy(isVideo = false, thumbnailUrl = null).artworkAt(1200))
         assertEquals("https://lh3.googleusercontent.com/abc=w1200-h1200", video.audioArtworkAt(1200))
-        assertEquals(null, stated.audioArtworkAt(1200))
+        // The original video item's own still is its Audio cover.
+        assertEquals(
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
+            stated.audioArtworkAt(1200),
+        )
     }
 
     @Test
@@ -131,6 +138,140 @@ class ModelsArtworkCoverTest {
         assertEquals(
             "https://example.test/cover.jpg",
             youTubeThumbnailMissingKey("https://example.test/cover.jpg"),
+        )
+    }
+
+    private val declaredCover = "https://lh3.googleusercontent.com/abc=w544-h544"
+    private val originalStill = "https://i.ytimg.com/vi/coverId1234/hq720.jpg"
+    private val pairedMvStill = "https://i.ytimg.com/vi/mvVideo1234/hq720.jpg"
+
+    @Test
+    fun declaredAudioArtworkWinsInAudio() {
+        val audio = Song("audioId1234", "t", "a", declaredCover)
+        val originalVideo = Song(
+            "coverId1234", "t", "a", originalStill, isVideo = true,
+        )
+        // Conversion from the original item never replaces the cover.
+        val converted = audio.withAudioArtworkHierarchy(originalVideo)
+        assertEquals(declaredCover, converted.thumbnailUrl)
+        assertFalse(converted.thumbnailFromOriginalVideo)
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w720-h720",
+            converted.audioArtworkAt(720),
+        )
+        // Carried onto the paired MV row, it is still the Audio cover,
+        // while the video picture remains the MV still.
+        val mv = Song("mvVideo1234", "t", "a", pairedMvStill, isVideo = true)
+            .withVideoArtworkHierarchy(audio)
+        assertEquals(declaredCover, mv.thumbnailUrl)
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w720-h720",
+            mv.audioArtworkAt(720),
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/mvVideo1234/maxresdefault.jpg",
+            mv.artworkAt(1200),
+        )
+    }
+
+    @Test
+    fun originalCoverVideoItemWithoutAudioArtworkUsesItsThumbnailInAudio() {
+        val originalVideo = Song(
+            "coverId1234", "t", "a", originalStill, isVideo = true,
+        )
+        // The original item itself, heard in Audio.
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            originalVideo.audioArtworkAt(1200),
+        )
+        // Its audio counterpart states no cover: the original
+        // thumbnail becomes the Audio cover, proven as such.
+        val audio = Song("audioId1234", "t", "a", null)
+        val converted = audio.withAudioArtworkHierarchy(originalVideo)
+        assertEquals(originalStill, converted.thumbnailUrl)
+        assertTrue(converted.thumbnailFromOriginalVideo)
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            converted.audioArtworkAt(1200),
+        )
+        // Even when the original row stated no thumbnail at all, its
+        // own still is synthesized from its identity.
+        val bare = audio.withAudioArtworkHierarchy(
+            originalVideo.copy(thumbnailUrl = null),
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            bare.audioArtworkAt(720),
+        )
+    }
+
+    @Test
+    fun pairedMvThumbnailNeverOverwritesDeclaredAudioArtwork() {
+        val audio = Song("audioId1234", "t", "a", declaredCover)
+        // Id-only swap to the paired MV and back: declared rides both
+        // ways, the MV still never lands on the Audio row.
+        val mv = audio.versionSwapTarget("mvVideo1234", targetIsVideo = true)
+        assertEquals(declaredCover, mv.thumbnailUrl)
+        val back = mv.versionSwapTarget("audioId1234", targetIsVideo = false)
+        assertEquals(declaredCover, back.thumbnailUrl)
+        assertFalse(back.thumbnailFromOriginalVideo)
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w720-h720",
+            back.audioArtworkAt(720),
+        )
+        // A counterpart row stating only the MV still does not
+        // displace the declared cover either.
+        val counterpart = Song("mvVideo1234", "t", "a", pairedMvStill, isVideo = true)
+        assertEquals(
+            declaredCover,
+            counterpart.withVideoArtworkHierarchy(audio).thumbnailUrl,
+        )
+    }
+
+    @Test
+    fun unknownNormalAudioWithoutDeclaredCoverIsPlaceholderUnlessProven() {
+        // A still on an unknown normal audio row proves nothing, even
+        // when it names the row itself: placeholder.
+        val ownStill = Song(
+            "audioId1234", "t", "a",
+            "https://i.ytimg.com/vi/audioId1234/hq720.jpg",
+        )
+        assertNull(ownStill.audioArtworkAt(720))
+        val foreignStill = Song("audioId1234", "t", "a", pairedMvStill)
+        assertNull(foreignStill.audioArtworkAt(720))
+        assertNull(Song("audioId1234", "t", "a", null).audioArtworkAt(720))
+        // Source identity proving the original-video thumbnail cover
+        // is the one exception.
+        val proven = foreignStill.copy(
+            thumbnailUrl = originalStill,
+            thumbnailFromOriginalVideo = true,
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            proven.audioArtworkAt(1200),
+        )
+        // An id-only swap off a paired MV drops its still to the
+        // placeholder; off the original video item it is proven.
+        val pairedMv = Song(
+            "mvVideo1234", "t", "a", pairedMvStill,
+            isVideo = true, isVideoOrigin = false,
+        )
+        val dropped = pairedMv.versionSwapTarget(
+            "audioId1234", targetIsVideo = false,
+        )
+        assertNull(dropped.thumbnailUrl)
+        assertNull(dropped.audioArtworkAt(720))
+        val originalVideo = Song(
+            "coverId1234", "t", "a", originalStill, isVideo = true,
+        )
+        val kept = originalVideo.versionSwapTarget(
+            "audioId1234", targetIsVideo = false,
+        )
+        assertEquals(originalStill, kept.thumbnailUrl)
+        assertTrue(kept.thumbnailFromOriginalVideo)
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            kept.audioArtworkAt(1200),
         )
     }
 }

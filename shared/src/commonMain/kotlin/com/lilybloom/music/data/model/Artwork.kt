@@ -152,7 +152,15 @@ private val YT_THUMB_VIDEO_ID = Regex("""/vi(?:_webp)?/([A-Za-z0-9_-]{11})/""")
  * that video instead of each surface paying its own.
  */
 fun youTubeThumbnailMissingKey(url: String): String =
-    YT_THUMB_VIDEO_ID.find(url)?.groupValues?.get(1) ?: url
+    youTubeThumbnailVideoId(url) ?: url
+
+/** The video a YouTube thumbnail URL names, when it names one. */
+internal fun youTubeThumbnailVideoId(url: String): String? =
+    if (isYouTubeThumbnailHost(url)) {
+        YT_THUMB_VIDEO_ID.find(url)?.groupValues?.get(1)
+    } else {
+        null
+    }
 
 /** The copy every YouTube video has, for a thumbnail [artworkAt] asked a larger rendition. */
 fun youTubeThumbnailFallback(url: String): String? {

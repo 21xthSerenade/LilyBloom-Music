@@ -5,6 +5,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.withAudioArtworkHierarchy
+import com.lilybloom.music.data.model.withVideoArtworkHierarchy
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.VersionTapAction
 import com.lilybloom.music.playback.versionTapAction
@@ -76,11 +78,11 @@ internal suspend fun PlaybackActions.switchToMusicOnly(song: Song, pauseWhileRes
         convertedAudioId = audio.videoId
         viewModel.rememberVersionPair(song, audio.videoId)
         TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
-        val target = audio.copy(
-            // Labels stay; artwork belongs to the audio identity.
+        // Labels stay; artwork follows the hierarchy: declared Audio
+        // artwork wins, else the original item's thumbnail is the cover.
+        val target = audio.withAudioArtworkHierarchy(song).copy(
             title = song.title,
             artist = song.artist,
-            thumbnailUrl = audio.thumbnailUrl,
             isVideoOrigin = true,
             queueTier = song.queueTier,
             queueEntryId = song.queueEntryId,
@@ -158,10 +160,11 @@ internal suspend fun PlaybackActions.switchToVideo(song: Song, pauseWhileResolvi
         convertedVideoId = video.videoId
         viewModel.rememberVersionPair(song, video.videoId)
         TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
-        val target = video.copy(
+        // Declared Audio artwork rides onto the video row; the paired
+        // MV thumbnail never overwrites it in Audio.
+        val target = video.withVideoArtworkHierarchy(song).copy(
             title = song.title,
             artist = song.artist,
-            thumbnailUrl = video.thumbnailUrl,
             queueTier = song.queueTier,
             queueEntryId = song.queueEntryId,
             setVideoId = song.setVideoId,
