@@ -4,6 +4,9 @@ import com.lilybloom.music.island.DynamicIslandController
 import com.lilybloom.music.island.dynamicIslandShouldShow
 import com.lilybloom.music.island.islandPlayerSuppressed
 import com.lilybloom.music.playback.pendingSwapLanded
+import com.lilybloom.music.playback.versionAlignmentBlocksSwap
+import com.lilybloom.music.ui.player.WatchdogAction
+import com.lilybloom.music.ui.player.watchdogAction
 import com.lilybloom.music.ui.player.FirstFrameGate
 import com.lilybloom.music.ui.player.SingleFlight
 import com.lilybloom.music.ui.player.fullPlayerCap
@@ -27,11 +30,14 @@ class VideoFetchFrameIslandTest {
 
     @Test
     fun `pending swap lands only on its target row`() {
-        assertTrue(pendingSwapLanded("video", "video"))
-        assertFalse(pendingSwapLanded("video", "audio"))
-        assertFalse(pendingSwapLanded("video", null))
-        assertFalse(pendingSwapLanded(null, "video"))
-        assertFalse(pendingSwapLanded(null, null))
+        assertTrue(pendingSwapLanded("video", true, "video", true))
+        assertFalse(pendingSwapLanded("video", true, "audio", true))
+        // Same id, direction not landed yet: not landed.
+        assertFalse(pendingSwapLanded("same", false, "same", true))
+        assertTrue(pendingSwapLanded("same", false, "same", false))
+        assertFalse(pendingSwapLanded("video", true, null, null))
+        assertFalse(pendingSwapLanded(null, true, "video", true))
+        assertFalse(pendingSwapLanded(null, null, null, null))
     }
 
     @Test
@@ -206,5 +212,56 @@ class VideoFetchFrameIslandTest {
         freshGate.complete(Unit)
         assertEquals("fresh", joined.await())
         assertEquals(2, fetches.get())
+    }
+
+    @Test
+    fun `watchdog waits while buffering progresses, then steps down cached`() {
+        assertEquals(
+            WatchdogAction.Wait,
+            watchdogAction(true, 0, 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
+        )
+        // Extensions are bounded even if progress continues.
+        assertEquals(
+            WatchdogAction.StepDownCached,
+            watchdogAction(true, 3, 0, hasNextCap = true, nextCapCached = true, ladderSize = 2),
+        )
+        assertEquals(
+            WatchdogAction.StepDownResolve,
+            watchdogAction(false, 0, 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
+        )
+        assertEquals(
+            WatchdogAction.RetryFresh,
+            watchdogAction(false, 0, 0, hasNextCap = false, nextCapCached = false, ladderSize = 2),
+        )
+        assertEquals(
+            WatchdogAction.GiveUp,
+            watchdogAction(false, 0, 1, hasNextCap = false, nextCapCached = false, ladderSize = 2),
+        )
+    }
+
+    @Test
+    fun `first video swap does not wait on unmeasured alignment`() {
+        assertFalse(versionAlignmentBlocksSwap(
+            toVideo = true, smartAlignment = true,
+            hasOfficialMap = false, hasCachedOffset = false,
+        ))
+        // Measured or mapped alignment still applies exactly.
+        assertTrue(versionAlignmentBlocksSwap(
+            toVideo = true, smartAlignment = true,
+            hasOfficialMap = false, hasCachedOffset = true,
+        ))
+        assertFalse(versionAlignmentBlocksSwap(
+            toVideo = true, smartAlignment = true,
+            hasOfficialMap = true, hasCachedOffset = false,
+        ))
+        // Audio keeps the measured-or-wait behaviour.
+        assertTrue(versionAlignmentBlocksSwap(
+            toVideo = false, smartAlignment = true,
+            hasOfficialMap = false, hasCachedOffset = false,
+        ))
+        assertFalse(versionAlignmentBlocksSwap(
+            toVideo = false, smartAlignment = false,
+            hasOfficialMap = false, hasCachedOffset = false,
+        ))
     }
 }

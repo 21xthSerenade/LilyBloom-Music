@@ -173,7 +173,15 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
     }
     val officialMap = YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
     val measureAlignment = officialMap == null && AppSettings.smartVersionAlignment.value
-    val holdsSwitchBar = measureAlignment || officialMap != null
+    // First Video swap, unmeasured: land now, measure in the background.
+    val backgroundAlignment = measureAlignment && !versionAlignmentBlocksSwap(
+        toVideo = targetSong.isVideo,
+        smartAlignment = true,
+        hasOfficialMap = false,
+        hasCachedOffset = VersionAudioAligner
+            .getCachedOffsetMs(sourceSong.videoId, targetSong.videoId) != null,
+    )
+    val holdsSwitchBar = (measureAlignment && !backgroundAlignment) || officialMap != null
 
     versionSwapJob?.cancel()
     val generation = ++versionSwapGeneration
@@ -220,10 +228,14 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
 
         try {
             val startPosition = activePlayer.currentPosition
-            val alignmentOffsetMs = if (measureAlignment) {
-                prepareVersionAlignment(sourceSong, targetSong, startPosition)
-            } else {
-                0L
+            val alignmentOffsetMs = when {
+                backgroundAlignment -> {
+                    measureVersionAlignmentAsync(sourceSong, targetSong)
+                    0L
+                }
+                measureAlignment ->
+                    prepareVersionAlignment(sourceSong, targetSong, startPosition)
+                else -> 0L
             }
             val alignedPosition: (Long) -> Long = if (officialMap != null) {
                 { pos -> officialMap.map(pos).coerceAtLeast(0L) }
