@@ -1541,6 +1541,7 @@
     <string name="song_info_retry">Spróbuj ponownie</string>
     <string name="no_audio_version">Nie znaleziono wersji audio tego filmu</string>
     <string name="no_video_version">Nie znaleziono wersji wideo tego utworu</string>
+    <string name="video_cannot_play">Znaleziono wideo, ale nie można go teraz odtworzyć</string>
     <string name="version_switch_in_party">Wszyscy uczestnicy Listen Together słyszą tę samą wersję</string>
     <string name="opened_file">Otwarty plik</string>
     <string name="folders">Foldery</string>

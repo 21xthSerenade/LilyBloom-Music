@@ -1500,6 +1500,7 @@
     <string name="find_your_mood">Find Your Mood</string>
     <string name="no_audio_version">No audio version found for this video</string>
     <string name="no_video_version">No video version found for this song</string>
+    <string name="video_cannot_play">Video found, but it cannot be played right now</string>
     <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
     <string name="queue_removed_song">Removed %1$s</string>
     <string name="queue_undo_action">Undo</string>

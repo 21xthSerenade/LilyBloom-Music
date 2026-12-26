@@ -1342,6 +1342,7 @@
     <string name="find_your_mood">Hitta ditt humör</string>
     <string name="no_audio_version">Ingen ljudversion hittades för den här videon</string>
     <string name="no_video_version">Ingen videoversion hittades för den här låten</string>
+    <string name="video_cannot_play">Videon hittades, men den kan inte spelas upp just nu</string>
     <string name="version_switch_in_party">Alla i Lyssna tillsammans hör samma version</string>
     <string name="radio">Radio</string>
     <string name="automix_overview">Automix-översikt</string>

@@ -1440,6 +1440,7 @@
     <string name="song_info_retry">Riprova</string>
     <string name="no_audio_version">Nessuna versione audio trovata per questo video</string>
     <string name="no_video_version">Nessuna versione video trovata per questo brano</string>
+    <string name="video_cannot_play">Video trovato, ma non può essere riprodotto ora</string>
     <string name="version_switch_in_party">Tutti in Ascolta insieme sentono la stessa versione</string>
     <string name="opened_file">File aperto</string>
     <string name="folders">Cartelle</string>

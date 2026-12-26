@@ -1478,6 +1478,7 @@
     <string name="song_info_retry">重試</string>
     <string name="no_audio_version">找不到此影片的音訊版本</string>
     <string name="no_video_version">找不到此歌曲的影片版本</string>
+    <string name="video_cannot_play">已找到影片，但目前無法播放</string>
     <string name="version_switch_in_party">「一起聆聽」中的所有人都會聽到同一個版本</string>
     <string name="opened_file">已開啟的檔案</string>
     <string name="folders">資料夾</string>

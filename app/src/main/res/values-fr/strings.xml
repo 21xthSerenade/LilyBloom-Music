@@ -1502,6 +1502,7 @@
     <string name="song_info_retry">Réessayer</string>
     <string name="no_audio_version">Aucune version audio trouvée pour cette vidéo</string>
     <string name="no_video_version">Aucune version vidéo trouvée pour cette chanson</string>
+    <string name="video_cannot_play">Vidéo trouvée, mais elle ne peut pas être lue pour le moment</string>
     <string name="version_switch_in_party">Tout le monde dans Écouter ensemble entend la même version</string>
     <string name="opened_file">Fichier ouvert</string>
     <string name="folders">Dossiers</string>

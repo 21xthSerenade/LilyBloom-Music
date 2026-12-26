@@ -1479,6 +1479,7 @@
     <string name="song_info_retry">再試行</string>
     <string name="no_audio_version">この動画の音声バージョンが見つかりません</string>
     <string name="no_video_version">この曲の動画バージョンが見つかりません</string>
+    <string name="video_cannot_play">動画は見つかりましたが、現在再生できません</string>
     <string name="version_switch_in_party">一緒に聴く全員が同じバージョンを聴きます</string>
     <string name="opened_file">開いたファイル</string>
     <string name="folders">フォルダ</string>

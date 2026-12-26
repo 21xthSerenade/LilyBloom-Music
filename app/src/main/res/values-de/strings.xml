@@ -1501,6 +1501,7 @@
     <string name="song_info_retry">Erneut versuchen</string>
     <string name="no_audio_version">Keine Audioversion für dieses Video gefunden</string>
     <string name="no_video_version">Keine Videoversion für diesen Song gefunden</string>
+    <string name="video_cannot_play">Video gefunden, kann aber gerade nicht abgespielt werden</string>
     <string name="version_switch_in_party">Alle in Listen Together hören dieselbe Version</string>
     <string name="opened_file">Geöffnete Datei</string>
     <string name="folders">Ordner</string>

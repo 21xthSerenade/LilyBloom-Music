@@ -1533,6 +1533,7 @@
     <string name="song_info_retry">Повторить</string>
     <string name="no_audio_version">Для этого видео не найдена аудиоверсия</string>
     <string name="no_video_version">Для этой песни не найдена видеоверсия</string>
+    <string name="video_cannot_play">Видео найдено, но сейчас его нельзя воспроизвести</string>
     <string name="version_switch_in_party">Все участники Listen Together слышат одну и ту же версию</string>
     <string name="opened_file">Открытый файл</string>
     <string name="folders">Папки</string>

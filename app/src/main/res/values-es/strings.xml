@@ -1473,6 +1473,7 @@
     <string name="song_info_retry">Reintentar</string>
     <string name="no_audio_version">No se encontró una versión de audio para este video</string>
     <string name="no_video_version">No se encontró una versión en video para esta canción</string>
+    <string name="video_cannot_play">Video encontrado, pero no se puede reproducir ahora</string>
     <string name="version_switch_in_party">Todos en Escuchar juntos oyen la misma versión</string>
     <string name="opened_file">Archivo abierto</string>
     <string name="folders">Carpetas</string>

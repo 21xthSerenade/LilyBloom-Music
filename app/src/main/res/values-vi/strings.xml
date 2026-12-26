@@ -1418,6 +1418,7 @@
     <string name="song_info_retry">Thử lại</string>
     <string name="no_audio_version">Không tìm thấy phiên bản âm thanh cho video này</string>
     <string name="no_video_version">Không tìm thấy phiên bản video cho bài hát này</string>
+    <string name="video_cannot_play">Đã tìm thấy video nhưng hiện không thể phát</string>
     <string name="version_switch_in_party">Mọi người trong Nghe cùng nhau đều nghe cùng một phiên bản</string>
     <string name="opened_file">Tệp đã mở</string>
     <string name="folders">Thư mục</string>

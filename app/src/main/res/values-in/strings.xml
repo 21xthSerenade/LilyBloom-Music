@@ -1509,6 +1509,7 @@
     <string name="song_info_retry">Coba lagi</string>
     <string name="no_audio_version">Tidak ditemukan versi audio untuk video ini</string>
     <string name="no_video_version">Tidak ditemukan versi video untuk lagu ini</string>
+    <string name="video_cannot_play">Video ditemukan, tetapi tidak bisa diputar saat ini</string>
     <string name="version_switch_in_party">Semua orang di Dengarkan Bersama mendengar versi yang sama</string>
     <string name="opened_file">File yang dibuka</string>
     <string name="folders">Folder</string>
