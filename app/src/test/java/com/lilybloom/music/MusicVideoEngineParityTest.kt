@@ -18,6 +18,7 @@ class MusicVideoEngineParityTest {
         "MusicVideoPolicy.kt",
         "MusicVideoResolve.kt",
         "MusicVideoLoad.kt",
+        "MusicVideoOneTimeCache.kt",
         "MusicVideoSurface.kt",
         "MusicVideoSurfaceEngine.kt",
         "MusicVideoSync.kt",
@@ -30,7 +31,7 @@ class MusicVideoEngineParityTest {
         val text = engine()
         assertTrue(text.contains("SEEK_DRIFT_MS = 900L"))
         assertTrue(text.contains("SYNC_EVERY_MS = 250L"))
-        assertTrue(text.contains("RELEASE_GRACE_MS = 4_000L"))
+        assertTrue(text.contains("RELEASE_GRACE_MS = 10_000L"))
         assertTrue(text.contains("FIRST_FRAME_TIMEOUT_MS = 8_000L"))
         assertTrue(text.contains("AUTO_HEIGHT = 720"))
         assertTrue(text.contains("MINI_HEIGHT = 144"))

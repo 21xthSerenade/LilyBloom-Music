@@ -103,6 +103,7 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         lastWantedId = raw.videoId
         forgetVerdict(raw.videoId)
     } else if (newPlay || raw?.videoId != lastWantedId) {
+        if (raw?.videoId != lastWantedId) oneTimeSongChanged(raw?.videoId)
         lastWantedId = raw?.videoId
         raw?.let { forgetVerdict(it.videoId) }
     }

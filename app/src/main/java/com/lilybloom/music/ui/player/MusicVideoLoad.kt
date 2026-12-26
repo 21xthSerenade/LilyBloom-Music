@@ -12,13 +12,13 @@ import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
 import com.lilybloom.music.playback.AudioCache
-import com.lilybloom.music.playback.ChunkedDataSource
 import com.lilybloom.music.playback.toSong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal fun MusicVideoEngine.load(videoId: String) {
+    oneTimeSongChanged(videoId)
     unload()
     val generation = loadGeneration
     if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
@@ -82,10 +82,19 @@ internal fun MusicVideoEngine.load(videoId: String) {
             return@launch
         }
         val exo = player ?: return@launch
+        loadedStream = stream
         val upstream = OkHttpDataSource.Factory(Http.client)
             .setDefaultRequestProperties(stream.headers)
+        val progressive = !stream.mimeType.contains("mpegurl", ignoreCase = true) &&
+            !stream.url.contains(".m3u8") &&
+            !stream.mimeType.contains("dash", ignoreCase = true) &&
+            !stream.url.contains(".mpd")
+        val oneTimeDecision = if (progressive) beginOneTime(stream, cap) else null
         val mediaItem = MediaItem.Builder().setUri(stream.url)
-            .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
+            .apply {
+                if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType)
+                oneTimeDecision?.let { setCustomCacheKey(it.entry.key) }
+            }
             .build()
         val source: MediaSource = when {
             stream.mimeType.contains("mpegurl", ignoreCase = true) ||
@@ -95,7 +104,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
                 stream.url.contains(".mpd") ->
                 DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
             else -> ProgressiveMediaSource.Factory(
-                ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
+                oneTimeDataSourceFactory(upstream),
             ).createMediaSource(mediaItem)
         }
         if (stream.aspect > 0f) _aspect.value = stream.aspect
@@ -178,6 +187,7 @@ internal fun MusicVideoEngine.unload() {
     syncJob?.cancel()
     syncJob = null
     loadedId = null
+    loadedStream = null
     loadedProfile = null
     loadedCap = 0
     _shownVideoId.value = null
@@ -188,5 +198,6 @@ internal fun MusicVideoEngine.unload() {
         it.stop()
         it.clearMediaItems()
     }
+    oneTimeUnload()
     while (streams.size > 8) streams.remove(streams.keys.first())
 }

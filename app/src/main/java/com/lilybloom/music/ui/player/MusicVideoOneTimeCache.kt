@@ -1,0 +1,303 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+package com.lilybloom.music.ui.player
+
+import android.net.Uri
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.lilybloom.music.data.Http
+import com.lilybloom.music.data.TrackLog
+import com.lilybloom.music.data.innertube.InnerTubeXResolver
+import com.lilybloom.music.playback.AudioCache
+import com.lilybloom.music.playback.ChunkedDataSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** One generation of progressive-video bytes in the shared song-cache pool. */
+internal data class OneTimeVideoEntry(
+    val videoId: String,
+    val identity: String,
+    val key: String,
+    val createdAtMs: Long,
+    var ready: Boolean = false,
+    var used: Boolean = false,
+)
+
+internal data class OneTimeVideoDecision(
+    val entry: OneTimeVideoEntry,
+    val consumed: Boolean,
+    val fresh: OneTimeVideoEntry?,
+    val pruneKeys: List<String>,
+)
+
+/**
+ * Pure lifecycle for the one-time picture cache.
+ *
+ * A first load writes [ready] as it plays. The next load consumes that
+ * generation, marks it stale, and immediately allocates the fresh generation
+ * that background warming fills. A song change prunes every generation.
+ */
+internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
+    var ready: OneTimeVideoEntry? = null
+        private set
+    var active: OneTimeVideoEntry? = null
+        private set
+    private val staleKeys = LinkedHashSet<String>()
+
+    fun begin(
+        videoId: String,
+        identity: String,
+        nowMs: Long,
+        nextKey: () -> String,
+    ): OneTimeVideoDecision {
+        val held = ready
+        if (held != null && held.videoId == videoId && held.identity == identity &&
+            held.ready && !held.used && nowMs - held.createdAtMs <= ttlMs
+        ) {
+            held.used = true
+            active = held
+            staleKeys += held.key
+            val fresh = OneTimeVideoEntry(videoId, identity, nextKey(), nowMs, ready = true)
+            ready = fresh
+            return OneTimeVideoDecision(held, consumed = true, fresh = fresh, pruneKeys = emptyList())
+        }
+
+        val prune = ArrayList<String>()
+        if (held != null) prune += held.key
+        active?.let { prune += it.key }
+        prune += staleKeys
+        staleKeys.clear()
+        val created = OneTimeVideoEntry(videoId, identity, nextKey(), nowMs)
+        active = created
+        ready = null
+        return OneTimeVideoDecision(created, consumed = false, fresh = null, pruneKeys = prune)
+    }
+
+    /** First frame proves the active generation; a consumed one already has its fresh successor. */
+    fun firstFrame() {
+        val current = active ?: return
+        if (!current.used) {
+            current.ready = true
+            ready = current
+        }
+    }
+
+    /** Warming may finish after the picture has moved on; only the held generation is promoted. */
+    fun warmFinished(key: String, success: Boolean) {
+        val held = ready ?: return
+        if (held.key != key) return
+        held.ready = success
+        if (!success) staleKeys += key
+    }
+
+    /** Playback failure falls back to the network on the next load, never to the failed bytes. */
+    fun failed(): List<String> {
+        val current = active ?: return emptyList()
+        active = null
+        if (ready === current) ready = null
+        staleKeys += current.key
+        return listOf(current.key)
+    }
+
+    /** Engine unload keeps the fresh generation and prunes the consumed one. */
+    fun unload(): List<String> {
+        val current = active
+        if (current != null && !current.used && current.ready) {
+            ready = current
+        } else if (current != null && ready !== current) {
+            staleKeys += current.key
+        }
+        active = null
+        val keep = ready?.key
+        val prune = staleKeys.filter { it != keep }
+        staleKeys.clear()
+        return prune
+    }
+
+    /** Song change: prune old generations before the new song creates its own. */
+    fun songChanged(videoId: String?): List<String> {
+        if (heldVideoId() == videoId) return emptyList()
+        val prune = LinkedHashSet<String>()
+        ready?.let { prune += it.key }
+        active?.let { prune += it.key }
+        prune += staleKeys
+        ready = null
+        active = null
+        staleKeys.clear()
+        return prune.toList()
+    }
+
+    fun heldVideoId(): String? = active?.videoId ?: ready?.videoId
+}
+
+/** Byte ranges worth warming: container head plus the listener's current neighbourhood. */
+internal fun oneTimeWarmRanges(
+    contentLength: Long,
+    positionMs: Long,
+    durationMs: Long,
+): List<Pair<Long, Long>> {
+    if (contentLength <= 0L) return listOf(0L to ONE_TIME_HEAD_BYTES)
+    val ranges = ArrayList<Pair<Long, Long>>()
+    ranges += 0L to minOf(ONE_TIME_HEAD_BYTES, contentLength)
+    if (durationMs > 0L && positionMs > 0L) {
+        val estimated = (contentLength.toDouble() * positionMs / durationMs).toLong()
+        val start = (estimated - ONE_TIME_RANGE_BYTES / 4)
+            .coerceIn(0L, maxOf(0L, contentLength - 1L))
+            .let { it - it % ONE_TIME_ALIGN_BYTES }
+        val length = minOf(ONE_TIME_RANGE_BYTES, contentLength - start)
+        if (length > 0L && ranges.none { start < it.first + it.second && it.first < start + length }) {
+            ranges += start to length
+        }
+    }
+    return ranges
+}
+
+internal const val ONE_TIME_HEAD_BYTES = 2L * 1024 * 1024
+internal const val ONE_TIME_RANGE_BYTES = 4L * 1024 * 1024
+internal const val ONE_TIME_ALIGN_BYTES = 1024L * 1024
+
+internal fun MusicVideoEngine.oneTimeIdentity(
+    stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+): String = "$cap:${stream.height}:${stream.profileId}:${stream.mimeType}"
+
+internal fun MusicVideoEngine.nextOneTimeKey(videoId: String, cap: Int): String {
+    oneTimeGeneration++
+    return "music-video:$videoId:once:$oneTimeGeneration:$cap"
+}
+
+/**
+ * Wraps the stable Chunked network path in the shared pool. Cache hits serve
+ * the re-entry frame; misses and cache errors fall through to the same
+ * bounded-range network source the main engine uses.
+ */
+internal fun MusicVideoEngine.oneTimeDataSourceFactory(
+    upstream: OkHttpDataSource.Factory,
+): DataSource.Factory {
+    val chunked = ChunkedDataSource.Factory(upstream, CHUNK_BYTES)
+    val shared = AudioCache.sharedCache() ?: return chunked
+    return CacheDataSource.Factory()
+        .setCache(shared)
+        .setUpstreamDataSourceFactory(chunked)
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+}
+
+internal fun MusicVideoEngine.beginOneTime(
+    stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+): OneTimeVideoDecision {
+    val decision = oneTime.begin(
+        videoId = stream.videoId,
+        identity = oneTimeIdentity(stream, cap),
+        nowMs = System.currentTimeMillis(),
+    ) { nextOneTimeKey(stream.videoId, cap) }
+    pruneOneTime(decision.pruneKeys)
+    TrackLog.d(
+        TAG,
+        if (decision.consumed) "one-time video cache consumed; fresh generation allocated"
+        else "one-time video cache created",
+        about = stream.videoId,
+    )
+    return decision
+}
+
+/** After a consumed generation lands its first frame, warm its successor immediately. */
+internal fun MusicVideoEngine.oneTimeFirstFrame() {
+    val wasConsumed = oneTime.active?.used == true
+    oneTime.firstFrame()
+    val fresh = oneTime.ready ?: return
+    val stream = loadedStream ?: return
+    if (!wasConsumed || fresh.videoId != stream.videoId) return
+    warmOneTime(fresh, stream)
+}
+
+private fun MusicVideoEngine.warmOneTime(
+    entry: OneTimeVideoEntry,
+    stream: InnerTubeXResolver.VideoStream,
+) {
+    oneTimeWarmJob?.cancel()
+    val contentLength = Uri.parse(stream.url).getQueryParameter("clen")?.toLongOrNull() ?: 0L
+    val position = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+    val duration = controller?.duration?.takeIf { it > 0L } ?: 0L
+    val ranges = oneTimeWarmRanges(contentLength, position, duration)
+    oneTimeWarmJob = scope.launch(Dispatchers.IO) {
+        var success = true
+        try {
+            val shared = AudioCache.sharedCache() ?: run {
+                success = false
+                return@launch
+            }
+            val upstream = OkHttpDataSource.Factory(Http.client)
+                .setDefaultRequestProperties(stream.headers)
+            val factory = CacheDataSource.Factory()
+                .setCache(shared)
+                .setUpstreamDataSourceFactory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
+                .setCacheKeyFactory { entry.key }
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+            for ((start, length) in ranges) {
+                if (shared.getCachedBytes(entry.key, start, length) >= length) continue
+                val spec = DataSpec.Builder()
+                    .setUri(stream.url)
+                    .setPosition(start)
+                    .setLength(length)
+                    .setCustomCacheKey(entry.key)
+                    .build()
+                val writer = CacheWriter(factory.createDataSource(), spec, null, null)
+                val handle = coroutineContext[Job]?.invokeOnCompletion { writer.cancel() }
+                try {
+                    writer.cache()
+                } finally {
+                    handle?.dispose()
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            success = false
+            TrackLog.d(TAG, "one-time video cache warm failed: ${e.message}", about = entry.videoId)
+        } finally {
+            withContext(Dispatchers.Main) {
+                if (oneTime.ready?.key == entry.key) {
+                    oneTime.warmFinished(entry.key, success)
+                    if (!success) pruneOneTime(listOf(entry.key))
+                }
+            }
+        }
+    }
+}
+
+internal fun MusicVideoEngine.pruneOneTime(keys: Collection<String>) {
+    val distinct = keys.distinct().filter { it.isNotBlank() }
+    if (distinct.isEmpty()) return
+    oneTimePendingPrune += distinct
+    scope.launch(Dispatchers.IO) {
+        val shared = AudioCache.sharedCache() ?: return@launch
+        distinct.forEach { key ->
+            runCatching { shared.removeResource(key) }
+                .onSuccess {
+                    withContext(Dispatchers.Main) { oneTimePendingPrune.remove(key) }
+                }
+                .onFailure { TrackLog.d(TAG, "one-time prune deferred for $key: ${it.message}") }
+        }
+    }
+}
+
+internal fun MusicVideoEngine.oneTimeSongChanged(videoId: String?) {
+    if (oneTime.heldVideoId() == videoId) return
+    oneTimeWarmJob?.cancel()
+    oneTimeWarmJob = null
+    pruneOneTime(oneTime.songChanged(videoId))
+}
+
+internal fun MusicVideoEngine.oneTimeUnload() {
+    pruneOneTime(oneTime.unload() + oneTimePendingPrune.toList())
+}
+
+internal fun MusicVideoEngine.oneTimeFailed() {
+    pruneOneTime(oneTime.failed())
+}

@@ -86,6 +86,13 @@ object MusicVideoEngine {
     internal val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
     internal val prefetching = HashSet<String>()
 
+    /** One-time progressive-video generations in the shared song-cache pool. */
+    internal val oneTime = OneTimeVideoLifecycle(STREAM_TTL_MS)
+    internal var oneTimeGeneration = 0
+    internal var oneTimeWarmJob: Job? = null
+    internal val oneTimePendingPrune = LinkedHashSet<String>()
+    internal var loadedStream: InnerTubeXResolver.VideoStream? = null
+
     /** Tracks with no picture to show on this play of them. */
     internal val noPicture = HashSet<String>()
 
@@ -207,6 +214,7 @@ object MusicVideoEngine {
             if (!sourceIsCurrent()) return
             _frameOn.value = top()
             _shownVideoId.value = loadedId
+            oneTimeFirstFrame()
             loadedId?.let { diag(it, "first-frame", "frame rendered ${player?.videoSize?.width}x${player?.videoSize?.height}") }
             loadedId?.let { watchdogRetried.remove(it) }
             watchdogJob?.cancel()
@@ -241,6 +249,7 @@ object MusicVideoEngine {
                         .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
             )
             streams.remove(id)
+            oneTimeFailed()
             val profile = loadedProfile
             if (profile != null && isRefusal(error)) {
                 val skip = refused.getOrPut(id) { HashSet() }
