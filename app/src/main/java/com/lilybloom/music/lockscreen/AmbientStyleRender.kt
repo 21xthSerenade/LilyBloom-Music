@@ -169,38 +169,122 @@ object AmbientStyleRender {
         }
     }
 
-    /** Downscale factor for the blur backdrop at a signed percent. */
-    fun blurDivisor(percent: Int): Int =
-        (10f + percent.coerceIn(
+    /** Box-blur radius for the backdrop at a signed percent. */
+    fun blurRadius(percent: Int): Int =
+        (9f + percent.coerceIn(
             AmbientStyle.MIN_PERCENT, AmbientStyle.MAX_PERCENT,
-        ) * 0.16f).toInt().coerceIn(2, 18)
+        ) * 0.12f).toInt().coerceIn(3, 15)
 
     /**
-     * The cover blurred smooth: shrunk, then scaled back up with
-     * filtering so the result is soft, never a mosaic of square
-     * pixels. The old path handed the tiny bitmap straight to the
-     * ImageView, which upscaled it into visible blocks.
+     * The cover blurred smooth. Downscale alone is not blur: the
+     * old path shrank the cover and scaled it back up, so the
+     * bilinear facets of the tiny grid showed as pixel blocks.
+     * Three box passes at working size approximate a Gaussian;
+     * the filtered upscale then has no grid left to reveal.
      */
     fun softenedArtwork(bitmap: Bitmap, percent: Int): Bitmap {
-        val divisor = blurDivisor(percent)
-        if (divisor <= 1) return bitmap
         return runCatching {
-            val small = Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width / divisor).coerceAtLeast(8),
-                (bitmap.height / divisor).coerceAtLeast(8),
+            val source = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            } else {
+                bitmap
+            }
+            val workScale = minOf(
+                1f,
+                BLUR_WORK_PX.toFloat() / maxOf(source.width, source.height),
+            )
+            val workWidth = (source.width * workScale).toInt().coerceAtLeast(8)
+            val workHeight = (source.height * workScale).toInt().coerceAtLeast(8)
+            val work = Bitmap.createScaledBitmap(
+                source, workWidth, workHeight, true,
+            )
+            val pixels = IntArray(workWidth * workHeight)
+            work.getPixels(pixels, 0, workWidth, 0, 0, workWidth, workHeight)
+            val scratch = IntArray(pixels.size)
+            val radius = blurRadius(percent)
+            repeat(BLUR_PASSES) {
+                boxBlurPass(pixels, scratch, workWidth, workHeight, radius, true)
+                boxBlurPass(scratch, pixels, workWidth, workHeight, radius, false)
+            }
+            val blurred = Bitmap.createBitmap(
+                pixels, workWidth, workHeight, Bitmap.Config.ARGB_8888,
+            )
+            val targetScale = minOf(
+                BLUR_TARGET_PX.toFloat() / maxOf(workWidth, workHeight),
+                maxOf(1f, bitmap.width.toFloat() / workWidth),
+            )
+            val softened = Bitmap.createScaledBitmap(
+                blurred,
+                (workWidth * targetScale).toInt().coerceAtLeast(8),
+                (workHeight * targetScale).toInt().coerceAtLeast(8),
                 true,
             )
-            val targetWidth = minOf(bitmap.width, 512)
-            val targetHeight = (bitmap.height.toFloat() *
-                targetWidth / bitmap.width).toInt().coerceAtLeast(8)
-            val softened = Bitmap.createScaledBitmap(
-                small, targetWidth, targetHeight, true,
-            )
-            if (small !== softened && small !== bitmap) small.recycle()
+            if (work !== bitmap && work !== softened) work.recycle()
+            if (blurred !== softened) blurred.recycle()
+            if (source !== bitmap && source !== softened) source.recycle()
             softened
         }.getOrDefault(bitmap)
     }
+
+    /** One running-sum box pass along rows or columns, edges clamped. */
+    private fun boxBlurPass(
+        source: IntArray,
+        target: IntArray,
+        width: Int,
+        height: Int,
+        radius: Int,
+        horizontal: Boolean,
+    ) {
+        val major = if (horizontal) width else height
+        val minor = if (horizontal) height else width
+        val window = radius * 2 + 1
+        val half = window / 2
+        repeat(minor) { fixed ->
+            fun pixel(at: Int): Int {
+                val position = at.coerceIn(0, major - 1)
+                return if (horizontal) {
+                    source[fixed * width + position]
+                } else {
+                    source[position * width + fixed]
+                }
+            }
+            var alpha = 0
+            var red = 0
+            var green = 0
+            var blue = 0
+            for (offset in -radius..radius) {
+                val color = pixel(offset)
+                alpha += color ushr 24 and 0xFF
+                red += color shr 16 and 0xFF
+                green += color shr 8 and 0xFF
+                blue += color and 0xFF
+            }
+            repeat(major) { moving ->
+                val index = if (horizontal) {
+                    fixed * width + moving
+                } else {
+                    moving * width + fixed
+                }
+                target[index] = ((alpha + half) / window shl 24) or
+                    ((red + half) / window shl 16) or
+                    ((green + half) / window shl 8) or
+                    ((blue + half) / window)
+                val leaving = pixel(moving - radius)
+                val entering = pixel(moving + radius + 1)
+                alpha += (entering ushr 24 and 0xFF) -
+                    (leaving ushr 24 and 0xFF)
+                red += (entering shr 16 and 0xFF) -
+                    (leaving shr 16 and 0xFF)
+                green += (entering shr 8 and 0xFF) -
+                    (leaving shr 8 and 0xFF)
+                blue += (entering and 0xFF) - (leaving and 0xFF)
+            }
+        }
+    }
+
+    private const val BLUR_WORK_PX = 192
+    private const val BLUR_TARGET_PX = 768
+    private const val BLUR_PASSES = 3
 
     /** Transport button scale so the row fits [availablePx] without overlap. */
     fun fittedTransportScale(availablePx: Int, designPx: Int): Float =

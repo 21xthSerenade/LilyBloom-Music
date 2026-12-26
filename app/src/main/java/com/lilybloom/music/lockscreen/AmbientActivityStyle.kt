@@ -423,6 +423,7 @@ internal fun AmbientActivity.setArtwork(bitmap: Bitmap?) {
                 background.setImageBitmap(
                     if (blurred) softened(bitmap) else bitmap,
                 )
+                background.drawable?.isFilterBitmap = true
             }
         }
     }

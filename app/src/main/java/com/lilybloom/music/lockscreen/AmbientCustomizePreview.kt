@@ -315,6 +315,7 @@ internal fun AmbientCustomizeView.setPreviewArtwork(
         return
     }
     bg.setImageBitmap(if (blurred) softened(bitmap, s.blurPercent) else bitmap)
+    bg.drawable?.isFilterBitmap = true
     bg.colorFilter = when {
         mono -> ColorMatrixColorFilter(
             ColorMatrix().apply { setSaturation(0f) },

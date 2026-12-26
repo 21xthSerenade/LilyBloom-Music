@@ -195,10 +195,10 @@ class AmbientStyleTest {
     }
 
     @Test
-    fun blurDivisor_mapsAbsoluteAmountWithoutMosaicStrength() {
-        assertEquals(2, AmbientStyleRender.blurDivisor(-50))
-        assertEquals(10, AmbientStyleRender.blurDivisor(0))
-        assertEquals(18, AmbientStyleRender.blurDivisor(50))
+    fun blurRadius_mapsAbsoluteAmount() {
+        assertEquals(3, AmbientStyleRender.blurRadius(-50))
+        assertEquals(9, AmbientStyleRender.blurRadius(0))
+        assertEquals(15, AmbientStyleRender.blurRadius(50))
     }
 
     @Test
