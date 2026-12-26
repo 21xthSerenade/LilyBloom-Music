@@ -243,7 +243,7 @@ class AmbientStyleTest {
         assertTrue(activity.contains("BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE"))
         assertTrue(activity.contains("fitTransport()"))
         val customize = ambientSource("AmbientCustomizeView.kt")
-        assertFalse(customize.contains("0xFF34C759"))
+        assertTrue(customize.contains("0xFF34C759"))
         assertFalse(customize.contains("font_preview_sample"))
         assertTrue(customize.contains("WindowInsetsCompat"))
         val settings = ambientSource("AmbientSettings.kt")
