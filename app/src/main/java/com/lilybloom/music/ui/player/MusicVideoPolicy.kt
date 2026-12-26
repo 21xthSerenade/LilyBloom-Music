@@ -138,6 +138,27 @@ internal fun fullPlayerCap(
 }
 
 /**
+ * Cap reuse without changing the Official MV identity. Exact always wins.
+ * A higher cached rendition satisfies a lower Auto ask; a lower cached
+ * rendition is used for a higher ask only on explicit foreground tap, where
+ * first frame outranks waiting for another extraction. Held quality is exact.
+ */
+internal fun reusableStreamCap(
+    cachedCaps: Collection<Int>,
+    requestedCap: Int,
+    heldCap: Int?,
+    allowLowerForeground: Boolean,
+): Int? {
+    if (requestedCap in cachedCaps) return requestedCap
+    if (heldCap != null) return null
+    cachedCaps.filter { it > requestedCap }.minOrNull()?.let { return it }
+    if (allowLowerForeground) {
+        return cachedCaps.filter { it in 480 until requestedCap }.maxOrNull()
+    }
+    return null
+}
+
+/**
  * The height asked for. A lone mini surface asks small; [ignoreMiniSurface]
  * asks what the full player will ask, which is what a prefetch warms: a
  * 144p prefetch is discarded by the 720p load and the fetch runs twice.

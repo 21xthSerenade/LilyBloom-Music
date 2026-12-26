@@ -49,27 +49,6 @@ internal class SingleFlight<K, V>(private val scope: CoroutineScope) {
     }
 }
 
-/**
- * Cap reuse without changing the Official MV identity. Exact always wins.
- * A higher cached rendition satisfies a lower Auto ask; a lower cached
- * rendition is used for a higher ask only on explicit foreground tap, where
- * first frame outranks waiting for another extraction. Held quality is exact.
- */
-internal fun reusableStreamCap(
-    cachedCaps: Collection<Int>,
-    requestedCap: Int,
-    heldCap: Int?,
-    allowLowerForeground: Boolean,
-): Int? {
-    if (requestedCap in cachedCaps) return requestedCap
-    if (heldCap != null) return null
-    cachedCaps.filter { it > requestedCap }.minOrNull()?.let { return it }
-    if (allowLowerForeground) {
-        return cachedCaps.filter { it in 480 until requestedCap }.maxOrNull()
-    }
-    return null
-}
-
 private val videoResolverGate = Semaphore(2)
 
 /**
