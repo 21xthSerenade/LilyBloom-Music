@@ -230,17 +230,20 @@ fun ReplaySummary.albumRows(limit: Int): List<ReplayRow> =
 
 /** Genres, with the artwork deliberately dropped. */
 fun ReplaySummary.genreRows(limit: Int): List<ReplayRow> =
-    genres.take(limit).mapIndexed { index, entry ->
-        ReplayRow(
-            key = entry.title,
-            rank = index + 1,
-            title = entry.title,
-            subtitle = null,
-            artworkUrl = null,
-            ms = entry.ms,
-            plays = entry.plays,
-        )
-    }
+    genres.filter { it.title.isNotBlank() }
+        .distinctBy { it.title.lowercase(Locale.ROOT) }
+        .take(limit.coerceAtLeast(0))
+        .mapIndexed { index, entry ->
+            ReplayRow(
+                key = entry.title,
+                rank = index + 1,
+                title = entry.title,
+                subtitle = null,
+                artworkUrl = null,
+                ms = entry.ms,
+                plays = entry.plays,
+            )
+        }
 
 /** One of the Replay headline cards shown on Library and inside Replay. */
 data class ReplayHeroCard(

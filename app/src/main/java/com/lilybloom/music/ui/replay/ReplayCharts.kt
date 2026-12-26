@@ -40,9 +40,8 @@ import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.stats.ReplayPeriod
 import com.lilybloom.music.data.stats.ReplaySummary
-import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.PAGE_GUTTER
-import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.components.liquidGlassRim
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.ui.screens.rememberStreak
 import com.lilybloom.music.ui.theme.AccentRed
@@ -190,7 +189,7 @@ internal fun Habits(summary: ReplaySummary, dark: Boolean) {
 private fun HourChart(summary: ReplaySummary, dark: Boolean) {
     val context = LocalContext.current
     val textColor = if (dark) Color.White else Color.Black
-    val peak = summary.hourOfDay.max().coerceAtLeast(1L)
+    val peak = (summary.hourOfDay.maxOrNull() ?: 0L).coerceAtLeast(1L)
     val peakHour = summary.peakHour
     Column(
         Modifier
@@ -207,7 +206,7 @@ private fun HourChart(summary: ReplaySummary, dark: Boolean) {
                 Box(
                     Modifier
                         .weight(1f)
-                        .height((4 + 68 * ms / peak).toInt().dp)
+                        .height(hourBarHeightDp(ms, peak).dp)
                         .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
                         .background(
                             if (hour == peakHour) AccentRed
@@ -241,15 +240,14 @@ private fun SectionTitleInline(text: String, dark: Boolean) {
     )
 }
 
+/** Flat tint with a glass rim; backdrop glass would sample this page's own recorded layer. */
 @Composable
 private fun Modifier.statSurface(dark: Boolean): Modifier {
     val textColor = if (dark) Color.White else Color.Black
     val shape = RoundedCornerShape(14.dp)
-    return if (LocalLiquidGlassEnabled.current) {
-        liquidGlass(shape, surfaceTint = textColor.copy(alpha = 0.10f))
-    } else {
-        clip(shape).background(textColor.copy(alpha = 0.09f))
-    }
+    return clip(shape)
+        .background(textColor.copy(alpha = 0.09f))
+        .liquidGlassRim(shape)
 }
 
 @Composable
@@ -322,6 +320,12 @@ internal fun EmptyReplay(period: ReplayPeriod, dark: Boolean) {
             textAlign = TextAlign.Center,
         )
     }
+}
+
+/** Bar height in dp for one hour, clamped so corrupt totals cannot break layout. */
+internal fun hourBarHeightDp(ms: Long, peak: Long): Int {
+    val safePeak = peak.coerceAtLeast(1L)
+    return (4 + 68 * ms.coerceIn(0L, safePeak) / safePeak).toInt()
 }
 
 /** How far down each chart the page goes. */
