@@ -1,0 +1,80 @@
+package com.lilybloom.music
+
+import com.lilybloom.music.ui.player.VideoPreparationSession
+import com.lilybloom.music.ui.player.VideoPreparationTimeline
+import com.lilybloom.music.ui.player.VideoReadiness
+import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
+import com.lilybloom.music.ui.player.videoBenchmarkStats
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MusicVideoPreparationTest {
+    @Test
+    fun `readiness separates candidate stream ready and rendered frame`() {
+        assertTrue(VideoReadiness.CANDIDATE_FOUND.ordinal < VideoReadiness.STREAM_RESOLVED.ordinal)
+        assertTrue(VideoReadiness.PLAYER_READY.ordinal < VideoReadiness.READY_TO_RENDER.ordinal)
+        assertTrue(VideoReadiness.READY_TO_RENDER.ordinal < VideoReadiness.FIRST_FRAME_RENDERED.ordinal)
+    }
+
+    @Test
+    fun `timeline uses monotonic supplied clock and exports durations`() {
+        var now = 100L
+        val timeline = VideoPreparationTimeline(clock = { now })
+        fun record(readiness: VideoReadiness, stage: String) {
+            timeline.record(
+                VideoPreparationSession(
+                    trackGeneration = 7,
+                    sourceVideoId = "audio",
+                    officialVideoId = "official",
+                    queueEntryId = "entry",
+                    cap = 720,
+                    readiness = readiness,
+                ),
+                stage,
+            )
+        }
+        record(VideoReadiness.SEARCHING, "audio-track-start")
+        now = 250L
+        record(VideoReadiness.CANDIDATE_FOUND, "video-candidate-found")
+        now = 900L
+        record(VideoReadiness.STREAM_RESOLVED, "stream-resolved")
+        now = 1_000L
+        record(VideoReadiness.PREPARING_MEDIA, "prepare-start")
+        now = 1_100L
+        record(VideoReadiness.BUFFERING, "decoder-init")
+        now = 1_400L
+        record(VideoReadiness.FIRST_FRAME_RENDERED, "first-frame-rendered")
+
+        assertEquals(150L, timeline.durationMs("audio-track-start", "video-candidate-found"))
+        assertEquals(1_300L, timeline.durationMs("audio-track-start", "first-frame-rendered"))
+        assertTrue(timeline.exportText().contains("candidate-to-stream-ms=650"))
+    }
+
+    @Test
+    fun `new generation clears stale timeline`() {
+        val timeline = VideoPreparationTimeline(clock = { 1L })
+        timeline.record(VideoPreparationSession(trackGeneration = 1), "old")
+        timeline.record(VideoPreparationSession(trackGeneration = 2), "new")
+        assertEquals(listOf("new"), timeline.events.map { it.stage })
+    }
+
+    @Test
+    fun `diagnostics redact signed urls and secrets`() {
+        val clean = sanitizeVideoDiagnostic(
+            "url=https://example.test/video?sig=secret token=abc cookie=xyz",
+        )
+        assertFalse(clean.contains("example.test"))
+        assertFalse(clean.contains("abc"))
+        assertFalse(clean.contains("xyz"))
+    }
+
+    @Test
+    fun `benchmark median and p95 use all samples`() {
+        val stats = videoBenchmarkStats((1L..20L).map { it * 100L })
+        assertEquals(20, stats.count)
+        assertEquals(1_050L, stats.medianMs)
+        assertEquals(1_900L, stats.p95Ms)
+    }
+}

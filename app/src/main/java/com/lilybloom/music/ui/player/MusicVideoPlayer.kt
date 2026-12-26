@@ -1,6 +1,9 @@
 package com.lilybloom.music.ui.player
 
+import android.content.Context
+import android.os.SystemClock
 import android.view.TextureView
+import java.io.File
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
@@ -162,6 +165,44 @@ object MusicVideoEngine {
 
     internal val _diagnostics = MutableStateFlow<MusicVideoDiagnosticsUi?>(null)
 
+    internal val preparationTimeline = VideoPreparationTimeline()
+    internal val _preparation = MutableStateFlow(VideoPreparationSession())
+    val preparation: StateFlow<VideoPreparationSession> = _preparation.asStateFlow()
+
+    internal fun recordPreparation(
+        readiness: VideoReadiness,
+        stage: String,
+        detail: String = "",
+        officialVideoId: String? = loadedId ?: _preparation.value.officialVideoId,
+        sourceVideoId: String? = _preparation.value.sourceVideoId,
+        queueEntryId: String? = _preparation.value.queueEntryId,
+        cap: Int = loadedCap.takeIf { it > 0 } ?: _preparation.value.cap,
+        trackGeneration: Int = _preparation.value.trackGeneration,
+    ) {
+        val next = VideoPreparationSession(
+            trackGeneration = trackGeneration,
+            sourceVideoId = sourceVideoId,
+            officialVideoId = officialVideoId,
+            queueEntryId = queueEntryId,
+            cap = cap,
+            readiness = readiness,
+            failureStage = stage.takeIf { readiness == VideoReadiness.FAILED },
+            failureReason = sanitizeVideoDiagnostic(detail).takeIf {
+                readiness == VideoReadiness.FAILED && it.isNotBlank()
+            },
+            updatedAtElapsedMs = SystemClock.elapsedRealtime(),
+        )
+        _preparation.value = next
+        preparationTimeline.record(next, stage, detail)
+        TrackLog.d(TAG, "video preparation [$stage] readiness=$readiness $detail", about = officialVideoId)
+    }
+
+    /** Local benchmark export; timeline details are sanitized before recording. */
+    fun exportPreparationBenchmark(context: Context): File =
+        File(context.filesDir, "lilybloom-video-benchmark.txt").apply {
+            writeText(preparationTimeline.exportText())
+        }
+
     /** Last load stage/failure, drawn in the player for a screenshot verdict. */
     val diagnostics: StateFlow<MusicVideoDiagnosticsUi?> = _diagnostics.asStateFlow()
 
@@ -196,9 +237,25 @@ object MusicVideoEngine {
     val aspect: StateFlow<Float> = _aspect.asStateFlow()
 
     private val controllerListener = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh(newPlay = true)
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            recordPreparation(
+                VideoReadiness.SEARCHING,
+                "audio-track-transition",
+                "reason=$reason",
+                officialVideoId = null,
+                sourceVideoId = mediaItem?.mediaId,
+            )
+            refresh(newPlay = true)
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _playing.value = isPlaying
+            if (isPlaying) {
+                recordPreparation(
+                    _preparation.value.readiness,
+                    "audio-track-start",
+                    "positionMs=${controller?.currentPosition ?: -1L}",
+                )
+            }
             sync()
         }
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) = sync()
@@ -221,6 +278,12 @@ object MusicVideoEngine {
         ) {
             this@MusicVideoEngine.decoderName = decoderName
             loadedId?.let {
+                recordPreparation(
+                    VideoReadiness.BUFFERING,
+                    "decoder-init",
+                    "decoder=$decoderName initMs=$initializationDurationMs",
+                    officialVideoId = it,
+                )
                 diag(it, "decoder-init", "decoder=$decoderName initMs=$initializationDurationMs")
             }
         }
@@ -243,6 +306,22 @@ object MusicVideoEngine {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (!sourceIsCurrent()) return
+            when (playbackState) {
+                Player.STATE_BUFFERING -> recordPreparation(
+                    VideoReadiness.BUFFERING,
+                    "buffering-start",
+                    "bufferedMs=${player?.bufferedPosition ?: -1L} bufferedDurationMs=${player?.totalBufferedDuration ?: -1L}",
+                )
+                Player.STATE_READY -> recordPreparation(
+                    if (top() != null && (player?.videoSize?.width ?: 0) > 0) {
+                        VideoReadiness.READY_TO_RENDER
+                    } else {
+                        VideoReadiness.PLAYER_READY
+                    },
+                    "player-state-ready",
+                    "surface=${top() != null} videoSize=${player?.videoSize?.width}x${player?.videoSize?.height}",
+                )
+            }
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
                 seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)

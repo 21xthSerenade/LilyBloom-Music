@@ -31,6 +31,13 @@ internal fun MusicVideoEngine.load(videoId: String) {
         )
     }
     triedFormats += "cap=${cap}p"
+    recordPreparation(
+        VideoReadiness.RESOLVING_STREAM,
+        "stream-resolve-start",
+        "cap=${cap}p cached=${cachedStream(videoId, cap) != null}",
+        officialVideoId = videoId,
+        cap = cap,
+    )
     diag(videoId, "resolving", "asking InnerTubeX for a video stream")
     loadJob = scope.launch {
         val stream = try {
@@ -45,6 +52,13 @@ internal fun MusicVideoEngine.load(videoId: String) {
             attempts.forEach { a ->
                 TrackLog.w(TAG, "video: ${a.profileId} (${a.clientName}): ${a.outcome}", about = videoId)
             }
+            recordPreparation(
+                VideoReadiness.FAILED,
+                "stream-resolve-failed",
+                "${e.reason}",
+                officialVideoId = videoId,
+                cap = cap,
+            )
             diag(
                 videoId, "resolve-failed",
                 "${e.reason}: ${e.message}" +
@@ -69,6 +83,13 @@ internal fun MusicVideoEngine.load(videoId: String) {
         } catch (e: Exception) {
             if (generation != loadGeneration) return@launch
             TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
+            recordPreparation(
+                VideoReadiness.FAILED,
+                "stream-resolve-failed",
+                e.javaClass.simpleName,
+                officialVideoId = videoId,
+                cap = cap,
+            )
             diag(videoId, "resolve-error", "${e.javaClass.simpleName}: ${e.message}")
             loadedId = null
             _unavailable.value = _unavailable.value + videoId
@@ -76,12 +97,26 @@ internal fun MusicVideoEngine.load(videoId: String) {
         }
         if (generation != loadGeneration) return@launch
         if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
+            recordPreparation(
+                VideoReadiness.FAILED,
+                "stream-resolved-unusable",
+                "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}",
+                officialVideoId = videoId,
+                cap = cap,
+            )
             diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
             rememberNoPicture(videoId)
             loadedId = null
             return@launch
         }
         val exo = player ?: return@launch
+        recordPreparation(
+            VideoReadiness.STREAM_RESOLVED,
+            "stream-resolved",
+            "height=${stream.height} mime=${stream.mimeType} profile=${stream.profileId}",
+            officialVideoId = videoId,
+            cap = cap,
+        )
         loadedStream = stream
         val upstream = OkHttpDataSource.Factory(Http.client)
             .setDefaultRequestProperties(stream.headers)
@@ -117,9 +152,23 @@ internal fun MusicVideoEngine.load(videoId: String) {
             "stream ${stream.height}p ${stream.mimeType} profile=${stream.profileId} " +
                 "aspect=${stream.aspect} heights=${stream.heights} start=${start}ms",
         )
+        recordPreparation(
+            VideoReadiness.PREPARING_MEDIA,
+            "media-source-created",
+            "progressive=$progressive startMs=$start",
+            officialVideoId = videoId,
+            cap = cap,
+        )
         sourceGeneration = generation
         exo.setMediaSource(source, start + seekLeadMs)
         exo.playWhenReady = controller?.isPlaying == true
+        recordPreparation(
+            VideoReadiness.PREPARING_MEDIA,
+            "prepare-start",
+            "startMs=$start surface=${top() != null}",
+            officialVideoId = videoId,
+            cap = cap,
+        )
         exo.prepare()
         // Confirm the frame from the load itself, not only from a surface
         // claim: the surface may already be claimed, and a decoder that
@@ -163,6 +212,12 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 nextCapCached = nextCap != null &&
                     cachedStream(videoId, nextCap) != null,
                 ladderSize = LADDER.size,
+            )
+            recordPreparation(
+                VideoReadiness.BUFFERING,
+                "watchdog-timeout",
+                "action=$action bufferedMs=$buffered previousMs=$previousBuffered extensions=$extensions",
+                officialVideoId = videoId,
             )
             diag(
                 videoId, "watchdog-timeout",

@@ -27,6 +27,15 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         }
     }
     val exo = ensurePlayer(app)
+    recordPreparation(
+        if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
+            VideoReadiness.READY_TO_RENDER
+        } else {
+            _preparation.value.readiness
+        },
+        "surface-attached",
+        "priority=$priority state=${exo.playbackState}",
+    )
     if (top() === view) {
         _frameOn.value = null
         exo.setVideoTextureView(view)
@@ -35,6 +44,11 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
     }
     refresh()
     return release@{
+        recordPreparation(
+            _preparation.value.readiness,
+            "surface-detached",
+            "priority=$priority",
+        )
         val wasTop = top() === view
         surfaces.removeAll { it.view === view }
         if (!wasTop) return@release
@@ -89,6 +103,16 @@ internal fun MusicVideoEngine.confirmFirstFrame(
     if (!firstFrameGate.tryConfirm(generation, loadGeneration, loadedId, id)) return false
     _frameOn.value = view ?: top()
     _shownVideoId.value = id
+    recordPreparation(
+        if (how == "frame rendered") {
+            VideoReadiness.FIRST_FRAME_RENDERED
+        } else {
+            VideoReadiness.READY_TO_RENDER
+        },
+        if (how == "frame rendered") "first-frame-rendered" else "ready-frame-poll",
+        "how=$how generation=$generation",
+        officialVideoId = id,
+    )
     oneTimeFirstFrame()
     diag(id, "first-frame", "$how ${player?.videoSize?.width}x${player?.videoSize?.height}")
     watchdogRetried.remove(id)

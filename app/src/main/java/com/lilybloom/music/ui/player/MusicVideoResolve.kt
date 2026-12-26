@@ -73,12 +73,35 @@ internal fun MusicVideoEngine.resolveSingleFlight(
  */
 internal suspend fun MusicVideoEngine.resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
     val refusedHere = refused[videoId].orEmpty()
+    recordPreparation(
+        VideoReadiness.RESOLVING_STREAM,
+        "resolver-attempt-start",
+        "path=innertubex cap=${cap}p",
+        officialVideoId = videoId,
+        cap = cap,
+    )
     return try {
         val found = withVisionOsFallback(
             videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE,
         )
-        if (found != null) return found
+        if (found != null) {
+            recordPreparation(
+                VideoReadiness.STREAM_RESOLVED,
+                "resolver-attempt-end",
+                "path=innertubex result=found height=${found.height}",
+                officialVideoId = videoId,
+                cap = cap,
+            )
+            return found
+        }
         if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) return null
+        recordPreparation(
+            VideoReadiness.RESOLVING_STREAM,
+            "resolver-attempt-start",
+            "path=newpipe cap=${cap}p",
+            officialVideoId = videoId,
+            cap = cap,
+        )
         TrackLog.w(TAG, "video: InnerTubeX returned no picture; asking NewPipe", about = videoId)
         try {
             StreamResolver.newPipeVideo(videoId, cap)
@@ -134,6 +157,13 @@ internal suspend fun MusicVideoEngine.withVisionOsFallback(
         return@coroutineScope early.getOrThrow()
     }
 
+    recordPreparation(
+        VideoReadiness.RESOLVING_STREAM,
+        "resolver-attempt-start",
+        "path=visionos cap=${cap}p delayMs=$VISIONOS_DELAY_MS",
+        officialVideoId = videoId,
+        cap = cap,
+    )
     TrackLog.d(
         TAG,
         if (early == null) "video: nothing after ${VISIONOS_DELAY_MS}ms; asking visionOS alongside"
@@ -212,6 +242,13 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
  */
 fun MusicVideoEngine.prefetch(videoId: String) {
     val cap = capFor(videoId, ignoreMiniSurface = true)
+    recordPreparation(
+        VideoReadiness.CANDIDATE_FOUND,
+        "video-candidate-found",
+        "cap=${cap}p",
+        officialVideoId = videoId,
+        cap = cap,
+    )
     cachedStream(videoId, cap)?.let { stream ->
         if (stream.aspect >= MIN_VIDEO_ASPECT) prefetchWarmHead(stream, cap)
         return
