@@ -27,7 +27,7 @@ class MusicVideoEngineParityTest {
     }
 
     @Test
-    fun `main lifecycle constants and HD default stay restored`() {
+    fun `main lifecycle constants HD default and eager buffer stay restored`() {
         val text = engine()
         assertTrue(text.contains("SEEK_DRIFT_MS = 900L"))
         assertTrue(text.contains("SYNC_EVERY_MS = 250L"))
@@ -35,7 +35,9 @@ class MusicVideoEngineParityTest {
         assertTrue(text.contains("FIRST_FRAME_TIMEOUT_MS = 8_000L"))
         assertTrue(text.contains("AUTO_HEIGHT = 720"))
         assertTrue(text.contains("MINI_HEIGHT = 144"))
-        assertTrue(text.contains("setBufferDurationsMs(15_000, 50_000, 1_000, 2_000)"))
+        // Deliberate eager startup policy from a8a37ae3d: playback/rebuffer
+        // thresholds are 500/1_500 ms while min/max buffers stay 15/50 s.
+        assertTrue(text.contains("setBufferDurationsMs(15_000, 50_000, 500, 1_500)"))
     }
 
     @Test
