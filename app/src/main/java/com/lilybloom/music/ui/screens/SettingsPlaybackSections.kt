@@ -23,7 +23,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.NerdStats
 import com.lilybloom.music.data.settings.AppSettings
+import android.net.Uri
 import com.lilybloom.music.data.settings.DownloadLocation
+import com.lilybloom.music.download.DownloadStoreSaf
 import com.lilybloom.music.data.settings.OutputPcmMode
 import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.playback.AudioOutputStatus
@@ -104,6 +106,8 @@ internal fun SettingsDownloadsPlaybackSections(
                 .collectAsStateWithLifecycle()
             val customFolderName by AppSettings.customDownloadFolderName
                 .collectAsStateWithLifecycle()
+            val customFolderUri by AppSettings.customDownloadTreeUri
+                .collectAsStateWithLifecycle()
             val locationLabel = stringResource(
                 when (downloadLocation) {
                     DownloadLocation.PRIVATE -> R.string.download_location_private
@@ -118,9 +122,15 @@ internal fun SettingsDownloadsPlaybackSections(
                     DownloadLocation.PRIVATE ->
                         stringResource(R.string.download_location_private_detail)
                     DownloadLocation.MUSIC -> stringResource(R.string.download_location_music_detail)
-                    DownloadLocation.CUSTOM_FOLDER -> customFolderName.ifBlank {
-                        stringResource(R.string.download_location_unavailable)
-                    }
+                    DownloadLocation.CUSTOM_FOLDER ->
+                        if (customFolderUri.isBlank()) {
+                            stringResource(R.string.download_location_unavailable)
+                        } else {
+                            DownloadStoreSaf.displayName(
+                                Uri.parse(customFolderUri),
+                                customFolderName,
+                            )
+                        }
                 },
                 value = locationLabel,
                 onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_LOCATION) },

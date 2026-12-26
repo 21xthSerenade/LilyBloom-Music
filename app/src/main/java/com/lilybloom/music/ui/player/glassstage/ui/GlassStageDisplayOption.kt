@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.artworkAt
 
 @Composable
 internal fun GlassStageDisplayOption(
@@ -62,7 +61,7 @@ internal fun GlassStageDisplayOption(
                     RoundedCornerShape(14.dp),
                 ),
         ) {
-            AsyncImage(rememberGlassArtRequest(song.artworkAt(720), 720), null, contentScale = ContentScale.Crop,
+            AsyncImage(rememberGlassArtRequest(GlassStageArtworkPolicy.coverUrl(song, 720), 720), null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize())
             if (landscape) {
                 Row(

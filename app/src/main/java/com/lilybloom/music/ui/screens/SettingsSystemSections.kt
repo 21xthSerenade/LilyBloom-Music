@@ -147,11 +147,20 @@ internal fun SettingsSystemDataSections(
         // selected number is what the screen is doing.
         val settingsView = LocalView.current
         var actualRefreshRate by remember(settingsView) {
-            mutableIntStateOf(settingsView.display?.refreshRate?.roundToInt() ?: 0)
+            mutableIntStateOf(
+                settingsView.display?.refreshRate?.roundToInt()
+                    ?: settingsView.context.getSystemService(DisplayManager::class.java)
+                        ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+                        ?.refreshRate?.roundToInt()
+                    ?: 0,
+            )
         }
         DisposableEffect(settingsView) {
             fun refreshActual() {
-                settingsView.display?.refreshRate?.roundToInt()?.let {
+                val display = settingsView.display
+                    ?: settingsView.context.getSystemService(DisplayManager::class.java)
+                        ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+                display?.refreshRate?.roundToInt()?.let {
                     actualRefreshRate = it
                 }
             }
@@ -167,7 +176,10 @@ internal fun SettingsSystemDataSections(
                 override fun onDisplayAdded(displayId: Int) = Unit
                 override fun onDisplayRemoved(displayId: Int) = Unit
                 override fun onDisplayChanged(displayId: Int) {
-                    if (displayId == settingsView.display?.displayId) refreshActual()
+                    // Any change: the view may have moved displays, in
+                    // which case filtering on its old display id would
+                    // leave the row showing that display's rate.
+                    refreshActual()
                 }
             }
             displayManager?.registerDisplayListener(

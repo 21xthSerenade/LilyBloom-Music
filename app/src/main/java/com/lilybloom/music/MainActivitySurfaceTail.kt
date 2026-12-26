@@ -33,7 +33,10 @@ import com.lilybloom.music.ui.MainViewModel
 import com.lilybloom.music.ui.components.topBarContentPadding
 import com.lilybloom.music.ui.navigation.AppNavigator
 import com.lilybloom.music.ui.navigation.AppRoute
+import com.lilybloom.music.ui.player.GlassStageMode
+import com.lilybloom.music.ui.player.findGlassStageActivity
 import com.lilybloom.music.ui.player.rememberArtworkColors
+import com.lilybloom.music.ui.player.storedPlayerMode
 import com.lilybloom.music.ui.replay.ReplayHeroCard
 import com.lilybloom.music.ui.replay.ReplayState
 import com.lilybloom.music.ui.replay.ReplayStoryPage
@@ -197,14 +200,36 @@ internal fun rememberSurfaceTailState(
     var showGlassStage by showGlassStageState
     val glassStageDirectState = remember { mutableStateOf(false) }
     var glassStageDirect by glassStageDirectState
+    // The forced player orientation belongs to the player alone:
+    // expanding reapplies the remembered mode, and closing the player
+    // (with Glass Stage not up) hands orientation back to the sensor,
+    // so Classic or Portrait never leaks into the rest of the app.
     LaunchedEffect(showNowPlaying) {
+        val activity = context.findGlassStageActivity()
         if (showNowPlaying) {
-            val lastMode = context.getSharedPreferences("glass_stage", android.content.Context.MODE_PRIVATE)
-                .getString("last_mode", null)
-            if (lastMode == "GlassStage") {
-                glassStageDirect = true
-                showGlassStage = true
+            when (storedPlayerMode(
+                context.getSharedPreferences("glass_stage", android.content.Context.MODE_PRIVATE)
+                    .getString("last_mode", null),
+            )) {
+                GlassStageMode.GlassStage -> {
+                    glassStageDirect = true
+                    showGlassStage = true
+                }
+                GlassStageMode.Classic -> activity?.requestedOrientation =
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                GlassStageMode.Portrait -> activity?.requestedOrientation =
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                null -> Unit
             }
+        } else if (!showGlassStage) {
+            activity?.requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+    LaunchedEffect(showGlassStage) {
+        if (!showGlassStage && !showNowPlaying) {
+            context.findGlassStageActivity()?.requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 

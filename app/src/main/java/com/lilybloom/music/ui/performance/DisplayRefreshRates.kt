@@ -29,10 +29,17 @@ internal data class PerformanceDisplayMode(
             .distinctBy { it.roundToInt() }
 }
 
-/** A concrete mode plus the exact rate to request inside it. */
+/**
+ * A concrete mode plus the exact rate to request inside it.
+ * [alternativeRate] marks a seamless rate of the mode rather than
+ * its primary rate: the two are requested through different window
+ * fields, and asking for the mode alone leaves the panel at its
+ * primary rate.
+ */
 internal data class ResolvedPerformanceDisplayMode(
     val modeId: Int,
     val refreshRateHz: Float,
+    val alternativeRate: Boolean = false,
 ) {
     val refreshRateLabel: Int get() = refreshRateHz.roundToInt()
 }
@@ -96,7 +103,11 @@ internal fun resolvePerformanceDisplayMode(
             .thenByDescending { it.mode.physicalWidth.toLong() * it.mode.physicalHeight }
             .thenBy { it.mode.modeId },
     ) ?: return null
-    return ResolvedPerformanceDisplayMode(best.mode.modeId, best.rateHz)
+    return ResolvedPerformanceDisplayMode(
+        modeId = best.mode.modeId,
+        refreshRateHz = best.rateHz,
+        alternativeRate = best.rateHz.roundToInt() != best.mode.refreshRateHz.roundToInt(),
+    )
 }
 
 private fun Display?.performanceDisplayModes(): List<PerformanceDisplayMode> =

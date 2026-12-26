@@ -43,6 +43,7 @@ internal fun rememberGlassStagePrefs(context: Context): SharedPreferences {
 internal class GlassStageWindowActions(
     val exitToPortrait: () -> Unit,
     val classicLandscape: () -> Unit,
+    val dismissSheet: () -> Unit,
 )
 
 @Composable
@@ -50,7 +51,7 @@ internal fun rememberGlassStageWindow(
     context: Context,
     prefs: SharedPreferences,
     stage: GlassStageStage,
-    lastMode: GlassStageMode,
+    sheetOrigin: GlassStageMode,
     showModeMenu: Boolean,
     showModelConfirm: Boolean,
     photo: GlassStagePhoto,
@@ -89,6 +90,16 @@ internal fun rememberGlassStageWindow(
         exiting = true
         forceOrientation(landscape = outcome.landscape)
         onClassic()
+    }
+    fun dismissSheet() {
+        // Cancelling returns to the mode the sheet was opened from
+        // and writes nothing: the remembered mode and the forced
+        // orientation are exactly what they were before it opened.
+        exiting = true
+        when (playerModeSheetDismiss(sheetOrigin).mode) {
+            GlassStageMode.Classic -> onClassic()
+            else -> onClose()
+        }
     }
     DisposableEffect(stage) {
         if (stage != GlassStageStage.Display) forceOrientation(landscape = true)
@@ -142,10 +153,8 @@ internal fun rememberGlassStageWindow(
             GlassStageBackAction.Exit -> {
                 // Back on the mode sheet cancels it, staying in the mode
                 // it was opened from; Back on Glass Stage itself exits.
-                if (stage == GlassStageStage.Display &&
-                    playerModeSheetDismiss(lastMode).mode == GlassStageMode.Classic
-                ) {
-                    classicLandscape()
+                if (stage == GlassStageStage.Display) {
+                    dismissSheet()
                 } else {
                     exitToPortrait()
                 }
@@ -153,5 +162,5 @@ internal fun rememberGlassStageWindow(
         }
     }
 
-    return GlassStageWindowActions(::exitToPortrait, ::classicLandscape)
+    return GlassStageWindowActions(::exitToPortrait, ::classicLandscape, ::dismissSheet)
 }

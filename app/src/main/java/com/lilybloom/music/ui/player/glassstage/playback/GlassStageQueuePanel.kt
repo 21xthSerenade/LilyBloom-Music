@@ -161,7 +161,6 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.artworkAt
 import android.widget.Toast
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
@@ -236,7 +235,7 @@ internal fun GlassStageQueueColumn(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    AsyncImage(rememberGlassArtRequest(item.artworkAt(192), 192), null, contentScale = ContentScale.Crop,
+                    AsyncImage(rememberGlassArtRequest(GlassStageArtworkPolicy.coverUrl(item, 192), 192), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)))
                     Column(Modifier.weight(1f)) {
                         Text(item.title, color = Color.White, maxLines = 1,

@@ -17,10 +17,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -49,12 +52,22 @@ internal val TopPickShape = RoundedCornerShape(12.dp)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
+/**
+ * What the row is showing, card by card: a refresh that swaps any
+ * card's identity is a new showing, while the same picks in a new
+ * list instance are not.
+ */
+internal fun topPicksContentKey(picks: List<TopPick>): String =
+    picks.joinToString(separator = "|") { pick ->
+        "${pick.kind}:${pick.title}:${pick.browseId}:${pick.artistBrowseId}:${pick.mood}"
+    }
+
 @Composable
 internal fun TopPicksShelf(
     picks: List<TopPick>,
     /** The account's name, for "Kushagra's Station". */
     listenerName: String?,
-    /** The card, and the title it was showing — the station's name for the queue. */
+    /** The card, and the title it was showing: the station's name for the queue. */
     onClick: (TopPick, String) -> Unit,
     onLongPress: ((TopPick) -> Unit)?,
 ) {
@@ -70,6 +83,16 @@ internal fun TopPicksShelf(
             .collect { (scrolling, next) -> if (!scrolling) owner.intValue = next }
     }
     val shineEpoch = rememberSaveable { mutableIntStateOf(0) }
+    // Refreshed picks are a new showing: without a new epoch, a card
+    // whose index/kind/title survived the refresh kept its spent
+    // epoch and never swept. Keyed on content, so a recomposition or
+    // a return down the feed with the same picks does not re-sweep.
+    val picksKey = remember(picks) { topPicksContentKey(picks) }
+    var shownPicksKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(picksKey) {
+        if (shownPicksKey != null && shownPicksKey != picksKey) shineEpoch.intValue++
+        shownPicksKey = picksKey
+    }
     LaunchedEffect(rowState) {
         var wasScrolling = false
         snapshotFlow { rowState.isScrollInProgress }

@@ -34,7 +34,7 @@ internal fun GlassStageSheet(
     coverReady: String?,
     visualPolicy: VisualPerformancePolicy,
     onCoverReady: () -> Unit,
-    lastMode: GlassStageMode,
+    originMode: GlassStageMode,
     onUpright: () -> Unit,
     onClassic: () -> Unit,
     onGlassStage: () -> Unit,
@@ -81,7 +81,7 @@ internal fun GlassStageSheet(
             GlassStageStage.Display -> {
                 GlassStageDisplaySheet(
                     song = song,
-                    selectedMode = lastMode,
+                    selectedMode = originMode,
                     onUpright = onUpright,
                     onClassic = onClassic,
                     onGlassStage = onGlassStage,

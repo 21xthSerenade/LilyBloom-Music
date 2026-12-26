@@ -4,7 +4,9 @@ import com.lilybloom.music.ui.performance.PerformanceDisplayMode
 import com.lilybloom.music.ui.performance.resolvePerformanceDisplayMode
 import com.lilybloom.music.ui.performance.supportedPerformanceRefreshRates
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DisplayRefreshRatesTest {
@@ -63,8 +65,31 @@ class DisplayRefreshRatesTest {
         val resolved = resolvePerformanceDisplayMode(ltpo, 1, 60)
         assertEquals(1, resolved?.modeId)
         assertEquals(60f, resolved?.refreshRateHz)
+        // Marked alternative: requested as a preferred refresh rate,
+        // not by mode id, which would ignore the rate and stay at 120.
+        assertTrue(resolved?.alternativeRate == true)
+        assertTrue(resolvePerformanceDisplayMode(ltpo, 1, 90)?.alternativeRate == true)
+        assertFalse(resolvePerformanceDisplayMode(ltpo, 1, 120)?.alternativeRate == true)
         assertEquals(90, resolvePerformanceDisplayMode(ltpo, 1, 90)?.refreshRateLabel)
         assertEquals(listOf(60, 90, 120), supportedPerformanceRefreshRates(ltpo, 1))
+    }
+
+    @Test
+    fun `primary rate of another mode is not an alternative rate`() {
+        // From the 90 mode, 60 is reachable both as the 120 mode's
+        // seamless alternative and as its own primary mode; whichever
+        // is picked, the flag must say how it has to be requested.
+        val modes = listOf(
+            mode(1, 1080, 2400, 120f, alternatives = listOf(60f)),
+            mode(2, 1080, 2400, 90f),
+            mode(3, 1080, 2400, 60f),
+        )
+        val resolved = resolvePerformanceDisplayMode(modes, 2, 60)
+        assertEquals(60, resolved?.refreshRateLabel)
+        assertEquals(1, resolved?.modeId)
+        assertTrue(resolved?.alternativeRate == true)
+        // And a primary-only panel never flags its rates alternative.
+        assertFalse(resolvePerformanceDisplayMode(phoneModes, 3, 60)?.alternativeRate == true)
     }
 
     @Test

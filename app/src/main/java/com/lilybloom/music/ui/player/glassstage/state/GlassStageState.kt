@@ -299,12 +299,38 @@ internal fun playerModeSelection(selected: GlassStageMode): PlayerModeOutcome =
 
 /**
  * Dismissing the mode sheet without choosing (outside tap or Back)
- * changes nothing: the player stays in [current], so cancelling out
- * of the sheet in Classic must not throw it back to Portrait or
- * overwrite the remembered mode.
+ * changes nothing: the player stays in [origin], the mode the sheet
+ * was opened from. That is not the remembered mode: the two differ
+ * whenever the player was rotated by hand, or expanded before the
+ * remembered mode was reapplied, and cancelling must neither throw
+ * the player into the remembered mode nor overwrite it.
  */
-internal fun playerModeSheetDismiss(current: GlassStageMode): PlayerModeOutcome =
-    playerModeSelection(current)
+internal fun playerModeSheetDismiss(origin: GlassStageMode): PlayerModeOutcome =
+    playerModeSelection(origin)
+
+/**
+ * The mode the mode sheet is being opened from, captured when it
+ * opens. [sideways] is the player already in its landscape shape;
+ * a forced landscape request counts too, because Classic chosen a
+ * moment ago may still be rotating when the sheet opens.
+ */
+internal fun playerSheetOrigin(sideways: Boolean, requestedOrientation: Int): GlassStageMode =
+    if (sideways || requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
+        requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ||
+        requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+    ) {
+        GlassStageMode.Classic
+    } else {
+        GlassStageMode.Portrait
+    }
+
+/**
+ * The remembered player mode to reapply when the player expands, or
+ * null when none was ever chosen: an untouched player keeps following
+ * the sensor instead of being locked to the default Portrait.
+ */
+internal fun storedPlayerMode(raw: String?): GlassStageMode? =
+    GlassStageMode.entries.firstOrNull { it.name == raw }
 
 internal enum class GlassStagePanelTab { Lyrics, UpNext }
 internal enum class GlassStageDepthState { Idle, Loading, Success, Failed, Cancelled }

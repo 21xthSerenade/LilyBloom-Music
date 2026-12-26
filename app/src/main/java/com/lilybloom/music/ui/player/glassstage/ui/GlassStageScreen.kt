@@ -14,7 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.lilybloom.music.sharedui.resources.Res as SharedRes
 import com.lilybloom.music.sharedui.resources.lyrics_already_in_language
 import com.lilybloom.music.sharedui.resources.lyrics_already_romanized
@@ -24,7 +26,6 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.translationLanguageName
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.PLAYER_ART_PX
-import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
@@ -78,6 +79,21 @@ fun GlassStageHost(
     var lastMode by remember { mutableStateOf(
         runCatching { GlassStageMode.valueOf(prefs.getString("last_mode", null) ?: "") }
             .getOrDefault(GlassStageMode.Portrait)) }
+    // Where this sheet was opened from, captured once: dismissal and
+    // the sheet's selected option answer to the origin, not to the
+    // remembered mode, which the player may not currently be in.
+    val configuration = LocalConfiguration.current
+    val sheetOrigin = remember {
+        playerSheetOrigin(
+            sideways = landscapePlayerAvailable(
+                configuration.screenWidthDp.dp,
+                configuration.screenHeightDp.dp,
+            ),
+            requestedOrientation = context.findGlassStageActivity()
+                ?.requestedOrientation
+                ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+        )
+    }
     var style = GlassStageStyle.Liquid
     var source by remember { mutableStateOf(
         runCatching { GlassStageSource.valueOf(prefs.getString("source", null) ?: "") }
@@ -122,8 +138,10 @@ fun GlassStageHost(
     } else {
         GlassStageStyle.Liquid
     }
-    LaunchedEffect(lastMode, source, depth, motion3d, panelTab) {
-        prefs.edit().putString("last_mode", lastMode.name).putString("source", source.name)
+    // last_mode is written only by an explicit mode choice, never by
+    // opening or cancelling the sheet.
+    LaunchedEffect(source, depth, motion3d, panelTab) {
+        prefs.edit().putString("source", source.name)
             .putBoolean("depth", depth).putBoolean("motion3d", motion3d)
             .putString("panel_tab", panelTab.name).apply()
     }
@@ -308,7 +326,7 @@ fun GlassStageHost(
     }
 
     val windowActions = rememberGlassStageWindow(
-        context = context, prefs = prefs, stage = stage, lastMode = lastMode,
+        context = context, prefs = prefs, stage = stage, sheetOrigin = sheetOrigin,
         showModeMenu = showModeMenu, showModelConfirm = showModelConfirm,
         photo = photo, onClose = onClose, onClassic = onClassic,
         setLastMode = { lastMode = it },
@@ -347,7 +365,9 @@ fun GlassStageHost(
     val sheetBackdrop = rememberLayerBackdrop()
     val coverRequest = rememberGlassCoverRequest(song)
     var coverReadyUrl by uiState.coverReadyUrlState
-    val coverReady = coverReadyUrl?.takeIf { it == song.artworkAt(PLAYER_ART_PX) }
+    val coverReady = coverReadyUrl?.takeIf {
+        it == GlassStageArtworkPolicy.coverUrl(song, PLAYER_ART_PX)
+    }
     val visualPolicy = rememberVisualPerformancePolicy()
     if (stage != GlassStageStage.Active) {
         GlassStageSheet(
@@ -359,8 +379,8 @@ fun GlassStageHost(
             coverRequest = coverRequest,
             coverReady = coverReady,
             visualPolicy = visualPolicy,
-            onCoverReady = { coverReadyUrl = song.artworkAt(PLAYER_ART_PX) },
-            lastMode = lastMode,
+            onCoverReady = { coverReadyUrl = GlassStageArtworkPolicy.coverUrl(song, PLAYER_ART_PX) },
+            originMode = sheetOrigin,
             onUpright = { exitToPortrait() },
             onClassic = { classicLandscape() },
             onGlassStage = {
@@ -370,14 +390,9 @@ fun GlassStageHost(
                 stage = GlassStageStage.Active
             },
             // Cancelling the sheet stays in the mode it was opened
-            // from; only an explicit Portrait choice leaves Classic.
-            onDismiss = {
-                when (playerModeSheetDismiss(lastMode).mode) {
-                    GlassStageMode.Classic -> classicLandscape()
-                    GlassStageMode.GlassStage -> stage = GlassStageStage.Active
-                    GlassStageMode.Portrait -> exitToPortrait()
-                }
-            },
+            // from and leaves the remembered mode untouched; only an
+            // explicit choice changes either.
+            onDismiss = { windowActions.dismissSheet() },
             depth = depth,
             motion3d = motion3d,
             onApplySetup = { newSource, newDepth, newMotion, calibrate ->
@@ -437,7 +452,7 @@ fun GlassStageHost(
         calibrateRequest = calibrateRequest,
         visualPolicy = visualPolicy,
         coverReady = coverReady,
-        onCoverReady = { coverReadyUrl = song.artworkAt(PLAYER_ART_PX) },
+        onCoverReady = { coverReadyUrl = GlassStageArtworkPolicy.coverUrl(song, PLAYER_ART_PX) },
         style = style,
         isPlaying = isPlaying,
         positionState = positionState,

@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
@@ -57,8 +58,8 @@ import kotlin.math.sin
 /**
  * One shine sweep across the laminated skin: 0 at the card's left edge.
  *
- * A sweep belongs to an epoch — the shelf first showing, then each time
- * the row comes to rest — and a card spends each epoch once. The spent
+ * A sweep belongs to an epoch: the shelf first showing, then each time
+ * the row comes to rest: and a card spends each epoch once. The spent
  * epoch is saveable, so a card disposed down the feed and composed again
  * on the way back does not sweep again for the same rest; nor does one
  * composed in the feed's prefetch sweep while it is still out of the
@@ -75,7 +76,10 @@ internal fun rememberLaminatedShine(
     val motion = LocalArtworkMotion.current
     val scrolling = LocalArtworkScrolling.current
     var shoneEpoch by rememberSaveable { mutableIntStateOf(-1) }
-    LaunchedEffect(motion) {
+    // Every captured input is a key: a card reused at a new index, or
+    // a row/visibility/scrolling source swapped under it, must not
+    // keep judging eligibility by the stale one.
+    LaunchedEffect(motion, index, rowState, shineEpoch, visibility, scrolling) {
         if (!motion) {
             shine.snapTo(1f)
             return@LaunchedEffect
@@ -94,8 +98,17 @@ internal fun rememberLaminatedShine(
                 return@collectLatest
             }
             shoneEpoch = epoch
-            shine.snapTo(0f)
-            shine.animateTo(1f, tween(SHINE_SWEEP_MS, easing = FastOutSlowInEasing))
+            try {
+                shine.snapTo(0f)
+                shine.animateTo(1f, tween(SHINE_SWEEP_MS, easing = FastOutSlowInEasing))
+            } finally {
+                // A new epoch (or motion switching off) cancels the
+                // sweep mid-band; without this the band froze on the
+                // card until some later epoch happened to sweep it.
+                if (shine.value < 1f) {
+                    withContext(kotlinx.coroutines.NonCancellable) { shine.snapTo(1f) }
+                }
+            }
         }
     }
     return shine.asState()
@@ -115,7 +128,7 @@ private const val SHINE_SWEEP_MS = 950
 /**
  * The laminated skin itself: a clear frame and a faint diagonal reflection,
  * kept as a finished picture, with the shine sweeping in a layer of its
- * own above it. The sweep therefore redraws only its own band — not the
+ * own above it. The sweep therefore redraws only its own band: not the
  * reflection and the iridescence beneath it, and not the artwork and
  * caption sharing the card's layer beneath it.
  */

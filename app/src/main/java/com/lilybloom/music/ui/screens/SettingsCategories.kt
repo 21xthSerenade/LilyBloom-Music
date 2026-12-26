@@ -2,6 +2,8 @@ package com.lilybloom.music.ui.screens
 
 import com.lilybloom.music.ui.icons.SfIcons
 import androidx.annotation.StringRes
+import android.app.Activity
+import android.net.Uri
 import android.provider.Settings
 import android.content.Intent
 import android.widget.Toast
@@ -276,8 +278,28 @@ fun SettingsChoicePage(
                 val folderPicker = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult(),
                 ) { result ->
+                    if (result.resultCode != Activity.RESULT_OK) {
+                        return@rememberLauncherForActivityResult
+                    }
                     val folder = result.data?.data
-                    if (folder == null) return@rememberLauncherForActivityResult
+                        ?: return@rememberLauncherForActivityResult
+                    fun unavailable() {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.download_location_unavailable),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    // The tree must be a writable folder that is reachable
+                    // now, checked before the grant is persisted so a
+                    // rejected pick never replaces a working folder. The
+                    // persist call below is the proof of the grant itself;
+                    // some pickers do not repeat its flags in the result.
+                    val label = DownloadStoreSaf.validateTree(context, folder)
+                    if (label == null) {
+                        unavailable()
+                        return@rememberLauncherForActivityResult
+                    }
                     val granted = runCatching {
                         context.contentResolver.takePersistableUriPermission(
                             folder,
@@ -286,17 +308,10 @@ fun SettingsChoicePage(
                         )
                     }.isSuccess
                     if (!granted) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.download_location_unavailable),
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        unavailable()
                         return@rememberLauncherForActivityResult
                     }
-                    AppSettings.setCustomDownloadFolder(
-                        folder.toString(),
-                        DownloadStoreSaf.displayName(context, folder),
-                    )
+                    AppSettings.setCustomDownloadFolder(folder.toString(), label)
                     onChosen()
                 }
                 ChoiceGroup(
@@ -317,9 +332,18 @@ fun SettingsChoicePage(
                                 stringResource(R.string.download_location_private_detail)
                             DownloadLocation.MUSIC ->
                                 stringResource(R.string.download_location_music_detail)
-                            DownloadLocation.CUSTOM_FOLDER -> customFolderName.ifBlank {
-                                stringResource(R.string.download_location_custom_detail)
-                            }
+                            DownloadLocation.CUSTOM_FOLDER ->
+                                if (customFolderUri.isBlank()) {
+                                    stringResource(R.string.download_location_custom_detail)
+                                } else {
+                                    // Named from the tree itself, so a folder
+                                    // chosen before labels were honest is
+                                    // corrected without picking it again.
+                                    DownloadStoreSaf.displayName(
+                                        Uri.parse(customFolderUri),
+                                        customFolderName,
+                                    )
+                                }
                         }
                     },
                     footer = stringResource(R.string.download_location_footer),
@@ -327,7 +351,17 @@ fun SettingsChoicePage(
                     when {
                         location == DownloadLocation.CUSTOM_FOLDER &&
                             (customFolderUri.isBlank() || selected == DownloadLocation.CUSTOM_FOLDER) ->
-                            folderPicker.launch(DownloadStoreSaf.sdMusicPickerIntent(context))
+                            // A device without a documents picker must not
+                            // crash Settings for tapping this row.
+                            runCatching {
+                                folderPicker.launch(DownloadStoreSaf.sdMusicPickerIntent(context))
+                            }.onFailure {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.download_location_unavailable),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                         else -> {
                             AppSettings.setDownloadLocation(location)
                             onChosen()

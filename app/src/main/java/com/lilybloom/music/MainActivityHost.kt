@@ -201,19 +201,22 @@ class MainActivity : AppCompatActivity() {
             display?.displayId,
             resolved?.modeId,
             resolved?.refreshRateHz,
+            resolved?.alternativeRate,
         ).joinToString(":")
     }
 
     /**
-     * Requests the selected refresh rate as a concrete display mode at
-     * the current resolution. A bare preferredRefreshRate is only a
-     * hint inside the mode group Android already picked, so
-     * selecting 60/90/120 changed nothing on the panel;
-     * preferredDisplayModeId is what actually switches the
-     * panel mode. Android
-     * can still cap the result (battery saver, heat), and even a
-     * granted 120 Hz mode only feels like 120 when frames fit its
-     * budget, which the Settings row now shows as requested versus
+     * Requests the selected refresh rate at the current resolution.
+     * A mode's primary rate is requested by mode id; a seamless
+     * alternative rate of a mode (60/90 Hz on an LTPO panel whose
+     * only mode is 120 Hz) is requested as the window's preferred
+     * refresh rate instead, because preferredRefreshRate is ignored
+     * whenever preferredDisplayModeId is set, so naming the 120 Hz
+     * mode left the panel at 120 Hz below API 35, where the per-view
+     * frame-rate request does not exist. Android can still cap the
+     * result (battery saver, heat, a non-seamless transition), and
+     * even a granted 120 Hz mode only feels like 120 when frames fit
+     * its budget, which the Settings row shows as requested versus
      * actual. Disabling clears every request so the battery choice
      * is exactly the system default again.
      */
@@ -223,9 +226,19 @@ class MainActivity : AppCompatActivity() {
         val requestedRate = resolved?.refreshRateHz
             ?: display.resolvePerformanceRefreshRate(refreshRate).toFloat()
         window.attributes = window.attributes.apply {
-            preferredDisplayModeId = if (enabled) resolved?.modeId ?: 0 else 0
+            preferredDisplayModeId =
+                if (enabled && resolved != null && !resolved.alternativeRate) {
+                    resolved.modeId
+                } else {
+                    0
+                }
             @Suppress("DEPRECATION")
-            preferredRefreshRate = if (enabled) requestedRate else 0f
+            preferredRefreshRate =
+                if (enabled && (resolved == null || resolved.alternativeRate)) {
+                    requestedRate
+                } else {
+                    0f
+                }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.setFrameRatePowerSavingsBalanced(!enabled)

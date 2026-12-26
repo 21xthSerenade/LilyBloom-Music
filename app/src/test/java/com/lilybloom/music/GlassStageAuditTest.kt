@@ -9,6 +9,8 @@ import com.lilybloom.music.ui.player.glassStageBackAction
 import com.lilybloom.music.ui.player.glassStageLayout
 import com.lilybloom.music.ui.player.playerModeSelection
 import com.lilybloom.music.ui.player.playerModeSheetDismiss
+import com.lilybloom.music.ui.player.playerSheetOrigin
+import com.lilybloom.music.ui.player.storedPlayerMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -119,6 +121,36 @@ class GlassStageAuditTest {
         }
         assertTrue(playerModeSheetDismiss(GlassStageMode.Classic).landscape)
         assertFalse(playerModeSheetDismiss(GlassStageMode.Portrait).landscape)
+    }
+
+    @Test
+    fun `sheet origin is where it opened, not the remembered mode`() {
+        val unspecified = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        val landscape = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        val portrait = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        // Rotated by hand into the sideways player: origin Classic
+        // even though nothing forced landscape.
+        assertEquals(GlassStageMode.Classic, playerSheetOrigin(sideways = true, unspecified))
+        // Classic just chosen and still rotating: origin Classic.
+        assertEquals(GlassStageMode.Classic, playerSheetOrigin(sideways = false, landscape))
+        assertEquals(GlassStageMode.Portrait, playerSheetOrigin(sideways = false, portrait))
+        assertEquals(GlassStageMode.Portrait, playerSheetOrigin(sideways = false, unspecified))
+        // Dismissing from Portrait stays Portrait whatever is stored.
+        assertEquals(
+            GlassStageMode.Portrait,
+            playerModeSheetDismiss(playerSheetOrigin(sideways = false, unspecified)).mode,
+        )
+    }
+
+    @Test
+    fun `stored mode reapplies only when one was chosen`() {
+        assertEquals(GlassStageMode.Classic, storedPlayerMode("Classic"))
+        assertEquals(GlassStageMode.GlassStage, storedPlayerMode("GlassStage"))
+        assertEquals(GlassStageMode.Portrait, storedPlayerMode("Portrait"))
+        // Never chosen, or unreadable: no reapply, sensor keeps control.
+        assertEquals(null, storedPlayerMode(null))
+        assertEquals(null, storedPlayerMode(""))
+        assertEquals(null, storedPlayerMode("Sideways"))
     }
 
     @Test

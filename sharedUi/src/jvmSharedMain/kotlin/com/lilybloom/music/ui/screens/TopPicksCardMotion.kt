@@ -58,7 +58,11 @@ internal fun CardMotion(
     val slot = LocalClipSlot.current
     val reportFound by rememberUpdatedState(slot?.onClipFound)
     val found = clip != null
-    DisposableEffect(found) {
+    // Keyed on the slot too: refreshed picks hand the card a new
+    // slot over a fresh has-clip map, and reporting only on a found
+    // change left that map empty, so no card could ever own the
+    // row's clip again.
+    DisposableEffect(found, slot) {
         reportFound?.invoke(found)
         onDispose { reportFound?.invoke(false) }
     }

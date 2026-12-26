@@ -54,7 +54,7 @@ internal fun MoodArt(
     style: MoodStyle,
     modifier: Modifier,
     square: Boolean = false,
-    /** Drawn at rest — see [stillPhase] — and never asks for a frame. */
+    /** Drawn at rest: see [stillPhase]: and never asks for a frame. */
     still: Boolean = false,
 ) {
     val loop = if (still) null else loopPhase(style.periodMs)

@@ -171,13 +171,53 @@ fun SettingsScreen(
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
     val highPerformanceMode by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
     val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
-    val currentDisplay = LocalView.current.display
-    val supportedRefreshRates = remember(currentDisplay) {
+    // The display object outlives its mode: keying on it alone kept
+    // the rates of whatever resolution was current at first
+    // composition, and a view not yet attached has no display at
+    // all, which froze the row at a lone 60 Hz. Recompute on attach
+    // and on every display change, falling back to the default
+    // display until this window has one of its own.
+    val settingsView = LocalView.current
+    var displayTick by remember { mutableStateOf(0) }
+    DisposableEffect(settingsView) {
+        val attachListener = object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: android.view.View) {
+                displayTick++
+            }
+            override fun onViewDetachedFromWindow(view: android.view.View) = Unit
+        }
+        settingsView.addOnAttachStateChangeListener(attachListener)
+        val displayManager = settingsView.context
+            .getSystemService(android.hardware.display.DisplayManager::class.java)
+        val displayListener = object :
+            android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = Unit
+            override fun onDisplayRemoved(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) {
+                displayTick++
+            }
+        }
+        displayManager?.registerDisplayListener(
+            displayListener,
+            android.os.Handler(android.os.Looper.getMainLooper()),
+        )
+        onDispose {
+            settingsView.removeOnAttachStateChangeListener(attachListener)
+            displayManager?.unregisterDisplayListener(displayListener)
+        }
+    }
+    val currentDisplay = remember(settingsView, displayTick) {
+        settingsView.display ?: settingsView.context
+            .getSystemService(android.hardware.display.DisplayManager::class.java)
+            ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+    }
+    val supportedRefreshRates = remember(currentDisplay, displayTick) {
         currentDisplay.supportedPerformanceRefreshRates()
     }
-    val selectedPerformanceRefreshRate = remember(currentDisplay, performanceRefreshRate) {
-        currentDisplay.resolvePerformanceRefreshRate(performanceRefreshRate)
-    }
+    val selectedPerformanceRefreshRate =
+        remember(currentDisplay, displayTick, performanceRefreshRate) {
+            currentDisplay.resolvePerformanceRefreshRate(performanceRefreshRate)
+        }
 
     // The saved rate is not rewritten to the resolved one: opening
     // Settings on a display that cannot run it (another resolution or
