@@ -110,7 +110,6 @@ internal fun LyricsTranslation.parseBatchAnswer(
     ) ?: return@runCatching null
     LyricsTranslation.BatchAnswer(parts, source, batch.payload.length)
 }.getOrNull()
-}
 
 internal suspend fun LyricsTranslation.requestRomanizationBatch(batch: LyricsTranslation.Batch, target: String): LyricsTranslation.BatchAnswer? {
     val body = FormBody.Builder()
