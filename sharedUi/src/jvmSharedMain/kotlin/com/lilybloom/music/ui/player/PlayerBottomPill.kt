@@ -65,7 +65,7 @@ internal val BOTTOM_ICON_SIZE = 26.dp
 
 /** The lit lyrics/queue disc: the glyph fills about three quarters of it. */
 internal val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
-private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
+internal const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
 
 /** One half of the output capsule — wider than it is tall. */
 private val PILL_SEGMENT_WIDTH = 64.dp

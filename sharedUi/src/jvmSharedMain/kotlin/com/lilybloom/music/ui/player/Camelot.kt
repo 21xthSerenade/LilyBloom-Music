@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 import com.lilybloom.music.sharedui.resources.*
 import java.util.Locale
 
-private class Camelot(val code: String, val color: Color)
+internal class Camelot(val code: String, val color: Color)
 
 /** Pitch classes as the analyzer spells them, sharps and flats both. */
 private val PitchClasses = mapOf(

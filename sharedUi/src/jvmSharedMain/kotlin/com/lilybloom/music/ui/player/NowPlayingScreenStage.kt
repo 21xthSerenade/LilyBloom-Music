@@ -423,8 +423,6 @@ internal fun rememberNowPlayingScreenStage(
     DisposableEffect(Unit) { onDispose { reportLiveCanvas(false) } }
     val frostOff by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val frost = if (frostOff) null else PlayerPlatform.host.rememberPlayerFrost()
-    FrostedPlayerFrame(
-        modifier = modifier,
     return NowPlayingScreenStage(
         portraitState = NowPlayingPortraitState(
             song = song, playedBy = playedBy, isPlaying = isPlaying, isLoading = isLoading,
