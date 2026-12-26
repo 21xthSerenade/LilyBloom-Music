@@ -58,6 +58,7 @@ fun LiquidBubbleSlider(
     style: LiquidGlassSliderStyle = LiquidGlassSliderStyle.HANDLE,
 ) {
     val active = MaterialTheme.colorScheme.onSurface
+    val filled = Color(0xFF34C759)
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
     val mark = MaterialTheme.colorScheme.onSurfaceVariant
     val interactionSource = remember { MutableInteractionSource() }
@@ -94,10 +95,10 @@ fun LiquidBubbleSlider(
         modifier = modifier,
         colors = SliderDefaults.colors(
             thumbColor = active,
-            activeTrackColor = active,
+            activeTrackColor = filled,
             inactiveTrackColor = inactive,
             disabledThumbColor = active,
-            disabledActiveTrackColor = active.copy(alpha = 0.35f),
+            disabledActiveTrackColor = filled.copy(alpha = 0.35f),
             disabledInactiveTrackColor = inactive,
         ),
         thumb = {
@@ -187,7 +188,7 @@ fun LiquidBubbleSlider(
                 )
                 if (fraction > 0f) {
                     drawRoundRect(
-                        color = active,
+                        color = if (enabled) filled else filled.copy(alpha = 0.35f),
                         topLeft = Offset(inset, top),
                         size = Size(travel * fraction, trackHeight),
                         cornerRadius = corner,

@@ -207,7 +207,7 @@ private fun CustomSleepTimerPage(
                 onValueChange = { minutes = SleepTimer.minutesAt(it) },
                 idleHeight = 6.dp,
                 activeHeight = 10.dp,
-                activeColor = foreground.copy(alpha = 0.92f),
+                activeColor = Color(0xFF34C759),
                 inactiveColor = foreground.copy(alpha = 0.26f),
                 modifier = Modifier.weight(1f),
             )

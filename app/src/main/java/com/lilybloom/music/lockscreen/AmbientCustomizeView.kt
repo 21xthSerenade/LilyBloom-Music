@@ -376,7 +376,10 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         addView(SeekBar(context).apply {
             max = range.last - range.first
             progress = value - range.first
-            progressTintList = ColorStateList.valueOf(Color.WHITE)
+            progressTintList = ColorStateList(
+                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+                intArrayOf(0x5934C759, 0xFF34C759.toInt()),
+            )
             thumb = LiquidGlassSeekBarThumbDrawable(
                 resources.displayMetrics.density,
                 style.glassEnabled,

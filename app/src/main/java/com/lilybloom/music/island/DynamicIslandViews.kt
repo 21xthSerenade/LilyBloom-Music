@@ -264,7 +264,7 @@ internal class SeekView(context: Context) : View(context) {
                 val radius = minOf(step * 0.28f, 3.5f * density)
                 for (index in 0 until dots) {
                     paint.color = if ((index + 0.5f) / dots <= fraction) {
-                        progressColor
+                        0xFF34C759.toInt()
                     } else {
                         trackColor
                     }
@@ -290,7 +290,7 @@ internal class SeekView(context: Context) : View(context) {
                     val segmentFill = ((fraction - segmentStart) * segments)
                         .coerceIn(0f, 1f)
                     if (segmentFill > 0f) {
-                        paint.color = progressColor
+                        paint.color = 0xFF34C759.toInt()
                         canvas.drawRoundRect(
                             RectF(
                                 left, centreY - segmentHeight / 2f,

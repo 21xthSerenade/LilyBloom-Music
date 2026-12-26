@@ -100,7 +100,7 @@ private fun BandFader(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.onSurface
+    val fillColor = Color(0xFF34C759).copy(alpha = if (enabled) 1f else 0.35f)
     val knobColor = MaterialTheme.colorScheme.onSurface
     val range = EqLayout.MANUAL_RANGE_DB
     val latest by rememberUpdatedState(value)

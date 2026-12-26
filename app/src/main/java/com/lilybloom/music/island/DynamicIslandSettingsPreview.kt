@@ -456,7 +456,7 @@ private fun ProgressPreview(style: IslandProgressStyle, accent: Color, onBackgro
                         .size(5.dp)
                         .clip(CircleShape)
                         .background(
-                            if (index < 10) accent else onBackground.copy(alpha = 0.25f),
+                            if (index < 10) Color(0xFF34C759) else onBackground.copy(alpha = 0.25f),
                         ),
                 )
             }
@@ -472,7 +472,7 @@ private fun ProgressPreview(style: IslandProgressStyle, accent: Color, onBackgro
                         .height(6.dp)
                         .clip(RoundedCornerShape(3.dp))
                         .background(
-                            if (index < 5) accent else onBackground.copy(alpha = 0.25f),
+                            if (index < 5) Color(0xFF34C759) else onBackground.copy(alpha = 0.25f),
                         ),
                 )
             }

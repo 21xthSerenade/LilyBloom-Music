@@ -63,6 +63,7 @@ internal class FloatingSeekView(context: Context) : View(context) {
 
     var trackColor: Int = Color.GRAY
     var progressColor: Int = Color.WHITE
+    var thumbColor: Int = Color.WHITE
     private var scrubbing = false
     private var pressAmount = 0f
     private var pressAnimator: ValueAnimator? = null
@@ -105,7 +106,7 @@ internal class FloatingSeekView(context: Context) : View(context) {
         canvas.drawLine(left, centreY, progressX, centreY, paint)
         drawLiquidGlassSliderViewThumb(
             canvas, paint, progressX, centreY,
-            (7f + 3f * pressAmount) * density, progressColor,
+            (7f + 3f * pressAmount) * density, thumbColor,
             AppSettings.liquidGlass.value, pressAmount, density,
         )
     }

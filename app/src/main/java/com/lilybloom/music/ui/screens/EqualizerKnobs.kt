@@ -61,7 +61,7 @@ internal fun PercentSliderRow(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.onSurface
+    val fillColor = Color(0xFF34C759).copy(alpha = if (enabled) 1f else 0.35f)
     val knobColor = MaterialTheme.colorScheme.onSurface
     val range = EqLayout.TONE_PERCENT_RANGE
     val latest by rememberUpdatedState(percent)
@@ -181,7 +181,7 @@ internal fun KnobControl(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.onSurface
+    val fillColor = Color(0xFF34C759).copy(alpha = if (enabled) 1f else 0.35f)
     val knobColor = MaterialTheme.colorScheme.onSurface
     val rimColor = MaterialTheme.colorScheme.onSurfaceVariant
     val latest by rememberUpdatedState(fraction)
@@ -269,7 +269,7 @@ internal fun KnobControl(
                 val radians = angle * PI / 180.0
                 val dotDistance = knobRadius - 9.dp.toPx()
                 drawCircle(
-                    color = fillColor,
+                    color = knobColor,
                     radius = 3.5.dp.toPx(),
                     center = Offset(
                         centre.x + (cos(radians) * dotDistance).toFloat(),
@@ -302,7 +302,7 @@ internal fun BalanceControl(
 ) {
     val haptics = rememberHaptics()
     val trackColor = MaterialTheme.colorScheme.outline
-    val fillColor = MaterialTheme.colorScheme.onSurface
+    val fillColor = Color(0xFF34C759).copy(alpha = if (enabled) 1f else 0.35f)
     val knobColor = MaterialTheme.colorScheme.onSurface
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)

@@ -419,6 +419,7 @@ private fun VolumeRow(routeKey: Any) {
             onValueChangeFinished = { dragging = false },
             idleHeight = 6.dp,
             activeHeight = 10.dp,
+            activeColor = Color(0xFF34C759),
             modifier = Modifier.weight(1f),
         )
     }
