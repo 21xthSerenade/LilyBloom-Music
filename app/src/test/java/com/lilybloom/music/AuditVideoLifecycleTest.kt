@@ -54,6 +54,36 @@ class AuditVideoLifecycleTest {
             VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS >
                 VideoLifecyclePolicy.FIRST_FRAME_TIMEOUT_MS,
         )
+        assertEquals(15_000L, VideoLifecyclePolicy.PLAY_BUDGET_MS)
+        assertEquals(7_000L, VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS)
+        assertEquals(5_000L, VideoLifecyclePolicy.FIRST_FRAME_TIMEOUT_MS)
+    }
+
+    @Test
+    fun `one play budget bounds every retry`() {
+        val deadline = 20_000L
+        assertEquals(15_000L, VideoLifecyclePolicy.remainingBudgetMs(deadline, 5_000L))
+        assertEquals(7_000L, VideoLifecyclePolicy.attemptTimeoutMs(deadline, 5_000L, 7_000L))
+        assertEquals(2_000L, VideoLifecyclePolicy.attemptTimeoutMs(deadline, 18_000L, 7_000L))
+        assertEquals(0L, VideoLifecyclePolicy.attemptTimeoutMs(deadline, 21_000L, 7_000L))
+    }
+
+    @Test
+    fun `hd recovery retries hd before one step down`() {
+        assertEquals(720, VideoLifecyclePolicy.recoveryCap(720, 0))
+        assertEquals(480, VideoLifecyclePolicy.recoveryCap(720, 1))
+        assertNull(VideoLifecyclePolicy.recoveryCap(720, 2))
+        assertEquals(480, VideoLifecyclePolicy.recoveryCap(480, 0))
+        assertNull(VideoLifecyclePolicy.recoveryCap(480, 1))
+    }
+
+    @Test
+    fun `stream height and quality label wait for proof`() {
+        assertTrue(VideoLifecyclePolicy.streamFitsCap(720, 720))
+        assertFalse(VideoLifecyclePolicy.streamFitsCap(1080, 720))
+        assertFalse(VideoLifecyclePolicy.streamFitsCap(0, 720))
+        assertNull(VideoLifecyclePolicy.shownQualityHeight(false, 720))
+        assertEquals(720, VideoLifecyclePolicy.shownQualityHeight(true, 720))
     }
 
     @Test
@@ -106,6 +136,12 @@ class AuditVideoLifecycleTest {
         // A failed replacement suppresses immediate re-resolve of that cap.
         assertNull(VideoLifecyclePolicy.capChangeDelayMs(144, 720, 61_000, 1_000))
         assertEquals(250L, VideoLifecyclePolicy.capChangeDelayMs(144, 720, 61_000, 61_000))
+        assertNull(
+            VideoLifecyclePolicy.capChangeDelayMs(720, 480, 0, 1_000, Phase.Resolving),
+        )
+        assertNull(
+            VideoLifecyclePolicy.capChangeDelayMs(480, 720, 0, 1_000, Phase.Prepared),
+        )
     }
 
     @Test

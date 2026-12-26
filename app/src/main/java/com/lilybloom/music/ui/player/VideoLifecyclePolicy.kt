@@ -4,8 +4,9 @@ import kotlin.math.abs
 
 /** Pure lifecycle decisions for the video engine; unit-tested without Android. */
 internal object VideoLifecyclePolicy {
-    const val RESOLVE_TIMEOUT_MS = 30_000L
-    const val FIRST_FRAME_TIMEOUT_MS = 12_000L
+    const val PLAY_BUDGET_MS = 15_000L
+    const val RESOLVE_TIMEOUT_MS = 7_000L
+    const val FIRST_FRAME_TIMEOUT_MS = 5_000L
     const val CAP_UPGRADE_DEBOUNCE_MS = 250L
     const val CAP_DOWNGRADE_HYSTERESIS_MS = 1_500L
     const val CAP_FALLBACK_SUPPRESS_MS = 60_000L
@@ -36,6 +37,28 @@ internal object VideoLifecyclePolicy {
 
     fun resolveWatchdogArmed(phase: Phase): Boolean = phase == Phase.Resolving
 
+    /** One deadline covers every retry for a play. */
+    fun remainingBudgetMs(deadlineMs: Long, nowMs: Long): Long =
+        (deadlineMs - nowMs).coerceAtLeast(0L)
+
+    fun attemptTimeoutMs(deadlineMs: Long, nowMs: Long, limitMs: Long): Long =
+        minOf(limitMs, remainingBudgetMs(deadlineMs, nowMs))
+
+    /** A resolved picture must obey the requested HD cap. */
+    fun streamFitsCap(height: Int, cap: Int): Boolean = height in 1..cap
+
+    /** Recovery keeps HD first, then steps down once. */
+    fun recoveryCap(currentCap: Int, recoveryAttempt: Int): Int? = when {
+        currentCap <= 0 -> null
+        recoveryAttempt == 0 -> currentCap
+        recoveryAttempt == 1 && currentCap > 480 -> 480
+        else -> null
+    }
+
+    /** Quality labels describe shown frames, not failed attempts. */
+    fun shownQualityHeight(frameShown: Boolean, pendingHeight: Int?): Int? =
+        pendingHeight?.takeIf { frameShown }
+
     /** Bounded ended revival; unknown duration is allowed but never loops. */
     fun endedRevive(
         audioPositionMs: Long,
@@ -59,8 +82,15 @@ internal object VideoLifecyclePolicy {
     }
 
     /** Delay before a cap change applies; null means no change is owed. */
-    fun capChangeDelayMs(currentCap: Int, desiredCap: Int, suppressedUntilMs: Long, nowMs: Long): Long? =
+    fun capChangeDelayMs(
+        currentCap: Int,
+        desiredCap: Int,
+        suppressedUntilMs: Long,
+        nowMs: Long,
+        phase: Phase = Phase.Shown,
+    ): Long? =
         when {
+            phase != Phase.Shown -> null
             currentCap <= 0 || desiredCap == currentCap -> null
             nowMs < suppressedUntilMs -> null
             desiredCap > currentCap -> CAP_UPGRADE_DEBOUNCE_MS
