@@ -919,6 +919,7 @@
     <string name="replay_songs_end_week"> filled your week.</string>
     <string name="replay_songs_start">In total, </string>
     <string name="replay_summary_start">Your </string>
+    <string name="replay_summary_end"> in music.</string>
     <string name="replay_summary_end_week">week</string>
     <string name="saved">Saved</string>
     <string name="saved_bang">Saved!</string>
@@ -1206,6 +1207,9 @@
 
     <string name="vietnamese">Vietnamese</string>
     <string name="swedish">Swedish</string>
+    <string name="chinese_hong_kong">Chinese (Hong Kong)</string>
+    <string name="arabic">Arabic</string>
+    <string name="dutch">Dutch</string>
 
     <string name="keep_screen_on">Keep screen on</string>
     <string name="keep_screen_on_subtitle">Keeps the screen awake while Now Playing is open; your device timeout stays unchanged</string>

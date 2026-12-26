@@ -616,6 +616,7 @@
     <string name="replay_songs_end"> เติมเต็มเดือนของคุณ</string>
     <string name="replay_songs_start">รวมทั้งหมด </string>
     <string name="replay_summary_start">การฟังของคุณมี</string>
+    <string name="replay_summary_end"> ในดนตรี</string>
     <string name="saved">บันทึกแล้ว</string>
     <string name="saved_bang">บันทึกแล้ว!</string>
     <string name="share_my_replay">แชร์ Replay ของฉัน</string>
@@ -1148,6 +1149,9 @@
 
     <string name="vietnamese">ภาษาเวียดนาม</string>
     <string name="swedish">สวีเดน</string>
+    <string name="chinese_hong_kong">จีน (ฮ่องกง)</string>
+    <string name="arabic">อาหรับ</string>
+    <string name="dutch">ดัตช์</string>
 
 
     <string name="miscellaneous_footer">เมื่อเปิดใช้งาน การปิดแอปจากหน้าจอแอปล่าสุดจะหยุดการเล่นเพลงด้วย</string>

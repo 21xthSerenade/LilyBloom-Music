@@ -604,6 +604,7 @@
     <string name="replay_songs_end"> ने आपका महीना भर दिया।</string>
     <string name="replay_songs_start">कुल मिलाकर, </string>
     <string name="replay_summary_start">आपके सुनने में एक </string>
+    <string name="replay_summary_end"> संगीत में।</string>
     <string name="saved">सेव किया गया</string>
     <string name="saved_bang">सहेजा गया!</string>
     <string name="share_my_replay">मेरा Replay शेयर करें</string>
@@ -838,6 +839,9 @@
 
     <string name="vietnamese">वियतनामी</string>
     <string name="swedish">स्वीडिश</string>
+    <string name="chinese_hong_kong">चीनी (हांगकांग)</string>
+    <string name="arabic">अरबी</string>
+    <string name="dutch">डच</string>
 
     <string name="miscellaneous_footer">चालू होने पर, हाल के ऐप्स स्क्रीन से ऐप बंद करने पर संगीत प्लेबैक भी रुक जाएगा।</string>
 

@@ -812,6 +812,7 @@
     <string name="replay_songs_end_week"> fyllde din vecka.</string>
     <string name="replay_songs_start">Totalt </string>
     <string name="replay_summary_start">Din </string>
+    <string name="replay_summary_end"> i musik.</string>
     <string name="replay_summary_end_week">vecka</string>
     <string name="saved">Sparad</string>
     <string name="saved_bang">Sparad!</string>
@@ -1619,6 +1620,9 @@
     <string name="auto_play_on_bluetooth_connection">Spela automatiskt vid Bluetooth-anslutning</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Återupptar uppspelningen när Bluetooth-hörlurar eller en högtalare ansluts, om du inte pausade själv</string>
     <string name="swedish">Svenska</string>
+    <string name="chinese_hong_kong">Kinesiska (Hongkong)</string>
+    <string name="arabic">Arabiska</string>
+    <string name="dutch">Nederländska</string>
     <string name="hide_player_handle">Dölj spelarens handtag</string>
     <string name="hide_player_handle_subtitle">Tar bort strecket högst upp i huvudspelaren</string>
     <string name="disable_artist_video">Inaktivera artistens loopvideo</string>

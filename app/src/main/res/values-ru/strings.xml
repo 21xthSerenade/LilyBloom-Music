@@ -626,6 +626,7 @@
     <string name="replay_songs_end"> заполнили ваш месяц.</string>
     <string name="replay_songs_start">Всего </string>
     <string name="replay_summary_start">В центре вашего прослушивания был </string>
+    <string name="replay_summary_end"> в музыке.</string>
     <string name="saved">Сохранено</string>
     <string name="saved_bang">Сохранено!</string>
     <string name="share_my_replay">Поделиться моим Replay</string>
@@ -864,6 +865,9 @@
 
     <string name="vietnamese">Вьетнамский</string>
     <string name="swedish">Шведский</string>
+    <string name="chinese_hong_kong">Китайский (Гонконг)</string>
+    <string name="arabic">Арабский</string>
+    <string name="dutch">Нидерландский</string>
 
     <string name="miscellaneous_footer">При включении закрытие приложения из недавних также останавливает воспроизведение музыки.</string>
 

@@ -596,6 +596,7 @@
     <string name="replay_songs_end"> mengisi bulan Anda.</string>
     <string name="replay_songs_start">Secara keseluruhan, </string>
     <string name="replay_summary_start">Riwayat mendengarkan Anda memiliki </string>
+    <string name="replay_summary_end"> dalam musik.</string>
     <string name="saved">Disimpan</string>
     <string name="saved_bang">Tersimpan!</string>
     <string name="share_my_replay">Bagikan Replay saya</string>
@@ -849,6 +850,9 @@
 
     <string name="vietnamese">Vietnam</string>
     <string name="swedish">Swedia</string>
+    <string name="chinese_hong_kong">China (Hong Kong)</string>
+    <string name="arabic">Arab</string>
+    <string name="dutch">Belanda</string>
 
     <string name="miscellaneous_footer">Jika diaktifkan, menutup aplikasi dari layar aplikasi terbaru juga akan menghentikan pemutaran musik.</string>
 

@@ -69,26 +69,30 @@ val SUPPORTED_LANGUAGES = listOf(
     AppLanguage("ru", R.string.russian),
     AppLanguage("zh-CN", R.string.chinese_simplified),
     AppLanguage("zh-TW", R.string.chinese_traditional),
+    AppLanguage("zh-HK", R.string.chinese_hong_kong),
     AppLanguage("it", R.string.italian),
     AppLanguage("tr", R.string.turkish),
     AppLanguage("th", R.string.thai),
     AppLanguage("vi", R.string.vietnamese),
     AppLanguage("ko", R.string.korean),
     AppLanguage("sv", R.string.swedish),
+    AppLanguage("ar", R.string.arabic),
+    AppLanguage("nl", R.string.dutch),
 )
 
 fun languageDisplayNameRes(languageTag: String): Int {
-    val norm = com.lilybloom.music.data.LocaleTags.normalizeAppTag(languageTag)
+    val norm = com.lilybloom.music.data.LocaleTags.canonicalAppTag(languageTag)
     return SUPPORTED_LANGUAGES.firstOrNull {
-        com.lilybloom.music.data.LocaleTags.normalizeAppTag(it.tag) == norm
+        com.lilybloom.music.data.LocaleTags.canonicalAppTag(it.tag) == norm
     }?.nameRes ?: R.string.english
 }
 
 
 /** Applies [tag] and restarts the whole app process. */
 internal fun applyAppLanguageAndRestart(context: Context, tag: String) {
-    com.lilybloom.music.AppLocale.store(context, tag)
-    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+    val canonicalTag = com.lilybloom.music.data.LocaleTags.canonicalAppTag(tag)
+    com.lilybloom.music.AppLocale.store(context, canonicalTag)
+    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(canonicalTag))
     var ctx: Context? = context
     while (ctx is ContextWrapper && ctx !is Activity) ctx = ctx.baseContext
     val activity = ctx as? Activity
@@ -130,7 +134,7 @@ fun AppLanguageDialog(
     }
 
     val shape = RoundedCornerShape(ALERT_CORNER)
-    val currentLanguage = com.lilybloom.music.data.LocaleTags.normalizeAppTag(
+    val currentLanguage = com.lilybloom.music.data.LocaleTags.canonicalAppTag(
         com.lilybloom.music.AppLocale.storedTag(context)
             ?: AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
             ?: Locale.getDefault().toLanguageTag(),
@@ -208,9 +212,9 @@ fun AppLanguageDialog(
                     AlertRule()
                     LanguageRow(
                         language = language,
-                        selected = com.lilybloom.music.data.LocaleTags.normalizeAppTag(language.tag) == currentLanguage,
+                        selected = com.lilybloom.music.data.LocaleTags.canonicalAppTag(language.tag) == currentLanguage,
                         onClick = {
-                            if (com.lilybloom.music.data.LocaleTags.normalizeAppTag(language.tag) == currentLanguage) {
+                            if (com.lilybloom.music.data.LocaleTags.canonicalAppTag(language.tag) == currentLanguage) {
                                 onDismiss()
                             } else {
                                 applyAppLanguageAndRestart(context, language.tag)

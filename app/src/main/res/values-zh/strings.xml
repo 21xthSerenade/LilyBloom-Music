@@ -588,6 +588,7 @@
     <string name="replay_songs_end"> 填满了你的这个月。</string>
     <string name="replay_songs_start">总共，</string>
     <string name="replay_summary_start">你的收听呈现出 </string>
+    <string name="replay_summary_end"> 的音乐。</string>
     <string name="saved">已保存</string>
     <string name="saved_bang">已保存！</string>
     <string name="share_my_replay">分享我的 Replay</string>
@@ -818,6 +819,9 @@
 
     <string name="vietnamese">越南语</string>
     <string name="swedish">瑞典语</string>
+    <string name="chinese_hong_kong">中文（香港）</string>
+    <string name="arabic">阿拉伯语</string>
+    <string name="dutch">荷兰语</string>
 
     <string name="miscellaneous_footer">启用后，从最近任务界面关闭应用也会停止音乐播放。</string>
 

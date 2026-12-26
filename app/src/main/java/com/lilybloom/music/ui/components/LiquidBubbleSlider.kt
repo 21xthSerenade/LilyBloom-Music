@@ -34,6 +34,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -85,6 +87,7 @@ fun LiquidBubbleSlider(
         }
     }
     val label = bubbleLabel ?: derivedLabel
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val zeroFraction = SliderGeometry.zeroFraction(
         zeroValue,
         valueRange.start,
@@ -202,15 +205,19 @@ fun LiquidBubbleSlider(
                 )
                 val fill = SliderGeometry.fillSpan(size.width, fraction, knob, zeroFraction)
                 if (!fill.isEmpty) {
+                    // Material mirrors thumb placement and touch in RTL; the
+                    // custom track fill must mirror to stay under the thumb.
+                    val fillStart = if (isRtl) size.width - fill.end else fill.start
                     drawRoundRect(
                         color = if (enabled) filled else filled.copy(alpha = 0.35f),
-                        topLeft = Offset(fill.start, top),
+                        topLeft = Offset(fillStart, top),
                         size = Size(fill.width, trackHeight),
                         cornerRadius = corner,
                     )
                 }
                 if (zeroFraction != null) {
-                    val zeroX = SliderGeometry.centre(size.width, zeroFraction, knob)
+                    val logicalZeroX = SliderGeometry.centre(size.width, zeroFraction, knob)
+                    val zeroX = if (isRtl) size.width - logicalZeroX else logicalZeroX
                     drawRoundRect(
                         color = mark.copy(alpha = 0.55f),
                         topLeft = Offset(zeroX - 1.dp.toPx(), size.height / 2f - 7.dp.toPx()),

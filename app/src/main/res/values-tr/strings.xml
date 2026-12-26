@@ -633,6 +633,7 @@
     <string name="replay_songs_end"> ayını doldurdu.</string>
     <string name="replay_songs_start">Toplamda, </string>
     <string name="replay_summary_start">Dinlemende bir </string>
+    <string name="replay_summary_end"> müzikte.</string>
     <string name="saved">Kaydedildi</string>
     <string name="saved_bang">Kaydedildi!</string>
     <string name="share_my_replay">Replay\'imi paylaş</string>
@@ -885,6 +886,9 @@
 
     <string name="vietnamese">Vietnamca</string>
     <string name="swedish">İsveççe</string>
+    <string name="chinese_hong_kong">Çince (Hong Kong)</string>
+    <string name="arabic">Arapça</string>
+    <string name="dutch">Felemenkçe</string>
 
     <string name="miscellaneous_footer">Etkinleştirildiğinde, uygulamayı son kullanılanlar ekranından kapatmak müzik çalmayı da durdurur.</string>
 

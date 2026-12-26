@@ -837,6 +837,7 @@
     <string name="replay_songs_end_week">과 한 주를 함께 했어요.</string>
     <string name="replay_songs_start">총 </string>
     <string name="replay_summary_start">음악으로 표현한 내 </string>
+    <string name="replay_summary_end"> 음악에서.</string>
     <string name="replay_summary_end_week">한 주</string>
     <string name="saved">저장함</string>
     <string name="saved_bang">저장했습니다!</string>
@@ -1097,6 +1098,9 @@
 
     <string name="vietnamese">베트남어</string>
     <string name="swedish">스웨덴어</string>
+    <string name="chinese_hong_kong">중국어 (홍콩)</string>
+    <string name="arabic">아랍어</string>
+    <string name="dutch">네덜란드어</string>
 
     <string name="miscellaneous_footer">켠 경우 최근 앱 화면에서 앱을 닫으면 음악 재생도 멈춥니다.</string>
 

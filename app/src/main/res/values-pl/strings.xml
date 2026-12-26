@@ -568,6 +568,7 @@
     <string name="replay_songs_end"> wypełniły twój miesiąc.</string>
     <string name="replay_songs_start">W sumie, </string>
     <string name="replay_summary_start">Twój styl słuchania miał </string>
+    <string name="replay_summary_end"> w muzyce.</string>
     <string name="saved">Zapisano</string>
     <string name="saved_bang">Zapisano!</string>
     <string name="share_my_replay">Udostępnij mój Replay</string>
@@ -874,6 +875,9 @@
 
     <string name="vietnamese">Wietnamski</string>
     <string name="swedish">Szwedzki</string>
+    <string name="chinese_hong_kong">Chiński (Hongkong)</string>
+    <string name="arabic">Arabski</string>
+    <string name="dutch">Niderlandzki</string>
 
     <string name="miscellaneous_footer">Po włączeniu, zamknięcie aplikacji z listy ostatnio używanych aplikacji zatrzyma odtwarzanie muzyki.</string>
 

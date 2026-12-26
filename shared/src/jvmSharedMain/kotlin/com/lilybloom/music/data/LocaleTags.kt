@@ -9,23 +9,41 @@ object LocaleTags {
     const val ZH_TW_WIRE = "zh-TW"
     const val ZH_CN_WIRE = "zh-CN"
 
-    /** Normalize any incoming tag ("zh_TW", "zh-HK", "zh", "zh-Hant-TW". */
-    fun normalizeAppTag(raw: String?): String {
+    /**
+     * Canonical app-language identity. Unlike [normalizeAppTag], which deliberately
+     * collapses Chinese variants for service requests, this keeps the three Chinese
+     * app locales distinct: Hong Kong (including Macau), Taiwan and mainland China.
+     * Script-only Traditional/Simplified tags resolve to Taiwan/mainland China, and
+     * the legacy Indonesian code `in` resolves to `id`.
+     */
+    fun canonicalAppTag(raw: String?): String {
         val tag = raw?.trim()?.replace('_', '-')?.takeIf { it.isNotBlank() } ?: return "en"
-        val lower = tag.lowercase(Locale.ROOT)
-        if (lower.startsWith("zh")) {
-            if ("hant" in lower) return ZH_HANT
-            if ("hans" in lower) return ZH_HANS
-            if ("tw" in lower || "hk" in lower || "mo" in lower) return ZH_HANT
-            if ("cn" in lower || "sg" in lower || "my" in lower) return ZH_HANS
-            return ZH_HANS
+        val subtags = tag.lowercase(Locale.ROOT).split('-').filter { it.isNotBlank() }
+        val language = subtags.firstOrNull().orEmpty()
+        if (language == "zh") {
+            val rest = subtags.drop(1)
+            return when {
+                "hk" in rest || "mo" in rest -> "zh-HK"
+                "tw" in rest -> ZH_TW_WIRE
+                "cn" in rest || "sg" in rest || "my" in rest -> ZH_CN_WIRE
+                "hant" in rest -> ZH_TW_WIRE
+                else -> ZH_CN_WIRE
+            }
         }
-        val base = Locale.forLanguageTag(tag).language.lowercase(Locale.ROOT).ifBlank { lower.substringBefore('-') }
-        return when (base) {
+        return when (language) {
             "in" -> "id"
             "ji" -> "yi"
-            else -> base.ifBlank { "en" }
+            // Hebrew is not an app language; never resurrect it through a legacy tag.
+            "he", "iw" -> "en"
+            else -> language.ifBlank { "en" }
         }
+    }
+
+    /** Normalize any incoming tag for services ("zh_TW", "zh-HK", "zh", "zh-Hant-TW"). */
+    fun normalizeAppTag(raw: String?): String = when (canonicalAppTag(raw)) {
+        "zh-HK", ZH_TW_WIRE -> ZH_HANT
+        ZH_CN_WIRE -> ZH_HANS
+        else -> canonicalAppTag(raw)
     }
 
     /** Full tag for the current device/app locale, script-preserving. */

@@ -61,7 +61,6 @@ import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.components.SUPPORTED_LANGUAGES
 import com.lilybloom.music.ui.components.applyAppLanguageAndRestart
 import com.lilybloom.music.ui.theme.lilyGradientBackground
-import java.util.Locale
 
 /** The two welcome pages: a name for Listen Together, then the YouTube sign-in. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -233,11 +232,8 @@ private fun WelcomeLanguageDialog(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 SUPPORTED_LANGUAGES.forEach { language ->
-                    val locale = Locale.forLanguageTag(language.tag)
-                    val endonym = locale.getDisplayLanguage(locale)
-                        .replaceFirstChar { it.titlecase(locale) }
                     Text(
-                        text = endonym,
+                        text = stringResource(language.nameRes),
                         style = MaterialTheme.typography.bodyLarge,
                         fontSize = 16.sp,
                         modifier = Modifier

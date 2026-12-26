@@ -647,6 +647,7 @@
     <string name="replay_songs_end"> hanno riempito il tuo mese.</string>
     <string name="replay_songs_start">In totale, </string>
     <string name="replay_summary_start">Il tuo ascolto ha avuto un </string>
+    <string name="replay_summary_end"> in musica.</string>
     <string name="saved">Salvato</string>
     <string name="saved_bang">Salvato!</string>
     <string name="share_my_replay">Condividi il mio Replay</string>
@@ -899,6 +900,9 @@
 
     <string name="vietnamese">Vietnamita</string>
     <string name="swedish">Svedese</string>
+    <string name="chinese_hong_kong">Cinese (Hong Kong)</string>
+    <string name="arabic">Arabo</string>
+    <string name="dutch">Olandese</string>
 
     <string name="miscellaneous_footer">Quando attivo, chiudere l\'app dalla schermata delle app recenti interrompe anche la riproduzione musicale.</string>
 

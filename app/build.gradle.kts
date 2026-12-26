@@ -66,7 +66,7 @@ android {
 
         resourceConfigurations += listOf(
             "en", "de", "es", "fr", "hi", "in", "id", "it", "ja", "ko",
-            "pl", "pt", "ru", "sv", "th", "tr", "vi",
+            "pl", "pt", "ru", "sv", "th", "tr", "vi", "ar", "nl",
             "zh", "zh-rHK", "zh-rTW", "b+zh+Hant",
         )
 

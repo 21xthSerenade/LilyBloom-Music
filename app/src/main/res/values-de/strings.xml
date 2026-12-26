@@ -604,6 +604,7 @@
     <string name="replay_songs_end"> deinen Monat.</string>
     <string name="replay_songs_start">Insgesamt füllten </string>
     <string name="replay_summary_start">Dein Hörverhalten hatte </string>
+    <string name="replay_summary_end"> in Musik.</string>
     <string name="saved">Gespeichert</string>
     <string name="saved_bang">Gespeichert!</string>
     <string name="share_my_replay">Mein Replay teilen</string>
@@ -838,6 +839,9 @@
 
     <string name="vietnamese">Vietnamesisch</string>
     <string name="swedish">Schwedisch</string>
+    <string name="chinese_hong_kong">Chinesisch (Hongkong)</string>
+    <string name="arabic">Arabisch</string>
+    <string name="dutch">Niederländisch</string>
 
     <string name="miscellaneous_footer">Wenn aktiviert, stoppt das Schließen der App aus den letzten Apps auch die Musikwiedergabe.</string>
 

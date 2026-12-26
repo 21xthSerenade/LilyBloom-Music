@@ -220,6 +220,9 @@
     <string name="korean">Tiếng Hàn</string>
     <string name="vietnamese">Tiếng Việt</string>
     <string name="swedish">Tiếng Thụy Điển</string>
+    <string name="chinese_hong_kong">Tiếng Trung (Hồng Kông)</string>
+    <string name="arabic">Tiếng Ả Rập</string>
+    <string name="dutch">Tiếng Hà Lan</string>
     <string name="show_all">Xem tất cả</string>
     <string name="grid_view">Lưới</string>
     <string name="list_view">Danh sách</string>
@@ -631,6 +634,7 @@
     <string name="replay_songs_end"> đã lấp đầy tháng của bạn.</string>
     <string name="replay_songs_start">Tổng cộng, </string>
     <string name="replay_summary_start">Gu âm nhạc của bạn mang phong cách </string>
+    <string name="replay_summary_end"> trong âm nhạc.</string>
     <string name="saved">Đã lưu</string>
     <string name="saved_bang">Đã lưu!</string>
     <string name="share_my_replay">Chia sẻ Replay của tôi</string>

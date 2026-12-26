@@ -588,6 +588,7 @@
     <string name="replay_songs_end">があなたの1か月を彩りました。</string>
     <string name="replay_songs_start">合計</string>
     <string name="replay_summary_start">あなたの再生スタイルは</string>
+    <string name="replay_summary_end"> の音楽。</string>
     <string name="saved">保存済み</string>
     <string name="saved_bang">保存しました！</string>
     <string name="share_my_replay">自分のReplayを共有</string>
@@ -818,6 +819,9 @@
 
     <string name="vietnamese">ベトナム語</string>
     <string name="swedish">スウェーデン語</string>
+    <string name="chinese_hong_kong">中国語（香港）</string>
+    <string name="arabic">アラビア語</string>
+    <string name="dutch">オランダ語</string>
 
     <string name="miscellaneous_footer">オンにすると、最近のアプリ画面からアプリを終了した際に音楽の再生も停止します。</string>
 

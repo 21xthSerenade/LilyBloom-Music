@@ -56,6 +56,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -153,6 +155,9 @@ fun FloatingBottomBar(
 
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
     val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val currentIsRtl by rememberUpdatedState(isRtl)
+    val currentRowWidthPx by rememberUpdatedState(rowSize.width.toFloat())
     val currentLastIndex by rememberUpdatedState(tabs.lastIndex)
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
     val currentGlassSpec by rememberUpdatedState(glassSpec)
@@ -210,7 +215,11 @@ fun FloatingBottomBar(
                         shape = pillShape,
                         press = if (bubblePressed) 1f else 0f,
                         mergeCenter = Offset(
-                            x = previewIndex * tabStepPx + tabWidthPx / 2f - rowSize.width / 2f,
+                            x = (if (isRtl) {
+                                rowSize.width - (previewIndex * tabStepPx + tabWidthPx / 2f)
+                            } else {
+                                previewIndex * tabStepPx + tabWidthPx / 2f
+                            }) - rowSize.width / 2f,
                             y = 0f),
                         mergeSize = Size(tabWidthPx, rowSize.height.toFloat()),
                         mode = LiquidGlassMaterialMode.FULL_LENS,
@@ -236,7 +245,7 @@ fun FloatingBottomBar(
                     .height(with(density) { rowSize.height.toDp() })
                     .graphicsLayer {
                         val offset = pillOffset.value
-                        translationX = offset
+                        translationX = if (isRtl) -offset else offset
                         val target = dragTargetPx
                         val destination = if (target.isNaN()) {
                             currentSelectedIndex * tabStepPx
@@ -277,9 +286,11 @@ fun FloatingBottomBar(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val step = currentTabStepPx
                         if (step <= 0f) return@awaitEachGesture
-                        fun targetFor(x: Float): Float =
-                            (x - currentTabWidthPx / 2f)
+                        fun targetFor(x: Float): Float {
+                            val logicalX = if (currentIsRtl) currentRowWidthPx - x else x
+                            return (logicalX - currentTabWidthPx / 2f)
                                 .coerceIn(0f, currentLastIndex * step)
+                        }
                         bubblePressed = true
                         dragTargetPx = targetFor(down.position.x)
                         lastHapticTab = (dragTargetPx / step).roundToInt()

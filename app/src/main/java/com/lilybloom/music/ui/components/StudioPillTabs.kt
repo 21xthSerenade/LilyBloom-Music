@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -97,6 +99,9 @@ fun <T> StudioPillTabs(
     }
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
     val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val currentIsRtl by rememberUpdatedState(isRtl)
+    val currentRowWidthPx by rememberUpdatedState(rowSize.width.toFloat())
 
     val pillOffset = remember { Animatable(0f) }
     var pillPlaced by remember { mutableStateOf(false) }
@@ -150,7 +155,7 @@ fun <T> StudioPillTabs(
                     .height(with(density) { rowSize.height.toDp() })
                     .graphicsLayer {
                         val offset = pillOffset.value
-                        translationX = offset
+                        translationX = if (isRtl) -offset else offset
                         val target = dragTargetPx
                         val destination = if (target.isNaN()) {
                             currentSelectedIndex * tabStepPx
@@ -184,9 +189,11 @@ fun <T> StudioPillTabs(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val step = currentTabStepPx
                         if (step <= 0f) return@awaitEachGesture
-                        fun targetFor(x: Float): Float =
-                            (x - currentTabWidthPx / 2f)
+                        fun targetFor(x: Float): Float {
+                            val logicalX = if (currentIsRtl) currentRowWidthPx - x else x
+                            return (logicalX - currentTabWidthPx / 2f)
                                 .coerceIn(0f, currentTabs.lastIndex * step)
+                        }
                         bubblePressed = true
                         dragTargetPx = targetFor(down.position.x)
                         lastHapticTab = (dragTargetPx / step).roundToInt()

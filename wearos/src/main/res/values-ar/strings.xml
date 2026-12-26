@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connecting">جارٍ الاتصال…</string>
+    <string name="no_phone_title">الهاتف غير متصل</string>
+    <string name="no_phone_body">افتح LilyBloom Music على هاتفك، وأبقه قرب ساعتك.</string>
+    <string name="retry">حاول مجددًا</string>
+    <string name="nothing_playing">لا يُشغَّل</string>
+    <string name="nothing_playing_body">شغّل شيئًا في LilyBloom Music على هاتفك.</string>
+    <string name="resume">استئناف</string>
+    <string name="up_next">التالي</string>
+    <string name="queue_empty">لا شيء تالٍ</string>
+    <string name="loading">جارٍ التحميل…</string>
+    <string name="playing_now">قيد التشغيل الآن</string>
+    <string name="more">المزيد</string>
+    <string name="shuffle">تشغيل عشوائي</string>
+    <string name="repeat">تكرار</string>
+    <string name="repeat_off">متوقف</string>
+    <string name="repeat_all">الكل</string>
+    <string name="repeat_one">واحد</string>
+    <string name="on">مفعّل</string>
+    <string name="off">متوقف</string>
+    <string name="love">حب</string>
+    <string name="loved">محبوبة</string>
+    <string name="volume">مستوى الصوت</string>
+    <string name="on_phone">على الهاتف</string>
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="next">التالي</string>
+    <string name="previous">السابق</string>
+    <string name="output">الإخراج</string>
+    <string name="this_watch">هذه الساعة</string>
+    <string name="watch_speaker">مكبر صوت الساعة أو السماعات</string>
+    <string name="on_phone_output">على الهاتف</string>
+    <string name="phone_speaker">مكبر صوت الهاتف</string>
+    <string name="wired_headphones">سماعات سلكية</string>
+    <string name="usb_audio">صوت USB</string>
+    <string name="hdmi">HDMI</string>
+    <string name="other_output">إخراج آخر</string>
+    <string name="moving_to_watch">جارٍ النقل إلى الساعة…</string>
+    <string name="update_channel">التحديثات</string>
+    <string name="update_ready">تحديث LilyBloom Music جاهز</string>
+    <string name="update_tap">انقر لتثبيت التحديث من هاتفك.</string>
+</resources>

@@ -156,6 +156,7 @@ internal object LilyBloomNavigationIcons {
             name = "bc_chevron_right",
             defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
+            autoMirror = true,
         ).apply {
             path(
                 stroke = stroke,
