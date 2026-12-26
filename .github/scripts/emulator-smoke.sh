@@ -254,7 +254,7 @@ long_press_frac() { # <x_frac> <y_frac>
   x="$(python3 -c "print(int($width * $1))")"
   y="$(python3 -c "print(int($height * $2))")"
   note "LONG-PRESS frac $1 $2 at $x $y (screen ${width}x${height})"
-  adb shell input swipe "$x" "$y" "$x" "$y" 950 >/dev/null 2>&1
+  adb shell input motionevent DOWN "$x" "$y" >/dev/null 2>&1; sleep 1; adb shell input motionevent UP "$x" "$y" >/dev/null 2>&1
   sleep 2
 }
 
@@ -714,7 +714,8 @@ shot 21-home-return 1
 SETTINGS_OK=0
 dump_current
 has_label "Remind Me Later" 1 && tap_label "Remind Me Later" 1 0 1 3
-tap_frac 0.92 0.07 2
+tap_frac 0.915 0.092 2
+tap_frac 0.92 0.055 2
 tap_label "Switch account" 1 0 0.3 3 || tap_frac 0.92 0.055 3
 if wait_label "Settings" 1 10; then
   shot 22-account-selector 1
