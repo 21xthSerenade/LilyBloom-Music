@@ -41,6 +41,7 @@ import com.lilybloom.music.ui.components.QueueActionNoticeHost
 import androidx.media3.common.Player
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.MusicVideoEngine
+import com.lilybloom.music.ui.player.prefetch
 import com.lilybloom.music.ui.player.NowPlayingScreen
 import com.lilybloom.music.ui.player.GlassStageHost
 import com.lilybloom.music.ui.player.GlassStageLyricTimeline
