@@ -1,3 +1,5 @@
+@file:JvmName("AndroidCanvasArtworkPlayer")
+
 package com.lilybloom.music.ui.player
 
 import android.graphics.Paint
