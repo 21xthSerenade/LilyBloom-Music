@@ -439,7 +439,7 @@ object TopPicks {
     }
 
     private val YEAR = Regex("""\b(19|20)\d{2}\b""")
-    private val SINGLE = Regex("""\b(Single|EP)\b""")
+    internal val SINGLE = Regex("""\b(Single|EP)\b""")
 
     internal fun yearOf(subtitle: String): Int =
         YEAR.findAll(subtitle).lastOrNull()?.value?.toIntOrNull() ?: 0
