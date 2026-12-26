@@ -22,7 +22,13 @@ import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.SongMenu
+import com.lilybloom.music.data.model.isOwnVideoItem
+import com.lilybloom.music.data.model.ownAudioVersion
+import com.lilybloom.music.data.model.ownVideoVersion
+import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.isOwnVideoItem
+import com.lilybloom.music.data.model.ownAudioVersion
+import com.lilybloom.music.data.model.ownVideoVersionMenu
 import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.data.model.VersionTimeMap
 import com.lilybloom.music.data.model.WatchTarget
@@ -201,6 +207,7 @@ object YtMusicRepository {
 
     /** The catalogue (audio-only) release of a music-video upload. */
     suspend fun resolveAudio(song: Song): Song {
+        if (song.isOwnVideoItem()) return song.ownAudioVersion()
         if (!song.isVideo) return song
         cachedAudioVersion(song.videoId)?.let { return it }
         if (missingAudioVersions.get(missKey(song.videoId)) != null) return song
@@ -210,6 +217,7 @@ object YtMusicRepository {
 
     /** The inverse of [resolveAudio]: finds the video/music-video version of an audio-only. */
     suspend fun resolveVideo(song: Song): Song? {
+        if (song.isOwnVideoItem()) return song.ownVideoVersion()
         if (song.isVideo) return null
         // Known original row first; only the search below is OMV-only.
         originalVideoRow(song.videoId)?.let { return it }

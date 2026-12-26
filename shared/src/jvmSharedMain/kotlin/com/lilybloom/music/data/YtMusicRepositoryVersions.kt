@@ -6,6 +6,9 @@ import com.lilybloom.music.data.innertube.InnertubeParser
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.isOwnVideoItem
+import com.lilybloom.music.data.model.ownAudioVersion
+import com.lilybloom.music.data.model.ownVideoVersion
 import com.lilybloom.music.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
 
@@ -20,6 +23,7 @@ internal fun YtMusicRepository.rememberPair(original: Song, counterpartId: Strin
 }
 
 internal suspend fun YtMusicRepository.resolveAudioUncached(song: Song): Song {
+    if (song.isOwnVideoItem()) return song.ownAudioVersion()
     cachedAudioVersion(song.videoId)?.let { return it }
     var miss = VersionLookupMiss.NOT_FOUND
     when (val official = officialVersion(song, wantAudio = true)) {
@@ -57,6 +61,7 @@ internal suspend fun YtMusicRepository.resolveAudioUncached(song: Song): Song {
 }
 
 internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
+    if (song.isOwnVideoItem()) return song.ownVideoVersion()
     originalVideoRow(song.videoId)?.let { return it }
     cachedVideoVersion(song.videoId)?.let { return it }
     var miss = VersionLookupMiss.NOT_FOUND

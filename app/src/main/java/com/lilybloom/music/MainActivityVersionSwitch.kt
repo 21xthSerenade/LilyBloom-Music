@@ -7,6 +7,7 @@ import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.withAudioArtworkHierarchy
 import com.lilybloom.music.data.model.withVideoArtworkHierarchy
+import com.lilybloom.music.data.model.isOwnVideoItem
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.VersionTapAction
 import com.lilybloom.music.playback.versionTapAction
@@ -45,7 +46,6 @@ internal suspend fun PlaybackActions.switchToMusicOnly(song: Song, pauseWhileRes
     switchingAudioVersion = true
     versionOrigin = origin
     val cachedAudio = YtMusicRepository.cachedAudioVersion(song.videoId)
-        ?.takeIf { it.videoId != song.videoId }
     pendingVersionSourceId = song.videoId
     pendingVersionTargetId = cachedAudio?.videoId
     pendingVersionIsVideo = false
@@ -60,7 +60,7 @@ internal suspend fun PlaybackActions.switchToMusicOnly(song: Song, pauseWhileRes
         val stillCurrent = c.currentMediaItemIndex == index &&
             c.currentMediaItem?.mediaId == song.videoId
 
-        if (audio == null || audio.videoId == song.videoId) {
+        if (audio == null || (audio.videoId == song.videoId && audio.isVideo)) {
             TrackLog.w("Player", "audio switch found no distinct official song", song.videoId)
             if (song.videoId !in missingVersions) missingVersions += song.videoId
             clearPendingVersion()
@@ -119,7 +119,9 @@ internal suspend fun PlaybackActions.switchToVideo(song: Song, pauseWhileResolvi
         switchingAudioVersion
     ) return
 
-    if (YtMusicRepository.isVideoVersionMissing(song.videoId)) {
+    if (!song.isOwnVideoItem() &&
+        YtMusicRepository.isVideoVersionMissing(song.videoId)
+    ) {
         if (song.videoId !in missingVersions) missingVersions += song.videoId
         showQueueNotice(versionContext.getString(R.string.no_video_version))
         return
@@ -128,7 +130,6 @@ internal suspend fun PlaybackActions.switchToVideo(song: Song, pauseWhileResolvi
     switchingAudioVersion = true
     versionOrigin = origin
     val cachedVideo = YtMusicRepository.cachedVideoVersion(song.videoId)
-        ?.takeIf { it.videoId != song.videoId }
     pendingVersionSourceId = song.videoId
     pendingVersionTargetId = cachedVideo?.videoId
     pendingVersionIsVideo = true
@@ -142,7 +143,7 @@ internal suspend fun PlaybackActions.switchToVideo(song: Song, pauseWhileResolvi
         val stillCurrent = c.currentMediaItemIndex == index &&
             c.currentMediaItem?.mediaId == song.videoId
 
-        if (video == null || video.videoId == song.videoId) {
+        if (video == null || (video.videoId == song.videoId && !video.isVideo)) {
             TrackLog.w("Player", "video switch found no distinct video", song.videoId)
             if (song.videoId !in missingVersions) missingVersions += song.videoId
             clearPendingVersion()
@@ -191,8 +192,12 @@ internal suspend fun PlaybackActions.switchToVideo(song: Song, pauseWhileResolvi
     }
 }
 
-/** Glass Stage uses the same original-row and cache paths as the song menu. */
-internal fun PlaybackActions.selectGlassVersion(displayed: Song, toVideo: Boolean) {
+/** Player surfaces share the same original-row and cache paths. */
+internal fun PlaybackActions.selectGlassVersion(
+    displayed: Song,
+    toVideo: Boolean,
+    origin: PlayerSurface = PlayerSurface.GlassStage,
+) {
     val current = player.song ?: displayed
     when (
         versionTapAction(
@@ -226,7 +231,7 @@ internal fun PlaybackActions.selectGlassVersion(displayed: Song, toVideo: Boolea
     if (current.isVideo == toVideo) {
         // Playing row already is the asked version; only the shown
         // label was stale, so drop it instead of swapping again.
-        if (versionOrigin == PlayerSurface.GlassStage) optimisticVersionSong = null
+        if (versionOrigin == origin) optimisticVersionSong = null
         if (toVideo) {
             if (partyState.inParty) {
                 showQueueNotice(
@@ -244,7 +249,7 @@ internal fun PlaybackActions.selectGlassVersion(displayed: Song, toVideo: Boolea
     }
     val c = controller ?: return
     fun returnToOriginal(original: Song) {
-        versionOrigin = PlayerSurface.GlassStage
+        versionOrigin = origin
         pendingVersionSourceId = current.videoId
         pendingVersionTargetId = original.videoId
         pendingVersionIsVideo = original.isVideo
@@ -268,10 +273,10 @@ internal fun PlaybackActions.selectGlassVersion(displayed: Song, toVideo: Boolea
             returnToOriginal(original)
         }
         toVideo -> scope.launch {
-            switchToVideo(current, pauseWhileResolving = false, PlayerSurface.GlassStage)
+            switchToVideo(current, pauseWhileResolving = false, origin)
         }
         else -> scope.launch {
-            switchToMusicOnly(current, pauseWhileResolving = false, PlayerSurface.GlassStage)
+            switchToMusicOnly(current, pauseWhileResolving = false, origin)
         }
     }
 }

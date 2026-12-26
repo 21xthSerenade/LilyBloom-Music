@@ -147,6 +147,28 @@ data class Song(
     )
 }
 
+/** Whether this row itself is a video item, whatever mode it is shown in. */
+fun Song.isOwnVideoItem(): Boolean =
+    isVideoOrigin || thumbnailFromOriginalVideo ||
+        youTubeThumbnailVideoId(thumbnailUrl.orEmpty()) == videoId
+
+/** This same item shown as Audio, with its own thumbnail as cover. */
+fun Song.ownAudioVersion(): Song = copy(
+    isVideo = false,
+    isVideoOrigin = true,
+    isOfficialMusicVideo = false,
+    thumbnailFromOriginalVideo = thumbnailFromOriginalVideo ||
+        youTubeThumbnailVideoId(thumbnailUrl.orEmpty()) == videoId,
+)
+
+/** This same item shown as Video. */
+fun Song.ownVideoVersion(): Song = copy(
+    isVideo = true,
+    isVideoOrigin = true,
+    thumbnailFromOriginalVideo = thumbnailFromOriginalVideo ||
+        youTubeThumbnailVideoId(thumbnailUrl.orEmpty()) == videoId,
+)
+
 /** Artwork at a given pixel size. */
 fun Song.artworkAt(px: Int): String? {
     val stated = thumbnailUrl?.takeIf { it.isNotBlank() }

@@ -136,9 +136,7 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
         },
         toggleLike = { target -> toggleLikeOf(target) },
         selectVersion = { surface, displayed, toVideo ->
-            if (surface == PlayerSurface.GlassStage) {
-                playbackActions.selectGlassVersion(displayed, toVideo)
-            }
+            playbackActions.selectGlassVersion(displayed, toVideo, surface)
         },
     )
     val playedBy = partyState

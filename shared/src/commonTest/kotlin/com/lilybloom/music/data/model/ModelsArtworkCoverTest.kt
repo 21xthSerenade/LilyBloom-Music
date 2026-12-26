@@ -315,4 +315,29 @@ class ModelsArtworkCoverTest {
             kept.audioArtworkAt(1200),
         )
     }
+    @Test
+    fun ownVideoItemConvertsBothWaysWithSameId() {
+        val still = "https://i.ytimg.com/vi/coverId1234/hqdefault.jpg"
+        val video = Song("coverId1234", "Bibideba (cover)", "Aizawa channel", still, isVideo = true)
+        val audio = video.ownAudioVersion()
+        assertTrue(video.isOwnVideoItem())
+        assertEquals(video.videoId, audio.videoId)
+        assertFalse(audio.isVideo)
+        assertTrue(audio.isVideoOrigin)
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            audio.audioArtworkAt(1200),
+        )
+        val shownAsAudio = Song(
+            "coverId1234", "Bibideba (cover)", "Aizawa channel", still,
+            isVideo = false, isVideoOrigin = false,
+        )
+        assertTrue(shownAsAudio.isOwnVideoItem())
+        assertTrue(shownAsAudio.ownVideoVersion().isVideo)
+        val catalogue = Song(
+            "audioId1234", "Song", "Artist - Topic",
+            "https://lh3.googleusercontent.com/cover=w544-h544",
+        )
+        assertFalse(catalogue.isOwnVideoItem())
+    }
 }

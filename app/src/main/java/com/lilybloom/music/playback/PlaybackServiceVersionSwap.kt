@@ -145,6 +145,19 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
         newFeedbackToken = sourceSong.feedbackToken,
     )
     val targetSong = stampedTarget.toSong()
+    if (sourceSong.videoId == targetSong.videoId &&
+        sourceSong.isVideo != targetSong.isVideo
+    ) {
+        val position = activePlayer.currentPosition
+        val wasPlaying = activePlayer.isPlaying
+        val volume = activePlayer.volume
+        activePlayer.replaceMediaItem(currentIndex, stampedTarget)
+        activePlayer.seekTo(currentIndex, position)
+        activePlayer.volume = volume
+        if (wasPlaying) activePlayer.play()
+        setupLoudness(targetSong.videoId)
+        return true
+    }
     val fingerprint = queueFingerprintOf(activePlayer)
     // Keep the first-heard cut as anchor so returning to it is exact.
     val pair = versionPairLoudness
