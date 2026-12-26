@@ -160,3 +160,23 @@ class MusicVideoSyncSettlingTest {
         )
     }
 }
+
+class MusicVideoWatchdogQualityTest {
+    @Test
+    fun `watchdog extension needs usable buffered duration`() {
+        val usable = com.lilybloom.music.ui.player::usableBufferProgress
+        org.junit.Assert.assertFalse(usable(0L, 300L, 300L))
+        org.junit.Assert.assertFalse(usable(0L, 1_500L, 1_500L))
+        org.junit.Assert.assertTrue(usable(0L, 2_500L, 2_500L))
+    }
+
+    @Test
+    fun `adaptive quality uses measured throughput and held wins`() {
+        val cap = com.lilybloom.music.ui.player::adaptiveInitialVideoCap
+        org.junit.Assert.assertEquals(720, cap(null, null, false, null))
+        org.junit.Assert.assertEquals(480, cap(null, null, false, 1_800L))
+        org.junit.Assert.assertEquals(720, cap(null, null, false, 8_000L))
+        org.junit.Assert.assertEquals(1080, cap(1080, null, false, 1_000L))
+        org.junit.Assert.assertEquals(480, cap(null, null, true, 8_000L))
+    }
+}

@@ -315,7 +315,8 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
             }
             if (surfaces.isEmpty()) return@launch
             val buffered = player?.bufferedPosition ?: 0L
-            val progressing = buffered > previousBuffered + WATCHDOG_PROGRESS_MS
+            val bufferedDuration = player?.totalBufferedDuration ?: 0L
+            val progressing = usableBufferProgress(previousBuffered, buffered, bufferedDuration)
             val retries = watchdogRetried[videoId] ?: 0
             val nextCap = LADDER.firstOrNull { it < loadedCap }
             val action = watchdogAction(
@@ -330,7 +331,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
             recordPreparation(
                 VideoReadiness.BUFFERING,
                 "watchdog-timeout",
-                "action=$action bufferedMs=$buffered previousMs=$previousBuffered extensions=$extensions",
+                "action=$action bufferedMs=$buffered previousMs=$previousBuffered bufferedDurationMs=$bufferedDuration usable=$progressing extensions=$extensions",
                 officialVideoId = videoId,
             )
             diag(

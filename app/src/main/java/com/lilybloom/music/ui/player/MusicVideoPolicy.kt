@@ -142,17 +142,41 @@ internal fun fullPlayerCap(
  * asks what the full player will ask, which is what a prefetch warms: a
  * 144p prefetch is discarded by the 720p load and the fetch runs twice.
  */
+internal fun adaptiveInitialVideoCap(
+    held: Int?,
+    stepDownCeiling: Int?,
+    metered: Boolean,
+    measuredThroughputKbps: Long?,
+): Int {
+    val base = fullPlayerCap(held, stepDownCeiling, metered, AUTO_HEIGHT, METERED_HEIGHT)
+    if (held != null || stepDownCeiling != null || metered) return base
+    return if (measuredThroughputKbps != null && measuredThroughputKbps in 1L until 2_500L) {
+        METERED_HEIGHT
+    } else {
+        base
+    }
+}
+
 internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean = false): Int {
     if (!ignoreMiniSurface && surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) {
         return MINI_HEIGHT
     }
-    return fullPlayerCap(
+    val cap = adaptiveInitialVideoCap(
         held = _quality.value.held,
         stepDownCeiling = stepDown[videoId],
         metered = AppSettings.meteredConnection.value == true,
-        autoHeight = AUTO_HEIGHT,
-        meteredHeight = METERED_HEIGHT,
+        measuredThroughputKbps = lastWarmThroughputKbps,
     )
+    if (cap != AUTO_HEIGHT && _quality.value.held == null) {
+        recordPreparation(
+            _preparation.value.readiness,
+            "quality-decision",
+            "cap=${cap}p throughputKbps=$lastWarmThroughputKbps metered=${AppSettings.meteredConnection.value}",
+            officialVideoId = videoId,
+            cap = cap,
+        )
+    }
+    return cap
 }
 
 /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
@@ -183,6 +207,15 @@ internal const val WATCHDOG_MAX_EXTENSIONS = 3
 
 /** Buffered growth that counts as progress between watchdog checks. */
 internal const val WATCHDOG_PROGRESS_MS = 250L
+
+internal fun usableBufferProgress(
+    previousBufferedMs: Long,
+    bufferedMs: Long,
+    bufferedDurationMs: Long,
+): Boolean {
+    val growth = bufferedMs - previousBufferedMs
+    return growth >= 1_000L && bufferedDurationMs >= 2_000L
+}
 
 internal fun watchdogAction(
     bufferingProgressing: Boolean,

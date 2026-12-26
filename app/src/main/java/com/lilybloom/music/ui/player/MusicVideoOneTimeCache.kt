@@ -266,6 +266,8 @@ internal fun MusicVideoEngine.warmOneTime(
     val ranges = oneTimeWarmRanges(contentLength, position, duration)
     oneTimeWarmJob = scope.launch(Dispatchers.IO) {
         var success = true
+        val warmStartedAt = android.os.SystemClock.elapsedRealtime()
+        var warmBytes = 0L
         try {
             val shared = AudioCache.sharedCache() ?: run {
                 success = false
@@ -290,6 +292,7 @@ internal fun MusicVideoEngine.warmOneTime(
                 val handle = coroutineContext[Job]?.invokeOnCompletion { writer.cancel() }
                 try {
                     writer.cache()
+                    warmBytes += length
                 } finally {
                     handle?.dispose()
                 }
@@ -301,6 +304,16 @@ internal fun MusicVideoEngine.warmOneTime(
             TrackLog.d(TAG, "one-time video cache warm failed: ${e.message}", about = entry.videoId)
         } finally {
             withContext(Dispatchers.Main) {
+                val elapsed = android.os.SystemClock.elapsedRealtime() - warmStartedAt
+                if (success && warmBytes > 0L && elapsed > 0L) {
+                    lastWarmThroughputKbps = warmBytes * 8L / elapsed
+                    recordPreparation(
+                        _preparation.value.readiness,
+                        "warm-throughput",
+                        "kbps=$lastWarmThroughputKbps bytes=$warmBytes elapsedMs=$elapsed",
+                        officialVideoId = entry.videoId,
+                    )
+                }
                 val wasHeld = oneTime.ready?.key == entry.key
                 oneTime.warmFinished(entry.key, success)
                 if (!success && wasHeld) pruneOneTime(listOf(entry.key))
