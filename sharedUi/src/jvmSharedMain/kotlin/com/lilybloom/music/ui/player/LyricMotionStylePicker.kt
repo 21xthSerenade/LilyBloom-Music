@@ -288,15 +288,19 @@ fun LyricMotionStylePickerDialog(
         policy.sessionKey,
         selected,
         saver = listSaver(
-            save = {
-                listOf(it.surface.name, it.selected.name, it.pending.name, it.open.toString())
+            save = { state ->
+                with(state.value) {
+                    listOf(surface.name, selected.name, pending.name, open.toString())
+                }
             },
             restore = {
-                LyricMotionStylePickerSession(
-                    surface = LyricMotionStylePickerSurface.valueOf(it[0]),
-                    selected = LyricMotionStyle.valueOf(it[1]),
-                    pending = LyricMotionStyle.valueOf(it[2]),
-                    open = it[3].toBoolean(),
+                mutableStateOf(
+                    LyricMotionStylePickerSession(
+                        surface = LyricMotionStylePickerSurface.valueOf(it[0]),
+                        selected = LyricMotionStyle.valueOf(it[1]),
+                        pending = LyricMotionStyle.valueOf(it[2]),
+                        open = it[3].toBoolean(),
+                    ),
                 )
             },
         ),
