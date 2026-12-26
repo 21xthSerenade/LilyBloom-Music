@@ -1,6 +1,8 @@
 package com.lilybloom.music.ui.player
 
+import com.lilybloom.music.data.lyrics.LyricLine
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -24,5 +26,18 @@ class LyricsTranslationStateHolderTest {
         holder.bind("doc-b", "en")
         assertFalse(holder.isBoundTo("doc-a", "en"))
         assertTrue(holder.isBoundTo("doc-b", "en"))
+    }
+
+    @Test
+    fun emptyDisplayedVersionFallsBackToRawLinesUnshifted() {
+        val raw = listOf(
+            LyricLine(timeMs = 1_000L, text = "first"),
+            LyricLine(timeMs = 2_500L, text = "second"),
+        )
+        assertEquals(raw, displayedLyricsOrRaw(emptyList(), raw))
+        assertEquals(listOf(1_000L, 2_500L), displayedLyricsOrRaw(emptyList(), raw).map { it.timeMs })
+        val displayed = listOf(LyricLine(timeMs = 1_000L, text = "translated"))
+        assertEquals(displayed, displayedLyricsOrRaw(displayed, raw))
+        assertEquals(emptyList(), displayedLyricsOrRaw(emptyList(), null))
     }
 }

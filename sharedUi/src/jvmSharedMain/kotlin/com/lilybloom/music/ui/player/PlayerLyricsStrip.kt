@@ -12,10 +12,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
@@ -51,28 +49,14 @@ internal fun CurrentLyricStrip(
     onClick: () -> Unit,
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
-    var stripRtl by remember { mutableStateOf(false) }
-    var activeText by remember { mutableStateOf("") }
-    if (isSynced) {
-        val clock = rememberLyricClock(trackKey, playhead, isPlaying)
-        val index by remember(lines) {
-            derivedStateOf { lyricActiveLineIndex(lines, clock.longValue, { it.timeMs }) }
-        }
-        val current = lines.getOrNull(index)
-        val instrumental = current == null || current.isGap
-        val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
-        val intro = instrumental && firstSung >= 0 && index < firstSung
-        val introLines = stringArrayResource(Res.array.lyrics_intro_lines)
-        val introLine = remember(trackKey) { introLines.random() }
-        activeText = when {
-            intro -> introLine
-            instrumental -> stringResource(Res.string.instrumental)
-            else -> current.text
-        }
-        stripRtl = isRtl(activeText)
+    // The synced branch is its own composable: no remember calls or state
+    // writes inside a conditional in this composition.
+    val stripRtl = if (isSynced) {
+        rememberStripRtl(lines, trackKey, playhead, isPlaying)
+    } else {
+        false
     }
-
-    val align: Alignment = if (stripRtl) Alignment.CenterStart else Alignment.CenterStart
+    val align: Alignment = Alignment.CenterStart
 
     CompositionLocalProvider(LocalLayoutDirection provides if (stripRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Box(
@@ -108,6 +92,32 @@ internal fun CurrentLyricStrip(
             }
         }
     }
+}
+
+/** Whether the strip's current synced line reads right-to-left. */
+@Composable
+private fun rememberStripRtl(
+    lines: List<LyricLine>,
+    trackKey: String,
+    playhead: LyricPlayhead,
+    isPlaying: Boolean,
+): Boolean {
+    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
+    val index by remember(lines) {
+        derivedStateOf { lyricActiveLineIndex(lines, clock.longValue, { it.timeMs }) }
+    }
+    val current = lines.getOrNull(index)
+    val instrumental = current == null || current.isGap
+    val firstSung = remember(lines) { lines.indexOfFirst { !it.isGap } }
+    val intro = instrumental && firstSung >= 0 && index < firstSung
+    val introLines = stringArrayResource(Res.array.lyrics_intro_lines)
+    val introLine = remember(trackKey) { introLines.random() }
+    val activeText = when {
+        intro -> introLine
+        instrumental -> stringResource(Res.string.instrumental)
+        else -> current?.text ?: ""
+    }
+    return isRtl(activeText)
 }
 
 /** What the lyrics read the playhead through: the player's latest reading. */

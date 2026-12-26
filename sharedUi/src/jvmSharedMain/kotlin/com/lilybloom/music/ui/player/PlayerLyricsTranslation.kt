@@ -97,6 +97,17 @@ class LyricsTranslationStateHolder {
     }
 }
 
+/**
+ * What the strip and panel read: the displayed (translated or romanized)
+ * lines, falling back to the raw lines when that version is empty, so a
+ * ready-but-empty version never blanks lyrics that are already in hand.
+ * Raw lines keep their own timestamps; nothing is shifted.
+ */
+internal fun displayedLyricsOrRaw(
+    displayed: List<LyricLine>,
+    raw: List<LyricLine>?,
+): List<LyricLine> = displayed.ifEmpty { raw.orEmpty() }
+
 /** The translation and romanization state machine behind the lyric panel: which language. */
 @Composable
 internal fun rememberLyricsTranslation(
@@ -153,13 +164,16 @@ internal fun rememberLyricsTranslation(
     DisposableEffect(holder) {
         onDispose { holder.onSurfaceDisposed() }
     }
-    val displayedLyrics = when (if (bound) lyricsDisplayMode else LyricsDisplayMode.Original) {
-        LyricsDisplayMode.Translated ->
-            (translationState as? LyricsTranslationUiState.Ready)?.lines ?: lyrics.orEmpty()
-        LyricsDisplayMode.Romanized ->
-            (romanizationState as? LyricsTranslationUiState.Ready)?.lines ?: lyrics.orEmpty()
-        LyricsDisplayMode.Original -> lyrics.orEmpty()
-    }
+    val displayedLyrics = displayedLyricsOrRaw(
+        when (if (bound) lyricsDisplayMode else LyricsDisplayMode.Original) {
+            LyricsDisplayMode.Translated ->
+                (translationState as? LyricsTranslationUiState.Ready)?.lines ?: lyrics.orEmpty()
+            LyricsDisplayMode.Romanized ->
+                (romanizationState as? LyricsTranslationUiState.Ready)?.lines ?: lyrics.orEmpty()
+            LyricsDisplayMode.Original -> lyrics.orEmpty()
+        },
+        lyrics,
+    )
     val lyricsSubLines = when (if (bound) lyricsDisplayMode else LyricsDisplayMode.Original) {
         LyricsDisplayMode.Translated -> (translationState as? LyricsTranslationUiState.Ready)?.lines
         LyricsDisplayMode.Romanized -> (romanizationState as? LyricsTranslationUiState.Ready)?.lines

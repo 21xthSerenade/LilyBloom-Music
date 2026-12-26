@@ -73,6 +73,15 @@ internal fun MainViewModel.loadLyricsImpl(
         AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
     )
     if (lyricsFor == key) return true
+    // A duration tick that only crosses a bucket never restarts an
+    // in-flight, still-unchecked lookup for the same owner and settings.
+    val inFlightKey = lyricsFor
+    if (inFlightKey != null && lyricsJob?.isActive == true &&
+        !_lyricsSnapshot.value.checked &&
+        lyricsLookupKeysSameExceptDurationBucket(inFlightKey, key)
+    ) {
+        return true
+    }
     // One logical track: the pair's held or in-flight document stays,
     // isolated to the queue entry the pair was made on.
     val held = currentLyricsRequest
@@ -147,10 +156,15 @@ internal fun MainViewModel.loadLyricsImpl(
         val selected = picked
             ?: found?.takeIf { embeddedPlain == null || EmbeddedLyrics.isSynced(it.lines) }
         _lyricsSnapshot.update {
-            if (selected == null && embeddedPlain != null) {
-                it.copy(lines = embeddedPlain, source = null, checked = true)
-            } else {
-                it.copy(lines = selected?.lines, source = selected?.source, checked = true)
+            when {
+                selected == null && embeddedPlain != null ->
+                    it.copy(lines = embeddedPlain, source = null, checked = true)
+                // An early-published result stands if the race settles empty;
+                // a settled pick still replaces it with the better one.
+                selected == null && it.lines != null && !it.checked ->
+                    it.copy(checked = true)
+                else ->
+                    it.copy(lines = selected?.lines, source = selected?.source, checked = true)
             }
         }
     }
@@ -221,10 +235,23 @@ internal fun MainViewModel.providerFinished(
         return
     }
     lyricsProviderResults[source] = result
-    _lyricsSnapshot.update {
-        it.copy(providerStates = it.providerStates + (source to LyricsProviderState.FOUND))
+    _lyricsSnapshot.update { snapshot ->
+        val found = snapshot.copy(
+            providerStates = snapshot.providerStates + (source to LyricsProviderState.FOUND),
+        )
+        val selected = selectedLyricsSource
+        when {
+            selected == source ->
+                found.copy(lines = result.lines, source = result.source, checked = true)
+            // Show a synced fit as soon as it lands instead of leaving the
+            // strip and panel empty until the whole race settles. Checked
+            // stays false: the settled pick may replace it with a better one.
+            shouldPublishEarlyLyrics(
+                found.lines, selected, result, currentLyricsRequest?.durationMs ?: 0L,
+            ) -> found.copy(lines = result.lines, source = result.source, checked = false)
+            else -> found
+        }
     }
-    if (selectedLyricsSource == source) showLyricsResult(result)
 }
 
 internal fun MainViewModel.providerCancelled(generation: Long, source: LyricsSource) {

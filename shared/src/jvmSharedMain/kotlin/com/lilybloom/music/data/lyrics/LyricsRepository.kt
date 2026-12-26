@@ -6,11 +6,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Where the player gets its lyrics. */
 object LyricsRepository {
@@ -214,28 +217,7 @@ object LyricsRepository {
         }
 
         try {
-            val fast = if (prioritizeSyllableSync) {
-                null
-            } else {
-                var winner: Result? = null
-                val pending = racing.toMutableList()
-                while (winner == null && pending.any { it.first != LyricsSource.GENIUS }) {
-                    val done = select {
-                        pending.forEach { (_, job) -> job.onAwait { job } }
-                    }
-                    pending.removeAll { it.second === done }
-                    val found = runCatching { done.await() }.getOrNull() ?: continue
-                    if (found.lines.any { it.timeMs > 0 } && fitsTrack(found.lines, durationMs)) {
-                        winner = found
-                    }
-                }
-                winner
-            }
-            (fast ?: pick(
-                racing.map { (source, job) -> source to suspend { job.await() } },
-                prioritizeSyllableSync,
-                durationMs,
-            )).also { picked ->
+            pick(racing, prioritizeSyllableSync, durationMs).also { picked ->
                 if (cacheKey != null && picked != null && fitsTrack(picked.lines, durationMs)) {
                     results[cacheKey] = picked
                 }
@@ -312,39 +294,81 @@ object LyricsRepository {
         return matches.singleOrNull()
     }
 
-    /** The first word-synced result in [racing] order. */
+    /**
+     * The winner in completion order, never list order: the first plausible
+     * word-synced result wins outright (any plausible synced result does,
+     * when syllable sync is not prioritized), so a slow source listed first
+     * cannot hold a finished one hostage. Weaker hits are kept as fallbacks
+     * in the established precedence while the rest finish. Genius is plain
+     * text, so it stays lazy: it is grace-started in parallel only while
+     * nothing at all has been found, started at once when it is all that is
+     * left, and never waited on once a fallback is in hand. The caller
+     * cancels every loser, Genius included, when this returns a winner.
+     */
     internal suspend fun pick(
-        racing: List<Pair<LyricsSource, suspend () -> Result?>>,
+        racing: List<Pair<LyricsSource, Deferred<Result?>>>,
         prioritizeSyllableSync: Boolean,
         durationMs: Long = 0L,
-    ): Result? {
+        geniusGraceMs: Long = GENIUS_GRACE_MS,
+    ): Result? = coroutineScope {
         var lineSynced: Result? = null
         var wordSyncedImplausible: Result? = null
         var lineSyncedImplausible: Result? = null
         var plain: Result? = null
-        for ((source, await) in racing) {
-            if ((lineSynced ?: plain) != null && source == LyricsSource.GENIUS) continue
+        fun fallback(): Result? =
+            lineSynced ?: wordSyncedImplausible ?: lineSyncedImplausible ?: plain
 
-            val found = runCatching { await() }.getOrNull() ?: continue
-            val plausible = fitsTrack(found.lines, durationMs)
-            when {
-                found.lines.any { it.isWordSynced } ->
-                    if (plausible) return found
-                    else if (wordSyncedImplausible == null) wordSyncedImplausible = found
-                found.lines.any { it.timeMs > 0 } -> when {
-                    !plausible ->
-                        if (lineSyncedImplausible == null) lineSyncedImplausible = found
-                    !prioritizeSyllableSync -> return found
-                    lineSynced == null -> lineSynced = found
-                }
-                plain == null -> plain = found
+        val pending = racing.toMutableList()
+        val genius = racing.firstOrNull { it.first == LyricsSource.GENIUS }?.second
+        val foundAny = AtomicBoolean(false)
+        val geniusStarter = if (genius != null && pending.size > 1) {
+            launch {
+                delay(geniusGraceMs)
+                if (!foundAny.get()) genius.start()
             }
+        } else {
+            null
         }
-        return lineSynced ?: wordSyncedImplausible ?: lineSyncedImplausible ?: plain
+        try {
+            while (pending.isNotEmpty()) {
+                if (pending.all { it.first == LyricsSource.GENIUS }) {
+                    fallback()?.let { return@coroutineScope it }
+                    genius?.start()
+                }
+                // An unstarted Genius must not be selected on: registering
+                // onAwait is not what starts it, the grace starter is.
+                val selectable = pending.filter {
+                    it.first != LyricsSource.GENIUS || it.second.isActive || it.second.isCompleted
+                }
+                val done = select {
+                    selectable.forEach { (_, job) -> job.onAwait { job } }
+                }
+                pending.removeAll { it.second === done }
+                val found = runCatching { done.await() }.getOrNull() ?: continue
+                foundAny.set(true)
+                val plausible = fitsTrack(found.lines, durationMs)
+                when {
+                    found.lines.any { it.isWordSynced } -> when {
+                        plausible -> return@coroutineScope found
+                        wordSyncedImplausible == null -> wordSyncedImplausible = found
+                    }
+                    found.lines.any { it.timeMs > 0 } -> when {
+                        !plausible ->
+                            if (lineSyncedImplausible == null) lineSyncedImplausible = found
+                        !prioritizeSyllableSync -> return@coroutineScope found
+                        lineSynced == null -> lineSynced = found
+                    }
+                    plain == null -> plain = found
+                }
+            }
+            fallback()
+        } finally {
+            geniusStarter?.cancel()
+        }
     }
 
     /** Whether timed [lines] can belong to a track of [durationMs]. */
-    internal fun fitsTrack(lines: List<LyricLine>, durationMs: Long): Boolean {
+    fun fitsTrack(lines: List<LyricLine>, durationMs: Long): Boolean {
         if (durationMs <= 0) return true
         val lastMs = lines.maxOfOrNull { line ->
             maxOf(
@@ -374,6 +398,9 @@ object LyricsRepository {
 
     /** Longest one source may take before it counts as a miss. */
     private const val SOURCE_TIMEOUT_MS = 10_000L
+
+    /** How long Genius waits for a synced winner before starting in parallel. */
+    private const val GENIUS_GRACE_MS = 750L
 
     private suspend fun fetch(
         source: LyricsSource,
