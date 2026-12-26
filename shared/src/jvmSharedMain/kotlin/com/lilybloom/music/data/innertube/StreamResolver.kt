@@ -37,6 +37,8 @@ object StreamResolver {
 
     internal const val TAG = "LilyBloom Music"
 
+    const val NEWPIPE_VIDEO_PROFILE = "NEWPIPE"
+
     /** Past this, an extractor fetch is worth flagging rather than just noting. */
     internal const val SLOW_FETCH_MS = 2000L
 

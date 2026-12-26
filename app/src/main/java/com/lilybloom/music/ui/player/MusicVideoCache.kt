@@ -78,6 +78,7 @@ internal object MusicVideoCache {
         videoId: String,
         height: Int,
         segmented: Boolean = true,
+        profileId: String = "",
     ): DataSource.Factory {
         val diskCache = AudioCache.sharedCache() ?: return upstream
         val keyFactory = CacheKeyFactory { spec ->
@@ -91,7 +92,7 @@ internal object MusicVideoCache {
             } else {
                 uri.getQueryParameter("itag")?.let { "itag$it" } ?: "stream"
             }
-            "music-video:$videoId:${height}p:$segment"
+            "music-video:$videoId:${height}p:$profileId:$segment"
         }
         return CacheDataSource.Factory()
             .setCache(diskCache)

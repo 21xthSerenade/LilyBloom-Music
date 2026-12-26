@@ -26,24 +26,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** [videoId]'s picture, asked plainly and then — when that found nothing. */
-internal suspend fun MusicVideoEngine.resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
-    val skip = refused[videoId].orEmpty().toSet()
-    if (videoId !in ageGated) {
-        val plain = try {
-            withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip) }
-        } catch (e: StreamResolveException) {
-            if (e.reason !in ESCALATED_REASONS) throw e
-            null
-        }
-        if (plain != null) return plain
-        TrackLog.d(TAG, "video: nothing asked plainly; asking as age-restricted", about = videoId)
-    }
-    return withContext(Dispatchers.IO) {
-        InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
-    }?.also { ageGated += videoId }
-}
-
 internal fun MusicVideoEngine.load(videoId: String) {
     if (surfaces.isEmpty()) {
         // Hold intent only; never resolve into a player nobody can see.
@@ -201,7 +183,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
         val upstream = OkHttpDataSource.Factory(Http.client)
             .setDefaultRequestProperties(stream.headers)
         val cachedUpstream = MusicVideoCache.dataSourceFactory(
-            upstream, videoId, stream.height,
+            upstream, videoId, stream.height, profileId = stream.profileId,
         )
         val mediaItem = MediaItem.Builder().setUri(stream.url)
             .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
@@ -219,6 +201,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
                     videoId,
                     stream.height,
                     segmented = false,
+                    profileId = stream.profileId,
                 ),
             ).createMediaSource(mediaItem)
         }

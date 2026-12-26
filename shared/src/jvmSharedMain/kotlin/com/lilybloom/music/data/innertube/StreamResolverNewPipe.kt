@@ -22,6 +22,7 @@ import org.schabi.newpipe.extractor.exceptions.YoutubeMusicPremiumContentExcepti
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.extractor.stream.VideoStream as NewPipeVideoStream
 import java.io.IOException
 
 
@@ -144,3 +145,48 @@ internal val AudioStream.isM4a: Boolean
 
 internal val AudioStream.isWebmOpus: Boolean
     get() = format == MediaFormat.WEBMA_OPUS
+
+
+/** NewPipe video-only picture, last resort when InnerTubeX clients are refused. */
+suspend fun StreamResolver.newPipeVideo(
+    videoId: String,
+    maxHeight: Int,
+): InnerTubeXResolver.VideoStream? = extractionGate.withLock {
+    withContext(Dispatchers.IO) {
+        val extractor = ServiceList.YouTube.getStreamExtractor(
+            "https://www.youtube.com/watch?v=$videoId",
+        )
+        extractor.fetchPage()
+        val all = extractor.videoOnlyStreams.filter {
+            !it.content.isNullOrBlank() &&
+                it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP &&
+                it.height > 0
+        }
+        val decodable = all.filterNot { it.isAv1 }.ifEmpty { all }
+        val fitting = decodable.filter { it.height <= maxHeight }
+            .ifEmpty { decodable.minByOrNull { it.height }?.let(::listOf).orEmpty() }
+        val pick = fitting.maxWithOrNull(
+            compareBy<NewPipeVideoStream>({ it.height }, { it.isH264 }, { it.bitrate }),
+        ) ?: return@withContext null
+        val url = pick.content
+        TrackLog.d(
+            TAG,
+            "NewPipe picture for $videoId: ${pick.width}x${pick.height} ${pick.codec} " +
+                "(${all.size} video-only streams)",
+            about = videoId,
+        )
+        InnerTubeXResolver.VideoStream(
+            videoId = videoId,
+            url = url,
+            width = pick.width,
+            height = pick.height,
+            mimeType = pick.format?.mimeType.orEmpty(),
+            headers = PlayerClient.forStreamUrl(url).mediaHeaders(),
+            heights = all.map { it.height }.distinct().sortedDescending(),
+            profileId = NEWPIPE_VIDEO_PROFILE,
+        )
+    }
+}
+
+private val NewPipeVideoStream.isH264: Boolean get() = codec?.startsWith("avc1") == true
+private val NewPipeVideoStream.isAv1: Boolean get() = codec?.startsWith("av01") == true
