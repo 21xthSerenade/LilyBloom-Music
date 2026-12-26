@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainWidth
 import org.jetbrains.compose.resources.stringArrayResource
@@ -353,25 +355,18 @@ internal fun CurrentLyricLine(
             }
         }
 
-        if (!stripRtl) {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = LilyBloomIcons.ChevronRight,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier.size(14.dp),
-            )
-        } else {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = LilyBloomIcons.ChevronRight,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier
-                    .size(14.dp)
-                    .graphicsLayer { scaleX = -1f },
-            )
-        }
+        Spacer(Modifier.width(6.dp))
+        val layoutRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Icon(
+            imageVector = LilyBloomIcons.ChevronRight,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.5f),
+            modifier = Modifier
+                .size(14.dp)
+                // The icon auto-mirrors with the UI; this extra flip makes the
+                // chevron follow the lyric's own direction instead.
+                .graphicsLayer { scaleX = if (layoutRtl == stripRtl) 1f else -1f },
+        )
     }
 }
 
