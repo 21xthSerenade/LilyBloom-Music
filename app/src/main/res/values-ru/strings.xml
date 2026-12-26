@@ -383,26 +383,36 @@
         <item quantity="one">Загрузки · %1$d файл не загружен</item>
         <item quantity="few">Загрузки · %1$d файла не загружены</item>
         <item quantity="many">Загрузки · %1$d файлов не загружено</item>
+
+        <item quantity="other">Загрузки · %1$d файлов не загружено</item>
     </plurals>
     <plurals name="download_waiting_count">
         <item quantity="one">%1$d файл ожидает</item>
         <item quantity="few">%1$d файла ожидают</item>
         <item quantity="many">%1$d файлов ожидает</item>
+
+        <item quantity="other">%1$d файлов ожидает</item>
     </plurals>
     <plurals name="download_done_count">
         <item quantity="one">%1$d файл готов</item>
         <item quantity="few">%1$d файла готовы</item>
         <item quantity="many">%1$d файлов готово</item>
+
+        <item quantity="other">%1$d файлов готово</item>
     </plurals>
     <plurals name="download_failed_count">
         <item quantity="one">%1$d файл не загружен</item>
         <item quantity="few">%1$d файла не загружены</item>
         <item quantity="many">%1$d файлов не загружено</item>
+
+        <item quantity="other">%1$d файлов не загружено</item>
     </plurals>
     <plurals name="all_songs_downloaded">
         <item quantity="one">Загружена %1$d песня</item>
         <item quantity="few">Загружены все %1$d песни</item>
         <item quantity="many">Загружены все %1$d песен</item>
+
+        <item quantity="other">Загружены все %1$d песен</item>
     </plurals>
     <string name="your_playlists">Ваши плейлисты</string>
     <string name="who_can_see_it">Кто может это видеть</string>
@@ -418,21 +428,29 @@
         <item quantity="one">%1$d час</item>
         <item quantity="few">%1$d часа</item>
         <item quantity="many">%1$d часов</item>
+
+        <item quantity="other">%1$d часов</item>
     </plurals>
     <plurals name="songs_will_play_next">
         <item quantity="one">%1$d песня будет сыграна следующей</item>
         <item quantity="few">%1$d песни будут сыграны следующими</item>
         <item quantity="many">%1$d песен будут сыграны следующими</item>
+
+        <item quantity="other">%1$d песен будут сыграны следующими</item>
     </plurals>
     <plurals name="songs_added_to_queue">
         <item quantity="one">Добавлена %1$d песня в очередь</item>
         <item quantity="few">Добавлено %1$d песни в очередь</item>
         <item quantity="many">Добавлено %1$d песен в очередь</item>
+
+        <item quantity="other">Добавлено %1$d песен в очередь</item>
     </plurals>
     <plurals name="log_copied_line_count">
         <item quantity="one">Журнал скопирован · %1$d строка</item>
         <item quantity="few">Журнал скопирован · %1$d строки</item>
         <item quantity="many">Журнал скопирован · %1$d строк</item>
+
+        <item quantity="other">Журнал скопирован · %1$d строк</item>
     </plurals>
     <string name="integrate_spotify_canvas">Настроить Spotify Canvas</string>
     <string name="lastfm_login">Вход в Last.fm</string>
@@ -560,6 +578,8 @@
         <item quantity="one">%1$d минута</item>
         <item quantity="few">%1$d минуты</item>
         <item quantity="many">%1$d минут</item>
+
+        <item quantity="other">%1$d минут</item>
     </plurals>
     <string name="biggest_day_note">Ваш самый насыщенный день был %1$s — %2$s прослушивания.</string>
     <string name="close_replay">Закрыть Replay</string>
@@ -646,16 +666,22 @@
         <item quantity="one">%1$s исполнитель</item>
         <item quantity="few">%1$s исполнителя</item>
         <item quantity="many">%1$s исполнителей</item>
+
+        <item quantity="other">%1$s исполнителей</item>
     </plurals>
     <plurals name="replay_play_count">
         <item quantity="one">%1$s прослушивание</item>
         <item quantity="few">%1$s прослушивания</item>
         <item quantity="many">%1$s прослушиваний</item>
+
+        <item quantity="other">%1$s прослушиваний</item>
     </plurals>
     <plurals name="replay_song_count">
         <item quantity="one">%1$s песня</item>
         <item quantity="few">%1$s песни</item>
         <item quantity="many">%1$s песен</item>
+
+        <item quantity="other">%1$s песен</item>
     </plurals>
     <string name="all_audio_folders">Все папки с аудио</string>
     <string name="local_music_folder">Папка локальной музыки</string>
@@ -749,6 +775,8 @@
         <item quantity="one">%1$d месяц прослушивания</item>
         <item quantity="few">%1$d месяца прослушивания</item>
         <item quantity="many">%1$d месяцев прослушивания</item>
+
+        <item quantity="other">%1$d месяцев прослушивания</item>
     </plurals>
     <string name="no_local_albums">Здесь пока ничего нет из альбома или плейлиста. Загрузите полный альбом или плейлист, и он появится здесь.</string>
     <string name="play_your_replay">Воспроизвести ваш Replay</string>
