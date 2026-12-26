@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * One in-flight fetch per key, joined by every later asker for the same
@@ -41,7 +43,34 @@ internal class SingleFlight<K, V>(private val scope: CoroutineScope) {
     }
 
     fun clear() = synchronized(inFlight) { inFlight.clear() }
+
+    fun find(predicate: (K) -> Boolean): Deferred<V>? = synchronized(inFlight) {
+        inFlight.entries.firstOrNull { predicate(it.key) }?.value
+    }
 }
+
+/**
+ * Cap reuse without changing the Official MV identity. Exact always wins.
+ * A higher cached rendition satisfies a lower Auto ask; a lower cached
+ * rendition is used for a higher ask only on explicit foreground tap, where
+ * first frame outranks waiting for another extraction. Held quality is exact.
+ */
+internal fun reusableStreamCap(
+    cachedCaps: Collection<Int>,
+    requestedCap: Int,
+    heldCap: Int?,
+    allowLowerForeground: Boolean,
+): Int? {
+    if (requestedCap in cachedCaps) return requestedCap
+    if (heldCap != null) return null
+    cachedCaps.filter { it > requestedCap }.minOrNull()?.let { return it }
+    if (allowLowerForeground) {
+        return cachedCaps.filter { it in 480 until requestedCap }.maxOrNull()
+    }
+    return null
+}
+
+private val videoResolverGate = Semaphore(2)
 
 /**
  * [videoId]'s picture at [cap], fetched once however many askers arrive
@@ -55,9 +84,22 @@ internal fun MusicVideoEngine.resolveSingleFlight(
     videoId: String,
     cap: Int,
 ): Deferred<InnerTubeXResolver.VideoStream?> {
+    reusableCachedStream(videoId, cap)?.let { stream ->
+        return scope.async { stream }
+    }
+    resolveInFlight.find { (id, inFlightCap) ->
+        id == videoId && reusableStreamCap(
+            listOf(inFlightCap),
+            cap,
+            _quality.value.held,
+            preparationForeground,
+        ) != null
+    }?.let { return it }
     val epoch = resolveEpoch
     return resolveInFlight.join(videoId to cap) {
-        resolve(videoId, cap)?.also { stream ->
+        videoResolverGate.withPermit {
+            resolve(videoId, cap)
+        }?.also { stream ->
             if (epoch == resolveEpoch) {
                 streams[videoId to cap] = stream to System.currentTimeMillis()
             }
@@ -240,7 +282,7 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
  * and a failure nobody joined is simply not cached, so the explicit
  * Video tap asks again and reports honestly.
  */
-fun MusicVideoEngine.prefetch(videoId: String) {
+fun MusicVideoEngine.prefetch(videoId: String): kotlinx.coroutines.Job {
     val cap = capFor(videoId, ignoreMiniSurface = true)
     recordPreparation(
         VideoReadiness.CANDIDATE_FOUND,
@@ -251,10 +293,10 @@ fun MusicVideoEngine.prefetch(videoId: String) {
     )
     cachedStream(videoId, cap)?.let { stream ->
         if (stream.aspect >= MIN_VIDEO_ASPECT) prefetchWarmHead(stream, cap)
-        return
+        return scope.launch { }
     }
     val flight = resolveSingleFlight(videoId, cap)
-    scope.launch {
+    return scope.launch {
         val stream = try {
             flight.await()
         } catch (cancelled: CancellationException) {

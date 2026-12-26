@@ -187,9 +187,9 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         return
     }
     preparationStreamVideoId = candidate.videoId
-    // Commit 3 makes cap reuse explicit; commit 4 replaces this stream-only
-    // warm-up with MediaSource preparation in the same session.
-    prefetch(candidate.videoId)
+    // Commit 4 replaces this stream-only warm-up with MediaSource
+    // preparation in the same session.
+    preparationStreamJob = prefetch(candidate.videoId)
 }
 
 internal fun MusicVideoEngine.supersedePreparation(reason: String) {

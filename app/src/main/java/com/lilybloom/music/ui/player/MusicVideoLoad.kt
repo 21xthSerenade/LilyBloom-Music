@@ -41,7 +41,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
     diag(videoId, "resolving", "asking InnerTubeX for a video stream")
     loadJob = scope.launch {
         val stream = try {
-            cachedStream(videoId, cap)
+            reusableCachedStream(videoId, cap)
                 ?: resolveSingleFlight(videoId, cap).await()
         } catch (e: CancellationException) {
             throw e
@@ -291,6 +291,32 @@ internal fun MusicVideoEngine.cachedStream(videoId: String, cap: Int): InnerTube
         return null
     }
     return stream
+}
+
+internal fun MusicVideoEngine.reusableCachedStream(
+    videoId: String,
+    cap: Int,
+): InnerTubeXResolver.VideoStream? {
+    val freshCaps = streams.keys
+        .filter { it.first == videoId }
+        .map { it.second }
+        .filter { cachedStream(videoId, it) != null }
+    val reuseCap = reusableStreamCap(
+        freshCaps,
+        cap,
+        _quality.value.held,
+        preparationForeground,
+    ) ?: return null
+    if (reuseCap != cap) {
+        recordPreparation(
+            VideoReadiness.STREAM_RESOLVED,
+            "stream-cache-reuse",
+            "requestedCap=${cap}p reusedCap=${reuseCap}p",
+            officialVideoId = videoId,
+            cap = cap,
+        )
+    }
+    return cachedStream(videoId, reuseCap)
 }
 
 /** Every height cached for [videoId] goes: the next ask is a fresh stream. */

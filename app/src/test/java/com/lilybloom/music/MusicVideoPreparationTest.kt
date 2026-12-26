@@ -118,3 +118,16 @@ class MusicVideoPreparationCoordinatorTest {
         )
     }
 }
+
+class MusicVideoResolverReuseTest {
+    @Test
+    fun `stream cap reuse keeps identity and held quality exact`() {
+        val reuse = com.lilybloom.music.ui.player::reusableStreamCap
+        org.junit.Assert.assertEquals(720, reuse(listOf(480, 720), 720, null, false))
+        org.junit.Assert.assertEquals(720, reuse(listOf(720), 480, null, false))
+        org.junit.Assert.assertEquals(null, reuse(listOf(480), 720, null, false))
+        org.junit.Assert.assertEquals(480, reuse(listOf(480), 720, null, true))
+        org.junit.Assert.assertEquals(null, reuse(listOf(720), 480, 480, true))
+        org.junit.Assert.assertEquals(null, reuse(listOf(144), 720, null, true))
+    }
+}
