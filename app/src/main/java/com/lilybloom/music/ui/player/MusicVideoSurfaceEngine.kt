@@ -157,7 +157,7 @@ internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlay
                 recordPreparation(
                     VideoReadiness.READY_TO_RENDER,
                     "ready-to-render-poll",
-                    "surfaceAvailable=${view.isAvailable} " +
+                    "surfaceReady=${view.isAvailable} " +
                         "size=${exo.videoSize.width}x${exo.videoSize.height}",
                     officialVideoId = id,
                 )

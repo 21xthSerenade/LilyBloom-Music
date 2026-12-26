@@ -132,13 +132,12 @@ class MusicVideoPreparationCoordinatorTest {
 class MusicVideoResolverReuseTest {
     @Test
     fun `stream cap reuse keeps identity and held quality exact`() {
-        val reuse = ::reusableStreamCap
-        org.junit.Assert.assertEquals(720, reuse(listOf(480, 720), 720, null, false))
-        org.junit.Assert.assertEquals(720, reuse(listOf(720), 480, null, false))
-        org.junit.Assert.assertEquals(null, reuse(listOf(480), 720, null, false))
-        org.junit.Assert.assertEquals(480, reuse(listOf(480), 720, null, true))
-        org.junit.Assert.assertEquals(null, reuse(listOf(720), 480, 480, true))
-        org.junit.Assert.assertEquals(null, reuse(listOf(144), 720, null, true))
+        org.junit.Assert.assertEquals(720, reusableStreamCap(listOf(480, 720), 720, null, false))
+        org.junit.Assert.assertEquals(720, reusableStreamCap(listOf(720), 480, null, false))
+        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(480), 720, null, false))
+        org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(480), 720, null, true))
+        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(720), 480, 480, true))
+        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(144), 720, null, true))
     }
 }
 
@@ -174,34 +173,31 @@ class MusicVideoSyncSettlingTest {
 class MusicVideoWatchdogQualityTest {
     @Test
     fun `watchdog extension needs usable buffered duration`() {
-        val usable = ::usableBufferProgress
-        org.junit.Assert.assertFalse(usable(0L, 300L, 300L))
-        org.junit.Assert.assertFalse(usable(0L, 1_500L, 1_500L))
-        org.junit.Assert.assertTrue(usable(0L, 2_500L, 2_500L))
+        org.junit.Assert.assertFalse(usableBufferProgress(0L, 300L, 300L))
+        org.junit.Assert.assertFalse(usableBufferProgress(0L, 1_500L, 1_500L))
+        org.junit.Assert.assertTrue(usableBufferProgress(0L, 2_500L, 2_500L))
     }
 
     @Test
     fun `adaptive quality uses measured throughput and held wins`() {
-        val cap = ::adaptiveInitialVideoCap
-        org.junit.Assert.assertEquals(720, cap(null, null, false, null))
-        org.junit.Assert.assertEquals(480, cap(null, null, false, 1_800L))
-        org.junit.Assert.assertEquals(720, cap(null, null, false, 8_000L))
-        org.junit.Assert.assertEquals(1080, cap(1080, null, false, 1_000L))
-        org.junit.Assert.assertEquals(480, cap(null, null, true, 8_000L))
+        org.junit.Assert.assertEquals(720, adaptiveInitialVideoCap(null, null, false, null))
+        org.junit.Assert.assertEquals(480, adaptiveInitialVideoCap(null, null, false, 1_800L))
+        org.junit.Assert.assertEquals(720, adaptiveInitialVideoCap(null, null, false, 8_000L))
+        org.junit.Assert.assertEquals(1080, adaptiveInitialVideoCap(1080, null, false, 1_000L))
+        org.junit.Assert.assertEquals(480, adaptiveInitialVideoCap(null, null, true, 8_000L))
     }
 }
 
 class MusicVideoResourcePolicyTest {
     @Test
     fun `resource level downgrades pause and low ram but foreground stays full`() {
-        val level = ::videoPreparationLevel
         val full = com.lilybloom.music.ui.player.VideoPreparationLevel.FULL
         val warm = com.lilybloom.music.ui.player.VideoPreparationLevel.STREAM_AND_WARM
         val cache = com.lilybloom.music.ui.player.VideoPreparationLevel.CACHE_ONLY
-        org.junit.Assert.assertEquals(full, level(false, true, 0L, false))
-        org.junit.Assert.assertEquals(warm, level(true, true, 0L, false))
-        org.junit.Assert.assertEquals(warm, level(false, false, 1_000L, false))
-        org.junit.Assert.assertEquals(cache, level(false, false, 60_000L, false))
-        org.junit.Assert.assertEquals(full, level(true, false, 60_000L, true))
+        org.junit.Assert.assertEquals(full, videoPreparationLevel(false, true, 0L, false))
+        org.junit.Assert.assertEquals(warm, videoPreparationLevel(true, true, 0L, false))
+        org.junit.Assert.assertEquals(warm, videoPreparationLevel(false, false, 1_000L, false))
+        org.junit.Assert.assertEquals(cache, videoPreparationLevel(false, false, 60_000L, false))
+        org.junit.Assert.assertEquals(full, videoPreparationLevel(true, false, 60_000L, true))
     }
 }
