@@ -155,4 +155,19 @@ class LyricClockTest : LyricClockTestBase() {
         }
         assertTrue(abs(last - 19_000) < 40)
     }
+
+    /** A jump anchor is a new run: a learned 2x rate must not carry over. */
+    @Test fun jumpAnchorResetsLearnedRate() {
+        var at4500 = 0L
+        val last = steady(
+            until = 6_000.0,
+            discontinuity = { if (it >= 4_000.0) 1L else 0L },
+            readingAt = { taken ->
+                if (taken < 4_000.0) 10_000 + (taken * 2).toLong()
+                else 50_000 + (taken - 4_000.0).toLong()
+            },
+        ) { now, shown -> if (now in 4_490.0..4_510.0) at4500 = shown }
+        assertTrue("ran at the old rate after the jump: $at4500", abs(at4500 - 50_500) < 60)
+        assertTrue("never settled at 1x: $last", abs(last - 52_000) < 40)
+    }
 }

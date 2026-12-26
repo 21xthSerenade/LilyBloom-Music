@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -47,6 +48,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainWidth
 import org.jetbrains.compose.resources.stringArrayResource
@@ -78,6 +81,31 @@ private const val STRIP_SCROLL_END = 0.82f
 private val STRIP_EDGE_FADE = 22.dp
 
 /** Zenith's eased travel, with a hold at each end of the scroll window. */
+/** Floor for the active line's alpha inside its range: never invisible. */
+internal const val STRIP_ACTIVE_ALPHA_MIN = 0.2f
+
+/**
+ * End-of-line fade for the strip. The active line keeps a visible floor
+ * while the clock is inside its range; an exiting line may reach zero.
+ * Timestamps are source timestamps: no shift is applied here.
+ */
+internal fun stripLineAlpha(
+    positionMs: Long,
+    startMs: Long,
+    endMs: Long,
+    active: Boolean,
+): Float {
+    val fade = ((endMs - startMs) * LYRIC_FADE_FRACTION)
+        .coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
+    val remaining = (endMs - positionMs).toFloat()
+    val raw = 0.78f * (remaining / fade).coerceIn(0f, 1f)
+    return if (active && positionMs in startMs until endMs) {
+        raw.coerceAtLeast(STRIP_ACTIVE_ALPHA_MIN)
+    } else {
+        raw
+    }
+}
+
 private fun stripScrollAmount(positionMs: Long, startMs: Long, endMs: Long): Float {
     if (endMs <= startMs) return 0f
     val progress = (positionMs - startMs).toFloat() / (endMs - startMs)
@@ -153,8 +181,7 @@ private fun Modifier.lyricStripScroll(
 internal fun CurrentLyricLine(
     lines: List<LyricLine>,
     trackKey: Any,
-    playhead: LyricPlayhead,
-    isPlaying: Boolean,
+    clock: MutableLongState,
     durationMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -204,8 +231,6 @@ internal fun CurrentLyricLine(
         }
         return
     }
-
-    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
 
     val index by remember(lines) {
         derivedStateOf { lyricActiveLineIndex(lines, clock.longValue, { it.timeMs }) }
@@ -285,10 +310,12 @@ internal fun CurrentLyricLine(
                 val end = lines.getOrNull(itemIndex + 1)?.timeMs
                     ?: durationMs.takeIf { it > start }
                     ?: (start + 4_000L)
-                val fade = ((end - start) * LYRIC_FADE_FRACTION)
-                    .coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
-                val remaining = (end - clock.longValue).toFloat()
-                0.78f * (remaining / fade).coerceIn(0f, 1f)
+                stripLineAlpha(
+                    positionMs = clock.longValue,
+                    startMs = start,
+                    endMs = end,
+                    active = itemIndex == index,
+                )
             }
             val fading = if (!itemInstrumental && swept != null && itemIndex == index && glow > 0.01f) {
                 Modifier.alphaLayerWithOutset(alpha = lineAlpha, outset = GLOW_ROOM)
@@ -353,25 +380,18 @@ internal fun CurrentLyricLine(
             }
         }
 
-        if (!stripRtl) {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = LilyBloomIcons.ChevronRight,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier.size(14.dp),
-            )
-        } else {
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = LilyBloomIcons.ChevronRight,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.5f),
-                modifier = Modifier
-                    .size(14.dp)
-                    .graphicsLayer { scaleX = -1f },
-            )
-        }
+        Spacer(Modifier.width(6.dp))
+        val layoutRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Icon(
+            imageVector = LilyBloomIcons.ChevronRight,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.5f),
+            modifier = Modifier
+                .size(14.dp)
+                // The icon auto-mirrors with the UI; this extra flip makes the
+                // chevron follow the lyric's own direction instead.
+                .graphicsLayer { scaleX = if (layoutRtl == stripRtl) 1f else -1f },
+        )
     }
 }
 

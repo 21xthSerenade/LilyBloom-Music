@@ -49,10 +49,14 @@ internal fun CurrentLyricStrip(
     onClick: () -> Unit,
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
-    // The synced branch is its own composable: no remember calls or state
-    // writes inside a conditional in this composition.
+    // One clock for direction and line alike; two clocks could disagree
+    // on the active line at a boundary.
+    val clock = rememberLyricClock(
+        trackKey, playhead, isPlaying,
+        active = isSynced && lines.isNotEmpty(),
+    )
     val stripRtl = if (isSynced) {
-        rememberStripRtl(lines, trackKey, playhead, isPlaying)
+        rememberStripRtl(lines, trackKey, clock)
     } else {
         false
     }
@@ -68,8 +72,7 @@ internal fun CurrentLyricStrip(
                 CurrentLyricLine(
                     lines = lines,
                     trackKey = trackKey,
-                    playhead = playhead,
-                    isPlaying = isPlaying,
+                    clock = clock,
                     durationMs = durationMs,
                     onClick = onClick,
                     modifier = Modifier
@@ -99,10 +102,8 @@ internal fun CurrentLyricStrip(
 private fun rememberStripRtl(
     lines: List<LyricLine>,
     trackKey: String,
-    playhead: LyricPlayhead,
-    isPlaying: Boolean,
+    clock: MutableLongState,
 ): Boolean {
-    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
     val index by remember(lines) {
         derivedStateOf { lyricActiveLineIndex(lines, clock.longValue, { it.timeMs }) }
     }
@@ -138,7 +139,8 @@ internal class LyricPlayhead(
     /** Changes whenever the lyrics are meant to jump: the player seeking. */
     val discontinuity: Long
         get() = (position.sampledSeeks.toLong() shl 32) or
-            ((offsetMs.value * 31 + mapping.value.hashCode()).toLong() and 0xFFFF_FFFFL)
+            ((offsetMs.value * 31 + lyricMappingDiscontinuityKey(mapping.value))
+                .toLong() and 0xFFFF_FFFFL)
 
     fun reading(isPlaying: Boolean): LyricClockReading {
         val sampledAt = sampledAtNanos
@@ -201,3 +203,14 @@ internal fun rememberLyricClock(
 
 /** A frame time this close to [System.nanoTime] is on the same clock. */
 private const val SAME_CLOCK_NANOS = 250_000_000L
+
+/**
+ * Unknown reads at identity position, so it shares Identity's key:
+ * learning only that alignment is unknown must not jump the clock.
+ */
+internal fun lyricMappingDiscontinuityKey(mapping: LyricTimelineMapping): Int =
+    when (mapping) {
+        LyricTimelineMapping.Identity, LyricTimelineMapping.Unknown -> 0
+        is LyricTimelineMapping.Offset -> mapping.offsetMs.hashCode()
+        is LyricTimelineMapping.Segments -> mapping.hashCode()
+    }
