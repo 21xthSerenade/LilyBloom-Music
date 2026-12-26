@@ -241,8 +241,19 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
         officialVideoId = videoId,
         cap = loadedCap,
     )
+    recordPreparation(
+        VideoReadiness.BUFFERING,
+        "initial-seek-start",
+        "targetMs=${start + seekLeadMs}",
+        officialVideoId = videoId,
+        cap = loadedCap,
+    )
     // One controlled initial alignment to the newest Audio position.
-    seek(exo, start + seekLeadMs)
+    if (_shownVideoId.value != videoId ||
+        kotlin.math.abs(exo.currentPosition - start) > SEEK_DRIFT_MS
+    ) {
+        seek(exo, start + seekLeadMs)
+    }
     exo.playWhenReady = audioIsPlaying()
     top()?.let { markFrameWhenReady(it, exo) }
     startWatchdog(videoId, loadGeneration)

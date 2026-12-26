@@ -142,3 +142,21 @@ class MusicVideoWarmRangeTest {
         org.junit.Assert.assertTrue(should(60_000L, 10_000L))
     }
 }
+
+class MusicVideoSyncSettlingTest {
+    @Test
+    fun `sync settles once after first frame window`() {
+        org.junit.Assert.assertTrue(
+            com.lilybloom.music.ui.player.inVideoSyncSettling(1_000L, 1_500L),
+        )
+        org.junit.Assert.assertFalse(
+            com.lilybloom.music.ui.player.inVideoSyncSettling(1_000L, 1_750L),
+        )
+        org.junit.Assert.assertTrue(
+            com.lilybloom.music.ui.player.shouldSettleVideoSync(1_000L, 1_750L, -1, 4),
+        )
+        org.junit.Assert.assertFalse(
+            com.lilybloom.music.ui.player.shouldSettleVideoSync(1_000L, 2_000L, 4, 4),
+        )
+    }
+}

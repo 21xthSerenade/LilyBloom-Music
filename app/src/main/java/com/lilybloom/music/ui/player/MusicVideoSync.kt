@@ -9,6 +9,19 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+internal const val VIDEO_SYNC_SETTLING_MS = 750L
+
+internal fun shouldSettleVideoSync(
+    firstFrameAtMs: Long,
+    nowMs: Long,
+    settledGeneration: Int,
+    generation: Int,
+): Boolean = firstFrameAtMs > 0L && settledGeneration != generation &&
+    nowMs - firstFrameAtMs >= VIDEO_SYNC_SETTLING_MS
+
+internal fun inVideoSyncSettling(firstFrameAtMs: Long, nowMs: Long): Boolean =
+    firstFrameAtMs > 0L && nowMs - firstFrameAtMs < VIDEO_SYNC_SETTLING_MS
+
 internal fun MusicVideoEngine.startSync() {
     if (syncJob?.isActive == true) return
     syncJob = scope.launch {
@@ -38,7 +51,21 @@ internal fun MusicVideoEngine.sync() {
     exo.playWhenReady = true
     if (_shownVideoId.value != loadedId) return
     if (exo.playbackState == Player.STATE_BUFFERING) return
+    val settlingNow = android.os.SystemClock.elapsedRealtime()
+    if (shouldSettleVideoSync(firstFrameAtMs, settlingNow, syncSettledGeneration, loadGeneration)) {
+        syncSettledGeneration = loadGeneration
+        recordPreparation(
+            VideoReadiness.FIRST_FRAME_RENDERED,
+            "sync-settled",
+            "driftMs=${exo.currentPosition - audioPos}",
+            officialVideoId = loadedId,
+        )
+    }
     val drift = exo.currentPosition - audioPos
+    if (inVideoSyncSettling(firstFrameAtMs, settlingNow) && abs(drift) <= 2_500L) {
+        setSpeed(exo, speed)
+        return
+    }
     if (abs(drift) > SEEK_DRIFT_MS) {
         if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
         return

@@ -42,7 +42,8 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         repaint()
         markFrameWhenReady(view, exo)
     }
-    refresh()
+    val preparedId = loadedId
+    if (preparedId == null || !activatePreparedVideo(preparedId)) refresh()
     return release@{
         recordPreparation(
             _preparation.value.readiness,
@@ -103,6 +104,7 @@ internal fun MusicVideoEngine.confirmFirstFrame(
     if (!firstFrameGate.tryConfirm(generation, loadGeneration, loadedId, id)) return false
     _frameOn.value = view ?: top()
     _shownVideoId.value = id
+    if (how == "frame rendered") firstFrameAtMs = android.os.SystemClock.elapsedRealtime()
     recordPreparation(
         if (how == "frame rendered") {
             VideoReadiness.FIRST_FRAME_RENDERED

@@ -66,6 +66,8 @@ object MusicVideoEngine {
     internal var preparationForeground = false
     internal var preparationPausedAtMs = 0L
     internal var preparationWarmJob: Job? = null
+    internal var firstFrameAtMs = 0L
+    internal var syncSettledGeneration = -1
     internal class Surface(val view: TextureView, val priority: Int)
 
     internal val surfaces = ArrayList<Surface>()
@@ -332,6 +334,13 @@ object MusicVideoEngine {
                     },
                     "player-state-ready",
                     "surface=${top() != null} videoSize=${player?.videoSize?.width}x${player?.videoSize?.height}",
+                )
+            }
+            if (playbackState == Player.STATE_ENDED) {
+                recordPreparation(
+                    VideoReadiness.CANCELLED,
+                    "player-ended",
+                    "generation=$loadGeneration",
                 )
             }
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
