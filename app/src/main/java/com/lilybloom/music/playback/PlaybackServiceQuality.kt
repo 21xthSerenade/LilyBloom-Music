@@ -182,6 +182,11 @@ internal fun PlaybackService.onTrackBecameCurrent(
     activeTrackIsDolbyAtmos = NerdStats.declaredFormat(mediaItem?.mediaId)?.isDolbyAtmos == true
     applySpatialAudioEnabled()
 
+    versionPairLoudness?.let { pair ->
+        if (mediaItem?.mediaId != pair.anchorId && mediaItem?.mediaId != pair.otherId) {
+            versionPairLoudness = null
+        }
+    }
     setupLoudness(mediaItem?.mediaId)
     scheduleLoudnessRetry(mediaItem?.mediaId)
 

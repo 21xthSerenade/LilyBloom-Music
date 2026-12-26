@@ -134,7 +134,6 @@ internal fun PlaybackService.adoptPlayerForVersionSwap(outgoing: ExoPlayer, inco
     switchSessionPlayer(incoming, requireNotNull(crossfade))
     crossfade?.listenTo(incoming)
 
-    incoming.volume = 1f
     outgoing.stop()
     outgoing.clearMediaItems()
     outgoing.volume = 1f

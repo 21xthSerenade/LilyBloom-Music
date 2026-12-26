@@ -454,8 +454,9 @@ class PlaybackService : MediaLibraryService() {
         spare?.let(body)
     }
 
-    // Version-pair gain when one cut has no loudness reading.
-    internal val versionPairGainMb = ConcurrentHashMap<String, Int>()
+    // Anchored Audio/Video pair for relative loudness trim.
+    @Volatile
+    internal var versionPairLoudness: VersionPairLoudness? = null
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession

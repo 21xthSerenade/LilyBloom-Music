@@ -7,6 +7,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.TrackLog
+import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.sources.SourceStream
 import com.lilybloom.music.playback.smart.VersionAudioAligner
@@ -145,11 +146,16 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
     )
     val targetSong = stampedTarget.toSong()
     val fingerprint = queueFingerprintOf(activePlayer)
-    val sourceGainMb = loudnessGainMb(sourceSong.videoId)
-    // Same logical track: keep the audible deck's gain across the swap.
-    if (sourceGainMb != null) {
-        if (versionPairGainMb.size >= 256) versionPairGainMb.clear()
-        versionPairGainMb[targetSong.videoId] = sourceGainMb
+    // Keep the first-heard cut as anchor so returning to it is exact.
+    val pair = versionPairLoudness
+    val samePair = pair != null &&
+        setOf(pair.anchorId, pair.otherId) == setOf(sourceSong.videoId, targetSong.videoId)
+    if (!samePair) {
+        versionPairLoudness = VersionPairLoudness(
+            anchorId = sourceSong.videoId,
+            anchorDb = StreamResolver.loudnessDbFor(sourceSong.videoId),
+            otherId = targetSong.videoId,
+        )
     }
     val officialMap = YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
     val measureAlignment = officialMap == null && AppSettings.smartVersionAlignment.value
@@ -242,6 +248,12 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 transferServiceLyrics(sourceSong.videoId, targetSong.videoId)
                 committed = true
                 onSwapCommitted?.invoke()
+                onTrackBecameCurrent(
+                    stampedTarget,
+                    previousEnded = false,
+                    reason = Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
+                    alreadyAudible = true,
+                )
                 refreshCustomLayouts()
                 return@launch
             }

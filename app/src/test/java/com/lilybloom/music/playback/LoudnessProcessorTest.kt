@@ -98,4 +98,35 @@ class LoudnessProcessorTest {
         proc.process(settled)
         assertEquals(0.4f, peak(settled, fromFrame = 3000), 0.01f)
     }
+
+    @Test
+    fun speakerPairTrimBoostsQuieterVideoAndAnchorReturnsExact() {
+        val pair = VersionPairLoudness(anchorId = "audio", anchorDb = 6.0, otherId = "video")
+        assertEquals(
+            300,
+            effectiveLoudnessGainMb("video", true, null, pair, 6.0, 2.0),
+        )
+        assertEquals(
+            null,
+            effectiveLoudnessGainMb("audio", true, null, pair, 6.0, 6.0),
+        )
+    }
+
+    @Test
+    fun ownNormalizationWinsOverPairTrim() {
+        val pair = VersionPairLoudness(anchorId = "audio", anchorDb = 6.0, otherId = "video")
+        assertEquals(
+            -200,
+            effectiveLoudnessGainMb("video", true, -200, pair, 6.0, 2.0),
+        )
+    }
+
+    @Test
+    fun pairTrimNeedsNormalizationAndBothFigures() {
+        val pair = VersionPairLoudness(anchorId = "audio", anchorDb = 6.0, otherId = "video")
+        assertEquals(null, effectiveLoudnessGainMb("video", false, null, pair, 6.0, 2.0))
+        assertEquals(null, effectiveLoudnessGainMb("video", true, null, pair, null, 2.0))
+        assertEquals(null, effectiveLoudnessGainMb("video", true, null, pair, 6.0, null))
+        assertEquals(null, effectiveLoudnessGainMb("other", true, null, pair, 6.0, 2.0))
+    }
 }

@@ -312,12 +312,47 @@ internal fun PlaybackService.applySpatialAudioEnabled() {
     spatialAudioProcessorB.enabled = enabled
 }
 
+/** First-heard cut of one logical track, used as the loudness anchor. */
+internal data class VersionPairLoudness(
+    val anchorId: String,
+    val anchorDb: Double?,
+    val otherId: String,
+)
+
+/** Relative trim that makes the paired cut match the anchor cut. */
+internal fun versionPairTrimMb(anchorDb: Double?, currentDb: Double?): Int? {
+    if (anchorDb == null || currentDb == null) return null
+    return ((anchorDb - currentDb) * 100.0).roundToInt().coerceIn(-600, MAX_LOUDNESS_GAIN_MB)
+}
+
+/** Effective gain: own normalization first, anchored pair trim on speaker. */
+internal fun effectiveLoudnessGainMb(
+    mediaId: String,
+    normalizationEnabled: Boolean,
+    ownGainMb: Int?,
+    pair: VersionPairLoudness?,
+    anchorDb: Double?,
+    currentDb: Double?,
+): Int? {
+    if (!normalizationEnabled) return null
+    if (ownGainMb != null) return ownGainMb
+    if (pair == null || mediaId == pair.anchorId || mediaId != pair.otherId) return null
+    return versionPairTrimMb(anchorDb, currentDb)
+}
+
 /** The linear gain [LoudnessProcessor] applies to [mediaId]. */
-internal fun PlaybackService.loudnessGainFor(mediaId: String): Float =
-    (versionPairGainMb[mediaId].takeIf { AppSettings.loudnessNormalization.value }
-        ?: loudnessGainMb(mediaId))
-        ?.let { 10.0.pow(it / 2000.0).toFloat() }
-        ?: 1f
+internal fun PlaybackService.loudnessGainFor(mediaId: String): Float {
+    val pair = versionPairLoudness
+    val gainMb = effectiveLoudnessGainMb(
+        mediaId = mediaId,
+        normalizationEnabled = AppSettings.loudnessNormalization.value,
+        ownGainMb = loudnessGainMb(mediaId),
+        pair = pair,
+        anchorDb = pair?.anchorDb ?: pair?.anchorId?.let(StreamResolver::loudnessDbFor),
+        currentDb = StreamResolver.loudnessDbFor(mediaId),
+    )
+    return gainMb?.let { 10.0.pow(it / 2000.0).toFloat() } ?: 1f
+}
 
 internal fun PlaybackService.loudnessGainMb(mediaId: String?): Int? {
     if (!AppSettings.loudnessNormalization.value) return null
@@ -344,7 +379,17 @@ internal fun PlaybackService.nextMediaIdOf(exoPlayer: ExoPlayer): String? {
 }
 
 internal fun PlaybackService.publishLoudnessFor(mediaId: String?) {
-    val gainMb = loudnessGainMb(mediaId)
+    val pair = versionPairLoudness
+    val gainMb = mediaId?.let {
+        effectiveLoudnessGainMb(
+            mediaId = it,
+            normalizationEnabled = AppSettings.loudnessNormalization.value,
+            ownGainMb = loudnessGainMb(it),
+            pair = pair,
+            anchorDb = pair?.anchorDb ?: pair?.anchorId?.let(StreamResolver::loudnessDbFor),
+            currentDb = StreamResolver.loudnessDbFor(it),
+        )
+    }
     val lufs = mediaId?.takeIf { it.isNotBlank() }?.let(StreamResolver::loudnessDbFor)
     if (gainMb == null || lufs == null) {
         AudioOutputStatus.publishLoudness(gainDb = null, lufs = null)
