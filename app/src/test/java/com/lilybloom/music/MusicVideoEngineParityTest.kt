@@ -28,13 +28,13 @@ class MusicVideoEngineParityTest {
     @Test
     fun `main lifecycle constants and HD default stay restored`() {
         val text = engine()
-        assertTrue(text.contains("SEEK_DRIFT_MS = 450L"))
+        assertTrue(text.contains("SEEK_DRIFT_MS = 900L"))
         assertTrue(text.contains("SYNC_EVERY_MS = 250L"))
         assertTrue(text.contains("RELEASE_GRACE_MS = 4_000L"))
-        assertTrue(text.contains("FIRST_FRAME_TIMEOUT_MS = 20_000L"))
+        assertTrue(text.contains("FIRST_FRAME_TIMEOUT_MS = 8_000L"))
         assertTrue(text.contains("AUTO_HEIGHT = 720"))
         assertTrue(text.contains("MINI_HEIGHT = 144"))
-        assertTrue(text.contains("setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)"))
+        assertTrue(text.contains("setBufferDurationsMs(15_000, 50_000, 1_000, 2_000)"))
     }
 
     @Test
@@ -56,7 +56,7 @@ class MusicVideoEngineParityTest {
         val text = source(
             "src/main/java/com/lilybloom/music/ui/player/MusicVideoResolve.kt",
         )
-        assertTrue(text.contains("VISIONOS_DELAY_MS = 2_000L") || engine().contains("VISIONOS_DELAY_MS = 2_000L"))
+        assertTrue(text.contains("VISIONOS_DELAY_MS = 750L") || engine().contains("VISIONOS_DELAY_MS = 750L"))
         assertTrue(text.indexOf("withVisionOsFallback") < text.indexOf("StreamResolver.newPipeVideo"))
         assertTrue(text.contains("e.reason !in NEWPIPE_REASONS"))
     }

@@ -44,9 +44,10 @@ class ChunkedDataSource(
         val total = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
         if (total == null) {
             passthrough = true
-            chunkOpen = true
             try {
-                return upstream.open(dataSpec)
+                val opened = upstream.open(dataSpec)
+                chunkOpen = true
+                return opened
             } catch (e: Exception) {
                 if (e !is InterruptedIOException) {
                     val who = dataSpec.uri.host ?: dataSpec.uri.toString().take(120)
@@ -75,8 +76,10 @@ class ChunkedDataSource(
             .setPosition(position)
             .setLength(length)
             .build()
+        var openedUpstream = false
         try {
             val opened = upstream.open(spec)
+            openedUpstream = true
             ChunkedRangePolicy.validateOpened(
                 position = position,
                 requested = length,
@@ -84,6 +87,10 @@ class ChunkedDataSource(
                 headers = upstream.responseHeaders,
             )?.let { throw IOException(it) }
         } catch (e: Exception) {
+            if (openedUpstream) {
+                runCatching { upstream.close() }
+                chunkOpen = false
+            }
             if (e !is InterruptedIOException) {
                 TrackLog.w(
                     TAG,

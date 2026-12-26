@@ -31,7 +31,7 @@ object MusicVideoEngine {
     internal const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    internal const val SEEK_DRIFT_MS = 450L
+    internal const val SEEK_DRIFT_MS = 900L
     internal const val IGNORE_DRIFT_MS = 25L
     internal const val SYNC_EVERY_MS = 250L
 
@@ -84,6 +84,7 @@ object MusicVideoEngine {
 
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     internal val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
+    internal val prefetching = HashSet<String>()
 
     /** Tracks with no picture to show on this play of them. */
     internal val noPicture = HashSet<String>()
@@ -293,7 +294,7 @@ object MusicVideoEngine {
     internal const val MIN_VIDEO_ASPECT = 1.2f
 
     /** How long a picture gets to land its first frame before the watchdog acts. */
-    internal const val FIRST_FRAME_TIMEOUT_MS = 20_000L
+    internal const val FIRST_FRAME_TIMEOUT_MS = 8_000L
 
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480)
@@ -317,7 +318,7 @@ object MusicVideoEngine {
     )
 
     /** How long the usual picture ask has before visionOS starts beside it. */
-    internal const val VISIONOS_DELAY_MS = 2_000L
+    internal const val VISIONOS_DELAY_MS = 750L
 
     internal val NEWPIPE_REASONS = setOf(
         StreamResolveException.Reason.UNAVAILABLE,

@@ -322,10 +322,10 @@ internal data class VersionPairLoudness(
 /** Relative trim that makes the paired cut match the anchor cut. */
 internal fun versionPairTrimMb(anchorDb: Double?, currentDb: Double?): Int? {
     if (anchorDb == null || currentDb == null) return null
-    return ((anchorDb - currentDb) * 100.0).roundToInt().coerceIn(-600, MAX_LOUDNESS_GAIN_MB)
+    return ((anchorDb - currentDb) * 100.0).roundToInt().coerceIn(-600, 600)
 }
 
-/** Effective gain: own normalization first, anchored pair trim on speaker. */
+/** Effective gain: a version pair matches the anchor as actually heard. */
 internal fun effectiveLoudnessGainMb(
     mediaId: String,
     normalizationEnabled: Boolean,
@@ -333,11 +333,14 @@ internal fun effectiveLoudnessGainMb(
     pair: VersionPairLoudness?,
     anchorDb: Double?,
     currentDb: Double?,
+    anchorOwnGainMb: Int? = null,
 ): Int? {
+    if (pair != null && mediaId == pair.otherId && anchorDb != null && currentDb != null) {
+        val heardAnchorDb = anchorDb + (anchorOwnGainMb ?: 0) / 100.0
+        return versionPairTrimMb(heardAnchorDb, currentDb)
+    }
     if (!normalizationEnabled) return null
-    if (ownGainMb != null) return ownGainMb
-    if (pair == null || mediaId == pair.anchorId || mediaId != pair.otherId) return null
-    return versionPairTrimMb(anchorDb, currentDb)
+    return ownGainMb
 }
 
 /** The linear gain [LoudnessProcessor] applies to [mediaId]. */
@@ -350,6 +353,7 @@ internal fun PlaybackService.loudnessGainFor(mediaId: String): Float {
         pair = pair,
         anchorDb = pair?.anchorDb ?: pair?.anchorId?.let(StreamResolver::loudnessDbFor),
         currentDb = StreamResolver.loudnessDbFor(mediaId),
+        anchorOwnGainMb = pair?.anchorId?.let { loudnessGainMb(it) },
     )
     return gainMb?.let { 10.0.pow(it / 2000.0).toFloat() } ?: 1f
 }
@@ -388,6 +392,7 @@ internal fun PlaybackService.publishLoudnessFor(mediaId: String?) {
             pair = pair,
             anchorDb = pair?.anchorDb ?: pair?.anchorId?.let(StreamResolver::loudnessDbFor),
             currentDb = StreamResolver.loudnessDbFor(it),
+            anchorOwnGainMb = pair?.anchorId?.let { anchor -> loudnessGainMb(anchor) },
         )
     }
     val lufs = mediaId?.takeIf { it.isNotBlank() }?.let(StreamResolver::loudnessDbFor)

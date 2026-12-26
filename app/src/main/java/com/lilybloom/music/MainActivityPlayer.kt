@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -107,6 +108,12 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
         convertedVideoId = convertedVideoId,
         videoUnavailable = glassSong.videoId in videoUnavailable,
     )
+    LaunchedEffect(song.videoId, song.isVideo) {
+        val video = if (song.isVideo) song else {
+            runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+        }
+        video?.let { MusicVideoEngine.prefetch(it.videoId) }
+    }
     val lyricsTimelineMapping = player.song?.videoId
         ?.let { viewModel.lyricTimelineMappingFor(it) }
         ?: LyricTimelineMapping.Identity

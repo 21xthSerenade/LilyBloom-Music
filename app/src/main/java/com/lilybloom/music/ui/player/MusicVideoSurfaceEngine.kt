@@ -79,7 +79,7 @@ internal fun MusicVideoEngine.ensurePlayer(context: Context): ExoPlayer = player
 )
     .setLoadControl(
         DefaultLoadControl.Builder()
-            .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
+            .setBufferDurationsMs(15_000, 50_000, 1_000, 2_000)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build(),
     )

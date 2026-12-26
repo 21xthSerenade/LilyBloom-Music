@@ -9,6 +9,7 @@ import com.lilybloom.music.data.innertube.newPipeVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
@@ -23,7 +24,20 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal suspend fun MusicVideoEngine.resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
     val refusedHere = refused[videoId].orEmpty()
     return try {
-        withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
+        val found = withVisionOsFallback(
+            videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE,
+        )
+        if (found != null) return found
+        if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) return null
+        TrackLog.w(TAG, "video: InnerTubeX returned no picture; asking NewPipe", about = videoId)
+        try {
+            StreamResolver.newPipeVideo(videoId, cap)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (n: Exception) {
+            TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+            null
+        }
     } catch (e: StreamResolveException) {
         // Every client InnerTubeX may take a picture from was turned away.
         // NewPipe asks with clients of its own; a video with no picture at
@@ -65,8 +79,10 @@ internal suspend fun MusicVideoEngine.withVisionOsFallback(
         return@coroutineScope usual.await().getOrThrow()
     }
     val early = withTimeoutOrNull(VISIONOS_DELAY_MS) { usual.await() }
-    // Found, or found there is none: either way the usual answer stands.
-    if (early?.isSuccess == true) return@coroutineScope early.getOrThrow()
+    // A null result is not a picture: visionOS still gets its turn.
+    if (early?.isSuccess == true && early.getOrNull() != null) {
+        return@coroutineScope early.getOrThrow()
+    }
 
     TrackLog.d(
         TAG,
@@ -89,7 +105,7 @@ internal suspend fun MusicVideoEngine.withVisionOsFallback(
     }
     if (usualFirst) {
         val result = usual.await()
-        if (result.isSuccess) {
+        if (result.isSuccess && result.getOrNull() != null) {
             vision.cancel()
             return@coroutineScope result.getOrThrow()
         }
@@ -133,4 +149,23 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
     return withContext(Dispatchers.IO) {
         InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
     }?.also { ageGated += videoId }
+}
+
+/** Warm the paired picture stream before the listener asks for Video. */
+fun MusicVideoEngine.prefetch(videoId: String) {
+    val cap = capFor(videoId)
+    if (cachedStream(videoId, cap) != null || !prefetching.add(videoId)) return
+    scope.launch {
+        try {
+            resolve(videoId, cap)?.let {
+                streams[videoId] = Triple(it, cap, System.currentTimeMillis())
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            // The explicit Video tap resolves again and reports honestly.
+        } finally {
+            prefetching.remove(videoId)
+        }
+    }
 }

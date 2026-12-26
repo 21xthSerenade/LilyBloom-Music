@@ -32,7 +32,6 @@ internal fun MusicVideoEngine.load(videoId: String) {
     }
     triedFormats += "cap=${cap}p"
     diag(videoId, "resolving", "asking InnerTubeX for a video stream")
-    startWatchdog(videoId, generation)
     loadJob = scope.launch {
         val stream = try {
             cachedStream(videoId, cap)
@@ -116,6 +115,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
         exo.setMediaSource(source, start + seekLeadMs)
         exo.playWhenReady = controller?.isPlaying == true
         exo.prepare()
+        startWatchdog(videoId, generation)
         lastSeekAt = System.currentTimeMillis()
         seekStartedAt = lastSeekAt
         startSync()
