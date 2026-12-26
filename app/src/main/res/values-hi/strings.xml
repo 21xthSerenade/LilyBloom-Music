@@ -2759,4 +2759,13 @@
     <string name="ambient_double_tap_keyguard">दो बार टैप से लॉक स्क्रीन</string>
     <string name="ambient_double_tap_keyguard_subtitle">फ़ोन को लॉक स्क्रीन पर लौटाने के लिए खाली जगह दो बार टैप करें।</string>
     <string name="ambient_haptics">हैप्टिक प्रतिक्रिया</string>
+    <string name="download_location">डाउनलोड स्थान</string>
+    <string name="download_location_private">निजी ऐप स्टोरेज</string>
+    <string name="download_location_private_detail">इन डाउनलोड को केवल LilyBloom Music देख सकता है</string>
+    <string name="download_location_music">Music फ़ोल्डर</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, अन्य म्यूज़िक ऐप्स को दिखाई देता है</string>
+    <string name="download_location_custom">कस्टम फ़ोल्डर (SD कार्ड)</string>
+    <string name="download_location_custom_detail">SD कार्ड या अन्य स्टोरेज पर फ़ोल्डर चुनें</string>
+    <string name="download_location_footer">स्थान बदलने से केवल नए डाउनलोड प्रभावित होते हैं। मौजूदा डाउनलोड स्थानांतरित या हटाए नहीं जाते। दूसरा फ़ोल्डर चुनने के लिए कस्टम फ़ोल्डर फिर से टैप करें।</string>
+    <string name="download_location_unavailable">डाउनलोड फ़ोल्डर उपलब्ध नहीं है</string>
 </resources>

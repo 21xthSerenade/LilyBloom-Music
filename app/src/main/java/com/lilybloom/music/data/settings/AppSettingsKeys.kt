@@ -15,6 +15,12 @@ internal const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
 
 internal const val KEY_EXPORT_DOWNLOADS = "export_downloads"
 
+internal const val KEY_DOWNLOAD_LOCATION = "download_location"
+
+internal const val KEY_CUSTOM_DOWNLOAD_TREE_URI = "custom_download_tree_uri"
+
+internal const val KEY_CUSTOM_DOWNLOAD_FOLDER_NAME = "custom_download_folder_name"
+
 internal const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
 
 internal const val KEY_DOWNLOAD_LIKED_SONGS = "download_liked_songs"

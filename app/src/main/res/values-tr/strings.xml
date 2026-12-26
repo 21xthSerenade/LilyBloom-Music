@@ -2716,4 +2716,13 @@
     <string name="ambient_double_tap_keyguard">Çift dokunuşla kilit ekranı</string>
     <string name="ambient_double_tap_keyguard_subtitle">Telefonu kilit ekranına geri vermek için boş bir alana çift dokunun.</string>
     <string name="ambient_haptics">Titreşim geri bildirimi</string>
+    <string name="download_location">İndirme konumu</string>
+    <string name="download_location_private">Özel uygulama depolaması</string>
+    <string name="download_location_private_detail">Bu indirmeleri yalnızca LilyBloom Music görebilir</string>
+    <string name="download_location_music">Music klasörü</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, diğer müzik uygulamalarında görünür</string>
+    <string name="download_location_custom">Özel klasör (SD kart)</string>
+    <string name="download_location_custom_detail">SD kartta veya başka bir depolamada klasör seçin</string>
+    <string name="download_location_footer">Konum değişikliği yalnızca yeni indirmeleri etkiler. Mevcut indirmeler taşınmaz veya silinmez. Başka klasör seçmek için Özel klasör seçeneğine tekrar dokunun.</string>
+    <string name="download_location_unavailable">İndirme klasörü kullanılamıyor</string>
 </resources>

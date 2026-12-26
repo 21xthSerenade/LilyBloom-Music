@@ -2652,4 +2652,13 @@
     <string name="ambient_template_magicos" translatable="false">MagicOS</string>
     <string name="ambient_template_harmonyos" translatable="false">HarmonyOS</string>
     <string name="ambient_template_bloom" translatable="false">LilyBloom Bloom</string>
+    <string name="download_location">Download location</string>
+    <string name="download_location_private">Private app storage</string>
+    <string name="download_location_private_detail">Only LilyBloom Music can see these downloads</string>
+    <string name="download_location_music">Music folder</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, visible to other music apps</string>
+    <string name="download_location_custom">Custom folder (SD card)</string>
+    <string name="download_location_custom_detail">Choose a folder on an SD card or other storage</string>
+    <string name="download_location_footer">Changing location affects new downloads only. Existing downloads are not moved or deleted. Tap Custom folder again to choose a different folder.</string>
+    <string name="download_location_unavailable">Download folder unavailable</string>
 </resources>

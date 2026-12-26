@@ -284,6 +284,11 @@ interface AppSettingsActions {
 
     fun setExportDownloads(value: Boolean) = AppSettings.setExportDownloadsImpl(value)
 
+    fun setDownloadLocation(value: DownloadLocation) = AppSettings.setDownloadLocationImpl(value)
+
+    fun setCustomDownloadFolder(uri: String, name: String) =
+        AppSettings.setCustomDownloadFolderImpl(uri, name)
+
     fun setSyncDownloadedPlaylists(value: Boolean) = AppSettings.setSyncDownloadedPlaylistsImpl(value)
 
     fun setDownloadLikedSongs(value: Boolean) = AppSettings.setDownloadLikedSongsImpl(value)

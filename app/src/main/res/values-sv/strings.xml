@@ -2624,4 +2624,13 @@
     <string name="ambient_double_tap_keyguard">Dubbeltryck till låsskärmen</string>
     <string name="ambient_double_tap_keyguard_subtitle">Dubbeltryck på en tom yta för att lämna tillbaka telefonen till låsskärmen.</string>
     <string name="ambient_haptics">Haptik</string>
+    <string name="download_location">Nedladdningsplats</string>
+    <string name="download_location_private">Privat app lagring</string>
+    <string name="download_location_private_detail">Endast LilyBloom Music kan se dessa nedladdningar</string>
+    <string name="download_location_music">Music-mapp</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, synlig för andra musikappar</string>
+    <string name="download_location_custom">Anpassad mapp (SD-kort)</string>
+    <string name="download_location_custom_detail">Välj en mapp på ett SD-kort eller annan lagring</string>
+    <string name="download_location_footer">Ändringen gäller bara nya nedladdningar. Befintliga nedladdningar flyttas eller raderas inte. Tryck på Anpassad mapp igen för att välja en annan mapp.</string>
+    <string name="download_location_unavailable">Nedladdningsmappen är inte tillgänglig</string>
 </resources>

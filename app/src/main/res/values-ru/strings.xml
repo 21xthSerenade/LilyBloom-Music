@@ -2804,4 +2804,13 @@
     <string name="ambient_double_tap_keyguard">Двойное касание к блокировке</string>
     <string name="ambient_double_tap_keyguard_subtitle">Двойное касание пустого места возвращает телефон на экран блокировки.</string>
     <string name="ambient_haptics">Вибрация</string>
+    <string name="download_location">Место загрузок</string>
+    <string name="download_location_private">Личное хранилище приложения</string>
+    <string name="download_location_private_detail">Эти загрузки видит только LilyBloom Music</string>
+    <string name="download_location_music">Папка Music</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, видна другим музыкальным приложениям</string>
+    <string name="download_location_custom">Своя папка (SD-карта)</string>
+    <string name="download_location_custom_detail">Выберите папку на SD-карте или другом носителе</string>
+    <string name="download_location_footer">Изменение применяется только к новым загрузкам. Существующие загрузки не перемещаются и не удаляются. Нажмите «Своя папка» ещё раз, чтобы выбрать другую папку.</string>
+    <string name="download_location_unavailable">Папка загрузок недоступна</string>
 </resources>

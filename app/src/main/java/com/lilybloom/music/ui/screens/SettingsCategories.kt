@@ -3,6 +3,11 @@ package com.lilybloom.music.ui.screens
 import com.lilybloom.music.ui.icons.SfIcons
 import androidx.annotation.StringRes
 import android.provider.Settings
+import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -52,6 +57,8 @@ import com.lilybloom.music.data.settings.AutomixPerformanceMode
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AudioQuality
 import com.lilybloom.music.data.settings.DownloadQuality
+import com.lilybloom.music.data.settings.DownloadLocation
+import com.lilybloom.music.download.DownloadStoreSaf
 import com.lilybloom.music.data.settings.AppFont
 import java.util.Locale
 
@@ -93,6 +100,7 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
+    DOWNLOAD_LOCATION(R.string.download_location),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
     BIT_PERFECT(R.string.bit_perfect_output),
     FONT(R.string.font),
@@ -255,6 +263,75 @@ fun SettingsChoicePage(
                 ) { quality ->
                     AppSettings.setDownloadQuality(quality)
                     onChosen()
+                }
+            }
+
+            SettingsChoiceKind.DOWNLOAD_LOCATION -> {
+                val context = LocalContext.current
+                val selected by AppSettings.downloadLocation.collectAsStateWithLifecycle()
+                val customFolderName by AppSettings.customDownloadFolderName
+                    .collectAsStateWithLifecycle()
+                val customFolderUri by AppSettings.customDownloadTreeUri
+                    .collectAsStateWithLifecycle()
+                val folderPicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocumentTree(),
+                ) { folder ->
+                    if (folder == null) return@rememberLauncherForActivityResult
+                    val granted = runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            folder,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                        )
+                    }.isSuccess
+                    if (!granted) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.download_location_unavailable),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        return@rememberLauncherForActivityResult
+                    }
+                    AppSettings.setCustomDownloadFolder(
+                        folder.toString(),
+                        DownloadStoreSaf.displayName(context, folder),
+                    )
+                    onChosen()
+                }
+                ChoiceGroup(
+                    options = DownloadLocation.entries,
+                    selected = selected,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                DownloadLocation.PRIVATE -> R.string.download_location_private
+                                DownloadLocation.MUSIC -> R.string.download_location_music
+                                DownloadLocation.CUSTOM_FOLDER -> R.string.download_location_custom
+                            },
+                        )
+                    },
+                    detail = {
+                        when (it) {
+                            DownloadLocation.PRIVATE ->
+                                stringResource(R.string.download_location_private_detail)
+                            DownloadLocation.MUSIC ->
+                                stringResource(R.string.download_location_music_detail)
+                            DownloadLocation.CUSTOM_FOLDER -> customFolderName.ifBlank {
+                                stringResource(R.string.download_location_custom_detail)
+                            }
+                        }
+                    },
+                    footer = stringResource(R.string.download_location_footer),
+                ) { location ->
+                    when {
+                        location == DownloadLocation.CUSTOM_FOLDER &&
+                            (customFolderUri.isBlank() || selected == DownloadLocation.CUSTOM_FOLDER) ->
+                            folderPicker.launch(null)
+                        else -> {
+                            AppSettings.setDownloadLocation(location)
+                            onChosen()
+                        }
+                    }
                 }
             }
 

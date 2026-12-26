@@ -2759,4 +2759,13 @@
     <string name="ambient_double_tap_keyguard">Doppeltippen zum Sperrbildschirm</string>
     <string name="ambient_double_tap_keyguard_subtitle">Doppelt auf eine leere Stelle tippen, um das Telefon an den Sperrbildschirm zurückzugeben.</string>
     <string name="ambient_haptics">Haptik</string>
+    <string name="download_location">Download-Speicherort</string>
+    <string name="download_location_private">Privater App-Speicher</string>
+    <string name="download_location_private_detail">Nur LilyBloom Music kann diese Downloads sehen</string>
+    <string name="download_location_music">Musikordner</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, für andere Musik-Apps sichtbar</string>
+    <string name="download_location_custom">Benutzerdefinierter Ordner (SD-Karte)</string>
+    <string name="download_location_custom_detail">Ordner auf einer SD-Karte oder anderem Speicher wählen</string>
+    <string name="download_location_footer">Die Änderung gilt nur für neue Downloads. Vorhandene Downloads werden nicht verschoben oder gelöscht. Tippe erneut auf Benutzerdefinierter Ordner, um einen anderen Ordner zu wählen.</string>
+    <string name="download_location_unavailable">Download-Ordner nicht verfügbar</string>
 </resources>

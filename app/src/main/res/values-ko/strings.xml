@@ -2606,4 +2606,13 @@
     <string name="ambient_double_tap_keyguard">두 번 탭해 잠금 화면으로</string>
     <string name="ambient_double_tap_keyguard_subtitle">빈 공간을 두 번 탭하면 잠금 화면으로 돌아갑니다.</string>
     <string name="ambient_haptics">햅틱 피드백</string>
+    <string name="download_location">다운로드 위치</string>
+    <string name="download_location_private">앱 전용 저장공간</string>
+    <string name="download_location_private_detail">LilyBloom Music에서만 이 다운로드를 볼 수 있습니다</string>
+    <string name="download_location_music">Music 폴더</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, 다른 음악 앱에서도 볼 수 있습니다</string>
+    <string name="download_location_custom">사용자 지정 폴더(SD 카드)</string>
+    <string name="download_location_custom_detail">SD 카드 또는 다른 저장공간의 폴더 선택</string>
+    <string name="download_location_footer">위치 변경은 새 다운로드에만 적용됩니다. 기존 다운로드는 이동하거나 삭제하지 않습니다. 다른 폴더를 선택하려면 사용자 지정 폴더를 다시 누르세요.</string>
+    <string name="download_location_unavailable">다운로드 폴더를 사용할 수 없음</string>
 </resources>

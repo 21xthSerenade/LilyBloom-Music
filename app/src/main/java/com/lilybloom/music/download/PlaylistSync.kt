@@ -274,7 +274,7 @@ object PlaylistSync {
 
     /** Below Android 10 an exported download needs a permission only a window can ask for. */
     private fun storageWritable(context: Context): Boolean =
-        !AppSettings.exportDownloads.value || !DownloadStore.needsLegacyPermission() ||
+        AppSettings.downloadLocation.value != com.lilybloom.music.data.settings.DownloadLocation.MUSIC || !DownloadStore.needsLegacyPermission() ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
             PackageManager.PERMISSION_GRANTED
 

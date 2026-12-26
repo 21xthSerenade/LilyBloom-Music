@@ -40,8 +40,31 @@ internal fun AppSettings.setShowCacheFolderImpl(value: Boolean) {
 }
 
 internal fun AppSettings.setExportDownloadsImpl(value: Boolean) {
-    exportDownloads.value = value
-    prefs.edit().putBoolean(KEY_EXPORT_DOWNLOADS, value).apply()
+    setDownloadLocationImpl(if (value) DownloadLocation.MUSIC else DownloadLocation.PRIVATE)
+}
+
+internal fun AppSettings.setDownloadLocationImpl(value: DownloadLocation) {
+    if (value == DownloadLocation.CUSTOM_FOLDER && customDownloadTreeUri.value.isBlank()) return
+    downloadLocation.value = value
+    exportDownloads.value = value.exportCompatible
+    prefs.edit()
+        .putString(KEY_DOWNLOAD_LOCATION, value.name)
+        .putBoolean(KEY_EXPORT_DOWNLOADS, value.exportCompatible)
+        .apply()
+}
+
+internal fun AppSettings.setCustomDownloadFolderImpl(uri: String, name: String) {
+    if (uri.isBlank()) return
+    customDownloadTreeUri.value = uri
+    customDownloadFolderName.value = name
+    downloadLocation.value = DownloadLocation.CUSTOM_FOLDER
+    exportDownloads.value = true
+    prefs.edit()
+        .putString(KEY_CUSTOM_DOWNLOAD_TREE_URI, uri)
+        .putString(KEY_CUSTOM_DOWNLOAD_FOLDER_NAME, name)
+        .putString(KEY_DOWNLOAD_LOCATION, DownloadLocation.CUSTOM_FOLDER.name)
+        .putBoolean(KEY_EXPORT_DOWNLOADS, true)
+        .apply()
 }
 
 internal fun AppSettings.setSyncDownloadedPlaylistsImpl(value: Boolean) {

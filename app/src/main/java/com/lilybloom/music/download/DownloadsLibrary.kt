@@ -48,7 +48,7 @@ internal suspend fun Downloads.getDownloadedSongsImpl(context: Context): List<So
                     localDateModifiedSeconds = dateModifiedSeconds,
                 )
             )
-        } else {
+        } else if (!DownloadStoreSaf.isUnavailable(context, uri)) {
             metaMap.filterValues { it.uri == meta.uri }.keys.forEach(::forget)
         }
     }
@@ -84,7 +84,9 @@ internal suspend fun Downloads.getCollectionSongsImpl(context: Context, collecti
             if (!seenUris.add(uriString)) return@mapNotNull null
             val uri = uriString.toUri()
             if (!DownloadStore.exists(context, uri)) {
-                saved.filterValues { it == uriString }.keys.forEach(::forget)
+                if (!DownloadStoreSaf.isUnavailable(context, uri)) {
+                    saved.filterValues { it == uriString }.keys.forEach(::forget)
+                }
                 return@mapNotNull null
             }
 

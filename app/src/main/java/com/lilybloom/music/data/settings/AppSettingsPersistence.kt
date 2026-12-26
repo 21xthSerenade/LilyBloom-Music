@@ -107,7 +107,19 @@ internal fun AppSettings.readAll() {
     migrateDownloadQuality()
     downloadQuality.value = readDownloadQuality()
     wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
-    exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
+    val legacyExportDownloads = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
+    downloadLocation.value = DownloadLocation.fromPersisted(
+        prefs.getString(KEY_DOWNLOAD_LOCATION, null),
+        legacyExportDownloads,
+    )
+    customDownloadTreeUri.value = prefs.getString(KEY_CUSTOM_DOWNLOAD_TREE_URI, "").orEmpty()
+    customDownloadFolderName.value = prefs.getString(KEY_CUSTOM_DOWNLOAD_FOLDER_NAME, "").orEmpty()
+    if (downloadLocation.value == DownloadLocation.CUSTOM_FOLDER &&
+        customDownloadTreeUri.value.isBlank()
+    ) {
+        downloadLocation.value = DownloadLocation.PRIVATE
+    }
+    exportDownloads.value = downloadLocation.value.exportCompatible
     syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
     downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
     crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)

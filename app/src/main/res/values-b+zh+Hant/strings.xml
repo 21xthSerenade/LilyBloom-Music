@@ -2730,4 +2730,13 @@
     <string name="ambient_double_tap_keyguard">雙擊回到鎖定畫面</string>
     <string name="ambient_double_tap_keyguard_subtitle">雙擊空白區域將手機交回鎖定畫面。</string>
     <string name="ambient_haptics">觸感回饋</string>
+    <string name="download_location">下載位置</string>
+    <string name="download_location_private">應用程式私有儲存空間</string>
+    <string name="download_location_private_detail">只有 LilyBloom Music 可以看到這些下載</string>
+    <string name="download_location_music">Music 資料夾</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music，其他音樂應用程式也可以看到</string>
+    <string name="download_location_custom">自訂資料夾（SD 卡）</string>
+    <string name="download_location_custom_detail">選擇 SD 卡或其他儲存空間中的資料夾</string>
+    <string name="download_location_footer">變更位置只影響新的下載。現有下載不會被移動或刪除。再次點按自訂資料夾可選擇其他資料夾。</string>
+    <string name="download_location_unavailable">下載資料夾無法使用</string>
 </resources>

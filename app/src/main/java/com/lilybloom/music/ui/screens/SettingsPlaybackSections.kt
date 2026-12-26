@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.NerdStats
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.settings.DownloadLocation
 import com.lilybloom.music.data.settings.OutputPcmMode
 import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.playback.AudioOutputStatus
@@ -97,15 +98,32 @@ internal fun SettingsDownloadsPlaybackSections(
         search, header = stringResource(R.string.settings_group_library_sync),
         category = stringResource(R.string.downloads), subgroup = true,
     ) {
-        val exportDownloadsTitle = stringResource(R.string.export_compatible_downloads)
-        row(exportDownloadsTitle, "music folder") {
-            val exportDownloads by AppSettings.exportDownloads
+        val downloadLocationTitle = stringResource(R.string.download_location)
+        row(downloadLocationTitle, "music folder", "sd card", "custom folder", "storage") {
+            val downloadLocation by AppSettings.downloadLocation
                 .collectAsStateWithLifecycle()
-            SettingsSubRow(
-                title = exportDownloadsTitle,
-                checked = exportDownloads,
-                onCheckedChange = AppSettings::setExportDownloads,
-                subtitle = "Music/LilyBloom Music".takeIf { exportDownloads },
+            val customFolderName by AppSettings.customDownloadFolderName
+                .collectAsStateWithLifecycle()
+            val locationLabel = stringResource(
+                when (downloadLocation) {
+                    DownloadLocation.PRIVATE -> R.string.download_location_private
+                    DownloadLocation.MUSIC -> R.string.download_location_music
+                    DownloadLocation.CUSTOM_FOLDER -> R.string.download_location_custom
+                },
+            )
+            SettingsRow(
+                icon = SfIcons.Download,
+                title = downloadLocationTitle,
+                subtitle = when (downloadLocation) {
+                    DownloadLocation.PRIVATE ->
+                        stringResource(R.string.download_location_private_detail)
+                    DownloadLocation.MUSIC -> "Music/LilyBloom Music"
+                    DownloadLocation.CUSTOM_FOLDER -> customFolderName.ifBlank {
+                        stringResource(R.string.download_location_unavailable)
+                    }
+                },
+                value = locationLabel,
+                onClick = { onOpenChoice(SettingsChoiceKind.DOWNLOAD_LOCATION) },
             )
         }
         val syncPlaylistsTitle = stringResource(R.string.sync_downloaded_playlists)

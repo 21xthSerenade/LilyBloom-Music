@@ -2769,4 +2769,13 @@
     <string name="ambient_double_tap_keyguard">Toque duplo para a tela de bloqueio</string>
     <string name="ambient_double_tap_keyguard_subtitle">Toque duas vezes numa área vazia para devolver o telefone à tela de bloqueio.</string>
     <string name="ambient_haptics">Feedback tátil</string>
+    <string name="download_location">Local dos downloads</string>
+    <string name="download_location_private">Armazenamento privado do app</string>
+    <string name="download_location_private_detail">Somente o LilyBloom Music pode ver estes downloads</string>
+    <string name="download_location_music">Pasta Music</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, visível para outros apps de música</string>
+    <string name="download_location_custom">Pasta personalizada (cartão SD)</string>
+    <string name="download_location_custom_detail">Escolha uma pasta em um cartão SD ou outro armazenamento</string>
+    <string name="download_location_footer">A mudança afeta apenas novos downloads. Downloads existentes não são movidos nem excluídos. Toque em Pasta personalizada novamente para escolher outra pasta.</string>
+    <string name="download_location_unavailable">Pasta de downloads indisponível</string>
 </resources>

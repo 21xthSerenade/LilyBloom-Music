@@ -81,6 +81,22 @@ enum class DownloadQuality(
     ),
 }
 
+/** Where new downloads are stored. Existing files are never moved by a change. */
+enum class DownloadLocation {
+    PRIVATE,
+    MUSIC,
+    CUSTOM_FOLDER;
+
+    /** Visible storage uses single-file, broadly playable download formats. */
+    val exportCompatible: Boolean get() = this != PRIVATE
+
+    companion object {
+        fun fromPersisted(stored: String?, legacyExport: Boolean): DownloadLocation =
+            entries.firstOrNull { it.name == stored }
+                ?: if (legacyExport) MUSIC else PRIVATE
+    }
+}
+
 enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }

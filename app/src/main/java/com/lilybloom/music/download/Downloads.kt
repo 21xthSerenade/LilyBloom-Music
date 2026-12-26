@@ -242,6 +242,10 @@ object Downloads {
         val recorded = _saved.value[videoId] ?: return@withContext null
         val uri = recorded.toUri()
         if (DownloadStore.exists(context, uri)) return@withContext uri
+        if (DownloadStoreSaf.isUnavailable(context, uri)) {
+            Log.w(TAG, "$videoId download folder is unavailable; keeping its record")
+            return@withContext null
+        }
         Log.d(TAG, "$videoId was downloaded but the file is gone; forgetting it")
         forget(videoId)
         null

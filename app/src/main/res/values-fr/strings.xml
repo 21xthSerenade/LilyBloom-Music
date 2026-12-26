@@ -2765,4 +2765,13 @@
     <string name="ambient_double_tap_keyguard">Double toucher vers le verrouillage</string>
     <string name="ambient_double_tap_keyguard_subtitle">Double toucher sur une zone vide pour rendre le téléphone à l\'écran de verrouillage.</string>
     <string name="ambient_haptics">Retour haptique</string>
+    <string name="download_location">Emplacement des téléchargements</string>
+    <string name="download_location_private">Stockage privé de l’application</string>
+    <string name="download_location_private_detail">Seul LilyBloom Music peut voir ces téléchargements</string>
+    <string name="download_location_music">Dossier Music</string>
+    <string name="download_location_music_detail">Music/LilyBloom Music, visible par les autres applications musicales</string>
+    <string name="download_location_custom">Dossier personnalisé (carte SD)</string>
+    <string name="download_location_custom_detail">Choisir un dossier sur une carte SD ou un autre stockage</string>
+    <string name="download_location_footer">Le changement ne concerne que les nouveaux téléchargements. Les téléchargements existants ne sont ni déplacés ni supprimés. Touchez à nouveau Dossier personnalisé pour en choisir un autre.</string>
+    <string name="download_location_unavailable">Dossier de téléchargement indisponible</string>
 </resources>

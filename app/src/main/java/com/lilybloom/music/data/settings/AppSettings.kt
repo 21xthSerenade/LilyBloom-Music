@@ -58,6 +58,15 @@ object AppSettings : AppSettingsActions {
     /** Keep ordinary downloads in Music/LilyBloom Music where other music apps can see them. */
     val exportDownloads = MutableStateFlow(false)
 
+    /** Destination for new downloads; changing it never moves existing files. */
+    val downloadLocation = MutableStateFlow(DownloadLocation.PRIVATE)
+
+    /** Persisted SAF tree chosen for [DownloadLocation.CUSTOM_FOLDER], such as an SD card. */
+    val customDownloadTreeUri = MutableStateFlow("")
+
+    /** Display name captured when the custom download folder was chosen. */
+    val customDownloadFolderName = MutableStateFlow("")
+
     /** Check the playlists downloaded whole for newly added songs and download them. */
     val syncDownloadedPlaylists = MutableStateFlow(false)
 
