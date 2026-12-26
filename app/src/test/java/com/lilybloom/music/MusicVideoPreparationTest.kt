@@ -131,3 +131,14 @@ class MusicVideoResolverReuseTest {
         org.junit.Assert.assertEquals(null, reuse(listOf(144), 720, null, true))
     }
 }
+
+class MusicVideoWarmRangeTest {
+    @Test
+    fun `warm range follows audio with hysteresis`() {
+        val should = com.lilybloom.music.ui.player::shouldWarmVideoRange
+        org.junit.Assert.assertTrue(should(null, 0L))
+        org.junit.Assert.assertFalse(should(30_000L, 35_000L))
+        org.junit.Assert.assertTrue(should(30_000L, 42_000L))
+        org.junit.Assert.assertTrue(should(60_000L, 10_000L))
+    }
+}

@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal fun MusicVideoEngine.load(videoId: String) {
+    if (activatePreparedVideo(videoId)) return
     oneTimeSongChanged(videoId)
     unload()
     val generation = loadGeneration
@@ -109,76 +110,178 @@ internal fun MusicVideoEngine.load(videoId: String) {
             loadedId = null
             return@launch
         }
-        val exo = player ?: return@launch
-        recordPreparation(
-            VideoReadiness.STREAM_RESOLVED,
-            "stream-resolved",
-            "height=${stream.height} mime=${stream.mimeType} profile=${stream.profileId}",
-            officialVideoId = videoId,
+        prepareResolvedStream(
+            videoId = videoId,
+            stream = stream,
             cap = cap,
+            generation = generation,
+            foreground = true,
         )
-        loadedStream = stream
-        val upstream = OkHttpDataSource.Factory(Http.client)
-            .setDefaultRequestProperties(stream.headers)
-        val progressive = isProgressiveVideoStream(stream)
-        val oneTimeDecision = if (progressive) beginOneTime(stream, cap) else null
-        val mediaItem = MediaItem.Builder().setUri(stream.url)
-            .apply {
-                if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType)
-                oneTimeDecision?.let { setCustomCacheKey(it.entry.key) }
-            }
-            .build()
-        val source: MediaSource = when {
-            stream.mimeType.contains("mpegurl", ignoreCase = true) ||
-                stream.url.contains(".m3u8") ->
-                HlsMediaSource.Factory(upstream).createMediaSource(mediaItem)
-            stream.mimeType.contains("dash", ignoreCase = true) ||
-                stream.url.contains(".mpd") ->
-                DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
-            else -> ProgressiveMediaSource.Factory(
-                oneTimeDataSourceFactory(upstream),
-            ).createMediaSource(mediaItem)
+    }
+}
+
+
+internal fun MusicVideoEngine.buildVideoMediaSource(
+    stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+): MediaSource {
+    val upstream = OkHttpDataSource.Factory(Http.client)
+        .setDefaultRequestProperties(stream.headers)
+    val progressive = isProgressiveVideoStream(stream)
+    val oneTimeDecision = if (progressive) beginOneTime(stream, cap) else null
+    val mediaItem = MediaItem.Builder().setUri(stream.url)
+        .apply {
+            if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType)
+            oneTimeDecision?.let { setCustomCacheKey(it.entry.key) }
         }
-        if (stream.aspect > 0f) _aspect.value = stream.aspect
-        _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
-        loadedProfile = stream.profileId
-        loadedMime = stream.mimeType
-        loadedHeight = stream.height
-        decoderName = null
-        val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-        triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
-        diag(
-            videoId, "decoding",
-            "stream ${stream.height}p ${stream.mimeType} profile=${stream.profileId} " +
-                "aspect=${stream.aspect} heights=${stream.heights} start=${start}ms",
-        )
-        recordPreparation(
-            VideoReadiness.PREPARING_MEDIA,
-            "media-source-created",
-            "progressive=$progressive startMs=$start",
-            officialVideoId = videoId,
-            cap = cap,
-        )
-        sourceGeneration = generation
-        exo.setMediaSource(source, start + seekLeadMs)
-        exo.playWhenReady = controller?.isPlaying == true
-        recordPreparation(
-            VideoReadiness.PREPARING_MEDIA,
-            "prepare-start",
-            "startMs=$start surface=${top() != null}",
-            officialVideoId = videoId,
-            cap = cap,
-        )
-        exo.prepare()
-        // Confirm the frame from the load itself, not only from a surface
-        // claim: the surface may already be claimed, and a decoder that
-        // never re-fires onRenderedFirstFrame would otherwise sit under
-        // the watchdog until it tears a working picture down.
+        .build()
+    return when {
+        stream.mimeType.contains("mpegurl", ignoreCase = true) ||
+            stream.url.contains(".m3u8") ->
+            HlsMediaSource.Factory(upstream).createMediaSource(mediaItem)
+        stream.mimeType.contains("dash", ignoreCase = true) ||
+            stream.url.contains(".mpd") ->
+            DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
+        else -> ProgressiveMediaSource.Factory(
+            oneTimeDataSourceFactory(upstream),
+        ).createMediaSource(mediaItem)
+    }
+}
+
+internal fun MusicVideoEngine.audioPositionMs(): Long =
+    (playbackPlayer?.currentPosition ?: controller?.currentPosition ?: 0L).coerceAtLeast(0L)
+
+internal fun MusicVideoEngine.audioDurationMs(): Long =
+    (playbackPlayer?.duration ?: controller?.duration ?: 0L).takeIf { it > 0L } ?: 0L
+
+internal fun MusicVideoEngine.audioIsPlaying(): Boolean =
+    playbackPlayer?.isPlaying == true || controller?.isPlaying == true
+
+/** Sets the one ExoPlayer on [stream]; eager preparation stays paused. */
+internal fun MusicVideoEngine.prepareResolvedStream(
+    videoId: String,
+    stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+    generation: Int,
+    foreground: Boolean,
+): Boolean {
+    val context = appContext
+    val exo = player ?: context?.let { ensurePlayer(it) } ?: return false
+    recordPreparation(
+        VideoReadiness.STREAM_RESOLVED,
+        "stream-resolved",
+        "height=${stream.height} mime=${stream.mimeType} profile=${stream.profileId}",
+        officialVideoId = videoId,
+        cap = cap,
+    )
+    loadedStream = stream
+    val progressive = isProgressiveVideoStream(stream)
+    val source = buildVideoMediaSource(stream, cap)
+    if (stream.aspect > 0f) _aspect.value = stream.aspect
+    _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
+    loadedProfile = stream.profileId
+    loadedMime = stream.mimeType
+    loadedHeight = stream.height
+    decoderName = null
+    val start = audioPositionMs()
+    triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
+    diag(
+        videoId, "decoding",
+        "stream ${stream.height}p ${stream.mimeType} profile=${stream.profileId} " +
+            "aspect=${stream.aspect} heights=${stream.heights} start=${start}ms eager=${!foreground}",
+    )
+    recordPreparation(
+        VideoReadiness.PREPARING_MEDIA,
+        "media-source-created",
+        "progressive=$progressive startMs=$start eager=${!foreground}",
+        officialVideoId = videoId,
+        cap = cap,
+    )
+    sourceGeneration = generation
+    exo.setMediaSource(source, start + if (foreground) seekLeadMs else 0L)
+    exo.playWhenReady = foreground && audioIsPlaying()
+    recordPreparation(
+        VideoReadiness.PREPARING_MEDIA,
+        "prepare-start",
+        "startMs=$start surface=${top() != null} eager=${!foreground}",
+        officialVideoId = videoId,
+        cap = cap,
+    )
+    exo.prepare()
+    if (foreground) {
         top()?.let { markFrameWhenReady(it, exo) }
         startWatchdog(videoId, generation)
         lastSeekAt = System.currentTimeMillis()
         seekStartedAt = lastSeekAt
         startSync()
+    } else {
+        warmPreparedRange(stream, cap, force = true)
+        startPreparedRangeFollower(videoId, stream, cap, generation)
+    }
+    return true
+}
+
+/** Tap/surface activation reuses the prepared source instead of resolving again. */
+internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
+    val exo = player ?: return false
+    if (loadedId != videoId || loadedStream == null || sourceGeneration != loadGeneration) {
+        return false
+    }
+    if (exo.playbackState == androidx.media3.common.Player.STATE_IDLE ||
+        exo.playbackState == androidx.media3.common.Player.STATE_ENDED
+    ) {
+        return false
+    }
+    preparationForeground = true
+    val start = audioPositionMs()
+    recordPreparation(
+        VideoReadiness.BUFFERING,
+        "prepared-video-activate",
+        "startMs=$start state=${exo.playbackState} bufferedMs=${exo.bufferedPosition}",
+        officialVideoId = videoId,
+        cap = loadedCap,
+    )
+    // One controlled initial alignment to the newest Audio position.
+    seek(exo, start + seekLeadMs)
+    exo.playWhenReady = audioIsPlaying()
+    top()?.let { markFrameWhenReady(it, exo) }
+    startWatchdog(videoId, loadGeneration)
+    startSync()
+    return true
+}
+
+internal fun shouldWarmVideoRange(
+    lastCenterMs: Long?,
+    currentMs: Long,
+    thresholdMs: Long = 12_000L,
+): Boolean = lastCenterMs == null || kotlin.math.abs(currentMs - lastCenterMs) >= thresholdMs
+
+internal fun MusicVideoEngine.startPreparedRangeFollower(
+    videoId: String,
+    stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+    generation: Int,
+) {
+    preparationWarmJob?.cancel()
+    preparationWarmJob = scope.launch {
+        var lastCenter: Long? = audioPositionMs()
+        while (true) {
+            delay(5_000L)
+            if (generation != loadGeneration || loadedId != videoId ||
+                preparationCandidate?.videoId != videoId
+            ) {
+                return@launch
+            }
+            if (!audioIsPlaying() || preparationForeground) continue
+            val position = audioPositionMs()
+            if (shouldWarmVideoRange(lastCenter, position)) {
+                lastCenter = position
+                warmPreparedRange(stream, cap, force = false)
+                // Keep the paused prepared player near the Audio timeline
+                // without holding a decoder/surface active.
+                player?.seekTo(position)
+            }
+        }
     }
 }
 
@@ -333,6 +436,8 @@ internal fun MusicVideoEngine.unload() {
     frameConfirmationJob = null
     loadJob?.cancel()
     loadJob = null
+    preparationWarmJob?.cancel()
+    preparationWarmJob = null
     syncJob?.cancel()
     syncJob = null
     loadedId = null

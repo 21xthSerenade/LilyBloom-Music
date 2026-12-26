@@ -109,7 +109,9 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     }
     val song = if (surfaces.isEmpty()) null else wanted(raw)
     if (song == null) {
-        if (surfaces.isNotEmpty() || raw?.videoId != loadedId) unload()
+        val preparedForAudio = preparationCandidate?.videoId == loadedId &&
+            preparationIdentity?.sourceVideoId == (raw?.videoId ?: preparationIdentity?.sourceVideoId)
+        if (!preparedForAudio && (surfaces.isNotEmpty() || raw?.videoId != loadedId)) unload()
         return
     }
     if (song.videoId == loadedId) {

@@ -261,16 +261,8 @@ internal fun MusicVideoEngine.warmOneTime(
 ) {
     oneTimeWarmJob?.cancel()
     val contentLength = Uri.parse(stream.url).getQueryParameter("clen")?.toLongOrNull() ?: 0L
-    val position = if (headOnly) {
-        0L
-    } else {
-        controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-    }
-    val duration = if (headOnly) {
-        0L
-    } else {
-        controller?.duration?.takeIf { it > 0L } ?: 0L
-    }
+    val position = if (headOnly) 0L else audioPositionMs()
+    val duration = if (headOnly) 0L else audioDurationMs()
     val ranges = oneTimeWarmRanges(contentLength, position, duration)
     oneTimeWarmJob = scope.launch(Dispatchers.IO) {
         var success = true
@@ -377,4 +369,25 @@ internal fun MusicVideoEngine.prefetchWarmHead(
     ) { nextOneTimeKey(stream.videoId, cap) } ?: return
     TrackLog.d(TAG, "one-time video cache prefetch warming head", about = stream.videoId)
     warmOneTime(entry, stream, headOnly = true)
+}
+
+
+/** Warms head plus the current Audio neighbourhood into the active generation. */
+internal fun MusicVideoEngine.warmPreparedRange(
+    stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+    force: Boolean,
+) {
+    if (!isProgressiveVideoStream(stream)) return
+    val entry = oneTime.active?.takeIf {
+        it.videoId == stream.videoId && it.identity == oneTimeIdentity(stream, cap)
+    } ?: return
+    recordPreparation(
+        VideoReadiness.BUFFERING,
+        "warm-range-start",
+        "positionMs=${audioPositionMs()} force=$force",
+        officialVideoId = stream.videoId,
+        cap = cap,
+    )
+    warmOneTime(entry, stream, headOnly = false)
 }

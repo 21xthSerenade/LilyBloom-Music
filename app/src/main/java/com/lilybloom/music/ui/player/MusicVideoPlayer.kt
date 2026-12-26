@@ -65,6 +65,7 @@ object MusicVideoEngine {
     internal var preparationStreamVideoId: String? = null
     internal var preparationForeground = false
     internal var preparationPausedAtMs = 0L
+    internal var preparationWarmJob: Job? = null
     internal class Surface(val view: TextureView, val priority: Int)
 
     internal val surfaces = ArrayList<Surface>()

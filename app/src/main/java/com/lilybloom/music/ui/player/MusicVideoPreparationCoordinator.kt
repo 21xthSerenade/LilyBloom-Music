@@ -187,9 +187,75 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         return
     }
     preparationStreamVideoId = candidate.videoId
-    // Commit 4 replaces this stream-only warm-up with MediaSource
-    // preparation in the same session.
-    preparationStreamJob = prefetch(candidate.videoId)
+    val cap = capFor(candidate.videoId, ignoreMiniSurface = true)
+    preparationStreamJob = scope.launch {
+        recordPreparation(
+            VideoReadiness.RESOLVING_STREAM,
+            "stream-resolve-start",
+            "eager=true cap=${cap}p",
+            officialVideoId = candidate.videoId,
+            sourceVideoId = identity.sourceVideoId,
+            queueEntryId = identity.queueEntryId,
+            cap = cap,
+            trackGeneration = generation,
+        )
+        val stream = try {
+            reusableCachedStream(candidate.videoId, cap)
+                ?: resolveSingleFlight(candidate.videoId, cap).await()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
+                recordPreparation(
+                    VideoReadiness.FAILED,
+                    "stream-resolve-failed",
+                    failure.javaClass.simpleName,
+                    officialVideoId = candidate.videoId,
+                    sourceVideoId = identity.sourceVideoId,
+                    queueEntryId = identity.queueEntryId,
+                    cap = cap,
+                    trackGeneration = generation,
+                )
+            }
+            null
+        }
+        if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
+            return@launch
+        }
+        if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
+            recordPreparation(
+                VideoReadiness.FAILED,
+                "stream-resolved-unusable",
+                "stream=${stream != null} aspect=${stream?.aspect}",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = identity.sourceVideoId,
+                queueEntryId = identity.queueEntryId,
+                cap = cap,
+                trackGeneration = generation,
+            )
+            return@launch
+        }
+        if (loadedId == candidate.videoId && sourceGeneration == loadGeneration &&
+            loadedStream != null
+        ) {
+            warmPreparedRange(stream, cap, force = false)
+            return@launch
+        }
+        // A foreground picture for another video owns the one player.
+        if (surfaces.isNotEmpty() && loadedId != null && loadedId != candidate.videoId) {
+            return@launch
+        }
+        unload()
+        loadedId = candidate.videoId
+        loadedCap = cap
+        prepareResolvedStream(
+            videoId = candidate.videoId,
+            stream = stream,
+            cap = cap,
+            generation = loadGeneration,
+            foreground = preparationForeground && surfaces.isNotEmpty(),
+        )
+    }
 }
 
 internal fun MusicVideoEngine.supersedePreparation(reason: String) {
@@ -198,6 +264,8 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
     preparationJob = null
     preparationStreamJob?.cancel()
     preparationStreamJob = null
+    preparationWarmJob?.cancel()
+    preparationWarmJob = null
     preparationStreamVideoId = null
     recordPreparation(
         VideoReadiness.SUPERSEDED,
@@ -213,6 +281,9 @@ internal fun MusicVideoEngine.onPreparationPaused() {
     // Resource downgrade is tightened in the resource-policy commit.
     oneTimeWarmJob?.cancel()
     oneTimeWarmJob = null
+    preparationWarmJob?.cancel()
+    preparationWarmJob = null
+    if (!preparationForeground) player?.playWhenReady = false
 }
 
 /** Video tap joins the running session and raises its priority. */
