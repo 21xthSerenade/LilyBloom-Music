@@ -479,6 +479,7 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
                     pendingIsVideo = pendingVersionIsVideo,
                     pendingTargetId = pendingVersionTargetId,
                     playingId = player.song?.videoId,
+                    playingIsVideo = player.song?.isVideo,
                     checking = versionChecking,
                     buffering = player.isLoading,
                     bufferedPercentage = player.bufferedPercentage,

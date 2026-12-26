@@ -88,6 +88,7 @@ class AuditPlaybackLyricsTest {
             switching = false,
             checking = false,
             pendingTargetId = pending,
+            pendingIsVideo = pending?.let { true },
             playingId = playingId,
         )
         assertEquals(VersionTapAction.AlreadyThere, action(shown = true, playing = true))

@@ -56,12 +56,36 @@ fun shouldPublishSwapRejection(generation: Int, currentGeneration: Int): Boolean
     generation == currentGeneration
 
 /**
- * The pending swap has landed in playback: the playing row is the target.
- * The UI settles on this even when the media-item transition callback was
- * missed, because the player state still reports the new row.
+ * The pending swap has landed in playback: the playing row is the target
+ * in the pending direction. Same-id pairs settle on [pendingIsVideo] too:
+ * the id alone is already equal before the swap moves. The UI settles on
+ * this even when the media-item transition callback was missed, because
+ * the player state still reports the new row.
  */
-fun pendingSwapLanded(pendingTargetId: String?, playingId: String?): Boolean =
-    pendingTargetId != null && pendingTargetId == playingId
+fun pendingSwapLanded(
+    pendingTargetId: String?,
+    pendingIsVideo: Boolean?,
+    playingId: String?,
+    playingIsVideo: Boolean?,
+): Boolean =
+    pendingTargetId != null && pendingTargetId == playingId &&
+        pendingIsVideo != null && pendingIsVideo == playingIsVideo
+
+/**
+ * A stored original may only be returned to when it is the asked version:
+ * a same-id original MV is not an Audio target, however well its id
+ * matches the playing row.
+ */
+fun canReturnToOriginal(
+    toVideo: Boolean,
+    originalIsVideo: Boolean?,
+    counterpartId: String?,
+    displayedId: String?,
+    playingId: String?,
+): Boolean =
+    originalIsVideo == toVideo &&
+        counterpartId != null &&
+        (counterpartId == displayedId || counterpartId == playingId)
 
 /** What an Audio/Video tap may do right now. */
 enum class VersionTapAction {
@@ -83,15 +107,29 @@ fun versionTapAction(
     pendingIsVideo: Boolean? = null,
     playingId: String?,
 ): VersionTapAction = when {
-    switching || checking -> VersionTapAction.Blocked
-    pendingTargetId != null && pendingTargetId == playingId ->
+    // Landed first, on id and direction: a same-id pending target whose
+    // direction has not landed yet must not consume this tap.
+    pendingSwapLanded(pendingTargetId, pendingIsVideo, playingId, playingIsVideo) ->
         VersionTapAction.ClearLandedAndProceed
-    // The optimistic row can show the pending version before playback
-    // lands it. Tapping back is a reversal, not a blocked repeat: the
-    // first tap cancels the pending swap instead of being swallowed.
-    pendingTargetId != null && pendingIsVideo != null && pendingIsVideo != toVideo ->
+    // Tapping back reverses even while checking/switching, before any
+    // pending target id exists: one tap cancels, never a blocked repeat.
+    pendingIsVideo != null && pendingIsVideo != toVideo &&
+        (switching || checking || pendingTargetId != null) ->
         VersionTapAction.ReversePendingAndProceed
-    pendingTargetId != null -> VersionTapAction.Blocked
+    switching || checking || pendingTargetId != null -> VersionTapAction.Blocked
     shownIsVideo == toVideo && playingIsVideo == toVideo -> VersionTapAction.AlreadyThere
     else -> VersionTapAction.Proceed
 }
+
+/**
+ * Whether alignment may hold a swap. A first Video swap with no measured
+ * offset and no official map never waits: it lands at once and the
+ * measurement runs in the background for the next swap.
+ */
+fun versionAlignmentBlocksSwap(
+    toVideo: Boolean,
+    smartAlignment: Boolean,
+    hasOfficialMap: Boolean,
+    hasCachedOffset: Boolean,
+): Boolean =
+    smartAlignment && !hasOfficialMap && !(toVideo && !hasCachedOffset)

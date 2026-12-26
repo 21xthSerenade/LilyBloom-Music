@@ -169,6 +169,14 @@ class SurfaceStateTest {
         assertTrue(portrait.pending)
         assertTrue(portrait.checking)
         assertEquals(40, portrait.bufferedPercentage)
+        // Same-id pending stays pending until the direction lands.
+        val sameId = versionPresentationFor(
+            PlayerSurface.Portrait, PlayerSurface.Portrait,
+            pendingIsVideo = false, pendingTargetId = "same",
+            playingId = "same", playingIsVideo = true, checking = false,
+            buffering = false, bufferedPercentage = -1,
+        )
+        assertTrue(sameId.pending)
     }
 
     @Test
