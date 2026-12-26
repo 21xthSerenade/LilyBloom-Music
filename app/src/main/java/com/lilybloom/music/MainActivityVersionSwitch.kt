@@ -19,7 +19,6 @@ import androidx.media3.common.Player
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.MusicVideoEngine
-import com.lilybloom.music.ui.player.prefetch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
