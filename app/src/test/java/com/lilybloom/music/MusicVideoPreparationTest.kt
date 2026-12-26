@@ -145,7 +145,7 @@ class MusicVideoResolverReuseTest {
 class MusicVideoWarmRangeTest {
     @Test
     fun `warm range follows audio with hysteresis`() {
-        val should = ::shouldWarmVideoRange
+        val should = { last: Long?, current: Long -> shouldWarmVideoRange(last, current) }
         org.junit.Assert.assertTrue(should(null, 0L))
         org.junit.Assert.assertFalse(should(30_000L, 35_000L))
         org.junit.Assert.assertTrue(should(30_000L, 42_000L))
