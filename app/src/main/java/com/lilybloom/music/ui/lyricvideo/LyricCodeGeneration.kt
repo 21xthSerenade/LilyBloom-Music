@@ -1,6 +1,6 @@
 package com.lilybloom.music.ui.lyricvideo
 
-private fun seg(
+internal fun seg(
     text: String,
     kind: CodeTokenKind,
     spaceBefore: Boolean = true,
@@ -15,7 +15,7 @@ internal fun codeBlockPosition(lineIndex: Int): Int =
         CODE_LINES_PER_FUNCTION
 
 /** Which function line [lineIndex] belongs to; shapes rotate by it. */
-private fun codeBlockIndex(lineIndex: Int): Int =
+internal fun codeBlockIndex(lineIndex: Int): Int =
     lineIndex / CODE_LINES_PER_FUNCTION
 
 /** The numbered name line [lineIndex] declares: line01, lyric02, verse03. */
@@ -65,7 +65,7 @@ internal fun codeIdentifier(word: String, fallback: String): String {
     }
 }
 
-private val CODE_RESERVED = setOf(
+internal val CODE_RESERVED = setOf(
     "if", "else", "for", "while", "return", "const", "let", "var",
     "function", "class", "match", "async", "await", "def", "fn",
     "mut", "use", "in", "is", "and", "or", "not", "true", "false",
@@ -582,205 +582,3 @@ internal fun codePrefix(
         }
     }
 }
-
-/** The closing syntax for [codePrefix]'s statement shapes. */
-internal fun codeSuffix(
-    language: LyricCodeLanguage,
-    lineIndex: Int,
-): List<CodeSegment> {
-    val punct = CodeTokenKind.PUNCTUATION
-    val shape = (codeBlockPosition(lineIndex) +
-        codeBlockIndex(lineIndex) * 3) % 6
-    fun close(vararg texts: String): List<CodeSegment> =
-        texts.mapIndexed { index, text ->
-            seg(text, punct, spaceBefore = index > 0 && text == "}")
-        }
-    return when (language) {
-        LyricCodeLanguage.JAVASCRIPT -> when (shape) {
-            0 -> close(";")
-            else -> close(");")
-        }
-        LyricCodeLanguage.TYPESCRIPT -> emptyList()
-        LyricCodeLanguage.PYTHON -> when (shape) {
-            0, 3 -> emptyList()
-            else -> close(")")
-        }
-        LyricCodeLanguage.CSS -> when (shape) {
-            4 -> close(");", "}")
-            5 -> listOf(
-                seg(",", punct, spaceBefore = false),
-                seg("serif", CodeTokenKind.TYPE),
-                seg(";", punct, spaceBefore = false),
-                seg("}", punct),
-            )
-            else -> close(";", "}")
-        }
-        LyricCodeLanguage.RUST -> when (shape) {
-            0, 3 -> close(";")
-            5 -> listOf(
-                seg(")", punct, spaceBefore = false),
-                seg(".", punct, spaceBefore = false),
-                seg("await", CodeTokenKind.KEYWORD, spaceBefore = false),
-                seg(";", punct, spaceBefore = false),
-            )
-            else -> close(");")
-        }
-    }
-}
-
-/** One lyric [word] as it stands inside the generated string. */
-internal fun codeLyricWordText(word: String, first: Boolean, last: Boolean): String {
-    val escaped = word.replace("\\", "\\\\").replace("\"", "\\\"")
-    return (if (first) "\"" else "") + escaped + (if (last) "\"" else "")
-}
-
-
-/** Which statement shape line [lineIndex] takes, shared by prefix and words. */
-internal fun codeShape(lineIndex: Int): Int =
-    (codeBlockPosition(lineIndex) + codeBlockIndex(lineIndex) * 3) % 6
-
-/** One lyric word as a TypeScript identifier: letters only, first letter lowered. */
-internal fun codeTypescriptIdentifier(word: String, capitalise: Boolean): String {
-    val cleaned = word.filter { it.isLetterOrDigit() }
-    if (cleaned.isEmpty()) return if (capitalise) "Line" else "line"
-    val base = if (cleaned.first().isDigit()) "line$cleaned" else cleaned
-    val lowered = base.replaceFirstChar { it.lowercase() }
-    val safe = if (lowered in CODE_RESERVED) {
-        lowered.replaceFirstChar { it.uppercase() }
-    } else {
-        lowered
-    }
-    return if (capitalise) safe.replaceFirstChar { it.uppercase() } else safe
-}
-
-/** The connectors standing after each lyric word in TypeScript. */
-private fun codeTypescriptConnectors(shape: Int): List<String> = when (shape) {
-    0 -> listOf(".", ".", "(", ", ", ").", "(", ", ", ").")
-    1 -> listOf(".", " = ", ".", "(", ", ", ").", "(")
-    2 -> listOf("(", ", ", ".", ", ", ").", "(", ", ")
-    3 -> listOf(".", "()", " > ", "(", ", ", ") && ", ".", "(")
-    4 -> listOf("", "", "(", ".", ", ", ").", "(")
-    else -> listOf(".", "(", ", ", ")?.", "(", ", ", ").")
-}
-
-/** The connector after word [index] of a TypeScript line, or its close. */
-private fun codeTypescriptConnector(
-    shape: Int,
-    index: Int,
-    last: Boolean,
-): String {
-    val listed = codeTypescriptConnectors(shape)
-    fun at(i: Int): String = listed.getOrElse(i) {
-        if ((i - listed.size) % 2 == 0) ", " else ")."
-    }
-    if (!last) return at(index)
-    var depth = 0
-    for (i in 0 until index) {
-        depth += at(i).count { it == '(' } - at(i).count { it == ')' }
-    }
-    return ")".repeat(depth.coerceAtLeast(0)) + ";"
-}
-
-/** Word [index] of a TypeScript lyric line as it is typed: the word itself an identifier. */
-internal fun codeTypescriptWordText(
-    word: String,
-    index: Int,
-    last: Boolean,
-    lineIndex: Int,
-): String {
-    val shape = codeShape(lineIndex)
-    val joined = index > 0 &&
-        codeTypescriptConnector(shape, index - 1, last = false).isEmpty()
-    return codeTypescriptIdentifier(word, capitalise = joined) +
-        codeTypescriptConnector(shape, index, last)
-}
-
-/** How word [index] of a TypeScript line is coloured: call, member, name. */
-internal fun codeTypescriptWordKind(index: Int, lineIndex: Int): CodeTokenKind {
-    val shape = codeShape(lineIndex)
-    val after = codeTypescriptConnector(shape, index, last = false)
-    val before = if (index == 0) {
-        ""
-    } else {
-        codeTypescriptConnector(shape, index - 1, last = false)
-    }
-    return when {
-        after == "(" || after == "()" -> CodeTokenKind.FUNCTION
-        before.endsWith(".") -> CodeTokenKind.PROPERTY
-        else -> CodeTokenKind.VARIABLE
-    }
-}
-
-/** The first two lyric words joined as one camelCase name. */
-internal fun codeTypescriptName(words: String, fallback: String): String {
-    val pieces = words.split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (pieces.isEmpty()) return fallback
-    return pieces.take(2).mapIndexed { index, piece ->
-        codeTypescriptIdentifier(piece, capitalise = index > 0)
-    }.joinToString("")
-}
-
-/** The syntax colour of [kind] in [language], ARGB on the editor's dark ground. */
-internal fun codeTokenColor(language: LyricCodeLanguage, kind: CodeTokenKind): Int =
-    when (language) {
-        LyricCodeLanguage.JAVASCRIPT -> when (kind) {
-            CodeTokenKind.KEYWORD -> 0xFFC792EA.toInt()
-            CodeTokenKind.VARIABLE -> 0xFFD6DEEB.toInt()
-            CodeTokenKind.FUNCTION -> 0xFF82AAFF.toInt()
-            CodeTokenKind.STRING -> 0xFFC3E88D.toInt()
-            CodeTokenKind.PROPERTY -> 0xFF7FDBCA.toInt()
-            CodeTokenKind.SELECTOR -> 0xFFFFCB6B.toInt()
-            CodeTokenKind.TYPE -> 0xFF82AAFF.toInt()
-            CodeTokenKind.NUMBER -> 0xFFF78C6C.toInt()
-            CodeTokenKind.MACRO -> 0xFFFFCB6B.toInt()
-            CodeTokenKind.PUNCTUATION -> 0xFF89DDFF.toInt()
-        }
-        LyricCodeLanguage.TYPESCRIPT -> when (kind) {
-            CodeTokenKind.KEYWORD -> 0xFFC586C0.toInt()
-            CodeTokenKind.VARIABLE -> 0xFF9CDCFE.toInt()
-            CodeTokenKind.FUNCTION -> 0xFFF97583.toInt()
-            CodeTokenKind.STRING -> 0xFFCE9178.toInt()
-            CodeTokenKind.PROPERTY -> 0xFF4EC9B0.toInt()
-            CodeTokenKind.SELECTOR -> 0xFFFFCB6B.toInt()
-            CodeTokenKind.TYPE -> 0xFF4EC9B0.toInt()
-            CodeTokenKind.NUMBER -> 0xFFB5CEA8.toInt()
-            CodeTokenKind.MACRO -> 0xFFDCDCAA.toInt()
-            CodeTokenKind.PUNCTUATION -> 0xFFD4D4D4.toInt()
-        }
-        LyricCodeLanguage.PYTHON -> when (kind) {
-            CodeTokenKind.KEYWORD -> 0xFFFF7B72.toInt()
-            CodeTokenKind.VARIABLE -> 0xFFFFA657.toInt()
-            CodeTokenKind.FUNCTION -> 0xFFD2A8FF.toInt()
-            CodeTokenKind.STRING -> 0xFFA5D6FF.toInt()
-            CodeTokenKind.PROPERTY -> 0xFF79C0FF.toInt()
-            CodeTokenKind.SELECTOR -> 0xFFFFCB6B.toInt()
-            CodeTokenKind.TYPE -> 0xFF7EE787.toInt()
-            CodeTokenKind.NUMBER -> 0xFF79C0FF.toInt()
-            CodeTokenKind.MACRO -> 0xFFD2A8FF.toInt()
-            CodeTokenKind.PUNCTUATION -> 0xFFC9D1D9.toInt()
-        }
-        LyricCodeLanguage.CSS -> when (kind) {
-            CodeTokenKind.KEYWORD -> 0xFFC792EA.toInt()
-            CodeTokenKind.VARIABLE -> 0xFFD6DEEB.toInt()
-            CodeTokenKind.FUNCTION -> 0xFF82AAFF.toInt()
-            CodeTokenKind.STRING -> 0xFFC3E88D.toInt()
-            CodeTokenKind.PROPERTY -> 0xFF7FDBCA.toInt()
-            CodeTokenKind.SELECTOR -> 0xFFFFCB6B.toInt()
-            CodeTokenKind.TYPE -> 0xFF82AAFF.toInt()
-            CodeTokenKind.NUMBER -> 0xFFF78C6C.toInt()
-            CodeTokenKind.MACRO -> 0xFFFFCB6B.toInt()
-            CodeTokenKind.PUNCTUATION -> 0xFF89DDFF.toInt()
-        }
-        LyricCodeLanguage.RUST -> when (kind) {
-            CodeTokenKind.KEYWORD -> 0xFFC792EA.toInt()
-            CodeTokenKind.VARIABLE -> 0xFFD6DEEB.toInt()
-            CodeTokenKind.FUNCTION -> 0xFFADD7FF.toInt()
-            CodeTokenKind.STRING -> 0xFFC3E88D.toInt()
-            CodeTokenKind.PROPERTY -> 0xFF7FDBCA.toInt()
-            CodeTokenKind.SELECTOR -> 0xFFFFCB6B.toInt()
-            CodeTokenKind.TYPE -> 0xFF82AAFF.toInt()
-            CodeTokenKind.NUMBER -> 0xFFF78C6C.toInt()
-            CodeTokenKind.MACRO -> 0xFFFFCB6B.toInt()
-            CodeTokenKind.PUNCTUATION -> 0xFF89DDFF.toInt()
-        }
-    }

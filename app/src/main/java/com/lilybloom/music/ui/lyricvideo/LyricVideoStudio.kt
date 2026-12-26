@@ -1,14 +1,9 @@
 package com.lilybloom.music.ui.lyricvideo
 
-import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,8 +11,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,107 +19,60 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.coerceAtLeast
 import com.lilybloom.music.R
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.IosAlertPopup
-import com.lilybloom.music.ui.components.LiquidBubbleSlider
-import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.components.liquidGlassRim
-import com.lilybloom.music.ui.components.StudioPillTab
-import com.lilybloom.music.ui.components.StudioPillTabs
 import com.lilybloom.music.ui.components.TopBarContentHeight
-import com.lilybloom.music.ui.components.floatingBarInsets
-import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
-import com.lilybloom.music.ui.fonts.LyricFontPickerPopup
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.player.exportLyricsVideo
-import com.lilybloom.music.ui.player.saveVideoToGallery
-import com.lilybloom.music.ui.player.shareVideoIntent
 import com.lilybloom.music.ui.poster.MAX_BACKGROUND_PHOTO_SIDE
 import com.lilybloom.music.ui.poster.loadPosterPhoto
-import com.lilybloom.music.ui.replay.ShareAction
 import com.lilybloom.music.ui.screens.SegmentedControl
-import com.lilybloom.music.ui.watermark.WatermarkPosition
 import com.lilybloom.music.ui.watermark.WatermarkPreference
-import com.lilybloom.music.ui.watermark.labelRes
 import java.io.File
-import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The studio's pill entries, in the order they are worked through. */
@@ -226,8 +172,10 @@ internal fun LyricVideoStudio(
     val effectIntensityNow by rememberUpdatedState(options.effectIntensity)
     val codeTiltNow by rememberUpdatedState(options.codeTiltPercent)
     val codeDepthNow by rememberUpdatedState(options.codeDepthPercent)
-    var painter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
-    var sharpPainter by remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
+    val painterState = remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
+    var painter by painterState
+    val sharpPainterState = remember(request) { mutableStateOf<LyricVideoPainter?>(null) }
+    var sharpPainter by sharpPainterState
     var painterFailed by remember(request) { mutableStateOf(false) }
     var painterAttempt by remember(request) { mutableIntStateOf(0) }
     var firstFrameReported by remember(request) { mutableStateOf(false) }
@@ -583,165 +531,10 @@ internal fun LyricVideoStudio(
                     }
                 }
 
-                LyricVideoTab.CARD_STYLE -> {
-                    SectionLabel(stringResource(R.string.lyric_video_style))
-                    StyleChipRow(
-                        labels = listOf(
-                            stringResource(R.string.lyric_video_style_focus),
-                            stringResource(R.string.lyric_video_style_lyrics),
-                            stringResource(R.string.lyric_video_style_player_card),
-                            stringResource(R.string.lyric_video_style_card),
-                            stringResource(R.string.lyric_video_style_code),
-                        ),
-                        selectedIndex = options.style.ordinal,
-                        onSelect = {
-                            haptics.play(Haptic.Tap)
-                            options = options.copy(style = LyricVideoStyle.entries[it])
-                            saved = false
-                        },
-                    )
-                    if (options.style == LyricVideoStyle.CODE_EDITOR) {
-                        CodePercentSliderRow(
-                            label = stringResource(R.string.lyric_video_code_tilt),
-                            value = options.codeTiltPercent,
-                            onPreview = {
-                                painter?.codeTiltPercent = it
-                                sharpPainter?.codeTiltPercent = it
-                                previewTick.intValue++
-                            },
-                            onCommit = {
-                                options = options.copy(codeTiltPercent = it)
-                                saved = false
-                            },
-                        )
-                        CodePercentSliderRow(
-                            label = stringResource(R.string.lyric_video_code_depth),
-                            value = options.codeDepthPercent,
-                            onPreview = {
-                                painter?.codeDepthPercent = it
-                                sharpPainter?.codeDepthPercent = it
-                                previewTick.intValue++
-                            },
-                            onCommit = {
-                                options = options.copy(codeDepthPercent = it)
-                                saved = false
-                            },
-                        )
-                    }
-                    if (options.style == LyricVideoStyle.CODE_EDITOR) {
-                        val languageTitle = stringResource(
-                            R.string.lyric_video_style_code,
-                        ) + " \u00b7 " + stringResource(R.string.language)
-                        SectionLabel(languageTitle)
-                        val languageChoices = LyricCodeLanguage.entries
-                            .map { it to it.label }
-                        StylePickerRow(
-                            title = languageTitle,
-                            choices = languageChoices,
-                            selectedIndex = options.codeLanguage.ordinal,
-                            onSelect = { index ->
-                                haptics.play(Haptic.Tap)
-                                options = options.copy(
-                                    codeLanguage = languageChoices[index].first,
-                                )
-                                saved = false
-                            },
-                        )
-                        // How the code camera travels, under the
-                        // language: persisted, and the one value
-                        // preview and export both read.
-                        SectionLabel(
-                            stringResource(R.string.lyric_video_code_camera),
-                        )
-                        val cameraChoices = listOf(
-                            LyricCodeCamera.FLEXIBLE to stringResource(
-                                R.string.lyric_video_code_camera_flexible,
-                            ),
-                            LyricCodeCamera.HORIZONTAL to stringResource(
-                                R.string.lyric_video_code_camera_horizontal,
-                            ),
-                            LyricCodeCamera.ZOOM_CARET to stringResource(
-                                R.string.lyric_video_code_camera_zoom,
-                            ),
-                            LyricCodeCamera.CINEMATIC to stringResource(
-                                R.string.lyric_video_code_camera_cinematic,
-                            ),
-                            LyricCodeCamera.BULLET_TIME to stringResource(
-                                R.string.lyric_video_code_camera_bullet_time,
-                            ),
-                            LyricCodeCamera.DOLLY_ZOOM to stringResource(
-                                R.string.lyric_video_code_camera_dolly_zoom,
-                            ),
-                        )
-                        StylePickerRow(
-                            title = stringResource(
-                                R.string.lyric_video_code_camera,
-                            ),
-                            choices = cameraChoices,
-                            selectedIndex = cameraChoices
-                                .indexOfFirst { it.first == options.codeCamera },
-                            onSelect = { index ->
-                                haptics.play(Haptic.Tap)
-                                val picked = cameraChoices[index].first
-                                options = options.copy(codeCamera = picked)
-                                AppSettings.setLyricCodeCamera(picked)
-                                saved = false
-                            },
-                        )
-                    } else {
-                        SectionLabel(stringResource(R.string.lyric_video_card_style))
-                        val cardChoices = cardStyleChoices()
-                        StylePickerRow(
-                            title = stringResource(R.string.lyric_video_card_style),
-                            choices = cardChoices,
-                            selectedIndex = cardChoices
-                                .indexOfFirst { it.first == options.cardStyle },
-                            onSelect = { index ->
-                                haptics.play(Haptic.Tap)
-                                options = options.copy(
-                                    cardStyle = cardChoices[index].first,
-                                )
-                                saved = false
-                            },
-                        )
-                    }
-                    if (options.style != LyricVideoStyle.CODE_EDITOR) {
-                        SectionLabel(stringResource(R.string.lyric_motion_style))
-                        MotionStyleDropdown(
-                            selected = options.motionStyle,
-                            onSelect = { picked ->
-                                haptics.play(Haptic.Tap)
-                                options = options.copy(motionStyle = picked)
-                                saved = false
-                            },
-                        )
-                    }
-                    SectionLabel(stringResource(R.string.lyric_video_font))
-                    FontPickerRow(
-                        options = options,
-                        onSelect = { font, path ->
-                            haptics.play(Haptic.Tap)
-                            options = options.copy(font = font, importedFontPath = path)
-                            saved = false
-                        },
-                    )
-                    SectionLabel(stringResource(R.string.lyric_video_weight))
-                    ChipRow(
-                        labels = listOf(
-                            stringResource(R.string.lyric_video_weight_regular),
-                            stringResource(R.string.lyric_video_weight_medium),
-                            stringResource(R.string.lyric_video_weight_semibold),
-                            stringResource(R.string.lyric_video_weight_bold),
-                            stringResource(R.string.lyric_video_weight_heavy),
-                        ),
-                        selectedIndex = options.weight.ordinal,
-                        onSelect = {
-                            haptics.play(Haptic.Tap)
-                            options = options.copy(weight = LyricVideoWeight.entries[it])
-                            saved = false
-                        },
-                    )
-                }
+                LyricVideoTab.CARD_STYLE -> LyricVideoCardStyleTab(
+                    haptics = haptics, optionsState = optionsState, savedState = savedState,
+                    painterState = painterState, sharpPainterState = sharpPainterState, previewTick = previewTick,
+                )
 
                 LyricVideoTab.BACKGROUND -> {
                     SectionLabel(stringResource(R.string.lyric_video_background))

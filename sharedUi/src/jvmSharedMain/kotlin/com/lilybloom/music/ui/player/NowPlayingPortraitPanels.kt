@@ -1,0 +1,330 @@
+package com.lilybloom.music.ui.player
+
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
+import com.lilybloom.music.ui.components.ExplicitBadge
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
+
+
+/** The song title row and the lyrics/queue panels over the artwork stage. */
+@Composable
+@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
+    state: NowPlayingPortraitState,
+    queueHostHeight: Dp,
+    currentTitleTop: () -> Dp,
+    titleStart: () -> Dp,
+) {
+    with(state) {
+        var spotifyCanvasControlsOpen by spotifyCanvasControlsOpenState
+        var queueOpen by queueOpenState
+        var queueVisit by queueVisitState
+        var lyricsScrolling by lyricsScrollingState
+        var queueScrolling by queueScrollingState
+        var lyricsControlsOpen by lyricsControlsOpenState
+        var lyricsControlsTouches by lyricsControlsTouchesState
+        var queueControlsOpen by queueControlsOpenState
+        var queuePaneMounted by queuePaneMountedState
+        var queueDragging by queueDraggingState
+        var dismissBandBottom by dismissBandBottomState
+        // ---- Title + menu ----
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset {
+                    IntOffset(
+                        x = 0,
+                        y = (
+                            currentTitleTop() -
+                                lerp(0.dp, (headerHeight - THUMB_SIZE) / 2, p())
+                        ).roundToPx(),
+                    )
+                }
+                .layout { measurable, constraints ->
+                    val start = titleStart().roundToPx()
+                    val placeable = measurable.measure(constraints.offset(horizontal = -start))
+                    layout(
+                        constraints.constrainWidth(placeable.width + start),
+                        constraints.constrainHeight(placeable.height),
+                    ) { placeable.placeRelative(start, 0) }
+                }
+                .height(headerHeight)
+                .onGloballyPositioned { dismissBandBottom = it.boundsInRoot().bottom },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .offset { IntOffset(0, (4.dp * (1f - p())).roundToPx()) }
+                    .padding(end = 72.dp)
+                    .graphicsLayer {
+                        val scale = 1f - 0.2f * p()
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    },
+            ) {
+
+                val scrolls = {
+                    !(lyricsOpen || queueOpen || queueDragging) && !collapsePastSettling
+                }
+                SlidingSongInfo(
+                    song = song,
+                    transition = infoTransition,
+                    modifier = Modifier.additiveChrome(LocalPlayerChrome.current),
+                ) { infoSong ->
+                    val song = infoSong
+                    var titleOverflowing by remember { mutableStateOf(false) }
+                    val scrolling = scrolls()
+                    val artistColor = chromeWhite(0.55f)
+                    Column {
+                        MarqueeText(
+                            text = song.title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 20.sp,
+                            ),
+                            color = Color.White,
+                            enabled = scrolling,
+                            leading = if (song.isExplicit == true) {
+                                { ExplicitBadge(color = artistColor) }
+                            } else {
+                                null
+                            },
+                            onOverflowChange = { titleOverflowing = it },
+                            modifier = Modifier.opensPage(song.albumId, onOpenAlbum),
+                        )
+                        ArtistCreditsMarquee(
+                            text = song.artist,
+                            credits = remember(song.artist, song.artists, song.artistId) {
+                                artistCredits(song.artist, song.artists, song.artistId)
+                            },
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.W500,
+                                fontSize = 20.sp,
+                            ),
+                            color = artistColor,
+                            enabled = scrolling,
+                            startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
+                            onOpenArtist = onOpenArtist,
+                        )
+                        if (!showPlayerVolume) {
+                            CompactStreamStatsLine(song)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (spotifyCanvasFullscreen) {
+            WhileShown({ !collapsePastHalf }) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = headerHeight + 6.dp)
+                        .graphicsLayer {
+                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) *
+                                spotifyChromeAlpha
+                        },
+                ) {
+                    BestPartPill(
+                        song = song,
+                        position = position,
+                        hazeState = playerHaze,
+                        onSeek = onSeek,
+                        overlayOpen = { overlayOpen.value },
+                        enabled = spotifyCanvasControlsOpen,
+                    )
+                }
+            }
+        }
+
+        val lyricsPanelVisible = lyricsOpen && collapseDone
+        if (lyricsPanelVisible || playerPrewarmStage >= 2) {
+                LyricsTranslationMotion(
+                    trigger = lyricsTranslation.transition,
+                    reduceMotion = lyricsTranslation.reduceMotion,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = headerHeight)
+                        .offset {
+                            if (lyricsPanelVisible) IntOffset.Zero else IntOffset(100_000, 0)
+                        }
+                        .graphicsLayer { alpha = if (lyricsPanelVisible) panelFade.value else 0f }
+                        .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = 1f) else Modifier),
+                ) { particleProgress ->
+                    LyricsPanel(
+                        lines = lyrics.orEmpty(),
+                        subLines = lyricsTranslation.subLines,
+                        trackKey = song.videoId,
+                        playhead = lyricsPlayhead,
+                        looking = !lyricsUnavailable,
+                        isPlaying = isPlaying && position.advancing,
+                        active = lyricsPanelVisible,
+                        onSeekToLine = seekToLyric,
+                        controlsOpen = lyricsControlsOpen,
+                        onRevealControls = { lyricsControlsOpen = true },
+                        onHideControls = { lyricsControlsOpen = false },
+                        translationProgress = particleProgress,
+                        onScrollingChange = { lyricsScrolling = it },
+                        canPick = lyricsShareEnabled,
+                        picking = lyricPicker.picking,
+                        picked = lyricPicker.picks,
+                        onPickLine = lyricPicker.pick,
+                        onTogglePick = lyricPicker.toggle,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+            val translateShown = lyricsPanelVisible && lyricsControlsOpen
+            val translateFade by animateFloatAsState(
+                targetValue = if (translateShown) 1f else 0f,
+                animationSpec = tween(if (translateShown) 220 else 160),
+                label = "translateFade",
+            )
+            if (translateFade > 0.01f && !lyricPicker.picking) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .graphicsLayer { alpha = translateFade },
+                ) {
+                    LyricsToggles(
+                        lyricsTranslation, lyrics, karaokeFeature, left = true,
+                        enabled = translateShown,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .graphicsLayer { alpha = translateFade },
+                ) {
+                    LyricsToggles(
+                        lyricsTranslation, lyrics, karaokeFeature, left = false,
+                        enabled = translateShown, onKaraokeTouch = { lyricsControlsTouches++ },
+                    )
+                }
+            }
+            if (lyricPicker.picking) {
+                LyricsPickBar(
+                    shareEnabled = lyricPicker.picks.isNotEmpty() &&
+                        !lyricPicker.overBudget,
+                    onCancel = lyricPicker.cancel,
+                    onShare = lyricPicker.share,
+                    hazeState = queueHaze,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
+
+        val queueContentHeight = (queueHostHeight - ART_BOX_TOP_PAD - 18.dp)
+            .coerceAtLeast(0.dp)
+        val queueDeckInset = (queueContentHeight - maxHeight).coerceAtLeast(0.dp)
+        val queuePanelVisible = !lyricsOpen &&
+            (queueDragging || (queueOpen && queueShowing && collapseDone))
+        if (queuePanelVisible || playerPrewarmStage >= 3 || queuePaneMounted) {
+            SideEffect { queuePaneMounted = true }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layout { measurable, constraints ->
+                        val height = queueContentHeight.roundToPx()
+                        val placeable = measurable.measure(
+                            constraints.copy(minHeight = height, maxHeight = height),
+                        )
+                        layout(placeable.width, constraints.maxHeight) {
+                            placeable.placeRelative(0, 0)
+                        }
+                    }
+                    .padding(top = headerHeight)
+                    .offset {
+                        if (queuePanelVisible) IntOffset.Zero else IntOffset(100_000, 0)
+                    }
+                    .graphicsLayer {
+                        alpha = if (!queuePanelVisible) {
+                            0f
+                        } else if (queueDragging) {
+                            ((queueSlide.floatValue - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                        } else {
+                            panelFade.value
+                        }
+                        translationY = if (queuePanelVisible) {
+                            (1f - queueSlide.floatValue) * 26.dp.toPx()
+                        } else {
+                            0f
+                        }
+                    },
+            ) {
+                InlineQueue(
+                    queue = queue,
+                    currentIndex = queueIndex,
+                    autoplayEnabled = autoplayEnabled,
+                    controlsLocked = controlsLocked,
+                    hazeState = queueHaze,
+                    onJumpTo = onJumpTo,
+                    onRemove = onRemoveFromQueue,
+                    onMove = onMoveInQueue,
+                    onClear = onClearQueue,
+                    onSongMenu = onQueueSongMenu,
+                    onScrollingChange = { queueScrolling = it },
+                    onSwipeToQueue = onQueueSwipeToQueue,
+                    gesturesEnabled = queuePanelVisible && queueOpen && !queueDragging,
+                    undoNotice = queueUndoNotice,
+                    selection = queueSelection,
+                    onBulkAction = onQueueBulkAction,
+                    onRemoveSelected = onQueueRemoveEntries,
+                    onDragActiveChange = onQueueDragActiveChange,
+                    onAddAllToPlaylist = onQueueAddAllToPlaylist,
+                    playerDeckInset = queueDeckInset,
+                    collapsePlayerOnScroll = true,
+                    onRevealPlayer = { if (!queueSelection.active) queueControlsOpen = true },
+                    onHidePlayer = { queueControlsOpen = false },
+                    modifier = Modifier.weight(1f),
+                    playbackControls = queuePlaybackControls,
+                    repeatMode = queueRepeatMode,
+                    presentationPending = queuePresentationPending,
+                    queueVisit = queueVisit,
+                )
+            }
+        }
+    }
+}

@@ -1,82 +1,35 @@
 package com.lilybloom.music.ui.screens
 
-import com.lilybloom.music.ui.components.trackArtSize
-import android.os.Build
 import com.lilybloom.music.R
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import com.lilybloom.music.ui.components.liquidGlassRim
-import com.lilybloom.music.ui.components.continuous
-import com.lilybloom.music.ui.components.FadingText
-import com.lilybloom.music.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Check
 import com.lilybloom.music.data.model.LibraryState
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -88,131 +41,52 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.border
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.request.crossfade
-import coil3.compose.LocalPlatformContext
-import coil3.compose.AsyncImagePainter
-import coil3.request.ImageRequest
-import coil3.request.transformations
-import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
-import com.lilybloom.music.data.LocalGroups
-import com.lilybloom.music.data.OfflinePlaylists
-import com.lilybloom.music.data.matchesSearch
 import com.lilybloom.music.data.sortedForLibrary
 import com.lilybloom.music.data.useTrackTags
-import com.lilybloom.music.ui.components.CoverPlaceholder
-import com.lilybloom.music.ui.components.IosMenuPopover
-import com.lilybloom.music.ui.components.IosMenuRow
-import com.lilybloom.music.ui.components.IosMenuSeparator
 import com.lilybloom.music.ui.components.MenuAnchor
-import com.lilybloom.music.ui.components.iosMenuColors
-import com.lilybloom.music.ui.components.menuAnchor
-import com.lilybloom.music.data.canvas.AppleArtistArt
-import com.lilybloom.music.data.DebugLog as Log
 import com.lilybloom.music.data.canvas.AppleArtistArtRepository
 import com.lilybloom.music.data.canvas.appleCatalogue
 import com.lilybloom.music.data.canvas.ArtistSignature
 import com.lilybloom.music.data.canvas.ArtistSignatureRepository
-import com.lilybloom.music.data.canvas.SignatureInkTransformation
 import com.lilybloom.music.data.canvas.keyColors
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.canvas.CanvasSource
 import com.lilybloom.music.data.canvas.CanvasRepository
 import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.DetailPage
-import com.lilybloom.music.data.model.CARD_ART_PX
-import com.lilybloom.music.data.model.HEADER_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.HomeShelf
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.settings.SongSort
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.isUnresolvedSpotify
-import com.lilybloom.music.data.model.SubscriptionState
 import com.lilybloom.music.data.model.UiState
 import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.model.playingRowMatcher
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.DownloadedBadge
-import com.lilybloom.music.ui.components.ExplicitSongTitle
-import com.lilybloom.music.ui.components.LIBRARY_GRID_SPACING
 import com.lilybloom.music.ui.components.MessageState
 import com.lilybloom.music.ui.components.PAGE_GUTTER
 import com.lilybloom.music.ui.components.NUMBERED_ROW_DIVIDER_INSET
-import com.lilybloom.music.ui.components.RowMoreButton
 import com.lilybloom.music.ui.components.ROW_DIVIDER_INSET
-import com.lilybloom.music.ui.components.SHELF_CARD_WIDTH
 import com.lilybloom.music.ui.components.SongRow
-import com.lilybloom.music.ui.components.SearchPlayingBars
 import com.lilybloom.music.ui.components.libraryGrid
-import com.lilybloom.music.ui.components.lightweightLiquidGlass
-import com.lilybloom.music.ui.components.thumbnailBorder
 import com.lilybloom.music.ui.components.detailSkeleton
 import com.lilybloom.music.ui.components.topBarContentPadding
 import com.lilybloom.music.ui.components.trackColumnWidth
-import com.lilybloom.music.ui.haptics.Haptic
-import com.lilybloom.music.ui.haptics.rememberHaptics
-import com.lilybloom.music.ui.icons.LilyBloomIcons
-import com.lilybloom.music.ui.icons.SfIcons
-import com.lilybloom.music.ui.graphics.FADE_CURVE_STOPS
-import com.lilybloom.music.ui.graphics.smootherStep
-import com.lilybloom.music.ui.player.CanvasArtworkPlayer
 import com.lilybloom.music.ui.theme.ArtworkPalette
 import com.lilybloom.music.ui.theme.rememberArtworkPalette
 import com.lilybloom.music.data.ArtworkPrefetch
 import com.lilybloom.music.ui.lyricvideo.prefetchLyricVideo
-import kotlin.math.roundToInt
-import java.util.Locale
 
 /** Album / artist / playlist page. */
 @Composable
@@ -402,9 +276,11 @@ fun DetailScreen(
             PlaylistShortcutMode.LYRIC_VIDEO -> picked.firstOrNull()?.let { onOpenLyricVideo?.invoke(it) }
         }
     }
-    var shortcutMenuOpen by remember(page.browseId) { mutableStateOf(false) }
+    val shortcutMenuOpenState = remember(page.browseId) { mutableStateOf(false) }
+    var shortcutMenuOpen by shortcutMenuOpenState
     var shortcutMenuAnchor by remember(page.browseId) { mutableStateOf<Rect?>(null) }
-    var shortcutOverlayBounds by remember(page.browseId) { mutableStateOf<Rect?>(null) }
+    val shortcutOverlayBoundsState = remember(page.browseId) { mutableStateOf<Rect?>(null) }
+    var shortcutOverlayBounds by shortcutOverlayBoundsState
     val shortcutUi = if (shortcutOffered) {
         PlaylistShortcutUi(
             mode = shortcutMode,
@@ -566,43 +442,7 @@ fun DetailScreen(
             val aboutSignature = if (isArtist && appleArt?.logoUrl != null) signature else null
             val showAbout = (!description.isNullOrBlank() &&
                 (page.type == BrowseType.ALBUM || isArtist)) || hasStats || aboutSignature != null
-            fun LazyListScope.aboutItem() {
-                if (!showAbout) return
-                item(key = "about") {
-                    Box(Modifier.padding(top = if (isArtist) 28.dp else 0.dp)) {
-                    AboutSection(
-                        title = stringResource(
-                            if (isArtist) R.string.about_artist else R.string.about_album,
-                        ),
-                        text = description?.takeIf { it.isNotBlank() },
-                        palette = palette,
-                        horizontalPadding = if (isArtist) ARTIST_CONTENT_GUTTER else ABOUT_GUTTER,
-                        stats = if (hasStats) {
-                            {
-                                ArtistStatsRow(
-                                    subscriberCountText = page.subscriberCountText,
-                                    monthlyListenerCount = page.monthlyListenerCount,
-                                    palette = palette,
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        footer = aboutSignature?.let { sig ->
-                            {
-                                AboutSignature(
-                                    signature = sig,
-                                    name = page.title,
-                                    palette = palette,
-                                    horizontalPadding = ARTIST_CONTENT_GUTTER,
-                                )
-                            }
-                        },
-                    )
-                    }
-                }
-            }
-            if (!isArtist) aboutItem()
+            if (!isArtist) detailAboutItem(showAbout, isArtist, description, palette, hasStats, page, aboutSignature)
 
             when (val state = page.songs) {
                 is UiState.Loading -> detailSkeleton(isArtist)
@@ -740,75 +580,14 @@ fun DetailScreen(
                 }
             }
 
-            if (suggested.isNotEmpty() && shortcutMode == null) {
-                item(key = "suggested-heading") {
-                    SectionHeading(stringResource(R.string.suggested), palette)
-                }
-                val isSuggestedCurrent = playingRowMatcher(suggested, currentSong)
-                itemsIndexed(
-                    suggested,
-                    key = { _, song -> "suggested-${song.videoId}" },
-                ) { index, song ->
-                    SuggestedSongRow(
-                        song = song,
-                        palette = palette,
-                        onClick = { onSongClick(suggested, index) },
-                        onLongPress = { onSongLongPress(song) },
-                        onAdd = { onAddSuggested(song) },
-                        downloadedTint = downloadedTint,
-                        isCurrent = isSuggestedCurrent(song),
-                        isPlaying = isSuggestedCurrent(song) && isPlaying,
-                    )
-                    if (index < suggested.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
-                            thickness = 0.5.dp,
-                            color = palette.divider,
-                        )
-                    }
-                }
-            }
-
-            itemsIndexed(
-                page.sections,
-                key = { index, shelf -> "section:${shelf.title}#$index" },
-            ) { _, shelf ->
-                val canShowAll = shelf.items.size > ARTIST_ROW_MAX_ITEMS
-                val displayItems = remember(shelf.items) {
-                    if (canShowAll) shelf.items.take(ARTIST_ROW_MAX_ITEMS) else shelf.items
-                }
-                Column(Modifier.padding(top = 22.dp)) {
-                    SectionHeading(
-                        title = shelf.title,
-                        palette = palette,
-                        onShowAll = if (canShowAll) { { onActiveShelfChange(shelf) } } else null,
-                        horizontalPadding = ARTIST_CONTENT_GUTTER,
-                    )
-                    val carouselState = rememberLazyListState()
-                    LazyRow(
-                        state = carouselState,
-                        contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        flingBehavior = rememberSnapFlingBehavior(lazyListState = carouselState),
-                    ) {
-                        itemsIndexed(
-                            displayItems,
-                            key = { index, item ->
-                                "${item.browseId ?: item.videoId ?: item.title}#$index"
-                            },
-                        ) { _, item ->
-                            SectionCard(
-                                item = item,
-                                palette = palette,
-                                onClick = { onSectionItemClick(item) },
-                                onLongPress = onSectionItemLongPress?.let { { it(item) } },
-                                modifier = Modifier.width(if (item.isVideo) VIDEO_CARD_WIDTH else SHELF_CARD_WIDTH),
-                            )
-                        }
-                    }
-                }
-            }
-            if (isArtist) aboutItem()
+            detailSuggestedAndSections(
+                suggested = suggested, shortcutMode = shortcutMode, palette = palette,
+                currentSong = currentSong, isPlaying = isPlaying, downloadedTint = downloadedTint,
+                onSongClick = onSongClick, onSongLongPress = onSongLongPress, onAddSuggested = onAddSuggested,
+                page = page, onActiveShelfChange = onActiveShelfChange,
+                onSectionItemClick = onSectionItemClick, onSectionItemLongPress = onSectionItemLongPress,
+            )
+            if (isArtist) detailAboutItem(showAbout, isArtist, description, palette, hasStats, page, aboutSignature)
         }
 
                 if (folder != null && folderState != null && folderState.selecting) {
@@ -822,59 +601,11 @@ fun DetailScreen(
                     )
                 }
 
-                shortcutUi?.let { ui ->
-                    val density = LocalDensity.current
-                    val button = shortcutMenuAnchor
-                    val overlay = shortcutOverlayBounds
-                    val popoverAnchor = if (button != null && overlay != null) {
-                        val rows = (if (ui.canPoster) 1 else 0) +
-                            (if (ui.canLyricVideo) 1 else 0)
-                        val panelHeight = with(density) {
-                            (92 + rows * 62).dp.toPx()
-                        }
-                        val gap = with(density) { 8.dp.toPx() }
-                        val below = button.bottom + gap
-                        val panelTop = if (below + panelHeight <= overlay.bottom - gap) {
-                            below
-                        } else {
-                            (button.top - gap - panelHeight)
-                                .coerceAtLeast(overlay.top + gap)
-                        }
-                        Rect(
-                            left = button.left,
-                            top = panelTop,
-                            right = button.right,
-                            bottom = panelTop - overlay.height,
-                        )
-                    } else {
-                        button
-                    }
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .onGloballyPositioned {
-                                shortcutOverlayBounds = it.boundsInWindow()
-                            },
-                    ) {
-                    IosMenuPopover(
-                        item = ui.takeIf { shortcutMenuOpen },
-                        anchor = popoverAnchor,
-                        onDismiss = { shortcutMenuOpen = false },
-                    ) { menu ->
-                        PlaylistShortcutMenu(
-                            shortcut = menu,
-                            title = page.title,
-                            artworkUrl = page.thumbnailUrl,
-                            onPick = { mode ->
-                                if (shortcutMenuOpen) {
-                                    shortcutMenuOpen = false
-                                    menu.onStart(mode)
-                                }
-                            },
-                        )
-                    }
-                    }
-                }
+                DetailShortcutOverlay(
+                    shortcutUi = shortcutUi, shortcutMenuAnchor = shortcutMenuAnchor,
+                    shortcutMenuOpenState = shortcutMenuOpenState,
+                    shortcutOverlayBoundsState = shortcutOverlayBoundsState, page = page,
+                )
 
     }
 } else {

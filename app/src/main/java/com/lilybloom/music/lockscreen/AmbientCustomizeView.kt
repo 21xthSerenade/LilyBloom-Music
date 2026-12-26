@@ -61,14 +61,14 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         }
     }
 
-    private enum class Tab { TEMPLATES, CLOCK, BACKGROUND, EFFECTS, FONT, COLOR, MOTION, LAYOUT }
+    internal enum class Tab { TEMPLATES, CLOCK, BACKGROUND, EFFECTS, FONT, COLOR, MOTION, LAYOUT }
 
-    private var tab: Tab = Tab.TEMPLATES
+    internal var tab: Tab = Tab.TEMPLATES
     internal var expandedColorKey: String? = null
 
     internal val previewBox: FrameLayout
-    private val tabBar: LinearLayout
-    private val contentScroll: ScrollView
+    internal val tabBar: LinearLayout
+    internal val contentScroll: ScrollView
     internal val content: LinearLayout
 
     init {
@@ -189,22 +189,6 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         super.onDetachedFromWindow()
     }
 
-    internal fun dp(value: Int): Int = AmbientStyleRender.dp(context, value)
-
-    internal fun pillDrawable(color: Int): GradientDrawable =
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(28).toFloat()
-            setColor(color)
-        }
-
-    internal fun roundedOutline(radiusPx: Int): android.view.ViewOutlineProvider =
-        object : android.view.ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: android.graphics.Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, radiusPx.toFloat())
-            }
-        }
-
     /** One edit: persist, redraw preview, tell the ambient screen. */
     internal fun update(
         rebuildContent: Boolean = true,
@@ -215,93 +199,6 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         renderPreview()
         if (rebuildContent) renderContent()
         onStyleChanged?.invoke(style)
-    }
-
-    internal fun applyTemplate(template: AmbientTemplate) {
-        style = AmbientTemplates.apply(template, style)
-        AmbientPreferences.setStyle(context, style)
-        renderPreview()
-        renderContent()
-        onStyleChanged?.invoke(style)
-    }
-
-    // ---- tabs ----
-
-    private fun renderTabs() {
-        tabBar.removeAllViews()
-        val labels = listOf(
-            Tab.TEMPLATES to R.string.ambient_tab_templates,
-            Tab.CLOCK to R.string.ambient_tab_clock,
-            Tab.BACKGROUND to R.string.ambient_tab_background,
-            Tab.EFFECTS to R.string.ambient_tab_effects,
-            Tab.FONT to R.string.ambient_tab_font,
-            Tab.COLOR to R.string.ambient_tab_color,
-            Tab.MOTION to R.string.ambient_tab_motion,
-            Tab.LAYOUT to R.string.ambient_tab_layout,
-        )
-        var selectedTab: View? = null
-        for ((value, labelRes) in labels) {
-            val selected = value == tab
-            val chip = TextView(context).apply {
-                text = context.getString(labelRes)
-                textSize = 14f
-                gravity = Gravity.CENTER
-                setTextColor(if (selected) Color.BLACK else 0xCCFFFFFF.toInt())
-                typeface = Typeface.create(
-                    if (selected) "sans-serif-medium" else "sans-serif",
-                    Typeface.NORMAL,
-                )
-                setPadding(dp(16), dp(8), dp(16), dp(8))
-                background = pillDrawable(
-                    if (selected) Color.WHITE else 0x1FFFFFFF,
-                )
-                layoutParams = LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { marginEnd = dp(8) }
-                isClickable = true
-                setOnClickListener {
-                    if (tab != value) {
-                        tab = value
-                        expandedColorKey = null
-                        renderTabs()
-                        renderContent()
-                        contentScroll.scrollTo(0, 0)
-                    }
-                }
-            }
-            if (selected) selectedTab = chip
-            tabBar.addView(chip)
-        }
-        // The selected tab is always fully on screen, never half
-        // clipped at either edge.
-        selectedTab?.let { chip ->
-            (tabBar.parent as? HorizontalScrollView)?.let { scroller ->
-                scrollChipIntoView(scroller, chip)
-            }
-        }
-    }
-
-    /** Scrolls [chip] fully into [scroller]'s viewport. */
-    private fun scrollChipIntoView(scroller: HorizontalScrollView, chip: View) {
-        scroller.post {
-            val target = (chip.left - dp(16)).coerceAtLeast(0)
-            if (scroller.scrollX != target) scroller.smoothScrollTo(target, 0)
-        }
-    }
-
-    internal fun renderContent() {
-        content.removeAllViews()
-        when (tab) {
-            Tab.TEMPLATES -> buildTemplatesTab()
-            Tab.CLOCK -> buildClockTab()
-            Tab.BACKGROUND -> buildBackgroundTab()
-            Tab.EFFECTS -> buildEffectsTab()
-            Tab.FONT -> buildFontTab()
-            Tab.COLOR -> buildColorTab()
-            Tab.MOTION -> buildMotionTab()
-            Tab.LAYOUT -> buildLayoutTab()
-        }
     }
 
     // ---- preview ----
@@ -661,8 +558,6 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         ) { hsv[2] = it / 100f; applyHsv() }
     }
 
-    internal fun str(res: Int): String = context.getString(res)
-
     internal fun LinearLayout.fontRows(
         labelRes: Int,
         selectedChoice: String,
@@ -697,51 +592,6 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
                 selected = font.id == selectedChoice,
                 onSelect = onSelect,
             ))
-        }
-    }
-
-    internal fun fontRow(
-        label: String,
-        choiceId: String,
-        selected: Boolean,
-        onSelect: (String) -> Unit,
-    ): LinearLayout = LinearLayout(context).apply {
-        orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(16).toFloat()
-            setColor(if (selected) 0x2EFFFFFF else 0x0FFFFFFF)
-            if (selected) setStroke(dp(1), 0x66FFFFFF)
-        }
-        layoutParams = LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { bottomMargin = dp(8) }
-        isClickable = true
-        setOnClickListener { if (!selected) onSelect(choiceId) }
-        addView(TextView(context).apply {
-            text = label
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            val previewStyle = style.copy(
-                fontChoice = choiceId,
-                clockFontChoice = choiceId,
-            )
-            val (face, fakeBold) = AmbientStyleRender.typefaceFor(
-                context, previewStyle, clock = false, weight = 500,
-            )
-            typeface = face
-            paint.isFakeBoldText = fakeBold
-            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        if (selected) {
-            addView(TextView(context).apply {
-                text = "✓"
-                setTextColor(Color.WHITE)
-                textSize = 16f
-            })
         }
     }
 

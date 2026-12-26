@@ -575,190 +575,39 @@ internal fun RootOverlaysHost(
         }
     }
 
-    if (showSpotifyLogin) {
-        BackHandler { onShowSpotifyLoginChange(false) }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { onShowSpotifyLoginChange(false) }) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.close),
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.spotify_sign_in),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                SpotifyLoginScreen(
-                    modifier = Modifier.navigationBarsPadding(),
-                    onConnected = { token ->
-                        AppSettings.setSpotifySpdcToken(token)
-                        onShowSpotifyLoginChange(false)
-                    },
-                )
-            }
-        }
-    }
-
-    if (showSpotifyCanvasAuth) {
-        BackHandler { onShowSpotifyCanvasAuthChange(false) }
-        SpotifyCanvasAuthScreen(
-            onNavigateUp = { onShowSpotifyCanvasAuthChange(false) }
-        )
-    }
-
-    discordDialog?.let { which ->
-        DiscordDialogHost(
-            which = which,
-            hazeState = hazeState,
-            onDismiss = { onDiscordDialogChange(null) },
-        )
-    }
-
-    if (editingPartyServer) {
-        PartyServerEditor(
-            hazeState = hazeState,
-            onDismiss = { onEditingPartyServerChange(false) },
-        )
-    }
-
-    if (editingSignatureApi) {
-        SignatureApiEditor(
-            hazeState = hazeState,
-            onDismiss = { onEditingSignatureApiChange(false) },
-        )
-    }
-
-    editingSource?.let { config ->
-        SourceEditorAlert(
-            hazeState = hazeState,
-            config = config,
-            onDismiss = { onEditingSourceChange(null) },
-            onSaved = { onEditingSourceChange(null) },
-            onDelete = {
-                SourceRegistry.remove(config.id)
-                onEditingSourceChange(null)
-            },
-            scope = scope,
-        )
-    }
-
-    if (showProxyEditor) {
-        GlobalProxyEditorAlert(
-            hazeState = hazeState,
-            onDismiss = { onShowProxyEditorChange(false) },
-        )
-    }
-
-    editingSourceProxy?.let { config ->
-        SourceProxyEditorAlert(
-            hazeState = hazeState,
-            config = config,
-            onDismiss = { onEditingSourceProxyChange(null) },
-            onSaved = { onEditingSourceProxyChange(null) },
-        )
-    }
-
-    choosingSourceQuality?.let { config ->
-        ChoiceAlert(
-            hazeState = hazeState,
-            title = stringResource(R.string.audio_quality),
-            message = null,
-            options = config.qualityOptions,
-            selected = config.activeQuality,
-            label = { it?.label.orEmpty() },
-            onSelect = { option ->
-                SourceRegistry.config(config.id)?.let {
-                    SourceRegistry.update(it.copy(pickedQuality = option?.value))
-                }
-                onChoosingSourceQualityChange(null)
-            },
-            onDismiss = { onChoosingSourceQualityChange(null) },
-        )
-    }
-
-    if (confirmJioSaavn) {
-        ConfirmationAlert(
-            hazeState = hazeState,
-            title = stringResource(R.string.enable_jiosaavn),
-            description = stringResource(R.string.jiosaavn_mismatch_warning),
-            confirmLabel = stringResource(R.string.enable_anyway),
-            onConfirm = {
-                SourceRegistry.configs.value
-                    .firstOrNull { it.kind == SourceKind.JIOSAAVN }
-                    ?.let { SourceRegistry.setEnabled(it.id, true) }
-                onConfirmJioSaavnChange(false)
-            },
-            onDismiss = { onConfirmJioSaavnChange(false) },
-        )
-    }
-
-    confirmBitPerfect?.let { mode ->
-        ConfirmationAlert(
-            hazeState = hazeState,
-            title = stringResource(R.string.bit_perfect_confirm_title),
-            description = stringResource(R.string.bit_perfect_confirm_message),
-            confirmLabel = stringResource(R.string.enable),
-            onConfirm = {
-                AppSettings.setBitPerfectMode(mode)
-                onConfirmBitPerfectChange(null)
-            },
-            onDismiss = { onConfirmBitPerfectChange(null) },
-        )
-    }
-
-    DriveBackupAlertsHost(
-        alerts = driveAlerts,
+    RootOverlaysTail(
+        navigator = navigator,
         hazeState = hazeState,
-        onRestoreStarted = { if (navigator.visibleRoute() == AppRoute.DriveDevices) navigator.pop() },
+        showSpotifyLogin = showSpotifyLogin,
+        onShowSpotifyLoginChange = onShowSpotifyLoginChange,
+        showSpotifyCanvasAuth = showSpotifyCanvasAuth,
+        onShowSpotifyCanvasAuthChange = onShowSpotifyCanvasAuthChange,
+        discordDialog = discordDialog,
+        onDiscordDialogChange = onDiscordDialogChange,
+        editingPartyServer = editingPartyServer,
+        onEditingPartyServerChange = onEditingPartyServerChange,
+        editingSignatureApi = editingSignatureApi,
+        onEditingSignatureApiChange = onEditingSignatureApiChange,
+        editingSource = editingSource,
+        onEditingSourceChange = onEditingSourceChange,
+        scope = scope,
+        showProxyEditor = showProxyEditor,
+        onShowProxyEditorChange = onShowProxyEditorChange,
+        editingSourceProxy = editingSourceProxy,
+        onEditingSourceProxyChange = onEditingSourceProxyChange,
+        choosingSourceQuality = choosingSourceQuality,
+        onChoosingSourceQualityChange = onChoosingSourceQualityChange,
+        confirmJioSaavn = confirmJioSaavn,
+        onConfirmJioSaavnChange = onConfirmJioSaavnChange,
+        confirmBitPerfect = confirmBitPerfect,
+        onConfirmBitPerfectChange = onConfirmBitPerfectChange,
+        driveAlerts = driveAlerts,
+        confirmFixedVolume = confirmFixedVolume,
+        onConfirmFixedVolumeChange = onConfirmFixedVolumeChange,
+        blockedAddonSong = blockedAddonSong,
+        onBlockedAddonSongChange = onBlockedAddonSongChange,
+        addonLeftOutOfDownload = addonLeftOutOfDownload,
+        onAddonLeftOutOfDownloadChange = onAddonLeftOutOfDownloadChange,
+        inOwnWindow = inOwnWindow,
     )
-
-    if (confirmFixedVolume) {
-        ConfirmationAlert(
-            hazeState = hazeState,
-            title = stringResource(R.string.usb_allow_fixed_volume_confirm_title),
-            description = stringResource(R.string.usb_allow_fixed_volume_confirm_message),
-            confirmLabel = stringResource(R.string.enable),
-            onConfirm = {
-                AppSettings.setUsbAllowFixedVolume(true)
-                onConfirmFixedVolumeChange(false)
-            },
-            onDismiss = { onConfirmFixedVolumeChange(false) },
-        )
-    }
-
-    DacVolumeHud(hazeState)
-
-    blockedAddonSong?.let { song ->
-        AddonBlockedAlert(
-            hazeState = hazeState,
-            song = song,
-            onDismiss = { onBlockedAddonSongChange(null) },
-        )
-    }
-
-    addonLeftOutOfDownload?.let { (addon, why) ->
-        InfoAlert(
-            hazeState = hazeState,
-            title = stringResource(R.string.download_addon_left_out_title, addon),
-            description = when (why) {
-                SourceRegistry.DownloadExclusion.DOWNLOADS_NOT_ALLOWED ->
-                    stringResource(R.string.download_addon_not_allowed, addon)
-                SourceRegistry.DownloadExclusion.NEEDS_LOSSLESS_OUTPUT ->
-                    stringResource(R.string.download_addon_needs_lossless_output, addon)
-            },
-            onDismiss = { onAddonLeftOutOfDownloadChange(null) },
-            inOwnWindow = inOwnWindow,
-        )
-    }
 }
