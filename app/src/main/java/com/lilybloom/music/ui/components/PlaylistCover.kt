@@ -64,48 +64,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The playlist whose cover is being changed, as the menu handed it over. */
-data class PlaylistCoverTarget(
-    /** Any id [PlaylistCoverStore.normalizedKey] accepts — a browse id. */
-    val rawId: String,
-    val title: String,
-    /** The artwork the playlist shows without a custom cover. */
-    val fallbackThumbnailUrl: String?,
-    val heading: String? = null,
-)
-
-/**
- * The image model for the playlist [rawId] names, recomposing whenever any
- * cover changes so a save or reset shows on this surface immediately.
- */
-@Composable
-fun rememberPlaylistCoverModel(rawId: String?, fallback: String?): String? {
-    val context = LocalContext.current
-    remember(context) { PlaylistCoverStore.init(context) }
-    val versions by PlaylistCoverStore.versions.collectAsStateWithLifecycle()
-    return remember(rawId, fallback, versions) {
-        PlaylistCoverStore.modelFor(rawId, fallback)
-    }
-}
-
-/** This card with its playlist's custom cover, when it has one. */
-fun ShelfItem.withPlaylistCover(): ShelfItem {
-    val model = PlaylistCoverStore.modelFor(browseId, thumbnailUrl)
-    return if (model == thumbnailUrl) this else copy(thumbnailUrl = model)
-}
-
-/** This shelf with every card's custom playlist cover applied. */
-fun HomeShelf.withPlaylistCovers(): HomeShelf =
-    copy(items = items.map { it.withPlaylistCover() })
-
-/** The library page with every shelf's custom playlist covers applied. */
-fun UiState<LibraryPage>.withPlaylistCovers(): UiState<LibraryPage> =
-    if (this is UiState.Success) {
-        UiState.Success(data.copy(shelves = data.shelves.map { it.withPlaylistCovers() }))
-    } else {
-        this
-    }
-
 /**
  * Changing one playlist's cover: pick from the gallery, move and zoom inside
  * a square frame, save to this device only — or take the custom cover off and
@@ -352,4 +310,3 @@ fun PlaylistCoverFlow(
         }
     }
 }
-

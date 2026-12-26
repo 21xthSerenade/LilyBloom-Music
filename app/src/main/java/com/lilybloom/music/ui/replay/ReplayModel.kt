@@ -23,51 +23,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The Replay's state: which stretch of listening is being shown, and the numbers for it. */
-class ReplayState(
-    val period: ReplayPeriod,
-    val summary: ReplaySummary?,
-    val loading: Boolean,
-    /** `MM/YY` of the first month this device recorded anything, for the card. */
-    val memberSince: String?,
-)
-
-@Composable
-fun rememberReplayState(active: Boolean, pageOpen: Boolean): Pair<ReplayState, (ReplayPeriod) -> Unit> {
-    var picked by rememberSaveable { mutableStateOf(ReplayPeriod.ALL_TIME) }
-    LaunchedEffect(pageOpen) { if (!pageOpen) picked = ReplayPeriod.ALL_TIME }
-    val period = if (pageOpen) picked else ReplayPeriod.ALL_TIME
-    var summary by remember { mutableStateOf<ReplaySummary?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var memberSince by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(active) {
-        if (!active) return@LaunchedEffect
-        memberSince = withContext(Dispatchers.IO) {
-            ListeningStats.allMonths().firstOrNull()?.let {
-                "%02d/%02d".format(Locale.ROOT, it.monthValue, it.year % 100)
-            }
-        }
-    }
-    LaunchedEffect(period, active) {
-        if (!active) return@LaunchedEffect
-        loading = summary == null
-        summary = ListeningStats.summary(period)
-        loading = false
-
-        merge(ArtistFacts.revision.drop(1), ListeningStats.peerRevision.drop(1)).collectLatest {
-            delay(SETTLE_MILLIS)
-            summary = ListeningStats.summary(period)
-        }
-    }
-    val shown = summary?.takeIf { pageOpen || it.period == period }
-    return ReplayState(period, shown, loading || (summary != null && shown == null), memberSince) to
-        { next: ReplayPeriod -> picked = next }
-}
-
-/** How long a burst of artist lookups is allowed to settle before a rebuild. */
-private const val SETTLE_MILLIS = 1_200L
-
 /** One run of a card's headline, and whether it is the emphasised part. */
 data class HeadlineRun(val text: String, val bold: Boolean)
 

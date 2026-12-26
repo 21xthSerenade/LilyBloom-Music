@@ -10,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Video lifecycle policy regressions from the video audit. */
 class AuditVideoLifecycleTest {
 
     private fun canPrepare(
@@ -150,88 +151,9 @@ class AuditVideoLifecycleTest {
     }
 
     @Test
-    fun `sync seek never fights a fresh user seek`() {
-        val gate = VideoSeekGate()
-        gate.onUserSeek(10_000)
-        assertFalse(gate.canSyncSeek(10_300, playing = true, driftMs = 2_000))
-        assertFalse(gate.canSyncSeek(10_300, playing = false, driftMs = 500))
-        // Gross drift still corrects at once; small drift waits out the guard.
-        assertTrue(gate.canSyncSeek(10_300, playing = true, driftMs = 9_000))
-        assertTrue(gate.canSyncSeek(10_701, playing = false, driftMs = 500))
-    }
-
-    @Test
-    fun `cache restore seek is guarded and yields no seek lead sample`() {
-        val gate = VideoSeekGate()
-        gate.onCacheRestore(10_000)
-        assertFalse(gate.canSyncSeek(10_300, playing = true, driftMs = 2_000))
-        assertTrue(gate.canSyncSeek(10_701, playing = true, driftMs = 2_000))
-        assertNull(gate.syncSeekSampleMs(11_000))
-    }
-
-    @Test
-    fun `sync cooldown differs paused versus playing`() {
-        val gate = VideoSeekGate()
-        gate.onSyncSeek(10_000)
-        assertFalse(gate.canSyncSeek(10_500, playing = false, driftMs = 500))
-        assertTrue(gate.canSyncSeek(10_701, playing = false, driftMs = 500))
-        assertFalse(gate.canSyncSeek(13_000, playing = true, driftMs = 2_000))
-        assertTrue(gate.canSyncSeek(14_001, playing = true, driftMs = 2_000))
-    }
-
-    @Test
-    fun `seek lead sample comes only from a sync seek`() {
-        val gate = VideoSeekGate()
-        assertNull(gate.syncSeekSampleMs(10_000))
-        gate.onSyncSeek(10_000)
-        assertEquals(600L, gate.syncSeekSampleMs(10_600))
-        assertNull(gate.syncSeekSampleMs(10_700))
-        gate.onSyncSeek(20_000)
-        gate.onUserSeek(20_100)
-        assertNull(gate.syncSeekSampleMs(20_600))
-        gate.onSyncSeek(30_000)
-        assertNull(gate.syncSeekSampleMs(39_000))
-    }
-
-    @Test
     fun `remembered collections have explicit bounds`() {
         assertEquals(24, VideoLifecyclePolicy.MAX_CACHED_STREAMS)
         assertEquals(64, VideoLifecyclePolicy.MAX_REMEMBERED_VIDEOS)
         assertEquals(2, VideoLifecyclePolicy.MAX_ENDED_REVIVES)
-    }
-}
-
-class GlassStageVideoArtworkRegressionTest {
-    @Test
-    fun `audio always restores artwork after video`() {
-        assertTrue(com.lilybloom.music.ui.player.GlassStageArtworkPolicy.artworkShown(false, true))
-        assertTrue(com.lilybloom.music.ui.player.GlassStageArtworkPolicy.artworkShown(true, false))
-        assertFalse(com.lilybloom.music.ui.player.GlassStageArtworkPolicy.artworkShown(true, true))
-        assertTrue(
-            com.lilybloom.music.ui.player.GlassStageArtworkPolicy.identity("v", false, "cover") !=
-                com.lilybloom.music.ui.player.GlassStageArtworkPolicy.identity("v", true, "still"),
-        )
-    }
-
-    @Test
-    fun `stale source error and runtime recovery are bounded`() {
-        assertTrue(VideoLifecyclePolicy.errorIsCurrent("new", "new"))
-        assertFalse(VideoLifecyclePolicy.errorIsCurrent("new", "old"))
-        assertFalse(VideoLifecyclePolicy.errorIsCurrent(null, "old"))
-        assertTrue(
-            VideoLifecyclePolicy.runtimeRecovery(
-                1004, listOf("java.lang.IllegalArgumentException"), false,
-            ),
-        )
-        assertFalse(
-            VideoLifecyclePolicy.runtimeRecovery(
-                1004, listOf("java.lang.IllegalArgumentException"), true,
-            ),
-        )
-        assertFalse(
-            VideoLifecyclePolicy.runtimeRecovery(
-                2001, listOf("java.lang.IllegalArgumentException"), false,
-            ),
-        )
     }
 }

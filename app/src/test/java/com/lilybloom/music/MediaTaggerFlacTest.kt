@@ -12,193 +12,11 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** All three taggers touch raw bytes of a file a user will actually try to play. */
-class MediaTaggerTest {
-
-    private fun box(type: String, payload: ByteArray): ByteArray {
-        val out = ByteArray(8 + payload.size)
-        val size = out.size
-        out[0] = (size ushr 24).toByte()
-        out[1] = (size ushr 16).toByte()
-        out[2] = (size ushr 8).toByte()
-        out[3] = size.toByte()
-        type.toByteArray(Charsets.ISO_8859_1).copyInto(out, 4)
-        payload.copyInto(out, 8)
-        return out
-    }
-
-    private fun u32(value: Int): ByteArray = byteArrayOf(
-        (value ushr 24).toByte(),
-        (value ushr 16).toByte(),
-        (value ushr 8).toByte(),
-        value.toByte(),
-    )
-
-    private fun readU32(bytes: ByteArray, offset: Int): Long =
-        ((bytes[offset].toLong() and 0xFF) shl 24) or ((bytes[offset + 1].toLong() and 0xFF) shl 16) or
-            ((bytes[offset + 2].toLong() and 0xFF) shl 8) or (bytes[offset + 3].toLong() and 0xFF)
-
-    private fun ByteArray.indexOfBytes(needle: ByteArray, from: Int = 0): Int {
-        outer@ for (i in from..size - needle.size) {
-            for (j in needle.indices) if (this[i + j] != needle[j]) continue@outer
-            return i
-        }
-        return -1
-    }
-
-    /** `ftyp` + `moov(trak/mdia/minf/stbl/stco)` + `mdat`. */
-    private fun buildFakeMp4(mdatPayload: ByteArray): Triple<ByteArray, Int, Int> {
-        val ftyp = box("ftyp", ByteArray(8))
-
-        fun moovWithStcoOffset(offset: Int): ByteArray {
-            val stcoPayload = ByteArray(12)
-            stcoPayload[7] = 1
-            u32(offset).copyInto(stcoPayload, 8)
-            val stco = box("stco", stcoPayload)
-            val stbl = box("stbl", stco)
-            val minf = box("minf", stbl)
-            val mdia = box("mdia", minf)
-            val trak = box("trak", mdia)
-            return box("moov", trak)
-        }
-
-        val moovPlaceholder = moovWithStcoOffset(0)
-        val mdatPayloadOffset = ftyp.size + moovPlaceholder.size + 8
-        val moov = moovWithStcoOffset(mdatPayloadOffset)
-        check(moov.size == moovPlaceholder.size)
-
-        val mdat = box("mdat", mdatPayload)
-        return Triple(ftyp + moov + mdat, mdatPayloadOffset, ftyp.size)
-    }
-
-    @Test
-    fun `mp4 tagging preserves mdat bytes and repoints stco at their new offset`() {
-        val mdatPayload = ByteArray(24) { (it + 1).toByte() }
-        val (original, mdatPayloadOffset, _) = buildFakeMp4(mdatPayload)
-        val cover = byteArrayOf(9, 8, 7, 6, 5)
-
-        val tagged = Mp4Tagger.tag(original, "My Title", "My Artist", "My Album", null, cover, coverIsPng = false)
-
-        assertNotSame(original, tagged)
-        val delta = tagged.size - original.size
-        assertTrue("tagging should grow the file", delta > 0)
-
-        val newOffset = mdatPayloadOffset + delta
-        assertArrayEquals(mdatPayload, tagged.copyOfRange(newOffset, newOffset + mdatPayload.size))
-
-        val stcoTypePos = tagged.indexOfBytes("stco".toByteArray(Charsets.US_ASCII))
-        assertTrue(stcoTypePos >= 0)
-        val entryOffsetPos = stcoTypePos + 4 + 4 + 4
-        assertEquals(newOffset.toLong(), readU32(tagged, entryOffsetPos))
-
-        assertTrue(tagged.indexOfBytes("My Title".toByteArray(Charsets.UTF_8)) >= 0)
-        assertTrue(tagged.indexOfBytes("My Artist".toByteArray(Charsets.UTF_8)) >= 0)
-        assertTrue(tagged.indexOfBytes("My Album".toByteArray(Charsets.UTF_8)) >= 0)
-        assertTrue(tagged.indexOfBytes(cover) >= 0)
-    }
-
-    @Test
-    fun `mp4 tagging is a no-op without a moov box`() {
-        val bytes = box("ftyp", ByteArray(8)) + box("mdat", ByteArray(16))
-        val tagged = Mp4Tagger.tag(bytes, "Title", "Artist", null, null, null, false)
-        assertSame(bytes, tagged)
-    }
-
-    @Test
-    fun `mp4 tagging is a no-op with nothing worth writing`() {
-        val (original, _, _) = buildFakeMp4(ByteArray(4))
-        val tagged = Mp4Tagger.tag(original, "", "", null, null, null, false)
-        assertSame(original, tagged)
-    }
-
-    /** Lyrics on their own have to be enough to trigger a rewrite. */
-    @Test
-    fun `mp4 tagging writes lyrics into a lyr atom on their own`() {
-        val (original, _, _) = buildFakeMp4(ByteArray(4))
-
-        val tagged = Mp4Tagger.tag(original, "", "", null, LRC, null, false)
-
-        assertNotSame(original, tagged)
-        assertTrue(tagged.indexOfBytes("©lyr".toByteArray(Charsets.ISO_8859_1)) >= 0)
-        assertTrue(tagged.indexOfBytes(LRC.toByteArray(Charsets.UTF_8)) >= 0)
-    }
-
-    private val ebmlHeaderId = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte())
-    private val segmentId = byteArrayOf(0x18, 0x53.toByte(), 0x80.toByte(), 0x67)
-
-    /** A one-byte-vint EBML header (4 bytes of dummy payload) followed by a `Segment` of. */
-    private fun buildFakeWebm(segmentBody: ByteArray, segmentSize: ByteArray): ByteArray {
-        val header = ebmlHeaderId + byteArrayOf(0x84.toByte()) + ByteArray(4)
-        return header + segmentId + segmentSize + segmentBody
-    }
-
-    @Test
-    fun `webm tagging appends after an unknown-size segment untouched`() {
-        val unknownSize = byteArrayOf(0x01) + ByteArray(7) { 0xFF.toByte() }
-        val segmentBody = ByteArray(10) { (it + 1).toByte() }
-        val original = buildFakeWebm(segmentBody, unknownSize)
-
-        val cover = byteArrayOf(3, 1, 4, 1, 5)
-        val tagged = WebmTagger.tag(original, "T", "A", "Al", null, cover, "image/jpeg")
-
-        assertNotSame(original, tagged)
-        assertArrayEquals(original, tagged.copyOfRange(0, original.size))
-        assertTrue(tagged.indexOfBytes("TITLE".toByteArray(Charsets.US_ASCII)) >= 0)
-        assertTrue(tagged.indexOfBytes("ARTIST".toByteArray(Charsets.US_ASCII)) >= 0)
-        assertTrue(tagged.indexOfBytes("ALBUM".toByteArray(Charsets.US_ASCII)) >= 0)
-        assertTrue(tagged.indexOfBytes("Cover (front)".toByteArray(Charsets.UTF_8)) >= 0)
-        assertTrue(tagged.indexOfBytes(cover) >= 0)
-    }
-
-    @Test
-    fun `webm tagging widens a definite segment size in place`() {
-        val segmentBody = ByteArray(20) { it.toByte() }
-        val declaredSize = segmentBody.size.toLong()
-        val sizeField = byteArrayOf(
-            (0x40 or ((declaredSize ushr 8).toInt() and 0x3F)).toByte(),
-            (declaredSize and 0xFF).toByte(),
-        )
-        val original = buildFakeWebm(segmentBody, sizeField)
-
-        val tagged = WebmTagger.tag(original, "T", "", null, null, null, "image/jpeg")
-
-        assertNotSame(original, tagged)
-        val sizeFieldOffset = ebmlHeaderId.size + 1 + 4 + segmentId.size
-        assertArrayEquals(original.copyOfRange(0, sizeFieldOffset), tagged.copyOfRange(0, sizeFieldOffset))
-        assertArrayEquals(
-            original.copyOfRange(sizeFieldOffset + 2, original.size),
-            tagged.copyOfRange(sizeFieldOffset + 2, sizeFieldOffset + 2 + segmentBody.size),
-        )
-
-        val b0 = tagged[sizeFieldOffset].toInt() and 0xFF
-        val b1 = tagged[sizeFieldOffset + 1].toInt() and 0xFF
-        val decoded = ((b0 and 0x3F) shl 8) or b1
-        val newBodyLength = tagged.size - (sizeFieldOffset + 2)
-        assertEquals(newBodyLength.toLong(), decoded.toLong())
-    }
-
-    @Test
-    fun `webm tagging is a no-op without a recognisable ebml header`() {
-        val bytes = ByteArray(20) { it.toByte() }
-        val tagged = WebmTagger.tag(bytes, "Title", "Artist", null, null, null, "image/jpeg")
-        assertSame(bytes, tagged)
-    }
-
-    /** As for MP4: lyrics alone have to be reason enough to append a `Tags` element. */
-    @Test
-    fun `webm tagging writes lyrics into a LYRICS simpletag on their own`() {
-        val unknownSize = byteArrayOf(0x01) + ByteArray(7) { 0xFF.toByte() }
-        val original = buildFakeWebm(ByteArray(10) { (it + 1).toByte() }, unknownSize)
-
-        val tagged = WebmTagger.tag(original, "", "", null, LRC, null, "image/jpeg")
-
-        assertNotSame(original, tagged)
-        assertArrayEquals(original, tagged.copyOfRange(0, original.size))
-        assertTrue(tagged.indexOfBytes("LYRICS".toByteArray(Charsets.US_ASCII)) >= 0)
-        assertTrue(tagged.indexOfBytes(LRC.toByteArray(Charsets.UTF_8)) >= 0)
-    }
+/** FLAC tagging: raw bytes of a file a user will actually try to play. */
+class MediaTaggerFlacTest : MediaTaggerTestBase() {
 
     private val flacMagic = "fLaC".toByteArray(Charsets.US_ASCII)
+
 
     private fun flacBlock(type: Int, payload: ByteArray, last: Boolean = false): ByteArray =
         byteArrayOf(
@@ -209,6 +27,7 @@ class MediaTaggerTest {
         ) + payload
 
     /** The metadata chain of [bytes] as (type, payload), and where the audio frames begin. */
+
     private fun flacChain(bytes: ByteArray): Pair<List<Pair<Int, ByteArray>>, Int> {
         assertArrayEquals(flacMagic, bytes.copyOfRange(0, 4))
         val blocks = mutableListOf<Pair<Int, ByteArray>>()
@@ -320,6 +139,7 @@ class MediaTaggerTest {
     }
 
     /** The streaming rewrite has to produce the same file as the in-memory one. */
+
     @Test
     fun `flac header plus a stream copy of the frames is the whole tagged file`() {
         val streamInfo = ByteArray(34) { it.toByte() }
@@ -343,6 +163,7 @@ class MediaTaggerTest {
     }
 
     /** Null means "leave the file alone", which is what tells the caller not to rewrite it. */
+
     @Test
     fun `flac header refuses a chain that runs past the bytes it was given`() {
         val frames = ByteArray(64) { 7 }
@@ -376,6 +197,7 @@ class MediaTaggerTest {
     }
 
     /** As for the other two: lyrics alone have to produce a `VORBIS_COMMENT`. */
+
     @Test
     fun `flac tagging writes multi-line lyrics into a LYRICS field on their own`() {
         val frames = ByteArray(16) { 7 }
@@ -397,7 +219,5 @@ class MediaTaggerTest {
         const val TYPE_VORBIS_COMMENT = 4
         const val TYPE_PICTURE = 6
 
-        /** Stand-in LRC, in the shape `LrcWriter` emits. */
-        const val LRC = "[00:01.20]first line here\n[00:04.50]second line here"
     }
 }

@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The parts of the source layer that can be wrong quietly. */
+/** Source track keys and measured stream quality. */
 class SourcesTest : SourcesTestBase() {
 
     @Test
@@ -22,6 +22,7 @@ class SourcesTest : SourcesTestBase() {
     }
 
     /** A module's own track ids are opaque and some issue ones containing colons. */
+
     @Test
     fun `track key survives separators inside the track id`() {
         val key = SourceRegistry.trackKey("cfg-1", "al::bum::7")
@@ -29,6 +30,7 @@ class SourcesTest : SourcesTestBase() {
     }
 
     /** A bare YouTube video id must not be mistaken for a source-backed one. */
+
     @Test
     fun `plain video ids are not source keys`() {
         assertNull(SourceRegistry.parseTrackKey("videoId1234"))
@@ -64,6 +66,7 @@ class SourcesTest : SourcesTestBase() {
     }
 
     /** ...and premium only where it is allowed to play. */
+
     @Test
     fun `an Atmos rendition is refused when it is not allowed to play`() {
         val atmos = StreamFormat(codec = "eac3-joc")
@@ -76,6 +79,7 @@ class SourcesTest : SourcesTestBase() {
     }
 
     /** The badge tiers. "Hi-Quality" exists to separate a module's 320kbps stream from. */
+
     @Test
     fun `names a high-bitrate lossy stream without calling it lossless`() {
         val aac320 = NerdStats.Snapshot(mimeType = "audio/mp4a-latm", bitrateKbps = 320, sampleRateHz = 44_100, channels = 2)
@@ -91,6 +95,7 @@ class SourcesTest : SourcesTestBase() {
     }
 
     /** A tier is earned by the stream, never by the offer. */
+
     @Test
     fun `the declared format never earns a quality tier by itself`() {
         val claimedHiQuality = NerdStats.Snapshot(
@@ -117,6 +122,7 @@ class SourcesTest : SourcesTestBase() {
     }
 
     /** Hi-Res is drawn off the measured depth and rate. */
+
     @Test
     fun `hi-res is decided on measured depth and rate`() {
         val cd = NerdStats.Snapshot(
@@ -150,6 +156,7 @@ class SourcesTest : SourcesTestBase() {
     }
 
     /** The check standing between a listener and having their audio cut for a different. */
+
     @Test
     fun `only swaps in a copy of demonstrably the same length`() {
         val playing = TrackMatcher.Target("Jo Tere Sang", "Jeet Gannguli", durationSec = 306)
@@ -166,86 +173,4 @@ class SourcesTest : SourcesTestBase() {
         )
     }
 
-    /** The August 2026 Tidal fault: the module pasted its own origin into the path of the URL. */
-    @Test
-    fun `rejects a stream URL carrying a second copy of its own origin`() {
-        val blob = "eyJhbGciOiJIUzI1NiJ9"
-        assertTrue(
-            ModuleSource.malformed(
-                "https://sp-ad-fa.audio.tidal.com/mediatracks/$blob/" +
-                    "https://sp-ad-fa.audio.tidal.com/mediatracks/$blob/0.mp4?token=1756000000~c2ln",
-            ),
-        )
-        assertFalse(
-            ModuleSource.malformed(
-                "https://sp-ad-fa.audio.tidal.com/mediatracks/$blob/0.mp4?token=1756000000~c2ln",
-            ),
-        )
-    }
-
-    /** Two schemes in a URL is not the fault — handing a proxy its target is a legitimate. */
-    @Test
-    fun `accepts a URL that passes another URL along to a proxy`() {
-        assertFalse(ModuleSource.malformed("https://cdn.example.com/get?url=https://real.host/f.flac"))
-        assertFalse(ModuleSource.malformed("https://cdn.example.com/https://real.host/f.flac"))
-    }
-
-    /** The Xiaomi report, which failed a step earlier than the doubled URL. */
-    @Test
-    fun `rejects a stream URL the player's own parser would refuse`() {
-        assertTrue(ModuleSource.malformed("/mediatracks/blob/0.mp4"))
-        assertTrue(ModuleSource.malformed("sp-ad-fa.audio.tidal.com/mediatracks/blob/0.mp4"))
-        assertTrue(ModuleSource.malformed("lilybloom://watch?v=rpemDBaFK0c"))
-        assertTrue(ModuleSource.malformed(""))
-        assertTrue(ModuleSource.malformed("undefined"))
-        assertTrue(ModuleSource.malformed("null"))
-    }
-
-    /** A module gets to name a server, not a file on this device. */
-    @Test
-    fun `refuses to let a module point the player at anything but http`() {
-        assertTrue(ModuleSource.malformed("file:///data/data/com.lilybloom.music/files/x.flac"))
-        assertTrue(ModuleSource.malformed("content://media/external/audio/media/42"))
-        assertTrue(ModuleSource.malformed("ftp://cdn.example.com/f.mp3"))
-    }
-
-    @Test
-    fun `accepts an origin with no path of its own`() {
-        assertFalse(ModuleSource.malformed("https://sp-ad-fa.audio.tidal.com"))
-    }
-
-    /** Every module spells its quality differently. */
-    @Test
-    fun `reads a tier out of whatever a module calls it`() {
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("LOSSLESS"))
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("FLAC 16-bit / 44.1kHz"))
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("hires-96"))
-        assertEquals("HIGH", ModuleSource.qualityTier("HIGH"))
-        assertEquals("HIGH", ModuleSource.qualityTier("320kbps"))
-        assertEquals("LOW", ModuleSource.qualityTier("128kbps"))
-        assertEquals("LOW", ModuleSource.qualityTier("LOW"))
-        assertNull(ModuleSource.qualityTier(""))
-        assertNull(ModuleSource.qualityTier("Deadbeat"))
-    }
-
-    /** The codec wins the tie: a bit depth alongside FLAC is still FLAC. */
-    @Test
-    fun `does not mistake a bit depth for a bitrate tier`() {
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("24-bit / 192 kHz"))
-        assertEquals("LOSSLESS", ModuleSource.qualityTier("FLAC 128"))
-    }
-
-    @Test
-    fun `orders tiers worst to best`() {
-        assertEquals(listOf("LOW", "HIGH", "LOSSLESS"), ModuleSource.TIERS)
-    }
-
-    @Test
-    fun `reads a runtime off a queue row`() {
-        assertEquals(225, TrackMatcher.secondsOf("3:45"))
-        assertEquals(3723, TrackMatcher.secondsOf("1:02:03"))
-        assertNull(TrackMatcher.secondsOf(null))
-        assertNull(TrackMatcher.secondsOf("live"))
-        assertNull(TrackMatcher.secondsOf("0:00"))
-    }
 }

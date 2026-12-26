@@ -17,10 +17,8 @@ import org.junit.Test
 import java.io.File
 import kotlin.io.path.createTempDirectory
 
-/** The reader and the three taggers have to agree. */
-class EmbeddedLyricsTest {
-
-    private val lrc = "[00:01.00]first line\n[00:05.00]second line"
+/** Lyrics read back out of tagged containers. */
+class EmbeddedLyricsTest : EmbeddedLyricsTestBase() {
 
     /** An ID3v2 tag holding one USLT frame, as an MP3 tagger writes it. */
     private fun id3(major: Int, encoding: Int, lyrics: String, description: String = ""): ByteArray {
@@ -120,6 +118,7 @@ class EmbeddedLyricsTest {
     }
 
     /** A cover is a `data` box too, and it sits in the same `ilst` as the lyrics. */
+
     @Test
     fun `a cover alongside the lyrics is not mistaken for them`() {
         val tagged = Mp4Tagger.tag(
@@ -135,6 +134,7 @@ class EmbeddedLyricsTest {
     }
 
     /** The whole point of the second field: a word-synced download has to come back. */
+
     @Test
     fun `word timings survive the write and the read, in all three containers`() {
         val words = listOf(
@@ -166,6 +166,7 @@ class EmbeddedLyricsTest {
     }
 
     /** The standard field must stay plain whatever else is written beside it. */
+
     @Test
     fun `the portable field never carries word stamps`() {
         val words = listOf(
@@ -201,49 +202,10 @@ class EmbeddedLyricsTest {
     }
 
     /** The one download with no container to read. */
-    @Test
-    fun `a package's lyrics come from the sidecar beside its playlist`() {
-        val root = packageDir("lyrics.lrc" to lrc)
-        assertEquals(lrc, EmbeddedLyrics.sidecar(File(root, "playlist.m3u8").path))
-    }
-
-    /** The A2 form is what the writers save, and it has to survive the trip whole. */
-    @Test
-    fun `word timings survive a sidecar too`() {
-        val words = listOf(
-            LyricLine(
-                timeMs = 1_000L,
-                text = "two words",
-                words = listOf(
-                    LyricWord(1_000L, 1_400L, "two"),
-                    LyricWord(1_400L, 2_000L, "words"),
-                ),
-            ),
-        )
-        val root = packageDir("lyrics.lrc" to words.toEnhancedLrc())
-        val read = LrcLib.parseLrc(requireNotNull(EmbeddedLyrics.sidecar(File(root, "playlist.m3u8").path)))
-        assertEquals(listOf("two", "words"), read.single().words.map { it.text })
-        assertEquals(listOf(1_000L, 1_400L), read.single().words.map { it.startMs })
-    }
-
-    @Test
-    fun `a package with no lyrics, and an ordinary file, are left to the container reader`() {
-        assertNull(EmbeddedLyrics.sidecar(File(packageDir("lyrics.lrc" to "  \n"), "playlist.m3u8").path))
-        assertNull(EmbeddedLyrics.sidecar(File(packageDir(), "playlist.m3u8").path))
-        assertNull(EmbeddedLyrics.sidecar(File(packageDir("lyrics.lrc" to lrc), "song.flac").path))
-        assertNull(EmbeddedLyrics.sidecar(null))
-    }
-
-    /** A package directory holding a playlist plus whatever [files] the case needs. */
-    private fun packageDir(vararg files: Pair<String, String>): File {
-        val root = createTempDirectory("offline").toFile().also(File::deleteOnExit)
-        File(root, "playlist.m3u8").writeText("#EXTM3U\n#EXT-X-ENDLIST\n")
-        files.forEach { (name, text) -> File(root, name).writeText(text) }
-        return root
-    }
 
     /** `ftyp` then an empty `moov`, which is all [Mp4Tagger] looks for. */
     private fun minimalMp4(): ByteArray = box("ftyp", "isom".toByteArray()) + box("moov", ByteArray(0))
+
 
     private fun box(type: String, payload: ByteArray): ByteArray {
         val size = 8 + payload.size
@@ -254,6 +216,7 @@ class EmbeddedLyricsTest {
     }
 
     /** `fLaC`, a last-block STREAMINFO, then a byte standing in for the frames. */
+
     private fun minimalFlac(): ByteArray {
         val streamInfo = ByteArray(34)
         return "fLaC".toByteArray() +
@@ -262,6 +225,7 @@ class EmbeddedLyricsTest {
     }
 
     /** An EBML header and a Segment whose declared size covers the rest of the file. */
+
     private fun minimalWebm(): ByteArray {
         val header = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte()) +
             byteArrayOf(0x84.toByte()) + ByteArray(4)
