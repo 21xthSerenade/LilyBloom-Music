@@ -85,7 +85,10 @@ internal fun MusicVideoEngine.load(videoId: String) {
         loadedStream = stream
         val upstream = OkHttpDataSource.Factory(Http.client)
             .setDefaultRequestProperties(stream.headers)
-        val progressive = isProgressiveVideoStream(stream)
+        val progressive = !stream.mimeType.contains("mpegurl", ignoreCase = true) &&
+            !stream.url.contains(".m3u8") &&
+            !stream.mimeType.contains("dash", ignoreCase = true) &&
+            !stream.url.contains(".mpd")
         val oneTimeDecision = if (progressive) beginOneTime(stream, cap) else null
         val mediaItem = MediaItem.Builder().setUri(stream.url)
             .apply {
@@ -133,98 +136,39 @@ internal fun MusicVideoEngine.load(videoId: String) {
     }
 }
 
-/**
- * First-frame watchdog. A picture whose buffer is still progressing keeps
- * its valid stream and earns another wait; only a stalled buffer steps
- * down, to a cached cap when one is held instead of resolving again.
- */
+/** First-frame watchdog: a picture that has not landed in time is asked for once more with. */
 internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
     watchdogJob?.cancel()
     watchdogJob = scope.launch {
-        var previousBuffered = player?.bufferedPosition ?: 0L
-        var extensions = 0
-        while (true) {
-            delay(FIRST_FRAME_TIMEOUT_MS)
-            if (generation != loadGeneration || loadedId != videoId ||
-                _shownVideoId.value == videoId
-            ) {
-                return@launch
-            }
-            if (surfaces.isEmpty()) return@launch
-            val buffered = player?.bufferedPosition ?: 0L
-            val progressing = buffered > previousBuffered + WATCHDOG_PROGRESS_MS
-            val retries = watchdogRetried[videoId] ?: 0
-            val nextCap = LADDER.firstOrNull { it < loadedCap }
-            val action = watchdogAction(
-                bufferingProgressing = progressing,
-                extensionsUsed = extensions,
-                retries = retries,
-                hasNextCap = nextCap != null,
-                nextCapCached = nextCap != null &&
-                    cachedStream(videoId, nextCap) != null,
-                ladderSize = LADDER.size,
-            )
-            diag(
-                videoId, "watchdog-timeout",
-                "no first frame in ${FIRST_FRAME_TIMEOUT_MS}ms; action=$action " +
-                    "buffered=$buffered previous=$previousBuffered " +
-                    "exoState=${player?.playbackState} stage=$loadStage",
-            )
-            when (action) {
-                WatchdogAction.Wait -> {
-                    extensions++
-                    previousBuffered = buffered
-                    TrackLog.d(
-                        TAG,
-                        "video: buffering progressing; keeping stream, waiting again",
-                        about = videoId,
-                    )
-                }
-                WatchdogAction.StepDownCached, WatchdogAction.StepDownResolve -> {
-                    val cap = nextCap ?: return@launch
-                    watchdogRetried[videoId] = retries + 1
-                    stepDown[videoId] = cap
-                    if (action == WatchdogAction.StepDownResolve) {
-                        loadedProfile?.let {
-                            refused.getOrPut(videoId) { HashSet() } += it
-                        }
-                    }
-                    TrackLog.w(
-                        TAG,
-                        "video: no first frame; stepping down to ${cap}p" +
-                            if (action == WatchdogAction.StepDownCached) {
-                                " from cache"
-                            } else {
-                                " with a fresh stream"
-                            },
-                        about = videoId,
-                    )
-                    // Cached heights stay: the step-down load joins the
-                    // held stream instead of resolving again.
-                    load(videoId)
-                    return@launch
-                }
-                WatchdogAction.RetryFresh -> {
-                    watchdogRetried[videoId] = 1
-                    TrackLog.w(
-                        TAG,
-                        "video: no first frame; retrying with a fresh stream",
-                        about = videoId,
-                    )
-                    streams.remove(videoId to loadedCap)
-                    load(videoId)
-                    return@launch
-                }
-                WatchdogAction.GiveUp -> {
-                    TrackLog.w(
-                        TAG,
-                        "video: no first frame after retry; showing artwork",
-                        about = videoId,
-                    )
-                    giveUp(videoId)
-                    return@launch
-                }
-            }
+        delay(FIRST_FRAME_TIMEOUT_MS)
+        if (generation != loadGeneration || loadedId != videoId ||
+            _shownVideoId.value == videoId
+        ) {
+            return@launch
+        }
+        if (surfaces.isEmpty()) return@launch
+        diag(
+            videoId, "watchdog-timeout",
+            "no first frame in ${FIRST_FRAME_TIMEOUT_MS}ms; hung at stage=$loadStage " +
+                "exoState=${player?.playbackState} buffered=${player?.bufferedPosition}",
+        )
+        val retries = watchdogRetried[videoId] ?: 0
+        val nextCap = LADDER.firstOrNull { it < loadedCap }
+        if (retries < LADDER.size && nextCap != null) {
+            watchdogRetried[videoId] = retries + 1
+            loadedProfile?.let { refused.getOrPut(videoId) { HashSet() } += it }
+            stepDown[videoId] = nextCap
+            TrackLog.w(TAG, "video: no first frame; retrying at ${nextCap}p with a fresh stream", about = videoId)
+            removeStreams(videoId)
+            load(videoId)
+        } else if (retries == 0) {
+            watchdogRetried[videoId] = 1
+            TrackLog.w(TAG, "video: no first frame; retrying with a fresh stream", about = videoId)
+            removeStreams(videoId)
+            load(videoId)
+        } else {
+            TrackLog.w(TAG, "video: no first frame after retry; showing artwork", about = videoId)
+            giveUp(videoId)
         }
     }
 }

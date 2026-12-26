@@ -57,17 +57,6 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
     ): OneTimeVideoDecision {
         val held = ready
         if (held != null && held.videoId == videoId && held.identity == identity &&
-            !held.ready && !held.used && nowMs - held.createdAtMs <= ttlMs
-        ) {
-            // Prefetch warming is still in flight: adopt its generation
-            // so the warmed head bytes serve this load, not the bin.
-            active = held
-            ready = null
-            return OneTimeVideoDecision(
-                held, consumed = false, fresh = null, pruneKeys = emptyList(),
-            )
-        }
-        if (held != null && held.videoId == videoId && held.identity == identity &&
             held.ready && !held.used && nowMs - held.createdAtMs <= ttlMs
         ) {
             held.used = true
@@ -98,39 +87,12 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
         }
     }
 
-    /**
-     * Allocates the held generation a prefetch warms head bytes into.
-     * Null when a generation already owns the cache: warming never
-     * evicts or duplicates the existing one-time lifecycle.
-     */
-    fun prefetchEntry(
-        videoId: String,
-        identity: String,
-        nowMs: Long,
-        nextKey: () -> String,
-    ): OneTimeVideoEntry? {
-        if (active != null || ready != null) return null
-        val created = OneTimeVideoEntry(videoId, identity, nextKey(), nowMs)
-        ready = created
-        return created
-    }
-
-    /** Warming may finish after the picture has moved on; only its generation is promoted. */
+    /** Warming may finish after the picture has moved on; only the held generation is promoted. */
     fun warmFinished(key: String, success: Boolean) {
-        val current = active
-        if (current != null && current.key == key) {
-            // Adopted by a load mid-warm: success proves its bytes; a
-            // failed warm leaves playback to write the generation itself.
-            if (success && !current.used) current.ready = true
-            return
-        }
         val held = ready ?: return
         if (held.key != key) return
         held.ready = success
-        if (!success) {
-            ready = null
-            staleKeys += key
-        }
+        if (!success) staleKeys += key
     }
 
     /** Playback failure falls back to the network on the next load, never to the failed bytes. */
@@ -254,23 +216,14 @@ internal fun MusicVideoEngine.oneTimeFirstFrame() {
     warmOneTime(fresh, stream)
 }
 
-internal fun MusicVideoEngine.warmOneTime(
+private fun MusicVideoEngine.warmOneTime(
     entry: OneTimeVideoEntry,
     stream: InnerTubeXResolver.VideoStream,
-    headOnly: Boolean = false,
 ) {
     oneTimeWarmJob?.cancel()
     val contentLength = Uri.parse(stream.url).getQueryParameter("clen")?.toLongOrNull() ?: 0L
-    val position = if (headOnly) {
-        0L
-    } else {
-        controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-    }
-    val duration = if (headOnly) {
-        0L
-    } else {
-        controller?.duration?.takeIf { it > 0L } ?: 0L
-    }
+    val position = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+    val duration = controller?.duration?.takeIf { it > 0L } ?: 0L
     val ranges = oneTimeWarmRanges(contentLength, position, duration)
     oneTimeWarmJob = scope.launch(Dispatchers.IO) {
         var success = true
@@ -309,9 +262,10 @@ internal fun MusicVideoEngine.warmOneTime(
             TrackLog.d(TAG, "one-time video cache warm failed: ${e.message}", about = entry.videoId)
         } finally {
             withContext(Dispatchers.Main) {
-                val wasHeld = oneTime.ready?.key == entry.key
-                oneTime.warmFinished(entry.key, success)
-                if (!success && wasHeld) pruneOneTime(listOf(entry.key))
+                if (oneTime.ready?.key == entry.key) {
+                    oneTime.warmFinished(entry.key, success)
+                    if (!success) pruneOneTime(listOf(entry.key))
+                }
             }
         }
     }
@@ -346,35 +300,4 @@ internal fun MusicVideoEngine.oneTimeUnload() {
 
 internal fun MusicVideoEngine.oneTimeFailed() {
     pruneOneTime(oneTime.failed())
-}
-
-/** Progressive bytes are the only kind the one-time cache can hold. */
-internal fun isProgressiveVideoStream(stream: InnerTubeXResolver.VideoStream): Boolean =
-    !stream.mimeType.contains("mpegurl", ignoreCase = true) &&
-        !stream.url.contains(".m3u8") &&
-        !stream.mimeType.contains("dash", ignoreCase = true) &&
-        !stream.url.contains(".mpd")
-
-/**
- * Warms [stream]'s head bytes into a fresh one-time generation, through
- * the same lifecycle a load consumes. No generation is allocated when
- * one already owns the cache.
- */
-internal fun MusicVideoEngine.prefetchWarmHead(
-    stream: InnerTubeXResolver.VideoStream,
-    cap: Int,
-) {
-    if (!isProgressiveVideoStream(stream)) return
-    // A held generation from a previous song is stale; song change
-    // prunes it through the same lifecycle a load would.
-    if (oneTime.active == null && oneTime.heldVideoId() != stream.videoId) {
-        oneTimeSongChanged(stream.videoId)
-    }
-    val entry = oneTime.prefetchEntry(
-        videoId = stream.videoId,
-        identity = oneTimeIdentity(stream, cap),
-        nowMs = System.currentTimeMillis(),
-    ) { nextOneTimeKey(stream.videoId, cap) } ?: return
-    TrackLog.d(TAG, "one-time video cache prefetch warming head", about = stream.videoId)
-    warmOneTime(entry, stream, headOnly = true)
 }
