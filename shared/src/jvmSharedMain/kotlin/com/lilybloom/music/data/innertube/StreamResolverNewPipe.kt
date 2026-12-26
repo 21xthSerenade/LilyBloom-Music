@@ -164,7 +164,6 @@ suspend fun StreamResolver.newPipeVideo(
         }
         val decodable = all.filterNot { it.isAv1 }.ifEmpty { all }
         val fitting = decodable.filter { it.height <= maxHeight }
-            .ifEmpty { decodable.minByOrNull { it.height }?.let(::listOf).orEmpty() }
         val pick = fitting.maxWithOrNull(
             compareBy<NewPipeVideoStream>({ it.height }, { it.isH264 }, { it.bitrate }),
         ) ?: return@withContext null
@@ -184,6 +183,7 @@ suspend fun StreamResolver.newPipeVideo(
             headers = PlayerClient.forStreamUrl(url).mediaHeaders(),
             heights = all.map { it.height }.distinct().sortedDescending(),
             profileId = NEWPIPE_VIDEO_PROFILE,
+            codec = pick.codec.orEmpty(),
         )
     }
 }

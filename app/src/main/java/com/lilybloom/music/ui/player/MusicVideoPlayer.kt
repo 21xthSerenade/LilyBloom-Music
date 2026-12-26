@@ -380,7 +380,8 @@ object MusicVideoEngine {
         StreamResolveException.Reason.NO_PLAYABLE_STREAM,
     )
 
-    internal const val VISIONOS_DELAY_MS = 2_000L
+    internal const val VISIONOS_DELAY_MS = 750L
+    internal const val NEWPIPE_DELAY_MS = 2_500L
 
     internal val NEWPIPE_REASONS = setOf(
         StreamResolveException.Reason.UNAVAILABLE,
