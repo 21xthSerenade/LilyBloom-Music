@@ -204,6 +204,7 @@ internal fun GlassStageDepthModelOverlay(
     onCancelDownload: () -> Unit,
 ) {
     val notice = photo.modelNotice
+    val context = LocalContext.current
     if (!showConfirm && !photo.modelDownloading && notice == null) return
     val ink = glassStageSheetInk()
     Box(
@@ -328,7 +329,12 @@ internal fun GlassStageDepthModelOverlay(
                 Box(
                     Modifier.clip(RoundedCornerShape(50))
                         .background(ink)
-                        .clickable { photo.modelNotice = null }
+                        .clickable {
+                            if (notice == R.string.glass_stage_depth_blur_fallback) {
+                                acknowledgeGlassStageFallbackNotice(context, photo)
+                            }
+                            photo.modelNotice = null
+                        }
                         .padding(horizontal = 24.dp, vertical = 14.dp),
                 ) {
                     Text(

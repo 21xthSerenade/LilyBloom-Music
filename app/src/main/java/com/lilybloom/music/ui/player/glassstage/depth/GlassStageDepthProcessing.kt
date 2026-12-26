@@ -41,12 +41,31 @@ internal fun startGlassStageDepth(
     setShowModelConfirm: (Boolean) -> Unit,
 ) {
     val bitmap = target.bitmap ?: return
+    val startKey = glassStagePhotoCacheKey(target)
+    if (target.depthStartedFor == startKey &&
+        (target.job?.isActive == true || target.cutout != null)
+    ) return
+    target.depthStartedFor = startKey
     target.job?.cancel()
     target.downloadJob?.cancel()
     val generation = ++target.generation
     target.depthState = GlassStageDepthState.Loading
     target.progress = 0f
-    target.modelNotice = null
+    if (target.modelNotice == R.string.glass_stage_depth_blur_fallback) {
+        target.modelNotice = null
+    }
+    fun showFallbackNotice() {
+        val acknowledged = context.getSharedPreferences(
+            "glass_stage", Context.MODE_PRIVATE,
+        ).getString(GLASS_STAGE_FALLBACK_NOTICE_KEY, null)
+        if (shouldShowGlassStageFallbackNotice(
+                startKey, target.fallbackNoticeShownFor, acknowledged,
+            )
+        ) {
+            target.fallbackNoticeShownFor = startKey
+            target.modelNotice = R.string.glass_stage_depth_blur_fallback
+        }
+    }
     target.job = scope.launch {
         val ticker = launch {
             while (isActive && target.progress < 0.92f) {
@@ -105,7 +124,12 @@ internal fun startGlassStageDepth(
             val bundleReady = OrmbgSegmenter.isModelReady(context) &&
                 MiGanInpainter.isModelReady(context)
             setDepthModelReady(bundleReady)
-            if (!bundleReady || MiGanInpainter.isSessionDisabled()) {
+            val fallbackAcknowledged = context.getSharedPreferences(
+                "glass_stage", Context.MODE_PRIVATE,
+            ).getString(GLASS_STAGE_FALLBACK_NOTICE_KEY, null) == key
+            if (!bundleReady || MiGanInpainter.isSessionDisabled() ||
+                fallbackAcknowledged
+            ) {
                 // A blur-fill background from an earlier fallback is
                 // still a working depth layer; read it instead of
                 // writing it every time and never using it. When the
@@ -164,8 +188,7 @@ internal fun startGlassStageDepth(
                         if (cleaned == null) {
                             // Depth stays on with the blur fill;
                             // the old notice claimed a static photo.
-                            target.modelNotice =
-                                R.string.glass_stage_depth_blur_fallback
+                            showFallbackNotice()
                         }
                     }
                 }
@@ -222,8 +245,7 @@ internal fun startGlassStageDepth(
                 if (!usedModel && result.background != null &&
                     target.modelNotice == null
                 ) {
-                    target.modelNotice =
-                        R.string.glass_stage_depth_blur_fallback
+                    showFallbackNotice()
                 }
                 target.progress = 1f
                 target.depthState = GlassStageDepthState.Success

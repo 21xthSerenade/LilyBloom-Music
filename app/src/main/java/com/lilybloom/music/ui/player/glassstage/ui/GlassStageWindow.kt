@@ -146,7 +146,14 @@ internal fun rememberGlassStageWindow(
             // Back stops the download without refusing it for good.
             GlassStageBackAction.CancelModelDownload ->
                 cancelDepthModelDownload(false)
-            GlassStageBackAction.DismissModelNotice -> photo.modelNotice = null
+            GlassStageBackAction.DismissModelNotice -> {
+                if (photo.modelNotice ==
+                    com.lilybloom.music.R.string.glass_stage_depth_blur_fallback
+                ) {
+                    acknowledgeGlassStageFallbackNotice(context, photo)
+                }
+                photo.modelNotice = null
+            }
             GlassStageBackAction.CloseModeMenu -> setShowModeMenu(false)
             GlassStageBackAction.CancelSetup -> cancelSetup()
             GlassStageBackAction.ReturnToSetup -> setStage(GlassStageStage.Setup)

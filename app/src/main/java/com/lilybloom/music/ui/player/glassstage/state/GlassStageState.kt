@@ -402,6 +402,8 @@ internal class GlassStagePhoto {
     var modelDownloading by mutableStateOf(false)
     var modelDownloaded by mutableLongStateOf(0L)
     var modelNotice by mutableStateOf<Int?>(null)
+    var fallbackNoticeShownFor: String? = null
+    var depthStartedFor: String? = null
     var downloadJob: Job? = null
     var job: Job? = null
     var generation = 0
@@ -412,5 +414,20 @@ internal class GlassStagePhoto {
     var scale by mutableFloatStateOf(1f)
     var offsetX by mutableFloatStateOf(0f)
     var offsetY by mutableFloatStateOf(0f)
+}
+
+internal const val GLASS_STAGE_FALLBACK_NOTICE_KEY = "depth_fallback_notice_photo_id"
+
+internal fun shouldShowGlassStageFallbackNotice(
+    photoId: String?,
+    shownFor: String?,
+    acknowledgedFor: String?,
+): Boolean = photoId != null && photoId != shownFor && photoId != acknowledgedFor
+
+internal fun acknowledgeGlassStageFallbackNotice(context: Context, photo: GlassStagePhoto) {
+    val photoId = photo.id ?: return
+    photo.fallbackNoticeShownFor = photoId
+    context.getSharedPreferences("glass_stage", Context.MODE_PRIVATE)
+        .edit().putString(GLASS_STAGE_FALLBACK_NOTICE_KEY, photoId).apply()
 }
 

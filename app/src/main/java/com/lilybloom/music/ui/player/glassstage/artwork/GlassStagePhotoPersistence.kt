@@ -88,6 +88,8 @@ internal fun pickGlassStagePhotoInto(
         target.bitmap = bitmap
         target.id = UUID.randomUUID().toString().replace("-", "")
         target.cutout = null
+        target.fallbackNoticeShownFor = null
+        target.depthStartedFor = null
         target.depthState = GlassStageDepthState.Idle
         target.progress = 0f
         target.scale = 1f

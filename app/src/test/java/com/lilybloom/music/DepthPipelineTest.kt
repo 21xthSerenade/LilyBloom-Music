@@ -2,6 +2,7 @@ package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.glassStageMotionEnabled
 import com.lilybloom.music.ui.player.pruneGlassStageCache
+import com.lilybloom.music.ui.player.shouldShowGlassStageFallbackNotice
 import com.lilybloom.music.ui.player.writeFileAtomically
 import com.lilybloom.music.ui.poster.MiGanInpainter
 import com.lilybloom.music.ui.poster.OrmbgSegmenter
@@ -106,6 +107,15 @@ class DepthPipelineTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `fallback notice shows once per photo`() {
+        assertTrue(shouldShowGlassStageFallbackNotice("photo", null, null))
+        assertFalse(shouldShowGlassStageFallbackNotice("photo", "photo", null))
+        assertFalse(shouldShowGlassStageFallbackNotice("photo", null, "photo"))
+        assertTrue(shouldShowGlassStageFallbackNotice("other", "photo", "photo"))
+        assertFalse(shouldShowGlassStageFallbackNotice(null, null, null))
     }
 
     @Test

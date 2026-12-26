@@ -422,6 +422,8 @@ fun GlassStageHost(
                 photo.bitmap = null
                 photo.id = null
                 photo.cutout = null
+                photo.fallbackNoticeShownFor = null
+                photo.depthStartedFor = null
             },
             onCancelSetup = { cancelSetup() },
             onCancelFraming = { stage = GlassStageStage.Setup },
