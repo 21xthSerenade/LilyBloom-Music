@@ -229,6 +229,47 @@ class ModelsArtworkCoverTest {
     }
 
     @Test
+    fun pairedMvOwnStillIsNotProvenOriginalCover() {
+        // A paired MV (not the original item) stating its own still:
+        // that still is the video picture, never the Audio cover.
+        val pairedMv = Song(
+            "mvVideo1234", "t", "a", pairedMvStill,
+            isVideo = true, isVideoOrigin = false,
+        )
+        assertNull(pairedMv.audioArtworkAt(720))
+        assertEquals(
+            "https://i.ytimg.com/vi/mvVideo1234/maxresdefault.jpg",
+            pairedMv.artworkAt(1200),
+        )
+        // Converting to Audio from the paired MV promotes neither its
+        // stated still nor a still synthesized from its identity.
+        val audio = Song("audioId1234", "t", "a", null)
+        val converted = audio.withAudioArtworkHierarchy(pairedMv)
+        assertNull(converted.thumbnailUrl)
+        assertFalse(converted.thumbnailFromOriginalVideo)
+        assertNull(converted.audioArtworkAt(720))
+        val bare = audio.withAudioArtworkHierarchy(
+            pairedMv.copy(thumbnailUrl = null),
+        )
+        assertNull(bare.thumbnailUrl)
+        assertFalse(bare.thumbnailFromOriginalVideo)
+        assertNull(bare.audioArtworkAt(720))
+        // Declared artwork and a proven original still carried on the
+        // paired row remain the Audio cover.
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w720-h720",
+            pairedMv.copy(thumbnailUrl = declaredCover).audioArtworkAt(720),
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            pairedMv.copy(
+                thumbnailUrl = originalStill,
+                thumbnailFromOriginalVideo = true,
+            ).audioArtworkAt(1200),
+        )
+    }
+
+    @Test
     fun unknownNormalAudioWithoutDeclaredCoverIsPlaceholderUnlessProven() {
         // A still on an unknown normal audio row proves nothing, even
         // when it names the row itself: placeholder.

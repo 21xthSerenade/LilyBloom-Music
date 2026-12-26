@@ -42,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import kotlinx.coroutines.delay
@@ -126,7 +125,7 @@ internal fun GlassStageSongCard(
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
             GlassStageArtwork(
-                thumbnailUrl = song.artworkAt(720),
+                thumbnailUrl = GlassStageArtworkPolicy.coverUrl(song, 720, shownIsVideo),
                 audioThumbnailUrl = song.audioArtworkAt(720),
                 videoId = song.videoId,
                 isVideo = isVideo,

@@ -125,7 +125,11 @@ object TrackMatcher {
         ) ?: return null
         val artist = creditedArtist
             ?: CREDITS_DISAGREE.takeIf {
-                !target.isVideo && withinSeconds(candidate, target, CREDIT_OVERRIDE_SEC)
+                // Runtime may vouch for a disagreeing audio credit, never
+                // for a video candidate: another artist's same-titled MV
+                // at the same runtime is still another recording.
+                !target.isVideo && !candidate.isVideo &&
+                    withinSeconds(candidate, target, CREDIT_OVERRIDE_SEC)
             }
             ?: return null
         val explicit = explicitScore(target.isExplicit, candidate.isExplicit) ?: return null

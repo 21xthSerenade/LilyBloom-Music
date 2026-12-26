@@ -293,7 +293,7 @@ private fun titleNamesArtist(candidate: Song, artist: String): Boolean {
 /** A release name with its edition packaging off, for agreement only. */
 private fun releaseKey(album: String?): String? {
     val words = TrackMatcher.normalize(album.orEmpty())
-        .replace(Regex("""[([].*?[)\]]"""), " ")
+        .replace(Regex("""[(\[].*?[)\]]"""), " ")
         .split(Regex("""[^\p{L}\p{N}]+"""))
         .filter {
             it.isNotEmpty() && it !in setOf(

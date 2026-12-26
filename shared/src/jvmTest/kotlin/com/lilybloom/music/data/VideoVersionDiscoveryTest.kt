@@ -216,6 +216,21 @@ class VideoVersionDiscoveryTest {
         val otherMv = candidate("omv9", "What Is Love", artist = "Haddaway", duration = "3:44")
 
         assertNull(bestOfficialVideo(listOf(otherMv), TrackMatcher.targetOf(audio)))
+
+        // A runtime inside the audio credit-override window must not
+        // vouch for another artist's MV either.
+        val exactRuntimeOtherMv = otherMv.copy(durationText = "3:30")
+        assertNull(
+            bestOfficialVideo(listOf(exactRuntimeOtherMv), TrackMatcher.targetOf(audio)),
+        )
+        val mv = candidate("omv1", "TWICE 'What is Love?' M/V")
+        assertEquals(
+            "omv1",
+            bestOfficialVideo(
+                listOf(exactRuntimeOtherMv, mv),
+                TrackMatcher.targetOf(audio),
+            )?.videoId,
+        )
     }
 
     @Test
@@ -555,7 +570,7 @@ class VideoVersionDiscoveryTest {
                 listOf(lyric, coverUpload, mv),
                 videoTargetOf(catalogueAudio),
             )
-            assertEquals("${case.artist} ${case.title}", mv.videoId, match?.videoId)
+            assertEquals(mv.videoId, match?.videoId, "${case.artist} ${case.title}")
             assertEquals(cover, catalogueAudio.thumbnailUrl)
             assertNull(
                 bestOfficialVideo(listOf(lyric, coverUpload), videoTargetOf(catalogueAudio)),

@@ -159,7 +159,6 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.artworkAt
 import android.widget.Toast
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
@@ -236,4 +235,6 @@ internal fun rememberGlassArtRequest(
 
 @Composable
 internal fun rememberGlassCoverRequest(song: Song): ImageRequest =
-    rememberGlassArtRequest(song.artworkAt(PLAYER_ART_PX), PLAYER_ART_PX, true)
+    rememberGlassArtRequest(
+        GlassStageArtworkPolicy.coverUrl(song, PLAYER_ART_PX), PLAYER_ART_PX, true,
+    )

@@ -175,10 +175,15 @@ fun Song.artworkAt(px: Int): String? {
 fun Song.declaredAudioArtworkUrl(): String? =
     thumbnailUrl?.takeIf { it.isNotBlank() && !isYouTubeThumbnailHost(it) }
 
-/** Whether the stated still is proven to be the original item's own. */
+/**
+ * Whether the stated still is proven to be the original item's own.
+ * A paired MV's own still proves nothing about the original cover:
+ * only a video-origin row, or a still explicitly inherited from the
+ * original item, earns Audio cover status.
+ */
 private fun Song.hasProvenOriginalVideoThumbnail(stated: String): Boolean =
     thumbnailFromOriginalVideo ||
-        (isVideo && youTubeThumbnailVideoId(stated) == videoId)
+        (isVideo && isVideoOrigin && youTubeThumbnailVideoId(stated) == videoId)
 
 /**
  * Audio cover, by hierarchy: declared Audio artwork first; else the
@@ -209,7 +214,7 @@ fun Song.withAudioArtworkHierarchy(original: Song): Song {
     val originalStill = original.thumbnailUrl
         ?.takeIf { it.isNotBlank() && isYouTubeThumbnailHost(it) }
         ?.takeIf { original.hasProvenOriginalVideoThumbnail(it) }
-        ?: original.takeIf { it.isVideo }?.artworkAt(NOTIFICATION_ART_PX)
+        ?: original.takeIf { it.isVideo && it.isVideoOrigin }?.artworkAt(NOTIFICATION_ART_PX)
             ?.takeIf { youTubeThumbnailVideoId(it) == original.videoId }
     return when {
         originalStill != null ->
@@ -264,9 +269,7 @@ fun Song.versionSwapTarget(targetVideoId: String, targetIsVideo: Boolean): Song 
         )
     }
     val provenStill = stated?.takeIf {
-        isYouTubeThumbnailHost(it) &&
-            (thumbnailFromOriginalVideo ||
-                (isVideo && isVideoOrigin && youTubeThumbnailVideoId(it) == videoId))
+        isYouTubeThumbnailHost(it) && hasProvenOriginalVideoThumbnail(it)
     }
     return copy(
         videoId = targetVideoId,
