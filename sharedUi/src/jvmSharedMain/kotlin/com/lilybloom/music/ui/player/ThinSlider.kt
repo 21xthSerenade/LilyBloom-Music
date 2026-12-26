@@ -303,17 +303,19 @@ fun ThinSlider(
                 }
             }
         }
-        Canvas(Modifier.fillMaxWidth().height(activeHeight + 22.dp)) {
-            val radius = (if (dragging || pressed) 12.dp else 7.dp).toPx()
-            val cx = (size.width * value.coerceIn(0f, 1f))
-                .coerceIn(radius, (size.width - radius).coerceAtLeast(radius))
-            drawLiquidGlassSliderThumb(
-                center = Offset(cx, size.height / 2f),
-                radius = radius,
-                activeColor = activeColor,
-                glassEnabled = glassEnabled,
-                pressedAmount = dispersion,
-            )
+        if (!wavy) {
+            Canvas(Modifier.fillMaxWidth().height(activeHeight + 22.dp)) {
+                val radius = (if (dragging || pressed) 12.dp else 7.dp).toPx()
+                val cx = (size.width * value.coerceIn(0f, 1f))
+                    .coerceIn(radius, (size.width - radius).coerceAtLeast(radius))
+                drawLiquidGlassSliderThumb(
+                    center = Offset(cx, size.height / 2f),
+                    radius = radius,
+                    activeColor = activeColor,
+                    glassEnabled = glassEnabled,
+                    pressedAmount = dispersion,
+                )
+            }
         }
         AnimatedVisibility(
             visible = sheenVisible,

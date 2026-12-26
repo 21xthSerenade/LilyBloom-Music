@@ -9,7 +9,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
 import android.animation.ValueAnimator
-import com.lilybloom.music.ui.components.drawLiquidGlassSliderViewThumb
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -258,13 +257,6 @@ internal class SeekView(context: Context) : View(context) {
                     thumbWidth / 2f,
                     paint,
                 )
-                if (pressAmount > 0.01f) {
-                    drawLiquidGlassSliderViewThumb(
-                        canvas, paint, thumbX, centreY,
-                        (7f + 3f * pressAmount) * density, progressColor,
-                        glassEnabled, pressAmount, density,
-                    )
-                }
             }
             IslandProgressStyle.DOTS -> {
                 val dots = 24
