@@ -270,10 +270,12 @@
     <string name="filter_non_music_audio_subtitle">Menyembunyikan klip di bawah 30 detik, file WAV, catatan suara, rekaman, dan suara sistem</string>
     <string name="performance">Performa</string>
     <string name="high_performance_mode">Mode performa tinggi</string>
-    <string name="high_performance_subtitle">Menggunakan animasi dan blur penuh, serta meminta refresh rate layar yang lebih tinggi</string>
+    <string name="high_performance_subtitle">Menggunakan animasi dan blur penuh, serta menerapkan refresh rate yang dipilih di bawah</string>
     <string name="high_performance_active">%1$d Hz diminta. Android dapat menurunkannya saat diperlukan.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Laju penyegaran</string>
+    <string name="refresh_rate_subtitle">Diminta %1$d Hz · Layar sekarang %2$d Hz · Maks panel %3$d Hz pada resolusi ini. Jika berbeda, Android membatasi permintaan; jika sama tetapi gerakan patah-patah, batasnya adalah biaya frame.</string>
+    <string name="refresh_rate_requires_high_performance">Aktifkan Mode performa tinggi untuk menerapkan rate ini. Layar sekarang %1$d Hz, dipilih Android.</string>
     <string name="high_performance_before_enabling">Sebelum mengaktifkan</string>
     <string name="high_performance_battery_warning">Atur dulu penggunaan baterai LilyBloom Music ke Tidak Dibatasi. Refresh rate yang lebih tinggi menggunakan lebih banyak baterai, CPU, dan GPU, serta dapat membuat perangkat Anda menjadi hangat.</string>
     <string name="open_battery_settings">Buka pengaturan baterai</string>

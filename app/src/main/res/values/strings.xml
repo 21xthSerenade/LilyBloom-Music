@@ -504,10 +504,12 @@
     <string name="filter_non_music_audio_subtitle">Hides clips under 30 seconds, WAV files, voice notes, recordings and system sounds</string>
     <string name="performance">Performance</string>
     <string name="high_performance_mode">High performance mode</string>
-    <string name="high_performance_subtitle">Uses full animations and blur, and requests a higher display refresh rate</string>
+    <string name="high_performance_subtitle">Uses full animations and blur, and applies the refresh rate selected below</string>
     <string name="high_performance_active">%1$d Hz requested. Android may lower it when needed.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Refresh rate</string>
+    <string name="refresh_rate_subtitle">Requested %1$d Hz · Display now %2$d Hz · Panel max %3$d Hz at this resolution. A mismatch means Android is capping the request; a match with choppy motion means frame cost is the limit.</string>
+    <string name="refresh_rate_requires_high_performance">Turn on High performance mode to apply this rate. Display now %1$d Hz, chosen by Android.</string>
     <string name="high_performance_before_enabling">Before enabling</string>
     <string name="high_performance_battery_warning">First set LilyBloom Music\'s battery usage to Unrestricted. Higher refresh rates use more battery, CPU and GPU, and may warm your device.</string>
     <string name="open_battery_settings">Open battery settings</string>

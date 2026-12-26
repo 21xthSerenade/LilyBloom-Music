@@ -436,10 +436,12 @@
     <string name="filter_non_music_audio_subtitle">Döljer klipp under 30 sekunder, WAV-filer, röstmeddelanden, inspelningar och systemljud</string>
     <string name="performance">Prestanda</string>
     <string name="high_performance_mode">Högprestandaläge</string>
-    <string name="high_performance_subtitle">Använder fulla animationer och oskärpa, och begär högre skärmuppdateringsfrekvens</string>
+    <string name="high_performance_subtitle">Använder fulla animationer och oskärpa och tillämpar den uppdateringsfrekvens som valts nedan</string>
     <string name="high_performance_active">%1$d Hz begärt. Android kan sänka det vid behov.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Uppdateringsfrekvens</string>
+    <string name="refresh_rate_subtitle">Begärt %1$d Hz · Skärmen nu %2$d Hz · Panelmax %3$d Hz vid den här upplösningen. Avvikelse betyder att Android begränsar begäran; överensstämmelse med hackig rörelse betyder att bildkostnaden är gränsen.</string>
+    <string name="refresh_rate_requires_high_performance">Slå på Högprestandaläge för att tillämpa den här frekvensen. Skärmen nu %1$d Hz, vald av Android.</string>
     <string name="high_performance_before_enabling">Innan du aktiverar</string>
     <string name="high_performance_battery_warning">Ställ först in LilyBloom Musics batterianvändning till Obegränsad. Högre uppdateringsfrekvenser använder mer batteri, CPU och GPU, och kan värma enheten.</string>
     <string name="open_battery_settings">Öppna batteriinställningar</string>

@@ -5,6 +5,10 @@ import com.lilybloom.music.data.proxy.ProxyProtocol
 
 import com.lilybloom.music.ui.icons.SfIcons
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
+import android.view.View
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.padding
@@ -22,9 +26,13 @@ import androidx.compose.material.icons.rounded.Storage
 import com.lilybloom.music.data.remoteconfig.RemoteConfig
 import com.lilybloom.music.ui.components.IosSwitch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import com.lilybloom.music.AppIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -126,26 +134,83 @@ internal fun SettingsSystemDataSections(
                 },
             )
         }
-        if (highPerformanceMode) {
-            val refreshRateTitle = stringResource(R.string.refresh_rate)
-            row(refreshRateTitle, "hz", "frame rate") {
-                SettingsRow(
-                    icon = SfIcons.FrameRate,
-                    title = refreshRateTitle,
-                )
-                SegmentedControl(
-                    options = supportedRefreshRates.map { "$it Hz" },
-                    selectedIndex = supportedRefreshRates.indexOf(selectedPerformanceRefreshRate),
-                    onSelect = { index ->
-                        AppSettings.setPerformanceRefreshRate(supportedRefreshRates[index])
-                    },
-                    modifier = Modifier.padding(
-                        start = TEXT_INSET,
-                        end = ROW_INSET,
-                        bottom = 14.dp,
-                    ),
-                )
+        // Always visible: hiding the rate until the toggle is on made
+        // the dependency invisible. Disabled with its reason stated
+        // while high performance is off, so the battery choice stays
+        // the toggle and the rate is never a silent no-op.
+        val refreshRateTitle = stringResource(R.string.refresh_rate)
+        // Requested and actual are different numbers: the panel can
+        // already sit at its native rate while the app renders slower,
+        // or Android can cap the request below what was selected.
+        // Read the live display mode so the row shows both, plus the
+        // panel maximum at this resolution, instead of implying the
+        // selected number is what the screen is doing.
+        val settingsView = LocalView.current
+        var actualRefreshRate by remember(settingsView) {
+            mutableIntStateOf(settingsView.display?.refreshRate?.roundToInt() ?: 0)
+        }
+        DisposableEffect(settingsView) {
+            fun refreshActual() {
+                settingsView.display?.refreshRate?.roundToInt()?.let {
+                    actualRefreshRate = it
+                }
             }
+            refreshActual()
+            val attachListener = object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(view: View) = refreshActual()
+                override fun onViewDetachedFromWindow(view: View) = Unit
+            }
+            settingsView.addOnAttachStateChangeListener(attachListener)
+            val displayManager =
+                settingsView.context.getSystemService(DisplayManager::class.java)
+            val displayListener = object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) = Unit
+                override fun onDisplayRemoved(displayId: Int) = Unit
+                override fun onDisplayChanged(displayId: Int) {
+                    if (displayId == settingsView.display?.displayId) refreshActual()
+                }
+            }
+            displayManager?.registerDisplayListener(
+                displayListener,
+                Handler(Looper.getMainLooper()),
+            )
+            onDispose {
+                settingsView.removeOnAttachStateChangeListener(attachListener)
+                displayManager?.unregisterDisplayListener(displayListener)
+            }
+        }
+        row(refreshRateTitle, "hz", "frame rate") {
+            SettingsRow(
+                icon = SfIcons.FrameRate,
+                title = refreshRateTitle,
+                subtitle = if (highPerformanceMode) {
+                    stringResource(
+                        R.string.refresh_rate_subtitle,
+                        selectedPerformanceRefreshRate,
+                        actualRefreshRate,
+                        supportedRefreshRates.maxOrNull()
+                            ?: selectedPerformanceRefreshRate,
+                    )
+                } else {
+                    stringResource(
+                        R.string.refresh_rate_requires_high_performance,
+                        actualRefreshRate,
+                    )
+                },
+            )
+            SegmentedControl(
+                options = supportedRefreshRates.map { "$it Hz" },
+                selectedIndex = supportedRefreshRates.indexOf(selectedPerformanceRefreshRate),
+                enabled = highPerformanceMode,
+                onSelect = { index ->
+                    AppSettings.setPerformanceRefreshRate(supportedRefreshRates[index])
+                },
+                modifier = Modifier.padding(
+                    start = TEXT_INSET,
+                    end = ROW_INSET,
+                    bottom = 14.dp,
+                ),
+            )
         }
     }
 

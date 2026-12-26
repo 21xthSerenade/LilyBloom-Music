@@ -64,7 +64,11 @@ internal fun CardMotion(
     }
     val canvas = clip ?: return
     val motion = LocalArtworkMotion.current
-    val mayPlay = slot?.mayPlay != false
+    val visibility = LocalCardVisibility.current
+    // Read here, in the clip's own composition, so the owner changing or the
+    // card leaving the window recomposes this clip and not the whole card.
+    val mayPlay = slot?.mayPlay?.invoke() != false &&
+        visibility?.anyVisible?.value != false
     val scrolling = LocalArtworkScrolling.current
     var mounted by remember { mutableStateOf(false) }
     LaunchedEffect(motion, mayPlay, scrolling) {
@@ -115,8 +119,31 @@ internal fun PausedWhileScrolling(state: ScrollableState, content: @Composable (
     CompositionLocalProvider(LocalArtworkScrolling provides scrolling, content = content)
 }
 
-/** One card's share of its row's clip: whether it [mayPlay]. */
-internal class ClipSlot(val mayPlay: Boolean, val onClipFound: (Boolean) -> Unit)
+/**
+ * One card's share of its row's clip: whether it [mayPlay], asked rather than
+ * handed over as a value, so a new owner does not recompose every card in
+ * the row or replace the slot each card already holds.
+ */
+internal class ClipSlot(val mayPlay: () -> Boolean, val onClipFound: (Boolean) -> Unit)
+
+/**
+ * Where a card stands in the window, as two thresholds rather than a
+ * fraction: written from layout on every scroll frame, read only by the
+ * card's motion, so scrolling itself recomposes nothing and a threshold
+ * crossing recomposes only what starts or stops.
+ */
+internal class CardVisibility {
+    val anyVisible = mutableStateOf(false)
+    val mostlyVisible = mutableStateOf(false)
+
+    fun update(any: Boolean, mostly: Boolean) {
+        if (anyVisible.value != any) anyVisible.value = any
+        if (mostlyVisible.value != mostly) mostlyVisible.value = mostly
+    }
+}
+
+/** The card's [CardVisibility], or null outside a card that reports one. */
+internal val LocalCardVisibility = compositionLocalOf<CardVisibility?> { null }
 
 /** The card's [ClipSlot], or null outside a row that shares one out. */
 internal val LocalClipSlot = compositionLocalOf<ClipSlot?> { null }

@@ -294,10 +294,12 @@
     <string name="filter_non_music_audio_subtitle">ซ่อนคลิปสั้นกว่า 30 วินาที ไฟล์ WAV บันทึกเสียง การอัดเสียง และเสียงระบบ</string>
     <string name="performance">ประสิทธิภาพ</string>
     <string name="high_performance_mode">โหมดประสิทธิภาพสูง</string>
-    <string name="high_performance_subtitle">ใช้แอนิเมชันและเบลอเต็มรูปแบบ และขออัตรารีเฟรชหน้าจอที่สูงขึ้น</string>
+    <string name="high_performance_subtitle">ใช้แอนิเมชันและเบลอเต็มรูปแบบ และใช้รีเฟรชเรตที่เลือกด้านล่าง</string>
     <string name="high_performance_active">ขออัตรารีเฟรช %1$d Hz ระบบ Android อาจลดลงเมื่อจำเป็น</string>
     <string name="beta">เบต้า</string>
     <string name="refresh_rate">อัตรารีเฟรช</string>
+    <string name="refresh_rate_subtitle">ที่ขอ %1$d Hz · จอตอนนี้ %2$d Hz · แผงสูงสุด %3$d Hz ที่ความละเอียดนี้ หากไม่ตรงกัน Android กำลังจำกัดคำขอ หากตรงกันแต่ภาพกระตุก ขีดจำกัดคือต้นทุนเฟรม</string>
+    <string name="refresh_rate_requires_high_performance">เปิดโหมดประสิทธิภาพสูงเพื่อใช้เรตนี้ จอตอนนี้ %1$d Hz เลือกโดย Android</string>
     <string name="high_performance_before_enabling">ก่อนเปิดใช้งาน</string>
     <string name="high_performance_battery_warning">ตั้งค่าการใช้แบตเตอรี่ของ LilyBloom Music เป็นไม่จำกัดก่อน อัตรารีเฟรชที่สูงขึ้นใช้แบตเตอรี่ CPU และ GPU มากขึ้น และอาจทำให้อุปกรณ์ร้อนขึ้น</string>
     <string name="open_battery_settings">เปิดการตั้งค่าแบตเตอรี่</string>

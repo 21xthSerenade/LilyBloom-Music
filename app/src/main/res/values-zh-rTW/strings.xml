@@ -270,10 +270,12 @@
     <string name="filter_non_music_audio_subtitle">隱藏時長低於 30 秒的片段、WAV 檔案、語音備忘錄、錄音和系統提示音</string>
     <string name="performance">效能</string>
     <string name="high_performance_mode">高效能模式</string>
-    <string name="high_performance_subtitle">使用完整動畫和模糊效果，並請求更高的螢幕重新整理率</string>
+    <string name="high_performance_subtitle">使用完整動畫和模糊，並套用下方選擇的更新率</string>
     <string name="high_performance_active">已請求 %1$d Hz。Android 可能會在需要時降低此數值。</string>
     <string name="beta">測試版</string>
     <string name="refresh_rate">重新整理率</string>
+    <string name="refresh_rate_subtitle">請求 %1$d Hz · 目前顯示 %2$d Hz · 此解析度下面板最高 %3$d Hz。不一致表示 Android 正在限制請求；一致但仍卡頓表示影格成本是瓶頸。</string>
+    <string name="refresh_rate_requires_high_performance">開啟高效能模式以套用此更新率。目前顯示 %1$d Hz，由 Android 選擇。</string>
     <string name="high_performance_before_enabling">啟用前</string>
     <string name="high_performance_battery_warning">請先將 LilyBloom Music 的電量使用設定為“不受限制”。更高的重新整理率會消耗更多電量、CPU 和 GPU 資源，並可能使裝置發熱。</string>
     <string name="open_battery_settings">開啟電量設定</string>

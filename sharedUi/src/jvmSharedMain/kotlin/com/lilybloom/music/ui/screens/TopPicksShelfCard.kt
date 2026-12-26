@@ -17,7 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,6 +35,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
@@ -117,13 +122,14 @@ internal fun TopPickCard(
     /** The card's place in the row, for the shine's stagger and visibility. */
     index: Int,
     rowState: LazyListState,
-    /** Steps each time the row comes to rest; see [TopPicksShelf]. */
-    shineEpoch: Int,
+    /** Steps each time the row comes to rest, un-read; see [TopPicksShelf]. */
+    shineEpoch: State<Int>,
     modifier: Modifier,
 ) {
     val text = cardText(pick, listenerName)
-    val longPress = onLongPress?.let { { it(pick) } }
-    val shine = rememberLaminatedShine(index, rowState, shineEpoch)
+    val longPress = remember(pick, onLongPress) { onLongPress?.let { held -> { held(pick) } } }
+    val visibility = remember { CardVisibility() }
+    val shine = rememberLaminatedShine(index, rowState, shineEpoch, visibility)
     var pressAt by remember { mutableStateOf<Offset?>(null) }
     LaunchedEffect(pressAt) {
         if (pressAt != null) {
@@ -157,10 +163,27 @@ internal fun TopPickCard(
         label = "topPickPressScale",
     )
     val density = LocalDensity.current.density
+    CompositionLocalProvider(LocalCardVisibility provides visibility) {
     Box(
         modifier = modifier
             .aspectRatio(TOP_PICK_RATIO)
             .onSizeChanged { cardSize = it }
+            .onGloballyPositioned { coordinates ->
+                // Thresholds only, written when they cross: the card's
+                // motion reads them, composition does not, so a scroll
+                // frame that crosses nothing recomposes nothing.
+                val bounds = coordinates.boundsInWindow()
+                val root = coordinates.findRootCoordinates().size
+                val overlapWidth = minOf(bounds.right, root.width.toFloat()) -
+                    maxOf(bounds.left, 0f)
+                val overlapHeight = minOf(bounds.bottom, root.height.toFloat()) -
+                    maxOf(bounds.top, 0f)
+                visibility.update(
+                    any = overlapWidth > 0f && overlapHeight > 0f,
+                    mostly = overlapWidth > 0f && bounds.height > 0f &&
+                        overlapHeight >= bounds.height * 0.55f,
+                )
+            }
             .graphicsLayer {
                 rotationX = tiltX
                 rotationY = tiltY
@@ -220,8 +243,9 @@ internal fun TopPickCard(
                 branded = true
             }
             TopPickKind.MOOD -> {
-                val style = (pick.mood ?: TopPickMood.FEEL_GOOD).style()
-                MoodArt(pick.mood ?: TopPickMood.FEEL_GOOD, style, Modifier.fillMaxSize())
+                val mood = pick.mood ?: TopPickMood.FEEL_GOOD
+                val style = remember(mood) { mood.style() }
+                MoodArt(mood, style, Modifier.fillMaxSize())
                 eyebrowColor = style.eyebrow
                 branded = true
             }
@@ -245,8 +269,11 @@ internal fun TopPickCard(
                 branded = false
             }
             TopPickKind.FEATURED_ARTIST -> {
+                val coverUrl = remember(pick.images) {
+                    pick.images.firstOrNull().croppedAt(HEADER_ART_PX * 3 / 4, HEADER_ART_PX)
+                }
                 AsyncImage(
-                    model = pick.images.firstOrNull().croppedAt(HEADER_ART_PX * 3 / 4, HEADER_ART_PX).whenArtworkReady(),
+                    model = coverUrl.whenArtworkReady(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -276,6 +303,7 @@ internal fun TopPickCard(
             )
         }
         CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
+    }
     }
 }
 

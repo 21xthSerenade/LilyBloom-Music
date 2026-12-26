@@ -2,6 +2,7 @@ package com.lilybloom.music
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -17,6 +18,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +48,7 @@ import com.lilybloom.music.ui.theme.lilyBackdropColors
 import com.lilybloom.music.ui.theme.SystemBarIcons
 import com.lilybloom.music.ui.theme.effectiveDarkTheme
 import com.lilybloom.music.ui.utils.rememberIosOverscrollFactory
+import com.lilybloom.music.ui.performance.resolvePerformanceDisplayMode
 import com.lilybloom.music.ui.performance.resolvePerformanceRefreshRate
 
 class MainActivity : AppCompatActivity() {
@@ -78,8 +81,48 @@ class MainActivity : AppCompatActivity() {
             val iosOverscrollFactory = rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
-            LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
-                applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
+            DisposableEffect(highPerformance, performanceRefreshRate, composeView) {
+                // Apply now, again once the view attaches (its display can
+                // still be null during the first composition), and again
+                // when the display itself changes. The signature guard
+                // keeps a mode switch we asked for from re-applying in a
+                // loop, while a new display still gets the request.
+                var appliedSignature: String? = null
+                fun applyIfChanged() {
+                    val signature = performanceModeSignature(
+                        highPerformance, performanceRefreshRate, composeView,
+                    )
+                    if (signature != appliedSignature) {
+                        appliedSignature = signature
+                        applyPerformanceMode(
+                            highPerformance, performanceRefreshRate, composeView,
+                        )
+                    }
+                }
+                applyIfChanged()
+                val attachListener = object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(view: View) = applyIfChanged()
+                    override fun onViewDetachedFromWindow(view: View) = Unit
+                }
+                composeView.addOnAttachStateChangeListener(attachListener)
+                val displayManager = getSystemService(DisplayManager::class.java)
+                val displayListener = object : DisplayManager.DisplayListener {
+                    override fun onDisplayAdded(displayId: Int) = Unit
+                    override fun onDisplayRemoved(displayId: Int) = Unit
+                    override fun onDisplayChanged(displayId: Int) {
+                        if (displayId == composeView.display?.displayId) {
+                            applyIfChanged()
+                        }
+                    }
+                }
+                displayManager?.registerDisplayListener(
+                    displayListener,
+                    android.os.Handler(android.os.Looper.getMainLooper()),
+                )
+                onDispose {
+                    composeView.removeOnAttachStateChangeListener(attachListener)
+                    displayManager?.unregisterDisplayListener(displayListener)
+                }
             }
             val effectiveDarkTheme = effectiveDarkTheme(theme, isSystemInDarkTheme())
             // System bars follow the effective theme from the first frame,
@@ -142,16 +185,57 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
 
-    /** Requests a window refresh rate without forcing a display mode or resolution. */
+    /**
+     * What [applyPerformanceMode] would request right now, so display
+     * changes that do not alter the request do not re-apply it.
+     */
+    private fun performanceModeSignature(
+        enabled: Boolean,
+        refreshRate: Int,
+        composeView: View,
+    ): String {
+        val display = composeView.display
+        val resolved = display.resolvePerformanceDisplayMode(refreshRate)
+        return listOf(
+            enabled,
+            display?.displayId,
+            resolved?.modeId,
+            resolved?.refreshRateHz,
+        ).joinToString(":")
+    }
+
+    /**
+     * Requests the selected refresh rate as a concrete display mode at
+     * the current resolution. A bare preferredRefreshRate is only a
+     * hint inside the mode group Android already picked, so
+     * selecting 60/90/120 changed nothing on the panel;
+     * preferredDisplayModeId is what actually switches the
+     * panel mode. The min/max bounds stop frame-rate voting from
+     * drifting away from the chosen rate inside that mode. Android
+     * can still cap the result (battery saver, heat), and even a
+     * granted 120 Hz mode only feels like 120 when frames fit its
+     * budget, which the Settings row now shows as requested versus
+     * actual. Disabling clears every request so the battery choice
+     * is exactly the system default again.
+     */
     private fun applyPerformanceMode(enabled: Boolean, refreshRate: Int, composeView: View) {
-        val supportedRefreshRate = composeView.display.resolvePerformanceRefreshRate(refreshRate)
+        val display = composeView.display
+        val resolved = display.resolvePerformanceDisplayMode(refreshRate)
+        val requestedRate = resolved?.refreshRateHz
+            ?: display.resolvePerformanceRefreshRate(refreshRate).toFloat()
         window.attributes = window.attributes.apply {
-            preferredRefreshRate = if (enabled) supportedRefreshRate.toFloat() else 0f
+            preferredDisplayModeId = if (enabled) resolved?.modeId ?: 0 else 0
+            @Suppress("DEPRECATION")
+            preferredRefreshRate = if (enabled) requestedRate else 0f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                preferredMinDisplayRefreshRate = if (enabled) requestedRate else 0f
+                preferredMaxDisplayRefreshRate = if (enabled) requestedRate else 0f
+            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.setFrameRatePowerSavingsBalanced(!enabled)
             composeView.requestedFrameRate = if (enabled) {
-                supportedRefreshRate.toFloat()
+                requestedRate
             } else {
                 View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
             }

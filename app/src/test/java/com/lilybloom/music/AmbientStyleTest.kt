@@ -257,6 +257,11 @@ class AmbientStyleTest {
         )
         val file = roots.map { File(it, name) }.firstOrNull { it.exists() }
         assertNotNull("missing $name", file)
-        return file!!.readText()
+        val prefix = name.removeSuffix(".kt")
+        return file!!.parentFile.listFiles()
+            .orEmpty()
+            .filter { it.name.startsWith(prefix) && it.extension == "kt" }
+            .sortedBy { it.name }
+            .joinToString("\n") { it.readText() }
     }
 }

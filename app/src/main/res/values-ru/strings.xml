@@ -285,10 +285,12 @@
     <string name="filter_non_music_audio_subtitle">Скрывает клипы короче 30 секунд, файлы WAV, голосовые заметки, записи и системные звуки</string>
     <string name="performance">Производительность</string>
     <string name="high_performance_mode">Режим высокой производительности</string>
-    <string name="high_performance_subtitle">Использует полную анимацию и размытие, а также запрашивает более высокую частоту обновления экрана</string>
+    <string name="high_performance_subtitle">Использует полную анимацию и размытие и применяет выбранную ниже частоту обновления</string>
     <string name="high_performance_active">Запрошена частота %1$d Гц. Android может снизить её при необходимости.</string>
     <string name="beta">Бета</string>
     <string name="refresh_rate">Частота обновления</string>
+    <string name="refresh_rate_subtitle">Запрошено %1$d Гц · Дисплей сейчас %2$d Гц · Максимум панели %3$d Гц при этом разрешении. Расхождение значит, что Android ограничивает запрос; совпадение при рывках значит, что предел — стоимость кадра.</string>
+    <string name="refresh_rate_requires_high_performance">Включите режим высокой производительности, чтобы применить эту частоту. Дисплей сейчас %1$d Гц, выбрано Android.</string>
     <string name="high_performance_before_enabling">Перед включением</string>
     <string name="high_performance_battery_warning">Сначала установите для использования батареи LilyBloom Music значение «Без ограничений». Более высокая частота обновления расходует больше заряда батареи, ресурсов процессора и графического процессора и может нагревать устройство.</string>
     <string name="open_battery_settings">Открыть настройки батареи</string>

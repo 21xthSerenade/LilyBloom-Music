@@ -276,10 +276,12 @@
     <string name="filter_non_music_audio_subtitle">Masque les extraits de moins de 30 secondes, les fichiers WAV, les notes vocales, les enregistrements et les sons système</string>
     <string name="performance">Performance</string>
     <string name="high_performance_mode">Mode haute performance</string>
-    <string name="high_performance_subtitle">Utilise toutes les animations et le flou, et demande un taux de rafraîchissement plus élevé</string>
+    <string name="high_performance_subtitle">Utilise les animations et le flou complets et applique la fréquence de rafraîchissement sélectionnée ci-dessous</string>
     <string name="high_performance_active">%1$d Hz demandés. Android peut le réduire si nécessaire.</string>
     <string name="beta">Bêta</string>
     <string name="refresh_rate">Taux de rafraîchissement</string>
+    <string name="refresh_rate_subtitle">Demandé %1$d Hz · Écran actuel %2$d Hz · Max du panneau %3$d Hz à cette résolution. Un écart signifie qu\'Android limite la demande ; sans écart mais avec des saccades, la limite est le coût des images.</string>
+    <string name="refresh_rate_requires_high_performance">Activez le mode hautes performances pour appliquer cette fréquence. Écran actuel %1$d Hz, choisi par Android.</string>
     <string name="high_performance_before_enabling">Avant d\'activer</string>
     <string name="high_performance_battery_warning">Réglez d\'abord l\'utilisation de la batterie de LilyBloom Music sur Illimitée. Des taux de rafraîchissement plus élevés consomment plus de batterie, de CPU et de GPU, et peuvent faire chauffer votre appareil.</string>
     <string name="open_battery_settings">Ouvrir les paramètres de batterie</string>

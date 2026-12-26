@@ -313,10 +313,12 @@
     <string name="filter_non_music_audio_subtitle">Ẩn các đoạn âm thanh dưới 30 giây, tệp WAV, ghi âm giọng nói, bản thu âm và âm thanh hệ thống</string>
     <string name="performance">Hiệu năng</string>
     <string name="high_performance_mode">Chế độ hiệu năng cao</string>
-    <string name="high_performance_subtitle">Sử dụng đầy đủ hiệu ứng chuyển động và làm mờ, đồng thời yêu cầu tần số quét màn hình cao hơn</string>
+    <string name="high_performance_subtitle">Dùng đầy đủ hiệu ứng chuyển động và làm mờ, và áp dụng tốc độ làm mới đã chọn bên dưới</string>
     <string name="high_performance_active">Đã yêu cầu %1$d Hz. Android có thể giảm tần số khi cần.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Tần số quét</string>
+    <string name="refresh_rate_subtitle">Đã yêu cầu %1$d Hz · Màn hình hiện tại %2$d Hz · Tối đa của tấm nền %3$d Hz ở độ phân giải này. Không khớp nghĩa là Android đang giới hạn yêu cầu; khớp mà vẫn giật nghĩa là chi phí khung hình là giới hạn.</string>
+    <string name="refresh_rate_requires_high_performance">Bật Chế độ hiệu năng cao để áp dụng tốc độ này. Màn hình hiện tại %1$d Hz, do Android chọn.</string>
     <string name="high_performance_before_enabling">Trước khi bật</string>
     <string name="high_performance_battery_warning">Trước tiên hãy đặt mức sử dụng pin của LilyBloom Music thành Không hạn chế. Tần số quét cao hơn sử dụng nhiều pin, CPU và GPU hơn, đồng thời có thể làm thiết bị ấm lên.</string>
     <string name="open_battery_settings">Mở cài đặt pin</string>

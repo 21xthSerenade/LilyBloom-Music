@@ -275,10 +275,12 @@
     <string name="filter_non_music_audio_subtitle">Blendet Clips unter 30 Sekunden, WAV-Dateien, Sprachnotizen, Aufnahmen und Systemtöne aus</string>
     <string name="performance">Leistung</string>
     <string name="high_performance_mode">Hochleistungsmodus</string>
-    <string name="high_performance_subtitle">Verwendet vollständige Animationen und Unschärfe und fordert eine höhere Bildwiederholrate an</string>
+    <string name="high_performance_subtitle">Verwendet volle Animationen und Unschärfe und wendet die unten ausgewählte Bildwiederholrate an</string>
     <string name="high_performance_active">%1$d Hz angefordert. Android kann die Rate bei Bedarf verringern.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Bildwiederholrate</string>
+    <string name="refresh_rate_subtitle">Angefordert %1$d Hz · Display jetzt %2$d Hz · Panel-Maximum %3$d Hz bei dieser Auflösung. Eine Abweichung bedeutet, Android begrenzt die Anforderung; Übereinstimmung mit ruckelnder Bewegung bedeutet, die Bildkosten sind die Grenze.</string>
+    <string name="refresh_rate_requires_high_performance">Aktivieren Sie den Hochleistungsmodus, um diese Rate anzuwenden. Display jetzt %1$d Hz, von Android gewählt.</string>
     <string name="high_performance_before_enabling">Vor der Aktivierung</string>
     <string name="high_performance_battery_warning">Stelle zuerst den Akkuverbrauch von LilyBloom Music auf Uneingeschränkt. Höhere Bildwiederholraten verbrauchen mehr Akku, CPU und GPU und können dein Gerät erwärmen.</string>
     <string name="open_battery_settings">Akku-Einstellungen öffnen</string>

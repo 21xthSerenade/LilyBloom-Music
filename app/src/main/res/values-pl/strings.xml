@@ -274,10 +274,12 @@
     <string name="filter_non_music_audio_subtitle">Ukrywa klipy krótsze niż 30 sekund, pliki WAV, notatki głosowe, nagrania i dźwięki systemowe</string>
     <string name="performance">Wydajność</string>
     <string name="high_performance_mode">Tryb wysokiej wydajności</string>
-    <string name="high_performance_subtitle">Używa pełnych animacji i rozmycia oraz żąda wyższej częstotliwości odświeżania ekranu</string>
+    <string name="high_performance_subtitle">Używa pełnych animacji i rozmycia oraz stosuje wybraną poniżej częstotliwość odświeżania</string>
     <string name="high_performance_active">Zażądano %1$d Hz. Android może ją obniżyć, jeśli to konieczne.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Częstotliwość odświeżania</string>
+    <string name="refresh_rate_subtitle">Żądane %1$d Hz · Ekran teraz %2$d Hz · Maks. panelu %3$d Hz w tej rozdzielczości. Niezgodność oznacza, że Android ogranicza żądanie; zgodność przy szarpanym ruchu oznacza, że limitem jest koszt klatki.</string>
+    <string name="refresh_rate_requires_high_performance">Włącz tryb wysokiej wydajności, aby zastosować tę częstotliwość. Ekran teraz %1$d Hz, wybrany przez Androida.</string>
     <string name="high_performance_before_enabling">Przed włączeniem</string>
     <string name="high_performance_battery_warning">Najpierw ustaw użycie baterii przez LilyBloom Music na Bez ograniczeń. Wyższe częstotliwości odświeżania zużywają więcej baterii, procesora i układu graficznego oraz mogą nagrzewać urządzenie.</string>
     <string name="open_battery_settings">Otwórz ustawienia baterii</string>

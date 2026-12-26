@@ -314,10 +314,12 @@
     <string name="filter_non_music_audio_subtitle">Nasconde clip sotto i 30 secondi, file WAV, note vocali, registrazioni e suoni di sistema</string>
     <string name="performance">Prestazioni</string>
     <string name="high_performance_mode">Modalità alte prestazioni</string>
-    <string name="high_performance_subtitle">Usa animazioni e sfocatura complete e richiede una frequenza di aggiornamento più alta</string>
+    <string name="high_performance_subtitle">Usa animazioni e sfocatura complete e applica la frequenza di aggiornamento selezionata sotto</string>
     <string name="high_performance_active">%1$d Hz richiesti. Android potrebbe ridurli quando necessario.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Frequenza di aggiornamento</string>
+    <string name="refresh_rate_subtitle">Richiesto %1$d Hz · Schermo ora %2$d Hz · Massimo pannello %3$d Hz a questa risoluzione. Se non coincide, Android limita la richiesta; se coincide ma il movimento scatta, il limite è il costo dei fotogrammi.</string>
+    <string name="refresh_rate_requires_high_performance">Attiva la modalità alte prestazioni per applicare questa frequenza. Schermo ora %1$d Hz, scelto da Android.</string>
     <string name="high_performance_before_enabling">Prima di attivare</string>
     <string name="high_performance_battery_warning">Imposta prima l\'uso della batteria di LilyBloom Music su Illimitato. Frequenze di aggiornamento più alte usano più batteria, CPU e GPU e possono scaldare il dispositivo.</string>
     <string name="open_battery_settings">Apri impostazioni batteria</string>

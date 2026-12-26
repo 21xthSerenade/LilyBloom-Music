@@ -19,9 +19,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -61,15 +60,23 @@ internal fun TopPicksShelf(
 ) {
     val rowState = rememberLazyListState()
     val hasClip = remember(picks) { mutableStateMapOf<Int, Boolean>() }
-    var owner by remember(picks) { mutableIntStateOf(-1) }
+    // Held as state objects and handed to the cards un-read, so the owner
+    // changing or the row coming to rest recomposes no card: each card's
+    // clip and shine ask for themselves. The epoch is saveable, so leaving
+    // the shelf down the feed and coming back is not a new rest.
+    val owner = remember(picks) { mutableIntStateOf(-1) }
     LaunchedEffect(rowState, hasClip) {
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
-            .collect { (scrolling, next) -> if (!scrolling) owner = next }
+            .collect { (scrolling, next) -> if (!scrolling) owner.intValue = next }
     }
-    var shineEpoch by remember { mutableIntStateOf(0) }
+    val shineEpoch = rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(rowState) {
+        var wasScrolling = false
         snapshotFlow { rowState.isScrollInProgress }
-            .collect { scrolling -> if (!scrolling) shineEpoch++ }
+            .collect { scrolling ->
+                if (wasScrolling && !scrolling) shineEpoch.intValue++
+                wasScrolling = scrolling
+            }
     }
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
@@ -81,13 +88,18 @@ internal fun TopPicksShelf(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     state = rowState,
                 ) {
-                    itemsIndexed(picks, key = { index, pick -> "$index:${pick.kind}:${pick.title}" }) { index, pick ->
-                        CompositionLocalProvider(
-                            LocalClipSlot provides ClipSlot(
-                                mayPlay = index == owner,
+                    itemsIndexed(
+                        picks,
+                        key = { index, pick -> "$index:${pick.kind}:${pick.title}" },
+                        contentType = { _, pick -> pick.kind },
+                    ) { index, pick ->
+                        val slot = remember(index, hasClip, owner) {
+                            ClipSlot(
+                                mayPlay = { index == owner.intValue },
                                 onClipFound = { found -> hasClip[index] = found },
-                            ),
-                        ) {
+                            )
+                        }
+                        CompositionLocalProvider(LocalClipSlot provides slot) {
                             TopPickCard(
                                 pick = pick,
                                 listenerName = listenerName,

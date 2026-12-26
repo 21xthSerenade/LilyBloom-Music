@@ -300,10 +300,12 @@
     <string name="filter_non_music_audio_subtitle">30 saniyeden kısa klipleri, WAV dosyalarını, sesli notları, kayıtları ve sistem seslerini gizler</string>
     <string name="performance">Performans</string>
     <string name="high_performance_mode">Yüksek performans modu</string>
-    <string name="high_performance_subtitle">Tam animasyonlar ve bulanıklık kullanır ve daha yüksek bir ekran yenileme hızı ister</string>
+    <string name="high_performance_subtitle">Tam animasyon ve bulanıklık kullanır ve aşağıda seçilen yenileme hızını uygular</string>
     <string name="high_performance_active">%1$d Hz istendi. Android gerektiğinde bunu düşürebilir.</string>
     <string name="beta">Beta</string>
     <string name="refresh_rate">Yenileme hızı</string>
+    <string name="refresh_rate_subtitle">İstenen %1$d Hz · Ekran şimdi %2$d Hz · Bu çözünürlükte panel en fazla %3$d Hz. Uyuşmazlık Android\'in isteği sınırladığı anlamına gelir; uyuşup hareket takılıyorsa sınır kare maliyetidir.</string>
+    <string name="refresh_rate_requires_high_performance">Bu hızı uygulamak için Yüksek performans modunu açın. Ekran şimdi %1$d Hz, Android seçti.</string>
     <string name="high_performance_before_enabling">Etkinleştirmeden önce</string>
     <string name="high_performance_battery_warning">Önce LilyBloom Music\'un pil kullanımını Sınırsız olarak ayarlayın. Daha yüksek yenileme hızları daha fazla pil, CPU ve GPU kullanır ve cihazınızı ısıtabilir.</string>
     <string name="open_battery_settings">Pil ayarlarını aç</string>

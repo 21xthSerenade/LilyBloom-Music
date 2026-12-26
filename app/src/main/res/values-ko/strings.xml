@@ -443,10 +443,12 @@
     <string name="filter_non_music_audio_subtitle">30초 미만의 클립, WAV 파일, 음성 기록, 녹음, 시스템 소리를 숨깁니다</string>
     <string name="performance">성능</string>
     <string name="high_performance_mode">고성능 모드</string>
-    <string name="high_performance_subtitle">애니메이션과 흐림 효과를 모두 적용하고, 더 높은 화면 주사율을 요청합니다</string>
+    <string name="high_performance_subtitle">전체 애니메이션과 블러를 사용하고 아래에서 선택한 주사율을 적용합니다</string>
     <string name="high_performance_active">%1$d Hz 요청됨. 필요한 경우 Android에서 주사율을 낮출 수 있습니다.</string>
     <string name="beta">베타</string>
     <string name="refresh_rate">주사율</string>
+    <string name="refresh_rate_subtitle">요청 %1$d Hz · 현재 디스플레이 %2$d Hz · 이 해상도에서 패널 최대 %3$d Hz. 다르면 Android가 요청을 제한하는 것이고, 같은데도 끊기면 프레임 비용이 한계입니다.</string>
+    <string name="refresh_rate_requires_high_performance">이 주사율을 적용하려면 고성능 모드를 켜세요. 현재 디스플레이 %1$d Hz, Android가 선택함.</string>
     <string name="high_performance_before_enabling">켜기 전에</string>
     <string name="high_performance_battery_warning">먼저 LilyBloom Music의 배터리 사용을 제한 없음으로 설정하세요. 주사율이 높을수록 배터리, CPU, GPU를 더 사용하며, 기기가 뜨거워질 수 있습니다.</string>
     <string name="open_battery_settings">배터리 설정 열기</string>

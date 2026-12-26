@@ -270,10 +270,12 @@
     <string name="filter_non_music_audio_subtitle">30秒未満のクリップ、WAVファイル、ボイスメモ、録音、システム音を非表示にします</string>
     <string name="performance">パフォーマンス</string>
     <string name="high_performance_mode">高パフォーマンスモード</string>
-    <string name="high_performance_subtitle">フルアニメーションとぼかしを使用し、より高いディスプレイリフレッシュレートをリクエストします</string>
+    <string name="high_performance_subtitle">フルアニメーションとぼかしを使用し、下で選択したリフレッシュレートを適用します</string>
     <string name="high_performance_active">%1$d Hzをリクエスト中です。必要に応じてAndroidが下げることがあります。</string>
     <string name="beta">ベータ</string>
     <string name="refresh_rate">リフレッシュレート</string>
+    <string name="refresh_rate_subtitle">リクエスト %1$d Hz · 現在の表示 %2$d Hz · この解像度でのパネル最大 %3$d Hz。異なる場合はAndroidが制限しています。一致していてもカクつく場合はフレームコストが限界です。</string>
+    <string name="refresh_rate_requires_high_performance">このレートを適用するには高パフォーマンスモードをオンにしてください。現在の表示 %1$d Hz（Androidが選択）。</string>
     <string name="high_performance_before_enabling">有効にする前に</string>
     <string name="high_performance_battery_warning">まずLilyBloom Musicのバッテリー使用を「制限なし」に設定してください。リフレッシュレートを上げるとバッテリー、CPU、GPUの消費が増え、デバイスが熱くなることがあります。</string>
     <string name="open_battery_settings">バッテリー設定を開く</string>

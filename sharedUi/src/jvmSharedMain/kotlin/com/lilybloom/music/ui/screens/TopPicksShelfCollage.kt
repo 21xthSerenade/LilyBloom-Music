@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,18 +45,28 @@ internal fun ArtistCollageArt(
     palette: CollagePalette,
     modifier: Modifier,
 ) {
-    BoxWithConstraints(
-        modifier.background(Brush.verticalGradient(listOf(palette.top, palette.bottom))),
-    ) {
-        val w = maxWidth
-        val h = maxHeight
-        val slots = when (images.size) {
+    // The backdrop, the slots and the cropped addresses are settled per
+    // collage, not rebuilt on every recomposition of the card around it.
+    val backdrop = remember(palette) {
+        Brush.verticalGradient(listOf(palette.top, palette.bottom))
+    }
+    val slots = remember(images.size) {
+        when (images.size) {
             0 -> emptyList()
             1 -> listOf(Triple(0.5f, 0.34f, 0.66f))
             2 -> listOf(Triple(0.40f, 0.28f, 0.60f), Triple(0.72f, 0.52f, 0.36f))
             else -> listOf(Triple(0.37f, 0.257f, 0.594f), Triple(0.76f, 0.48f, 0.333f), Triple(0.457f, 0.608f, 0.29f))
         }
-        slots.zip(images).forEach { (slot, url) ->
+    }
+    val coverUrls = remember(images, slots) {
+        slots.zip(images).map { (slot, url) ->
+            url.croppedAt(if (slot.third > 0.5f) HEADER_ART_PX else CARD_ART_PX)
+        }
+    }
+    BoxWithConstraints(modifier.background(backdrop)) {
+        val w = maxWidth
+        val h = maxHeight
+        slots.zip(coverUrls).forEach { (slot, url) ->
             val (cx, cy, d) = slot
             val diameter = w * d
             val circle = Modifier
@@ -63,7 +74,7 @@ internal fun ArtistCollageArt(
                 .size(diameter)
                 .clip(CircleShape)
             AsyncImage(
-                model = url.croppedAt(if (d > 0.5f) HEADER_ART_PX else CARD_ART_PX).whenArtworkReady(),
+                model = url.whenArtworkReady(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = circle.background(Color.Black.copy(alpha = 0.18f)),
