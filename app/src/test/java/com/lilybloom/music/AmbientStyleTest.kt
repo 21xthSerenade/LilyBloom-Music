@@ -257,7 +257,10 @@ class AmbientStyleTest {
         )
         val file = roots.map { File(it, name) }.firstOrNull { it.exists() }
         assertNotNull("missing $name", file)
-        val prefix = name.removeSuffix(".kt")
+        val prefix = when (name) {
+            "AmbientCustomizeView.kt" -> "AmbientCustomize"
+            else -> name.removeSuffix(".kt")
+        }
         return file!!.parentFile.listFiles()
             .orEmpty()
             .filter { it.name.startsWith(prefix) && it.extension == "kt" }
