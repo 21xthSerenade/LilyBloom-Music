@@ -74,10 +74,12 @@ object DynamicIslandController {
     @Volatile
     private var permissionRetryPending = false
 
-    private val hostScope = CoroutineScope(
-        SupervisorJob() + Dispatchers.Main.immediate +
-            CoroutineExceptionHandler { _, _ -> },
-    )
+    private val hostScope by lazy {
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.Main.immediate +
+                CoroutineExceptionHandler { _, _ -> },
+        )
+    }
 
     /** Prepares the island on app launch: loads its preferences. */
     fun ensureStarted(context: Context) {
