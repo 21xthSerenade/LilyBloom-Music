@@ -5,7 +5,6 @@ import android.media.MediaDataSource
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
-import android.os.SystemClock
 import com.lilybloom.music.R
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.playback.smart.AutomixAnalysisSource
@@ -102,7 +101,7 @@ object AudioCache {
 
     private lateinit var appContext: Context
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    internal val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     /** Kept in the app's no-backup files directory, not its cache directory. */
     fun init(context: Context) {
@@ -619,38 +618,8 @@ object AudioCache {
     internal const val ALT_SUFFIX = "#alt"
 
     /** Wraps [upstream] so everything played is written to disk on the way through. */
-    fun playbackFactory(upstream: DataSource.Factory): DataSource.Factory = DataSource.Factory {
-        val cacheDs = cacheFactory(upstream).createDataSource()
-        val upstreamDs = upstream.createDataSource()
-        object : DataSource {
-            private var activeDs: DataSource = cacheDs
-
-            override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
-                cacheDs.addTransferListener(transferListener)
-                upstreamDs.addTransferListener(transferListener)
-            }
-
-            override fun open(dataSpec: DataSpec): Long {
-                val scheme = dataSpec.uri.scheme
-                activeDs = if (scheme == "file" || scheme == "content") {
-                    upstreamDs
-                } else {
-                    settleDirectEntry(dataSpec.uri)
-                    cacheDs
-                }
-                return activeDs.open(dataSpec)
-            }
-
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-                activeDs.read(buffer, offset, length)
-
-            override fun getUri(): Uri? = activeDs.uri
-
-            override fun close() {
-                activeDs.close()
-            }
-        }
-    }
+    fun playbackFactory(upstream: DataSource.Factory): DataSource.Factory =
+        playbackFactoryImpl(upstream)
 
     /** Set once the player exists; read-ahead resolves streams the same way. */
     internal var upstreamFactory: DataSource.Factory? = null
@@ -660,16 +629,8 @@ object AudioCache {
     }
 
     /** A reader over [videoId]'s YouTube Opus, for the lyrics share video to cut the song's. */
-    fun opusShareSource(videoId: String): Pair<DataSource.Factory, Uri>? {
-        if (!::cache.isInitialized) return null
-        val upstream = upstreamFactory ?: return null
-        val factory = CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(upstream)
-            .setCacheKeyFactory { videoId }
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        return factory to Uri.parse(AutomixAnalysisSource.opusUri(videoId))
-    }
+    fun opusShareSource(videoId: String): Pair<DataSource.Factory, Uri>? =
+        opusShareSourceImpl(videoId)
 
     internal var job: Job? = null
     internal var pendingQueue: List<String> = emptyList()
@@ -771,25 +732,14 @@ object AudioCache {
         job = null
     }
 
-    /** Pulls [length] bytes of whatever [uri] names into the cache. */
     /** What is actually on disk for [uri]'s rendition, as a log line. */
-    fun cachedSummary(uri: Uri): String {
-        val key = keyFactory.buildCacheKey(DataSpec(uri))
-        val spans = cache.getCachedSpans(key).filter { it.isCached }
-        if (spans.isEmpty()) return "$key holds nothing"
-        val total = spans.sumOf { it.length }
-        val ranges = spans.sortedBy { it.position }
-            .joinToString(" ") { "[${it.position},${it.position + it.length})" }
-        return "$key holds ${total / 1024}kB in ${spans.size} spans: $ranges"
-    }
+    fun cachedSummary(uri: Uri): String = cachedSummaryImpl(uri)
 
-    suspend fun warmRange(uri: Uri, position: Long, length: Long) {
-        val key = keyFactory.buildCacheKey(DataSpec(uri))
-        fetch(key, uri, position, length)
-    }
+    /** Pulls [length] bytes of whatever [uri] names into the cache. */
+    suspend fun warmRange(uri: Uri, position: Long, length: Long) = warmRangeImpl(uri, position, length)
 
     /** Video ids whose analysis copy has already been asked for this session. */
-    private val analysisHeads = ConcurrentHashMap<String, Boolean>()
+    internal val analysisHeads = ConcurrentHashMap<String, Boolean>()
 
     /** Video ids with a head fetch in the air, so a tick cannot stack another on top. */
     internal val analysisHeadsInFlight = ConcurrentHashMap.newKeySet<String>()
@@ -802,128 +752,25 @@ object AudioCache {
     const val MIN_ALIGNMENT_PREFIX_BYTES = 800L * 1024
 
     /** How many passes [awaitAnalysisHead] may start at a head. */
-    private const val MAX_ALIGNMENT_HEAD_ROUNDS = 3
+    internal const val MAX_ALIGNMENT_HEAD_ROUNDS = 3
 
     /** Gap kept before a retry claims the track again. */
-    private const val HEAD_ROUND_SETTLE_MS = 500L
+    internal const val HEAD_ROUND_SETTLE_MS = 500L
 
     /** Pulls the analysis head for [uri] if needed and waits until enough of the opening is on. */
-    suspend fun awaitAnalysisHead(uri: Uri, timeoutMs: Long = 20_000L): Boolean {
-        if (!::cache.isInitialized) return false
-        val videoId = uri.getQueryParameter("v") ?: return false
-        if (alignmentHeadComplete(videoId)) return true
-        val opus = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
-        if (videoId !in analysisHeadsInFlight) {
-            analysisHeads.remove(videoId)
-        }
-        requestAnalysisHead(opus)
-        var rounds = 1
-        var askedAt = SystemClock.elapsedRealtime()
-        val deadline = askedAt + timeoutMs
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (alignmentHeadComplete(videoId)) return true
-            if (videoId !in analysisHeadsInFlight) {
-                if (rounds >= MAX_ALIGNMENT_HEAD_ROUNDS) return alignmentHeadComplete(videoId)
-                val now = SystemClock.elapsedRealtime()
-                if (now - askedAt >= HEAD_ROUND_SETTLE_MS) {
-                    if (alignmentPrefixBytes(videoId) < MIN_ALIGNMENT_PREFIX_BYTES) {
-                        analysisHeads.remove(videoId)
-                        requestAnalysisHead(opus)
-                        rounds++
-                    }
-                    askedAt = now
-                }
-            }
-            delay(40)
-        }
-        return alignmentHeadComplete(videoId)
-    }
+    suspend fun awaitAnalysisHead(uri: Uri, timeoutMs: Long = 20_000L): Boolean =
+        awaitAnalysisHeadImpl(uri, timeoutMs)
 
-    fun requestAnalysisHead(uri: Uri) {
-        if (!::cache.isInitialized) {
-            TrackLog.w(TAG, "analysis head for $uri not started: cache is not initialised")
-            return
-        }
-        if (upstreamFactory == null) {
-            TrackLog.w(TAG, "analysis head for $uri not started: no upstream yet")
-            return
-        }
-        val videoId = uri.getQueryParameter("v") ?: return
-        if (analysisHeads.putIfAbsent(videoId, true) != null) return
-        if (!analysisHeadsInFlight.add(videoId)) return
-        scope.launch {
-            try {
-                val total = runCatching { StreamResolver.contentLength(videoId) }
-                    .onFailure {
-                        TrackLog.w(TAG, "contentLength failed for $videoId: ${it.message}", videoId)
-                    }
-                    .getOrNull() ?: 0L
-                val want = analysisHeadSize(total)
-                analysisHeadWant[videoId] = want
-                TrackLog.w(
-                    TAG,
-                    "analysis head round for $videoId: total=$total want=$want " +
-                        "held=${alignmentPrefixBytes(videoId)}",
-                    videoId,
-                )
-                if (!clearPartialHead(videoId, want)) {
-                    TrackLog.w(TAG, "analysis head round for $videoId skipped: partial is held elsewhere", videoId)
-                    return@launch
-                }
-                fetch(
-                    cacheKey = videoId,
-                    uri = Uri.parse(AutomixAnalysisSource.opusUri(videoId)),
-                    position = 0,
-                    length = want,
-                    pinKey = true,
-                )
-                if (alignmentPrefixBytes(videoId) < MIN_ALIGNMENT_PREFIX_BYTES) {
-                    pull(
-                        videoId,
-                        Uri.parse("lilybloom://watch?v=$videoId"),
-                        0,
-                        want,
-                        false,
-                    )
-                }
-                if (total > 0) recordContentLength(videoId, total)
-                val held = alignmentPrefixBytes(videoId)
-                if (held < MIN_ALIGNMENT_PREFIX_BYTES) {
-                    TrackLog.w(
-                        TAG,
-                        "analysis head for $videoId came up short: " +
-                            "held=$held want=$want total=$total " +
-                            "(cause in the read-ahead lines around this one)",
-                        videoId,
-                    )
-                }
-            } finally {
-                analysisHeadsInFlight.remove(videoId)
-            }
-        }
-    }
+    fun requestAnalysisHead(uri: Uri) = requestAnalysisHeadImpl(uri)
 
     /** True once every byte of [uri]'s rendition is on disk. */
-    fun isFullyCached(uri: Uri): Boolean {
-        val contentLength = contentLengthOf(uri)
-        if (contentLength <= 0) return false
-        return cachedPrefixBytes(uri) >= contentLength
-    }
+    fun isFullyCached(uri: Uri): Boolean = isFullyCachedImpl(uri)
 
     /** The full size of [uri]'s rendition in bytes, or 0 when it isn't known yet. */
-    fun contentLengthOf(uri: Uri): Long {
-        if (!::cache.isInitialized) return 0L
-        val key = keyFactory.buildCacheKey(DataSpec(uri))
-        return ContentMetadata.getContentLength(cache.getContentMetadata(key)).coerceAtLeast(0L)
-    }
+    fun contentLengthOf(uri: Uri): Long = contentLengthOfImpl(uri)
 
     /** How many bytes of [uri]'s rendition are on disk *contiguously from the start*. */
-    fun cachedPrefixBytes(uri: Uri): Long {
-        if (!::cache.isInitialized) return 0L
-        val key = keyFactory.buildCacheKey(DataSpec(uri))
-        val probe = contentLengthOf(uri).takeIf { it > 0 } ?: HEAD_PROBE_BYTES
-        return cache.getCachedLength(key, 0, probe).coerceAtLeast(0L)
-    }
+    fun cachedPrefixBytes(uri: Uri): Long = cachedPrefixBytesImpl(uri)
 
     /** One rendition of a recording, as Automix's analyzer sees it. */
     data class Rendition(val key: String, val contentLength: Long, val cachedPrefix: Long) {
@@ -931,14 +778,7 @@ object AudioCache {
     }
 
     /** Every rendition of [uri]'s recording that is on disk, cheapest first. */
-    fun renditionsOf(uri: Uri): List<Rendition> {
-        if (!::cache.isInitialized) return emptyList()
-        val videoId = uri.getQueryParameter("v")
-            ?: return listOfNotNull(renditionFor(keyFactory.buildCacheKey(DataSpec(uri))))
-        return renditionKeysFor(videoId)
-            .mapNotNull(::renditionFor)
-            .sortedBy { it.contentLength }
-    }
+    fun renditionsOf(uri: Uri): List<Rendition> = renditionsOfImpl(uri)
 
     internal val renditionKeys = ConcurrentHashMap<String, Pair<Long, List<String>>>()
 
@@ -947,42 +787,12 @@ object AudioCache {
 
     /** A reader over one named [Rendition], whatever the player is currently using. */
     fun renditionDataSource(uri: Uri, rendition: Rendition): MediaDataSource =
-        CacheMediaDataSource(
-            CacheDataSource.Factory()
-                .setCache(cache)
-                .setUpstreamDataSourceFactory(NoUpstream)
-                .setCacheKeyFactory { rendition.key }
-                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-                .createDataSource(),
-            uri,
-        )
+        renditionDataSourceImpl(uri, rendition)
 
     /** A random-access reader over [uri]'s cached bytes. */
-    fun mediaDataSource(uri: Uri): MediaDataSource? {
-        if (!isFullyCached(uri)) return null
-        return CacheMediaDataSource(cacheFactory(NoUpstream).createDataSource(), uri)
-    }
+    fun mediaDataSource(uri: Uri): MediaDataSource? = mediaDataSourceImpl(uri)
 
     /** The same reader over a rendition that is still downloading. */
-    fun headMediaDataSource(uri: Uri): MediaDataSource? {
-        if (cachedPrefixBytes(uri) <= 0L) return null
-        return CacheMediaDataSource(cacheFactory(NoUpstream).createDataSource(), uri)
-    }
+    fun headMediaDataSource(uri: Uri): MediaDataSource? = headMediaDataSourceImpl(uri)
 
-}
-
-/** How many leading bytes [cachedContainerOf] needs to tell the containers apart. */
-internal const val CONTAINER_MAGIC_BYTES = 12
-
-/** The file extension and MIME type a download of a cached file is filed under. */
-internal fun cachedContainerOf(magic: ByteArray): Pair<String, String>? {
-    if (magic.size < CONTAINER_MAGIC_BYTES) return null
-    fun ascii(from: Int, to: Int) = String(magic, from, to - from, Charsets.US_ASCII)
-    return when {
-        magic[0] == 0x1A.toByte() && magic[1] == 0x45.toByte() &&
-            magic[2] == 0xDF.toByte() && magic[3] == 0xA3.toByte() -> "webm" to "audio/webm"
-        ascii(4, 8) == "ftyp" -> "m4a" to "audio/mp4"
-        ascii(0, 4) == "fLaC" -> "flac" to "audio/flac"
-        else -> null
-    }
 }

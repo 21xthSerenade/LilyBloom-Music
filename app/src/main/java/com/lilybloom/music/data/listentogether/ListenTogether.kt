@@ -18,7 +18,6 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.timeout
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -30,47 +29,36 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.websocket.Frame
-import io.ktor.websocket.readText
-import kotlin.random.Random
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.serialization.builtins.serializer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
-import java.util.UUID
 import java.util.concurrent.TimeUnit
-
 
 /**
  * Listen together: one unlimited party room with shared playback and chat.
  *
  * Chat and activity state lives in [PartyChatStore], identity and kick-block
  * state in [PartyIdentityStore], and the pure server and health rules in
- * ListenTogetherServerState.kt. What remains here is the session monolith:
- * party lifecycle, the socket loop and frame handling share the private
- * session, token, scope and state flows, so splitting them further would
- * need widening that private state or a callback surface as large as the
- * code moved. The nested public types stay nested because callers name
+ * ListenTogetherServerState.kt, party lifecycle in
+ * ListenTogetherParty.kt, playback and chat controls in
+ * ListenTogetherControls.kt, and the socket loop and frame handling in
+ * ListenTogetherSocket.kt, as extensions over the session state held
+ * here. The nested public types stay nested because callers name
  * them as ListenTogether.State and friends.
  */
 object ListenTogether {
@@ -112,13 +100,13 @@ object ListenTogether {
         data class TargetFailedNoParty(val targetError: String) : SwitchPartyResult
     }
 
-    private val json = Json {
+    internal val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
         explicitNulls = false
     }
 
-    private val http = HttpClient(OkHttp) {
+    internal val http = HttpClient(OkHttp) {
         engine {
             preconfigured = Http.transportClient.newBuilder()
                 .dispatcher(Http.isolatedDispatcher("listen-together"))
@@ -134,14 +122,14 @@ object ListenTogether {
         expectSuccess = false
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val clock = ServerClock(SystemClock::elapsedRealtime)
-    private val switchMutex = Mutex()
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    internal val clock = ServerClock(SystemClock::elapsedRealtime)
+    internal val switchMutex = Mutex()
 
-    private val _state = MutableStateFlow(State())
+    internal val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    private val chat = PartyChatStore { _state.value.you?.memberId }
+    internal val chat = PartyChatStore { _state.value.you?.memberId }
 
     /** Last 100 actions for this app session only. */
     val activity: StateFlow<List<PartyActivity>> = chat.activity
@@ -173,7 +161,7 @@ object ListenTogether {
     fun parseAndNormalizeServerUrl(raw: String): ServerUrlValidationResult =
         parseAndNormalizePartyServerUrl(raw)
 
-    private val _customServer = MutableStateFlow("")
+    internal val _customServer = MutableStateFlow("")
     val customServerUrl: StateFlow<String> = _customServer.asStateFlow()
 
     /** The default party server this build ships pointed at. */
@@ -195,7 +183,7 @@ object ListenTogether {
 
     /** The actual server hosting the active party session. */
     @Volatile
-    private var activePartyServerBase: String? = null
+    internal var activePartyServerBase: String? = null
     fun activePartyServerBase(): String? = activePartyServerBase
 
     /** The invite URL for a code, pointing at whichever server holds the party. */
@@ -379,9 +367,9 @@ object ListenTogether {
     ): HealthResolution =
         computePartyHealthResolution(customServer, defaultServer, probeCustom, probeDefault)
 
-    private lateinit var prefs: SharedPreferences
-    private lateinit var appContext: Context
-    private var token: String? = null
+    internal lateinit var prefs: SharedPreferences
+    internal lateinit var appContext: Context
+    internal var token: String? = null
 
     /** The party token is a bearer credential — presenting it is what rejoins a membership now. */
     private fun readStoredToken(): String? {
@@ -395,7 +383,7 @@ object ListenTogether {
         return secure?.getString(KEY_TOKEN, null)
     }
 
-    private fun writeStoredToken(value: String?) {
+    internal fun writeStoredToken(value: String?) {
         val secure = EncryptedPrefs.openSecure(appContext, SECRET_PREFS) ?: return
         if (value == null) {
             secure.edit().remove(KEY_TOKEN).apply()
@@ -405,10 +393,10 @@ object ListenTogether {
     }
 
     @Volatile
-    private var session: DefaultClientWebSocketSession? = null
-    private var socketJob: Job? = null
-    private val sendMutex = Mutex()
-    @Volatile private var socketGeneration = 0L
+    internal var session: DefaultClientWebSocketSession? = null
+    internal var socketJob: Job? = null
+    internal val sendMutex = Mutex()
+    @Volatile internal var socketGeneration = 0L
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -464,7 +452,7 @@ object ListenTogether {
     }
 
     /** Hands a previous process's slot back, so the others see them leave now rather than when. */
-    private fun releaseStaleSlotOnServer(serverBase: String, code: String, held: String) {
+    internal fun releaseStaleSlotOnServer(serverBase: String, code: String, held: String) {
         if (serverBase.isBlank() || code.isBlank() || held.isBlank()) return
         scope.launch {
             runCatching {
@@ -520,486 +508,72 @@ object ListenTogether {
         connect()
     }
 
-    suspend fun createParty(nickname: String = nickname()): Result<String> = switchMutex.withLock {
-        val primary = effectiveIdleServerBase()
-        val primaryNormalized = resolveHttpBase(primary)
-        val attempt = runCatching {
-            doCreateOnServer(primaryNormalized, nickname)
-        }
-
-        if (attempt.isSuccess) {
-            return@withLock Result.success(attempt.getOrThrow())
-        }
-
-        val failure = attempt.exceptionOrNull() ?: return@withLock Result.failure(IllegalStateException("Unknown create failure"))
-
-        if (normalizeServerBase(primary) != defaultServer && isEligibleForFallback(failure)) {
-            Log.w(TAG, "createParty failed on custom server, falling back to default: ${redact(failure.message)}")
-            val fallbackNormalized = resolveHttpBase(defaultServer)
-            val fallbackAttempt = runCatching {
-                doCreateOnServer(fallbackNormalized, nickname)
-            }
-            if (fallbackAttempt.isSuccess) {
-                return@withLock Result.success(fallbackAttempt.getOrThrow())
-            }
-            val fallbackFailure = fallbackAttempt.exceptionOrNull() ?: failure
-            _state.update { it.copy(error = fallbackFailure.partyDisplayMessage()) }
-            return@withLock Result.failure(fallbackFailure)
-        }
-
-        _state.update { it.copy(error = failure.partyDisplayMessage()) }
-        Result.failure(failure)
-    }
-
-    private suspend fun doCreateOnServer(serverBase: String, nickname: String): String {
-        val who = identity(nickname, serverBase) ?: throw PartyException("not_signed_in", "Sign in to listen together.")
-        if (serverBase.isBlank()) throw PartyException("no_server", "Set the party server address first.")
-        val membership = post(
-            "$serverBase/api/parties",
-            JoinRequest(
-                who.userId, who.deviceId, who.name, who.avatar, null,
-                autoplayEnabled = AppSettings.autoplay.value,
-            ),
-        )
-
-        withContext(NonCancellable) {
-            activePartyServerBase = serverBase
-            token = membership.token
-            prefs.edit().putString(KEY_CODE, membership.code).apply()
-            writeStoredToken(membership.token)
-            clock.reset()
-            _state.value = State(
-                code = membership.code,
-                you = membership.you,
-                members = membership.party.members,
-                maxMembers = membership.party.maxMembers,
-                playback = membership.party.playback,
-                queue = membership.party.queue,
-                connection = Connection.CONNECTING,
-            )
-        }
-        chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
-        connect()
-        return membership.code
-    }
+    suspend fun createParty(nickname: String = nickname()): Result<String> = createPartyImpl(nickname)
 
     /** Joins a party from the currently active server. */
-    suspend fun joinParty(code: String, nickname: String = nickname()): Result<String> = switchMutex.withLock {
-        val targetServer = resolveHttpBase(effectiveIdleServerBase())
-        runCatching {
-            doJoinOnServer(targetServer, code, nickname)
-        }.onFailure { failure ->
-            Log.w(TAG, "could not enter a party: ${redact(failure.message)}")
-            _state.update { it.copy(error = failure.partyDisplayMessage()) }
-        }
-    }
-
-    private suspend fun doJoinOnServer(serverBase: String, code: String, nickname: String): String {
-        val who = identity(nickname, serverBase) ?: throw PartyException("not_signed_in", "Sign in to listen together.")
-        if (serverBase.isBlank()) throw PartyException("no_server", "Set the party server address first.")
-        val cleaned = code.filter { it.isLetterOrDigit() }.uppercase()
-        if (cleaned.length != CODE_LENGTH) {
-            throw PartyException("bad_code", "A party code is six letters or digits.")
-        }
-        identityStore.refuseIfRecentlyKicked(cleaned)
-        val membership = post(
-            "$serverBase/api/parties/$cleaned/join",
-            JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
-            storedTokenFor(cleaned),
-        )
-
-        withContext(NonCancellable) {
-            activePartyServerBase = serverBase
-            token = membership.token
-            prefs.edit().putString(KEY_CODE, membership.code).apply()
-            writeStoredToken(membership.token)
-            clock.reset()
-            _state.value = State(
-                code = membership.code,
-                you = membership.you,
-                members = membership.party.members,
-                maxMembers = membership.party.maxMembers,
-                playback = membership.party.playback,
-                queue = membership.party.queue,
-                connection = Connection.CONNECTING,
-            )
-        }
-        chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
-        connect()
-        return membership.code
-    }
+    suspend fun joinParty(code: String, nickname: String = nickname()): Result<String> =
+        joinPartyImpl(code, nickname)
 
     /** Transactionally transitions to an invite target. */
     suspend fun switchPartyWithRecovery(
         targetCustomServer: String,
         targetCode: String,
         nickname: String = nickname(),
-    ): SwitchPartyResult = switchMutex.withLock {
-        withContext(Dispatchers.IO) {
-            val normTarget = when (val res = parseAndNormalizeServerUrl(targetCustomServer)) {
-                is ServerUrlValidationResult.Valid -> res.normalizedUrl
-                is ServerUrlValidationResult.Invalid -> return@withContext if (_state.value.inParty) {
-                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Target server address is invalid.")
-                } else {
-                    SwitchPartyResult.TargetFailedNoParty("Target server address is invalid.")
-                }
-            }
-
-            val targetBase = resolveHttpBase(normTarget)
-            if (targetBase.isBlank()) {
-                return@withContext if (_state.value.inParty) {
-                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Target server address is invalid or missing.")
-                } else {
-                    SwitchPartyResult.TargetFailedNoParty("Target server address is invalid or missing.")
-                }
-            }
-
-            val who = identity(nickname, targetBase)
-                ?: return@withContext if (_state.value.inParty) {
-                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Sign in to listen together.")
-                } else {
-                    SwitchPartyResult.TargetFailedNoParty("Sign in to listen together.")
-                }
-
-            val cleanedTargetCode = targetCode.filter { it.isLetterOrDigit() }.uppercase()
-            if (cleanedTargetCode.length != CODE_LENGTH) {
-                return@withContext if (_state.value.inParty) {
-                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "A party code is six letters or digits.")
-                } else {
-                    SwitchPartyResult.TargetFailedNoParty("A party code is six letters or digits.")
-                }
-            }
-
-            if (identityStore.recentKicks().containsKey(cleanedTargetCode)) {
-                val refusal = "Couldn’t let you in — you’ve recently been kicked out of this party."
-                return@withContext if (_state.value.inParty) {
-                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), refusal)
-                } else {
-                    SwitchPartyResult.TargetFailedNoParty(refusal)
-                }
-            }
-
-            val oldServerBase = activePartyServerBase ?: resolveHttpBase(_customServer.value)
-            val oldCode = _state.value.code
-            val oldToken = token
-
-            val targetJoinResult = runCatching {
-                post(
-                    "$targetBase/api/parties/$cleanedTargetCode/join",
-                    JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
-                    storedTokenFor(cleanedTargetCode),
-                )
-            }
-
-            val membership = targetJoinResult.getOrElse { failure ->
-                Log.w(TAG, "failed to join target party: ${redact(failure.message)}")
-                val errorMsg = failure.partyDisplayMessage()
-                return@withContext if (oldCode != null) {
-                    SwitchPartyResult.TargetFailedRecovered(oldCode, errorMsg)
-                } else {
-                    SwitchPartyResult.TargetFailedNoParty(errorMsg)
-                }
-            }
-
-            withContext(NonCancellable) {
-                if (!oldCode.isNullOrBlank() && !oldToken.isNullOrBlank() &&
-                    (oldServerBase != targetBase || !oldCode.equals(membership.code, ignoreCase = true))
-                ) {
-                    releaseStaleSlotOnServer(oldServerBase, oldCode, oldToken)
-                }
-
-                // Stop old socket
-                socketJob?.cancel()
-                socketJob = null
-                session = null
-
-                // Commit active party server authority
-                activePartyServerBase = targetBase
-
-                // Commit new server URL setting
-                setCustomServerUrl(normTarget)
-
-                // Commit new party session
-                token = membership.token
-                prefs.edit().putString(KEY_CODE, membership.code).apply()
-                writeStoredToken(membership.token)
-                clock.reset()
-                _state.value = State(
-                    code = membership.code,
-                    you = membership.you,
-                    members = membership.party.members,
-                    maxMembers = membership.party.maxMembers,
-                    playback = membership.party.playback,
-                    queue = membership.party.queue,
-                    connection = Connection.CONNECTING,
-                )
-            }
-
-            chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
-            connect()
-
-            SwitchPartyResult.Success(membership.code)
-        }
-    }
+    ): SwitchPartyResult = switchPartyWithRecoveryImpl(targetCustomServer, targetCode, nickname)
 
     /** Give up this device's slot. */
-    suspend fun leaveParty() = switchMutex.withLock {
-        withContext(Dispatchers.IO) {
-            val code = _state.value.code
-            val held = token
-            val currentServer = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase())
-            socketJob?.cancel()
-            socketJob = null
-            session = null
-            clock.reset()
-            token = null
-            activePartyServerBase = null
-            prefs.edit().remove(KEY_CODE).apply()
-            writeStoredToken(null)
-            _state.value = State()
-            chat.replaceChatHistory(emptyList(), null)
-            chat.clearActivity()
-            if (code != null && held != null) {
-                releaseStaleSlotOnServer(currentServer, code, held)
-            }
-        }
-    }
+    suspend fun leaveParty() = leavePartyImpl()
 
-    fun play(positionMs: Long? = null) = control("play") { positionMs?.let { put("positionMs", it) } }
+    fun play(positionMs: Long? = null) = playImpl(positionMs)
 
-    fun pause(positionMs: Long? = null) = control("pause") { positionMs?.let { put("positionMs", it) } }
+    fun pause(positionMs: Long? = null) = pauseImpl(positionMs)
 
-    fun seek(positionMs: Long) = control("seek") { put("positionMs", positionMs) }
+    fun seek(positionMs: Long) = seekImpl(positionMs)
 
-    fun next() {
-        optimisticStep(1)
-        control("next") {}
-    }
+    fun next() = nextImpl()
 
-    fun previous() {
-        optimisticStep(-1)
-        control("previous") {}
-    }
+    fun previous() = previousImpl()
 
-    private fun optimisticStep(delta: Int) {
-        _state.update { current ->
-            val target = current.queue.index + delta
-            val track = current.queue.items.getOrNull(target) ?: return@update current
-            current.copy(
-                playback = current.playback.copy(
-                    track = track, isPlaying = true, positionMs = 0L,
-                    anchorMs = clock.serverNowMs() ?: current.playback.anchorMs,
-                    queueIndex = target, skipVotes = 0, skipVoters = emptyList(),
-                    skipVoteEndsAtMs = 0L,
-                ),
-                queue = current.queue.copy(index = target),
-            )
-        }
-    }
+    fun setTrack(track: PartyTrack, positionMs: Long = 0, isPlaying: Boolean = true) = setTrackImpl(track, positionMs, isPlaying)
 
-    fun setTrack(track: PartyTrack, positionMs: Long = 0, isPlaying: Boolean = true) {
-        _state.update { current ->
-            val index = current.queue.items.indexOfFirst { it.videoId == track.videoId }
-            current.copy(
-                playback = current.playback.copy(
-                    track = track,
-                    isPlaying = isPlaying,
-                    positionMs = positionMs,
-                    anchorMs = clock.serverNowMs() ?: current.playback.anchorMs,
-                    queueIndex = if (index >= 0) index else current.playback.queueIndex,
-                    skipVotes = 0,
-                    skipVoters = emptyList(),
-                    skipVoteEndsAtMs = 0L,
-                ),
-                queue = if (index >= 0) current.queue.copy(index = index) else current.queue,
-            )
-        }
-        control("setTrack") {
-            put("track", json.encodeToJsonElement(PartyTrack.serializer(), track))
-            put("positionMs", positionMs)
-            put("isPlaying", isPlaying)
-        }
-    }
+    fun setQueue(queue: List<PartyTrack>, index: Int) = setQueueImpl(queue, index)
 
-    fun setQueue(queue: List<PartyTrack>, index: Int) = control("setQueue") {
-        put("queue", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(PartyTrack.serializer()), queue))
-        put("queueIndex", index)
-    }
+    fun queueAdd(tracks: List<PartyTrack>, playNext: Boolean = false) = queueAddImpl(tracks, playNext)
 
-    fun queueAdd(tracks: List<PartyTrack>, playNext: Boolean = false) = control("queueAdd") {
-        put("tracks", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(PartyTrack.serializer()), tracks))
-        put("playNext", playNext)
-    }
+    fun queueRemove(videoId: String, index: Int? = null) = queueRemoveImpl(videoId, index)
 
-    fun queueRemove(videoId: String, index: Int? = null) = control("queueRemove") {
-        put("videoId", videoId)
-        if (index != null) put("index", index)
-    }
+    fun queueClear() = queueClearImpl()
 
-    fun queueClear() {
-        control("queueClear") {}
-        setAutoplay(false)
-    }
+    fun queueMove(fromIndex: Int, toIndex: Int, videoId: String? = null) = queueMoveImpl(fromIndex, toIndex, videoId)
 
-    fun queueMove(fromIndex: Int, toIndex: Int, videoId: String? = null) = control("queueMove") {
-        put("fromIndex", fromIndex)
-        put("toIndex", toIndex)
-        if (videoId != null) put("videoId", videoId)
-    }
+    fun sendChat(text: String, replyToId: String? = null) = sendChatImpl(text, replyToId)
 
-    fun sendChat(text: String, replyToId: String? = null) {
-        val cleaned = text.trim().take(1000)
-        if (cleaned.isEmpty() || _state.value.you?.chatMuted == true) return
-        val clientId = UUID.randomUUID().toString()
-        val you = _state.value.you
-        if (you != null) {
-            chat.upsertChatMessage(
-                PartyChatMessage(
-                    id = "pending:$clientId",
-                    clientId = clientId,
-                    memberId = you.memberId,
-                    displayName = you.displayName,
-                    avatarUrl = you.avatarUrl,
-                    text = cleaned,
-                    atMs = System.currentTimeMillis(),
-                    replyToId = replyToId,
-                ),
-                countUnread = false,
-            )
-        }
-        send(buildJsonObject {
-            put("type", "chat")
-            put("action", "send")
-            put("clientId", clientId)
-            put("text", cleaned)
-            replyToId?.let { put("replyToId", it) }
-        })
-    }
+    fun deleteChat(messageId: String) = deleteChatImpl(messageId)
 
-    fun deleteChat(messageId: String) = send(buildJsonObject {
-        put("type", "chat")
-        put("action", "delete")
-        put("messageId", messageId)
-    })
+    fun reactToChat(messageId: String, emoji: String) = reactToChatImpl(messageId, emoji)
 
-    fun reactToChat(messageId: String, emoji: String) = send(buildJsonObject {
-        put("type", "chat")
-        put("action", "react")
-        put("messageId", messageId)
-        put("emoji", emoji)
-    })
+    fun sendChatTyping() = sendChatTypingImpl()
 
-    fun sendChatTyping() = send(buildJsonObject {
-        put("type", "chat")
-        put("action", "typing")
-    })
+    fun pinChat(messageId: String, pinned: Boolean) = pinChatImpl(messageId, pinned)
 
-    fun pinChat(messageId: String, pinned: Boolean) = send(buildJsonObject {
-        put("type", "chat")
-        put("action", "pin")
-        put("messageId", messageId)
-        put("pinned", pinned)
-    })
+    fun setChatMuted(memberId: String, muted: Boolean) = setChatMutedImpl(memberId, muted)
 
-    fun setChatMuted(memberId: String, muted: Boolean) = send(buildJsonObject {
-        put("type", "chat")
-        put("action", "mute")
-        put("memberId", memberId)
-        put("muted", muted)
-    })
+    fun kick(memberId: String) = kickImpl(memberId)
 
-    fun kick(memberId: String) = control("kick") { put("memberId", memberId) }
+    fun setCoHost(memberId: String, enabled: Boolean) = setCoHostImpl(memberId, enabled)
 
-    /** Host only: appoints the room's single co-host, replacing any previous one. */
-    fun setCoHost(memberId: String, enabled: Boolean) = control("setCoHost") {
-        put("memberId", memberId)
-        put("enabled", enabled)
-    }
+    fun setAutoplay(enabled: Boolean) = setAutoplayImpl(enabled)
 
-    fun setAutoplay(enabled: Boolean) = control("setAutoplay") { put("enabled", enabled) }
+    fun shuffleQueue() = shuffleQueueImpl()
 
-    fun shuffleQueue() = control("shuffleQueue") {}
+    fun setRepeat(mode: String) = setRepeatImpl(mode)
 
-    fun setRepeat(mode: String) {
-        _state.update { it.copy(playback = it.playback.copy(repeatMode = mode)) }
-        control("setRepeat") { put("mode", mode) }
-    }
+    fun voteSkip() = voteSkipImpl()
 
-    fun voteSkip() {
-        val me = _state.value.you?.memberId
-        if (me != null && me !in _state.value.playback.skipVoters) {
-            _state.update { current ->
-                current.copy(
-                    playback = current.playback.copy(
-                        skipVotes = current.playback.skipVotes + 1,
-                        skipVoters = current.playback.skipVoters + me,
-                        skipVoteEndsAtMs = if (current.playback.skipVoteEndsAtMs > System.currentTimeMillis()) {
-                            current.playback.skipVoteEndsAtMs
-                        } else {
-                            System.currentTimeMillis() + 30_000L
-                        },
-                    ),
-                )
-            }
-        }
-        val videoId = _state.value.playback.track?.videoId
-        control("voteSkip") { videoId?.let { put("videoId", it) } }
-    }
-
-    fun sendChatImage(imageDataUrl: String, caption: String = "", replyToId: String? = null) {
-        if (_state.value.you?.chatMuted == true) return
-        val clientId = UUID.randomUUID().toString()
-        val you = _state.value.you
-        if (you != null) {
-            chat.upsertChatMessage(
-                PartyChatMessage(
-                    id = "pending:$clientId",
-                    clientId = clientId,
-                    memberId = you.memberId,
-                    displayName = you.displayName,
-                    avatarUrl = you.avatarUrl,
-                    text = caption.trim().take(1000),
-                    atMs = System.currentTimeMillis(),
-                    replyToId = replyToId,
-                    image = imageDataUrl,
-                ),
-                countUnread = false,
-            )
-        }
-        send(buildJsonObject {
-            put("type", "chat")
-            put("action", "send")
-            put("clientId", clientId)
-            put("text", caption.trim().take(1000))
-            replyToId?.let { put("replyToId", it) }
-            put("image", imageDataUrl)
-        })
-    }
+    fun sendChatImage(imageDataUrl: String, caption: String = "", replyToId: String? = null) = sendChatImageImpl(imageDataUrl, caption, replyToId)
 
     /** Host only, and refused by the server from anybody else. @see State.controlsLocked */
-    fun setHostOnlyControl(enabled: Boolean) =
-        control("setHostOnlyControl") { put("enabled", enabled) }
-
-    private fun control(action: String, body: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) {
-        val frame = buildJsonObject {
-            put("type", "control")
-            put("action", action)
-            body()
-        }
-        send(frame)
-    }
-
-    private fun send(frame: JsonObject) {
-        val live = session ?: return
-        val generation = socketGeneration
-        scope.launch {
-            sendMutex.withLock {
-                if (session !== live || generation != socketGeneration) return@withLock
-                runCatching { live.send(Frame.Text(frame.toString())) }
-                    .onFailure { Log.w(TAG, "control not sent: ${redact(it.message)}") }
-            }
-        }
-    }
+    fun setHostOnlyControl(enabled: Boolean) = setHostOnlyControlImpl(enabled)
 
     /** A resume this device has accepted but is not allowed to perform yet. */
     private val _awaitingStart = MutableStateFlow(false)
@@ -1030,58 +604,10 @@ object ListenTogether {
         return (playback.anchorMs - serverNow).coerceAtLeast(0)
     }
 
-    private fun connect() {
-        socketJob?.cancel()
-        val generation = ++socketGeneration
-        socketJob = scope.launch { runSocketLoop(generation) }
-    }
-
-    /** Connect, pump frames until the connection goes away for any reason, back off. */
-    private suspend fun runSocketLoop(generation: Long) {
-        var backoffMs = 1_000L
-        while (currentScopeActive() && generation == socketGeneration) {
-            val code = _state.value.code ?: return
-            val held = token ?: return
-            var mine: DefaultClientWebSocketSession? = null
-            try {
-                _state.update { it.copy(connection = Connection.CONNECTING) }
-                http.webSocket(
-                    urlString = "${wsBase()}/ws/parties/$code",
-                    request = { header("Authorization", "Bearer $held") },
-                ) {
-                    if (generation != socketGeneration || _state.value.code != code) return@webSocket
-                    mine = this
-                    session = this
-                    backoffMs = 1_000L
-                    _state.update { it.copy(connection = Connection.LIVE, error = null) }
-                    launch { pingLoop() }
-                    launch { reportLoop() }
-                    for (frame in incoming) {
-                        if (generation != socketGeneration || _state.value.code != code) break
-                        if (frame is Frame.Text) onFrame(frame.readText())
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                Log.w(TAG, "party socket dropped: ${redact(failure.message)}")
-            } finally {
-                if (session === mine) session = null
-            }
-            if (!currentScopeActive() || generation != socketGeneration) return
-            _state.update { it.copy(connection = Connection.CONNECTING) }
-            clock.reset()
-            _state.update { it.copy(clockSynced = false) }
-            delay(backoffMs / 2 + Random.nextLong(backoffMs + 1))
-            backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
-        }
-    }
-
-    private suspend fun currentScopeActive(): Boolean =
-        kotlinx.coroutines.currentCoroutineContext().isActive
+    internal fun connect() = connectImpl()
 
     /** A burst on arrival, then a slow trickle. */
-    private suspend fun DefaultClientWebSocketSession.pingLoop() {
+    internal suspend fun DefaultClientWebSocketSession.pingLoop() {
         repeat(4) {
             ping()
             delay(300)
@@ -1102,7 +628,7 @@ object ListenTogether {
     }
 
     /** Tells the server where this device actually is. */
-    private suspend fun DefaultClientWebSocketSession.reportLoop() {
+    internal suspend fun DefaultClientWebSocketSession.reportLoop() {
         while (true) {
             delay(REPORT_INTERVAL_MS)
             val position = partyPositionMs() ?: continue
@@ -1115,152 +641,14 @@ object ListenTogether {
         }
     }
 
-    private fun onFrame(text: String) {
-        val received = clock.nowMs()
-        val frame = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
-        when (frame["type"]?.jsonPrimitive?.content) {
-            "welcome" -> {
-                val party = frame["party"]?.let {
-                    runCatching { json.decodeFromJsonElement(PartySnapshot.serializer(), it) }.getOrNull()
-                } ?: return
-                val you = frame["you"]?.let {
-                    runCatching { json.decodeFromJsonElement(PartyMember.serializer(), it) }.getOrNull()
-                }
-                _state.update { it.copy(
-                    code = party.code,
-                    you = you ?: it.you,
-                    members = party.members,
-                    maxMembers = party.maxMembers,
-                    hostOnlyControl = party.hostOnlyControl,
-                    playback = party.playback,
-                    queue = party.queue,
-                    connection = Connection.LIVE,
-                    error = null,
-                ) }
-                chat.replaceChatHistory(party.chatMessages, party.pinnedMessageId)
-            }
-
-            "pong" -> {
-                val sentAt = frame["clientMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
-                val serverMs = frame["serverMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
-                clock.record(sentAt, serverMs, received)
-                _state.update { it.copy(
-                    clockSynced = clock.synced,
-                    roundTripMs = clock.roundTripMs,
-                ) }
-            }
-
-            "state" -> {
-                val playback = frame["playback"]?.let {
-                    runCatching { json.decodeFromJsonElement(PartyPlayback.serializer(), it) }.getOrNull()
-                } ?: return
-                if (playback.seq < _state.value.playback.seq) return
-                _state.update { current ->
-                    // A vote belongs to the song it was cast on. If the
-                    // track moved on, any vote fields still riding along
-                    // are stale and must not keep the vote UI alive.
-                    val movedOn = playback.track?.videoId != current.playback.track?.videoId
-                    val expired = playback.skipVoteEndsAtMs in 1..System.currentTimeMillis()
-                    val cleaned = if (movedOn || expired) {
-                        playback.copy(skipVotes = 0, skipVoters = emptyList(), skipVoteEndsAtMs = 0L)
-                    } else {
-                        playback
-                    }
-                    current.copy(playback = cleaned)
-                }
-                if (playback.queueSeq != _state.value.queue.seq) {
-                    send(buildJsonObject { put("type", "syncQueue") })
-                }
-            }
-
-            "queue" -> {
-                val queue = frame["queue"]?.let {
-                    runCatching { json.decodeFromJsonElement(PartyQueue.serializer(), it) }.getOrNull()
-                } ?: return
-                if (queue.seq < _state.value.queue.seq) return
-                _state.update { it.copy(queue = queue) }
-            }
-
-            "members" -> {
-                val members = frame["members"]?.let {
-                    runCatching {
-                        json.decodeFromJsonElement(
-                            kotlinx.serialization.builtins.ListSerializer(PartyMember.serializer()),
-                            it,
-                        )
-                    }.getOrNull()
-                } ?: return
-                val maxMembers = frame["maxMembers"]?.jsonPrimitive?.content?.toIntOrNull() ?: _state.value.maxMembers
-                val hostOnly = frame["hostOnlyControl"]?.jsonPrimitive?.content?.toBooleanStrictOrNull()
-                    ?: _state.value.hostOnlyControl
-                _state.update { current ->
-                    current.copy(
-                        members = members,
-                        maxMembers = maxMembers,
-                        hostOnlyControl = hostOnly,
-                        you = current.you
-                            ?.let { mine -> members.firstOrNull { it.memberId == mine.memberId } }
-                            ?: current.you,
-                    )
-                }
-            }
-
-            "chat" -> {
-                val action = frame["action"]?.jsonPrimitive?.content
-                if (action == "pinned") {
-                    chat.setPinnedChatMessageId(frame["pinnedMessageId"]?.jsonPrimitive?.content)
-                } else if (action == "typing") {
-                    val memberId = frame["memberId"]?.jsonPrimitive?.content ?: return
-                    if (memberId == _state.value.you?.memberId) return
-                    val name = frame["displayName"]?.jsonPrimitive?.content.orEmpty()
-                    chat.noteTyping(memberId, name)
-                    scope.launch {
-                        delay(4_100L)
-                        chat.expireTyping(memberId)
-                    }
-                } else {
-                    val message = frame["message"]?.let {
-                        runCatching { json.decodeFromJsonElement(PartyChatMessage.serializer(), it) }.getOrNull()
-                    } ?: return
-                    chat.upsertChatMessage(message, countUnread = true)
-                }
-            }
-
-            "activity" -> {
-                val action = frame["action"]?.jsonPrimitive?.content ?: return
-                val by = frame["by"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return
-                val atMs = frame["atMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: received
-                val detail = frame["detail"]?.jsonPrimitive?.content.orEmpty()
-                chat.recordActivity(PartyActivity(action, by, atMs, detail))
-            }
-
-            "error" -> {
-                val reason = frame["error"]?.jsonPrimitive?.content
-                val message = frame["message"]?.jsonPrimitive?.content
-                Log.w(TAG, "party server refused a frame: $reason ${redact(message)}")
-                _state.update { it.copy(error = message) }
-                if (reason == "bad_token" || reason == "no_such_party") {
-                    scope.launch { leaveParty() }
-                }
-            }
-
-            "bye" -> {
-                if (frame["reason"]?.jsonPrimitive?.content == "kicked") {
-                    _state.value.code?.let(identityStore::recordKick)
-                }
-                scope.launch { leaveParty() }
-            }
-        }
-    }
-
-    private val identityStore = PartyIdentityStore(
+    internal val identityStore = PartyIdentityStore(
         json = json,
         prefsProvider = { prefs },
         appContextProvider = { appContext },
     )
 
     /** Who this device is jamming as, or null if it cannot. */
-    private fun identity(
+    internal fun identity(
         nickname: String = nickname(),
         serverBase: String = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase()),
     ): PartyIdentity? = identityStore.identity(nickname, serverBase)
@@ -1293,13 +681,13 @@ object ListenTogether {
     }
 
     /** The token this device was issued for [code], when it is still the party on screen. */
-    private fun storedTokenFor(code: String): String? {
+    internal fun storedTokenFor(code: String): String? {
         if (prefs.getString(KEY_CODE, null) != code) return null
         return token?.takeIf { it.isNotBlank() }
             ?: readStoredToken()?.takeIf { it.isNotBlank() }
     }
 
-    private suspend fun post(
+    internal suspend fun post(
         url: String,
         body: JoinRequest,
         rejoinToken: String? = null,
@@ -1329,16 +717,16 @@ object ListenTogether {
     fun normalizeServerBase(value: String): String = normalizePartyServerBase(value)
 
     /** Resolves the given custom server (or default server if blank) to a fully qualified HTTP. */
-    private fun resolveHttpBase(server: String): String =
+    internal fun resolveHttpBase(server: String): String =
         resolvePartyHttpBase(server, defaultServer)
 
     /** A message with every server address taken out of it. */
-    private fun redact(text: String?): String = redactPartyServerAddresses(
+    internal fun redact(text: String?): String = redactPartyServerAddresses(
         text,
         listOfNotNull(defaultServer, _customServer.value, activePartyServerBase),
     )
 
-    private fun wsBase(): String {
+    internal fun wsBase(): String {
         val base = activePartyServerBase ?: effectiveIdleServerBase()
         return resolveHttpBase(base)
             .replaceFirst("https://", "wss://")
@@ -1347,17 +735,14 @@ object ListenTogether {
 
     const val CODE_LENGTH = 6
 
-    private const val TAG = "ListenTogether"
+    internal const val TAG = "ListenTogether"
     private const val PREFS = "lilybloom_listen_together"
     private const val KEY_SERVER = "server_url"
 
-
-
-    private const val KEY_CODE = "party_code"
+    internal const val KEY_CODE = "party_code"
     private const val KEY_TOKEN = "party_token"
     private const val SECRET_PREFS = "lilybloom_party_secret"
     private const val KEY_NICKNAME = "party_nickname"
-
 
     private const val PING_INTERVAL_MS = 15_000L
     private const val HEALTH_POLL_INTERVAL_MS = 10_000L

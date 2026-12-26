@@ -1,9 +1,6 @@
 package com.lilybloom.music
 
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.auth.WebSessionMode
@@ -34,8 +30,6 @@ import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.NerdStats
 import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.LikeStatus
-import com.lilybloom.music.data.model.SearchFilter
-import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
@@ -59,14 +53,10 @@ import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.QueueActionNotice
-import com.lilybloom.music.ui.components.topBarContentPadding
-import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.GlassStageUiState
 import com.lilybloom.music.ui.player.LyricsTranslationStateHolder
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.data.lyrics.LyricsTranslation
-import com.lilybloom.music.ui.player.rememberArtworkColors
-import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.player.MusicVideoEngine
 import com.lilybloom.music.ui.player.PlayerSheetMotion
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -78,15 +68,9 @@ import com.lilybloom.music.data.toGroup
 import com.lilybloom.music.data.settings.LibraryViewType
 import com.lilybloom.music.data.settings.LocalMusicSort
 import com.lilybloom.music.data.settings.SongSort
-import com.lilybloom.music.ui.replay.cards
 import com.lilybloom.music.ui.replay.ReplayStoryPage
-import com.lilybloom.music.ui.replay.rememberReplayState
-import com.lilybloom.music.ui.theme.rememberArtworkPalette
-import com.lilybloom.music.data.canvas.AppleArtistArtRepository
-import com.lilybloom.music.data.canvas.keyColors
 import com.lilybloom.music.ui.theme.SystemBarIcons
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -626,27 +610,6 @@ internal fun LilyBloomApp(
         replayLandingPage = replayLandingPage,
     )
 
-    fun uploadToWebDav(songs: List<Song>) {
-        scope.launch {
-            val summary = com.lilybloom.music.data.webdav.WebDavUploads.upload(context, songs)
-            if (summary.total > 0) {
-                showQueueNotice(
-                    context.getString(
-                        R.string.webdav_upload_summary,
-                        summary.uploaded,
-                        summary.skipped,
-                        summary.failed,
-                    ),
-                )
-            }
-            if (summary.uploaded > 0 &&
-                topDetail?.browseId == com.lilybloom.music.data.webdav.WebDavConfig.BROWSE_ID
-            ) {
-                viewModel.reloadLocalDetail(com.lilybloom.music.data.webdav.WebDavConfig.BROWSE_ID)
-            }
-        }
-    }
-
     val playbackActions = buildPlaybackActions(
         context = context,
         versionContext = versionContext,
@@ -692,50 +655,6 @@ internal fun LilyBloomApp(
         switchingAudioVersionState = switchingAudioVersionState,
     )
 
-    /** Opens an artist or release page given its browse id — or, failing that, its name. */
-    fun openByName(
-        browseId: String?,
-        name: String,
-        subtitle: String?,
-        type: BrowseType,
-        artwork: String? = null,
-    ) {
-        if (browseId != null) {
-            val credit = subtitle ?: context.getString(
-                if (type == BrowseType.ARTIST) R.string.artist else R.string.album,
-            )
-            viewModel.openDetail(browseId, name, credit, artwork, type)
-            return
-        }
-        scope.launch {
-            val filter = if (type == BrowseType.ARTIST) {
-                SearchFilter.ARTISTS
-            } else {
-                SearchFilter.ALBUMS
-            }
-            val query = listOfNotNull(name, subtitle).joinToString(" ")
-            val hit = YtMusicRepository.search(query, filter).getOrNull()
-                ?.filterIsInstance<SearchResult.Browse>()
-                ?.firstOrNull()
-                ?.item
-            if (hit == null) {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.couldnt_find, name),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            } else {
-                viewModel.openDetail(
-                    hit.browseId,
-                    hit.title,
-                    hit.subtitle,
-                    hit.thumbnailUrl ?: artwork,
-                    hit.type,
-                )
-            }
-        }
-    }
-
     // ---- Links from outside the app ----
     ExternalLinksHost(
         controller = controller,
@@ -751,145 +670,18 @@ internal fun LilyBloomApp(
         onShowNowPlaying = { showNowPlaying = true },
     )
 
-    // ---- Album / playlist menu ----
-    val browseMenuActions = BrowseMenuActions(
-        viewModel = viewModel,
-        context = context,
-        openBrowseMenu = menus.openBrowseMenu,
-        openSongMenu = menus.openSongMenu,
-        downloadIdFor = downloadIdFor,
+    val tail = rememberSurfaceTailState(
+        viewModel = viewModel, context = context, menus = menus,
+        downloadIdFor = downloadIdFor, navigator = navigator, player = player,
+        controller = controller, scope = scope, showQueueNotice = showQueueNotice,
+        topDetail = topDetail, route = route, detail = detail,
+        replayStory = replayStory, showReplayShare = showReplayShare,
+        selectedTab = selectedTab, replayEntryId = replayEntryId,
+        yearStoryOpen = yearStoryOpen, onYearStoryOpen = { yearStoryOpen = true },
+        showNowPlaying = showNowPlaying, detailStack = detailStack,
+        selectedMoodGenre = selectedMoodGenre,
+        onSelectedTabChange = { selectedTab = it },
     )
-
-    val (
-        onSearchSourceChange,
-        openLyricVideoStudio,
-        onLibraryItemClick,
-        startDownload,
-        downloadFromCache,
-        removeFromCache,
-        downloadSong,
-        performQueueBulkAction,
-    ) = rememberDownloadActions(
-        viewModel = viewModel,
-        navigator = navigator,
-        player = player,
-        controller = controller,
-        scope = scope,
-        showQueueNotice = showQueueNotice,
-        onAddonLeftOut = { menus.addonLeftOutOfDownload = it },
-        queuePlaylistSongs = { menus.queuePlaylistSongs },
-        onQueuePlaylistSongsChange = { menus.queuePlaylistSongs = it },
-        queuePlaylistCompletion = { menus.queuePlaylistCompletion },
-        onQueuePlaylistCompletionChange = { menus.queuePlaylistCompletion = it },
-    )
-
-    val listPadding = PaddingValues(
-        top = topBarContentPadding(),
-        bottom = if (player.song != null) 210.dp else 140.dp,
-    )
-
-    val appleArtVersion by AppleArtistArtRepository.updates.collectAsStateWithLifecycle()
-    val disableArtistVideo by AppSettings.disableArtistVideo.collectAsStateWithLifecycle()
-    val detailApple = remember(topDetail?.browseId, topDetail?.type, appleArtVersion) {
-        topDetail?.takeIf { it.type == BrowseType.ARTIST }
-            ?.let { AppleArtistArtRepository.cached(it.browseId) }
-    }
-    val detailPalette = rememberArtworkPalette(
-        imageUrl = detailApple?.heroUrl
-            ?: PlaylistCoverStore.modelFor(topDetail?.browseId, topDetail?.thumbnailUrl),
-        keyColors = if (disableArtistVideo) detailApple?.stillKeyColors else detailApple?.keyColors(),
-    )
-
-    val replayOpen = route == AppRoute.Replay || replayStory != null || showReplayShare ||
-        (selectedTab == TAB_LIBRARY && detail == null && route == null)
-    val replayPageOpen = replayEntryId != null || replayStory != null || showReplayShare
-    val (replay, setReplayPeriod) = rememberReplayState(replayOpen, replayPageOpen)
-    val replayYear = com.lilybloom.music.ui.replay.year.rememberReplayYear(
-        active = selectedTab == TAB_HOME || yearStoryOpen,
-    )
-    val replayYearDescription = replayYear?.let {
-        stringResource(R.string.replay_year_open, it.year.toString())
-    }
-    val replayYearBadge = remember(replayYear, replayYearDescription) {
-        replayYear?.let { year ->
-            com.lilybloom.music.ui.screens.ReplayYearBadge(
-                year = year.year,
-                artworkUrl = year.data.summary.songs.firstOrNull()?.song?.thumbnailUrl,
-                contentDescription = replayYearDescription.orEmpty(),
-                onOpen = { yearStoryOpen = true },
-            )
-        }
-    }
-    LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
-    val replayCards = remember(replay.summary) {
-        replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
-    }
-
-    val playerShowing = showNowPlaying
-    val linksState = remember { mutableStateOf<Song?>(null) }
-    var links by linksState
-    LaunchedEffect(player.song?.videoId, playerShowing) {
-        links = null
-        menus.linksLoading = false
-        if (!playerShowing) return@LaunchedEffect
-        val current = player.song ?: return@LaunchedEffect
-        if (current.albumId != null && current.artistId != null && current.artists.isNotEmpty()) {
-            return@LaunchedEffect
-        }
-        menus.linksLoading = true
-        links = YtMusicRepository.trackLinks(current.videoId).getOrNull()
-        menus.linksLoading = false
-    }
-    val auroraSongColors = rememberArtworkColors(player.song?.artworkAt(256)).colors
-    val playerSong = player.song?.let { current ->
-        val extra = links?.takeIf { it.videoId == current.videoId } ?: return@let current
-        current.copy(
-            artistId = current.artistId ?: extra.artistId,
-            artists = if (current.artists.size >= extra.artists.size) {
-                current.artists
-            } else {
-                extra.artists
-            },
-            artist = current.artist.ifBlank { extra.artist },
-            albumId = current.albumId ?: extra.albumId,
-            albumName = current.albumName ?: extra.albumName,
-        )
-    }
-    LaunchedEffect(playerSong) {
-        if (playerSong != null && menus.songActions?.videoId == playerSong.videoId) {
-            menus.songActions = playerSong
-        }
-    }
-
-    val showGlassStageState = remember { mutableStateOf(false) }
-    var showGlassStage by showGlassStageState
-    val glassStageDirectState = remember { mutableStateOf(false) }
-    var glassStageDirect by glassStageDirectState
-    LaunchedEffect(showNowPlaying) {
-        if (showNowPlaying) {
-            val lastMode = context.getSharedPreferences("glass_stage", android.content.Context.MODE_PRIVATE)
-                .getString("last_mode", null)
-            if (lastMode == "GlassStage") {
-                glassStageDirect = true
-                showGlassStage = true
-            }
-        }
-    }
-
-    val appearanceSubPageBackState = remember {
-        mutableStateOf<Pair<Any, () -> Boolean>?>(null)
-    }
-    var appearanceSubPageBack by appearanceSubPageBackState
-
-    val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
-        selectedMoodGenre != null || selectedTab != TAB_HOME
-    val goBack: () -> Unit = {
-        if (appearanceSubPageBack?.second?.invoke() != true &&
-            !navigator.pop() && !viewModel.closeMoodGenre()
-        ) {
-            selectedTab = TAB_HOME
-        }
-    }
 
     val appState = LilyBloomAppState(
         shell = ShellPart(
@@ -948,14 +740,17 @@ internal fun LilyBloomApp(
             detailListStates, localFolderStates, pageStates, pageKeysSeen,
             detailScrolled, radioLabel, searchLabel, historyLabel,
             replayLabel, queueLabel, tabs, scope,
-            ::uploadToWebDav, ::openByName, browseMenuActions.onBrowseLongPress, browseMenuActions.shelfSong,
-            browseMenuActions.onShelfLongPress, browseMenuActions.withBrowseSongs, onSearchSourceChange, openLyricVideoStudio,
-            onLibraryItemClick, startDownload, downloadFromCache, removeFromCache,
-            downloadSong, performQueueBulkAction, listPadding, detailPalette,
-            replayYear, replay, setReplayPeriod, replayYearBadge,
-            replayCards, linksState, auroraSongColors, playerSong,
-            showGlassStageState, glassStageDirectState, appearanceSubPageBackState, canGoBack,
-            goBack,
+            { songs -> uploadSongsToWebDav(context, scope, showQueueNotice, topDetail, viewModel, songs) },
+            { browseId, name, subtitle, type, artwork ->
+                openDetailByName(context, viewModel, scope, browseId, name, subtitle, type, artwork)
+            }, tail.browseMenuActions.onBrowseLongPress, tail.browseMenuActions.shelfSong,
+            tail.browseMenuActions.onShelfLongPress, tail.browseMenuActions.withBrowseSongs, tail.downloadActions.onSearchSourceChange, tail.downloadActions.openLyricVideoStudio,
+            tail.downloadActions.onLibraryItemClick, tail.downloadActions.startDownload, tail.downloadActions.downloadFromCache, tail.downloadActions.removeFromCache,
+            tail.downloadActions.downloadSong, tail.downloadActions.performQueueBulkAction, tail.listPadding, tail.detailPalette,
+            tail.replayYear, tail.replay, tail.setReplayPeriod, tail.replayYearBadge,
+            tail.replayCards, tail.linksState, tail.auroraSongColors, tail.playerSong,
+            tail.showGlassStageState, tail.glassStageDirectState, tail.appearanceSubPageBackState, tail.canGoBack,
+            tail.goBack,
         ),
         playbackActions = playbackActions,
     )
