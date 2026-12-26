@@ -10,7 +10,6 @@ import com.lilybloom.music.data.model.withVideoArtworkHierarchy
 import com.lilybloom.music.data.model.isOwnVideoItem
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.VersionTapAction
-import com.lilybloom.music.playback.canReturnToOriginal
 import com.lilybloom.music.playback.versionTapAction
 import com.lilybloom.music.playback.cancelVersionSwap
 import com.lilybloom.music.playback.swapToVersion
@@ -19,46 +18,9 @@ import androidx.media3.common.Player
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.MusicVideoEngine
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** The audio/video version switch: resolving and applying the other rendition. */
-
-/**
- * The in-flight counterpart resolve, shared across the rebuilt action
- * objects so a reverse tap can cancel it. A bumped [generation] makes a
- * late answer stale: it neither applies nor clears the newer switch.
- */
-internal object VersionResolveState {
-    var job: Job? = null
-    var generation: Int = 0
-}
-
-/** Starts a counterpart resolve as the one cancellable version job. */
-internal fun PlaybackActions.launchVersionResolve(
-    toVideo: Boolean,
-    song: Song,
-    origin: PlayerSurface,
-) {
-    val generation = ++VersionResolveState.generation
-    VersionResolveState.job?.cancel()
-    VersionResolveState.job = scope.launch {
-        if (toVideo) {
-            switchToVideo(song, pauseWhileResolving = false, origin, generation)
-        } else {
-            switchToMusicOnly(song, pauseWhileResolving = false, origin, generation)
-        }
-    }
-}
-
-/** Cancels the resolve a reverse tap is undoing; its answer goes stale. */
-internal fun cancelVersionResolve() {
-    VersionResolveState.generation++
-    VersionResolveState.job?.cancel()
-    VersionResolveState.job = null
-}
-
 internal fun PlaybackActions.clearPendingVersion() {
     pendingVersionSourceId = null
     pendingVersionTargetId = null
@@ -73,12 +35,7 @@ internal fun PlaybackActions.versionAlignmentPending(fromId: String, targetId: S
         YtMusicRepository.versionTimeMap(fromId, targetId) == null
 
 /** Resolve and apply the catalogue release without replacing the video row up front. */
-internal suspend fun PlaybackActions.switchToMusicOnly(
-    song: Song,
-    pauseWhileResolving: Boolean,
-    origin: PlayerSurface,
-    generation: Int = VersionResolveState.generation,
-) {
+internal suspend fun PlaybackActions.switchToMusicOnly(song: Song, pauseWhileResolving: Boolean, origin: PlayerSurface) {
     val c = controller ?: return
     val index = c.currentMediaItemIndex
     if (index !in 0 until c.mediaItemCount ||
@@ -100,15 +57,7 @@ internal suspend fun PlaybackActions.switchToMusicOnly(
     if (pauseWhileResolving) c.pause()
     try {
         TrackLog.d("Player", "audio switch requested for '${song.title}'", song.videoId)
-        val audio = try {
-            YtMusicRepository.resolveAudio(song)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            null
-        }
-        // A reverse tap superseded this resolve; it owns the state now.
-        if (generation != VersionResolveState.generation) return
+        val audio = runCatching { YtMusicRepository.resolveAudio(song) }.getOrNull()
         val stillCurrent = c.currentMediaItemIndex == index &&
             c.currentMediaItem?.mediaId == song.videoId
 
@@ -128,12 +77,6 @@ internal suspend fun PlaybackActions.switchToMusicOnly(
 
         convertedFromVideo = song
         convertedAudioId = audio.videoId
-        // Same-id pair: the opposite stored original is this row in the
-        // other direction, never a return target for the next tap.
-        if (audio.videoId == song.videoId) {
-            convertedFromAudio = null
-            convertedVideoId = null
-        }
         viewModel.rememberVersionPair(song, audio.videoId)
         TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
         // Labels stay; artwork follows the hierarchy: declared Audio
@@ -162,21 +105,14 @@ internal suspend fun PlaybackActions.switchToMusicOnly(
         versionChecking = false
         c.swapToVersion(target)
     } finally {
-        if (generation == VersionResolveState.generation) {
-            if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
-            switchingAudioVersion = false
-            versionChecking = false
-        }
+        if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
+        switchingAudioVersion = false
+        versionChecking = false
     }
 }
 
 /** Resolve and apply the video version without replacing the audio row up front. */
-internal suspend fun PlaybackActions.switchToVideo(
-    song: Song,
-    pauseWhileResolving: Boolean,
-    origin: PlayerSurface,
-    generation: Int = VersionResolveState.generation,
-) {
+internal suspend fun PlaybackActions.switchToVideo(song: Song, pauseWhileResolving: Boolean, origin: PlayerSurface) {
     val c = controller ?: return
     val index = c.currentMediaItemIndex
     if (index !in 0 until c.mediaItemCount ||
@@ -199,26 +135,12 @@ internal suspend fun PlaybackActions.switchToVideo(
     pendingVersionTargetId = cachedVideo?.videoId
     pendingVersionIsVideo = true
     versionChecking = cachedVideo == null
-    // Counterpart known: warm its picture beside the resolve/swap below,
-    // so the engine load joins that flight instead of starting serially.
-    cachedVideo?.let { MusicVideoEngine.prefetch(it.videoId) }
-    // First Video swap never waits on an unmeasured alignment; the
-    // service measures in the background for the next swap.
-    val holdUntilAligned = AppSettings.smartVersionAlignment.value &&
-        cachedVideo != null &&
-        !versionAlignmentPending(song.videoId, cachedVideo.videoId)
+    val holdUntilAligned = AppSettings.smartVersionAlignment.value
     if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = true
     if (pauseWhileResolving) c.pause()
     try {
         TrackLog.d("Player", "video switch requested for '${song.title}'", song.videoId)
-        val video = try {
-            YtMusicRepository.resolveVideo(song)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            null
-        }
-        if (generation != VersionResolveState.generation) return
+        val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
         val stillCurrent = c.currentMediaItemIndex == index &&
             c.currentMediaItem?.mediaId == song.videoId
 
@@ -236,15 +158,8 @@ internal suspend fun PlaybackActions.switchToVideo(
             return
         }
 
-        // Counterpart just became known: prefetch beside the swap.
-        MusicVideoEngine.prefetch(video.videoId)
         convertedFromAudio = song
         convertedVideoId = video.videoId
-        if (video.videoId == song.videoId) {
-            convertedFromVideo = null
-            convertedAudioId = null
-            keepVideoId = null
-        }
         viewModel.rememberVersionPair(song, video.videoId)
         TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
         // Declared Audio artwork rides onto the video row; the paired
@@ -261,18 +176,20 @@ internal suspend fun PlaybackActions.switchToVideo(
             playbackSourceType = song.playbackSourceType,
             playbackSourceId = song.playbackSourceId,
         )
-        // Optimistic at once, measured or not: alignment is background.
-        optimisticVersionSong = target
+        if (!holdUntilAligned ||
+            VersionAudioAligner.getCachedOffsetMs(song.videoId, target.videoId) != null ||
+            YtMusicRepository.versionTimeMap(song.videoId, target.videoId) != null
+        ) {
+            optimisticVersionSong = target
+        }
         if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
         pendingVersionTargetId = target.videoId
         versionChecking = false
         c.swapToVersion(target)
     } finally {
-        if (generation == VersionResolveState.generation) {
-            if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
-            switchingAudioVersion = false
-            versionChecking = false
-        }
+        if (holdUntilAligned) AppSettings.versionAlignmentInProgress.value = false
+        switchingAudioVersion = false
+        versionChecking = false
     }
 }
 
@@ -316,11 +233,8 @@ internal fun PlaybackActions.selectGlassVersion(
                 showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
                 return
             }
-            cancelVersionResolve()
             clearPendingVersion()
             optimisticVersionSong = null
-            switchingAudioVersion = false
-            AppSettings.versionAlignmentInProgress.value = false
             controller?.cancelVersionSwap(current)
             // Playback still holds the asked version; cancelling the
             // pending swap is the whole reversal, in this one tap.
@@ -349,39 +263,34 @@ internal fun PlaybackActions.selectGlassVersion(
     }
     val c = controller ?: return
     fun returnToOriginal(original: Song) {
-        // Direction is validated by the branch; never swap to the
-        // version already playing under a same-id original's name.
-        if (original.isVideo != toVideo) return
         versionOrigin = origin
         pendingVersionSourceId = current.videoId
         pendingVersionTargetId = original.videoId
         pendingVersionIsVideo = original.isVideo
         versionChecking = false
-        if (toVideo) MusicVideoEngine.prefetch(original.videoId)
-        if (toVideo ||
-            !versionAlignmentPending(current.videoId, original.videoId)
-        ) {
+        if (!versionAlignmentPending(current.videoId, original.videoId)) {
             optimisticVersionSong = original
         }
         c.swapToVersion(original)
     }
     when {
-        canReturnToOriginal(
-            toVideo, convertedFromVideo?.isVideo, convertedAudioId,
-            displayed.videoId, current.videoId,
-        ) -> {
+        !toVideo && convertedFromVideo != null &&
+            (convertedAudioId == displayed.videoId || convertedAudioId == current.videoId) -> {
             val original = convertedFromVideo!!
             keepVideoId = original.videoId
             // Pair stays until the swap lands or is refused.
             returnToOriginal(original)
         }
-        canReturnToOriginal(
-            toVideo, convertedFromAudio?.isVideo, convertedVideoId,
-            displayed.videoId, current.videoId,
-        ) -> {
+        toVideo && convertedFromAudio != null &&
+            (convertedVideoId == displayed.videoId || convertedVideoId == current.videoId) -> {
             val original = convertedFromAudio!!
             returnToOriginal(original)
         }
-        else -> launchVersionResolve(toVideo, current, origin)
+        toVideo -> scope.launch {
+            switchToVideo(current, pauseWhileResolving = false, origin)
+        }
+        else -> scope.launch {
+            switchToMusicOnly(current, pauseWhileResolving = false, origin)
+        }
     }
 }

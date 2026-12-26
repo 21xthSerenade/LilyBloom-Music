@@ -289,7 +289,6 @@ internal fun LilyBloomApp(
         pairStateState = versionLyrics.pairStateState,
         pendingVersionTargetIdState = versionLyrics.pendingVersionTargetIdState,
         pendingVersionSourceIdState = versionLyrics.pendingVersionSourceIdState,
-        pendingVersionIsVideoState = versionLyrics.pendingVersionIsVideoState,
         optimisticVersionSongState = versionLyrics.optimisticVersionSongState,
         activeRadioSeedState = activeRadioSeedState,
         keepVideoIdState = versionLyrics.keepVideoIdState,

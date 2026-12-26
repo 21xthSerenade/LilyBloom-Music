@@ -109,16 +109,13 @@ fun versionPresentationFor(
     pendingIsVideo: Boolean?,
     pendingTargetId: String?,
     playingId: String?,
-    playingIsVideo: Boolean? = null,
     checking: Boolean,
     buffering: Boolean,
     bufferedPercentage: Int,
 ): VersionPresentation {
     if (origin != surface) return VersionPresentation()
     return VersionPresentation(
-        // Same-id pending is pending until the direction lands too.
-        pending = pendingIsVideo != null &&
-            !(pendingTargetId == playingId && pendingIsVideo == playingIsVideo),
+        pending = pendingIsVideo != null && pendingTargetId != playingId,
         checking = checking,
         pendingIsVideo = pendingIsVideo,
         buffering = buffering,

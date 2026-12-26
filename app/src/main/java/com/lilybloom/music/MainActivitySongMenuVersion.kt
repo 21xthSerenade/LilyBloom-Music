@@ -3,10 +3,10 @@ package com.lilybloom.music
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.lilybloom.music.data.YtMusicRepository
+import kotlinx.coroutines.launch
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.withAudioArtworkHierarchy
 import com.lilybloom.music.data.model.withVideoArtworkHierarchy
-import com.lilybloom.music.playback.canReturnToOriginal
 import com.lilybloom.music.playback.swapToVersion
 import com.lilybloom.music.ui.player.PlayerSurface
 
@@ -30,13 +30,11 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
             val originalAudio = convertedFromAudio
             when {
                 c == null -> Unit
-                original != null && canReturnToOriginal(
-                    toVideo = !versionEffectiveSong.isVideo,
-                    originalIsVideo = original.isVideo,
-                    counterpartId = convertedAudioId,
-                    displayedId = versionEffectiveSong.videoId,
-                    playingId = song.videoId,
-                ) -> {
+                original != null && (
+                    convertedAudioId == song.videoId ||
+                        convertedAudioId == versionEffectiveSong.videoId ||
+                        convertedAudioId == optimisticVersionSong?.videoId
+                    ) -> {
                     keepVideoId = original.videoId
                     versionOrigin = PlayerSurface.Portrait
                     pendingVersionSourceId = song.videoId
@@ -46,13 +44,11 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                     if (!versionAlignmentPending(original.videoId)) optimisticVersionSong = original
                     c.swapToVersion(original)
                 }
-                originalAudio != null && canReturnToOriginal(
-                    toVideo = !versionEffectiveSong.isVideo,
-                    originalIsVideo = originalAudio.isVideo,
-                    counterpartId = convertedVideoId,
-                    displayedId = versionEffectiveSong.videoId,
-                    playingId = song.videoId,
-                ) -> {
+                originalAudio != null && (
+                    convertedVideoId == song.videoId ||
+                        convertedVideoId == versionEffectiveSong.videoId ||
+                        convertedVideoId == optimisticVersionSong?.videoId
+                    ) -> {
                     versionOrigin = PlayerSurface.Portrait
                     pendingVersionSourceId = song.videoId
                     pendingVersionTargetId = originalAudio.videoId
@@ -78,7 +74,7 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                             playbackSourceId = song.playbackSourceId,
                         )
                     }
-                    playbackActions.launchVersionResolve(toVideo = false, song, PlayerSurface.Portrait)
+                    scope.launch { playbackActions.switchToMusicOnly(song, pauseWhileResolving = false, PlayerSurface.Portrait) }
                 }
                 else -> {
                     val cached = YtMusicRepository.cachedVideoVersion(song.videoId)
@@ -96,7 +92,7 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                             playbackSourceId = song.playbackSourceId,
                         )
                     }
-                    playbackActions.launchVersionResolve(toVideo = true, song, PlayerSurface.Portrait)
+                    scope.launch { playbackActions.switchToVideo(song, pauseWhileResolving = false, PlayerSurface.Portrait) }
                 }
             }
         }

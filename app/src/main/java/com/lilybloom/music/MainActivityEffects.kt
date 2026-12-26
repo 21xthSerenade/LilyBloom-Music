@@ -185,7 +185,6 @@ internal fun PendingVersionEffects(
     pairStateState: androidx.compose.runtime.State<VersionPairState?>,
     pendingVersionTargetIdState: MutableState<String?>,
     pendingVersionSourceIdState: MutableState<String?>,
-    pendingVersionIsVideoState: MutableState<Boolean?>,
     optimisticVersionSongState: MutableState<Song?>,
     activeRadioSeedState: MutableState<Pair<String, String>?>,
     keepVideoIdState: MutableState<String?>,
@@ -216,20 +215,15 @@ internal fun PendingVersionEffects(
             playbackActions.clearPendingVersion()
         }
     }
-    // isVideo is a key: a same-id swap changes only the direction.
-    LaunchedEffect(player.song?.videoId, player.song?.queueEntryId, player.song?.isVideo) {
+    LaunchedEffect(player.song?.videoId, player.song?.queueEntryId) {
         val actualId = player.song?.videoId
-        val actualIsVideo = player.song?.isVideo
         val actualEntryId = player.song?.queueEntryId
         // A landed swap refreshes the picture engine from here, not only
         // from onMediaItemTransition: if that callback was missed, the
         // player state reporting the target row is still the landing, and
         // without this the new version never asks for its picture (or the
         // old picture never unloads on the way back to Audio).
-        val swapLanded = pendingSwapLanded(
-            pendingVersionTargetIdState.value, pendingVersionIsVideoState.value,
-            actualId, actualIsVideo,
-        )
+        val swapLanded = pendingSwapLanded(pendingVersionTargetIdState.value, actualId)
         if (pendingVersionTargetIdState.value != null &&
             (swapLanded ||
                 (actualId != pendingVersionSourceIdState.value && actualId != pendingVersionTargetIdState.value))
@@ -237,23 +231,16 @@ internal fun PendingVersionEffects(
             playbackActions.clearPendingVersion()
         }
         if (swapLanded) MusicVideoEngine.refresh()
-        if ((optimisticVersionSongState.value?.videoId == player.song?.videoId &&
-                optimisticVersionSongState.value?.isVideo == actualIsVideo) ||
+        if (optimisticVersionSongState.value?.videoId == player.song?.videoId ||
             (optimisticVersionSongState.value != null && player.song?.videoId != convertedAudioIdState.value && player.song?.videoId != convertedVideoIdState.value && player.song?.videoId != keepVideoIdState.value)
         ) {
             optimisticVersionSongState.value = null
         }
         if (activeRadioSeedState.value?.first != player.song?.videoId) activeRadioSeedState.value = null
-        if (keepVideoIdState.value != player.song?.videoId || actualIsVideo != true) {
-            keepVideoIdState.value = null
-        }
+        if (keepVideoIdState.value != player.song?.videoId) keepVideoIdState.value = null
         // A duplicate row with the same videoId is a different logical
         // track: the pair state of the old entry never carries over.
         if (player.song?.videoId != convertedAudioIdState.value ||
-            // Same-id pair playing as Video again: the stored original
-            // is the playing row, not an Audio return target.
-            (actualIsVideo == true &&
-                convertedFromVideoState.value?.videoId == actualId) ||
             (convertedFromVideoState.value?.queueEntryId != null && actualEntryId != null &&
                 convertedFromVideoState.value?.queueEntryId != actualEntryId)
         ) {
@@ -262,8 +249,6 @@ internal fun PendingVersionEffects(
             switchingAudioVersionState.value = false
         }
         if (player.song?.videoId != convertedVideoIdState.value ||
-            (actualIsVideo == false &&
-                convertedFromAudioState.value?.videoId == actualId) ||
             (convertedFromAudioState.value?.queueEntryId != null && actualEntryId != null &&
                 convertedFromAudioState.value?.queueEntryId != actualEntryId)
         ) {
