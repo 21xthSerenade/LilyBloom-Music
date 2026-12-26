@@ -19,6 +19,23 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 
+internal enum class IslandGlassFinishing(
+    val rimAlpha: Float,
+    val haloAlpha: Float,
+    val sheenAlpha: Float,
+) {
+    MATTE(0.35f, 0f, 0f),
+    GLOSS(1f, 0.16f, 1f),
+    AURORA(0.82f, 0.10f, 0.72f),
+}
+
+internal fun islandGlassFinishing(glassFraction: Float, gradientIntensity: Float): IslandGlassFinishing =
+    when {
+        glassFraction <= 0.01f -> IslandGlassFinishing.MATTE
+        gradientIntensity > 0.01f -> IslandGlassFinishing.AURORA
+        else -> IslandGlassFinishing.GLOSS
+    }
+
 /** The island's surface. */
 internal class IslandBackgroundDrawable : Drawable() {
 
@@ -180,8 +197,33 @@ internal class IslandBackgroundDrawable : Drawable() {
 
         drawAurora(canvas, rect, path)
 
+        val finishing = islandGlassFinishing(glass, gradientIntensity)
+        if (glass > 0.01f && finishing.haloAlpha > 0f) {
+            paint.reset()
+            paint.isAntiAlias = true
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.4f * density
+            paint.color = Color.argb(
+                (255f * finishing.haloAlpha * glass * drawableAlpha / 255f).roundToInt(),
+                255, 255, 255,
+            )
+            val haloInset = paint.strokeWidth / 2f
+            insetRect.set(
+                rect.left + haloInset, rect.top + haloInset,
+                rect.right - haloInset, rect.bottom - haloInset,
+            )
+            path.reset()
+            path.addRoundRect(insetRect, insetRadii(haloInset), Path.Direction.CW)
+            canvas.drawPath(path, paint)
+            path.reset()
+            path.addRoundRect(rect, cornerRadii, Path.Direction.CW)
+        }
+
         if (glass > 0.01f) {
-            paint.alpha = (fillAlpha * glass * drawableAlpha / 255f).roundToInt()
+            paint.reset()
+            paint.isAntiAlias = true
+            paint.style = Paint.Style.FILL
+            paint.alpha = (fillAlpha * glass * finishing.sheenAlpha * drawableAlpha / 255f).roundToInt()
             glassMatrix.setScale(rect.width(), rect.height())
             glassMatrix.postTranslate(rect.left, rect.top)
             glassSheen.setLocalMatrix(glassMatrix)

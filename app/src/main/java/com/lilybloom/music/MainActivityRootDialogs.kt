@@ -40,6 +40,8 @@ import com.lilybloom.music.ui.components.IosMenuPopover
 import com.lilybloom.music.ui.components.HeldContextMenu
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.components.LiquidGlassMaterialMode
+import com.lilybloom.music.ui.components.LiquidGlassReach
 import androidx.compose.ui.window.Dialog
 import com.lilybloom.music.data.OfflinePlaylists
 import com.lilybloom.music.ui.replay.ReplayShareSheet
@@ -368,7 +370,7 @@ libraryCardMenu?.let { item ->
             Modifier
                 .width(300.dp)
                 .then(
-                    if (LocalLiquidGlassEnabled.current) Modifier.liquidGlass(shape)
+                    if (LocalLiquidGlassEnabled.current) Modifier.liquidGlass(shape, mode = LiquidGlassMaterialMode.LIGHT_LENS, reach = LiquidGlassReach.LIGHT_REFRACTION)
                     else Modifier.background(MaterialTheme.colorScheme.surface, shape),
                 )
                 .padding(10.dp),

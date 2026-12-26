@@ -34,6 +34,8 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.components.LiquidGlassMaterialMode
+import com.lilybloom.music.ui.components.LiquidGlassReach
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
@@ -136,7 +138,7 @@ internal fun Modifier.roomGlass(
 ): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     return if (LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur) {
-        this.liquidGlass(shape)
+        this.liquidGlass(shape, mode = LiquidGlassMaterialMode.BLURRED, reach = LiquidGlassReach.BACKDROP_BLUR)
     } else {
         this.lightweightLiquidGlass(shape, fallbackColor, glassAlpha)
     }

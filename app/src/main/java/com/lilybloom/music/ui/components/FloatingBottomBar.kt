@@ -213,6 +213,8 @@ fun FloatingBottomBar(
                             x = previewIndex * tabStepPx + tabWidthPx / 2f - rowSize.width / 2f,
                             y = 0f),
                         mergeSize = Size(tabWidthPx, rowSize.height.toFloat()),
+                        mode = LiquidGlassMaterialMode.FULL_LENS,
+                        reach = LiquidGlassReach.PRESS_LENS,
                     )
                 } else {
                     Modifier.optimizedHazeEffect(

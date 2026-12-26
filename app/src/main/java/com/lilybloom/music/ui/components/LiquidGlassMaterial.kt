@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
 import com.lilybloom.music.ui.components.backdrop.effects.blur
 import com.lilybloom.music.ui.components.backdrop.effects.colorControls
+import com.lilybloom.music.ui.components.backdrop.effects.lens
 import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
 import com.lilybloom.music.ui.components.backdrop.highlight.HighlightElement
@@ -146,6 +147,9 @@ fun Modifier.liquidGlass(
     touch: Offset = Offset.Zero,
     mergeCenter: Offset = Offset.Zero,
     mergeSize: Size = Size.Zero,
+    mode: LiquidGlassMaterialMode = LiquidGlassMaterialMode.FULL_LENS,
+    reach: LiquidGlassReach = LiquidGlassReach.FULL_REFRACTION,
+    paneParams: LiquidGlassPaneParams = LiquidGlassPaneParams(),
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -172,6 +176,25 @@ fun Modifier.liquidGlass(
     }
     val governorQuality = GlassGovernor.quality
     val weakTier = rememberWeakGlassTier()
+    val lensOwner = remember { Any() }
+    val pressLensActive = press > 0.01f && reach == LiquidGlassReach.PRESS_LENS
+    DisposableEffect(lensOwner, pressLensActive) {
+        if (pressLensActive) LiquidGlassLensClaims.claim(lensOwner)
+        onDispose { LiquidGlassLensClaims.release(lensOwner) }
+    }
+    val effectiveMode = LiquidGlassMaterialPolicy.resolve(
+        requested = mode,
+        reach = reach,
+        glassEnabled = LocalLiquidGlassEnabled.current,
+        sdkInt = Build.VERSION.SDK_INT,
+        reduceDynamicBlur = reduceDynamicBlur,
+        glassPerformance = glassPerformance,
+        weakTier = weakTier,
+        governorQuality = governorQuality,
+        hasBackdrop = true,
+        pressLensClaimedByOther = pressLensActive &&
+            LiquidGlassLensClaims.claimedByOther(lensOwner),
+    )
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val liveExport = LocalGlassLiveExport.current && exportedBackdrop != null
@@ -202,14 +225,15 @@ fun Modifier.liquidGlass(
     val blurPx = blurRadiusPx * material.blurScale * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val hasLens = !glassPerformance && governorQuality > 0 &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val edgeWidthPx = with(density) { paneParams.edgeWidthDp.dp.toPx() } * resolutionScale
+    val hasLens = effectiveMode == LiquidGlassMaterialMode.LIGHT_LENS ||
+        effectiveMode == LiquidGlassMaterialMode.FULL_LENS
     val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
         Color(0xFF121212)
     }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = paneParams.surfaceAlpha.coerceIn(0f, 1f))
 
     val shapeLambda = remember(shape) { { shape } }
     val sharedEffects: BackdropEffectScope.() -> Unit = remember(blurPx) {
@@ -225,9 +249,17 @@ fun Modifier.liquidGlass(
     }
     val effects: BackdropEffectScope.() -> Unit =
         remember(lensHeightPx, lensAmountPx, hasLens, staticCache, material, press,
-            touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier, governorQuality, liveExport) {
+            touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier, governorQuality, liveExport, effectiveMode, paneParams, edgeWidthPx) {
         {
-            if (hasLens) {
+            if (effectiveMode == LiquidGlassMaterialMode.LIGHT_LENS) {
+                // One backdrop sampling, thin edge, clear centre, no dispersion.
+                lens(
+                    refractionHeight = edgeWidthPx,
+                    refractionAmount = lensAmountPx * paneParams.refractionAmount.coerceAtLeast(0f),
+                    depthEffect = false,
+                    chromaticAberration = false,
+                )
+            } else if (effectiveMode == LiquidGlassMaterialMode.FULL_LENS) {
                 qwea0Lens(
                     bevel = lensHeightPx * 2f,
                     refract = lensAmountPx * 2f,
@@ -277,6 +309,10 @@ fun Modifier.liquidGlass(
         { drawRect(color = surfaceTintColor, size = size) }
     }
 
+    if (effectiveMode == LiquidGlassMaterialMode.SOLID) {
+        return background(surfaceTintColor, shape)
+            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    }
     return drawBackdrop(
         backdrop = backdrop,
         shape = shapeLambda,

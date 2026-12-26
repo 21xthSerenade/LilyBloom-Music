@@ -170,6 +170,8 @@ import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.components.LiquidGlassMaterialMode
+import com.lilybloom.music.ui.components.LiquidGlassReach
 import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
@@ -462,7 +464,7 @@ internal fun glassStageInk(style: GlassStageStyle): Color =
 internal fun Modifier.glassStageSheet(shape: RoundedCornerShape): Modifier {
     val glassOn = LocalLiquidGlassEnabled.current
     return if (glassOn) {
-        liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f))
+        liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f), mode = LiquidGlassMaterialMode.LIGHT_LENS, reach = LiquidGlassReach.LIGHT_REFRACTION)
     } else {
         background(MaterialTheme.colorScheme.surface, shape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), shape)
