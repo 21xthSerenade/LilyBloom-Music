@@ -104,7 +104,7 @@ private fun rememberStripRtl(
     trackKey: String,
     clock: MutableLongState,
 ): Boolean {
-    val index by remember(lines) {
+    val index by remember(lines, clock) {
         derivedStateOf { lyricActiveLineIndex(lines, clock.longValue, { it.timeMs }) }
     }
     val current = lines.getOrNull(index)

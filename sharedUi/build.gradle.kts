@@ -62,6 +62,7 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation("junit:junit:4.13.2")
+            implementation("org.jetbrains.compose.ui:ui-test-junit4:$cmp")
         }
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.9.3")
