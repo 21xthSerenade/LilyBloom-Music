@@ -7,13 +7,62 @@ import com.lilybloom.music.data.innertube.InnerTubeXResolver
 import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.innertube.newPipeVideo
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * One in-flight fetch per key, joined by every later asker for the same
+ * key instead of fetched again in series. The entry leaves when the fetch
+ * settles, success or failure, so a later ask retries honestly; [clear]
+ * drops the join table without cancelling fetches already running, and a
+ * cleared fetch settling later never evicts its replacement.
+ *
+ */
+internal class SingleFlight<K, V>(private val scope: CoroutineScope) {
+    private val inFlight = HashMap<K, Deferred<V>>()
+
+    fun join(key: K, fetch: suspend () -> V): Deferred<V> = synchronized(inFlight) {
+        inFlight[key]?.let { return@synchronized it }
+        val deferred = scope.async { fetch() }
+        inFlight[key] = deferred
+        deferred.invokeOnCompletion {
+            synchronized(inFlight) {
+                if (inFlight[key] === deferred) inFlight.remove(key)
+            }
+        }
+        deferred
+    }
+
+    fun clear() = synchronized(inFlight) { inFlight.clear() }
+}
+
+/**
+ * [videoId]'s picture at [cap], fetched once however many askers arrive
+ * while it is in flight: a prefetch started before the Video tap and the
+ * load the tap triggers are the same fetch, not two in series. The answer
+ * is cached under its exact height, so the load that joins late, or the
+ * next play, reuses the HD stream the prefetch warmed. A fetch from
+ * before a resolver-session turnover neither joins nor re-caches.
+ */
+internal fun MusicVideoEngine.resolveSingleFlight(
+    videoId: String,
+    cap: Int,
+): Deferred<InnerTubeXResolver.VideoStream?> {
+    val epoch = resolveEpoch
+    return resolveInFlight.join(videoId to cap) {
+        resolve(videoId, cap)?.also { stream ->
+            if (epoch == resolveEpoch) {
+                streams[videoId to cap] = stream to System.currentTimeMillis()
+            }
+        }
+    }
+}
 
 /**
  * [videoId]'s picture, asked plainly and then — when that found nothing —
@@ -151,21 +200,17 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
     }?.also { ageGated += videoId }
 }
 
-/** Warm the paired picture stream before the listener asks for Video. */
+/**
+ * Warm the paired picture stream before the listener asks for Video, at
+ * the height the full player will ask for (held, step-down ceiling, or
+ * Auto), never the mini surface's: a 144p warm-up is discarded by the
+ * full player's load. Nobody awaits it here; a load arriving while it is
+ * in flight joins the same fetch and takes its answer or its failure,
+ * and a failure nobody joined is simply not cached, so the explicit
+ * Video tap asks again and reports honestly.
+ */
 fun MusicVideoEngine.prefetch(videoId: String) {
-    val cap = capFor(videoId)
-    if (cachedStream(videoId, cap) != null || !prefetching.add(videoId)) return
-    scope.launch {
-        try {
-            resolve(videoId, cap)?.let {
-                streams[videoId] = Triple(it, cap, System.currentTimeMillis())
-            }
-        } catch (c: CancellationException) {
-            throw c
-        } catch (_: Exception) {
-            // The explicit Video tap resolves again and reports honestly.
-        } finally {
-            prefetching.remove(videoId)
-        }
-    }
+    val cap = capFor(videoId, ignoreMiniSurface = true)
+    if (cachedStream(videoId, cap) != null) return
+    resolveSingleFlight(videoId, cap)
 }

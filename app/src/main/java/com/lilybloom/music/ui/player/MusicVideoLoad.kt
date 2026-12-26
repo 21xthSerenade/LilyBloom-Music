@@ -35,7 +35,7 @@ internal fun MusicVideoEngine.load(videoId: String) {
     loadJob = scope.launch {
         val stream = try {
             cachedStream(videoId, cap)
-                ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+                ?: resolveSingleFlight(videoId, cap).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: StreamResolveException) {
@@ -124,6 +124,11 @@ internal fun MusicVideoEngine.load(videoId: String) {
         exo.setMediaSource(source, start + seekLeadMs)
         exo.playWhenReady = controller?.isPlaying == true
         exo.prepare()
+        // Confirm the frame from the load itself, not only from a surface
+        // claim: the surface may already be claimed, and a decoder that
+        // never re-fires onRenderedFirstFrame would otherwise sit under
+        // the watchdog until it tears a working picture down.
+        top()?.let { markFrameWhenReady(it, exo) }
         startWatchdog(videoId, generation)
         lastSeekAt = System.currentTimeMillis()
         seekStartedAt = lastSeekAt
@@ -154,12 +159,12 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
             loadedProfile?.let { refused.getOrPut(videoId) { HashSet() } += it }
             stepDown[videoId] = nextCap
             TrackLog.w(TAG, "video: no first frame; retrying at ${nextCap}p with a fresh stream", about = videoId)
-            streams.remove(videoId)
+            removeStreams(videoId)
             load(videoId)
         } else if (retries == 0) {
             watchdogRetried[videoId] = 1
             TrackLog.w(TAG, "video: no first frame; retrying with a fresh stream", about = videoId)
-            streams.remove(videoId)
+            removeStreams(videoId)
             load(videoId)
         } else {
             TrackLog.w(TAG, "video: no first frame after retry; showing artwork", about = videoId)
@@ -169,12 +174,17 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
 }
 
 internal fun MusicVideoEngine.cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
-    val (stream, askedFor, at) = streams[videoId] ?: return null
-    if (askedFor != cap || System.currentTimeMillis() - at > STREAM_TTL_MS) {
-        streams.remove(videoId)
+    val (stream, at) = streams[videoId to cap] ?: return null
+    if (System.currentTimeMillis() - at > STREAM_TTL_MS) {
+        streams.remove(videoId to cap)
         return null
     }
     return stream
+}
+
+/** Every height cached for [videoId] goes: the next ask is a fresh stream. */
+internal fun MusicVideoEngine.removeStreams(videoId: String) {
+    streams.keys.removeAll { it.first == videoId }
 }
 
 internal fun MusicVideoEngine.unload() {
@@ -182,6 +192,8 @@ internal fun MusicVideoEngine.unload() {
     sourceGeneration = -1
     watchdogJob?.cancel()
     watchdogJob = null
+    frameConfirmationJob?.cancel()
+    frameConfirmationJob = null
     loadJob?.cancel()
     loadJob = null
     syncJob?.cancel()

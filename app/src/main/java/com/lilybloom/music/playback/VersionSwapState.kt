@@ -55,6 +55,14 @@ fun shouldRestoreSwapVolume(
 fun shouldPublishSwapRejection(generation: Int, currentGeneration: Int): Boolean =
     generation == currentGeneration
 
+/**
+ * The pending swap has landed in playback: the playing row is the target.
+ * The UI settles on this even when the media-item transition callback was
+ * missed, because the player state still reports the new row.
+ */
+fun pendingSwapLanded(pendingTargetId: String?, playingId: String?): Boolean =
+    pendingTargetId != null && pendingTargetId == playingId
+
 /** What an Audio/Video tap may do right now. */
 enum class VersionTapAction {
     Proceed, Blocked, AlreadyThere, ClearLandedAndProceed, ReversePendingAndProceed,

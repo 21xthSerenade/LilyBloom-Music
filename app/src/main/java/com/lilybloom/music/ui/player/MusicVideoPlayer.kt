@@ -59,6 +59,10 @@ object MusicVideoEngine {
     internal var loadedId: String? = null
     internal var loadJob: Job? = null
     internal var watchdogJob: Job? = null
+    internal var frameConfirmationJob: Job? = null
+
+    /** First frame already confirmed for a load generation, exactly once. */
+    internal val firstFrameGate = FirstFrameGate()
 
     /** Which load attempt is current, bumped by every load and unload. */
     internal var loadGeneration = 0
@@ -82,9 +86,20 @@ object MusicVideoEngine {
     /** How far ahead of the audio a seek is aimed: what the last one took to land. */
     internal var seekLeadMs = 250L
 
-    /** Resolved streams by video: the stream, the height it was asked at, and when. */
-    internal val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
-    internal val prefetching = HashSet<String>()
+    /**
+     * Resolved streams by video and the height asked at, with when: a mini
+     * player's 144p answer never evicts the full player's HD one, and the
+     * reverse never serves a height nobody asked for.
+     */
+    internal val streams =
+        LinkedHashMap<Pair<String, Int>, Pair<InnerTubeXResolver.VideoStream, Long>>()
+
+    /** Resolves in flight, joined by prefetch and load alike: one fetch per ask. */
+    internal val resolveInFlight =
+        SingleFlight<Pair<String, Int>, InnerTubeXResolver.VideoStream?>(scope)
+
+    /** Bumped when the resolver session turns over, so a stale fetch cannot re-cache. */
+    internal var resolveEpoch = 0
 
     /** One-time progressive-video generations in the shared song-cache pool. */
     internal val oneTime = OneTimeVideoLifecycle(STREAM_TTL_MS)
@@ -116,6 +131,8 @@ object MusicVideoEngine {
                 networkRetried.clear()
                 _unavailable.value = emptySet()
                 streams.clear()
+                resolveEpoch++
+                resolveInFlight.clear()
                 refused.clear()
                 refresh()
             }
@@ -211,13 +228,8 @@ object MusicVideoEngine {
 
     internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-            if (!sourceIsCurrent()) return
-            _frameOn.value = top()
-            _shownVideoId.value = loadedId
-            oneTimeFirstFrame()
-            loadedId?.let { diag(it, "first-frame", "frame rendered ${player?.videoSize?.width}x${player?.videoSize?.height}") }
-            loadedId?.let { watchdogRetried.remove(it) }
-            watchdogJob?.cancel()
+            val id = loadedId ?: return
+            confirmFirstFrame(top(), id, loadGeneration, "frame rendered")
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -248,7 +260,7 @@ object MusicVideoEngine {
                     generateSequence<Throwable>(error) { it.cause }.drop(1)
                         .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
             )
-            streams.remove(id)
+            removeStreams(id)
             oneTimeFailed()
             val profile = loadedProfile
             if (profile != null && isRefusal(error)) {
@@ -294,7 +306,7 @@ object MusicVideoEngine {
         }?.apply()
         _quality.value = _quality.value.copy(held = height)
         val id = loadedId ?: return
-        streams.remove(id)
+        removeStreams(id)
         stepDown.remove(id)
         load(id)
     }

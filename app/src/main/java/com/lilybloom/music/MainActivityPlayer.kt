@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -19,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.data.listentogether.ListenTogether
+import com.lilybloom.music.island.DynamicIslandController
+import com.lilybloom.music.island.islandPlayerSuppressed
 import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.LikeStatus
 import com.lilybloom.music.data.model.PlaybackSourceType
@@ -64,6 +67,18 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
+    // Glass Stage and the landscape Classic player are the picture; the
+    // island steps aside on this explicit signal, not the foreground
+    // flag that races rotation and the Glass Stage dialog. Portrait
+    // never suppresses, and leaving the player clears it.
+    val islandSuppressed = islandPlayerSuppressed(
+        showGlassStage = showGlassStage,
+        playerLandscape = windowWidth > windowHeight,
+    )
+    DisposableEffect(islandSuppressed) {
+        DynamicIslandController.setPlayerSuppressed(islandSuppressed)
+        onDispose { DynamicIslandController.setPlayerSuppressed(false) }
+    }
     // Each surface displays its own row; playback truth is shared.
     fun displayedFor(surface: PlayerSurface): Song {
         val effective = surfaceDisplayedSong(

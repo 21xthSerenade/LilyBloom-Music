@@ -27,6 +27,9 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.download.SavedCollection
 import com.lilybloom.music.playback.PlayerState
+import com.lilybloom.music.playback.pendingSwapLanded
+import com.lilybloom.music.ui.player.MusicVideoEngine
+import com.lilybloom.music.ui.player.refresh
 import com.lilybloom.music.ui.MainViewModel
 import com.lilybloom.music.ui.VersionPairState
 import com.lilybloom.music.ui.components.BrowseTarget
@@ -215,12 +218,19 @@ internal fun PendingVersionEffects(
     LaunchedEffect(player.song?.videoId, player.song?.queueEntryId) {
         val actualId = player.song?.videoId
         val actualEntryId = player.song?.queueEntryId
+        // A landed swap refreshes the picture engine from here, not only
+        // from onMediaItemTransition: if that callback was missed, the
+        // player state reporting the target row is still the landing, and
+        // without this the new version never asks for its picture (or the
+        // old picture never unloads on the way back to Audio).
+        val swapLanded = pendingSwapLanded(pendingVersionTargetIdState.value, actualId)
         if (pendingVersionTargetIdState.value != null &&
-            (actualId == pendingVersionTargetIdState.value ||
+            (swapLanded ||
                 (actualId != pendingVersionSourceIdState.value && actualId != pendingVersionTargetIdState.value))
         ) {
             playbackActions.clearPendingVersion()
         }
+        if (swapLanded) MusicVideoEngine.refresh()
         if (optimisticVersionSongState.value?.videoId == player.song?.videoId ||
             (optimisticVersionSongState.value != null && player.song?.videoId != convertedAudioIdState.value && player.song?.videoId != convertedVideoIdState.value && player.song?.videoId != keepVideoIdState.value)
         ) {

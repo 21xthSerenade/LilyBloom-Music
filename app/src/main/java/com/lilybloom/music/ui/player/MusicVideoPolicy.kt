@@ -119,14 +119,38 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     load(song.videoId)
 }
 
-/** The height asked for: the held one, else what Auto opens at for this connection. */
-internal fun MusicVideoEngine.capFor(videoId: String): Int {
-    if (surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) return MINI_HEIGHT
-    val metered = AppSettings.meteredConnection.value == true
-    val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
-    val ceiling = stepDown[videoId]
-    val held = _quality.value.held ?: return if (ceiling != null) minOf(auto, ceiling) else auto
-    return if (ceiling != null) minOf(held, ceiling) else held
+/**
+ * The full player's height: the held one, else Auto for this connection,
+ * never above a step-down ceiling. Pure, so the prefetch ask and the load
+ * ask can be proven to agree.
+ */
+internal fun fullPlayerCap(
+    held: Int?,
+    stepDownCeiling: Int?,
+    metered: Boolean,
+    autoHeight: Int,
+    meteredHeight: Int,
+): Int {
+    val wanted = held ?: if (metered) meteredHeight else autoHeight
+    return if (stepDownCeiling != null) minOf(wanted, stepDownCeiling) else wanted
+}
+
+/**
+ * The height asked for. A lone mini surface asks small; [ignoreMiniSurface]
+ * asks what the full player will ask, which is what a prefetch warms: a
+ * 144p prefetch is discarded by the 720p load and the fetch runs twice.
+ */
+internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean = false): Int {
+    if (!ignoreMiniSurface && surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) {
+        return MINI_HEIGHT
+    }
+    return fullPlayerCap(
+        held = _quality.value.held,
+        stepDownCeiling = stepDown[videoId],
+        metered = AppSettings.meteredConnection.value == true,
+        autoHeight = AUTO_HEIGHT,
+        meteredHeight = METERED_HEIGHT,
+    )
 }
 
 /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */

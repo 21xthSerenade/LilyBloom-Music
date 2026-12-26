@@ -18,6 +18,26 @@ import kotlin.math.abs
 import com.lilybloom.music.island.DynamicIslandEngine.Companion.COVER_PX
 
 
+/** Glass Stage, or the Classic player turned landscape, suppresses the island. */
+internal fun islandPlayerSuppressed(showGlassStage: Boolean, playerLandscape: Boolean): Boolean =
+    showGlassStage || playerLandscape
+
+/** Whether the island window may be up at all. */
+internal fun dynamicIslandShouldShow(
+    songPresent: Boolean,
+    stopped: Boolean,
+    idleEligible: Boolean,
+    idleHidden: Boolean,
+    shadeHidden: Boolean,
+    foreground: Boolean,
+    playerSuppressed: Boolean,
+): Boolean = songPresent &&
+    (!stopped || idleEligible) &&
+    !idleHidden &&
+    !shadeHidden &&
+    !foreground &&
+    !playerSuppressed
+
 internal fun DynamicIslandEngine.refresh() {
     if (!morphRunning && (progress <= 0f || progress >= 1f)) {
         setMorphLayers(false)
@@ -103,11 +123,15 @@ internal fun DynamicIslandEngine.refresh() {
             idleEligibleMediaId = null
         }
     }
-    val shouldShow = song != null &&
-        (!stopped || mediaId == idleEligibleMediaId) &&
-        !idleHidden &&
-        !shadeHidden &&
-        !foreground
+    val shouldShow = dynamicIslandShouldShow(
+        songPresent = song != null,
+        stopped = stopped,
+        idleEligible = mediaId == idleEligibleMediaId,
+        idleHidden = idleHidden,
+        shadeHidden = shadeHidden,
+        foreground = foreground,
+        playerSuppressed = DynamicIslandController.playerSuppressed.value,
+    )
     if (!shouldShow) {
         if (song == null || idleHidden) {
             expanded = false

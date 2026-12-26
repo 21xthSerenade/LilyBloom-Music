@@ -54,19 +54,75 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
     }
 }
 
-/** A decoder handed a new surface mid-stream may not re-fire onRenderedFirstFrame. */
+/**
+ * Exactly one first-frame confirmation per load generation, whichever
+ * signal arrives first: the decoder's rendered-frame callback or the
+ * ready-state poll. A stale generation, or a different video than the one
+ * loaded, never confirms.
+ */
+internal class FirstFrameGate {
+    private var confirmedGeneration = -1
+
+    fun tryConfirm(generation: Int, currentGeneration: Int, loadedId: String?, id: String): Boolean {
+        if (generation != currentGeneration || loadedId != id) return false
+        if (confirmedGeneration == generation) return false
+        confirmedGeneration = generation
+        return true
+    }
+
+    fun isConfirmed(generation: Int): Boolean = confirmedGeneration == generation
+}
+
+/**
+ * The one place a first frame becomes real: shown, one-time cache ready,
+ * watchdog stood down. Both the rendered-frame callback and the
+ * ready-state poll land here, and the gate keeps it to once per load, so
+ * the one-time successor is warmed once, not once per signal.
+ */
+internal fun MusicVideoEngine.confirmFirstFrame(
+    view: TextureView?,
+    id: String,
+    generation: Int,
+    how: String,
+): Boolean {
+    if (!sourceIsCurrent()) return false
+    if (!firstFrameGate.tryConfirm(generation, loadGeneration, loadedId, id)) return false
+    _frameOn.value = view ?: top()
+    _shownVideoId.value = id
+    oneTimeFirstFrame()
+    diag(id, "first-frame", "$how ${player?.videoSize?.width}x${player?.videoSize?.height}")
+    watchdogRetried.remove(id)
+    watchdogJob?.cancel()
+    watchdogJob = null
+    frameConfirmationJob?.cancel()
+    frameConfirmationJob = null
+    return true
+}
+
+/**
+ * A decoder handed a new surface mid-stream may not re-fire
+ * onRenderedFirstFrame, and a fresh prepare may land its frame before any
+ * surface claim polls for it. Poll the ready state until the frame is
+ * confirmed or the load moves on; one poll at a time, superseded by the
+ * next claim or load.
+ */
 internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
     val id = loadedId ?: return
     val generation = loadGeneration
-    scope.launch {
-        repeat(20) {
+    if (firstFrameGate.isConfirmed(generation)) {
+        if (top() === view) _frameOn.value = view
+        return
+    }
+    frameConfirmationJob?.cancel()
+    frameConfirmationJob = scope.launch {
+        repeat(40) {
             delay(300L)
-            if (top() !== view || _frameOn.value === view) return@launch
-            if (loadedId != id || generation != loadGeneration || !sourceIsCurrent()) return@launch
+            if (top() !== view) return@launch
+            if (loadedId != id || generation != loadGeneration || !sourceIsCurrent()) {
+                return@launch
+            }
             if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
-                _frameOn.value = view
-                _shownVideoId.value = id
-                watchdogJob?.cancel()
+                confirmFirstFrame(view, id, generation, "frame ready")
                 return@launch
             }
         }

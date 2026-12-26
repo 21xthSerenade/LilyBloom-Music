@@ -284,6 +284,11 @@ internal class DynamicIslandEngine(
                 }
             }
             scope.launch {
+                DynamicIslandController.playerSuppressed.collect {
+                    runCatching { refresh() }
+                }
+            }
+            scope.launch {
                 AppSettings.themeMode.collect {
                     runCatching {
                         rebuild()

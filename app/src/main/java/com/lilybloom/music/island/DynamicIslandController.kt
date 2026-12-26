@@ -27,6 +27,22 @@ object DynamicIslandController {
     /** True while any LilyBloom activity is started, so the island can step aside. */
     val appForeground: StateFlow<Boolean> = _appForeground.asStateFlow()
 
+    private val _playerSuppressed = MutableStateFlow(false)
+
+    /**
+     * True while the full player itself is the picture: Glass Stage up, or
+     * the Classic player in landscape. Set explicitly by the player
+     * composition and cleared when it leaves, because the foreground flag
+     * races exactly there (rotation, the Glass Stage dialog) and the
+     * overlay would draw over the player it belongs to. Portrait and
+     * outside-the-player never set it.
+     */
+    val playerSuppressed: StateFlow<Boolean> = _playerSuppressed.asStateFlow()
+
+    fun setPlayerSuppressed(suppressed: Boolean) {
+        _playerSuppressed.value = suppressed
+    }
+
     @Volatile
     private var watchingForeground = false
 
