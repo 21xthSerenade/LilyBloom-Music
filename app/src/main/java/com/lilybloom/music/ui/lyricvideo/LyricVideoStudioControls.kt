@@ -252,7 +252,7 @@ internal fun SignedPercentSliderRow(
             },
             onValueChangeFinished = { onValueChangeFinished(local) },
             valueRange = valueRange,
-            centreMark = true,
+            zeroValue = if (valueRange.start < 0f && valueRange.endInclusive > 0f) 0f else null,
             bubbleLabel = if (percent > 0) "+$percent%" else "$percent%",
         )
     }

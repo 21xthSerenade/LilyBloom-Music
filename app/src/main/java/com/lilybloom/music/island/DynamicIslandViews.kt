@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
-import android.animation.ValueAnimator
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -176,23 +175,8 @@ internal class SeekView(context: Context) : View(context) {
             }
         }
 
+    /** Scrub state only; the wave has no thumb and nothing animates on press. */
     var scrubbing: Boolean = false
-        set(value) {
-            if (field == value) return
-            field = value
-            pressAnimator?.cancel()
-            pressAnimator = ValueAnimator.ofFloat(pressAmount, if (value) 1f else 0f).apply {
-                duration = 180L
-                addUpdateListener {
-                    pressAmount = it.animatedValue as Float
-                    invalidate()
-                }
-                start()
-            }
-        }
-
-    private var pressAmount = 0f
-    private var pressAnimator: ValueAnimator? = null
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -204,20 +188,23 @@ internal class SeekView(context: Context) : View(context) {
         val centreY = height / 2f
         when (style) {
             IslandProgressStyle.THIN, IslandProgressStyle.THICK -> {
+                // Wavy progress wears no thumb: the wave ends at
+                // width * fraction and the flat remainder runs to the end.
                 val stroke = (if (style == IslandProgressStyle.THICK) 4f else 3f) * density
-                val thumbWidth = 3.5f * density
-                val thumbHeight = minOf(height.toFloat(), 16f * density)
-                val left = thumbWidth / 2f
-                val right = width - thumbWidth / 2f
-                val thumbX = left + (right - left) * fraction
+                val left = stroke / 2f
+                val right = width - stroke / 2f
+                val waveEnd = (width * fraction).coerceIn(left, right.coerceAtLeast(left))
                 paint.style = Paint.Style.STROKE
                 paint.strokeCap = Paint.Cap.ROUND
                 paint.strokeWidth = stroke
                 paint.color = trackColor
-                if (thumbX < right) {
-                    canvas.drawLine(thumbX, centreY, right, centreY, paint)
+                if (fraction <= 0f || waveEnd < right) {
+                    canvas.drawLine(
+                        if (fraction > 0f) waveEnd else left,
+                        centreY, right, centreY, paint,
+                    )
                 }
-                if (thumbX > left) {
+                if (fraction > 0f) {
                     val amplitude = 2.4f * density * if (playing) 1f else 0.45f
                     val wavelength = 34f * density
                     val phase = if (playing) {
@@ -233,8 +220,8 @@ internal class SeekView(context: Context) : View(context) {
                         centreY + amplitude *
                             sin((x / wavelength) * 2f * PI.toFloat() - phase),
                     )
-                    while (x < thumbX) {
-                        x = (x + 4f * density).coerceAtMost(thumbX)
+                    while (x < waveEnd) {
+                        x = (x + 4f * density).coerceAtMost(waveEnd)
                         path.lineTo(
                             x,
                             centreY + amplitude *
@@ -244,19 +231,6 @@ internal class SeekView(context: Context) : View(context) {
                     paint.color = progressColor
                     canvas.drawPath(path, paint)
                 }
-                paint.style = Paint.Style.FILL
-                paint.color = progressColor
-                canvas.drawRoundRect(
-                    RectF(
-                        thumbX - thumbWidth / 2f,
-                        centreY - thumbHeight / 2f,
-                        thumbX + thumbWidth / 2f,
-                        centreY + thumbHeight / 2f,
-                    ),
-                    thumbWidth / 2f,
-                    thumbWidth / 2f,
-                    paint,
-                )
             }
             IslandProgressStyle.DOTS -> {
                 val dots = 24

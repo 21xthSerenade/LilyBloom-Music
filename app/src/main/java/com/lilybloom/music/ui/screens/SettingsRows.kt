@@ -185,7 +185,7 @@ internal fun SliderRow(
             valueRange = valueRange,
             steps = steps,
             bubbleLabel = value,
-            centreMark = valueRange.start < 0f && valueRange.endInclusive > 0f,
+            zeroValue = if (valueRange.start < 0f && valueRange.endInclusive > 0f) 0f else null,
             modifier = Modifier.padding(start = ICON_TILE + ICON_GAP),
         )
     }

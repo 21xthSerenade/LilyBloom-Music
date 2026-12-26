@@ -23,7 +23,9 @@ import androidx.core.view.WindowInsetsCompat
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
-import com.lilybloom.music.ui.components.LiquidGlassSeekBarThumbDrawable
+import com.lilybloom.music.ui.components.PlainSeekBarThumbDrawable
+import com.lilybloom.music.ui.components.PlainSeekBarTrackDrawable
+import com.lilybloom.music.ui.player.SliderGeometry
 
 /**
  * Ambient's own full-screen customizer: a live preview over tabbed controls.
@@ -376,16 +378,15 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         addView(SeekBar(context).apply {
             max = range.last - range.first
             progress = value - range.first
-            progressTintList = ColorStateList(
-                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-                intArrayOf(0x5934C759, 0xFF34C759.toInt()),
-            )
-            thumb = LiquidGlassSeekBarThumbDrawable(
+            progressDrawable = PlainSeekBarTrackDrawable(
                 resources.displayMetrics.density,
-                style.glassEnabled,
-            ).apply {
-                fraction = if (max > 0) progress.toFloat() / max else 0f
-            }
+                zeroFraction = SliderGeometry.zeroFraction(
+                    0f,
+                    range.first.toFloat(),
+                    range.last.toFloat(),
+                ),
+            )
+            thumb = PlainSeekBarThumbDrawable(resources.displayMetrics.density)
             splitTrack = false
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -393,8 +394,6 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             ).apply { bottomMargin = dp(4) }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                    (bar.thumb as? LiquidGlassSeekBarThumbDrawable)?.fraction =
-                        if (bar.max > 0) progress.toFloat() / bar.max else 0f
                     if (!fromUser) return
                     val next = progress + range.first
                     valueLabel.text = format(next)

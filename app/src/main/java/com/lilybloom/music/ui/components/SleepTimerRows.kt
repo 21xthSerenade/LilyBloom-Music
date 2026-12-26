@@ -208,7 +208,6 @@ private fun CustomSleepTimerPage(
                 idleHeight = 6.dp,
                 activeHeight = 10.dp,
                 activeColor = Color(0xFF34C759),
-                roundGlassThumb = true,
                 inactiveColor = foreground.copy(alpha = 0.26f),
                 modifier = Modifier.weight(1f),
             )

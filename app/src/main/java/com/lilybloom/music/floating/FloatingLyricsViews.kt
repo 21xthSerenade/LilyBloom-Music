@@ -7,10 +7,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
-import android.animation.ValueAnimator
-import android.view.animation.OvershootInterpolator
-import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.drawLiquidGlassRoundViewThumb
+import com.lilybloom.music.ui.components.drawPlainSliderKnobView
+import com.lilybloom.music.ui.player.SliderGeometry
 
 /** The popup's corner resize grip: a small triangle of dots. */
 internal class FloatingResizeHandleView(context: Context) : View(context) {
@@ -65,32 +63,6 @@ internal class FloatingSeekView(context: Context) : View(context) {
     var trackColor: Int = Color.GRAY
     var progressColor: Int = Color.WHITE
     var thumbColor: Int = Color.WHITE
-    private var scrubbing = false
-    private var pressAmount = 0f
-    private var pressAnimator: ValueAnimator? = null
-
-    private fun setScrubbing(value: Boolean) {
-        if (scrubbing == value) return
-        scrubbing = value
-        pressAnimator?.cancel()
-        if (AppSettings.reduceAnimation.value) {
-            pressAmount = if (value) 1f else 0f
-            invalidate()
-            return
-        }
-        // Overshoot both ways: inflate the round thumb on tap, rebound
-        // past the round thumb on release, then settle.
-        pressAnimator = ValueAnimator.ofFloat(pressAmount, if (value) 1f else 0f).apply {
-            duration = if (value) 300L else 440L
-            interpolator = OvershootInterpolator(2.4f)
-            addUpdateListener {
-                pressAmount = it.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
-    }
-
     /** Fraction under the finger, and whether the finger has lifted. */
     var onScrub: ((Float, Boolean) -> Unit)? = null
 
@@ -102,47 +74,36 @@ internal class FloatingSeekView(context: Context) : View(context) {
         super.onDraw(canvas)
         val density = resources.displayMetrics.density
         val centreY = height / 2f
-        val inset = 8f * density
-        val left = inset
-        val right = width - inset
+        val knob = SliderGeometry.KNOB_DIAMETER_DP * density
+        val left = SliderGeometry.trackStart(knob)
+        val right = SliderGeometry.trackEnd(width.toFloat(), knob)
         if (right <= left) return
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 4f * density
         paint.color = trackColor
         canvas.drawLine(left, centreY, right, centreY, paint)
-        val progressX = left + (right - left) * fraction
+        val centreX = SliderGeometry.centre(width.toFloat(), fraction, knob)
         if (fraction > 0f) {
             paint.color = progressColor
-            canvas.drawLine(left, centreY, progressX, centreY, paint)
+            canvas.drawLine(left, centreY, centreX, centreY, paint)
         }
-        val roundWidth = 18f * density
-        val morphWidth = roundWidth * (1f + 0.07f * pressAmount.coerceIn(-0.18f, 1.18f))
-        val roundCentreX = progressX.coerceIn(
-            morphWidth / 2f,
-            (width - morphWidth / 2f).coerceAtLeast(morphWidth / 2f),
-        )
-        val frost = (0.2126f * Color.red(thumbColor) + 0.7152f * Color.green(thumbColor) +
+        val lightTheme = (0.2126f * Color.red(thumbColor) + 0.7152f * Color.green(thumbColor) +
             0.0722f * Color.blue(thumbColor)) / 255f < 0.5f
-        drawLiquidGlassRoundViewThumb(
-            canvas, paint, roundCentreX, centreY,
-            roundWidth, 18f * density,
-            4f * density, progressColor,
-            Color.argb(maxOf(Color.alpha(trackColor), 77), Color.red(trackColor),
-                Color.green(trackColor), Color.blue(trackColor)),
-            if (fraction <= 0f) left - roundCentreX else -roundWidth / 2f,
-            if (fraction >= 1f) roundWidth / 2f else progressX - roundCentreX,
-            frost, AppSettings.liquidGlass.value, pressAmount, density,
+        drawPlainSliderKnobView(
+            canvas, paint, centreX, centreY,
+            knob / 2f, lightTheme, density,
         )
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val density = resources.displayMetrics.density
-        val inset = 8f * density
-        val usable = (width - inset * 2f).coerceAtLeast(1f)
-        val touched = ((event.x - inset) / usable).coerceIn(0f, 1f)
+        val touched = SliderGeometry.fractionAt(
+            width.toFloat(),
+            event.x,
+            SliderGeometry.KNOB_DIAMETER_DP * density,
+        )
         return when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                setScrubbing(true)
                 parent?.requestDisallowInterceptTouchEvent(true)
                 fraction = touched
                 onScrub?.invoke(touched, false)
@@ -154,7 +115,6 @@ internal class FloatingSeekView(context: Context) : View(context) {
                 true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                setScrubbing(false)
                 fraction = touched
                 onScrub?.invoke(touched, true)
                 performClick()

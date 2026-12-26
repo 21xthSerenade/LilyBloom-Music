@@ -111,7 +111,7 @@ internal fun AmbientPercentSliderRow(
         range = AmbientStyle.MIN_PERCENT..AmbientStyle.MAX_PERCENT,
         format = { AmbientStyleRender.signedPercentLabel(it) },
         onValue = onPercent,
-        centreMark = true,
+        zeroValue = 0f,
     )
 }
 
@@ -142,7 +142,7 @@ internal fun AmbientValueSliderRow(
     range: IntRange,
     format: (Int) -> String,
     onValue: (Int) -> Unit,
-    centreMark: Boolean = false,
+    zeroValue: Float? = null,
 ) {
     val label = format(value)
     Column(
@@ -172,7 +172,7 @@ internal fun AmbientValueSliderRow(
             value = value.toFloat(),
             onValueChange = { onValue(it.roundToInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
-            centreMark = centreMark,
+            zeroValue = zeroValue,
             bubbleLabel = label,
         )
     }

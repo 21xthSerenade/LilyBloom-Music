@@ -1,8 +1,5 @@
 package com.lilybloom.music.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,10 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -40,11 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.playback.EqLayout
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.isGlassSupported
-import com.lilybloom.music.ui.player.drawLiquidGlassRoundThumb
+import com.lilybloom.music.ui.player.drawPlainSliderKnob
 import androidx.compose.ui.graphics.luminance
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
@@ -70,18 +60,6 @@ internal fun PercentSliderRow(
     val range = EqLayout.TONE_PERCENT_RANGE
     val latest by rememberUpdatedState(percent)
     val currentOnChange by rememberUpdatedState(onChange)
-    var pressed by remember { mutableStateOf(false) }
-    val glassEnabled = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val grow by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = if (reduceAnimation) {
-            snap()
-        } else {
-            spring(dampingRatio = 0.45f, stiffness = 450f)
-        },
-        label = "knobGrow",
-    )
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -112,7 +90,6 @@ internal fun PercentSliderRow(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        pressed = true
                         var last = latest
                         fun report(offset: Offset) {
                             val inset = KNOB_RADIUS.toPx()
@@ -132,7 +109,6 @@ internal fun PercentSliderRow(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 change.consume()
-                                pressed = false
                                 break
                             }
                             if (change.positionChanged()) {
@@ -170,33 +146,10 @@ internal fun PercentSliderRow(
                 end = Offset(centreX, centreY + trackHeight),
                 strokeWidth = 1.dp.toPx(),
             )
-            val roundWidth = 18.dp.toPx()
-            val morphHalf = roundWidth / 2f *
-                (1f + 0.07f * grow.coerceIn(-0.18f, 1.18f))
-            val roundCentreX = knobX.coerceIn(
-                morphHalf,
-                (size.width - morphHalf).coerceAtLeast(morphHalf),
-            )
-            drawLiquidGlassRoundThumb(
-                center = Offset(roundCentreX, centreY),
-                width = roundWidth,
-                height = 18.dp.toPx(),
-                trackThickness = trackHeight,
-                filledColor = fillColor,
-                inactiveColor = trackColor.copy(alpha = 0.55f),
-                fillStartOffset = if (knobX <= inset + 0.5f) {
-                    -roundWidth / 2f
-                } else {
-                    minOf(centreX, knobX) - roundCentreX
-                },
-                fillEndOffset = if (knobX >= inset + usable - 0.5f) {
-                    roundWidth / 2f
-                } else {
-                    maxOf(centreX, knobX) - roundCentreX
-                },
-                frost = knobColor.luminance() < 0.5f,
-                glassEnabled = glassEnabled,
-                pressedAmount = grow,
+            drawPlainSliderKnob(
+                center = Offset(knobX, centreY),
+                radius = KNOB_RADIUS.toPx(),
+                lightTheme = knobColor.luminance() < 0.5f,
                 enabled = enabled,
             )
         }
@@ -339,18 +292,6 @@ internal fun BalanceControl(
     val knobColor = MaterialTheme.colorScheme.onSurface
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
-    var pressed by remember { mutableStateOf(false) }
-    val glassEnabled = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val grow by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = if (reduceAnimation) {
-            snap()
-        } else {
-            spring(dampingRatio = 0.45f, stiffness = 450f)
-        },
-        label = "balanceGrow",
-    )
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -382,7 +323,6 @@ internal fun BalanceControl(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
-                        pressed = true
                         var last = latest
                         fun report(offset: Offset) {
                             val inset = KNOB_RADIUS.toPx()
@@ -402,7 +342,6 @@ internal fun BalanceControl(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 change.consume()
-                                pressed = false
                                 break
                             }
                             if (change.positionChanged()) {
@@ -434,33 +373,10 @@ internal fun BalanceControl(
                     cornerRadius = CornerRadius(trackHeight / 2),
                 )
             }
-            val roundWidth = 18.dp.toPx()
-            val morphHalf = roundWidth / 2f *
-                (1f + 0.07f * grow.coerceIn(-0.18f, 1.18f))
-            val roundCentreX = knobX.coerceIn(
-                morphHalf,
-                (size.width - morphHalf).coerceAtLeast(morphHalf),
-            )
-            drawLiquidGlassRoundThumb(
-                center = Offset(roundCentreX, centreY),
-                width = roundWidth,
-                height = 18.dp.toPx(),
-                trackThickness = trackHeight,
-                filledColor = fillColor,
-                inactiveColor = trackColor.copy(alpha = 0.55f),
-                fillStartOffset = if (knobX <= inset + 0.5f) {
-                    -roundWidth / 2f
-                } else {
-                    minOf(centreX, knobX) - roundCentreX
-                },
-                fillEndOffset = if (knobX >= inset + usable - 0.5f) {
-                    roundWidth / 2f
-                } else {
-                    maxOf(centreX, knobX) - roundCentreX
-                },
-                frost = knobColor.luminance() < 0.5f,
-                glassEnabled = glassEnabled,
-                pressedAmount = grow,
+            drawPlainSliderKnob(
+                center = Offset(knobX, centreY),
+                radius = KNOB_RADIUS.toPx(),
+                lightTheme = knobColor.luminance() < 0.5f,
                 enabled = enabled,
             )
         }

@@ -256,7 +256,7 @@ internal fun PosterIosSlider(
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChangeFinished: (() -> Unit)? = null,
-    centreMark: Boolean = false,
+    zeroValue: Float? = null,
     bubbleLabel: String? = null,
 ) {
     LiquidBubbleSlider(
@@ -264,7 +264,7 @@ internal fun PosterIosSlider(
         onValueChange = onValueChange,
         valueRange = valueRange,
         onValueChangeFinished = onValueChangeFinished,
-        centreMark = centreMark,
+        zeroValue = zeroValue,
         bubbleLabel = bubbleLabel,
     )
 }
@@ -326,7 +326,7 @@ internal fun SliderRow(
                 onValueChange(fromNormalised(caught))
             },
             valueRange = if (neutral <= start) 0f..1f else -1f..1f,
-            centreMark = neutral > start,
+            zeroValue = if (neutral > start) 0f else null,
             bubbleLabel = if (percent > 0) "+$percent%" else "$percent%",
         )
     }

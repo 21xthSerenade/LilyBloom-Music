@@ -10,7 +10,8 @@ internal val DOT_RADIUS = 2.5.dp
 internal val FADER_HEIGHT = 150.dp
 internal val FADER_WIDTH = 34.dp
 internal val TRACK_WIDTH = 5.dp
-internal val KNOB_RADIUS = 10.dp
+/** Half the shared 18 dp slider knob; fader travel insets by this. */
+internal val KNOB_RADIUS = 9.dp
 
 /** How close to flat a band has to be dragged before it snaps there. */
 internal const val ZERO_DETENT_DB = 0.6f
