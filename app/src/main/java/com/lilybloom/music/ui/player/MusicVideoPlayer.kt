@@ -53,7 +53,18 @@ object MusicVideoEngine {
     internal val scope = MainScope()
 
     internal var controller: Player? = null
+    internal var playbackPlayer: Player? = null
+    internal var appContext: android.content.Context? = null
     internal var player: ExoPlayer? = null
+    internal var preparationGeneration = 0
+    internal var preparationIdentity: VideoPreparationIdentity? = null
+    internal var preparationSource: com.lilybloom.music.data.model.Song? = null
+    internal var preparationCandidate: com.lilybloom.music.data.model.Song? = null
+    internal var preparationJob: Job? = null
+    internal var preparationStreamJob: Job? = null
+    internal var preparationStreamVideoId: String? = null
+    internal var preparationForeground = false
+    internal var preparationPausedAtMs = 0L
     internal class Surface(val view: TextureView, val priority: Int)
 
     internal val surfaces = ArrayList<Surface>()
@@ -364,6 +375,7 @@ object MusicVideoEngine {
 
     /** Explicit Video tap: clear the give-up verdict and ask again. */
     fun retryExplicit(videoId: String) {
+        onVideoTap(videoId)
         forgetVerdict(videoId)
         refresh(explicitIntent = true)
     }

@@ -14,6 +14,9 @@ import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.PlaybackTracker
 import com.lilybloom.music.data.stats.ListeningRecorder
 import com.lilybloom.music.ui.haptics.Haptic
+import com.lilybloom.music.ui.player.MusicVideoEngine
+import com.lilybloom.music.ui.player.onPlaybackPlayingChanged
+import com.lilybloom.music.ui.player.onPlaybackTransition
 import com.lilybloom.music.wear.WearBridge
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -33,6 +36,12 @@ internal fun PlaybackService.createPlaybackListener(): Player.Listener = object 
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         val exoPlayer = player ?: return
+        MusicVideoEngine.onPlaybackPlayingChanged(
+            this@createPlaybackListener,
+            exoPlayer,
+            exoPlayer.currentMediaItem?.toSong(),
+            isPlaying,
+        )
         if (isPlaying) {
             trackSelectedAt?.let {
                 TrackLog.d(
@@ -130,6 +139,20 @@ internal fun PlaybackService.createPlaybackListener(): Player.Listener = object 
 
         if (!isQueueUndoRestoring(exoPlayer)) speakers.onLocalTransition(mediaItem, reason)
 
+        MusicVideoEngine.onPlaybackTransition(
+            this@createPlaybackListener,
+            exoPlayer,
+            mediaItem?.toSong(),
+            reason,
+        )
+        if (exoPlayer.isPlaying) {
+            MusicVideoEngine.onPlaybackPlayingChanged(
+                this@createPlaybackListener,
+                exoPlayer,
+                mediaItem?.toSong(),
+                true,
+            )
+        }
         onTrackBecameCurrent(
             mediaItem,
             previousEnded = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||

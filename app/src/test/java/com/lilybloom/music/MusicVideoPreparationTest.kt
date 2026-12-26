@@ -78,3 +78,43 @@ class MusicVideoPreparationTest {
         assertEquals(1_900L, stats.p95Ms)
     }
 }
+
+class MusicVideoPreparationCoordinatorTest {
+    @Test
+    fun `same track preparation is idempotent while job or candidate exists`() {
+        val identity = com.lilybloom.music.ui.player.VideoPreparationIdentity("audio", "entry", false)
+        org.junit.Assert.assertFalse(
+            com.lilybloom.music.ui.player.shouldStartVideoPreparation(identity, identity, true, false),
+        )
+        org.junit.Assert.assertFalse(
+            com.lilybloom.music.ui.player.shouldStartVideoPreparation(identity, identity, false, true),
+        )
+        org.junit.Assert.assertTrue(
+            com.lilybloom.music.ui.player.shouldStartVideoPreparation(
+                identity,
+                identity.copy(queueEntryId = "next"),
+                true,
+                true,
+            ),
+        )
+    }
+
+    @Test
+    fun `stale generation or queue entry cannot apply candidate`() {
+        val identity = com.lilybloom.music.ui.player.VideoPreparationIdentity("audio", "entry", false)
+        org.junit.Assert.assertTrue(
+            com.lilybloom.music.ui.player.isCurrentVideoPreparation(3, 3, identity, identity),
+        )
+        org.junit.Assert.assertFalse(
+            com.lilybloom.music.ui.player.isCurrentVideoPreparation(2, 3, identity, identity),
+        )
+        org.junit.Assert.assertFalse(
+            com.lilybloom.music.ui.player.isCurrentVideoPreparation(
+                3,
+                3,
+                identity,
+                identity.copy(queueEntryId = "other"),
+            ),
+        )
+    }
+}
