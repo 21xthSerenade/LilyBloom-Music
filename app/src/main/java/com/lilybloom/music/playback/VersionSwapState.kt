@@ -55,6 +55,19 @@ fun shouldRestoreSwapVolume(
 fun shouldPublishSwapRejection(generation: Int, currentGeneration: Int): Boolean =
     generation == currentGeneration
 
+/**
+ * Whether alignment may hold a swap. A first Video swap with no measured
+ * offset and no official map never waits: it lands at once and the
+ * measurement runs in the background for the next swap.
+ */
+fun versionAlignmentBlocksSwap(
+    toVideo: Boolean,
+    smartAlignment: Boolean,
+    hasOfficialMap: Boolean,
+    hasCachedOffset: Boolean,
+): Boolean =
+    smartAlignment && !hasOfficialMap && !(toVideo && !hasCachedOffset)
+
 /** Queue entries prove a mismatch only when both identities are known. */
 fun queueEntriesProveMismatch(first: String?, second: String?): Boolean =
     first != null && second != null && first != second
