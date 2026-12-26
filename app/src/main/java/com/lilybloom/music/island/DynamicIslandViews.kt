@@ -8,6 +8,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.view.View
+import android.animation.ValueAnimator
+import com.lilybloom.music.ui.components.drawLiquidGlassSliderViewThumb
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -167,6 +169,32 @@ internal class SeekView(context: Context) : View(context) {
             }
         }
 
+    var glassEnabled: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    var scrubbing: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            pressAnimator?.cancel()
+            pressAnimator = ValueAnimator.ofFloat(pressAmount, if (value) 1f else 0f).apply {
+                duration = 180L
+                addUpdateListener {
+                    pressAmount = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        }
+
+    private var pressAmount = 0f
+    private var pressAnimator: ValueAnimator? = null
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
@@ -230,6 +258,13 @@ internal class SeekView(context: Context) : View(context) {
                     thumbWidth / 2f,
                     paint,
                 )
+                if (pressAmount > 0.01f) {
+                    drawLiquidGlassSliderViewThumb(
+                        canvas, paint, thumbX, centreY,
+                        (7f + 3f * pressAmount) * density, progressColor,
+                        glassEnabled, pressAmount, density,
+                    )
+                }
             }
             IslandProgressStyle.DOTS -> {
                 val dots = 24

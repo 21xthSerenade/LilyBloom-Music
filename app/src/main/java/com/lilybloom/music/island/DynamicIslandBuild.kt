@@ -297,6 +297,7 @@ internal fun DynamicIslandEngine.buildExpanded(
             trackColor = ColorUtils.setAlphaComponent(palette.onBackground, 64)
             progressColor = palette.onBackground
             this.style = style.progressStyle
+            glassEnabled = style.liquidGlass
             contentDescription = context.getString(R.string.dynamic_island_seek)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,

@@ -41,6 +41,8 @@ import com.lilybloom.music.playback.PlayerDeepLink
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.player.LocalLiquidGlassSliderEnabled
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.splash.SplashAnimation
 import com.lilybloom.music.ui.theme.LilyBloomTheme
@@ -145,6 +147,7 @@ class MainActivity : AppCompatActivity() {
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                    LocalLiquidGlassSliderEnabled provides (liquidGlassEnabled && isGlassSupported()),
                     LocalAppBackdrop provides appBackdrop,
                 ) {
                 BoxWithConstraints(

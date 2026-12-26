@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.lilybloom.music.R
 import com.lilybloom.music.ui.fonts.BuiltInLyricFonts
 import com.lilybloom.music.ui.fonts.ImportedFonts
+import com.lilybloom.music.ui.components.LiquidGlassSeekBarThumbDrawable
 
 /**
  * Ambient's own full-screen customizer: a live preview over tabbed controls.
@@ -376,7 +377,11 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             max = range.last - range.first
             progress = value - range.first
             progressTintList = ColorStateList.valueOf(Color.WHITE)
-            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            thumb = LiquidGlassSeekBarThumbDrawable(
+                resources.displayMetrics.density,
+                style.glassEnabled,
+            )
+            splitTrack = false
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,

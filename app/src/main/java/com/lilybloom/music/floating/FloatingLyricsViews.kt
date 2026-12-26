@@ -7,6 +7,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import android.animation.ValueAnimator
+import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.drawLiquidGlassSliderViewThumb
 
 /** The popup's corner resize grip: a small triangle of dots. */
 internal class FloatingResizeHandleView(context: Context) : View(context) {
@@ -60,6 +63,23 @@ internal class FloatingSeekView(context: Context) : View(context) {
 
     var trackColor: Int = Color.GRAY
     var progressColor: Int = Color.WHITE
+    private var scrubbing = false
+    private var pressAmount = 0f
+    private var pressAnimator: ValueAnimator? = null
+
+    private fun setScrubbing(value: Boolean) {
+        if (scrubbing == value) return
+        scrubbing = value
+        pressAnimator?.cancel()
+        pressAnimator = ValueAnimator.ofFloat(pressAmount, if (value) 1f else 0f).apply {
+            duration = 180L
+            addUpdateListener {
+                pressAmount = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
 
     /** Fraction under the finger, and whether the finger has lifted. */
     var onScrub: ((Float, Boolean) -> Unit)? = null
@@ -83,8 +103,11 @@ internal class FloatingSeekView(context: Context) : View(context) {
         val progressX = left + (right - left) * fraction
         paint.color = progressColor
         canvas.drawLine(left, centreY, progressX, centreY, paint)
-        paint.style = Paint.Style.FILL
-        canvas.drawCircle(progressX, centreY, 7f * density, paint)
+        drawLiquidGlassSliderViewThumb(
+            canvas, paint, progressX, centreY,
+            (7f + 3f * pressAmount) * density, progressColor,
+            AppSettings.liquidGlass.value, pressAmount, density,
+        )
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -94,6 +117,7 @@ internal class FloatingSeekView(context: Context) : View(context) {
         val touched = ((event.x - inset) / usable).coerceIn(0f, 1f)
         return when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                setScrubbing(true)
                 parent?.requestDisallowInterceptTouchEvent(true)
                 fraction = touched
                 onScrub?.invoke(touched, false)
@@ -105,6 +129,7 @@ internal class FloatingSeekView(context: Context) : View(context) {
                 true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                setScrubbing(false)
                 fraction = touched
                 onScrub?.invoke(touched, true)
                 performClick()

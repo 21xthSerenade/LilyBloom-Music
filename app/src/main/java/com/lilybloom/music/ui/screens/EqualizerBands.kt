@@ -33,6 +33,9 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.playback.EqLayout
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.player.drawLiquidGlassSliderThumb
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import java.util.Locale
@@ -103,6 +106,7 @@ private fun BandFader(
     val latest by rememberUpdatedState(value)
     val currentOnChange by rememberUpdatedState(onChange)
     var pressed by remember { mutableStateOf(false) }
+    val glassEnabled = LocalLiquidGlassEnabled.current && isGlassSupported()
     val grow by animateFloatAsState(if (pressed) 1f else 0f, spring(), label = "faderGrow")
 
     Canvas(
@@ -172,14 +176,15 @@ private fun BandFader(
             end = Offset(centreX + trackWidth, centreY),
             strokeWidth = 1.dp.toPx(),
         )
-        drawCircle(
-            color = Color.Black.copy(alpha = 0.18f),
-            radius = inset + 1.5f,
-            center = Offset(centreX, knobY + 1.5f),
-        )
         val knobRadius = inset * (1f + 0.4f * grow)
-        drawCircle(color = knobColor,
-            radius = knobRadius, center = Offset(centreX, knobY))
+        drawLiquidGlassSliderThumb(
+            center = Offset(centreX, knobY),
+            radius = knobRadius,
+            activeColor = knobColor,
+            glassEnabled = glassEnabled,
+            pressedAmount = grow,
+            enabled = enabled,
+        )
     }
 }
 

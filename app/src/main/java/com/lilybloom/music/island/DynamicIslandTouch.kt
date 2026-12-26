@@ -54,6 +54,7 @@ internal fun DynamicIslandEngine.attachTouch(view: View) {
                         seekBounds.contains(event.x, event.y)
                     ) {
                         scrubbing = true
+                        seekView?.scrubbing = true
                         scrubFraction = seekFractionAt(event.x) ?: 0f
                         seekView?.fraction = scrubFraction
                         paintTimes(scrubFraction)
@@ -73,6 +74,7 @@ internal fun DynamicIslandEngine.attachTouch(view: View) {
                 }
                 if (scrubbing && abs(dy) > dp(28f)) {
                     scrubbing = false
+                    seekView?.scrubbing = false
                     refresh()
                 }
                 if (!flicked && abs(dx) > dp(56f) && abs(dx) > abs(dy) * 1.4f) {
@@ -156,6 +158,7 @@ internal fun DynamicIslandEngine.attachTouch(view: View) {
                     shadePulled -> Unit
                     scrubbing -> {
                         scrubbing = false
+                        seekView?.scrubbing = false
                         if (lastDurationMs > 0L) {
                             controller?.seekTo(
                                 (scrubFraction * lastDurationMs).toLong(),
@@ -189,6 +192,7 @@ internal fun DynamicIslandEngine.attachTouch(view: View) {
                 velocityTracker?.recycle()
                 velocityTracker = null
                 scrubbing = false
+                seekView?.scrubbing = false
                 animateTo(if (startProgress > 0.5f) 1f else 0f)
                 true
             }

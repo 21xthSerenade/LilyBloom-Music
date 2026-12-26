@@ -48,6 +48,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.settings.MixBlend
@@ -87,6 +91,13 @@ fun ThinSlider(
     wavyPlaying: Boolean = false,
 ) {
     var dragging by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(false) }
+    val glassEnabled = LocalLiquidGlassSliderEnabled.current
+    val dispersion by animateFloatAsState(
+        targetValue = if ((pressed || dragging) && glassEnabled) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        label = "sliderDispersion",
+    )
     val height by animateDpAsState(
         targetValue = if (dragging) activeHeight else idleHeight,
         animationSpec = spring(
@@ -145,9 +156,18 @@ fun ThinSlider(
         modifier = modifier
             .fillMaxWidth()
             .height(activeHeight + 22.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(0f, 1f), 0f..1f)
+                setProgress { target ->
+                    onValueChange(target.coerceIn(0f, 1f))
+                    onValueChangeFinished?.invoke()
+                    true
+                }
+            }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
+                    pressed = true
                     // Only a horizontal drag or a clean tap moves the slider;
                     // vertical scrolls starting on the band pass through.
                     val slop = awaitTouchSlopOrCancellation(down.id) { change, over ->
@@ -158,10 +178,14 @@ fun ThinSlider(
                         dragging = true
                         onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
                         dragging = false
+                        pressed = false
                         onValueChangeFinished?.invoke()
                         return@awaitEachGesture
                     }
-                    if (!slop.isConsumed) return@awaitEachGesture
+                    if (!slop.isConsumed) {
+                        pressed = false
+                        return@awaitEachGesture
+                    }
                     dragging = true
                     onValueChange((slop.position.x / size.width).coerceIn(0f, 1f))
                     horizontalDrag(slop.id) { change ->
@@ -169,6 +193,7 @@ fun ThinSlider(
                         change.consume()
                     }
                     dragging = false
+                    pressed = false
                     onValueChangeFinished?.invoke()
                 }
             },
@@ -278,16 +303,17 @@ fun ThinSlider(
                 }
             }
         }
-        if (dragging) {
-            Canvas(Modifier.fillMaxWidth().height(activeHeight + 22.dp)) {
-                val cx = (size.width * value.coerceIn(0f, 1f))
-                    .coerceIn(14.dp.toPx(), size.width - 14.dp.toPx())
-                drawCircle(
-                    color = activeColor,
-                    radius = 12.dp.toPx(),
-                    center = Offset(cx, size.height / 2f),
-                )
-            }
+        Canvas(Modifier.fillMaxWidth().height(activeHeight + 22.dp)) {
+            val radius = (if (dragging || pressed) 12.dp else 7.dp).toPx()
+            val cx = (size.width * value.coerceIn(0f, 1f))
+                .coerceIn(radius, (size.width - radius).coerceAtLeast(radius))
+            drawLiquidGlassSliderThumb(
+                center = Offset(cx, size.height / 2f),
+                radius = radius,
+                activeColor = activeColor,
+                glassEnabled = glassEnabled,
+                pressedAmount = dispersion,
+            )
         }
         AnimatedVisibility(
             visible = sheenVisible,

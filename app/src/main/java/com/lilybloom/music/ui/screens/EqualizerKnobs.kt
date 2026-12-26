@@ -39,6 +39,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.playback.EqLayout
+import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
+import com.lilybloom.music.ui.components.isGlassSupported
+import com.lilybloom.music.ui.player.drawLiquidGlassSliderThumb
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import java.util.Locale
@@ -64,6 +67,7 @@ internal fun PercentSliderRow(
     val latest by rememberUpdatedState(percent)
     val currentOnChange by rememberUpdatedState(onChange)
     var pressed by remember { mutableStateOf(false) }
+    val glassEnabled = LocalLiquidGlassEnabled.current && isGlassSupported()
     val grow by animateFloatAsState(if (pressed) 1f else 0f, spring(), label = "knobGrow")
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
@@ -153,14 +157,15 @@ internal fun PercentSliderRow(
                 end = Offset(centreX, centreY + trackHeight),
                 strokeWidth = 1.dp.toPx(),
             )
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.18f),
-                radius = inset + 1.5f,
-                center = Offset(knobX, centreY + 1.5f),
-            )
             val knobRadius = inset * (1f + 0.4f * grow)
-            drawCircle(color = knobColor,
-                radius = knobRadius, center = Offset(knobX, centreY))
+            drawLiquidGlassSliderThumb(
+                center = Offset(knobX, centreY),
+                radius = knobRadius,
+                activeColor = knobColor,
+                glassEnabled = glassEnabled,
+                pressedAmount = grow,
+                enabled = enabled,
+            )
         }
     }
 }
@@ -301,6 +306,9 @@ internal fun BalanceControl(
     val knobColor = MaterialTheme.colorScheme.onSurface
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
+    var pressed by remember { mutableStateOf(false) }
+    val glassEnabled = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val grow by animateFloatAsState(if (pressed) 1f else 0f, spring(), label = "balanceGrow")
 
     Column(Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -332,6 +340,7 @@ internal fun BalanceControl(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
+                        pressed = true
                         var last = latest
                         fun report(offset: Offset) {
                             val inset = KNOB_RADIUS.toPx()
@@ -351,6 +360,7 @@ internal fun BalanceControl(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 change.consume()
+                                pressed = false
                                 break
                             }
                             if (change.positionChanged()) {
@@ -382,13 +392,14 @@ internal fun BalanceControl(
                     cornerRadius = CornerRadius(trackHeight / 2),
                 )
             }
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.18f),
-                radius = inset + 1.5f,
-                center = Offset(knobX, centreY + 1.5f),
+            drawLiquidGlassSliderThumb(
+                center = Offset(knobX, centreY),
+                radius = inset * (1f + 0.4f * grow),
+                activeColor = knobColor,
+                glassEnabled = glassEnabled,
+                pressedAmount = grow,
+                enabled = enabled,
             )
-            drawCircle(color = knobColor, radius = inset, center = Offset(knobX, centreY))
-            drawCircle(color = trackColor, radius = inset, center = Offset(knobX, centreY), style = Stroke(width = 1.dp.toPx()))
         }
     }
 }
