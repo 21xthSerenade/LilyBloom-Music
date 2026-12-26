@@ -146,9 +146,8 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
     val targetSong = stampedTarget.toSong()
     val fingerprint = queueFingerprintOf(activePlayer)
     val sourceGainMb = loudnessGainMb(sourceSong.videoId)
-    val targetGainMb = loudnessGainMb(targetSong.videoId)
-    // Never retune the deck that is already audible.
-    if (sourceGainMb != null && targetGainMb == null) {
+    // Same logical track: keep the audible deck's gain across the swap.
+    if (sourceGainMb != null) {
         if (versionPairGainMb.size >= 256) versionPairGainMb.clear()
         versionPairGainMb[targetSong.videoId] = sourceGainMb
     }

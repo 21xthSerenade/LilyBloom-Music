@@ -314,8 +314,8 @@ internal fun PlaybackService.applySpatialAudioEnabled() {
 
 /** The linear gain [LoudnessProcessor] applies to [mediaId]. */
 internal fun PlaybackService.loudnessGainFor(mediaId: String): Float =
-    (loudnessGainMb(mediaId) ?: versionPairGainMb[mediaId]
-        .takeIf { AppSettings.loudnessNormalization.value })
+    (versionPairGainMb[mediaId].takeIf { AppSettings.loudnessNormalization.value }
+        ?: loudnessGainMb(mediaId))
         ?.let { 10.0.pow(it / 2000.0).toFloat() }
         ?: 1f
 
