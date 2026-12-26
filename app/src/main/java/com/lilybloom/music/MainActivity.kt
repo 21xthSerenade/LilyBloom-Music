@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -39,8 +38,6 @@ import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.ShelfItem
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.data.model.UiState
-import com.lilybloom.music.data.model.withoutVideos
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.VolumeHud
 import com.lilybloom.music.ui.navigation.AppRoute
@@ -221,51 +218,8 @@ internal fun LilyBloomApp(
         dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
     )
 
-    val homeState by viewModel.home.collectAsStateWithLifecycle()
-    val hideRecentsState = AppSettings.hideRecents.collectAsStateWithLifecycle()
-    val hideRecents by hideRecentsState
-    val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
-    val hideTopPicksState = AppSettings.hideTopPicks.collectAsStateWithLifecycle()
-    val hideTopPicks by hideTopPicksState
-    val hideHomeChipsState = AppSettings.hideHomeChips.collectAsStateWithLifecycle()
-    val hideHomeChips by hideHomeChipsState
-    val hideHomeMoodsState = AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
-    val hideHomeMoods by hideHomeMoodsState
-    val homeLayoutState = AppSettings.homeLayout.collectAsStateWithLifecycle()
-    val homeLayout by homeLayoutState
-    val visibleHomeState = remember(homeState, hideHomeVideos, hideRecents) {
-        val loaded = homeState as? UiState.Success
-        if (loaded != null && (hideHomeVideos || hideRecents)) {
-            var shelves = loaded.data
-            if (hideRecents) shelves = shelves.filterNot { it.title == YtMusicRepository.RECENT_TITLE }
-            if (hideHomeVideos) shelves = shelves.withoutVideos()
-            UiState.Success(shelves)
-        } else {
-            homeState
-        }
-    }
-    val homeLoadingMoreState = viewModel.homeLoadingMore.collectAsStateWithLifecycle()
-    val homeLoadingMore by homeLoadingMoreState
-    val homeChipsState = viewModel.homeChips.collectAsStateWithLifecycle()
-    val homeChips by homeChipsState
-    val selectedHomeChipState = viewModel.selectedHomeChip.collectAsStateWithLifecycle()
-    val selectedHomeChip by selectedHomeChipState
-    LaunchedEffect(hideHomeChips) {
-        if (hideHomeChips && viewModel.selectedHomeChip.value != null) viewModel.selectHomeChip(null)
-    }
-    val homeChipFeed by viewModel.homeChipFeed.collectAsStateWithLifecycle()
-    val homeChipLoadingMoreState = viewModel.homeChipLoadingMore.collectAsStateWithLifecycle()
-    val homeChipLoadingMore by homeChipLoadingMoreState
-    val visibleHomeChipFeed = remember(homeChipFeed, hideHomeVideos) {
-        val loaded = homeChipFeed as? UiState.Success
-        if (loaded != null && hideHomeVideos) UiState.Success(loaded.data.withoutVideos()) else homeChipFeed
-    }
-    val homeRecentlyPlayedLoadingState = viewModel.homeRecentlyPlayedLoading.collectAsStateWithLifecycle()
-    val homeRecentlyPlayedLoading by homeRecentlyPlayedLoadingState
-    val topPicksState = viewModel.topPicks.collectAsStateWithLifecycle()
-    val topPicks by topPicksState
-    val topPicksLoadingState = viewModel.topPicksLoading.collectAsStateWithLifecycle()
-    val topPicksLoading by topPicksLoadingState
+    val homeFeed = rememberHomeFeedState(viewModel)
+    val topPicks by homeFeed.topPicksState
 
     val showUpdateDialogState = remember { mutableStateOf(false) }
     var showUpdateDialog by showUpdateDialogState
@@ -953,11 +907,11 @@ internal fun LilyBloomApp(
             partyStateState, autoplayEnabled, partyServerStatusState, listenBrainzTokenState,
             searchFocusRequestedState, searchFieldFocus, activeRadioSeedState, onboardingCompleteState,
             onboardingShown, navigator, detailStackState, visibleEntry,
-            detailActiveShelf, route, detail, hideRecentsState,
-            hideTopPicksState, hideHomeChipsState, hideHomeMoodsState, homeLayoutState,
-            visibleHomeState, homeLoadingMoreState, homeChipsState, selectedHomeChipState,
-            homeChipLoadingMoreState, visibleHomeChipFeed, homeRecentlyPlayedLoadingState, topPicksState,
-            topPicksLoadingState, showUpdateDialogState, updateNotice,
+            detailActiveShelf, route, detail, homeFeed.hideRecentsState,
+            homeFeed.hideTopPicksState, homeFeed.hideHomeChipsState, homeFeed.hideHomeMoodsState, homeFeed.homeLayoutState,
+            homeFeed.visibleHomeState, homeFeed.homeLoadingMoreState, homeFeed.homeChipsState, homeFeed.selectedHomeChipState,
+            homeFeed.homeChipLoadingMoreState, homeFeed.visibleHomeChipFeed, homeFeed.homeRecentlyPlayedLoadingState, homeFeed.topPicksState,
+            homeFeed.topPicksLoadingState, showUpdateDialogState, updateNotice,
         ),
         library = LibraryPart(
             queryState, resultsState, exploreStateState, mixesStateState,

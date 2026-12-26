@@ -25,144 +25,16 @@ import type { ResolvedAddonStream } from '@/addons/resolve';
 import { equalPowerCrossfade } from '@/playback/equalPowerFade';
 import { useKaraoke } from '@/playback/karaoke/store';
 import { trackLog } from '@/playback/trackLog';
-import type { LoadedTrack, SourceMergeResult, StreamStats, TrackMeta, YouTubeEngine } from '@/playback/youtube/engine';
-import type { AutomixGraph, AutoDJSnapshot } from '@/playback/automix';
+import type { LoadedTrack, SourceMergeResult, TrackMeta, YouTubeEngine } from '@/playback/youtube/engine';
+import type { AutomixGraph } from '@/playback/automix';
+import type { NowPlaying, PartyHooks, PlayerState } from './playerTypes';
+import { loadSettings, saveSettings } from './playerSettings';
+import { artistNames, hintOf, metaOf } from './playerTrackHints';
+import { positions } from './playerQueueHelpers';
+import { waitForAudioSeek } from './playerSeek';
 
-export interface NowPlaying {
-  videoId: string;
-  /** Original videoIds before Prefer Music Only / Convert to Audio/Video swapped the entry's. */
-  aliasVideoIds?: string[];
-  title: string;
-  artist: string;
-  /** Largest available; size it for display with sizedArtwork(). */
-  artworkUrl: string | null;
-  durationSec: number;
-  /** "251 opus 140kbps via VISIONOS", once known; for the debug panel. */
-  streamInfo: string | null;
-  /** The audio stream field by field, once known; for stats for nerds. */
-  stream: (StreamStats & { client: string }) | null;
-  /** Human format summary returned by the engine (e.g. "FLAC 24-bit / 96kHz"). */
-  format?: string | null;
-  /** Source loudness metadata from YouTube player_config, in dB. */
-  loudnessDb?: number | null;
-}
-
-export interface AudioPipelineRuntime {
-  webAudioActive: boolean;
-  audioContextState: AudioContextState | null;
-  outputSampleRateHz: number | null;
-  baseLatencyMs: number | null;
-  outputLatencyMs: number | null;
-  sinkId: string | null;
-  bufferedAheadSec: number | null;
-  playbackRate: number | null;
-  deckGain: number;
-}
-
-export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'error';
-export type RepeatMode = 'off' | 'all' | 'one';
-
-/** Crossfade lengths offered, in seconds; 0 is off. */
-export const CROSSFADE_CHOICES = [0, 3, 6, 9, 12] as const;
-
-interface Settings {
-  shuffle: boolean;
-  repeat: RepeatMode;
-  /** Keep playing similar music (YouTube Music radio) when the queue runs out. */
-  autoplay: boolean;
-  volume: number;
-  muted: boolean;
-  crossfadeSec: number;
-  /** AutoMix: beat-matched, phrase-aligned DJ blends between tracks (playback/automix). */
-  automix: boolean;
-  /** AutoMix's blend length, in bars: a maximum, shortened for weak beat grids. */
-  automixBars: number;
-  /** Stats for nerds: the stream's codec, bitrate and sample rate. */
-  showNerdStats: boolean;
-  /** Play a music video as its catalogue song (the phone's "Prefer music-only version"). */
-  preferMusicOnly: boolean;
-}
-
-interface PlayerState extends Settings {
-  /** The whole timeline: what played, what plays, what's next (playback/queue/timeline.ts). */
-  queue: QueueEntry[];
-  /** The playing entry in [queue]; -1 when nothing is loaded. */
-  index: number;
-  nowPlaying: NowPlaying | null;
-  status: PlayerStatus;
-  error: string | null;
-  /** Bumped whenever the audio element in front changes (crossfade swaps them). */
-  deck: number;
-  /** Monotonic counters bumped by previous()/next() so UI skip icons animate on. */
-  prevPulse: number;
-  nextPulse: number;
-  /** AutoMix's loop, while it runs: what it plans and when. */
-  automixState: AutoDJSnapshot | null;
-  /** A loop mix is playing from its decks: read the position from getPlayhead(). */
-  mixing: boolean;
-
-  /** Plays [tracks] as the context (an album, a playlist), from [startIndex]. */
-  playTracks: (tracks: Track[], startIndex: number, source: QueueSource) => void;
-  /** Plays one song on its own (search, home); AutoPlay carries on after it. */
-  playTrack: (track: Track, source: QueueSource) => void;
-  /** "Start radio": the song's station (YouTube Music's RDAMVM mix). */
-  startRadio: (track: Track) => Promise<void>;
-  /** Plays a bare video id (the Debug page). */
-  playVideo: (videoId: string, hint?: Partial<Omit<NowPlaying, 'videoId'>>) => Promise<void>;
-  playNext: (tracks: Track[], source?: QueueSource | null) => void;
-  addToQueue: (tracks: Track[], source?: QueueSource | null) => void;
-  /** Tapping a row in Up Next (QueueTimeline.computeJumpOrder). */
-  jumpTo: (index: number) => void;
-  removeAt: (index: number) => void;
-  /** Moves an upcoming row; both indices are into [queue] and after the playing one. */
-  move: (from: number, to: number) => void;
-  /** "Clear": the upcoming hand-queued tracks. */
-  clearUpNext: () => void;
-  next: () => void;
-  previous: () => void;
-  togglePlay: () => void;
-  seek: (seconds: number) => void;
-  toggleShuffle: () => void;
-  cycleRepeat: () => void;
-  setAutoplay: (on: boolean) => void;
-  setVolume: (volume: number) => void;
-  toggleMute: () => void;
-  setCrossfade: (seconds: number) => void;
-  setAutomix: (on: boolean) => void;
-  setAutomixBars: (bars: number) => void;
-  setShowNerdStats: (on: boolean) => void;
-  setPreferMusicOnly: (on: boolean) => void;
-}
-
-const SETTINGS_KEY = 'lilybloom:player';
-const DEFAULT_SETTINGS: Settings = {
-  shuffle: false,
-  repeat: 'off',
-  autoplay: true,
-  volume: 1,
-  muted: false,
-  crossfadeSec: 0,
-  automix: false,
-  automixBars: 16,
-  showNerdStats: false,
-  preferMusicOnly: false,
-};
-
-function loadSettings(): Settings {
-  try {
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-function saveSettings(state: Settings) {
-  const { shuffle, repeat, autoplay, volume, muted, crossfadeSec, automix, automixBars, showNerdStats, preferMusicOnly } = state;
-  localStorage.setItem(
-    SETTINGS_KEY,
-    JSON.stringify({ shuffle, repeat, autoplay, volume, muted, crossfadeSec, automix, automixBars, showNerdStats, preferMusicOnly }),
-  );
-}
+export type { AudioPipelineRuntime, NowPlaying, PartyHooks, PlayerStatus, RepeatMode } from './playerTypes';
+export { CROSSFADE_CHOICES } from './playerTypes';
 
 interface Deck {
   engine: YouTubeEngine;
@@ -499,35 +371,6 @@ function extensionReady(): boolean {
   return !!detected?.info.capabilities.includes('yt');
 }
 
-const artistNames = (track: Track) => track.artists.map((a) => a.name).join(', ');
-
-/** What the engine needs to find a queued track on an addon. */
-function metaOf(track: Track): TrackMeta {
-  return {
-    title: track.title,
-    artist: artistNames(track),
-    album: track.album?.name ?? null,
-    durationSec: track.durationSec,
-    artworkUrl: track.thumbnail,
-  };
-}
-
-function hintOf(track: Track, aliasVideoIds?: string[]): NowPlaying {
-  return {
-    videoId: track.videoId,
-    aliasVideoIds,
-    title: track.title,
-    artist: artistNames(track),
-    artworkUrl: track.thumbnail,
-    durationSec: track.durationSec ?? 0,
-    streamInfo: null,
-    stream: null,
-    format: null,
-    loudnessDb: null,
-  };
-}
-
-/** How long a row waits for its audio version before playing the video's own audio. */
 const MUSIC_ONLY_TIMEOUT_MS = 15_000;
 
 /** Videos already answered, so a crossfade waits for the answer instead of starting the. */
@@ -604,17 +447,6 @@ function convertNextMusicOnly(): void {
   if (!musicOnlyActive()) return;
   const { index } = usePlayer.getState();
   if (index >= 0) void convertMusicOnly(index + 1);
-}
-
-export interface PartyHooks {
-  /** The user did something to playback, or the queue moved on by itself. */
-  onIntent(): void;
-  /** True when a resume must wait for the party's scheduled start (partySync starts it). */
-  shouldDeferPlay(): boolean;
-  /** A listener in a host-locked party: play/pause is theirs alone. */
-  onLockedTransport(playing: boolean): boolean;
-  /** In a party, AutoPlay is the party's: one elected member tops up the shared queue. */
-  inParty(): boolean;
 }
 
 let partyHooks: PartyHooks | null = null;
@@ -921,9 +753,6 @@ if (import.meta.env.DEV) {
   });
 }
 
-function positions(queue: readonly QueueEntry[]): Map<string, number> {
-  return new Map(queue.map((e, i) => [e.entryId, i]));
-}
 
 function insertUser(tracks: Track[], source: QueueSource | null, isNext: boolean) {
   if (!tracks.length) return;
@@ -1330,23 +1159,6 @@ async function swapVersion(entry: QueueEntry, target: Track, map: { map(ms: numb
 const SOURCE_MERGE_DURATION_SEC = 0.75;
 const MERGE_STEP_MS = 16;
 
-function waitForAudioSeek(audio: HTMLAudioElement, targetSec: number, timeoutMs = 2500): Promise<void> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      audio.removeEventListener('seeked', finish);
-      audio.removeEventListener('canplay', finish);
-      resolve();
-    };
-    const timer = window.setTimeout(finish, timeoutMs);
-    audio.addEventListener('seeked', finish, { once: true });
-    audio.currentTime = Math.max(0, targetSec);
-    if (!audio.seeking && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) finish();
-  });
-}
 
 async function swapSourceUpgrade(
   fromDeck: Deck,

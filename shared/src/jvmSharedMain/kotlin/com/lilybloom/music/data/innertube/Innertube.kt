@@ -28,7 +28,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonArrayBuilder
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
@@ -42,7 +41,6 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
-import java.security.MessageDigest
 import java.util.Base64
 import java.util.Locale
 
@@ -72,23 +70,6 @@ object Innertube {
     private val acceptLanguageHeader: String
         get() = com.lilybloom.music.data.LocaleTags.acceptLanguage(currentLocaleTag)
 
-    private const val MUSIC_BASE = "https://music.youtube.com/youtubei/v1"
-    private const val MUSIC_ORIGIN = "https://music.youtube.com"
-    private const val YOUTUBE_ORIGIN = "https://www.youtube.com"
-
-    /** Fallback WEB_REMIX version, used until [SessionScope] reads the live one out of the. */
-    private const val WEB_REMIX_VERSION = "1.20250101.01.00"
-    private const val WEB_REMIX_CLIENT_ID = "67"
-
-    /** The plain youtube.com client, for [webNext] only. */
-    private const val WEB_CLIENT_VERSION = "2.20260708.00.00"
-    private const val WEB_CLIENT_ID = "1"
-
-    /** The Android Music client, which is the only one YouTube serves its timed lyrics to. */
-    private const val ANDROID_MUSIC_CLIENT_ID = "21"
-    private const val ANDROID_MUSIC_VERSION = "7.21.50"
-
-    private const val TAG = "LilyBloom Music"
 
     /** Session cookie captured by the login WebView; null = browse as guest. */
     var cookie: String? = null
@@ -134,22 +115,6 @@ object Innertube {
         return findVisitorData(payload)
     }
 
-    private fun findVisitorData(element: JsonElement): String? = when (element) {
-        is JsonArray -> element.firstNotNullOfOrNull { findVisitorData(it) }
-        is JsonPrimitive -> element.contentOrNull?.takeIf { VISITOR_DATA.matches(it) }
-        else -> null
-    }
-
-    /** Protobuf-in-base64; always this shape, and nothing else in there is. */
-    private val VISITOR_DATA = Regex("""Cg[A-Za-z0-9_%-]{40,}""")
-
-    /** Who the session cookie actually acts as, and which client version it acts with. */
-    private class SessionScope(
-        val dataSyncId: String?,
-        val pageId: String?,
-        val authUser: String,
-        val clientVersion: String?,
-    )
 
     @Volatile
     private var scope: SessionScope? = null
@@ -300,16 +265,6 @@ object Innertube {
         return SessionScope(dataSyncId, pageId, authUser ?: "0", clientVersion)
     }
 
-    private val CONFIG_LOGGED_IN = Regex(""""LOGGED_IN"\s*:\s*(true|false)""")
-    private val CONFIG_DATASYNC_ID = Regex(""""DATASYNC_ID"\s*:\s*"([^"]+)"""")
-    private val CONFIG_PAGE_ID = Regex(""""DELEGATED_SESSION_ID"\s*:\s*"([^"]+)"""")
-    private val CONFIG_SESSION_INDEX = Regex(""""SESSION_INDEX"\s*:\s*"?(\d+)""")
-    private val CONFIG_VISITOR_DATA = Regex(""""VISITOR_DATA"\s*:\s*"([^"]+)"""")
-    private val CONFIG_CLIENT_VERSION = Regex(""""INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"""")
-
-    private const val WEB_USER_AGENT =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -571,11 +526,6 @@ object Innertube {
         )
     }
 
-    /** What YouTube Music itself schedules `atr` for, when it doesn't say. */
-    private const val DEFAULT_ATR_SECONDS = 5L
-
-    private fun JsonObject.trackingUrl(key: String): String? =
-        this[key]?.jsonObject?.get("baseUrl")?.jsonPrimitive?.content
 
     /** The "playback started" ping real YouTube Music clients send once a track becomes. */
     suspend fun pingPlayback(baseUrl: String, cpn: String) = pingStats(baseUrl, cpn) {}
@@ -808,8 +758,6 @@ object Innertube {
     /** A fresh client-playback-nonce, identifying one play of one track. */
     fun newCpn(): String = (1..16).map { CPN_ALPHABET.random() }.joinToString("")
 
-    private const val CPN_ALPHABET =
-        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 
     private suspend fun postMusic(
         endpoint: String,
@@ -917,34 +865,4 @@ object Innertube {
         }
     }
 
-    /** First string value under [key] anywhere in [element], depth-first. */
-    private fun findString(element: JsonElement, key: String): String? = when (element) {
-        is JsonObject -> (element[key] as? JsonPrimitive)?.contentOrNull
-            ?: element.values.firstNotNullOfOrNull { findString(it, key) }
-        is JsonArray -> element.firstNotNullOfOrNull { findString(it, key) }
-        else -> null
-    }
-
-    /** The API-signing secret out of a cookie header. */
-    private fun sapisidFrom(cookieHeader: String): String? {
-        val jar = cookieHeader.split(';')
-            .mapNotNull { entry ->
-                val name = entry.substringBefore('=').trim()
-                val value = entry.substringAfter('=', "").trim()
-                if (name.isEmpty() || value.isEmpty()) null else name to value
-            }
-            .toMap()
-        return SAPISID_NAMES.firstNotNullOfOrNull { jar[it] }
-    }
-
-    private val SAPISID_NAMES =
-        listOf("SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID")
-
-    private fun sapisidHash(sapisid: String, origin: String = MUSIC_ORIGIN): String {
-        val timestamp = System.currentTimeMillis() / 1000
-        val digest = MessageDigest.getInstance("SHA-1")
-            .digest("$timestamp $sapisid $origin".toByteArray())
-            .joinToString("") { "%02x".format(Locale.ROOT, it) }
-        return "SAPISIDHASH ${timestamp}_$digest"
-    }
 }

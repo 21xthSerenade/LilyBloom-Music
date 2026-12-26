@@ -54,7 +54,7 @@ import kotlin.coroutines.coroutineContext
 @UnstableApi
 object AudioCache {
 
-    private const val TAG = "LilyBloom Music"
+    internal const val TAG = "LilyBloom Music"
 
     /** The disk budget, straight from [AppSettings]. */
     private val evictor = DynamicLruCacheEvictor(AppSettings.DEFAULT_CACHE_LIMIT_BYTES)
@@ -63,31 +63,31 @@ object AudioCache {
     private const val PRELOAD_BYTES = 1L * 1024 * 1024
 
     /** Size of each range the whole-track fetch asks for. */
-    private const val CHUNK_BYTES = 2L * 1024 * 1024
+    internal const val CHUNK_BYTES = 2L * 1024 * 1024
 
     /** What [cacheWholeOnce] risks before committing to a whole [CHUNK_BYTES]. */
-    private const val LOCK_PROBE_BYTES = 64L * 1024
+    internal const val LOCK_PROBE_BYTES = 64L * 1024
 
     /** How far into a rendition [cachedPrefixBytes] looks when its real length isn't known yet. */
-    private const val HEAD_PROBE_BYTES = 8L * 1024 * 1024
+    internal const val HEAD_PROBE_BYTES = 8L * 1024 * 1024
 
     /** What [requestAnalysisHead] asks for when the track's real size can't be had. */
-    private const val MAX_ANALYSIS_HEAD_BYTES = 4L * 1024 * 1024
+    internal const val MAX_ANALYSIS_HEAD_BYTES = 4L * 1024 * 1024
 
     /** The most [requestAnalysisHead] will pull for one track when its size *is* known. */
-    private const val MAX_ANALYSIS_TRACK_BYTES = 16L * 1024 * 1024
+    internal const val MAX_ANALYSIS_TRACK_BYTES = 16L * 1024 * 1024
 
     /** How long [renditionKeysFor]'s answer is reused. */
-    private const val RENDITION_KEYS_TTL_MS = 5_000L
+    internal const val RENDITION_KEYS_TTL_MS = 5_000L
 
     /** Grace period before reading ahead. */
     private const val PREFETCH_DELAY_MS = 8_000L
 
     /** How long to leave the player alone with an entry before trying again. */
-    private const val RETRY_DELAY_MS = 5_000L
+    internal const val RETRY_DELAY_MS = 5_000L
 
     /** Enough to cover a hand-over, not enough to keep chasing a lost race. */
-    private const val MAX_ATTEMPTS = 4
+    internal const val MAX_ATTEMPTS = 4
 
     /** How many tracks past the immediate next one get their stream URL warmed ahead of time. */
     private const val QUEUE_LOOKAHEAD = 1
@@ -98,7 +98,7 @@ object AudioCache {
     /** How many upcoming tracks are worth gathering for [prefetchQueue]. */
     const val QUEUE_DEPTH = QUEUE_LOOKAHEAD + 1
 
-    private lateinit var cache: SimpleCache
+    internal lateinit var cache: SimpleCache
 
     private lateinit var appContext: Context
 
@@ -136,20 +136,6 @@ object AudioCache {
 
     /** One pool for song audio and music-video bytes. */
     fun sharedCache(): SimpleCache? = if (::cache.isInitialized) cache else null
-
-    /** Moves a cache left in `cacheDir` by an older build to [dir], keeping every track in it. */
-    private fun migrateFromCacheDir(legacy: File, dir: File, databaseProvider: StandaloneDatabaseProvider) {
-        if (!legacy.isDirectory) return
-        if (!dir.exists()) {
-            dir.parentFile?.mkdirs()
-            if (legacy.renameTo(dir)) {
-                TrackLog.d(TAG, "moved the song cache out of the system-clearable cache directory")
-                return
-            }
-        }
-        runCatching { SimpleCache.delete(legacy, databaseProvider) }
-            .onFailure { legacy.deleteRecursively() }
-    }
 
     /** Drops everything on disk. */
     fun clear(onComplete: () -> Unit = {}) {
@@ -214,52 +200,10 @@ object AudioCache {
     /** Marks a read made for the LilyBloom Music watch app. */
     const val WATCH_READ_PARAM = "watch_read"
 
-    private val keyFactory = CacheKeyFactory { spec ->
+    internal val keyFactory = CacheKeyFactory { spec ->
         val key = phoneKey(spec)
         if (spec.uri.getQueryParameter(WATCH_READ_PARAM) != null) "$key#watch" else key
     }
-
-    private fun phoneKey(spec: androidx.media3.datasource.DataSpec): String =
-        spec.uri.getQueryParameter("v")
-            ?.let { videoId ->
-                val rendition = QualityUpgrade.cacheTag(spec.uri)
-                when {
-                    rendition != null -> "$videoId#$rendition"
-                    SourceResolver.canSubstituteForYouTube() ->
-                        "$videoId#alt${atmosKeySuffix()}".let { completeSibling(videoId, it) ?: it }
-                    else -> completeSibling(videoId, videoId) ?: videoId
-                }
-            }
-            ?: spec.uri.takeIf { it.authority == "source" }?.let { uri ->
-                val source = uri.getQueryParameter("s")
-                val track = uri.getQueryParameter("t")
-                if (source != null && track != null) {
-                    val stereo = uri.getQueryParameter(SourceResolver.MIX_PARAM) == SourceResolver.MIX_STEREO
-                    val base = if (stereo) "$source|$track#stereo" else "$source|$track"
-                    QualityUpgrade.cacheTag(uri)?.let { "$base#$it" } ?: base
-                } else {
-                    null
-                }
-            }
-            ?: spec.key
-            ?: spec.uri.toString()
-
-    /** The complete copy of [videoId] the cache holds under a sibling key, when [preferred]. */
-    private fun completeSibling(videoId: String, preferred: String): String? {
-        if (!::cache.isInitialized) return null
-        if (cache.getCachedSpans(preferred).isNotEmpty()) return null
-        val siblings = listOf(videoId, "$videoId$ALT_SUFFIX", "$videoId$ALT_SUFFIX-noatmos")
-            .filter { it != preferred }
-        if (isOffline()) return siblings.firstOrNull(::isComplete)
-        if (preferred != videoId) return null
-        return siblings.firstOrNull { key -> isComplete(key) && isKeptOrigin(key) }
-    }
-
-    /** Whether [key]'s bytes came from YouTube or JioSaavn — see [Origin]. */
-    private fun isKeptOrigin(key: String): Boolean = runCatching {
-        val origin = cache.getContentMetadata(key).get(META_ORIGIN, null as String?)
-        origin == Origin.YOUTUBE.name || origin == Origin.JIOSAAVN.name
-    }.getOrDefault(false)
 
     /** Who filled the entry the player reads [uri] from, as [recordServed] tagged it. */
     fun originOf(uri: Uri): Origin? {
@@ -279,12 +223,6 @@ object AudioCache {
         }.getOrDefault(false)
     }
 
-    /** Whether every byte of the entry [key] is on disk. */
-    private fun isComplete(key: String): Boolean = runCatching {
-        val length = ContentMetadata.getContentLength(cache.getContentMetadata(key))
-        length > 0 && cache.isCached(key, 0, length)
-    }.getOrDefault(false)
-
     /** Whether the device has no usable connection right now. */
     fun isOffline(): Boolean {
         if (!::appContext.isInitialized) return false
@@ -293,10 +231,6 @@ object AudioCache {
             .getOrNull()
         return capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
     }
-
-    /** Splits the `#alt` bucket in two along whatever this process currently believes about. */
-    private fun atmosKeySuffix(): String =
-        if (DeviceCodecs.atmosWanted) "" else "-noatmos"
 
     /** Which kind of server a cache entry's bytes came from, as recorded by [recordServed]. */
     enum class Origin { YOUTUBE, JIOSAAVN, OTHER }
@@ -410,35 +344,6 @@ object AudioCache {
         }.onFailure {
             TrackLog.d(TAG, "could not tag cache entry $key: ${it.message}", about = mediaId)
         }
-    }
-
-    /** Whose file [servedUrl] is. */
-    private fun originOf(uri: Uri, mediaId: String, servedUrl: String): Origin {
-        val host = runCatching { Uri.parse(servedUrl).host }.getOrNull()?.lowercase(Locale.ROOT).orEmpty()
-        if (host.endsWith("googlevideo.com") || host.endsWith("youtube.com")) return Origin.YOUTUBE
-        if (host.endsWith("saavncdn.com") || host.endsWith("jiosaavn.com")) return Origin.JIOSAAVN
-        val upgrade = QualityUpgrade.forcedStream(uri)
-        val configId = when {
-            upgrade != null -> upgrade.sourceConfigId
-            uri.getQueryParameter("s") != null -> uri.getQueryParameter("s")
-            else -> StreamChoice.of(mediaId)?.sourceConfigId
-        }
-        val kind = configId?.let { SourceRegistry.config(it)?.kind }
-        return if (kind == SourceKind.JIOSAAVN) Origin.JIOSAAVN else Origin.OTHER
-    }
-
-    /** Writes what the folder shows about a track into [mutations]. */
-    private fun describe(mutations: ContentMetadataMutations, song: Song?, uri: Uri?) {
-        val title = song?.title?.takeIf { it.isNotBlank() } ?: uri?.getQueryParameter("n")
-        val artist = song?.artist?.takeIf { it.isNotBlank() } ?: uri?.getQueryParameter("a")
-        val album = song?.albumName?.takeIf { it.isNotBlank() } ?: uri?.getQueryParameter("l")
-        val duration = song?.durationText
-            ?: uri?.getQueryParameter("d")?.toIntOrNull()?.let { "%d:%02d".format(Locale.ROOT, it / 60, it % 60) }
-        title?.takeIf { it.isNotBlank() }?.let { mutations.set(META_TITLE, it) }
-        artist?.takeIf { it.isNotBlank() }?.let { mutations.set(META_ARTIST, it) }
-        album?.takeIf { it.isNotBlank() }?.let { mutations.set(META_ALBUM, it) }
-        duration?.takeIf { it.isNotBlank() }?.let { mutations.set(META_DURATION, it) }
-        song?.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { mutations.set(META_ART, it) }
     }
 
     /** Every track the player has played from YouTube or JioSaavn audio that is still on disk. */
@@ -559,16 +464,6 @@ object AudioCache {
         }.sortedByDescending { it.lastUsedMs }
     }
 
-    /** Every cache key holding a rendition of [mediaId]; see [keyFactory]. */
-    private fun keysOf(mediaId: String): List<String> {
-        val base = cacheKeyBaseOf(mediaId)
-        return cache.keys.filter { key ->
-            key == base || key.startsWith("$base#") || key.startsWith("music-video:$mediaId:") ||
-                runCatching { cache.getContentMetadata(key).get(META_MEDIA_ID, null as String?) }
-                    .getOrNull() == mediaId
-        }
-    }
-
     /** Whether the cache holds any bytes of [mediaId]. */
     fun holds(mediaId: String): Boolean {
         if (!::cache.isInitialized || mediaId.isBlank()) return false
@@ -620,19 +515,6 @@ object AudioCache {
                 CompleteCopy(key, length, extension, mime)
             }
             .maxByOrNull { it.length }
-    }
-
-    /** The container of the entry [key], from the magic at its very start. */
-    private fun containerOf(key: String): Pair<String, String>? {
-        val head = cache.getCachedSpans(key)
-            .firstOrNull { it.position == 0L && it.isCached }
-            ?.file
-            ?.takeIf { it.exists() }
-            ?: return null
-        val magic = ByteArray(CONTAINER_MAGIC_BYTES)
-        val read = runCatching { head.inputStream().use { it.read(magic) } }.getOrDefault(-1)
-        if (read < magic.size) return null
-        return cachedContainerOf(magic)
     }
 
     /** Writes [copy] to [sink] from disk alone, never the network. */
@@ -699,14 +581,6 @@ object AudioCache {
         }
     }
 
-    /** Whether the addon or module file under [key] is worth keeping once the queue has moved. */
-    private fun keepsAddonCopy(key: String): Boolean =
-        !key.contains("#hifi") && isComplete(key) && containerOf(key) != null
-
-    /** The part of a cache key that names the track, before any `#rendition`; see [keyFactory]. */
-    private fun cacheKeyBaseOf(mediaId: String): String =
-        SourceRegistry.parseTrackKey(mediaId)?.let { (source, track) -> "$source|$track" } ?: mediaId
-
     private val Origin.label: String
         get() = when (this) {
             Origin.YOUTUBE -> SourceKind.YOUTUBE.label
@@ -714,18 +588,13 @@ object AudioCache {
             Origin.OTHER -> "Addon"
         }
 
-    private fun formatBytes(bytes: Long): String {
-        val mb = bytes / (1024.0 * 1024.0)
-        return if (mb >= 1024) "%.1f GB".format(Locale.ROOT, mb / 1024) else "%.1f MB".format(Locale.ROOT, mb)
-    }
-
-    private const val META_ORIGIN = "bc_origin"
-    private const val META_MEDIA_ID = "bc_media_id"
-    private const val META_TITLE = "bc_title"
-    private const val META_ARTIST = "bc_artist"
-    private const val META_ALBUM = "bc_album"
-    private const val META_DURATION = "bc_duration"
-    private const val META_ART = "bc_art"
+    internal const val META_ORIGIN = "bc_origin"
+    internal const val META_MEDIA_ID = "bc_media_id"
+    internal const val META_TITLE = "bc_title"
+    internal const val META_ARTIST = "bc_artist"
+    internal const val META_ALBUM = "bc_album"
+    internal const val META_DURATION = "bc_duration"
+    internal const val META_ART = "bc_art"
 
     /** Set once a non-analysis request — the player or its read-ahead — has read this entry. */
     private const val META_PLAYBACK = "bc_playback"
@@ -747,7 +616,7 @@ object AudioCache {
     private const val CACHE_FORMAT = 1
     private const val KEY_MATCHING_SCHEMA = "matching_schema"
     private const val MATCHING_SCHEMA = 2
-    private const val ALT_SUFFIX = "#alt"
+    internal const val ALT_SUFFIX = "#alt"
 
     /** Wraps [upstream] so everything played is written to disk on the way through. */
     fun playbackFactory(upstream: DataSource.Factory): DataSource.Factory = DataSource.Factory {
@@ -783,73 +652,8 @@ object AudioCache {
         }
     }
 
-    /** Direct Source Stream's half of [heldByYouTube]. */
-    private fun settleDirectEntry(uri: Uri) {
-        if (uri.scheme != "lilybloom" || uri.authority != "watch") return
-        val videoId = uri.getQueryParameter("v") ?: return
-        if (QualityUpgrade.cacheTag(uri) != null ||
-            uri.getQueryParameter(WATCH_READ_PARAM) != null ||
-            AutomixAnalysisSource.requestsYouTubeOpus(
-                uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
-            )
-        ) {
-            return
-        }
-        if (!DirectSourceGate.isActive() || StreamChoice.of(videoId) != null) return
-        val key = keyFactory.buildCacheKey(DataSpec(uri))
-        if (!heldByYouTube(key) || isOffline()) return
-        try {
-            runBlocking<Unit>(TrackLog.about(videoId)) {
-                DirectSourceGate.awaitOpen(videoId)
-                val addon = runCatching { DirectSourceGate.lookup(videoId, SourceResolver.targetIn(uri)) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                    .getOrNull()
-                if (StreamChoice.of(videoId) != null) return@runBlocking
-                if (addon != null) {
-                    dropYouTubeEntry(key, videoId)
-                    if (!heldByYouTube(key)) {
-                        StreamChoice.remember(videoId, addon, substituted = true)
-                        return@runBlocking
-                    }
-                }
-                runCatching { StreamResolver.resolve(videoId) }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                    .getOrNull()
-                    ?.let { url ->
-                        StreamChoice.remember(
-                            videoId,
-                            SourceStream(url, headers = StreamResolver.mediaHeadersFor(url)),
-                            substituted = false,
-                        )
-                        DirectSourceGate.startedOnYouTube(videoId, SourceResolver.targetIn(uri))
-                    }
-            }
-        } catch (e: InterruptedException) {
-            throw java.io.InterruptedIOException("direct lookup for $videoId interrupted")
-        }
-    }
-
-    /** Clears [key]'s YouTube bytes so an addon's file can fill it from the top. */
-    private fun dropYouTubeEntry(key: String, videoId: String) {
-        runCatching { cache.removeResource(key) }
-            .onSuccess { TrackLog.d(TAG, "dropped cached YouTube copy $key for the addon's", about = videoId) }
-            .onFailure { TrackLog.d(TAG, "cache entry $key still in use: ${it.message}", about = videoId) }
-    }
-
-    private fun cacheFactory(upstream: DataSource.Factory) = CacheDataSource.Factory()
-        .setCache(cache)
-        .setUpstreamDataSourceFactory(upstream)
-        .setCacheKeyFactory(keyFactory)
-        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-
-    /** As [cacheFactory], minus [CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR]. */
-    private fun readAheadCacheFactory(upstream: DataSource.Factory) = CacheDataSource.Factory()
-        .setCache(cache)
-        .setUpstreamDataSourceFactory(upstream)
-        .setCacheKeyFactory(keyFactory)
-
     /** Set once the player exists; read-ahead resolves streams the same way. */
-    private var upstreamFactory: DataSource.Factory? = null
+    internal var upstreamFactory: DataSource.Factory? = null
 
     fun setUpstream(factory: DataSource.Factory) {
         upstreamFactory = factory
@@ -867,8 +671,8 @@ object AudioCache {
         return factory to Uri.parse(AutomixAnalysisSource.opusUri(videoId))
     }
 
-    private var job: Job? = null
-    private var pendingQueue: List<String> = emptyList()
+    internal var job: Job? = null
+    internal var pendingQueue: List<String> = emptyList()
 
     /** Gets the queue ahead of the one playing warmed up, in play order. */
     fun prefetchQueue(upcoming: List<Upcoming>) {
@@ -967,37 +771,6 @@ object AudioCache {
         job = null
     }
 
-    /** Gets the whole of [videoId] onto disk, a range at a time. */
-    private suspend fun fetchWhole(videoId: String) {
-        repeat(MAX_ATTEMPTS) {
-            if (pendingQueue.firstOrNull() != videoId) {
-                TrackLog.d(TAG, "$videoId is no longer the read-ahead target; stopping", about = videoId)
-                return
-            }
-            if (cacheWholeOnce(videoId)) return
-            delay(RETRY_DELAY_MS)
-        }
-        TrackLog.d(TAG, "stopped short of caching $videoId in full", about = videoId)
-    }
-
-    /** @return true once every range of [videoId] is on disk. */
-    private suspend fun cacheWholeOnce(videoId: String): Boolean {
-        val total = runCatching { StreamResolver.contentLength(videoId) }.getOrNull()
-            ?: return false
-
-        var position = 0L
-        while (position < total) {
-            if (pendingQueue.firstOrNull() != videoId) return false
-            val length = minOf(CHUNK_BYTES, total - position)
-            if (cache.getCachedBytes(videoId, position, length) < length) {
-                fetch(videoId, position, length)
-                if (cache.getCachedBytes(videoId, position, length) < length) return false
-            }
-            position += length
-        }
-        return true
-    }
-
     /** Pulls [length] bytes of whatever [uri] names into the cache. */
     /** What is actually on disk for [uri]'s rendition, as a log line. */
     fun cachedSummary(uri: Uri): String {
@@ -1019,10 +792,10 @@ object AudioCache {
     private val analysisHeads = ConcurrentHashMap<String, Boolean>()
 
     /** Video ids with a head fetch in the air, so a tick cannot stack another on top. */
-    private val analysisHeadsInFlight = ConcurrentHashMap.newKeySet<String>()
+    internal val analysisHeadsInFlight = ConcurrentHashMap.newKeySet<String>()
 
     /** How many bytes each track's last round asked for. */
-    private val analysisHeadWant = ConcurrentHashMap<String, Long>()
+    internal val analysisHeadWant = ConcurrentHashMap<String, Long>()
 
     /** Pulls [uri]'s recording onto disk under the plain YouTube key. */
     /** Enough of a YouTube Opus head to decode the opening window. */
@@ -1064,31 +837,6 @@ object AudioCache {
             delay(40)
         }
         return alignmentHeadComplete(videoId)
-    }
-
-    /** Whether [videoId]'s opening is as complete as it is ever going to be. */
-    private fun alignmentHeadComplete(videoId: String): Boolean {
-        val held = alignmentPrefixBytes(videoId)
-        if (held >= MIN_ALIGNMENT_PREFIX_BYTES) return true
-        val want = analysisHeadWant[videoId] ?: return false
-        if (videoId in analysisHeadsInFlight) return false
-        return held >= want
-    }
-
-    /** The figure [VersionAudioAligner] opens by. */
-    private fun alignmentPrefixBytes(videoId: String): Long {
-        val watch = Uri.parse("lilybloom://watch?v=$videoId")
-        val opus = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
-        val renditions = renditionsOf(watch)
-        val sameSource = renditions
-            .filter { !it.key.endsWith("#alt") }
-            .maxOfOrNull { it.cachedPrefix } ?: 0L
-        if (sameSource >= MIN_ALIGNMENT_PREFIX_BYTES) return sameSource
-        return maxOf(
-            cachedPrefixBytes(opus),
-            cachedPrefixBytes(watch),
-            renditions.maxOfOrNull { it.cachedPrefix } ?: 0L,
-        )
     }
 
     fun requestAnalysisHead(uri: Uri) {
@@ -1155,37 +903,6 @@ object AudioCache {
         }
     }
 
-    /** How much of a track to pull for the analyzer, decided once from its real size. */
-    private fun analysisHeadSize(total: Long): Long =
-        if (total > 0) minOf(total, MAX_ANALYSIS_TRACK_BYTES) else MAX_ANALYSIS_HEAD_BYTES
-
-    /** Makes sure [videoId]'s entry is either empty or already covers [want] before anything. */
-    private fun clearPartialHead(videoId: String, want: Long): Boolean {
-        val held = cache.getCachedBytes(videoId, 0, want)
-        if (held <= 0L) return true
-        if (held >= want) return false
-        return runCatching { cache.removeResource(videoId) }
-            .onSuccess {
-                TrackLog.d(TAG, "cleared partial analysis head for $videoId ($held of $want)", about = videoId)
-            }
-            .onFailure {
-                TrackLog.d(TAG, "partial head for $videoId is in use: ${it.message}", about = videoId)
-            }
-            .isSuccess
-    }
-
-    /** Writes [videoId]'s real size into its cache metadata, which a bounded fetch does not. */
-    private fun recordContentLength(videoId: String, total: Long) {
-        if (ContentMetadata.getContentLength(cache.getContentMetadata(videoId)) > 0) return
-        if (total <= 0) return
-        runCatching {
-            cache.applyContentMetadataMutations(
-                videoId,
-                ContentMetadataMutations().apply { ContentMetadataMutations.setContentLength(this, total) },
-            )
-        }.onFailure { TrackLog.d(TAG, "could not record length for $videoId: ${it.message}", about = videoId) }
-    }
-
     /** True once every byte of [uri]'s rendition is on disk. */
     fun isFullyCached(uri: Uri): Boolean {
         val contentLength = contentLengthOf(uri)
@@ -1223,33 +940,10 @@ object AudioCache {
             .sortedBy { it.contentLength }
     }
 
-    /** Which cache keys belong to [videoId], memoized. */
-    private fun renditionKeysFor(videoId: String): List<String> {
-        val now = SystemClock.elapsedRealtime()
-        renditionKeys[videoId]?.let { (at, keys) ->
-            if (now - at < RENDITION_KEYS_TTL_MS) return keys
-        }
-        val keys = cache.keys.filter { it == videoId || it.startsWith("$videoId#") }
-        if (keys.isNotEmpty()) {
-            renditionKeys[videoId] = now to keys
-        } else {
-            renditionKeys.remove(videoId)
-        }
-        return keys
-    }
-
-    private val renditionKeys = ConcurrentHashMap<String, Pair<Long, List<String>>>()
+    internal val renditionKeys = ConcurrentHashMap<String, Pair<Long, List<String>>>()
 
     /** The cache key [uri] itself resolves to right now — the rendition the player is using. */
     fun cacheKeyOf(uri: Uri): String = keyFactory.buildCacheKey(DataSpec(uri))
-
-    private fun renditionFor(key: String): Rendition? {
-        val contentLength =
-            ContentMetadata.getContentLength(cache.getContentMetadata(key)).coerceAtLeast(0L)
-        val probe = contentLength.takeIf { it > 0 } ?: HEAD_PROBE_BYTES
-        val prefix = cache.getCachedLength(key, 0, probe).coerceAtLeast(0L)
-        return if (prefix <= 0L) null else Rendition(key, contentLength, prefix)
-    }
 
     /** A reader over one named [Rendition], whatever the player is currently using. */
     fun renditionDataSource(uri: Uri, rendition: Rendition): MediaDataSource =
@@ -1275,137 +969,6 @@ object AudioCache {
         return CacheMediaDataSource(cacheFactory(NoUpstream).createDataSource(), uri)
     }
 
-    /** Never fetches. */
-    private object NoUpstream : DataSource.Factory {
-        override fun createDataSource(): DataSource = object : DataSource {
-            override fun addTransferListener(transferListener: TransferListener) {}
-            override fun open(dataSpec: DataSpec): Long =
-                throw IOException("Automix analysis reads only cached bytes; no upstream is wired up")
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-                throw IOException("Automix analysis reads only cached bytes; no upstream is wired up")
-            override fun getUri(): Uri? = null
-            override fun close() {}
-        }
-    }
-
-    /** Adapts a Media3 [DataSource] (reading only from [cache]) to the [MediaDataSource]. */
-    private class CacheMediaDataSource(
-        private val dataSource: DataSource,
-        private val uri: Uri,
-    ) : MediaDataSource() {
-        private var isOpen = false
-        private var openPosition = -1L
-
-        override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-            if (size == 0) return 0
-            if (!isOpen || position != openPosition) {
-                closeUpstream()
-                val available = try {
-                    dataSource.open(DataSpec.Builder().setUri(uri).setPosition(position).build())
-                } catch (error: IOException) {
-                    return -1
-                }
-                isOpen = true
-                openPosition = position
-                if (available == 0L) return -1
-            }
-            val count = try {
-                dataSource.read(buffer, offset, size)
-            } catch (error: IOException) {
-                closeUpstream()
-                return -1
-            }
-            if (count == C.RESULT_END_OF_INPUT) {
-                closeUpstream()
-                return -1
-            }
-            openPosition += count
-            return count
-        }
-
-        override fun getSize(): Long {
-            closeUpstream()
-            return try {
-                dataSource.open(DataSpec(uri))
-            } catch (error: IOException) {
-                -1L
-            } finally {
-                closeUpstream()
-            }
-        }
-
-        override fun close() {
-            closeUpstream()
-        }
-
-        private fun closeUpstream() {
-            if (isOpen) {
-                runCatching { dataSource.close() }
-                isOpen = false
-            }
-        }
-    }
-
-    /** Pulls [length] bytes of [videoId] from [position] into the cache. */
-    private suspend fun fetch(videoId: String, position: Long, length: Long) =
-        fetch(videoId, Uri.parse("lilybloom://watch?v=$videoId"), position, length)
-
-    /** [pinKey] forces the write to land under [cacheKey] instead of wherever [keyFactory]. */
-    private suspend fun fetch(
-        cacheKey: String,
-        uri: Uri,
-        position: Long,
-        length: Long,
-        pinKey: Boolean = false,
-    ) {
-        if (upstreamFactory == null) return
-        if (cache.getCachedBytes(cacheKey, position, length) >= length) return
-
-        if (length > LOCK_PROBE_BYTES) {
-            pull(cacheKey, uri, position, LOCK_PROBE_BYTES, pinKey)
-            if (cache.getCachedBytes(cacheKey, position, LOCK_PROBE_BYTES) < LOCK_PROBE_BYTES) return
-        }
-        pull(cacheKey, uri, position, length, pinKey)
-    }
-
-    /** The actual network pull behind [fetch], unconditional and unchecked. */
-    private suspend fun pull(cacheKey: String, uri: Uri, position: Long, length: Long, pinKey: Boolean) {
-        val upstream = upstreamFactory ?: return
-
-        val about = mediaIdIn(uri)
-        val fetchStart = SystemClock.elapsedRealtime()
-        TrackLog.d(TAG, "read-ahead fetching $cacheKey [$position, ${position + length})", about = about)
-
-        val source = readAheadCacheFactory(upstream)
-            .apply { if (pinKey) setCacheKeyFactory { cacheKey } }
-            .createDataSource()
-        val spec = DataSpec.Builder()
-            .setUri(uri)
-            .setPosition(position)
-            .setLength(length)
-            .build()
-        val writer = CacheWriter(source, spec, null, null)
-
-        runCatching {
-            withContext(Dispatchers.IO) {
-                val handle = coroutineContext.job.invokeOnCompletion { writer.cancel() }
-                try {
-                    writer.cache()
-                } finally {
-                    handle.dispose()
-                }
-            }
-        }.onFailure {
-            TrackLog.d(TAG, "read-ahead stopped for $cacheKey: ${it.message}", about = about)
-        }.onSuccess {
-            TrackLog.d(
-                TAG,
-                "read-ahead fetched $cacheKey [$position, ${position + length}) in " +
-                    "${SystemClock.elapsedRealtime() - fetchStart}ms",
-                about = about,
-            )
-        }
-    }
 }
 
 /** How many leading bytes [cachedContainerOf] needs to tell the containers apart. */

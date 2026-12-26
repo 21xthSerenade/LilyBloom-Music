@@ -327,7 +327,7 @@ private class DrawBackdropElement(
     }
 }
 
-private class DrawBackdropNode(
+internal class DrawBackdropNode(
     var backdrop: Backdrop,
     var shapeProvider: ShapeProvider,
     var effects: BackdropEffectScope.() -> Unit,
@@ -908,89 +908,3 @@ private class DrawBackdropNode(
         layoutCoordinates = null
     }
 }
-
-/** Slow cadence for re-recording a cached glass blur. */
-private const val CACHE_REFRESH_MS = 280L
-
-/** Forced records closer than this coalesce into one trailing capture. */
-private const val FORCE_COALESCE_MS = 32L
-
-/** Extra union kept around the glass, so a fold or slide stays covered. */
-private const val SHARED_HEADROOM_DP = 48f
-
-/** A surface unseen this long stops holding the shared union open. */
-private const val PARTICIPANT_STALE_NS = 600_000_000L
-
-private class SharedParticipant(
-    val rect: Rect,
-    val lastSeenNanos: Long,
-    val generation: Long,
-)
-
-/** One blurred copy of a backdrop, shared by the surfaces sampling it. */
-private class SharedBlurEntry(
-    val backdrop: LayerBackdrop,
-    val specKey: Any
-) {
-    var layer: GraphicsLayer? = null
-    var layerContext: GraphicsContext? = null
-    val effectScope = object : BackdropEffectScopeImpl() {
-
-        override val shape: Shape get() = RectangleShape
-    }
-    var appliedEffects: (BackdropEffectScope.() -> Unit)? = null
-    var recordedUnion: Rect? = null
-    var recordedVersion: Long = Long.MIN_VALUE
-    var lastRecordNanos: Long = 0L
-    val participants = mutableMapOf<DrawBackdropNode, SharedParticipant>()
-}
-
-/** Live shared blurs, by backdrop and spec key. */
-private val sharedBlurEntries = mutableMapOf<Pair<Backdrop, Any>, SharedBlurEntry>()
-
-private fun releaseSharedEntry(entry: SharedBlurEntry) {
-    val key = entry.backdrop to entry.specKey
-    if (sharedBlurEntries[key] === entry) sharedBlurEntries.remove(key)
-    entry.layer?.let { layer -> entry.layerContext?.releaseGraphicsLayer(layer) }
-    entry.layer = null
-    entry.layerContext = null
-    entry.appliedEffects = null
-    entry.recordedUnion = null
-    entry.effectScope.reset()
-}
-
-private fun Rect.unionWith(other: Rect): Rect = Rect(
-    left = minOf(left, other.left),
-    top = minOf(top, other.top),
-    right = maxOf(right, other.right),
-    bottom = maxOf(bottom, other.bottom)
-)
-
-private fun Rect.inflatedBy(delta: Float): Rect =
-    Rect(left - delta, top - delta, right + delta, bottom + delta)
-
-private fun Rect.containsRect(other: Rect): Boolean =
-    left <= other.left && top <= other.top &&
-        right >= other.right && bottom >= other.bottom
-
-private val Rect.areaPx: Float get() = width * height
-
-private fun Rect.clampedTo(bounds: Rect): Rect = Rect(
-    left = left.coerceIn(bounds.left, bounds.right),
-    top = top.coerceIn(bounds.top, bounds.bottom),
-    right = right.coerceIn(bounds.left, bounds.right),
-    bottom = bottom.coerceIn(bounds.top, bounds.bottom)
-)
-
-/** A surface that moved this far may refresh sooner, still not per frame. */
-private const val CACHE_MOVE_PX = 240f
-private const val CACHE_MOVE_REFRESH_MS = 120L
-
-/** Least gap between two surfaces' cadence records, so they stagger. */
-private const val CACHE_STAGGER_NS = 40_000_000L
-
-/** When any glass surface last re-recorded, for [CACHE_STAGGER_NS]. */
-@Volatile
-private var lastAnyRecordNanos = 0L
-
-private fun LayoutCoordinates.positionInWindowCompat(): Offset = positionInWindow()

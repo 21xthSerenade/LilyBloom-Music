@@ -316,13 +316,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         return candidate
     }
 
-    /** Roughly how many seconds of audio a rendition's cached prefix holds. */
-    private fun headSecondsOf(rendition: AudioCache.Rendition, durationSeconds: Double): Double =
-        if (rendition.contentLength > 0 && durationSeconds.isFinite() && durationSeconds > 0) {
-            rendition.cachedPrefix * durationSeconds / rendition.contentLength
-        } else {
-            rendition.cachedPrefix / ASSUMED_BYTES_PER_SECOND
-        }
 
     /** The opening window only: a beat grid, and nothing that would need the rest of the file. */
     private fun analyzeHead(
@@ -662,38 +655,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         val levelWindow: CurveWindow? = null,
     )
 
-    /** Seconds of audio one model window covers: the vocal model's fixed input. */
-    private fun modelWindowSeconds(): Double =
-        if (VocalSpectrogram.available) {
-            (VocalTracker.FIXED_FRAMES - 2) * VocalSpectrogram.hop / VocalSpectrogram.sampleRate
-        } else {
-            BeatTracker.WINDOW_SECONDS
-        }
-
-    /** The windows the models run over: [HEAD_MODEL_WINDOWS] from the start and. */
-    private fun modelWindows(headEnd: Double, tailStart: Double, duration: Double, span: Double): List<Pair<Double, Double>> {
-        val spans = if (tailStart <= headEnd) {
-            listOf(0.0 to duration)
-        } else {
-            listOf(0.0 to headEnd, tailStart to duration)
-        }
-        val windows = ArrayList<Pair<Double, Double>>()
-        for ((from, to) in spans) {
-            val length = to - from
-            if (length < 1.0) continue
-            if (length <= span) {
-                windows += from to to
-                continue
-            }
-            val count = ceil((length - WINDOW_OVERLAP_SECONDS) / (span - WINDOW_OVERLAP_SECONDS) - 1e-6).toInt()
-            val stride = (length - span) / (count - 1)
-            for (index in 0 until count) {
-                val start = from + index * stride
-                windows += start to minOf(to, start + span)
-            }
-        }
-        return windows
-    }
 
     /** One beat list across the windows: at each overlap. */
     private class Beats(val beats: List<Double>, val downbeats: List<Double>, val confidence: Double)
@@ -858,17 +819,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         return mask
     }
 
-    /** Overlays the head and tail masks onto one full-length curve, or null when neither ran. */
-    private fun mergeMasks(size: Int, masks: List<DoubleArray>): List<Double>? {
-        if (size <= 0 || masks.isEmpty()) return null
-        val merged = DoubleArray(size) { NEUTRAL_VOCAL }
-        for (source in masks) {
-            for (index in merged.indices) {
-                if (index < source.size && source[index] != NEUTRAL_VOCAL) merged[index] = source[index]
-            }
-        }
-        return merged.toList()
-    }
 
     /** Recorded ready-but-empty so a track that cannot be decoded is not retried every tick. */
     private fun empty(trackId: String, durationSeconds: Double) = TrackAnalysis(
@@ -957,46 +907,5 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         discarded.clear()
         tracker.release()
         vocals.release()
-    }
-
-    private companion object {
-        const val TAG = "LilyBloomTrackAnalyzer"
-
-        /** What an unmeasured instant reads as. */
-        const val NEUTRAL_VOCAL = 0.2
-
-        /** Model windows over the opening (~45 s) and the ending (~68 s); see [modelWindowSeconds]. */
-        const val HEAD_MODEL_WINDOWS = 2
-        const val TAIL_MODEL_WINDOWS = 3
-
-        /** Overlap between neighbouring model windows, so a beat on a seam is seen from both sides. */
-        const val WINDOW_OVERLAP_SECONDS = 1.0
-
-        /** How much more than the average-bitrate estimate of the opening window to insist on. */
-        const val HEAD_BYTES_MARGIN = 1.35
-
-        /** Floor under the computed threshold, and the whole requirement when the duration is. */
-        const val MIN_HEAD_BYTES = 256L * 1024L
-
-        /** How much of the container's stated duration must actually decode before the whole-track. */
-        const val MIN_DECODED_FRACTION = 0.95
-
-        /** Refusals before a track is written off as truncated rather than still filling in. */
-        const val MAX_SHORT_DECODE_ATTEMPTS = 3
-
-        /** Clean-slate retries per rendition. */
-        const val MAX_RENDITION_DISCARDS = 1
-
-        /** How far two renditions' container durations may differ and still count as the same cut. */
-        const val RENDITION_DURATION_TOLERANCE = 1.0
-
-        /** Stand-in bitrate for a rendition whose real length isn't recorded yet. */
-        const val ASSUMED_BYTES_PER_SECOND = 20_000.0
-
-        /** The least decoded audio a head-only tempo estimate is allowed to rest on. */
-        const val MIN_HEAD_SECONDS = 12.0
-
-        /** How much more of the file has to be cached before the head is worth decoding again. */
-        const val HEAD_RETRY_GROWTH = 2
     }
 }

@@ -36,7 +36,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
-import java.util.Locale
 
 /** Suspend API over Innertube. */
 object YtMusicRepository {
@@ -68,15 +67,6 @@ object YtMusicRepository {
     private const val VERSION_CACHE_TTL_MS = 12 * 60 * 60_000L
     private const val MOOD_CACHE_TTL_MS = 60 * 60_000L
 
-    /** Hash of the acting session; the cookie itself is never stored or logged. */
-    private fun sessionKey(): String {
-        val identity = Innertube.identity ?: return "guest"
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(identity.toByteArray(Charsets.UTF_8))
-        return digest.take(8).joinToString("") { "%02x".format(it) }
-    }
-
-    private fun missKey(videoId: String): String = "${sessionKey()}|$videoId"
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache.get(videoId)
     fun cachedVideoVersion(videoId: String): Song? =
@@ -219,51 +209,10 @@ object YtMusicRepository {
         historyMemo = null
     }
 
+
     /** Steps 1 and 2 of [quickPicks], off a home feed already fetched. */
-    internal fun quickPicksFromHome(shelves: List<HomeShelf>, excludeSongIds: Set<String>): List<Song> {
-        val qpShelf = shelves.firstOrNull {
-            it.title.contains("quick", ignoreCase = true) ||
-                it.title.contains("pick", ignoreCase = true) ||
-                it.title.contains("mix", ignoreCase = true) ||
-                it.title.contains("recommend", ignoreCase = true)
-        }
-        val qpSongs = qpShelf?.items?.mapNotNull { item ->
-            item.videoId?.takeUnless { it in excludeSongIds }?.let { vid ->
-                Song(
-                    videoId = vid,
-                    title = item.title,
-                    artist = InnertubeParser.artistFromSubtitle(item.subtitle),
-                    thumbnailUrl = item.thumbnailUrl,
-                )
-            }
-        }.orEmpty()
-        if (qpSongs.size >= MIN_QUICK_PICKS) return qpSongs
-
-        val candidateShelves = if (shelves.size > 1) {
-            shelves.drop(1).filterNot {
-                it.title.contains("recent", ignoreCase = true) ||
-                    it.title.contains("history", ignoreCase = true) ||
-                    it.title.contains("listen again", ignoreCase = true)
-            }
-        } else shelves
-
-        val homeShelfSongs = qpSongs + candidateShelves.flatMap { shelf ->
-            shelf.items.mapNotNull { item ->
-                item.videoId?.takeUnless { it in excludeSongIds }?.let { vid ->
-                    Song(
-                        videoId = vid,
-                        title = item.title,
-                        artist = InnertubeParser.artistFromSubtitle(item.subtitle),
-                        thumbnailUrl = item.thumbnailUrl,
-                    )
-                }
-            }
-        }
-
-        return homeShelfSongs.distinctBy { it.videoId }
-    }
-
-    private const val MIN_QUICK_PICKS = 5
+    internal fun quickPicksFromHome(shelves: List<HomeShelf>, excludeSongIds: Set<String>): List<Song> =
+        quickPicksFromHomeShelves(shelves, excludeSongIds)
 
     /** Recommended discovery tracks for Quick Picks. */
     suspend fun quickPicks(
@@ -314,14 +263,8 @@ object YtMusicRepository {
         allHomeTrackSongs.ifEmpty { exploreSongs }
     }
 
-    private const val HISTORY = "FEmusic_history"
     const val RECENT_TITLE = "Recents"
 
-    /** Enough to scroll through, short of turning the shelf into the history page. */
-    private const val RECENT_LIMIT = 20
-
-    private suspend fun shelvesOf(browseId: String): List<HomeShelf> =
-        InnertubeParser.parseHome(Innertube.browse(browseId))
 
     /** The server-defined mood and genre categories used by Explore. */
     suspend fun moodAndGenres(): Result<List<MoodGenreSection>> = call("moods-and-genres") {
@@ -376,11 +319,6 @@ object YtMusicRepository {
     suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> =
         searchPage(query, filter).map { it.rows }
 
-    private fun SearchResult.identityKey(): String = when (this) {
-        is SearchResult.TopTrack -> "v:${song.videoId}"
-        is SearchResult.Track -> "v:${song.videoId}"
-        is SearchResult.Browse -> "b:${item.browseId}"
-    }
 
     /** What YouTube Music would suggest completing [input] to. */
     suspend fun searchSuggestions(input: String): Result<List<String>> =
@@ -402,12 +340,6 @@ object YtMusicRepository {
             }
         }
 
-    /** Outcome of the pairing lookup: a song, a true absence, or an unavailable check. */
-    private sealed interface OfficialVersion {
-        data class Found(val song: Song) : OfficialVersion
-        data object NotPaired : OfficialVersion
-        data class Unavailable(val miss: VersionLookupMiss) : OfficialVersion
-    }
 
     /** The catalogue (audio-only) release of a music-video upload. */
     suspend fun resolveAudio(song: Song): Song {
@@ -652,26 +584,6 @@ object YtMusicRepository {
         )
     }
 
-    /** The first response of the playlist backing an album. */
-    private suspend fun albumPlaylistOf(albumResponse: JsonObject, albumRows: Int): JsonObject? {
-        val playlistId = InnertubeParser.parseAlbumPlaylistId(albumResponse) ?: return null
-        val response = try {
-            Innertube.browse("VL${playlistId.removePrefix("VL")}")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "album playlist $playlistId failed, keeping album rows: ${e.message}")
-            return null
-        }
-        val shelf = InnertubeParser.parsePlaylistShelf(response)
-        val rows = (shelf?.songs ?: InnertubeParser.collectSongsDeep(response)).size
-        val more = (shelf?.continuation ?: InnertubeParser.continuationToken(response)) != null
-        if (rows < albumRows && !more) {
-            Log.w(TAG, "album playlist $playlistId has $rows rows vs album's $albumRows, keeping album rows")
-            return null
-        }
-        return response
-    }
 
     /** The page [SongPage.continuation] points at. */
     suspend fun moreSongs(token: String): Result<SongPage> = call("browse:more") {
@@ -712,45 +624,6 @@ object YtMusicRepository {
         songsPaged(browseId).ifEmpty { error("No tracks here") }
     }
 
-    /** Every track behind a browse id, following continuations. */
-    private suspend fun songsPaged(browseId: String): List<Song> {
-        val out = LinkedHashMap<String, Song>()
-        var response = Innertube.browse(browseId)
-        if (browseId.startsWith("MPREb")) {
-            val albumRows = InnertubeParser.collectSongsDeep(response).size
-            albumPlaylistOf(response, albumRows)?.let { response = it }
-        }
-        var page = 1
-        val show = InnertubeParser.podcastShow(response)
-        while (true) {
-            val shelf = InnertubeParser.parsePlaylistShelf(response)
-            (shelf?.songs ?: InnertubeParser.collectSongsDeep(response, show)).forEach { out[it.videoId] = it }
-            val token = shelf?.continuation ?: InnertubeParser.continuationToken(response)
-            if (token == null || page++ >= MAX_PAGES) break
-            response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
-        }
-        return out.values.toList()
-    }
-
-    /** Every saved library card behind a feed browse id, following continuations. */
-    private suspend fun itemsPaged(browseId: String, params: String? = null): List<ShelfItem> {
-        val out = LinkedHashMap<String, ShelfItem>()
-        var response = Innertube.browse(browseId, params)
-        var page = 1
-        while (true) {
-            val parsed = InnertubeParser.parseLibraryItemPage(response)
-            parsed.items.forEach { item ->
-                val key = item.browseId ?: item.videoId ?: "${item.title}\n${item.subtitle}"
-                out.putIfAbsent(key, item)
-            }
-            val token = parsed.continuation ?: break
-            if (page++ >= MAX_PAGES) break
-            response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
-        }
-        return out.values.toList()
-    }
-
-    private suspend fun libraryItemsPaged(browseId: String): List<ShelfItem> = itemsPaged(browseId, null)
 
     const val MAX_PAGES = 10
 
@@ -974,7 +847,6 @@ object YtMusicRepository {
         }
     }
 
-    private class HistoryMemo(val cookie: String?, val at: Long, val songs: List<Song>)
 
     @Volatile
     private var historyMemo: HistoryMemo? = null

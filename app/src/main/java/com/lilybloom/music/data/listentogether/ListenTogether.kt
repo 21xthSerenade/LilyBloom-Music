@@ -5,7 +5,6 @@ import android.os.SystemClock
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
-import com.lilybloom.music.LilyBloomApplication
 import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.auth.EncryptedPrefs
 import com.lilybloom.music.data.Http
@@ -40,7 +39,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,58 +57,22 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
-import java.net.URI
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-sealed interface ServerUrlError {
-    data object Whitespace : ServerUrlError
-    data object InvalidScheme : ServerUrlError
-    data object InvalidHost : ServerUrlError
-    data object InvalidPort : ServerUrlError
-    data object InvalidPath : ServerUrlError
-    data object HasPath : ServerUrlError
-    data object HasQuery : ServerUrlError
-    data object HasFragment : ServerUrlError
-    data object Malformed : ServerUrlError
-}
 
-sealed interface ServerUrlValidationResult {
-    data class Valid(val normalizedUrl: String) : ServerUrlValidationResult
-    data class Invalid(val error: ServerUrlError) : ServerUrlValidationResult
-}
-
-sealed interface ServerConnectionState {
-    data object Checking : ServerConnectionState
-    data class DefaultOnline(val latencyMs: Long) : ServerConnectionState
-    data class CustomOnline(val latencyMs: Long) : ServerConnectionState
-    data class CustomFallback(val latencyMs: Long) : ServerConnectionState
-    data object Offline : ServerConnectionState
-}
-
-data class ProbeResult(val isOnline: Boolean, val latencyMs: Long = 0L)
-
-val ServerConnectionState.latencyMs: Long?
-    get() = when (this) {
-        is ServerConnectionState.DefaultOnline -> latencyMs
-        is ServerConnectionState.CustomOnline -> latencyMs
-        is ServerConnectionState.CustomFallback -> latencyMs
-        ServerConnectionState.Checking, ServerConnectionState.Offline -> null
-    }
-
-val ServerConnectionState.isFallback: Boolean
-    get() = this is ServerConnectionState.CustomFallback
-
-val ServerConnectionState.health: ListenTogether.Health
-    get() = when (this) {
-        ServerConnectionState.Checking -> ListenTogether.Health.CHECKING
-        is ServerConnectionState.DefaultOnline,
-        is ServerConnectionState.CustomOnline,
-        is ServerConnectionState.CustomFallback -> ListenTogether.Health.ONLINE
-        ServerConnectionState.Offline -> ListenTogether.Health.OFFLINE
-    }
-
-/** Listen together: one unlimited party room with shared playback and chat. */
+/**
+ * Listen together: one unlimited party room with shared playback and chat.
+ *
+ * Chat and activity state lives in [PartyChatStore], identity and kick-block
+ * state in [PartyIdentityStore], and the pure server and health rules in
+ * ListenTogetherServerState.kt. What remains here is the session monolith:
+ * party lifecycle, the socket loop and frame handling share the private
+ * session, token, scope and state flows, so splitting them further would
+ * need widening that private state or a callback surface as large as the
+ * code moved. The nested public types stay nested because callers name
+ * them as ListenTogether.State and friends.
+ */
 object ListenTogether {
 
     enum class Connection { OFFLINE, CONNECTING, LIVE }
@@ -179,20 +141,17 @@ object ListenTogether {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
-    private val _activity = MutableStateFlow<List<PartyActivity>>(emptyList())
+    private val chat = PartyChatStore { _state.value.you?.memberId }
+
     /** Last 100 actions for this app session only. */
-    val activity: StateFlow<List<PartyActivity>> = _activity.asStateFlow()
+    val activity: StateFlow<List<PartyActivity>> = chat.activity
 
-    private val _chatMessages = MutableStateFlow<List<PartyChatMessage>>(emptyList())
     /** The room chat for the current party, oldest first. */
-    val chatMessages: StateFlow<List<PartyChatMessage>> = _chatMessages.asStateFlow()
+    val chatMessages: StateFlow<List<PartyChatMessage>> = chat.chatMessages
 
-    private val _pinnedChatMessageId = MutableStateFlow<String?>(null)
-    val pinnedChatMessageId: StateFlow<String?> = _pinnedChatMessageId.asStateFlow()
+    val pinnedChatMessageId: StateFlow<String?> = chat.pinnedChatMessageId
 
-    private val _typingNames = MutableStateFlow<List<String>>(emptyList())
-    val typingNames: StateFlow<List<String>> = _typingNames.asStateFlow()
-    private val typingUntilMs = mutableMapOf<String, Pair<String, Long>>()
+    val typingNames: StateFlow<List<String>> = chat.typingNames
 
     private val _localTrackDurationMs = MutableStateFlow(0L)
     /** Duration of the party track as this device's player knows it. */
@@ -204,133 +163,15 @@ object ListenTogether {
         }
     }
 
-    private val _unreadChatCount = MutableStateFlow(0)
-    val unreadChatCount: StateFlow<Int> = _unreadChatCount.asStateFlow()
+    val unreadChatCount: StateFlow<Int> = chat.unreadChatCount
 
-    private var chatVisible: Boolean = false
-    private var lastReadChatAtMs: Long = 0L
+    fun setChatVisible(visible: Boolean) = chat.setChatVisible(visible)
 
-    fun setChatVisible(visible: Boolean) {
-        chatVisible = visible
-        if (visible) markChatRead()
-    }
-
-    fun markChatRead() {
-        lastReadChatAtMs = maxOf(
-            lastReadChatAtMs,
-            _chatMessages.value.maxOfOrNull { it.atMs } ?: 0L,
-        )
-        _unreadChatCount.value = 0
-    }
-
-    private fun recountUnread() {
-        if (chatVisible) {
-            markChatRead()
-            return
-        }
-        val you = _state.value.you?.memberId
-        _unreadChatCount.value = _chatMessages.value.count { message ->
-            !message.deleted &&
-                !message.id.startsWith("pending:") &&
-                message.memberId != you &&
-                message.atMs > lastReadChatAtMs
-        }
-    }
+    fun markChatRead() = chat.markChatRead()
 
     /** A server the user has pointed this install at instead of the built-in one. */
-    fun parseAndNormalizeServerUrl(raw: String): ServerUrlValidationResult {
-        val trimmed = raw.trim()
-        if (trimmed.isEmpty()) return ServerUrlValidationResult.Valid("")
-        if (trimmed.any { it.isWhitespace() }) return ServerUrlValidationResult.Invalid(ServerUrlError.Whitespace)
-
-        val candidate = if (trimmed.contains("://")) trimmed else "https://$trimmed"
-
-        val uri = try {
-            URI(candidate)
-        } catch (_: Exception) {
-            val authority = candidate.substringAfter("://").substringBefore("/").substringBefore("?").substringBefore("#")
-            if (authority.isEmpty()) {
-                return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-            }
-            val portStr = authority.substringAfterLast(':', "")
-            if (portStr.isNotEmpty() && portStr.all { it.isDigit() }) {
-                val portNum = portStr.toLongOrNull()
-                if (portNum != null && portNum !in 1..65535) {
-                    return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidPort)
-                }
-            }
-            return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-        }
-
-        val scheme = uri.scheme?.lowercase() ?: return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidScheme)
-        if (scheme != "http" && scheme != "https") {
-            return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidScheme)
-        }
-
-        if (!uri.rawQuery.isNullOrEmpty() || candidate.contains("?")) {
-            return ServerUrlValidationResult.Invalid(ServerUrlError.HasQuery)
-        }
-
-        if (!uri.rawFragment.isNullOrEmpty() || candidate.contains("#")) {
-            return ServerUrlValidationResult.Invalid(ServerUrlError.HasFragment)
-        }
-
-        val pathSegments = uri.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }
-        for (segment in pathSegments) {
-            if (segment == "." || segment == "..") {
-                return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidPath)
-            }
-        }
-        val canonicalPath = if (pathSegments.isEmpty()) "" else "/" + pathSegments.joinToString("/")
-
-        val port = uri.port
-        if (port != -1 && port !in 1..65535) {
-            return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidPort)
-        }
-        val authority = candidate.substringAfter("://").substringBefore("/").substringBefore("?").substringBefore("#")
-        val portStr = authority.substringAfterLast(':', "")
-        if (portStr.isNotEmpty() && portStr.all { it.isDigit() } && authority.contains(":")) {
-            val portNum = portStr.toLongOrNull()
-            if (portNum != null && portNum !in 1..65535) {
-                return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidPort)
-            }
-        }
-
-        val rawHost = uri.host ?: return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-        if (rawHost.isEmpty()) return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-
-        val canonicalHost: String = when {
-            rawHost.startsWith("[") && rawHost.endsWith("]") -> {
-                val unbracketed = rawHost.substring(1, rawHost.length - 1)
-                if (!unbracketed.contains(":")) return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-                "[${unbracketed.lowercase()}]"
-            }
-            rawHost.contains(":") -> {
-                "[${rawHost.lowercase()}]"
-            }
-            rawHost.equals("localhost", ignoreCase = true) -> {
-                "localhost"
-            }
-            else -> {
-                if (rawHost.length > 253) return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-                if (rawHost.startsWith(".") || rawHost.endsWith(".")) {
-                    return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-                }
-                val labels = rawHost.split('.')
-                if (labels.size < 2) return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-                val labelRegex = Regex("^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?$")
-                for (label in labels) {
-                    if (label.isEmpty() || label.length > 63 || !label.matches(labelRegex)) {
-                        return ServerUrlValidationResult.Invalid(ServerUrlError.InvalidHost)
-                    }
-                }
-                rawHost.lowercase()
-            }
-        }
-
-        val portSuffix = if (port != -1) ":$port" else ""
-        return ServerUrlValidationResult.Valid("${scheme.lowercase()}://$canonicalHost$portSuffix$canonicalPath")
-    }
+    fun parseAndNormalizeServerUrl(raw: String): ServerUrlValidationResult =
+        parseAndNormalizePartyServerUrl(raw)
 
     private val _customServer = MutableStateFlow("")
     val customServerUrl: StateFlow<String> = _customServer.asStateFlow()
@@ -389,22 +230,8 @@ object ListenTogether {
     private val _serverStatus = MutableStateFlow(ServerStatus())
     val serverStatus: StateFlow<ServerStatus> = _serverStatus.asStateFlow()
 
-    fun isEligibleForFallback(error: Throwable): Boolean = when (error) {
-        is java.net.UnknownHostException,
-        is java.net.ConnectException,
-        is java.net.NoRouteToHostException,
-        is java.net.PortUnreachableException,
-        is java.net.SocketTimeoutException,
-        is io.ktor.client.plugins.HttpRequestTimeoutException,
-        is io.ktor.client.network.sockets.SocketTimeoutException,
-        is io.ktor.client.network.sockets.ConnectTimeoutException -> true
-        is PartyException -> (error.statusCode ?: 0) in 500..599
-        else -> {
-            val cause = error.cause
-            if (cause != null && cause !== error && isEligibleForFallback(cause)) true
-            else false
-        }
-    }
+    fun isEligibleForFallback(error: Throwable): Boolean =
+        isEligibleForPartyFallback(error)
 
     const val CUSTOM_SERVER_TIMEOUT_MS = 6_000L
     const val DEFAULT_SERVER_TIMEOUT_MS = 30_000L
@@ -435,12 +262,7 @@ object ListenTogether {
         connectionLive: Boolean,
         inParty: Boolean,
         metered: Boolean?,
-    ): Boolean {
-        if (!screenActive) return true
-        if (connectionLive) return true
-        if (!inParty && metered == true) return true
-        return false
-    }
+    ): Boolean = shouldSkipPartyIdleProbe(screenActive, connectionLive, inParty, metered)
 
     private fun startHealthMonitor() {
         healthMonitorJob?.cancel()
@@ -466,34 +288,8 @@ object ListenTogether {
         defaultServer: String,
         probeCustom: suspend () -> ProbeResult,
         probeDefault: suspend () -> ProbeResult,
-    ): Pair<String, ServerConnectionState> {
-        val normCustom = when (val res = parseAndNormalizeServerUrl(customServer)) {
-            is ServerUrlValidationResult.Valid -> res.normalizedUrl
-            is ServerUrlValidationResult.Invalid -> ""
-        }
-        val hasCustom = normCustom.isNotBlank() && normCustom != defaultServer
-
-        return if (hasCustom) {
-            val customProbe = probeCustom()
-            if (customProbe.isOnline) {
-                normCustom to ServerConnectionState.CustomOnline(customProbe.latencyMs)
-            } else {
-                val defaultProbe = probeDefault()
-                if (defaultProbe.isOnline) {
-                    defaultServer to ServerConnectionState.CustomFallback(defaultProbe.latencyMs)
-                } else {
-                    defaultServer to ServerConnectionState.Offline
-                }
-            }
-        } else {
-            val defaultProbe = probeDefault()
-            if (defaultProbe.isOnline) {
-                defaultServer to ServerConnectionState.DefaultOnline(defaultProbe.latencyMs)
-            } else {
-                defaultServer to ServerConnectionState.Offline
-            }
-        }
-    }
+    ): Pair<String, ServerConnectionState> =
+        resolvePartyServerConnection(customServer, defaultServer, probeCustom, probeDefault)
 
     private suspend fun resolveServerConnectionSerialized(
         showChecking: Boolean = false,
@@ -580,25 +376,8 @@ object ListenTogether {
         customServer: String,
         probeCustom: suspend () -> Boolean,
         probeDefault: suspend () -> Boolean,
-    ): HealthResolution {
-        val custom = normalizeServerBase(customServer)
-        val hasCustom = custom.isNotBlank() && custom != defaultServer
-        return if (hasCustom) {
-            if (probeCustom()) {
-                HealthResolution(resolvedServer = custom, health = Health.ONLINE, isFallback = false)
-            } else if (probeDefault()) {
-                HealthResolution(resolvedServer = defaultServer, health = Health.ONLINE, isFallback = true)
-            } else {
-                HealthResolution(resolvedServer = defaultServer, health = Health.OFFLINE, isFallback = false)
-            }
-        } else {
-            if (probeDefault()) {
-                HealthResolution(resolvedServer = defaultServer, health = Health.ONLINE, isFallback = false)
-            } else {
-                HealthResolution(resolvedServer = defaultServer, health = Health.OFFLINE, isFallback = false)
-            }
-        }
-    }
+    ): HealthResolution =
+        computePartyHealthResolution(customServer, defaultServer, probeCustom, probeDefault)
 
     private lateinit var prefs: SharedPreferences
     private lateinit var appContext: Context
@@ -764,11 +543,11 @@ object ListenTogether {
                 return@withLock Result.success(fallbackAttempt.getOrThrow())
             }
             val fallbackFailure = fallbackAttempt.exceptionOrNull() ?: failure
-            _state.update { it.copy(error = fallbackFailure.displayMessage()) }
+            _state.update { it.copy(error = fallbackFailure.partyDisplayMessage()) }
             return@withLock Result.failure(fallbackFailure)
         }
 
-        _state.update { it.copy(error = failure.displayMessage()) }
+        _state.update { it.copy(error = failure.partyDisplayMessage()) }
         Result.failure(failure)
     }
 
@@ -799,7 +578,7 @@ object ListenTogether {
                 connection = Connection.CONNECTING,
             )
         }
-        replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
+        chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
         connect()
         return membership.code
     }
@@ -811,7 +590,7 @@ object ListenTogether {
             doJoinOnServer(targetServer, code, nickname)
         }.onFailure { failure ->
             Log.w(TAG, "could not enter a party: ${redact(failure.message)}")
-            _state.update { it.copy(error = failure.displayMessage()) }
+            _state.update { it.copy(error = failure.partyDisplayMessage()) }
         }
     }
 
@@ -822,7 +601,7 @@ object ListenTogether {
         if (cleaned.length != CODE_LENGTH) {
             throw PartyException("bad_code", "A party code is six letters or digits.")
         }
-        refuseIfRecentlyKicked(cleaned)
+        identityStore.refuseIfRecentlyKicked(cleaned)
         val membership = post(
             "$serverBase/api/parties/$cleaned/join",
             JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
@@ -845,7 +624,7 @@ object ListenTogether {
                 connection = Connection.CONNECTING,
             )
         }
-        replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
+        chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
         connect()
         return membership.code
     }
@@ -891,7 +670,7 @@ object ListenTogether {
                 }
             }
 
-            if (recentKicks().containsKey(cleanedTargetCode)) {
+            if (identityStore.recentKicks().containsKey(cleanedTargetCode)) {
                 val refusal = "Couldn’t let you in — you’ve recently been kicked out of this party."
                 return@withContext if (_state.value.inParty) {
                     SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), refusal)
@@ -914,7 +693,7 @@ object ListenTogether {
 
             val membership = targetJoinResult.getOrElse { failure ->
                 Log.w(TAG, "failed to join target party: ${redact(failure.message)}")
-                val errorMsg = failure.displayMessage()
+                val errorMsg = failure.partyDisplayMessage()
                 return@withContext if (oldCode != null) {
                     SwitchPartyResult.TargetFailedRecovered(oldCode, errorMsg)
                 } else {
@@ -956,7 +735,7 @@ object ListenTogether {
                 )
             }
 
-            replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
+            chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
             connect()
 
             SwitchPartyResult.Success(membership.code)
@@ -978,8 +757,8 @@ object ListenTogether {
             prefs.edit().remove(KEY_CODE).apply()
             writeStoredToken(null)
             _state.value = State()
-            replaceChatHistory(emptyList(), null)
-            _activity.value = emptyList()
+            chat.replaceChatHistory(emptyList(), null)
+            chat.clearActivity()
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
             }
@@ -1074,7 +853,7 @@ object ListenTogether {
         val clientId = UUID.randomUUID().toString()
         val you = _state.value.you
         if (you != null) {
-            upsertChatMessage(
+            chat.upsertChatMessage(
                 PartyChatMessage(
                     id = "pending:$clientId",
                     clientId = clientId,
@@ -1172,7 +951,7 @@ object ListenTogether {
         val clientId = UUID.randomUUID().toString()
         val you = _state.value.you
         if (you != null) {
-            upsertChatMessage(
+            chat.upsertChatMessage(
                 PartyChatMessage(
                     id = "pending:$clientId",
                     clientId = clientId,
@@ -1358,7 +1137,7 @@ object ListenTogether {
                     connection = Connection.LIVE,
                     error = null,
                 ) }
-                replaceChatHistory(party.chatMessages, party.pinnedMessageId)
+                chat.replaceChatHistory(party.chatMessages, party.pinnedMessageId)
             }
 
             "pong" -> {
@@ -1429,31 +1208,21 @@ object ListenTogether {
             "chat" -> {
                 val action = frame["action"]?.jsonPrimitive?.content
                 if (action == "pinned") {
-                    _pinnedChatMessageId.value =
-                        frame["pinnedMessageId"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                    chat.setPinnedChatMessageId(frame["pinnedMessageId"]?.jsonPrimitive?.content)
                 } else if (action == "typing") {
                     val memberId = frame["memberId"]?.jsonPrimitive?.content ?: return
                     if (memberId == _state.value.you?.memberId) return
                     val name = frame["displayName"]?.jsonPrimitive?.content.orEmpty()
-                    val until = System.currentTimeMillis() + 4_000L
-                    synchronized(typingUntilMs) {
-                        typingUntilMs[memberId] = name to until
-                        _typingNames.value = typingUntilMs.values.map { it.first }.filter { it.isNotBlank() }
-                    }
+                    chat.noteTyping(memberId, name)
                     scope.launch {
                         delay(4_100L)
-                        synchronized(typingUntilMs) {
-                            if ((typingUntilMs[memberId]?.second ?: 0L) <= System.currentTimeMillis()) {
-                                typingUntilMs.remove(memberId)
-                                _typingNames.value = typingUntilMs.values.map { it.first }.filter { it.isNotBlank() }
-                            }
-                        }
+                        chat.expireTyping(memberId)
                     }
                 } else {
                     val message = frame["message"]?.let {
                         runCatching { json.decodeFromJsonElement(PartyChatMessage.serializer(), it) }.getOrNull()
                     } ?: return
-                    upsertChatMessage(message, countUnread = true)
+                    chat.upsertChatMessage(message, countUnread = true)
                 }
             }
 
@@ -1462,7 +1231,7 @@ object ListenTogether {
                 val by = frame["by"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return
                 val atMs = frame["atMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: received
                 val detail = frame["detail"]?.jsonPrimitive?.content.orEmpty()
-                recordActivity(PartyActivity(action, by, atMs, detail))
+                chat.recordActivity(PartyActivity(action, by, atMs, detail))
             }
 
             "error" -> {
@@ -1477,156 +1246,27 @@ object ListenTogether {
 
             "bye" -> {
                 if (frame["reason"]?.jsonPrimitive?.content == "kicked") {
-                    _state.value.code?.let(::recordKick)
+                    _state.value.code?.let(identityStore::recordKick)
                 }
                 scope.launch { leaveParty() }
             }
         }
     }
 
-    private data class Identity(
-        val userId: String,
-        val deviceId: String,
-        val name: String,
-        val avatar: String?,
+    private val identityStore = PartyIdentityStore(
+        json = json,
+        prefsProvider = { prefs },
+        appContextProvider = { appContext },
     )
 
     /** Who this device is jamming as, or null if it cannot. */
     private fun identity(
         nickname: String = nickname(),
         serverBase: String = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase()),
-    ): Identity? {
-        val store = LilyBloomApplication.authStore
-        if (!store.isSignedIn) return null
-        val account = store.activeSession ?: return null
-        val profile = account.profiles.firstOrNull { it.profileId == account.activeProfileId }
-            ?: account.profiles.firstOrNull()
-        val name = nickname.trim().takeIf { it.isNotBlank() }
-            ?: profile?.name?.takeIf { it.isNotBlank() }
-            ?: account.name.takeIf { it.isNotBlank() }
-            ?: account.email.substringBefore('@').takeIf { it.isNotBlank() }
-            ?: return null
-        val secret = pseudonymSecret() ?: return null
-        return Identity(
-            userId = PartyPseudonyms.derive(
-                secret,
-                serverBase,
-                "user:${account.accountId}:${profile?.profileId.orEmpty()}",
-            ),
-            deviceId = PartyPseudonyms.derive(secret, serverBase, "device:${deviceId()}"),
-            name = name,
-            avatar = profile?.avatar?.takeIf { it.startsWith("http") },
-        )
-    }
-
-    /** Parties this device was removed from, and when it may ask again. */
-    private fun recentKicks(): Map<String, Long> {
-        val raw = prefs.getString(KEY_KICKED, null) ?: return emptyMap()
-        val stored = runCatching {
-            json.decodeFromString(MapSerializer(String.serializer(), Long.serializer()), raw)
-        }.getOrNull() ?: return emptyMap()
-        val now = System.currentTimeMillis()
-        val live = stored.filterValues { it > now }
-        if (live.size != stored.size) writeKicks(live)
-        return live
-    }
-
-    private fun writeKicks(entries: Map<String, Long>) {
-        if (entries.isEmpty()) {
-            prefs.edit().remove(KEY_KICKED).apply()
-            return
-        }
-        val encoded = json.encodeToString(
-            MapSerializer(String.serializer(), Long.serializer()),
-            entries,
-        )
-        prefs.edit().putString(KEY_KICKED, encoded).apply()
-    }
-
-    /** @see recentKicks */
-    private fun recordKick(code: String) {
-        val normalised = code.filter { it.isLetterOrDigit() }.uppercase()
-        if (normalised.isEmpty()) return
-        writeKicks(recentKicks() + (normalised to System.currentTimeMillis() + KICK_BLOCK_MS))
-    }
-
-    /** Refuses a party this device was recently removed from. */
-    private fun refuseIfRecentlyKicked(code: String) {
-        if (recentKicks().containsKey(code)) {
-            throw PartyException(
-                "recently_kicked",
-                "Couldn’t let you in — you’ve recently been kicked out of this party.",
-            )
-        }
-    }
+    ): PartyIdentity? = identityStore.identity(nickname, serverBase)
 
     /** The picture the rest of the party will see against this device's name. */
     fun myAvatarUrl(): String? = identity()?.avatar
-
-    /** This install's identity to the party, independent of who is signed in. */
-    private fun deviceId(): String {
-        prefs.getString(KEY_DEVICE, null)?.let { return it }
-        return UUID.randomUUID().toString().also {
-            prefs.edit().putString(KEY_DEVICE, it).apply()
-        }
-    }
-
-    /** Local derivation key for [PartyPseudonyms]. */
-    private fun pseudonymSecret(): String? {
-        cachedPseudonymSecret?.let { return it }
-        return synchronized(pseudonymSecretLock) {
-            cachedPseudonymSecret ?: run {
-                val secure = EncryptedPrefs.openSecure(appContext, SECRET_PREFS) ?: return@run null
-                PartySecretStore(
-                    readSecure = { secure.getString(KEY_PSEUDONYM_SECRET, null) },
-                    writeSecureVerified = { value ->
-                        secure.edit().putString(KEY_PSEUDONYM_SECRET, value).commit() &&
-                            secure.getString(KEY_PSEUDONYM_SECRET, null) == value
-                    },
-                    readLegacy = { prefs.getString(KEY_PSEUDONYM_SECRET, null) },
-                    removeLegacy = { prefs.edit().remove(KEY_PSEUDONYM_SECRET).apply() },
-                ).secretOrNull()
-            }?.also { cachedPseudonymSecret = it }
-        }
-    }
-
-    /** Verified pseudonym key; null until first read, and never cached as a failure. */
-    @Volatile private var cachedPseudonymSecret: String? = null
-    private val pseudonymSecretLock = Any()
-
-    private fun replaceChatHistory(messages: List<PartyChatMessage>, pinnedMessageId: String?) {
-        _chatMessages.value = messages
-            .distinctBy { it.id }
-            .sortedBy { it.atMs }
-            .takeLast(300)
-        _pinnedChatMessageId.value = pinnedMessageId
-            ?.takeIf { id -> _chatMessages.value.any { it.id == id && !it.deleted } }
-        lastReadChatAtMs = maxOf(lastReadChatAtMs, _chatMessages.value.maxOfOrNull { it.atMs } ?: 0L)
-        _unreadChatCount.value = 0
-        synchronized(typingUntilMs) {
-            typingUntilMs.clear()
-            _typingNames.value = emptyList()
-        }
-    }
-
-    private fun upsertChatMessage(message: PartyChatMessage, countUnread: Boolean) {
-        val existing = _chatMessages.value
-        val known = existing.any { it.id == message.id }
-        val withoutPending = if (message.clientId.isNotBlank()) {
-            existing.filterNot { it.id == "pending:${message.clientId}" }
-        } else {
-            existing
-        }
-        _chatMessages.value = (withoutPending.filterNot { it.id == message.id } + message)
-            .sortedBy { it.atMs }
-            .takeLast(300)
-        if (countUnread) recountUnread()
-    }
-
-    private fun recordActivity(entry: PartyActivity) {
-        val next = (listOf(entry) + _activity.value).take(100)
-        _activity.value = next
-    }
 
     /** Who is in a party, before committing a slot to it. */
     suspend fun previewParty(code: String, server: String? = null): Result<PartyPreview> {
@@ -1635,7 +1275,7 @@ object ListenTogether {
             return Result.failure(PartyException("bad_code", "A party code is six letters or digits."))
         }
         return runCatching {
-            refuseIfRecentlyKicked(cleaned)
+            identityStore.refuseIfRecentlyKicked(cleaned)
             val base = resolveHttpBase(server ?: effectiveIdleServerBase())
             if (base.isBlank()) throw PartyException("no_server", "Set the party server address first.")
             val response = http.get("$base/api/parties/$cleaned/preview")
@@ -1686,33 +1326,17 @@ object ListenTogether {
         )
     }
 
-    fun normalizeServerBase(value: String): String =
-        value.trim().trimEnd('/')
+    fun normalizeServerBase(value: String): String = normalizePartyServerBase(value)
 
     /** Resolves the given custom server (or default server if blank) to a fully qualified HTTP. */
-    private fun resolveHttpBase(server: String): String {
-        val raw = normalizeServerBase(server).ifBlank { defaultServer }
-        if (raw.isBlank()) return ""
-        return if (raw.startsWith("http://") || raw.startsWith("https://")) raw else "https://$raw"
-    }
+    private fun resolveHttpBase(server: String): String =
+        resolvePartyHttpBase(server, defaultServer)
 
     /** A message with every server address taken out of it. */
-    private fun redact(text: String?): String {
-        var out = text.orEmpty()
-        if (out.isEmpty()) return out
-        listOfNotNull(defaultServer, _customServer.value, activePartyServerBase)
-            .filter { it.isNotBlank() }
-            .flatMap { listOf(it, it.substringAfter("://")) }
-            .sortedByDescending(String::length)
-            .forEach { out = out.replace(it, SERVER_PLACEHOLDER, ignoreCase = true) }
-        return out.replace(ABSOLUTE_URL, SERVER_PLACEHOLDER)
-    }
-
-    /** What the listener is told when the transport fails. */
-    private fun Throwable.displayMessage(): String = when (this) {
-        is PartyException -> message ?: UNREACHABLE
-        else -> UNREACHABLE
-    }
+    private fun redact(text: String?): String = redactPartyServerAddresses(
+        text,
+        listOfNotNull(defaultServer, _customServer.value, activePartyServerBase),
+    )
 
     private fun wsBase(): String {
         val base = activePartyServerBase ?: effectiveIdleServerBase()
@@ -1727,22 +1351,13 @@ object ListenTogether {
     private const val PREFS = "lilybloom_listen_together"
     private const val KEY_SERVER = "server_url"
 
-    /** What a redacted address reads as. */
-    private const val SERVER_PLACEHOLDER = "<party server>"
 
-    private const val UNREACHABLE = "Couldn’t reach the party server."
 
-    private val ABSOLUTE_URL = Regex("""(?:https?|wss?)://[^\s,;)\]}'\"]+""", RegexOption.IGNORE_CASE)
     private const val KEY_CODE = "party_code"
     private const val KEY_TOKEN = "party_token"
-    private const val KEY_DEVICE = "device_id"
-    private const val KEY_PSEUDONYM_SECRET = "pseudonym_secret"
     private const val SECRET_PREFS = "lilybloom_party_secret"
     private const val KEY_NICKNAME = "party_nickname"
-    private const val KEY_KICKED = "party_kicked_until"
 
-    /** How long a removal keeps this device out of that party. */
-    private const val KICK_BLOCK_MS = 24L * 60 * 60 * 1000
 
     private const val PING_INTERVAL_MS = 15_000L
     private const val HEALTH_POLL_INTERVAL_MS = 10_000L

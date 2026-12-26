@@ -1,0 +1,13 @@
+package com.lilybloom.music.data
+
+import com.lilybloom.music.data.innertube.Innertube
+
+/** Hash of the acting session; the cookie itself is never stored or logged. */
+internal fun sessionKey(): String {
+    val identity = Innertube.identity ?: return "guest"
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(identity.toByteArray(Charsets.UTF_8))
+    return digest.take(8).joinToString("") { "%02x".format(it) }
+}
+
+internal fun missKey(videoId: String): String = "${sessionKey()}|$videoId"

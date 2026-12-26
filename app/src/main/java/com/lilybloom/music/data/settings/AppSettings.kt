@@ -1,29 +1,14 @@
 package com.lilybloom.music.data.settings
 
 import com.lilybloom.music.data.model.HomeLayout
-import com.lilybloom.music.data.webdav.update
-import com.lilybloom.music.ui.components.VideoThumbnails
-import com.lilybloom.music.ui.haptics.HapticsSettings
 import android.content.Context
 import android.content.SharedPreferences
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import androidx.media3.common.Player
-import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.auth.AuthStore
-import com.lilybloom.music.data.Http
-import com.lilybloom.music.data.scrobbling.ScrobbleRetry
-import com.lilybloom.music.data.canvas.SpotifyToken
-import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.proxy.ProxyConfig
 import com.lilybloom.music.data.proxy.ProxyProtocol
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.LyricsSource
-import com.lilybloom.music.data.proxy.ProxyRouter
-import com.lilybloom.music.data.sources.SourceKind
-import com.lilybloom.music.playback.AutoMixVisualFeed
-import com.lilybloom.music.playback.EqLayout
 import com.lilybloom.music.playback.EqualizerPreset
 import com.lilybloom.music.ui.player.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,15 +48,7 @@ object AppSettings {
 
     val proxyPassword = MutableStateFlow("")
 
-    val proxyConfig: ProxyConfig
-        get() = ProxyConfig(
-            enabled = proxyEnabled.value,
-            protocol = proxyProtocol.value,
-            host = proxyHost.value,
-            port = proxyPort.value,
-            username = proxyUsername.value,
-            password = proxyPassword.value,
-        )
+    val proxyConfig: ProxyConfig get() = proxyConfigImpl
 
     /** Allowed duration difference when replacing a playing stream with one from a source. */
     val upgradeLengthSlackSeconds = MutableStateFlow(DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS)
@@ -589,13 +566,7 @@ object AppSettings {
     val streamCeilingOverride = MutableStateFlow<AudioQuality?>(null)
 
     /** The ceiling that applies to a stream started right now. */
-    val effectiveAudioQuality: AudioQuality
-        get() = ceilingFor(
-            wifi = audioQualityWifi.value,
-            cellular = audioQualityCellular.value,
-            metered = meteredConnection.value,
-            override = streamCeilingOverride.value,
-        )
+    val effectiveAudioQuality: AudioQuality get() = effectiveAudioQualityImpl
 
     /** [effectiveAudioQuality] from values a caller already holds. */
     fun ceilingFor(
@@ -606,8 +577,7 @@ object AppSettings {
     ): AudioQuality = ceilingForImpl(wifi, cellular, metered, override)
 
     /** Whether a download may start on the connection in hand. */
-    val downloadsAllowedNow: Boolean
-        get() = !wifiOnlyDownloads.value || meteredConnection.value != true
+    val downloadsAllowedNow: Boolean get() = downloadsAllowedNowImpl
 
     /** [authStore] is the application's own, passed in rather than opened again. */
     fun init(context: Context, authStore: AuthStore) = initImpl(context, authStore)
@@ -783,9 +753,7 @@ object AppSettings {
     fun setLyricCodeDepthPercent(value: Int) = setLyricCodeDepthPercentImpl(value)
 
     /** The code camera style, persisted for the next studio visit. */
-    fun setLyricCodeCamera(
-        value: com.lilybloom.music.ui.lyricvideo.LyricCodeCamera,
-    ) = setLyricCodeCameraImpl(value)
+    fun setLyricCodeCamera(value: com.lilybloom.music.ui.lyricvideo.LyricCodeCamera) = setLyricCodeCameraImpl(value)
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
     fun setTranslationLanguage(value: String) = setTranslationLanguageImpl(value)
@@ -1014,8 +982,7 @@ object AppSettings {
 
     const val MAX_UPGRADE_LENGTH_SLACK_SECONDS = 10
 
-    fun normalizeSignatureApiUrl(raw: String): String =
-        raw.trim().trimEnd('/').take(500)
+    fun normalizeSignatureApiUrl(raw: String): String = normalizeSignatureApiUrlImpl(raw)
 
     /** The code screen opens leaning this far, before any slider move. */
     const val DEFAULT_LYRIC_CODE_TILT_PERCENT = 55

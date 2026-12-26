@@ -168,3 +168,6 @@ internal fun AppSettings.setSignatureApiUrlImpl(value: String) {
     signatureApiUrl.value = normalized
     prefs.edit().putString(KEY_SIGNATURE_API_URL, normalized).apply()
 }
+
+internal fun AppSettings.normalizeSignatureApiUrlImpl(raw: String): String =
+    raw.trim().trimEnd('/').take(500)

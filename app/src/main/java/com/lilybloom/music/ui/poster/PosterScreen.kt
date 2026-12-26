@@ -205,16 +205,18 @@ internal fun PosterScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selected by remember(seed?.videoId, seeds.map { it.videoId }) {
+    val selectedState = remember(seed?.videoId, seeds.map { it.videoId }) {
         mutableStateOf(seeds.distinctBy { it.videoId }.take(5).ifEmpty { listOfNotNull(seed) })
     }
-    var importedFontPath by remember {
+    var selected by selectedState
+    val importedFontPathState = remember {
         mutableStateOf(
             selectedImportedFont(context)
                 ?.takeIf { importedTypeface(it) != null }
                 ?.absolutePath,
         )
     }
+    var importedFontPath by importedFontPathState
     val designState = remember {
         mutableStateOf(
             PosterDesign(
@@ -223,23 +225,36 @@ internal fun PosterScreen(
         )
     }
     var design by designState
-    var ratio by remember { mutableStateOf(PosterRatio.STORY) }
-    var tab by remember { mutableStateOf(PosterTab.PHOTO) }
+    val ratioState = remember { mutableStateOf(PosterRatio.STORY) }
+    var ratio by ratioState
+    val tabState = remember { mutableStateOf(PosterTab.PHOTO) }
+    var tab by tabState
     // The export choices live behind the check at the top right, in a
     // bottom sheet, so the setup below the preview is only editing.
-    var exportSheetOpen by remember { mutableStateOf(false) }
-    var arrangement by remember { mutableStateOf<PosterArrangement?>(null) }
+    val exportSheetOpenState = remember { mutableStateOf(false) }
+    var exportSheetOpen by exportSheetOpenState
+    val arrangementState = remember { mutableStateOf<PosterArrangement?>(null) }
+    var arrangement by arrangementState
     var transformAnimJob by remember { mutableStateOf<Job?>(null) }
 
-    var photoUri by remember { mutableStateOf<Uri?>(null) }
-    var photo by remember { mutableStateOf<Bitmap?>(null) }
-    var person by remember { mutableStateOf<Bitmap?>(null) }
-    var cutoutOn by remember { mutableStateOf(false) }
-    var splitLayers by remember { mutableStateOf(false) }
-    var subjectBounds by remember { mutableStateOf<PosterSubjectBounds?>(null) }
-    var cutting by remember { mutableStateOf(false) }
-    var cutoutFailed by remember { mutableStateOf(false) }
-    var enhance by remember { mutableStateOf(PosterEnhance.OFF) }
+    val photoUriState = remember { mutableStateOf<Uri?>(null) }
+    var photoUri by photoUriState
+    val photoState = remember { mutableStateOf<Bitmap?>(null) }
+    var photo by photoState
+    val personState = remember { mutableStateOf<Bitmap?>(null) }
+    var person by personState
+    val cutoutOnState = remember { mutableStateOf(false) }
+    var cutoutOn by cutoutOnState
+    val splitLayersState = remember { mutableStateOf(false) }
+    var splitLayers by splitLayersState
+    val subjectBoundsState = remember { mutableStateOf<PosterSubjectBounds?>(null) }
+    var subjectBounds by subjectBoundsState
+    val cuttingState = remember { mutableStateOf(false) }
+    var cutting by cuttingState
+    val cutoutFailedState = remember { mutableStateOf(false) }
+    var cutoutFailed by cutoutFailedState
+    val enhanceState = remember { mutableStateOf(PosterEnhance.OFF) }
+    var enhance by enhanceState
     val personSizeState = remember { mutableFloatStateOf(1f) }
     var personSize by personSizeState
     val personShiftState = remember { mutableFloatStateOf(0f) }
@@ -250,17 +265,20 @@ internal fun PosterScreen(
     var splitPhotoOffsetX by splitPhotoOffsetXState
     val splitPhotoOffsetYState = remember { mutableFloatStateOf(0f) }
     var splitPhotoOffsetY by splitPhotoOffsetYState
-    var splitTransformSeeded by remember { mutableStateOf(false) }
+    val splitTransformSeededState = remember { mutableStateOf(false) }
+    var splitTransformSeeded by splitTransformSeededState
     fun resetSplitPhotoTransform() {
         splitPhotoScale = 1f
         splitPhotoOffsetX = 0f
         splitPhotoOffsetY = 0f
         splitTransformSeeded = false
     }
-    var watermarkPosition by remember {
+    val watermarkPositionState = remember {
         mutableStateOf(WatermarkPreference.read(context))
     }
-    var backgroundPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var watermarkPosition by watermarkPositionState
+    val backgroundPhotoState = remember { mutableStateOf<Bitmap?>(null) }
+    var backgroundPhoto by backgroundPhotoState
     val cardTransformsState = remember {
         mutableStateOf<Map<String, PosterCardTransform>>(emptyMap())
     }
@@ -291,7 +309,8 @@ internal fun PosterScreen(
             cardTransforms = target
         }
     }
-    var editingCardId by remember { mutableStateOf<String?>(null) }
+    val editingCardIdState = remember { mutableStateOf<String?>(null) }
+    var editingCardId by editingCardIdState
     val activeCardIdState = remember { mutableStateOf<String?>(null) }
     var activeCardId by activeCardIdState
     val selectedIds = remember(selected) { selected.map { it.videoId } }
@@ -304,8 +323,10 @@ internal fun PosterScreen(
         }
     }
 
-    var videoUri by remember { mutableStateOf<Uri?>(null) }
-    var videoInfo by remember { mutableStateOf<PosterVideoInfo?>(null) }
+    val videoUriState = remember { mutableStateOf<Uri?>(null) }
+    var videoUri by videoUriState
+    val videoInfoState = remember { mutableStateOf<PosterVideoInfo?>(null) }
+    var videoInfo by videoInfoState
 
     var artwork by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
     val artworkCache = remember {
@@ -406,7 +427,8 @@ internal fun PosterScreen(
         enhancedPerson = enhanced.second
     }
 
-    var mediaToken by remember { mutableIntStateOf(0) }
+    val mediaTokenState = remember { mutableIntStateOf(0) }
+    var mediaToken by mediaTokenState
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -532,25 +554,34 @@ internal fun PosterScreen(
     }
 
     // Export choices. The user sets every one; nothing is capped for them.
-    var exportKind by remember { mutableStateOf(PosterExportKind.VIDEO) }
-    var durationSeconds by remember { mutableIntStateOf(10) }
-    var silent by remember { mutableStateOf(false) }
-    var audioStartSeconds by remember { mutableFloatStateOf(0f) }
-    var shortSide by remember { mutableIntStateOf(1080) }
-    var frameRate by remember { mutableIntStateOf(30) }
-    var exporting by remember { mutableStateOf(false) }
+    val exportKindState = remember { mutableStateOf(PosterExportKind.VIDEO) }
+    var exportKind by exportKindState
+    val durationSecondsState = remember { mutableIntStateOf(10) }
+    var durationSeconds by durationSecondsState
+    val silentState = remember { mutableStateOf(false) }
+    var silent by silentState
+    val audioStartSecondsState = remember { mutableFloatStateOf(0f) }
+    var audioStartSeconds by audioStartSecondsState
+    val shortSideState = remember { mutableIntStateOf(1080) }
+    var shortSide by shortSideState
+    val frameRateState = remember { mutableIntStateOf(30) }
+    var frameRate by frameRateState
+    val exportingState = remember { mutableStateOf(false) }
+    var exporting by exportingState
     // The honest note when this device's encoder could not use the
     // chosen settings and the export stepped down; shown in the
     // app's own elegant popup, never a stock dialog.
     var exportFallbackNote by remember { mutableStateOf<String?>(null) }
     val exportProgressState = remember { mutableIntStateOf(0) }
     var exportProgress by exportProgressState
-    var audioSong by remember(seed?.videoId) { mutableStateOf(seed) }
+    val audioSongState = remember(seed?.videoId) { mutableStateOf(seed) }
+    var audioSong by audioSongState
     LaunchedEffect(selectedIds) {
         if (audioSong == null) audioSong = selected.firstOrNull()
     }
     val audioPreview = remember { PosterAudioPreview(context) }
-    var previewingAudio by remember { mutableStateOf(false) }
+    val previewingAudioState = remember { mutableStateOf(false) }
+    var previewingAudio by previewingAudioState
     val previewPositionState = remember { mutableFloatStateOf(0f) }
     var previewPositionSeconds by previewPositionState
     DisposableEffect(Unit) {
@@ -812,411 +843,76 @@ internal fun PosterScreen(
                 .padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-        Spacer(Modifier.height(12.dp))
-        Text(
-            stringResource(R.string.poster_drag_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        PosterControlsContent(
+            context = context,
+            seed = seed,
+            recent = recent,
+            library = library,
+            tab = tab,
+            selectedIds = selectedIds,
+            shrinkReserveDp = shrinkReserveDp,
+            ratioState = ratioState,
+            designState = designState,
+            cardTransformsState = cardTransformsState,
+            personSizeState = personSizeState,
+            personShiftState = personShiftState,
+            splitPhotoScaleState = splitPhotoScaleState,
+            splitPhotoOffsetXState = splitPhotoOffsetXState,
+            splitPhotoOffsetYState = splitPhotoOffsetYState,
+            activeCardIdState = activeCardIdState,
+            selectedState = selectedState,
+            importedFontPathState = importedFontPathState,
+            arrangementState = arrangementState,
+            photoUriState = photoUriState,
+            photoState = photoState,
+            personState = personState,
+            cutoutOnState = cutoutOnState,
+            splitLayersState = splitLayersState,
+            subjectBoundsState = subjectBoundsState,
+            cuttingState = cuttingState,
+            cutoutFailedState = cutoutFailedState,
+            enhanceState = enhanceState,
+            splitTransformSeededState = splitTransformSeededState,
+            watermarkPositionState = watermarkPositionState,
+            backgroundPhotoState = backgroundPhotoState,
+            editingCardIdState = editingCardIdState,
+            videoUriState = videoUriState,
+            videoInfoState = videoInfoState,
+            mediaTokenState = mediaTokenState,
+            photoPicker = photoPicker,
+            videoPicker = videoPicker,
+            backgroundPhotoPicker = backgroundPhotoPicker,
+            resetSplitPhotoTransform = resetSplitPhotoTransform,
+            animateCardTransforms = animateCardTransforms,
         )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PosterRatio.entries.forEach { option ->
-                ChoiceChip(
-                    label = option.label,
-                    selected = ratio == option,
-                    modifier = Modifier.weight(1f),
-                ) { ratio = option }
-            }
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .lightweightLiquidGlass(
-                        shape = CircleShape,
-                        fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        glassAlpha = 0.50f,
-                    )
-                    .clickable {
-                        design = PosterDesign.random().copy(
-                            customColor = design.customColor,
-                            customGradient = design.customGradient,
-                            backgroundBlur = design.backgroundBlur,
-                            backgroundBrightness = design.backgroundBrightness,
-                            customGradientAngle = design.customGradientAngle,
-                            effectIntensity = design.effectIntensity,
-                            cardEffect = design.cardEffect,
-                            cardEffectIntensity = design.cardEffectIntensity,
-                            cardEffectSpeed = design.cardEffectSpeed,
-                            subjectBlend = design.subjectBlend,
-                            subjectBlendAmount = design.subjectBlendAmount,
-                            font = design.font,
-                        )
-                        animateCardTransforms(
-                            resetPosterPlacementKeepingLayer(cardTransforms),
-                        )
-                        arrangement = null
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Shuffle,
-                    contentDescription = stringResource(R.string.poster_randomize),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-
-        when (tab) {
-            PosterTab.PHOTO -> PhotoTab(
-                hasPhoto = photoUri != null,
-                hasVideo = videoUri != null,
-                cutoutOn = cutoutOn,
-                splitLayers = splitLayers,
-                cutoutAvailable = person != null,
-                cutoutFailed = cutoutFailed,
-                cutting = cutting,
-                enhance = enhance,
-                personSize = personSizeState,
-                personShift = personShiftState,
-                splitPhotoScale = splitPhotoScaleState,
-                splitPhotoOffsetX = splitPhotoOffsetXState,
-                splitPhotoOffsetY = splitPhotoOffsetYState,
-                onChangePhoto = {
-                    photoPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
-                },
-                onChooseVideo = {
-                    videoPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
-                    )
-                },
-                onRemoveMedia = {
-                    mediaToken++
-                    photoUri = null
-                    photo = null
-                    person = null
-                    subjectBounds = null
-                    splitLayers = false
-                    cutoutOn = false
-                    cutting = false
-                    personSize = 1f
-                    personShift = 0f
-                    resetSplitPhotoTransform()
-                    videoUri = null
-                    videoInfo = null
-                    cutoutFailed = false
-                },
-                onCutoutChange = { wanted ->
-                    if (wanted) splitLayers = false
-                    cutoutOn = wanted && person != null
-                },
-                onSplitLayersChange = { wanted ->
-                    splitLayers = wanted && person != null && subjectBounds != null
-                    cutoutOn = !splitLayers && person != null
-                    if (splitLayers && !splitTransformSeeded) {
-                        val seededScale = personSize.coerceIn(1f, SPLIT_PHOTO_MAX_SCALE)
-                        splitPhotoScale = seededScale
-                        splitPhotoOffsetX = photo?.let { held ->
-                            val frameWidth = ratio.widthRatio.toFloat()
-                            val frameHeight = ratio.heightRatio.toFloat()
-                            val resting = posterCoverFrame(
-                                frameWidth, frameHeight,
-                                held.width, held.height, seededScale,
-                            )
-                            val shifted = posterCoverFrame(
-                                frameWidth, frameHeight,
-                                held.width, held.height, seededScale, personShift,
-                            )
-                            ((shifted[0] - resting[0]) / frameWidth).coerceIn(
-                                -SPLIT_PHOTO_MAX_OFFSET, SPLIT_PHOTO_MAX_OFFSET,
-                            )
-                        } ?: 0f
-                        splitPhotoOffsetY = 0f
-                        splitTransformSeeded = true
-                    }
-                },
-                onRestoreBackground = { cutoutOn = false },
-                design = designState,
-                onDesignChange = remember { { design = it } },
-                onEnhanceChange = { enhance = it },
-                onPersonSizeChange = { personSize = it },
-                onPersonShiftChange = { personShift = it },
-                onSplitPhotoChange = { offsetX, offsetY, scale ->
-                    splitPhotoOffsetX = offsetX
-                    splitPhotoOffsetY = offsetY
-                    splitPhotoScale = scale
-                },
-            )
-            PosterTab.CARDS -> CardsTab(
-                seed = seed,
-                recent = recent,
-                library = library,
-                selected = selected,
-                onToggle = { song ->
-                    selected = when {
-                        selected.any { it.videoId == song.videoId } -> {
-                            cardTransforms = cardTransforms - song.videoId
-                            selected.filterNot { it.videoId == song.videoId }
-                        }
-                        selected.size >= POSTER_MAX_SONGS -> {
-                            Toast.makeText(
-                                context, R.string.poster_max_songs, Toast.LENGTH_SHORT,
-                            ).show()
-                            selected
-                        }
-                        else -> {
-                            cardTransforms = cardTransforms - song.videoId
-                            selected + song
-                        }
-                    }
-                },
-            )
-            PosterTab.CARD_STYLE -> CardStyleTab(
-                songs = selected,
-                editingCardId = editingCardId,
-                design = designState,
-                cardTransforms = cardTransformsState,
-                importedFontPath = importedFontPath,
-                onFontChange = { picked, path ->
-                    design = design.copy(font = picked)
-                    if (picked == PosterFont.IMPORTED && path != null) {
-                        importedFontPath = path
-                        selectImportedFont(context, File(path))
-                    }
-                },
-                onImportedFontDeleted = { deletedPath ->
-                    if (importedFontPath == deletedPath) {
-                        importedFontPath = null
-                        selectImportedFont(context, null)
-                        if (design.font == PosterFont.IMPORTED) {
-                            design = design.copy(font = PosterFont.APP)
-                        }
-                    }
-                },
-                onEditingCardChange = { editingCardId = it; activeCardId = it },
-                onCardTransform = { videoId, transform ->
-                    cardTransforms = cardTransforms + (videoId to transform)
-                },
-                onDesignChange = { design = it },
-                onCardTransformsChange = { cardTransforms = it },
-                onCardTransforms = { updates ->
-                    cardTransforms = cardTransforms + updates
-                },
-                arrangement = arrangement,
-                onApplyArrangement = { picked ->
-                    arrangement = picked
-                    design = design.copy(scatter = 0f)
-                    val wide = ratio.widthRatio > ratio.heightRatio * 1.05f
-                    val personInFront = !splitLayers && cutoutOn && person != null && videoUri == null
-                    val hasBackdrop = photo != null || backgroundPhoto != null ||
-                        videoInfo?.frame != null
-                    animateCardTransforms(picked.applyTo(
-                        songIds = selectedIds,
-                        existing = cardTransforms,
-                        ratio = ratio,
-                        anchorX = if (wide && personInFront) 0.40f else 0.50f,
-                        anchorY = when {
-                            wide -> 0.50f
-                            personInFront || hasBackdrop -> 0.40f
-                            else -> 0.47f
-                        },
-                        seed = System.currentTimeMillis(),
-                    ))
-                },
-                onResetAllCards = {
-                    animateCardTransforms(emptyMap())
-                    arrangement = null
-                },
-            )
-            PosterTab.BACKGROUND -> BackgroundTab(
-                designState = designState,
-                hasBackgroundPhoto = backgroundPhoto != null,
-                onDesignChange = remember { { design = it } },
-                onPickBackgroundPhoto = remember {
-                    {
-                        backgroundPhotoPicker.launch(
-                            PickVisualMediaRequest(
-                                ActivityResultContracts.PickVisualMedia.ImageOnly,
-                            ),
-                        )
-                    }
-                },
-                onRemoveBackgroundPhoto = remember { { backgroundPhoto = null } },
-            )
-            PosterTab.EFFECTS -> EffectsTab(
-                design = designState,
-                onDesignChange = remember { { design = it } },
-                watermarkPosition = watermarkPosition,
-                onWatermarkPositionChange = { picked ->
-                    watermarkPosition = picked
-                    WatermarkPreference.write(context, picked)
-                },
-            )
-        }
-
-        Spacer(Modifier.height((120f + shrinkReserveDp).dp))
         }
     }
-        // The check at the top right, level with the back button: it
-        // opens the export sheet, the studio's one finishing action.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 18.dp)
-                .size(44.dp)
-                .shadow(10.dp, CircleShape, clip = false)
-                .clip(CircleShape)
-                .background(PosterSelectedBackground)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    shape = CircleShape,
-                )
-                .liquidGlassRim(CircleShape)
-                .clickable { exportSheetOpen = true },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Check,
-                contentDescription = stringResource(R.string.poster_export_options),
-                tint = PosterSelectedForeground,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        val pillFloorTopUp = (
-            floatingBarInsets.asPaddingValues().calculateBottomPadding() -
-                contentPadding.calculateBottomPadding()
-            ).coerceAtLeast(0.dp)
-        StudioPillTabs(
-            tabs = listOf(
-                StudioPillTab(
-                    PosterTab.PHOTO,
-                    stringResource(R.string.poster_pill_photo),
-                    Icons.Rounded.PhotoLibrary,
-                ),
-                StudioPillTab(
-                    PosterTab.CARDS,
-                    stringResource(R.string.poster_pill_songs),
-                    Icons.Rounded.MusicNote,
-                ),
-                StudioPillTab(
-                    PosterTab.CARD_STYLE,
-                    stringResource(R.string.poster_pill_cards),
-                    Icons.Rounded.Style,
-                ),
-                StudioPillTab(
-                    PosterTab.BACKGROUND,
-                    stringResource(R.string.poster_pill_backdrop),
-                    Icons.Rounded.Wallpaper,
-                ),
-                StudioPillTab(
-                    PosterTab.EFFECTS,
-                    stringResource(R.string.poster_pill_effects),
-                    Icons.Rounded.AutoAwesome,
-                ),
-            ),
-            selected = tab,
-            onSelect = { tab = it },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 19.dp)
-                .padding(bottom = 10.dp + pillFloorTopUp),
+        PosterScreenChrome(
+            contentPadding = contentPadding,
+            tabState = tabState,
+            exportSheetOpenState = exportSheetOpenState,
         )
     }
-    if (exportSheetOpen) {
-        // The elegant sheet: rounded top, the app's own surface, every
-        // export choice (format, quality, duration, sound) and the save
-        // and share actions, wired to the same export as before.
-        ModalBottomSheet(
-            onDismissRequest = { exportSheetOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = MaterialTheme.colorScheme.surface.copy(
-                alpha = if (posterGlassOn()) 0.86f else 1f,
-            ),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 640.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 28.dp),
-            ) {
-            ExportSection(
-                ratio = ratio,
-                kind = exportKind,
-                onKindChange = { exportKind = it },
-                durationSeconds = durationSeconds,
-                onDurationChange = { durationSeconds = it },
-                silent = silent,
-                onSilentChange = { silent = it },
-                audioSong = audioSong,
-                onAudioSongChange = { audioSong = it },
-                selectedSongs = selected,
-                recent = recent,
-                library = library,
-                previewingAudio = previewingAudio,
-                onToggleAudioPreview = {
-                    if (previewingAudio) {
-                        audioPreview.stop()
-                        previewingAudio = false
-                        previewPositionSeconds = audioStartSeconds
-                    } else {
-                        val song = audioSong ?: selected.firstOrNull()
-                        val started = song != null && audioPreview.play(
-                            song = song,
-                            startMs = (audioStartSeconds * 1000).toLong(),
-                            durationMs = durationSeconds * 1000L,
-                        )
-                        if (started) {
-                            previewPositionSeconds = audioStartSeconds
-                            previewingAudio = true
-                        } else {
-                            Toast.makeText(
-                                context,
-                                R.string.poster_audio_unavailable,
-                                Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                    }
-                },
-                audioStartSeconds = audioStartSeconds,
-                onAudioStartChange = { audioStartSeconds = it },
-                previewPositionSeconds = previewPositionState,
-                onAudioSeek = { targetSeconds ->
-                    audioStartSeconds = targetSeconds
-                    previewPositionSeconds = targetSeconds
-                    val song = audioSong ?: selected.firstOrNull()
-                    val started = song != null && audioPreview.play(
-                        song = song,
-                        startMs = (targetSeconds * 1000).toLong(),
-                        durationMs = durationSeconds * 1000L,
-                    )
-                    if (!started) {
-                        previewingAudio = false
-                        Toast.makeText(
-                            context,
-                            R.string.poster_audio_unavailable,
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
-                },
-                shortSide = shortSide,
-                onShortSideChange = { shortSide = it },
-                frameRate = frameRate,
-                onFrameRateChange = { frameRate = it },
-                exporting = exporting,
-                exportProgress = exportProgressState,
-                onExport = ::runExport,
-            )
-            }
-        }
-    }
+    PosterExportSheet(
+        context = context,
+        ratio = ratio,
+        recent = recent,
+        library = library,
+        selected = selected,
+        audioPreview = audioPreview,
+        previewPositionState = previewPositionState,
+        exportProgressState = exportProgressState,
+        runExportAction = ::runExport,
+        exportSheetOpenState = exportSheetOpenState,
+        exportKindState = exportKindState,
+        durationSecondsState = durationSecondsState,
+        silentState = silentState,
+        audioSongState = audioSongState,
+        previewingAudioState = previewingAudioState,
+        audioStartSecondsState = audioStartSecondsState,
+        shortSideState = shortSideState,
+        frameRateState = frameRateState,
+        exportingState = exportingState,
+    )
     }
 }

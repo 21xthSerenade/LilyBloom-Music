@@ -1,0 +1,257 @@
+/*
+ * Ported from Orchard (https://github.com/SFG5453/Orchard).
+ *
+ * Copyright (C) 2026 SFG545 (original Orchard implementation)
+ * Copyright (C) 2026 Kushagra Singh (LilyBloom Music adaptation)
+ *
+ * Orchard's original source is licensed under the GNU Affero General Public
+ * License, version 3 or later. Per AGPLv3 section 13, this file is combined
+ * here into LilyBloom Music -- a work licensed under the GNU General Public
+ * License, version 3 or later -- and remains itself governed by the AGPLv3
+ * as part of that combination.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero
+ * General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+// Envelope analysis helpers. Included inside the anonymous namespace in audio_analysis.cpp;
+// not a standalone header.
+
+constexpr double kPi = 3.14159265358979323846;
+
+struct EnvelopeResult {
+  double window_seconds = 0.25;
+  double noise_floor = 0;
+  double reference = 0;
+  double threshold = 0;
+  double audible_start = 0;
+  double pickup_confidence = 0;
+  double content_end = 0;
+  std::vector<double> levels;
+};
+
+double Clamp(double value, double minimum, double maximum) {
+  return std::max(minimum, std::min(maximum, value));
+}
+
+double ToDb(double value) {
+  return value > 1e-9 ? 20.0 * std::log10(value) : -70.0;
+}
+
+double Percentile(std::vector<double> values, double ratio) {
+  if (values.empty()) return 0;
+  const size_t index = static_cast<size_t>(Clamp(ratio, 0, 1) * (values.size() - 1));
+  std::nth_element(values.begin(), values.begin() + index, values.end());
+  return values[index];
+}
+
+double Average(const std::vector<double>& values, size_t start, size_t end) {
+  start = std::min(start, values.size());
+  end = std::min(std::max(start, end), values.size());
+  if (start == end) return 0;
+  return std::accumulate(values.begin() + start, values.begin() + end, 0.0) / (end - start);
+}
+
+bool HasMaterialRecovery(
+  const std::vector<double>& levels,
+  size_t start,
+  size_t sustain_windows,
+  double reference,
+  double quiet_level
+) {
+  if (reference <= 0 || quiet_level >= reference * 0.38) return false;
+  const double threshold = std::max(reference * 0.72, quiet_level * 1.8);
+  for (size_t index = start; index + sustain_windows <= levels.size(); ++index) {
+    if (Average(levels, index, index + sustain_windows) >= threshold) return true;
+  }
+  return false;
+}
+
+bool HasQuietThenRecovery(
+  const std::vector<double>& levels,
+  size_t start,
+  size_t sustain_windows,
+  double reference
+) {
+  if (reference <= 0) return false;
+  bool found_quiet = false;
+  for (size_t index = start; index + sustain_windows <= levels.size(); ++index) {
+    const double average = Average(levels, index, index + sustain_windows);
+    if (average < reference * 0.38) found_quiet = true;
+    else if (found_quiet && average >= reference * 0.72) return true;
+  }
+  return false;
+}
+
+void Fft(std::vector<std::complex<double>>& values) {
+  const size_t size = values.size();
+  for (size_t index = 1, swapped = 0; index < size; ++index) {
+    size_t bit = size >> 1;
+    for (; swapped & bit; bit >>= 1) swapped ^= bit;
+    swapped ^= bit;
+    if (index < swapped) std::swap(values[index], values[swapped]);
+  }
+  for (size_t length = 2; length <= size; length <<= 1) {
+    const auto root = std::polar(1.0, -2.0 * kPi / length);
+    for (size_t start = 0; start < size; start += length) {
+      std::complex<double> weight(1, 0);
+      for (size_t offset = 0; offset < length / 2; ++offset) {
+        const auto even = values[start + offset];
+        const auto odd = values[start + offset + length / 2] * weight;
+        values[start + offset] = even + odd;
+        values[start + offset + length / 2] = even - odd;
+        weight *= root;
+      }
+    }
+  }
+}
+
+EnvelopeResult AnalyzeEnvelope(
+  const std::vector<float>& samples,
+  double sample_rate,
+  double duration
+) {
+  EnvelopeResult result;
+  const size_t window_size = std::max<size_t>(1, sample_rate * result.window_seconds);
+  for (size_t start = 0; start < samples.size(); start += window_size) {
+    const size_t end = std::min(samples.size(), start + window_size);
+    double sum = 0;
+    for (size_t index = start; index < end; ++index) sum += samples[index] * samples[index];
+    result.levels.push_back(std::sqrt(sum / std::max<size_t>(1, end - start)));
+  }
+  if (result.levels.empty()) return result;
+
+  result.noise_floor = Percentile(result.levels, 0.05);
+  result.reference = Percentile(result.levels, 0.85);
+  result.threshold = std::max({
+    0.0025,
+    std::min(result.noise_floor * 2.6, result.reference * 0.28),
+    result.reference * 0.1
+  });
+  const size_t sustain = std::max<size_t>(4, std::round(1.5 / result.window_seconds));
+  for (size_t index = 0; index + sustain <= result.levels.size(); ++index) {
+    size_t active = 0;
+    double peak = 0;
+    for (size_t cursor = index; cursor < index + sustain; ++cursor) {
+      if (result.levels[cursor] >= result.threshold) ++active;
+      peak = std::max(peak, result.levels[cursor]);
+    }
+    if (active < sustain * 2 / 3 || peak < result.threshold * 1.45) continue;
+    result.audible_start = std::max(0.0, index * result.window_seconds - 0.1);
+    const double local = Average(result.levels, index, index + sustain);
+    result.pickup_confidence = Clamp(
+      (local - result.noise_floor) / std::max(1e-6, result.reference - result.noise_floor),
+      0,
+      1
+    );
+    break;
+  }
+
+  result.content_end = duration;
+  const double silence_threshold = std::max(
+    0.0015,
+    std::min(result.threshold * 0.25, result.reference * 0.04)
+  );
+  size_t quiet_start = result.levels.size();
+  while (quiet_start > 0 && result.levels[quiet_start - 1] < silence_threshold) {
+    --quiet_start;
+  }
+  const double trailing_silence = duration - quiet_start * result.window_seconds;
+  if (trailing_silence >= 0.35) {
+    result.content_end = std::max(0.0, quiet_start * result.window_seconds);
+  } else {
+    for (size_t end = result.levels.size(); end > sustain; --end) {
+      const size_t start = end - sustain;
+      size_t active = 0;
+      for (size_t cursor = start; cursor < end; ++cursor) {
+        if (result.levels[cursor] >= result.threshold) ++active;
+      }
+      if (active >= sustain / 2 && Average(result.levels, start, end) >= result.threshold * 0.85) {
+        result.content_end = std::min(duration, end * result.window_seconds);
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+double FindMixOutTime(
+  const std::vector<float>& samples,
+  double sample_rate,
+  double duration,
+  const EnvelopeResult& envelope
+) {
+  constexpr double window_seconds = 0.05;
+  const size_t window_size = std::max<size_t>(1, sample_rate * window_seconds);
+  std::vector<double> levels;
+  for (size_t start = 0; start < samples.size(); start += window_size) {
+    const size_t end = std::min(samples.size(), start + window_size);
+    double sum = 0;
+    for (size_t index = start; index < end; ++index) sum += samples[index] * samples[index];
+    levels.push_back(std::sqrt(sum / std::max<size_t>(1, end - start)));
+  }
+  if (levels.empty()) return envelope.content_end;
+
+  const double silence_threshold = std::max(
+    0.0015,
+    std::min(envelope.threshold * 0.25, envelope.reference * 0.04)
+  );
+  const size_t search_start = std::min(
+    levels.size(),
+    static_cast<size_t>(duration * 0.55 / window_seconds)
+  );
+  const size_t context_windows = static_cast<size_t>(2.0 / window_seconds);
+  const size_t recovery_windows = std::max<size_t>(1, std::round(3.0 / window_seconds));
+  size_t best_index = 0;
+  double best_duration = 0;
+
+  for (size_t index = search_start; index < levels.size();) {
+    if (levels[index] >= silence_threshold) {
+      ++index;
+      continue;
+    }
+    size_t end = index + 1;
+    while (end < levels.size() && levels[end] < silence_threshold) ++end;
+    const double silence_duration = (end - index) * window_seconds;
+    const double silence_end = end * window_seconds;
+    if (silence_duration >= 0.3 && silence_end <= duration - 4.0) {
+      const size_t before_start = index > context_windows ? index - context_windows : 0;
+      const size_t after_end = std::min(levels.size(), end + context_windows);
+      const double before_peak = *std::max_element(levels.begin() + before_start, levels.begin() + index);
+      const double after_peak = *std::max_element(levels.begin() + end, levels.begin() + after_end);
+      const double quiet_level = Average(levels, index, end);
+      const bool early_gap = index * window_seconds < envelope.content_end * 0.8;
+      if (before_peak >= silence_threshold * 2 &&
+          after_peak >= silence_threshold * 2 &&
+          (!early_gap || !HasMaterialRecovery(
+            levels,
+            end,
+            recovery_windows,
+            envelope.reference,
+            quiet_level
+          )) &&
+          silence_duration > best_duration) {
+        best_index = index;
+        best_duration = silence_duration;
+      }
+    }
+    index = end;
+  }
+  if (!best_index) return envelope.content_end;
+
+  const double cliff_threshold = std::max(silence_threshold * 2, envelope.reference * 0.65);
+  const size_t maximum_backtrack = static_cast<size_t>(4.0 / window_seconds);
+  size_t cliff_start = best_index;
+  while (cliff_start > search_start && best_index - cliff_start < maximum_backtrack &&
+         levels[cliff_start - 1] < cliff_threshold) {
+    --cliff_start;
+  }
+  return cliff_start * window_seconds;
+}

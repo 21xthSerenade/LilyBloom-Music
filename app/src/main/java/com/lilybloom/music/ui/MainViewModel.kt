@@ -243,16 +243,16 @@ class MainViewModel(
     internal var searchSession: SearchSession? = null
 
     /** Lyrics for the playing track, identity-bound in one snapshot. */
-    private val _lyricsSnapshot = MutableStateFlow(LyricsSnapshot())
+    internal val _lyricsSnapshot = MutableStateFlow(LyricsSnapshot())
     val lyricsSnapshot: StateFlow<LyricsSnapshot> = _lyricsSnapshot.asStateFlow()
 
-    private var lyricsJob: Job? = null
-    private val manualLyricsJobs = mutableMapOf<LyricsSource, Job>()
+    internal var lyricsJob: Job? = null
+    internal val manualLyricsJobs = mutableMapOf<LyricsSource, Job>()
 
     /** Completed hits are retained for the playing track so choosing one is instant. */
-    private val lyricsProviderResults = ConcurrentHashMap<LyricsSource, LyricsRepository.Result>()
+    internal val lyricsProviderResults = ConcurrentHashMap<LyricsSource, LyricsRepository.Result>()
 
-    private data class LyricsRequest(
+    internal data class LyricsRequest(
         val videoId: String,
         val title: String,
         val artist: String,
@@ -261,60 +261,31 @@ class MainViewModel(
         val queueEntryId: String? = null,
     )
 
-    private var currentLyricsRequest: LyricsRequest? = null
+    internal var currentLyricsRequest: LyricsRequest? = null
 
     /** Audio/Video pair identity, owned here so Activity recreation keeps it. */
-    private val versionPairPrefs =
+    internal val versionPairPrefs =
         app.getSharedPreferences("version_pair", android.content.Context.MODE_PRIVATE)
-    private val _versionPair = MutableStateFlow(
+    internal val _versionPair = MutableStateFlow(
         decodeVersionPair(versionPairPrefs.getString("pair", null)),
     )
     val versionPair: StateFlow<VersionPairState?> = _versionPair.asStateFlow()
 
-    /** Records [original] paired with [counterpartId] and persists the identity. */
-    fun rememberVersionPair(original: Song, counterpartId: String) {
-        if (original.videoId == counterpartId) return
-        val state = VersionPairState(
-            original = original,
-            counterpartId = counterpartId,
-            generation = (_versionPair.value?.generation ?: 0L) + 1L,
-        )
-        _versionPair.value = state
-        versionPairPrefs.edit().putString("pair", encodeVersionPair(state)).apply()
-    }
+    fun rememberVersionPair(original: Song, counterpartId: String) =
+        rememberVersionPairImpl(original, counterpartId)
 
-    /** Drops the pair, optionally only when it still names [counterpartId]. */
-    fun clearVersionPair(counterpartId: String? = null) {
-        val current = _versionPair.value ?: return
-        if (counterpartId != null && current.counterpartId != counterpartId) return
-        _versionPair.value = null
-        versionPairPrefs.edit().remove("pair").apply()
-    }
+    fun clearVersionPair(counterpartId: String? = null) =
+        clearVersionPairImpl(counterpartId)
 
-    /** How [playingId]'s clock reads on the held lyric document's timeline. */
-    fun lyricTimelineMappingFor(playingId: String): LyricTimelineMapping {
-        val documentId = currentLyricsRequest?.videoId ?: playingId
-        return lyricTimelineMapping(
-            playingId = playingId,
-            lyricDocumentId = documentId,
-            timeMap = YtMusicRepository.versionTimeMap(playingId, documentId),
-            measuredOffsetMs = com.lilybloom.music.playback.smart.VersionAudioAligner
-                .getCachedOffsetMs(playingId, documentId),
-        )
-    }
-    private var lyricsGeneration = 0L
-    private var selectedLyricsSource: LyricsSource? = null
+    fun lyricTimelineMappingFor(playingId: String): LyricTimelineMapping =
+        lyricTimelineMappingForImpl(playingId)
+
+    internal var lyricsGeneration = 0L
+    internal var selectedLyricsSource: LyricsSource? = null
 
     /** What the loaded lyrics are for. */
-    private var lyricsFor: List<Any>? = null
+    internal var lyricsFor: List<Any>? = null
 
-    /**
-     * Called as the playing track changes; cheap no-op when already loaded.
-     * True only when this ask owns the held lyrics now (loaded, in flight, or
-     * kept across an Audio/Video pair), so the caller claims ownership after
-     * acceptance, never before. A durationless ask for a new track clears the
-     * previous track's lines instead of leaving them under the new title.
-     */
     fun loadLyrics(
         videoId: String,
         title: String,
@@ -323,193 +294,10 @@ class MainViewModel(
         album: String? = null,
         localUri: String? = null,
         queueEntryId: String? = null,
-    ): Boolean {
-        val sources = if (AppSettings.syncedLyrics.value) {
-            AppSettings.lyricsSources.value
-        } else {
-            emptySet()
-        }
-        val key = lyricsLookupKey(
-            videoId, title, artist, durationMs, sources,
-            AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
-        )
-        if (lyricsFor == key) return true
-        // One logical track: the pair's held or in-flight document stays,
-        // isolated to the queue entry the pair was made on.
-        val held = currentLyricsRequest
-        val pair = _versionPair.value
-        if (held != null && held.videoId != videoId && pair != null &&
-            pair.involves(held.videoId) && pair.involves(videoId) &&
-            pair.original.queueEntryId != null &&
-            pair.original.queueEntryId == queueEntryId &&
-            lyricsFor?.drop(4) == key.drop(4) &&
-            (_lyricsSnapshot.value.lines != null || lyricsJob?.isActive == true)
-        ) {
-            return true
-        }
-        if (localUri == null && durationMs <= 0L && sources.isNotEmpty()) {
-            if (held?.videoId != videoId) {
-                // New track, no duration yet: the old lines are not its.
-                lyricsGeneration += 1
-                lyricsFor = null
-                currentLyricsRequest = null
-                selectedLyricsSource = null
-                manualLyricsJobs.values.forEach(Job::cancel)
-                manualLyricsJobs.clear()
-                lyricsProviderResults.clear()
-                _lyricsSnapshot.value = LyricsSnapshot()
-                lyricsJob?.cancel()
-                lyricsJob = null
-            }
-            return false
-        }
-        lyricsFor = key
-        lyricsGeneration += 1
-        val generation = lyricsGeneration
-        currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album, queueEntryId)
-        selectedLyricsSource = null
-        manualLyricsJobs.values.forEach(Job::cancel)
-        manualLyricsJobs.clear()
-        lyricsProviderResults.clear()
-        lyricsJob?.cancel()
-        if (sources.isEmpty()) {
-            _lyricsSnapshot.value = LyricsSnapshot(videoId, queueEntryId, checked = true)
-            return true
-        }
-        _lyricsSnapshot.value = LyricsSnapshot(videoId, queueEntryId)
-        lyricsJob = viewModelScope.launch {
-            var embeddedPlain: List<LyricLine>? = null
-            if (localUri != null) {
-                EmbeddedLyrics.forUri(getApplication(), localUri)?.let { embedded ->
-                    if (generation != lyricsGeneration) return@launch
-                    _lyricsSnapshot.update {
-                        it.copy(lines = embedded, source = null, checked = true)
-                    }
-                    if (EmbeddedLyrics.isSynced(embedded)) return@launch
-                    embeddedPlain = embedded
-                }
-            }
-            if (durationMs <= 0L) {
-                lyricsFor = null
-                return@launch
-            }
-            val found = LyricsRepository.lyrics(
-                videoId, title, artist, durationMs, album, sources,
-                AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
-                onSourceStarted = { source -> providerStarted(generation, source) },
-                onSourceResult = { source, result ->
-                    providerFinished(generation, source, result)
-                },
-                onSourceCancelled = { source -> providerCancelled(generation, source) },
-            )
-            // A stale flight must never overwrite the current track's lyrics.
-            if (generation != lyricsGeneration) return@launch
-            val picked = selectedLyricsSource?.let(lyricsProviderResults::get)
-            val selected = picked
-                ?: found?.takeIf { embeddedPlain == null || EmbeddedLyrics.isSynced(it.lines) }
-            _lyricsSnapshot.update {
-                if (selected == null && embeddedPlain != null) {
-                    it.copy(lines = embeddedPlain, source = null, checked = true)
-                } else {
-                    it.copy(lines = selected?.lines, source = selected?.source, checked = true)
-                }
-            }
-        }
-        return true
-    }
+    ): Boolean = loadLyricsImpl(videoId, title, artist, durationMs, album, localUri, queueEntryId)
 
-    /** Selects a provider from the player drawer. */
-    fun selectLyricsProvider(source: LyricsSource) {
-        val request = currentLyricsRequest ?: return
-        when (_lyricsSnapshot.value.providerStates[source]) {
-            LyricsProviderState.FOUND -> {
-                selectedLyricsSource = source
-                lyricsProviderResults[source]?.let(::showLyricsResult)
-            }
-            LyricsProviderState.FETCHING -> {
-                selectedLyricsSource = source
-            }
-            LyricsProviderState.NOT_FETCHED, null -> {
-                selectedLyricsSource = source
-                fetchLyricsProvider(request, lyricsGeneration, source)
-            }
-            LyricsProviderState.NOT_FOUND -> Unit
-        }
-    }
-
-    private fun fetchLyricsProvider(
-        request: LyricsRequest,
-        generation: Long,
-        source: LyricsSource,
-    ) {
-        if (manualLyricsJobs[source]?.isActive == true) return
-        manualLyricsJobs[source] = viewModelScope.launch {
-            LyricsRepository.lyrics(
-                videoId = request.videoId,
-                title = request.title,
-                artist = request.artist,
-                durationMs = request.durationMs,
-                album = request.album,
-                sources = setOf(source),
-                order = listOf(source),
-                prioritizeSyllableSync = false,
-                onSourceStarted = { provider -> providerStarted(generation, provider) },
-                onSourceResult = { provider, result ->
-                    providerFinished(generation, provider, result)
-                },
-                onSourceCancelled = { provider -> providerCancelled(generation, provider) },
-            )
-        }
-    }
-
-    private fun providerStarted(generation: Long, source: LyricsSource) {
-        if (generation != lyricsGeneration) return
-        _lyricsSnapshot.update {
-            it.copy(providerStates = it.providerStates + (source to LyricsProviderState.FETCHING))
-        }
-    }
-
-    private fun providerFinished(
-        generation: Long,
-        source: LyricsSource,
-        result: LyricsRepository.Result?,
-    ) {
-        if (generation != lyricsGeneration) return
-        if (result == null) {
-            _lyricsSnapshot.update {
-                it.copy(providerStates = it.providerStates + (source to LyricsProviderState.NOT_FOUND))
-            }
-            return
-        }
-        lyricsProviderResults[source] = result
-        _lyricsSnapshot.update {
-            it.copy(providerStates = it.providerStates + (source to LyricsProviderState.FOUND))
-        }
-        if (selectedLyricsSource == source) showLyricsResult(result)
-    }
-
-    private fun providerCancelled(generation: Long, source: LyricsSource) {
-        if (generation != lyricsGeneration) return
-        _lyricsSnapshot.update { snapshot ->
-            val states = snapshot.providerStates
-            if (states[source] == LyricsProviderState.FETCHING) {
-                snapshot.copy(
-                    providerStates = states + (source to LyricsProviderState.NOT_FETCHED),
-                )
-            } else {
-                snapshot
-            }
-        }
-        if (selectedLyricsSource == source) {
-            currentLyricsRequest?.let { fetchLyricsProvider(it, generation, source) }
-        }
-    }
-
-    private fun showLyricsResult(result: LyricsRepository.Result) {
-        _lyricsSnapshot.update {
-            it.copy(lines = result.lines, source = result.source, checked = true)
-        }
-    }
+    fun selectLyricsProvider(source: LyricsSource) =
+        selectLyricsProviderImpl(source)
 
     internal val _account = MutableStateFlow<Account?>(null)
     val account: StateFlow<Account?> = _account.asStateFlow()
