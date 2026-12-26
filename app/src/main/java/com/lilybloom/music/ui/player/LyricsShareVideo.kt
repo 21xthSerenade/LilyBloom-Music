@@ -348,7 +348,7 @@ private suspend fun runTransform(
                         exportException: ExportException,
                     ) {
                         handler.removeCallbacks(progressRunnable)
-                        Log.w(TAG, "lyrics video export failed", exportException)
+                        Log.w(LYRICS_SHARE_TAG, "lyrics video export failed", exportException)
                         if (cont.isActive) cont.resume(false)
                     }
                 })
@@ -483,7 +483,7 @@ internal const val EDGE_FADE_OUT_MS = 200L
 
 private const val FRAME_RATE = 60
 private const val BACKDROP_FILE_NAME = "lyrics-backdrop.png"
-private const val TAG = "LyricsShareVideo"
+private const val LYRICS_SHARE_TAG = "LyricsShareVideo"
 internal const val PROBE_TIMEOUT_MS = 10_000L
 
 /** At quarter size: about the blur the preview draws at full size. */

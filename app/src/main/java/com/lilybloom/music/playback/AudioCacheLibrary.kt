@@ -27,7 +27,7 @@ internal fun AudioCache.noteSongsImpl(songs: List<Song>) {
     if (playable.isEmpty()) return
     if (notedSongs.size > MAX_NOTED_SONGS) notedSongs.clear()
     playable.forEach { notedSongs[it.videoId] = it }
-    if (!this::cache.isInitialized) return
+    if (!isCacheInitialized) return
     scope.launch {
         val keys = cache.keys
         playable.forEach { song ->
@@ -57,7 +57,7 @@ internal fun AudioCache.notePlayedImpl(song: Song, uri: Uri?) {
     if (playedIds.size > MAX_NOTED_SONGS) playedIds.clear()
     playedIds += song.videoId
     noteSongs(listOf(song))
-    if (!this::cache.isInitialized || uri?.scheme != "lilybloom") return
+    if (!isCacheInitialized || uri?.scheme != "lilybloom") return
     scope.launch {
         val key = keyFactory.buildCacheKey(DataSpec(uri))
         runCatching {
@@ -74,7 +74,7 @@ internal fun AudioCache.notePlayedImpl(song: Song, uri: Uri?) {
 
 /** Tags the cache entry [spec] is filling with who is serving it. */
 internal fun AudioCache.recordServedImpl(spec: DataSpec, servedUrl: String) {
-    if (!this::cache.isInitialized) return
+    if (!isCacheInitialized) return
     if (spec.uri.scheme != "lilybloom") return
     val mediaId = mediaIdIn(spec.uri) ?: return
     val key = spec.key ?: keyFactory.buildCacheKey(spec)
@@ -111,7 +111,7 @@ internal fun AudioCache.recordServedImpl(spec: DataSpec, servedUrl: String) {
 
 /** Every track the player has played from YouTube or JioSaavn audio that is still on disk. */
 internal suspend fun AudioCache.cachedSongsImpl(): List<AudioCache.CachedSong> = withContext(Dispatchers.IO) {
-    if (!this::cache.isInitialized) return@withContext emptyList()
+    if (!isCacheInitialized) return@withContext emptyList()
     class Entry(
         val origin: AudioCache.Origin,
         val meta: ContentMetadata,
@@ -173,7 +173,7 @@ internal suspend fun AudioCache.cachedSongsImpl(): List<AudioCache.CachedSong> =
 internal fun AudioCache.noteVideoImpl(song: Song) {
     if (song.videoId.isBlank()) return
     notedSongs[song.videoId] = song
-    if (!this::cache.isInitialized) return
+    if (!isCacheInitialized) return
     scope.launch {
         cache.keys.filter { it.startsWith("music-video:${song.videoId}:") }.forEach { key ->
             runCatching {
@@ -188,7 +188,7 @@ internal fun AudioCache.noteVideoImpl(song: Song) {
 
 /** Music videos held in the shared pool, newest first. */
 internal suspend fun AudioCache.cachedVideosImpl(): List<AudioCache.CachedSong> = withContext(Dispatchers.IO) {
-    if (!this::cache.isInitialized) return@withContext emptyList()
+    if (!isCacheInitialized) return@withContext emptyList()
     val byVideo = LinkedHashMap<String, MutableList<String>>()
     cache.keys.filter { it.startsWith("music-video:") }.forEach { key ->
         val videoId = key.removePrefix("music-video:").substringBefore(':')
@@ -229,13 +229,13 @@ internal suspend fun AudioCache.cachedVideosImpl(): List<AudioCache.CachedSong> 
 
 /** Whether the cache holds any bytes of [mediaId]. */
 internal fun AudioCache.holdsImpl(mediaId: String): Boolean {
-    if (!this::cache.isInitialized || mediaId.isBlank()) return false
+    if (!isCacheInitialized || mediaId.isBlank()) return false
     return keysOf(mediaId).any { key -> cache.getCachedSpans(key).any { it.isCached } }
 }
 
 /** Takes every rendition of [mediaId] off disk. */
 internal suspend fun AudioCache.removeImpl(mediaId: String): Int = withContext(Dispatchers.IO) {
-    if (!this::cache.isInitialized || mediaId.isBlank()) return@withContext 0
+    if (!isCacheInitialized || mediaId.isBlank()) return@withContext 0
     playedIds.remove(mediaId)
     analysisHeads.remove(mediaId)
     analysisHeadsInFlight.remove(mediaId)
@@ -254,7 +254,7 @@ internal suspend fun AudioCache.removeImpl(mediaId: String): Int = withContext(D
 
 /** The best complete copy of [mediaId] the cache holds. */
 internal fun AudioCache.completeCopyOfImpl(mediaId: String): AudioCache.CompleteCopy? {
-    if (!this::cache.isInitialized || mediaId.isBlank()) return null
+    if (!isCacheInitialized || mediaId.isBlank()) return null
     return keysOf(mediaId)
         .filterNot { it.endsWith("#watch") }
         .filterNot { key ->
@@ -307,7 +307,7 @@ internal suspend fun AudioCache.copyOutImpl(
 
 /** Drops every entry an addon or module filled ([AudioCache.Origin.OTHER]) that cannot be kept. */
 internal fun AudioCache.dropForeignEntriesImpl(keep: Set<String>, keepAnalysis: Boolean = false) {
-    if (!this::cache.isInitialized) return
+    if (!isCacheInitialized) return
     scope.launch {
         var dropped = 0
         cache.keys.toList().forEach { key ->
@@ -345,7 +345,7 @@ internal val AudioCache.Origin.label: String
 
 /** Who filled the entry the player reads [uri] from, as [recordServed] tagged it. */
 internal fun AudioCache.originOfImpl(uri: Uri): AudioCache.Origin? {
-    if (!this::cache.isInitialized || uri.scheme != "lilybloom") return null
+    if (!isCacheInitialized || uri.scheme != "lilybloom") return null
     val key = keyFactory.buildCacheKey(DataSpec(uri))
     return runCatching { cache.getContentMetadata(key).get(META_ORIGIN, null as String?) }
         .getOrNull()
@@ -354,7 +354,7 @@ internal fun AudioCache.originOfImpl(uri: Uri): AudioCache.Origin? {
 
 /** Whether [key] already holds bytes of YouTube's own stream. */
 internal fun AudioCache.heldByYouTubeImpl(key: String?): Boolean {
-    if (key == null || !this::cache.isInitialized) return false
+    if (key == null || !isCacheInitialized) return false
     return runCatching {
         cache.getCachedSpans(key).isNotEmpty() &&
             cache.getContentMetadata(key).get(META_ORIGIN, null as String?) == AudioCache.Origin.YOUTUBE.name
@@ -363,7 +363,7 @@ internal fun AudioCache.heldByYouTubeImpl(key: String?): Boolean {
 
 /** Whether the device has no usable connection right now. */
 internal fun AudioCache.isOfflineImpl(): Boolean {
-    if (!this::appContext.isInitialized) return false
+    if (!isAppContextInitialized) return false
     val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return false
     val capabilities = runCatching { connectivity.getNetworkCapabilities(connectivity.activeNetwork) }
         .getOrNull()

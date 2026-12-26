@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal fun AmbientActivity.refresh() {
-    if (!this::title.isInitialized) return
+    if (!titleInitialized) return
     snapshot = MediaWidgetSnapshot.load(this)
     toggle.setImageResource(MediaWidgetSnapshot.toggleIconRes(snapshot.isPlaying))
     toggle.contentDescription = getString(

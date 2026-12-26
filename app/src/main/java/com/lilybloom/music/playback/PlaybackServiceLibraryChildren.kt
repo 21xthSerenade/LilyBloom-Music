@@ -110,7 +110,7 @@ internal fun PlaybackService.libraryGetChildren(
                         ?.distinctBy { it.videoId }
                         .orEmpty()
                 }.ifEmpty {
-                    Downloads.getDownloadedSongs(this).take(MAX_AUTO_PAGE_SIZE)
+                    Downloads.getDownloadedSongs(this@libraryGetChildren).take(MAX_AUTO_PAGE_SIZE)
                 }
             }
             songs.forEach { songCache[it.videoId] = it }
@@ -163,7 +163,7 @@ internal fun PlaybackService.libraryGetChildren(
             }
         }
         MEDIA_DOWNLOADS_ID -> {
-            val downloaded = Downloads.getDownloadedSongs(this)
+            val downloaded = Downloads.getDownloadedSongs(this@libraryGetChildren)
             downloaded.forEach { songCache[it.videoId] = it }
             if (downloaded.isNotEmpty()) autoBrowseItems(downloaded, QueueSource(getString(R.string.downloads), PlaybackSourceType.BROWSE, parentId), cookie = null, withShuffle = true) else listOf(
                 createInfoItem(
@@ -201,11 +201,11 @@ internal fun PlaybackService.libraryGetChildren(
             }
         }
         MEDIA_LOCAL_MUSIC_ID -> {
-            val local = LocalMediaRepository.getLocalMusic(this)
+            val local = LocalMediaRepository.getLocalMusic(this@libraryGetChildren)
             local.forEach { songCache[it.videoId] = it }
             if (local.isNotEmpty()) {
                 autoBrowseItems(local, QueueSource(getString(R.string.local_music), PlaybackSourceType.BROWSE, parentId), cookie = null, withShuffle = true)
-            } else if (!LocalMediaRepository.hasStoragePermission(this)) {
+            } else if (!LocalMediaRepository.hasStoragePermission(this@libraryGetChildren)) {
                 listOf(
                     createInfoItem(
                         "msg:local_permission",

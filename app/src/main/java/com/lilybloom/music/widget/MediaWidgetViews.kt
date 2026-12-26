@@ -17,7 +17,7 @@ internal fun MediaWidget.Companion.viewsImpl(
     context: Context,
     id: Int,
     snapshot: MediaWidgetSnapshot,
-    size: MediaWidget.WidgetSize,
+    size: MediaWidget.Companion.WidgetSize,
     config: MediaWidgetConfig,
     art: Bitmap?,
     vinyl: Bitmap?,

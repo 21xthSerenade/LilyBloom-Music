@@ -82,7 +82,11 @@ object AudioCache {
 
     internal lateinit var cache: SimpleCache
 
+    internal val isCacheInitialized: Boolean get() = ::cache.isInitialized
+
     internal lateinit var appContext: Context
+
+    internal val isAppContextInitialized: Boolean get() = ::appContext.isInitialized
 
     internal val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 

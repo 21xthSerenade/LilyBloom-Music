@@ -94,7 +94,7 @@ class TrackAnalyzer(internal val context: Context, internal val cache: AudioCach
         AppSettings.automixCooling.value = status >= PowerManager.THERMAL_STATUS_SEVERE
     }
 
-    private val overheated: Boolean
+    internal val overheated: Boolean
         get() {
             thermalWatch
             return AppSettings.automixCooling.value

@@ -2,6 +2,7 @@ package com.lilybloom.music.lockscreen
 
 import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.LinearLayout.LayoutParams
 import android.widget.TextView
 import com.lilybloom.music.R
 

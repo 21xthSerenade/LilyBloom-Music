@@ -40,6 +40,15 @@ object LyricsTranslation {
         data object Unavailable : RomanizationResult
     }
 
+    internal enum class UnavailableReason {
+        EmptyLyrics, BlankTarget, BatchFailed, MissingSourceLanguage,
+        MalformedBatch, UnchangedText,
+    }
+
+    @Volatile
+    internal var lastUnavailableReason: UnavailableReason? = null
+        private set
+
     internal const val ENDPOINT = "https://translate.googleapis.com/translate_a/single"
     internal const val INPUT_TOOLS_ENDPOINT = "https://inputtools.google.com/request"
     internal const val CACHE_VERSION = 3
@@ -176,6 +185,13 @@ object LyricsTranslation {
             memory.put(cacheKey, it)
         }
         if (cached != null && cached.version == CACHE_VERSION && cached.texts.size == slots.size) {
+            if (
+                !sameLanguage(cached.sourceLanguage, target) &&
+                isUnchangedTranslation(slots, cached.texts)
+            ) {
+                lastUnavailableReason = UnavailableReason.UnchangedText
+                return Result.Unavailable
+            }
             return if (sameLanguage(cached.sourceLanguage, target)) {
                 Result.SameLanguage(cached.sourceLanguage)
             } else {
@@ -193,18 +209,27 @@ object LyricsTranslation {
                 group.map { batch -> async { requestBatch(batch, target) } }.awaitAll()
             }
         }
-        if (answers.any { it == null }) return Result.Unavailable
+        if (answers.any { it == null }) {
+            lastUnavailableReason = UnavailableReason.BatchFailed
+            return Result.Unavailable
+        }
         val complete = answers.filterNotNull()
         val source = complete
             .groupBy { canonicalLanguage(it.sourceLanguage) }
             .maxByOrNull { (_, values) -> values.sumOf { it.sourceWeight } }
             ?.key
             .orEmpty()
-        if (source.isBlank()) return Result.Unavailable
+        if (source.isBlank()) {
+            lastUnavailableReason = UnavailableReason.MissingSourceLanguage
+            return Result.Unavailable
+        }
 
         var translated = withOriginalFallback(
             complete.flatMap { it.translations }, slots.map { it.text },
-        ) ?: return Result.Unavailable
+        ) ?: run {
+            lastUnavailableReason = UnavailableReason.MalformedBatch
+            return Result.Unavailable
+        }
 
         if (
             !sameLanguage(source, target) &&
@@ -220,6 +245,11 @@ object LyricsTranslation {
                 translated = retried
             }
         }
+        if (!sameLanguage(source, target) && isUnchangedTranslation(slots, translated)) {
+            lastUnavailableReason = UnavailableReason.UnchangedText
+            return Result.Unavailable
+        }
+        lastUnavailableReason = null
         val entry = CachedTranslation(
             sourceLanguage = source,
             targetLanguage = target,

@@ -1,5 +1,6 @@
 package com.lilybloom.music.playback
 
+import androidx.media3.session.MediaSessionService
 import com.lilybloom.music.data.OfflinePlaylists
 import com.lilybloom.music.auth.SignedIn
 import com.lilybloom.music.data.LikeState
@@ -29,7 +30,7 @@ internal fun PlaybackService.launchServiceCollectors() {
     scope.launch {
         WearBridge.watchSession.collect { onWatch ->
             setForegroundServiceTimeoutMs(
-                if (onWatch) WATCH_SESSION_FOREGROUND_MS else DEFAULT_FOREGROUND_SERVICE_TIMEOUT_MS,
+                if (onWatch) WATCH_SESSION_FOREGROUND_MS else MediaSessionService.DEFAULT_FOREGROUND_SERVICE_TIMEOUT_MS,
             )
         }
     }
@@ -44,7 +45,7 @@ internal fun PlaybackService.launchServiceCollectors() {
         }
     }
     scope.launch {
-        SignedIn.state(this)
+        SignedIn.state(this@launchServiceCollectors)
             .drop(1)
             .collectLatest {
                 refreshCustomLayouts()

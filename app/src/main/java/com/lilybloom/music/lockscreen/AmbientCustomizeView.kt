@@ -404,7 +404,7 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         onSelect: (Int) -> Unit,
     ) = colorRowImpl(this, key, labelRes, selectedArgb, presets, followLabelRes, onSelect)
 
-    private fun LinearLayout.customColorPanel(
+    internal fun LinearLayout.customColorPanel(
         initialArgb: Int,
         onPick: (Int) -> Unit,
     ) = customColorPanelImpl(this, initialArgb, onPick)

@@ -113,7 +113,7 @@ internal fun PlaybackService.libraryPlaybackResumption(
     }
     if (fromQueue != null) return@future fromQueue
 
-    val downloaded = Downloads.getDownloadedSongs(this)
+    val downloaded = Downloads.getDownloadedSongs(this@libraryPlaybackResumption)
     if (downloaded.isNotEmpty()) {
         val items = downloaded.take(BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT).map { it.toMediaItem() }
         return@future MediaSession.MediaItemsWithStartPosition(
@@ -124,7 +124,7 @@ internal fun PlaybackService.libraryPlaybackResumption(
     }
 
     // 3. Fallback to device local music
-    val localSongs = LocalMediaRepository.getLocalMusic(this)
+    val localSongs = LocalMediaRepository.getLocalMusic(this@libraryPlaybackResumption)
     if (localSongs.isNotEmpty()) {
         val items = localSongs.take(BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT).map { it.toMediaItem() }
         return@future MediaSession.MediaItemsWithStartPosition(

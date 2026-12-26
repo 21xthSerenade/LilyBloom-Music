@@ -90,6 +90,10 @@ class AmbientActivity : Activity() {
     internal val globeInitialized: Boolean get() = ::globe.isInitialized
     internal val batteryViewInitialized: Boolean get() = ::batteryView.isInitialized
     internal val notificationRowInitialized: Boolean get() = ::notificationRow.isInitialized
+    internal val titleInitialized: Boolean get() = ::title.isInitialized
+    internal val columnInitialized: Boolean get() = ::column.isInitialized
+    internal val closeButtonInitialized: Boolean get() = ::closeButton.isInitialized
+    internal val transportPanelInitialized: Boolean get() = ::transportPanel.isInitialized
     internal var customizeView: AmbientCustomizeView? = null
 
     /** System-bar insets, for padding when a swipe reveals the bars. */

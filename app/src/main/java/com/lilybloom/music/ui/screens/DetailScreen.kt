@@ -405,6 +405,7 @@ fun DetailScreen(
                 releaseLibrary = releaseLibrary, onSectionItemClick = onSectionItemClick,
                 onSectionItemLongPress = onSectionItemLongPress,
                 onToggleReleaseLibrary = onToggleReleaseLibrary)
+            val hasStats = isArtist &&
                 (page.subscriberCountText != null || page.monthlyListenerCount != null)
             val aboutSignature = if (isArtist && appleArt?.logoUrl != null) signature else null
             val showAbout = (!description.isNullOrBlank() &&

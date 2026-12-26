@@ -35,7 +35,7 @@ internal fun LocalMediaRepository.buildSongFromUriImpl(
             if (!metaTitle.isNullOrBlank()) title = metaTitle
             if (!metaArtist.isNullOrBlank()) artist = metaArtist
             albumName = metaAlbum.cleanTag()
-            if (metaDur != null && metaDur > 0) durationText = formatDuration(metaDur)
+            if (metaDur != null && metaDur > 0) durationText = formatDurationImpl(metaDur)
             trackNumber = trackNumberFromTag(metaTrack)
             if (scanned?.artworkUrl == null) {
                 embeddedArt = cachedEmbeddedArt(File(context.cacheDir, EMBEDDED_ART_DIR), uriStr, retriever.embeddedPicture)

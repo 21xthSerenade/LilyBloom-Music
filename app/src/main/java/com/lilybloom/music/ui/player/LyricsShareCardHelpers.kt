@@ -18,7 +18,7 @@ internal fun renderLyricsShareBackdrop(card: LyricsShareRequest, height: Int): B
 }
 
 /** The player's own backdrop — the one the lyrics were picked over. */
-private fun drawPlayerBackdrop(canvas: Canvas, backdrop: ImageBitmap?, height: Float) {
+internal fun drawPlayerBackdrop(canvas: Canvas, backdrop: ImageBitmap?, height: Float) {
     canvas.drawColor(Color.BLACK)
     val source = backdrop?.asAndroidBitmap() ?: return
     val image = if (source.config == Bitmap.Config.HARDWARE) {

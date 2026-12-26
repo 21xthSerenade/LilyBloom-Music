@@ -105,7 +105,7 @@ internal fun MainViewModel.loadLyricsImpl(
     lyricsFor = key
     lyricsGeneration += 1
     val generation = lyricsGeneration
-    currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album, queueEntryId)
+    currentLyricsRequest = MainViewModel.LyricsRequest(videoId, title, artist, durationMs, album, queueEntryId)
     selectedLyricsSource = null
     manualLyricsJobs.values.forEach(Job::cancel)
     manualLyricsJobs.clear()
@@ -177,7 +177,7 @@ internal fun MainViewModel.selectLyricsProviderImpl(source: LyricsSource) {
 }
 
 internal fun MainViewModel.fetchLyricsProvider(
-    request: LyricsRequest,
+    request: MainViewModel.LyricsRequest,
     generation: Long,
     source: LyricsSource,
 ) {

@@ -20,6 +20,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import com.lilybloom.music.playback.cast.CastController
 import com.lilybloom.music.playback.cast.CastPlayback
@@ -344,6 +345,11 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         createService()
+    }
+
+    /** [createService] is an extension, so it cannot reach Media3's protected setter. */
+    internal fun installMediaNotificationProvider(provider: MediaNotification.Provider) {
+        setMediaNotificationProvider(provider)
     }
 
     /** The active deck's wrapper, behind the session's stable facade. */

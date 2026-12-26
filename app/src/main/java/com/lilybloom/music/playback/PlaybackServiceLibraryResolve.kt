@@ -89,7 +89,7 @@ internal suspend fun PlaybackService.resolveMediaItems(mediaItems: List<MediaIte
                 }
             }
             id == MEDIA_DOWNLOADS_ID -> {
-                val downloaded = Downloads.getDownloadedSongs(this@createMediaLibraryCallback)
+                val downloaded = Downloads.getDownloadedSongs(this@resolveMediaItems)
                 downloaded.forEach { songCache[it.videoId] = it }
                 resolved.addAll(downloaded.map { it.toMediaItem() })
             }
@@ -110,7 +110,7 @@ internal suspend fun PlaybackService.resolveMediaItems(mediaItems: List<MediaIte
                 resolved.addAll(songs.map { it.toMediaItem() })
             }
             id == MEDIA_LOCAL_MUSIC_ID -> {
-                val local = LocalMediaRepository.getLocalMusic(this@createMediaLibraryCallback)
+                val local = LocalMediaRepository.getLocalMusic(this@resolveMediaItems)
                 local.forEach { songCache[it.videoId] = it }
                 resolved.addAll(local.map { it.toMediaItem() })
             }

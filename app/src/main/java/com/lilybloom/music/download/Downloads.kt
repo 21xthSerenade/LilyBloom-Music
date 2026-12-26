@@ -54,6 +54,7 @@ object Downloads {
     internal const val RECOVERY_PERIODIC_WORK = "download-recovery-periodic"
 
     internal lateinit var prefs: SharedPreferences
+    internal val isPrefsInitialized: Boolean get() = ::prefs.isInitialized
     internal val json = Json { ignoreUnknownKeys = true }
     internal val serializer = MapSerializer(String.serializer(), String.serializer())
     internal val metadataSerializer = MapSerializer(String.serializer(), SavedSongMetadata.serializer())

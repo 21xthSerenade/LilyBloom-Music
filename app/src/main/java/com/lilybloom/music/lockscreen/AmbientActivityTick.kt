@@ -50,7 +50,7 @@ internal fun AmbientActivity.refreshNotificationsImpl() {
                 setColor(0x40FFFFFF)
             }
             contentDescription = label
-            addView(ImageView(this@AmbientActivity).apply {
+            addView(ImageView(this@refreshNotificationsImpl).apply {
                 layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
                 setImageDrawable(icon)
             })

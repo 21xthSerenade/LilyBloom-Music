@@ -63,7 +63,7 @@ internal fun LyricVideoPainter.renderPreciseImpl(positionMs: Float?, into: Bitma
 
 /** The footer mark, pre-rendered once at its drawn size. */
 internal fun LyricVideoPainter.createFooterLogo(): Bitmap? {
-    runCatching {
+    return runCatching {
         val source = BitmapFactory.decodeResource(
             context.resources,
             R.drawable.ic_lily_white,

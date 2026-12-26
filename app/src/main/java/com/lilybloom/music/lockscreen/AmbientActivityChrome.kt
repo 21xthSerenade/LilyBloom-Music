@@ -116,18 +116,18 @@ internal fun AmbientActivity.hideSystemBars() {
 
 /** Column padding that always clears the bars and the cutout. */
 internal fun AmbientActivity.applyColumnPadding() {
-    if (!::column.isInitialized) return
+    if (!columnInitialized) return
     val side = dp((28 * style.scale(style.edgePaddingPercent)).toInt())
     column.setPadding(
         side, topInsetPx + dp(28), side, bottomInsetPx + dp(26),
     )
-    if (::closeButton.isInitialized) {
+    if (closeButtonInitialized) {
         (closeButton.layoutParams as FrameLayout.LayoutParams).apply {
             topMargin = topInsetPx + dp(12)
         }
         closeButton.requestLayout()
     }
-    if (::batteryView.isInitialized) {
+    if (batteryViewInitialized) {
         (batteryView.layoutParams as FrameLayout.LayoutParams).apply {
             topMargin = topInsetPx + dp(16)
         }
@@ -141,7 +141,7 @@ internal fun AmbientActivity.applyColumnPadding() {
  * glass pill on a 360dp phone. Buttons shrink together instead.
  */
 internal fun AmbientActivity.fitTransport() {
-    if (!::transportPanel.isInitialized) return
+    if (!transportPanelInitialized) return
     val visible = transportButtons.filter { it.visibility != View.GONE }
     if (visible.isEmpty()) return
     val designPx = visible.sumOf { dp((it.tag as? Int) ?: 44) }

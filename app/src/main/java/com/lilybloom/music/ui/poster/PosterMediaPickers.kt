@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import kotlinx.coroutines.CoroutineScope
 
@@ -23,6 +24,7 @@ internal class PosterMediaPickers(
     val photo: ManagedActivityResultLauncher<PickVisualMediaRequest, Uri?>,
     val video: ManagedActivityResultLauncher<PickVisualMediaRequest, Uri?>,
     val background: ManagedActivityResultLauncher<PickVisualMediaRequest, Uri?>,
+    val mediaTokenState: MutableIntState,
 )
 
 @Composable
@@ -134,6 +136,6 @@ internal fun rememberPosterMediaPickers(
         }
     }
 
-    return PosterMediaPickers(photoPicker, videoPicker, backgroundPhotoPicker)
+    return PosterMediaPickers(photoPicker, videoPicker, backgroundPhotoPicker, mediaTokenState)
 }
 

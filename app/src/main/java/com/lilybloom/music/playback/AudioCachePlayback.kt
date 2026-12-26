@@ -43,7 +43,7 @@ internal fun AudioCache.playbackFactoryImpl(upstream: DataSource.Factory): DataS
 
 /** A reader over [videoId]'s YouTube Opus, for the lyrics share video to cut the song's. */
 internal fun AudioCache.opusShareSourceImpl(videoId: String): Pair<DataSource.Factory, Uri>? {
-    if (!this::cache.isInitialized) return null
+    if (!isCacheInitialized) return null
     val upstream = upstreamFactory ?: return null
     val factory = CacheDataSource.Factory()
         .setCache(cache)

@@ -138,7 +138,7 @@ private fun matchTokens(phrase: String): List<String> {
 }
 
 /** Lowercase, accent-folded, punctuation-free form for matching. */
-private fun normalizeForMatch(phrase: String): String {
+internal fun normalizeForMatch(phrase: String): String {
     val folded = Normalizer.normalize(phrase.lowercase(Locale.ROOT), Normalizer.Form.NFD)
         .replace(Regex("\\p{Mn}+"), "")
         .replace("&", " and ")

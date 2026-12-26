@@ -150,7 +150,7 @@ internal fun MediaWidget.Companion.measureImpl(
     fallbackHeightDp: Int,
     config: MediaWidgetConfig,
     optionsOverride: Bundle? = null,
-): MediaWidget.WidgetSize {
+): MediaWidget.Companion.WidgetSize {
     val options = optionsOverride
         ?: runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
     val configuration = context.resources.configuration
@@ -265,7 +265,7 @@ internal fun MediaWidget.Companion.measureImpl(
         layout == R.layout.widget_media_compact && widthDp < 140 -> 15f
         else -> 16f
     }
-    return MediaWidget.WidgetSize(
+    return MediaWidget.Companion.WidgetSize(
         layout = layout,
         widthDp = widthDp,
         heightDp = heightDp,

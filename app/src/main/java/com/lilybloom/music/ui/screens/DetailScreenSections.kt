@@ -36,7 +36,6 @@ import com.lilybloom.music.data.model.playingRowMatcher
 import com.lilybloom.music.ui.components.IosMenuPopover
 import com.lilybloom.music.ui.components.ROW_DIVIDER_INSET
 import com.lilybloom.music.ui.components.SHELF_CARD_WIDTH
-import com.lilybloom.music.ui.components.VIDEO_CARD_WIDTH
 import com.lilybloom.music.ui.theme.ArtworkPalette
 
 internal fun LazyListScope.detailAboutItem(

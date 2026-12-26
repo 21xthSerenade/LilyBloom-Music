@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
 import java.util.concurrent.TimeUnit
 
 internal fun Downloads.persistPendingLocked() {
-    if (!this::prefs.isInitialized) return
+    if (!isPrefsInitialized) return
     prefs.edit()
         .putString(KEY_PENDING_JOBS, DownloadJobCodec.encode(pendingJobs.values))
         .commit()

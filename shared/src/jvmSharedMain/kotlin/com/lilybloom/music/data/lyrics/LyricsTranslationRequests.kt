@@ -93,17 +93,23 @@ internal suspend fun LyricsTranslation.requestBatch(
     } catch (_: IOException) {
         return null
     }
-    return runCatching {
-        val root = json.parseToJsonElement(response).jsonArray
-        val translatedBody = root[0].jsonArray.joinToString(separator = "") { segment ->
-            segment.jsonArray.getOrNull(0)?.jsonPrimitive?.contentOrNull.orEmpty()
-        }
-        val source = root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty()
-        val parts = withOriginalFallback(
-            splitMarked(translatedBody), batch.slots.map { it.text },
-        ) ?: return@runCatching null
-        LyricsTranslation.BatchAnswer(parts, source, batch.payload.length)
-    }.getOrNull()
+    return parseBatchAnswer(response, batch)
+}
+
+internal fun LyricsTranslation.parseBatchAnswer(
+    response: String,
+    batch: LyricsTranslation.Batch,
+): LyricsTranslation.BatchAnswer? = runCatching {
+    val root = json.parseToJsonElement(response).jsonArray
+    val translatedBody = root[0].jsonArray.joinToString(separator = "") { segment ->
+        segment.jsonArray.getOrNull(0)?.jsonPrimitive?.contentOrNull.orEmpty()
+    }
+    val source = root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty()
+    val parts = withOriginalFallback(
+        splitMarked(translatedBody), batch.slots.map { it.text },
+    ) ?: return@runCatching null
+    LyricsTranslation.BatchAnswer(parts, source, batch.payload.length)
+}.getOrNull()
 }
 
 internal suspend fun LyricsTranslation.requestRomanizationBatch(batch: LyricsTranslation.Batch, target: String): LyricsTranslation.BatchAnswer? {
@@ -237,4 +243,13 @@ internal suspend fun Call.awaitBody(): String = suspendCancellableCoroutine { co
             }
         }
     })
+}
+
+internal fun LyricsTranslation.isUnchangedTranslation(
+    slots: List<LyricsTranslation.TextSlot>,
+    translated: List<String>,
+): Boolean {
+    if (slots.size != translated.size || slots.isEmpty()) return false
+    val total = slots.sumOf { it.text.length }
+    return total > 0 && unchangedWeight(slots, translated) * 3 >= total * 2
 }

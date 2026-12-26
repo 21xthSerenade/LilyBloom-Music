@@ -49,7 +49,7 @@ internal fun PlaybackService.createService() {
     QualityUpgrade.forgetLastSession()
 
     ensurePlaybackChannel()
-    setMediaNotificationProvider(
+    installMediaNotificationProvider(
         ambientNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this)
                 .setChannelId(CHANNEL_ID)

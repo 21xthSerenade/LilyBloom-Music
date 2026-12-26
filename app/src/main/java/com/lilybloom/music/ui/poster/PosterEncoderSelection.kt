@@ -147,7 +147,7 @@ private fun avcEncodersFor(
     return choices.sortedByDescending { it.first }.map { it.second }
 }
 
-internal suspend fun encodeWithEncoder(
+private suspend fun encodeWithEncoder(
     choice: PosterEncoderChoice,
     renderer: PosterRenderer,
     config: PosterEncodeConfig,

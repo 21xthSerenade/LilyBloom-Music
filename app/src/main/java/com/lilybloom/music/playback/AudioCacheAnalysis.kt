@@ -21,7 +21,7 @@ internal suspend fun AudioCache.warmRangeImpl(uri: Uri, position: Long, length: 
 
 /** Pulls the analysis head for [uri] if needed and waits until enough of the opening is on. */
 internal suspend fun AudioCache.awaitAnalysisHeadImpl(uri: Uri, timeoutMs: Long = 20_000L): Boolean {
-    if (!this::cache.isInitialized) return false
+    if (!isCacheInitialized) return false
     val videoId = uri.getQueryParameter("v") ?: return false
     if (alignmentHeadComplete(videoId)) return true
     val opus = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
@@ -52,7 +52,7 @@ internal suspend fun AudioCache.awaitAnalysisHeadImpl(uri: Uri, timeoutMs: Long 
 }
 
 internal fun AudioCache.requestAnalysisHeadImpl(uri: Uri) {
-    if (!this::cache.isInitialized) {
+    if (!isCacheInitialized) {
         TrackLog.w(TAG, "analysis head for $uri not started: cache is not initialised")
         return
     }
@@ -124,14 +124,14 @@ internal fun AudioCache.isFullyCachedImpl(uri: Uri): Boolean {
 
 /** The full size of [uri]'s rendition in bytes, or 0 when it isn't known yet. */
 internal fun AudioCache.contentLengthOfImpl(uri: Uri): Long {
-    if (!this::cache.isInitialized) return 0L
+    if (!isCacheInitialized) return 0L
     val key = keyFactory.buildCacheKey(DataSpec(uri))
     return ContentMetadata.getContentLength(cache.getContentMetadata(key)).coerceAtLeast(0L)
 }
 
 /** How many bytes of [uri]'s rendition are on disk *contiguously from the start*. */
 internal fun AudioCache.cachedPrefixBytesImpl(uri: Uri): Long {
-    if (!this::cache.isInitialized) return 0L
+    if (!isCacheInitialized) return 0L
     val key = keyFactory.buildCacheKey(DataSpec(uri))
     val probe = contentLengthOf(uri).takeIf { it > 0 } ?: HEAD_PROBE_BYTES
     return cache.getCachedLength(key, 0, probe).coerceAtLeast(0L)
@@ -139,7 +139,7 @@ internal fun AudioCache.cachedPrefixBytesImpl(uri: Uri): Long {
 
 /** Every rendition of [uri]'s recording that is on disk, cheapest first. */
 internal fun AudioCache.renditionsOfImpl(uri: Uri): List<AudioCache.Rendition> {
-    if (!this::cache.isInitialized) return emptyList()
+    if (!isCacheInitialized) return emptyList()
     val videoId = uri.getQueryParameter("v")
         ?: return listOfNotNull(renditionFor(keyFactory.buildCacheKey(DataSpec(uri))))
     return renditionKeysFor(videoId)

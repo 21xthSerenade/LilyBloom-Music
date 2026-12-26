@@ -218,6 +218,7 @@ internal fun PosterScreen(
         personSizeState, personShiftState, cutoutFailedState, cuttingState,
         photoState, backgroundPhotoState, designState, ::resetSplitPhotoTransform,
     )
+    val mediaTokenState = mediaPickers.mediaTokenState
     val photoPicker = mediaPickers.photo
     val videoPicker = mediaPickers.video
     val backgroundPhotoPicker = mediaPickers.background
@@ -444,8 +445,8 @@ internal fun PosterScreen(
             photoPicker = photoPicker,
             videoPicker = videoPicker,
             backgroundPhotoPicker = backgroundPhotoPicker,
-            resetSplitPhotoTransform = resetSplitPhotoTransform,
-            animateCardTransforms = animateCardTransforms,
+            resetSplitPhotoTransform = ::resetSplitPhotoTransform,
+            animateCardTransforms = ::animateCardTransforms,
         )
         }
     }

@@ -19,7 +19,7 @@ internal fun Downloads.recordCollections(update: (Map<String, SavedCollection>) 
     synchronized(collectionLock) {
         val map = update(_collections.value)
         _collections.value = map
-        if (this::prefs.isInitialized) {
+        if (isPrefsInitialized) {
             prefs.edit()
                 .putString(KEY_SAVED_COLLECTIONS, json.encodeToString(collectionSerializer, map))
                 .apply()
@@ -87,7 +87,7 @@ internal fun Downloads.record(
 ) {
     val savedMap = _saved.updateAndGet(saved)
     val metaMap = _savedMetadata.updateAndGet(meta)
-    if (!this::prefs.isInitialized) return
+    if (!isPrefsInitialized) return
     synchronized(recordLock) {
         prefs.edit()
             .putString(KEY_SAVED, json.encodeToString(serializer, savedMap))

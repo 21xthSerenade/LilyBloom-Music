@@ -211,5 +211,4 @@ if (topRelease != null) {
     }
 }
 
-val hasStats = isArtist &&
 }

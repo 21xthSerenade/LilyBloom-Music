@@ -54,7 +54,7 @@ internal fun AudioCache.phoneKey(spec: androidx.media3.datasource.DataSpec): Str
 
 /** The complete copy of [videoId] the cache holds under a sibling key, when [preferred]. */
 internal fun AudioCache.completeSibling(videoId: String, preferred: String): String? {
-    if (!this::cache.isInitialized) return null
+    if (!isCacheInitialized) return null
     if (cache.getCachedSpans(preferred).isNotEmpty()) return null
     val siblings = listOf(videoId, "$videoId$ALT_SUFFIX", "$videoId$ALT_SUFFIX-noatmos")
         .filter { it != preferred }
