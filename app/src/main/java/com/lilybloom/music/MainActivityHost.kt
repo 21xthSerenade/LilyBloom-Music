@@ -210,8 +210,7 @@ class MainActivity : AppCompatActivity() {
      * hint inside the mode group Android already picked, so
      * selecting 60/90/120 changed nothing on the panel;
      * preferredDisplayModeId is what actually switches the
-     * panel mode. The min/max bounds stop frame-rate voting from
-     * drifting away from the chosen rate inside that mode. Android
+     * panel mode. Android
      * can still cap the result (battery saver, heat), and even a
      * granted 120 Hz mode only feels like 120 when frames fit its
      * budget, which the Settings row now shows as requested versus
@@ -227,10 +226,6 @@ class MainActivity : AppCompatActivity() {
             preferredDisplayModeId = if (enabled) resolved?.modeId ?: 0 else 0
             @Suppress("DEPRECATION")
             preferredRefreshRate = if (enabled) requestedRate else 0f
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                preferredMinDisplayRefreshRate = if (enabled) requestedRate else 0f
-                preferredMaxDisplayRefreshRate = if (enabled) requestedRate else 0f
-            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.setFrameRatePowerSavingsBalanced(!enabled)
