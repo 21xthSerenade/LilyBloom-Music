@@ -80,9 +80,20 @@ object AmbientPreferences {
         val legacyArtwork = enumOr(
             prefs.getString("style_artwork", null), fallback.artworkStyle,
         )
+        val savedTemplateId = prefs.getString("style_template", null)
+            ?: fallback.templateId
         val loaded = AmbientStyle(
-            templateId = prefs.getString("style_template", null)
-                ?: fallback.templateId,
+            templateId = savedTemplateId,
+            // Migration: a saved iOS template from before the layout
+            // field existed loads as the iOS layout.
+            layoutStyle = enumOr(
+                prefs.getString("style_layout", null),
+                if (savedTemplateId == "ios") {
+                    AmbientLayoutStyle.IOS
+                } else {
+                    AmbientLayoutStyle.STANDARD
+                },
+            ),
             fontChoice = prefs.getString("style_font_choice", null)
                 ?: fallback.fontChoice,
             fontImportedPath = prefs.getString("style_font_path", null),
@@ -251,6 +262,7 @@ object AmbientPreferences {
         val kept = style.sanitized()
         prefs(context).edit()
             .putString("style_template", kept.templateId)
+            .putString("style_layout", kept.layoutStyle.name)
             .putString("style_font_choice", kept.fontChoice)
             .putString("style_font_path", kept.fontImportedPath)
             .putString("style_clock_font_choice", kept.clockFontChoice)

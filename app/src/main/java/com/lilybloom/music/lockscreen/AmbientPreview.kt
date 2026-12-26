@@ -4,7 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,7 +61,13 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -108,29 +116,35 @@ internal fun AmbientPreview(style: AmbientStyle) {
     val sampleLines = List(7) { sampleLine }
     val centre = style.lineCount / 2
     val lyricScale = style.scale(style.lyricSizePercent)
-    val glassModifier = if (style.glassEnabled) {
+    val ios = AmbientStyleRender.isIos(style)
+    // Glass belongs to the song card alone; clock and lyrics float.
+    val songCardModifier = if (AmbientStyleRender.songCardGlass(style)) {
+        val corner = RoundedCornerShape(
+            (20f * style.scale(style.glassCornerPercent)).dp,
+        )
+        val strength = style.scale(style.glassOpacityPercent)
         Modifier
-            .clip(
-                RoundedCornerShape(
-                    (24f * style.scale(style.glassCornerPercent)).dp,
-                ),
-            )
+            .clip(corner)
             .background(
-                // Dark fill like the ambient screen's glass: a white
-                // wash left white text unreadable over bright art.
-                Color.Black.copy(
-                    alpha = (0.30f * style.scale(style.glassOpacityPercent))
-                        .coerceIn(0.12f, 0.55f),
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(
+                            alpha = (0.34f * strength).coerceIn(0.02f, 0.65f),
+                        ),
+                        Color.White.copy(
+                            alpha = (0.17f * strength).coerceIn(0.02f, 0.65f),
+                        ),
+                        Color.White.copy(
+                            alpha = (0.08f * strength).coerceIn(0.02f, 0.65f),
+                        ),
+                        Color.Black.copy(
+                            alpha = (0.24f * strength).coerceIn(0.02f, 0.65f),
+                        ),
+                    ),
                 ),
             )
-            .border(
-                1.dp,
-                Color.White.copy(alpha = 0.28f),
-                RoundedCornerShape(
-                    (24f * style.scale(style.glassCornerPercent)).dp,
-                ),
-            )
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .border(1.dp, Color.White.copy(alpha = 0.48f), corner)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     } else {
         Modifier
     }
@@ -168,7 +182,11 @@ internal fun AmbientPreview(style: AmbientStyle) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = (22f * style.scale(style.edgePaddingPercent)).dp,
+                    horizontal = if (ios) {
+                        12.dp
+                    } else {
+                        (22f * style.scale(style.edgePaddingPercent)).dp
+                    },
                     vertical = 20.dp,
                 ),
             horizontalAlignment = when (style.clockAlign) {
@@ -177,24 +195,32 @@ internal fun AmbientPreview(style: AmbientStyle) {
                 AmbientAlign.END -> Alignment.End
             },
         ) {
-            Column(modifier = glassModifier) {
+            Column {
                 val clockLine: @Composable () -> Unit = {
                     if (style.showClock) {
                         Text(
                             text = clockText,
-                            color = Color(style.resolvedClockColorArgb()),
+                            color = Color(
+                                AmbientStyleRender.clockColorArgb(style),
+                            ),
                             fontFamily = clockFamily,
-                            fontSize = (40f * style.scale(style.clockSizePercent) *
-                                if (style.clockStyle ==
-                                    AmbientClockStyle.STACKED
-                                ) {
-                                    0.82f
-                                } else {
-                                    1f
-                                }).sp,
+                            fontSize = AmbientStyleRender.clockTextSizeSp(
+                                style, 40f, 56f,
+                            ).sp,
+                            style = if (ios) {
+                                TextStyle(
+                                    shadow = Shadow(
+                                        color = Color.Black.copy(alpha = 0.4f),
+                                        offset = Offset(0f, 3f),
+                                        blurRadius = 18f,
+                                    ),
+                                )
+                            } else {
+                                TextStyle.Default
+                            },
                             fontWeight = ambientFontWeight(style.clockWeight),
                             textAlign = ambientTextAlign(style.clockAlign),
-                            lineHeight = 42.sp,
+                            lineHeight = if (ios) 58.sp else 42.sp,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -219,11 +245,7 @@ internal fun AmbientPreview(style: AmbientStyle) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(glassModifier),
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 for (slot in 0 until style.lineCount) {
                     val distance = kotlin.math.abs(slot - centre)
                     val raw = sampleLines[
@@ -299,96 +321,216 @@ internal fun AmbientPreview(style: AmbientStyle) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            if (style.showTitle) {
-                Text(
-                    text = stringResource(R.string.dynamic_island_preview_title),
-                    color = textColor,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (style.showArtist) {
-                Text(
-                    text = stringResource(R.string.dynamic_island_preview_artist),
-                    color = textColor.copy(alpha = 0.8f),
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (style.showProgress &&
-                style.progressStyle != AmbientProgressStyle.HIDDEN
-            ) {
-                Spacer(Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(
-                            when (style.progressStyle) {
-                                AmbientProgressStyle.THIN -> 2.dp
-                                AmbientProgressStyle.THICK -> 7.dp
-                                else -> 4.dp
-                            },
-                        )
-                        .clip(RoundedCornerShape(50))
-                        .background(textColor.copy(alpha = 0.2f)),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.45f)
-                            .height(
-                                when (style.progressStyle) {
-                                    AmbientProgressStyle.THIN -> 2.dp
-                                    AmbientProgressStyle.THICK -> 7.dp
-                                    else -> 4.dp
-                                },
-                            )
-                            .clip(RoundedCornerShape(50))
-                            .background(accent),
-                    )
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(glassModifier),
-                verticalAlignment = Alignment.CenterVertically,
+                    .then(songCardModifier),
             ) {
-                if (style.showTranslateButton) {
-                    AmbientPreviewButton(
-                        SfIcons.Translate, textColor, style, size = 28.dp,
+                if (style.showTitle) {
+                    Text(
+                        text = stringResource(
+                            R.string.dynamic_island_preview_title,
+                        ),
+                        color = textColor,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (style.showFavoriteButton) {
-                    AmbientPreviewButton(
-                        SfIcons.Star, textColor, style, size = 28.dp,
+                if (style.showArtist) {
+                    Text(
+                        text = stringResource(
+                            R.string.dynamic_island_preview_artist,
+                        ),
+                        color = textColor.copy(alpha = 0.8f),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                AmbientPreviewButton(
-                    Icons.Rounded.SkipPrevious, textColor, style, size = 34.dp,
-                )
-                AmbientPreviewButton(
-                    Icons.Rounded.PlayArrow, textColor, style, size = 42.dp,
-                )
-                AmbientPreviewButton(
-                    Icons.Rounded.SkipNext, textColor, style, size = 34.dp,
-                )
-                Spacer(Modifier.weight(1f))
-                if (style.showShuffleButton) {
-                    AmbientPreviewButton(
-                        SfIcons.Shuffle, textColor, style, size = 28.dp,
-                    )
+                if (style.showProgress &&
+                    style.progressStyle != AmbientProgressStyle.HIDDEN
+                ) {
+                    Spacer(Modifier.height(if (ios) 8.dp else 12.dp))
+                    if (ios) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "0:18",
+                                color = textColor.copy(alpha = 0.7f),
+                                fontSize = 10.sp,
+                            )
+                            Canvas(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(14.dp),
+                            ) {
+                                val stroke = 3.2.dp.toPx()
+                                val centreY = size.height / 2f
+                                val startX = stroke / 2f
+                                val endX = size.width - stroke / 2f
+                                val playedEnd = startX +
+                                    (endX - startX) * 0.45f
+                                drawLine(
+                                    color = textColor.copy(alpha = 0.32f),
+                                    start = Offset(playedEnd, centreY),
+                                    end = Offset(endX, centreY),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round,
+                                )
+                                val wavelength = 34.dp.toPx()
+                                val amplitude = 2.4.dp.toPx() * 0.45f
+                                val path = Path()
+                                var x = startX
+                                path.moveTo(
+                                    x,
+                                    centreY + AmbientStyleRender.waveOffsetY(
+                                        x - startX, wavelength, amplitude, 0f,
+                                    ),
+                                )
+                                while (x < playedEnd) {
+                                    x = (x + 6f).coerceAtMost(playedEnd)
+                                    path.lineTo(
+                                        x,
+                                        centreY +
+                                            AmbientStyleRender.waveOffsetY(
+                                                x - startX, wavelength,
+                                                amplitude, 0f,
+                                            ),
+                                    )
+                                }
+                                drawPath(
+                                    path = path,
+                                    color = accent,
+                                    style = Stroke(
+                                        width = stroke,
+                                        cap = StrokeCap.Round,
+                                    ),
+                                )
+                            }
+                            Text(
+                                text = "-2:41",
+                                color = textColor.copy(alpha = 0.7f),
+                                fontSize = 10.sp,
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(
+                                    when (style.progressStyle) {
+                                        AmbientProgressStyle.THIN -> 2.dp
+                                        AmbientProgressStyle.THICK -> 7.dp
+                                        else -> 4.dp
+                                    },
+                                )
+                                .clip(RoundedCornerShape(50))
+                                .background(textColor.copy(alpha = 0.2f)),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.45f)
+                                    .height(
+                                        when (style.progressStyle) {
+                                            AmbientProgressStyle.THIN -> 2.dp
+                                            AmbientProgressStyle.THICK -> 7.dp
+                                            else -> 4.dp
+                                        },
+                                    )
+                                    .clip(RoundedCornerShape(50))
+                                    .background(accent),
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "0:18",
+                                color = textColor.copy(alpha = 0.7f),
+                                fontSize = 10.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "2:59",
+                                color = textColor.copy(alpha = 0.7f),
+                                fontSize = 10.sp,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
-                if (style.showRomanizationButton) {
-                    AmbientPreviewButton(
-                        SfIcons.Language, textColor, style, size = 28.dp,
+                Spacer(Modifier.height(10.dp))
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val sizes = buildList {
+                        if (style.showTranslateButton) add(28f)
+                        if (style.showFavoriteButton) add(28f)
+                        add(34f)
+                        add(42f)
+                        add(34f)
+                        if (style.showShuffleButton) add(28f)
+                        if (style.showRomanizationButton) add(28f)
+                    }
+                    // 6dp gaps between every row item, spacers included,
+                    // are budgeted before the buttons shrink.
+                    val fit = AmbientStyleRender.fittedTransportScale(
+                        availablePx = (maxWidth.value * 100).toInt(),
+                        designPx = (sizes.sum() * 100).toInt(),
+                        gapPx = AmbientStyleRender.TRANSPORT_GAP_DP * 100,
+                        visibleCount = sizes.size + 2,
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(
+                            AmbientStyleRender.TRANSPORT_GAP_DP.dp,
+                        ),
+                    ) {
+                        if (style.showTranslateButton) {
+                            AmbientPreviewButton(
+                                SfIcons.Translate, textColor, style,
+                                size = (28f * fit).dp,
+                            )
+                        }
+                        if (style.showFavoriteButton) {
+                            AmbientPreviewButton(
+                                SfIcons.Star, textColor, style,
+                                size = (28f * fit).dp,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        AmbientPreviewButton(
+                            Icons.Rounded.SkipPrevious, textColor, style,
+                            size = (34f * fit).dp,
+                        )
+                        AmbientPreviewButton(
+                            Icons.Rounded.PlayArrow, textColor, style,
+                            size = (42f * fit).dp,
+                        )
+                        AmbientPreviewButton(
+                            Icons.Rounded.SkipNext, textColor, style,
+                            size = (34f * fit).dp,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (style.showShuffleButton) {
+                            AmbientPreviewButton(
+                                SfIcons.Shuffle, textColor, style,
+                                size = (28f * fit).dp,
+                            )
+                        }
+                        if (style.showRomanizationButton) {
+                            AmbientPreviewButton(
+                                SfIcons.Language, textColor, style,
+                                size = (28f * fit).dp,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -402,7 +544,12 @@ private fun AmbientPreviewButton(
     style: AmbientStyle,
     size: androidx.compose.ui.unit.Dp = 34.dp,
 ) {
-    val shape = when (style.transportStyle) {
+    val transportStyle = if (AmbientStyleRender.isIos(style)) {
+        AmbientTransportStyle.PLAIN
+    } else {
+        style.transportStyle
+    }
+    val shape = when (transportStyle) {
         AmbientTransportStyle.SQUARE -> RoundedCornerShape(10.dp)
         AmbientTransportStyle.PILL -> RoundedCornerShape(50)
         else -> CircleShape
@@ -413,7 +560,7 @@ private fun AmbientPreviewButton(
             .clip(shape)
             .background(
                 Color.White.copy(
-                    alpha = when (style.transportStyle) {
+                    alpha = when (transportStyle) {
                         AmbientTransportStyle.PLAIN -> 0f
                         AmbientTransportStyle.GLASS -> 0.16f
                         else -> 0.14f
@@ -421,7 +568,7 @@ private fun AmbientPreviewButton(
                 ),
             )
             .then(
-                if (style.transportStyle == AmbientTransportStyle.GLASS) {
+                if (transportStyle == AmbientTransportStyle.GLASS) {
                     Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), shape)
                 } else {
                     Modifier

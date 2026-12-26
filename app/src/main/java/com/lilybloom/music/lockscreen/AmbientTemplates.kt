@@ -11,6 +11,7 @@ object AmbientTemplates {
     val all: List<AmbientTemplate> = listOf(
         AmbientTemplate("ios", R.string.ambient_template_ios) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.IOS,
                 fontChoice = "app",
                 clockFontChoice = "app",
                 lyricSizePercent = 0,
@@ -20,21 +21,22 @@ object AmbientTemplates {
                 uppercaseLyrics = false,
                 backgroundStyle = AmbientBackgroundStyle.ARTWORK,
                 scrimPercent = 0,
-                vignette = true,
+                vignette = false,
                 kenBurns = false,
                 clockStyle = AmbientClockStyle.CLASSIC,
                 clockAlign = AmbientAlign.CENTER,
                 clockWeight = AmbientClockWeight.BOLD,
-                clockSizePercent = 18,
-                dateStyle = AmbientDateStyle.FULL,
+                clockSizePercent = 0,
+                dateStyle = AmbientDateStyle.SHORT,
                 dateAboveClock = true,
+                dateSizePercent = 13,
                 glassEnabled = true,
                 glassOpacityPercent = 0,
-                glassCornerPercent = 20,
+                glassCornerPercent = 15,
                 textEffect = AmbientTextEffect.SHADOW,
                 motionStyle = AmbientMotionStyle.ROLL,
                 entranceStyle = AmbientEntranceStyle.FADE,
-                transportStyle = AmbientTransportStyle.GLASS,
+                transportStyle = AmbientTransportStyle.PLAIN,
                 progressStyle = AmbientProgressStyle.BAR,
                 textColorArgb = 0xFFFFFFFF.toInt(),
                 accentColorArgb = 0xFFFFFFFF.toInt(),
@@ -43,6 +45,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("pixel", R.string.ambient_template_pixel) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "system",
                 clockFontChoice = "system",
                 lineCount = 5,
@@ -59,6 +62,7 @@ object AmbientTemplates {
                 clockSizePercent = 6,
                 dateStyle = AmbientDateStyle.SHORT,
                 dateAboveClock = true,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.NONE,
                 motionStyle = AmbientMotionStyle.FADE,
@@ -72,6 +76,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("xiaomi", R.string.ambient_template_xiaomi) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "sans-medium",
                 clockFontChoice = "sans-light",
                 lineCount = 5,
@@ -89,6 +94,7 @@ object AmbientTemplates {
                 clockSizePercent = 24,
                 dateStyle = AmbientDateStyle.FULL,
                 dateAboveClock = false,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.SHADOW,
                 motionStyle = AmbientMotionStyle.ROLL,
@@ -102,6 +108,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("hyperos", R.string.ambient_template_hyperos) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "sans-medium",
                 clockFontChoice = "sans-medium",
                 lineCount = 5,
@@ -111,7 +118,7 @@ object AmbientTemplates {
                 backgroundStyle = AmbientBackgroundStyle.CARD,
                 backgroundColorArgb = 0xFF0B0D14.toInt(),
                 scrimPercent = -10,
-                vignette = true,
+                vignette = false,
                 kenBurns = true,
                 clockStyle = AmbientClockStyle.ROUNDED,
                 clockAlign = AmbientAlign.CENTER,
@@ -119,7 +126,8 @@ object AmbientTemplates {
                 clockSizePercent = 22,
                 dateStyle = AmbientDateStyle.SHORT,
                 dateAboveClock = true,
-                glassEnabled = true,
+                dateSizePercent = 0,
+                glassEnabled = false,
                 glassOpacityPercent = 10,
                 glassCornerPercent = 30,
                 textEffect = AmbientTextEffect.SHADOW,
@@ -134,6 +142,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("oppo", R.string.ambient_template_oppo) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "system",
                 clockFontChoice = "sans-light",
                 lineCount = 5,
@@ -151,6 +160,7 @@ object AmbientTemplates {
                 clockSizePercent = 10,
                 dateStyle = AmbientDateStyle.FULL,
                 dateAboveClock = false,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.SHADOW,
                 motionStyle = AmbientMotionStyle.FADE,
@@ -164,6 +174,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("realme", R.string.ambient_template_realme) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "sans-medium",
                 clockFontChoice = "sans-medium",
                 lineCount = 3,
@@ -173,7 +184,7 @@ object AmbientTemplates {
                 backgroundStyle = AmbientBackgroundStyle.GRADIENT,
                 gradientId = "ember",
                 scrimPercent = 0,
-                vignette = true,
+                vignette = false,
                 kenBurns = false,
                 clockStyle = AmbientClockStyle.CLASSIC,
                 clockAlign = AmbientAlign.START,
@@ -181,6 +192,7 @@ object AmbientTemplates {
                 clockSizePercent = 16,
                 dateStyle = AmbientDateStyle.SHORT,
                 dateAboveClock = false,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.NONE,
                 motionStyle = AmbientMotionStyle.SLIDE,
@@ -194,6 +206,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("coloros", R.string.ambient_template_coloros) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "system",
                 clockFontChoice = "system",
                 lineCount = 5,
@@ -202,7 +215,7 @@ object AmbientTemplates {
                 uppercaseLyrics = false,
                 backgroundStyle = AmbientBackgroundStyle.ARTWORK,
                 scrimPercent = -5,
-                vignette = true,
+                vignette = false,
                 kenBurns = true,
                 clockStyle = AmbientClockStyle.CLASSIC,
                 clockAlign = AmbientAlign.CENTER,
@@ -210,7 +223,8 @@ object AmbientTemplates {
                 clockSizePercent = 20,
                 dateStyle = AmbientDateStyle.FULL,
                 dateAboveClock = true,
-                glassEnabled = true,
+                dateSizePercent = 0,
+                glassEnabled = false,
                 glassOpacityPercent = -10,
                 glassCornerPercent = 10,
                 textEffect = AmbientTextEffect.SHADOW,
@@ -225,6 +239,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("originos", R.string.ambient_template_originos) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "sans-medium",
                 clockFontChoice = "sans-medium",
                 lineCount = 5,
@@ -242,7 +257,8 @@ object AmbientTemplates {
                 clockSizePercent = 14,
                 dateStyle = AmbientDateStyle.SHORT,
                 dateAboveClock = false,
-                glassEnabled = true,
+                dateSizePercent = 0,
+                glassEnabled = false,
                 glassOpacityPercent = 0,
                 glassCornerPercent = 40,
                 textEffect = AmbientTextEffect.NONE,
@@ -257,6 +273,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("funtouch", R.string.ambient_template_funtouch) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "system",
                 clockFontChoice = "sans-light",
                 lineCount = 5,
@@ -273,6 +290,7 @@ object AmbientTemplates {
                 clockSizePercent = 4,
                 dateStyle = AmbientDateStyle.WEEKDAY,
                 dateAboveClock = false,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.SHADOW,
                 motionStyle = AmbientMotionStyle.FADE,
@@ -286,6 +304,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("oxygenos", R.string.ambient_template_oxygenos) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "system",
                 clockFontChoice = "mono",
                 lineCount = 3,
@@ -303,6 +322,7 @@ object AmbientTemplates {
                 clockSizePercent = 8,
                 dateStyle = AmbientDateStyle.NUMERIC,
                 dateAboveClock = false,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.NONE,
                 motionStyle = AmbientMotionStyle.SLIDE,
@@ -316,6 +336,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("oneui", R.string.ambient_template_oneui) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "system",
                 clockFontChoice = "system",
                 lineCount = 5,
@@ -332,6 +353,7 @@ object AmbientTemplates {
                 clockSizePercent = 12,
                 dateStyle = AmbientDateStyle.FULL,
                 dateAboveClock = true,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.SHADOW,
                 motionStyle = AmbientMotionStyle.FADE,
@@ -345,6 +367,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("nothing", R.string.ambient_template_nothing) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "mono",
                 clockFontChoice = "mono",
                 // Centred, full date, neutral accent: the shipped
@@ -368,6 +391,7 @@ object AmbientTemplates {
                 clockSizePercent = 18,
                 dateStyle = AmbientDateStyle.FULL,
                 dateAboveClock = true,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.NONE,
                 motionStyle = AmbientMotionStyle.NONE,
@@ -381,6 +405,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("magicos", R.string.ambient_template_magicos) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "sans-medium",
                 clockFontChoice = "sans-medium",
                 lineCount = 5,
@@ -390,7 +415,7 @@ object AmbientTemplates {
                 backgroundStyle = AmbientBackgroundStyle.GRADIENT,
                 gradientId = "arctic",
                 scrimPercent = 0,
-                vignette = true,
+                vignette = false,
                 kenBurns = true,
                 clockStyle = AmbientClockStyle.ROUNDED,
                 clockAlign = AmbientAlign.CENTER,
@@ -398,7 +423,8 @@ object AmbientTemplates {
                 clockSizePercent = 16,
                 dateStyle = AmbientDateStyle.FULL,
                 dateAboveClock = true,
-                glassEnabled = true,
+                dateSizePercent = 0,
+                glassEnabled = false,
                 glassOpacityPercent = 5,
                 glassCornerPercent = 25,
                 textEffect = AmbientTextEffect.GLOW,
@@ -413,6 +439,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("harmonyos", R.string.ambient_template_harmonyos) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "system",
                 clockFontChoice = "sans-light",
                 lineCount = 5,
@@ -421,7 +448,7 @@ object AmbientTemplates {
                 uppercaseLyrics = false,
                 backgroundStyle = AmbientBackgroundStyle.ARTWORK,
                 scrimPercent = 0,
-                vignette = true,
+                vignette = false,
                 kenBurns = true,
                 clockStyle = AmbientClockStyle.CLASSIC,
                 clockAlign = AmbientAlign.CENTER,
@@ -429,7 +456,8 @@ object AmbientTemplates {
                 clockSizePercent = 16,
                 dateStyle = AmbientDateStyle.FULL,
                 dateAboveClock = false,
-                glassEnabled = true,
+                dateSizePercent = 0,
+                glassEnabled = false,
                 glassOpacityPercent = -15,
                 glassCornerPercent = 15,
                 textEffect = AmbientTextEffect.SHADOW,
@@ -444,6 +472,7 @@ object AmbientTemplates {
         },
         AmbientTemplate("stock", R.string.ambient_template_stock) { base ->
             base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "system",
                 clockFontChoice = "system",
                 lineCount = 5,
@@ -460,6 +489,7 @@ object AmbientTemplates {
                 clockSizePercent = 0,
                 dateStyle = AmbientDateStyle.SHORT,
                 dateAboveClock = false,
+                dateSizePercent = 0,
                 glassEnabled = false,
                 textEffect = AmbientTextEffect.NONE,
                 motionStyle = AmbientMotionStyle.FADE,

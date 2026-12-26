@@ -25,6 +25,7 @@ internal fun AmbientActivity.openCustomize() {
         customizeView = created
     }
     hintView.visibility = View.GONE
+    if (progressInitialized) progress.waveActive = false
     view.show(
         current = style,
         artworkBitmap = artworkBitmap,
@@ -117,9 +118,12 @@ internal fun AmbientActivity.hideSystemBars() {
 /** Column padding that always clears the bars and the cutout. */
 internal fun AmbientActivity.applyColumnPadding() {
     if (!columnInitialized) return
-    val side = dp((28 * style.scale(style.edgePaddingPercent)).toInt())
+    val side = dp(AmbientStyleRender.sidePaddingDp(style))
+    val navInsetDp = (navBottomInsetPx /
+        resources.displayMetrics.density).toInt()
+    val bottom = dp(AmbientStyleRender.bottomPaddingDp(style, navInsetDp))
     column.setPadding(
-        side, topInsetPx + dp(28), side, bottomInsetPx + dp(26),
+        side, topInsetPx + dp(28), side, bottom,
     )
     if (closeButtonInitialized) {
         (closeButton.layoutParams as FrameLayout.LayoutParams).apply {
@@ -137,25 +141,35 @@ internal fun AmbientActivity.applyColumnPadding() {
 
 /**
  * Sizes the transport row to the screen: seven fixed buttons at
- * design size total 344dp and overlapped each other inside the
- * glass pill on a 360dp phone. Buttons shrink together instead.
+ * design size plus the 6dp gaps between visible neighbours total
+ * more than a phone width, so buttons shrink together while the
+ * gaps stay 6dp. The budget is what the column and the song card
+ * leave inside the screen.
  */
 internal fun AmbientActivity.fitTransport() {
     if (!transportPanelInitialized) return
-    val visible = transportButtons.filter { it.visibility != View.GONE }
+    // Visual order, so the first visible button carries no left gap.
+    val visible = (0 until transportRow.childCount)
+        .mapNotNull { transportRow.getChildAt(it) as? android.widget.ImageButton }
+        .filter { it.visibility != View.GONE }
     if (visible.isEmpty()) return
     val designPx = visible.sumOf { dp((it.tag as? Int) ?: 44) }
-    val sidePx = dp((28 * style.scale(style.edgePaddingPercent)).toInt())
-    val panelPadPx = if (style.glassEnabled) dp(28) else 0
+    val sidePx = dp(AmbientStyleRender.sidePaddingDp(style))
+    val cardPadPx = dp(AmbientStyleRender.songCardSidePaddingDp(style) * 2)
     val availablePx = resources.displayMetrics.widthPixels -
-        sidePx * 2 - panelPadPx
-    val fit = AmbientStyleRender.fittedTransportScale(availablePx, designPx)
-    for (button in visible) {
+        sidePx * 2 - cardPadPx
+    val gapPx = dp(AmbientStyleRender.TRANSPORT_GAP_DP)
+    val fit = AmbientStyleRender.fittedTransportScale(
+        availablePx, designPx, gapPx, visible.size,
+    )
+    visible.forEachIndexed { index, button ->
         val designDp = (button.tag as? Int) ?: 44
         val fittedDp = (designDp * fit).toInt().coerceAtLeast(32)
         button.layoutParams = LinearLayout.LayoutParams(
             dp(fittedDp), dp(fittedDp),
-        )
+        ).apply {
+            if (index > 0) marginStart = gapPx
+        }
         val pad = dp(fittedDp / 4)
         button.setPadding(pad, pad, pad, pad)
     }

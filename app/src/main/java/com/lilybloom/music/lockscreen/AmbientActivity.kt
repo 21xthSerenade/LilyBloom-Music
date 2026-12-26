@@ -21,7 +21,6 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import com.lilybloom.music.data.lyrics.EmbeddedLyrics
 import com.lilybloom.music.data.lyrics.LyricLine
@@ -59,7 +58,7 @@ class AmbientActivity : Activity() {
     internal var subLyricShown: Boolean = false
     internal lateinit var title: TextView
     internal lateinit var artist: TextView
-    internal lateinit var progress: ProgressBar
+    internal lateinit var progress: AmbientWavyProgress
     internal lateinit var elapsed: TextView
     internal lateinit var duration: TextView
     internal lateinit var lyricWindow: LinearLayout
@@ -72,8 +71,12 @@ class AmbientActivity : Activity() {
     internal lateinit var rootLayout: FrameLayout
     internal lateinit var column: LinearLayout
     internal lateinit var scrimView: View
-    internal lateinit var vignetteView: View
     internal lateinit var clockPanel: LinearLayout
+
+    /** Title, artist, progress, times and transport, carded on iOS. */
+    internal lateinit var songCard: LinearLayout
+    internal lateinit var progressRow: LinearLayout
+    internal lateinit var transportRow: LinearLayout
     internal lateinit var transportPanel: LinearLayout
     internal lateinit var timesRow: LinearLayout
     internal lateinit var closeButton: ImageButton
@@ -94,11 +97,14 @@ class AmbientActivity : Activity() {
     internal val columnInitialized: Boolean get() = ::column.isInitialized
     internal val closeButtonInitialized: Boolean get() = ::closeButton.isInitialized
     internal val transportPanelInitialized: Boolean get() = ::transportPanel.isInitialized
+    internal val progressInitialized: Boolean get() = ::progress.isInitialized
     internal var customizeView: AmbientCustomizeView? = null
 
     /** System-bar insets, for padding when a swipe reveals the bars. */
     internal var topInsetPx = 0
-    internal var bottomInsetPx = 0
+
+    /** Navigation-bar inset ignoring visibility: hidden bars move nothing. */
+    internal var navBottomInsetPx = 0
     internal var kenBurnsAnimator: ValueAnimator? = null
     internal var lastBatteryMinute: Long = -1L
     internal val transportButtons = mutableListOf<ImageButton>()
@@ -306,6 +312,7 @@ class AmbientActivity : Activity() {
     }
 
     override fun onPause() {
+        if (progressInitialized) progress.waveActive = false
         AmbientFullScreen.isShowing = false
         kenBurnsAnimator?.cancel()
         kenBurnsAnimator = null

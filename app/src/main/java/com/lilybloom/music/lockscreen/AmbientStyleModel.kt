@@ -40,6 +40,9 @@ enum class AmbientTransportStyle { CIRCLE, GLASS, PLAIN, SQUARE, PILL }
 /** The progress track's build. */
 enum class AmbientProgressStyle { BAR, THIN, THICK, HIDDEN }
 
+/** The screen's structural layout: the standard column or the iOS lock-screen card. */
+enum class AmbientLayoutStyle { STANDARD, IOS }
+
 /** How much work ambient may spend on motion and blur. */
 enum class AmbientPerformanceMode { QUALITY, BALANCED, SAVER }
 
@@ -47,6 +50,8 @@ enum class AmbientPerformanceMode { QUALITY, BALANCED, SAVER }
 data class AmbientStyle(
     /** The template this look came from; manual edits turn it custom. */
     val templateId: String = AmbientTemplates.CUSTOM_ID,
+    /** Structural layout; the iOS template sets [AmbientLayoutStyle.IOS], edits keep it. */
+    val layoutStyle: AmbientLayoutStyle = AmbientLayoutStyle.STANDARD,
     /** A built-in lyric face id, or the imported face. */
     val fontChoice: String = DEFAULT_FONT_CHOICE,
     /** The imported TTF/OTF file, when [fontChoice] names one. */
@@ -161,36 +166,48 @@ data class AmbientStyle(
     /** Whether motion and blur extras may run at all. */
     fun extrasAllowed(): Boolean = performanceMode != AmbientPerformanceMode.SAVER
 
-    fun sanitized(): AmbientStyle = copy(
-        templateId = AmbientTemplates.byId(templateId)?.id
-            ?: AmbientTemplates.CUSTOM_ID,
-        lyricSizePercent = lyricSizePercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        lineCount = LINE_COUNTS.minByOrNull { kotlin.math.abs(it - lineCount) } ?: 5,
-        lyricLineSpacingPercent =
-            lyricLineSpacingPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        letterSpacingPercent =
-            letterSpacingPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        blurPercent = blurPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        gradientId = AmbientGradients.byId(gradientId)?.id
-            ?: AmbientGradients.DEFAULT_ID,
-        scrimPercent = scrimPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        clockSizePercent = clockSizePercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        dateSizePercent = dateSizePercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        glassOpacityPercent =
-            glassOpacityPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        glassCornerPercent =
-            glassCornerPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        motionSpeedPercent =
-            motionSpeedPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        edgePaddingPercent =
-            edgePaddingPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
-        brightnessPercent = brightnessPercent.coerceIn(
-            MIN_BRIGHTNESS_PERCENT, MAX_BRIGHTNESS_PERCENT,
-        ),
-        artworkStyle = if (backgroundStyle == AmbientBackgroundStyle.BLUR) {
-            AmbientArtworkStyle.BLUR
-        } else {
-            AmbientArtworkStyle.FULL
-        },
-    )
+    fun sanitized(): AmbientStyle {
+        val resolvedTemplateId = AmbientTemplates.byId(templateId)?.id
+            ?: AmbientTemplates.CUSTOM_ID
+        return copy(
+            templateId = resolvedTemplateId,
+            // A named template owns its layout (this also migrates a
+            // saved iOS look from before the field existed); a custom
+            // look keeps whichever layout it was edited from.
+            layoutStyle = when (resolvedTemplateId) {
+                "ios" -> AmbientLayoutStyle.IOS
+                AmbientTemplates.CUSTOM_ID -> layoutStyle
+                else -> AmbientLayoutStyle.STANDARD
+            },
+            vignette = false,
+            lyricSizePercent = lyricSizePercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            lineCount = LINE_COUNTS.minByOrNull { kotlin.math.abs(it - lineCount) } ?: 5,
+            lyricLineSpacingPercent =
+                lyricLineSpacingPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            letterSpacingPercent =
+                letterSpacingPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            blurPercent = blurPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            gradientId = AmbientGradients.byId(gradientId)?.id
+                ?: AmbientGradients.DEFAULT_ID,
+            scrimPercent = scrimPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            clockSizePercent = clockSizePercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            dateSizePercent = dateSizePercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            glassOpacityPercent =
+                glassOpacityPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            glassCornerPercent =
+                glassCornerPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            motionSpeedPercent =
+                motionSpeedPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            edgePaddingPercent =
+                edgePaddingPercent.coerceIn(MIN_PERCENT, MAX_PERCENT),
+            brightnessPercent = brightnessPercent.coerceIn(
+                MIN_BRIGHTNESS_PERCENT, MAX_BRIGHTNESS_PERCENT,
+            ),
+            artworkStyle = if (backgroundStyle == AmbientBackgroundStyle.BLUR) {
+                AmbientArtworkStyle.BLUR
+            } else {
+                AmbientArtworkStyle.FULL
+            },
+        )
+    }
 }

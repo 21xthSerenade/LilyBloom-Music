@@ -5,6 +5,7 @@ import com.lilybloom.music.R
 internal val ambientTemplatesTail: List<AmbientTemplate> = listOf(
     AmbientTemplate(AmbientTemplates.BLOOM_ID, R.string.ambient_template_bloom) { base ->
         base.copy(
+                layoutStyle = AmbientLayoutStyle.STANDARD,
             fontChoice = "serif",
             clockFontChoice = "serif",
             lyricSizePercent = 6,
@@ -15,7 +16,7 @@ internal val ambientTemplatesTail: List<AmbientTemplate> = listOf(
             backgroundStyle = AmbientBackgroundStyle.GRADIENT,
             gradientId = "bloom",
             scrimPercent = -5,
-            vignette = true,
+            vignette = false,
             kenBurns = true,
             clockStyle = AmbientClockStyle.CLASSIC,
             clockAlign = AmbientAlign.CENTER,
@@ -23,7 +24,8 @@ internal val ambientTemplatesTail: List<AmbientTemplate> = listOf(
             clockSizePercent = 14,
             dateStyle = AmbientDateStyle.FULL,
             dateAboveClock = true,
-            glassEnabled = true,
+            dateSizePercent = 0,
+            glassEnabled = false,
             glassOpacityPercent = 0,
             glassCornerPercent = 35,
             textEffect = AmbientTextEffect.GLOW,

@@ -56,6 +56,109 @@ object AmbientStyleRender {
         AmbientAlign.END -> Gravity.END
     }
 
+    /** Whether [style] uses the iOS lock-screen layout. */
+    fun isIos(style: AmbientStyle): Boolean =
+        style.layoutStyle == AmbientLayoutStyle.IOS
+
+    /** Gap between neighbouring visible transport buttons, every layout. */
+    const val TRANSPORT_GAP_DP = 6
+
+    /** Column side padding: the iOS card sits 16dp off each edge. */
+    fun sidePaddingDp(style: AmbientStyle): Int =
+        if (isIos(style)) {
+            16
+        } else {
+            (28 * style.scale(style.edgePaddingPercent)).toInt()
+        }
+
+    /**
+     * Bottom padding from the navigation-bar inset read ignoring
+     * visibility, so hiding the bars never moves the card: button
+     * navigation clears its bar by 10dp, gesture navigation keeps
+     * at least 16dp under the iOS card.
+     */
+    fun bottomPaddingDp(style: AmbientStyle, navInsetDp: Int): Int =
+        if (isIos(style)) {
+            if (navInsetDp >= BUTTON_NAV_MIN_DP) {
+                navInsetDp + 10
+            } else {
+                maxOf(navInsetDp, 16)
+            }
+        } else {
+            navInsetDp + 26
+        }
+
+    private const val BUTTON_NAV_MIN_DP = 32
+
+    /** Clock size: a giant free clock on iOS, the standard size elsewhere. */
+    fun clockTextSizeSp(
+        style: AmbientStyle,
+        standardBaseSp: Float,
+        iosBaseSp: Float,
+    ): Float {
+        val base = if (isIos(style)) iosBaseSp else standardBaseSp
+        return base * style.scale(style.clockSizePercent) *
+            if (style.clockStyle == AmbientClockStyle.STACKED) 0.82f else 1f
+    }
+
+    /** Clock colour: translucent liquid white on iOS, resolved elsewhere. */
+    fun clockColorArgb(style: AmbientStyle): Int =
+        if (isIos(style)) {
+            withAlpha(style.resolvedClockColorArgb(), 0.86f)
+        } else {
+            style.resolvedClockColorArgb()
+        }
+
+    /** Whether the song card wears glass: the iOS card, or glass opted into. */
+    fun songCardGlass(style: AmbientStyle): Boolean = style.glassEnabled
+
+    /** Horizontal padding inside a glass song card, zero when transparent. */
+    fun songCardSidePaddingDp(style: AmbientStyle): Int =
+        if (songCardGlass(style)) 16 else 0
+
+    /** The progress row's end label: remaining on iOS, total elsewhere. */
+    fun progressEndLabel(
+        style: AmbientStyle,
+        positionMs: Long,
+        durationMs: Long,
+    ): String {
+        if (durationMs <= 0L) return ""
+        return if (isIos(style)) {
+            "-" + formatClockTime(durationMs - positionMs)
+        } else {
+            formatClockTime(durationMs)
+        }
+    }
+
+    private fun formatClockTime(ms: Long): String {
+        val totalSeconds = (ms.coerceAtLeast(0L) / 1000L).toInt()
+        val seconds = totalSeconds % 60
+        val minutes = (totalSeconds / 60) % 60
+        val hours = totalSeconds / 3600
+        return if (hours > 0) {
+            "%d:%02d:%02d".format(hours, minutes, seconds)
+        } else {
+            "%d:%02d".format(minutes, seconds)
+        }
+    }
+
+    /** The wavy played stretch animates only while playing, extras on, on screen. */
+    fun waveShouldAnimate(
+        style: AmbientStyle,
+        isPlaying: Boolean,
+        visible: Boolean,
+    ): Boolean = isIos(style) && isPlaying && visible && style.extrasAllowed()
+
+    /** Sine offset of the wavy played stretch at [xPx]. */
+    fun waveOffsetY(
+        xPx: Float,
+        wavelengthPx: Float,
+        amplitudePx: Float,
+        phase: Float,
+    ): Float = amplitudePx * kotlin.math.sin(
+        (xPx / wavelengthPx) * 2f * kotlin.math.PI.toFloat() - phase,
+    )
+
     /** The chosen face at [weight]; the imported file only ever serves lyrics. */
     fun typefaceFor(
         context: Context,
@@ -117,7 +220,7 @@ object AmbientStyleRender {
     fun dateText(style: AmbientStyle, date: Date): String {
         val pattern = when (style.dateStyle) {
             AmbientDateStyle.FULL -> "EEEE, d MMMM"
-            AmbientDateStyle.SHORT -> "EEE, d MMM"
+            AmbientDateStyle.SHORT -> "EEE d MMM"
             AmbientDateStyle.NUMERIC -> "yyyy-MM-dd"
             AmbientDateStyle.WEEKDAY -> "EEEE"
         }
@@ -286,13 +389,22 @@ object AmbientStyleRender {
     private const val BLUR_TARGET_PX = 768
     private const val BLUR_PASSES = 3
 
-    /** Transport button scale so the row fits [availablePx] without overlap. */
-    fun fittedTransportScale(availablePx: Int, designPx: Int): Float =
-        if (designPx <= 0 || availablePx <= 0) {
-            1f
-        } else {
-            (availablePx.toFloat() / designPx).coerceIn(0.68f, 1f)
-        }
+    /**
+     * Transport button scale so the row fits [availablePx] without
+     * overlap. The fixed gaps between visible buttons are budgeted
+     * first; only the buttons themselves shrink.
+     */
+    fun fittedTransportScale(
+        availablePx: Int,
+        designPx: Int,
+        gapPx: Int = 0,
+        visibleCount: Int = 1,
+    ): Float {
+        if (designPx <= 0 || availablePx <= 0) return 1f
+        val gapsPx = gapPx * (visibleCount - 1).coerceAtLeast(0)
+        val forButtons = (availablePx - gapsPx).coerceAtLeast(1)
+        return (forButtons.toFloat() / designPx).coerceIn(0.68f, 1f)
+    }
 
     /** A signed adjustment percent, signed at zero too: "+0%". */
     fun signedPercentLabel(value: Int): String =
@@ -307,6 +419,16 @@ object AmbientStyleRender {
         val lift = style.scrimPercent / 100f
         fun alpha(base: Float): Int =
             ((base + lift).coerceIn(0f, 1f) * 255f).toInt() shl 24
+        if (isIos(style)) {
+            // Artwork stays itself up top; the lower stretch darkens
+            // under the lyrics and the glass song card.
+            return GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    alpha(0.16f), alpha(0.04f), alpha(0.30f), alpha(0.66f),
+                ),
+            ).apply { setGradientCenter(0.5f, 0.62f) }
+        }
         return GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
@@ -315,35 +437,41 @@ object AmbientStyleRender {
         ).apply { setGradientCenter(0.5f, 0.45f) }
     }
 
-    /** The radial darkening at the edges, when the style asks for it. */
-    fun vignetteDrawable(): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        gradientType = GradientDrawable.RADIAL_GRADIENT
-        gradientRadius = 900f
-        colors = intArrayOf(0x00000000, 0x00000000, 0x8C000000.toInt())
-    }
-
     fun gradientDrawable(gradient: AmbientGradient): GradientDrawable =
         GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             gradient.colors.toIntArray(),
         )
 
-    /** A glass panel: dark translucent fill, hairline edge, style corners. */
-    fun glassDrawable(context: Context, style: AmbientStyle): GradientDrawable {
-        val opacity = (0.14f * style.scale(style.glassOpacityPercent))
-            .coerceIn(0.03f, 0.45f)
-        val corner = dp(context, 24) * style.scale(style.glassCornerPercent)
-        return GradientDrawable().apply {
+    /**
+     * Liquid glass for the song card: a translucent white-to-clear
+     * gradient with a soft dark foot and a bright hairline edge, so
+     * the artwork shows through instead of a dark bordered box.
+     */
+    fun glassDrawable(
+        context: Context,
+        style: AmbientStyle,
+        cornerBaseDp: Int = 28,
+    ): GradientDrawable {
+        val strength = style.scale(style.glassOpacityPercent)
+        fun tint(argb: Int, baseAlpha: Float): Int =
+            withAlpha(argb, (baseAlpha * strength).coerceIn(0.02f, 0.65f))
+        val corner = dp(context, cornerBaseDp) *
+            style.scale(style.glassCornerPercent)
+        return GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                tint(Color.WHITE, 0.34f),
+                tint(Color.WHITE, 0.17f),
+                tint(Color.WHITE, 0.08f),
+                tint(Color.BLACK, 0.24f),
+            ),
+        ).apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = corner
-            // Dark fill, not white: a white wash over bright artwork
-            // left white clock and lyric text unreadable inside the
-            // card. The hairline edge keeps the glass read.
-            setColor(withAlpha(Color.BLACK, (opacity + 0.16f).coerceAtMost(0.55f)))
             setStroke(
                 dp(context, 1).coerceAtLeast(1),
-                withAlpha(Color.WHITE, 0.28f),
+                withAlpha(Color.WHITE, 0.48f),
             )
         }
     }
@@ -354,6 +482,12 @@ object AmbientStyleRender {
         style: AmbientStyle,
         lit: Boolean,
     ): Drawable {
+        // iOS transport is plain glyphs on the card, no button shapes.
+        val style = if (isIos(style)) {
+            style.copy(transportStyle = AmbientTransportStyle.PLAIN)
+        } else {
+            style
+        }
         if (style.transportStyle == AmbientTransportStyle.PLAIN && !lit) {
             return StateListDrawable().apply {
                 addState(

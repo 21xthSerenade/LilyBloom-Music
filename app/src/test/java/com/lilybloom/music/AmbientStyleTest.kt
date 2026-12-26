@@ -6,6 +6,7 @@ import com.lilybloom.music.lockscreen.AmbientAlign
 import com.lilybloom.music.lockscreen.AmbientBackgroundStyle
 import com.lilybloom.music.lockscreen.AmbientClockStyle
 import com.lilybloom.music.lockscreen.AmbientGradients
+import com.lilybloom.music.lockscreen.AmbientLayoutStyle
 import com.lilybloom.music.lockscreen.AmbientPerformanceMode
 import com.lilybloom.music.lockscreen.AmbientDateStyle
 import com.lilybloom.music.lockscreen.AmbientProgressStyle
@@ -55,6 +56,7 @@ class AmbientStyleTest {
                     applied.fontChoice,
                     applied.accentColorArgb.toString(),
                     applied.glassEnabled.toString(),
+                    applied.layoutStyle.name,
                 ).joinToString("|")
             }
         assertEquals(looks.size, looks.toSet().size)
@@ -99,6 +101,8 @@ class AmbientStyleTest {
         assertEquals(AmbientClockStyle.CLASSIC, style.clockStyle)
         assertEquals(AmbientAlign.CENTER, style.clockAlign)
         assertFalse(style.glassEnabled)
+        assertEquals(AmbientLayoutStyle.STANDARD, style.layoutStyle)
+        assertFalse(style.vignette)
         assertTrue(style.longPressCustomize)
         assertTrue(style.doubleTapToKeyguard)
         assertEquals(20, style.brightnessPercent)
@@ -248,6 +252,211 @@ class AmbientStyleTest {
         assertTrue(customize.contains("WindowInsetsCompat"))
         val settings = ambientSource("AmbientSettings.kt")
         assertFalse(settings.contains("font_preview_sample"))
+    }
+
+
+    @Test
+    fun iosTemplate_isIosLayoutCardAndPlainGlyphs() {
+        val applied = AmbientTemplates.apply(
+            AmbientTemplates.byId("ios")!!, AmbientStyle(),
+        )
+        assertEquals(AmbientLayoutStyle.IOS, applied.layoutStyle)
+        assertTrue(applied.glassEnabled)
+        assertTrue(AmbientStyleRender.songCardGlass(applied))
+        assertEquals(AmbientTransportStyle.PLAIN, applied.transportStyle)
+        assertEquals(AmbientDateStyle.SHORT, applied.dateStyle)
+        assertTrue(applied.dateAboveClock)
+        assertEquals(AmbientAlign.CENTER, applied.lyricAlign)
+        assertEquals(AmbientBackgroundStyle.ARTWORK, applied.backgroundStyle)
+        assertFalse(applied.vignette)
+    }
+
+    @Test
+    fun otherTemplates_areStandardTransparentAndVignetteFree() {
+        for (template in AmbientTemplates.all) {
+            if (template.id == "ios" ||
+                template.id == AmbientTemplates.CUSTOM_ID
+            ) {
+                continue
+            }
+            val applied = AmbientTemplates.apply(
+                template,
+                AmbientStyle(layoutStyle = AmbientLayoutStyle.IOS),
+            )
+            assertEquals(template.id, AmbientLayoutStyle.STANDARD, applied.layoutStyle)
+            assertFalse(template.id, applied.glassEnabled)
+            assertFalse(template.id, AmbientStyleRender.songCardGlass(applied))
+            assertFalse(template.id, applied.vignette)
+        }
+    }
+
+    @Test
+    fun customAndEdited_preserveLayout() {
+        val ios = AmbientTemplates.apply(
+            AmbientTemplates.byId("ios")!!, AmbientStyle(),
+        )
+        val editedIos = ios.edited { it.copy(clockSizePercent = 10) }
+        assertEquals(AmbientTemplates.CUSTOM_ID, editedIos.templateId)
+        assertEquals(AmbientLayoutStyle.IOS, editedIos.layoutStyle)
+        val customFromIos = AmbientTemplates.apply(
+            AmbientTemplates.byId(AmbientTemplates.CUSTOM_ID)!!, editedIos,
+        )
+        assertEquals(AmbientLayoutStyle.IOS, customFromIos.layoutStyle)
+
+        val standard = AmbientTemplates.apply(
+            AmbientTemplates.byId("pixel")!!, ios,
+        )
+        assertEquals(AmbientLayoutStyle.STANDARD, standard.layoutStyle)
+        val editedStandard = standard.edited { it.copy(lyricBold = true) }
+        assertEquals(AmbientLayoutStyle.STANDARD, editedStandard.layoutStyle)
+    }
+
+    @Test
+    fun sanitized_migratesSavedIosAndKillsVignette() {
+        // A saved iOS template from before the layout field existed.
+        val migrated = AmbientStyle(
+            templateId = "ios",
+            layoutStyle = AmbientLayoutStyle.STANDARD,
+            vignette = true,
+        ).sanitized()
+        assertEquals(AmbientLayoutStyle.IOS, migrated.layoutStyle)
+        assertFalse(migrated.vignette)
+        val named = AmbientStyle(
+            templateId = "pixel",
+            layoutStyle = AmbientLayoutStyle.IOS,
+            vignette = true,
+        ).sanitized()
+        assertEquals(AmbientLayoutStyle.STANDARD, named.layoutStyle)
+        assertFalse(named.vignette)
+        val custom = AmbientStyle(
+            templateId = AmbientTemplates.CUSTOM_ID,
+            layoutStyle = AmbientLayoutStyle.IOS,
+            vignette = true,
+        ).sanitized()
+        assertEquals(AmbientLayoutStyle.IOS, custom.layoutStyle)
+        assertFalse(custom.vignette)
+    }
+
+    @Test
+    fun iosInsets_cardClearsNavAndSits16FromEdges() {
+        val ios = AmbientStyle(layoutStyle = AmbientLayoutStyle.IOS)
+        assertEquals(16, AmbientStyleRender.sidePaddingDp(ios))
+        // Gesture navigation: at least 16 under the card.
+        assertEquals(16, AmbientStyleRender.bottomPaddingDp(ios, 0))
+        assertEquals(20, AmbientStyleRender.bottomPaddingDp(ios, 20))
+        // Button navigation: the bar plus 10.
+        assertEquals(58, AmbientStyleRender.bottomPaddingDp(ios, 48))
+        val standard = AmbientStyle()
+        assertEquals(28, AmbientStyleRender.sidePaddingDp(standard))
+        assertEquals(26, AmbientStyleRender.bottomPaddingDp(standard, 0))
+        assertEquals(74, AmbientStyleRender.bottomPaddingDp(standard, 48))
+    }
+
+    @Test
+    fun iosClock_isGiantAndTranslucent() {
+        val ios = AmbientTemplates.apply(
+            AmbientTemplates.byId("ios")!!, AmbientStyle(),
+        )
+        assertEquals(
+            92f, AmbientStyleRender.clockTextSizeSp(ios, 64f, 92f), 0.001f,
+        )
+        assertEquals(
+            64f,
+            AmbientStyleRender.clockTextSizeSp(AmbientStyle(), 64f, 92f),
+            0.001f,
+        )
+        val alpha = AmbientStyleRender.clockColorArgb(ios) ushr 24
+        assertTrue(alpha in 200..235)
+        val short = AmbientStyleRender.dateText(
+            ios, java.util.Date(1766793600000L),
+        )
+        assertFalse(short.contains(","))
+    }
+
+    @Test
+    fun transportFit_budgetsSixDpGapsBetweenVisibleButtons() {
+        // iOS card on a 360dp phone: 16 side + 16 card padding a side.
+        val available = 360 - 16 * 2 - 16 * 2
+        val design = 44 + 44 + 52 + 64 + 52 + 44 + 44
+        val scale = AmbientStyleRender.fittedTransportScale(
+            available, design,
+            gapPx = AmbientStyleRender.TRANSPORT_GAP_DP,
+            visibleCount = 7,
+        )
+        val gaps = AmbientStyleRender.TRANSPORT_GAP_DP * 6
+        assertTrue(design * scale + gaps <= available + 0.001f)
+        assertEquals(6, AmbientStyleRender.TRANSPORT_GAP_DP)
+        // Fewer visible buttons budget fewer gaps.
+        val fewer = AmbientStyleRender.fittedTransportScale(
+            available, design,
+            gapPx = AmbientStyleRender.TRANSPORT_GAP_DP,
+            visibleCount = 3,
+        )
+        assertTrue(fewer > scale)
+    }
+
+    @Test
+    fun wave_animatesOnlyPlayingExtrasVisibleOnIos() {
+        val ios = AmbientStyle(layoutStyle = AmbientLayoutStyle.IOS)
+        assertTrue(AmbientStyleRender.waveShouldAnimate(ios, true, true))
+        assertFalse(AmbientStyleRender.waveShouldAnimate(ios, false, true))
+        assertFalse(AmbientStyleRender.waveShouldAnimate(ios, true, false))
+        val saver = ios.copy(
+            performanceMode = AmbientPerformanceMode.SAVER,
+        )
+        assertFalse(AmbientStyleRender.waveShouldAnimate(saver, true, true))
+        assertFalse(
+            AmbientStyleRender.waveShouldAnimate(AmbientStyle(), true, true),
+        )
+        // Sine geometry: zero at the start, peak a quarter wave in.
+        assertEquals(
+            0f, AmbientStyleRender.waveOffsetY(0f, 100f, 5f, 0f), 0.001f,
+        )
+        assertEquals(
+            5f, AmbientStyleRender.waveOffsetY(25f, 100f, 5f, 0f), 0.001f,
+        )
+        assertEquals(
+            0f,
+            AmbientStyleRender.waveOffsetY(
+                0f, 100f, 5f, kotlin.math.PI.toFloat(),
+            ),
+            0.001f,
+        )
+    }
+
+    @Test
+    fun progressEndLabel_remainingOnIosTotalElsewhere() {
+        val ios = AmbientStyle(layoutStyle = AmbientLayoutStyle.IOS)
+        assertEquals(
+            "-2:41",
+            AmbientStyleRender.progressEndLabel(ios, 18_000L, 179_000L),
+        )
+        assertEquals(
+            "2:59",
+            AmbientStyleRender.progressEndLabel(
+                AmbientStyle(), 18_000L, 179_000L,
+            ),
+        )
+        assertEquals(
+            "", AmbientStyleRender.progressEndLabel(ios, 0L, 0L),
+        )
+    }
+
+    @Test
+    fun ambientSurfaces_haveNoVignetteOvalOrToggle() {
+        val lockscreen = listOf(
+            File("app/src/main/java/com/lilybloom/music/lockscreen"),
+            File("src/main/java/com/lilybloom/music/lockscreen"),
+        ).first { it.exists() }
+        val sources = lockscreen.listFiles().orEmpty()
+            .filter { it.extension == "kt" }
+            .joinToString("\n") { it.readText() }
+        assertFalse(sources.contains("vignetteDrawable"))
+        assertFalse(sources.contains("ambient_vignette"))
+        assertFalse(sources.contains("vignetteView"))
+        assertTrue(sources.contains("songCard"))
+        assertTrue(sources.contains("AmbientWavyProgress"))
+        assertTrue(sources.contains("getInsetsIgnoringVisibility"))
     }
 
     private fun ambientSource(name: String): String {

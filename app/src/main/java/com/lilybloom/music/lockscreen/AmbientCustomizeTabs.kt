@@ -97,9 +97,8 @@ internal fun AmbientCustomizeView.templateCard(template: AmbientTemplate): Linea
         }
         inner.addView(TextView(context).apply {
             text = AmbientStyleRender.clockText(context, applied, Date())
-            textSize = 24f * applied.scale(applied.clockSizePercent) *
-                if (applied.clockStyle == AmbientClockStyle.STACKED) 0.8f else 1f
-            setTextColor(applied.resolvedClockColorArgb())
+            textSize = AmbientStyleRender.clockTextSizeSp(applied, 24f, 34f)
+            setTextColor(AmbientStyleRender.clockColorArgb(applied))
             gravity = AmbientStyleRender.textGravityOf(applied.clockAlign)
             includeFontPadding = false
             setLineSpacing(0f, 0.95f)
@@ -327,9 +326,6 @@ internal fun AmbientCustomizeView.buildBackgroundTab() {
         range = 0..100, format = { "$it%" },
     ) { value ->
         update(rebuildContent = false) { it.copy(scrimPercent = value - 50) }
-    }
-    panel.switchRow(R.string.ambient_vignette, style.vignette) { value ->
-        update { it.copy(vignette = value) }
     }
     panel.switchRow(
         R.string.ambient_ken_burns, style.kenBurns,

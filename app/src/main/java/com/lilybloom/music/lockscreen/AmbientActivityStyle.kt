@@ -46,9 +46,8 @@ internal fun AmbientActivity.applyStyle() {
     clockPanel.addView(clock)
     if (style.showDate && !style.dateAboveClock) clockPanel.addView(date)
     clock.visibility = if (style.showClock) View.VISIBLE else View.GONE
-    clock.textSize = 64f * style.scale(style.clockSizePercent) *
-        if (style.clockStyle == AmbientClockStyle.STACKED) 0.82f else 1f
-    clock.setTextColor(style.resolvedClockColorArgb())
+    clock.textSize = AmbientStyleRender.clockTextSizeSp(style, 64f, 92f)
+    clock.setTextColor(AmbientStyleRender.clockColorArgb(style))
     clock.gravity = AmbientStyleRender.textGravityOf(style.clockAlign)
     val (clockFace, clockFakeBold) = AmbientStyleRender.typefaceFor(
         this, style, clock = true, weight = style.clockWeight.weight,
@@ -57,6 +56,12 @@ internal fun AmbientActivity.applyStyle() {
     clock.paint.isFakeBoldText = clockFakeBold
     AmbientStyleRender.applyClockPaint(clock, style)
     AmbientStyleRender.applyClockTextEffect(clock, style, 12f)
+    if (AmbientStyleRender.isIos(style)) {
+        // Liquid-glass clock: translucent glyphs floating on the
+        // artwork, held readable by shadow alone, never a box.
+        clock.setShadowLayer(18f, 0f, 3f, 0x66000000)
+        date.setShadowLayer(10f, 0f, 2f, 0x59000000)
+    }
     date.visibility = if (style.showDate) View.VISIBLE else View.GONE
     date.textSize = 15f * style.scale(style.dateSizePercent)
     date.setTextColor(withAlpha(text, 0.90f))
@@ -75,17 +80,24 @@ internal fun AmbientActivity.applyStyle() {
     if (!style.showArtist) artist.visibility = View.GONE
     elapsed.setTextColor(withAlpha(text, 0.70f))
     duration.setTextColor(withAlpha(text, 0.70f))
+    val ios = AmbientStyleRender.isIos(style)
     val progressShown = style.showProgress &&
         style.progressStyle != AmbientProgressStyle.HIDDEN
-    progress.visibility = if (progressShown) View.VISIBLE else View.GONE
-    timesRow.visibility = if (progressShown) View.VISIBLE else View.GONE
-    (progress.layoutParams as LinearLayout.LayoutParams).height = dp(
-        when (style.progressStyle) {
-            AmbientProgressStyle.THIN -> 2
-            AmbientProgressStyle.THICK -> 7
-            else -> 4
-        },
+    arrangeProgressRow(ios, progressShown)
+    progress.wavyEnabled = ios
+    progress.activeColorArgb = style.accentColorArgb
+    progress.inactiveColorArgb = withAlpha(text, 0.32f)
+    progress.strokeDp = when (style.progressStyle) {
+        AmbientProgressStyle.THIN -> 2.2f
+        AmbientProgressStyle.THICK -> 4f
+        else -> 3.2f
+    }
+    progress.waveActive = AmbientStyleRender.waveShouldAnimate(
+        style,
+        isPlaying = snapshot.isPlaying,
+        visible = customizeView?.visibility != View.VISIBLE,
     )
+    progress.amplitudeScale = if (progress.waveActive) 1f else 0.45f
     (progress.progressDrawable as? LayerDrawable)
         ?.findDrawableByLayerId(android.R.id.progress)
         ?.mutate()
@@ -114,42 +126,21 @@ internal fun AmbientActivity.applyStyle() {
     )
     closeButton.setColorFilter(text)
 
-    val glass = if (style.glassEnabled) {
-        AmbientStyleRender.glassDrawable(this, style)
+    // Clock and lyrics float free in every layout; glass, when it
+    // is on, belongs to the song card alone.
+    clockPanel.background = null
+    clockPanel.setPadding(0, 0, 0, 0)
+    lyricWindow.background = null
+    lyricWindow.setPadding(0, 0, 0, 0)
+    transportPanel.background = null
+    transportPanel.setPadding(0, 0, 0, 0)
+    if (AmbientStyleRender.songCardGlass(style)) {
+        songCard.background = AmbientStyleRender.glassDrawable(this, style)
+        songCard.setPadding(dp(16), dp(14), dp(16), dp(12))
     } else {
-        null
+        songCard.background = null
+        songCard.setPadding(0, 0, 0, 0)
     }
-    clockPanel.background = glass
-    clockPanel.setPadding(
-        if (glass != null) dp(20) else 0,
-        if (glass != null) dp(12) else 0,
-        if (glass != null) dp(20) else 0,
-        if (glass != null) dp(12) else 0,
-    )
-    lyricWindow.background =
-        if (style.glassEnabled) {
-            AmbientStyleRender.glassDrawable(this, style)
-        } else {
-            null
-        }
-    lyricWindow.setPadding(
-        if (glass != null) dp(16) else 0,
-        if (glass != null) dp(12) else 0,
-        if (glass != null) dp(16) else 0,
-        if (glass != null) dp(12) else 0,
-    )
-    transportPanel.background =
-        if (style.glassEnabled) {
-            AmbientStyleRender.glassDrawable(this, style)
-        } else {
-            null
-        }
-    transportPanel.setPadding(
-        if (glass != null) dp(14) else 0,
-        if (glass != null) dp(8) else 0,
-        if (glass != null) dp(14) else 0,
-        if (glass != null) dp(8) else 0,
-    )
     fitTransport()
     scrimView.background = AmbientStyleRender.scrimDrawable(style)
     scrimView.visibility =
@@ -158,8 +149,6 @@ internal fun AmbientActivity.applyStyle() {
         } else {
             View.VISIBLE
         }
-    vignetteView.visibility =
-        if (style.vignette) View.VISIBLE else View.GONE
     rootLayout.setBackgroundColor(
         if (style.backgroundStyle == AmbientBackgroundStyle.CARD) {
             style.backgroundColorArgb
@@ -176,6 +165,66 @@ internal fun AmbientActivity.applyStyle() {
     updateLyricWindow()
     updateLyricButtons()
     tick()
+}
+
+/**
+ * Progress and its times: flanking the wavy bar on iOS (elapsed,
+ * bar, remaining), stacked under the bar elsewhere. Reparenting is
+ * idempotent so style reapplies never duplicate a view.
+ */
+internal fun AmbientActivity.arrangeProgressRow(ios: Boolean, shown: Boolean) {
+    listOf(elapsed, duration, progress).forEach { view ->
+        (view.parent as? ViewGroup)?.removeView(view)
+    }
+    val progressHeight = dp(
+        if (ios) {
+            18
+        } else {
+            when (style.progressStyle) {
+                AmbientProgressStyle.THIN -> 2
+                AmbientProgressStyle.THICK -> 7
+                else -> 4
+            }
+        },
+    )
+    (progressRow.layoutParams as LinearLayout.LayoutParams).topMargin =
+        dp(if (ios) 10 else 18)
+    progressRow.visibility = if (shown) View.VISIBLE else View.GONE
+    if (ios) {
+        elapsed.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+        duration.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+        progress.layoutParams = LinearLayout.LayoutParams(
+            0, progressHeight, 1f,
+        ).apply {
+            marginStart = dp(8)
+            marginEnd = dp(8)
+        }
+        progressRow.addView(elapsed)
+        progressRow.addView(progress)
+        progressRow.addView(duration)
+        timesRow.visibility = View.GONE
+    } else {
+        progress.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, progressHeight,
+        )
+        progressRow.addView(progress)
+        elapsed.layoutParams = LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+        )
+        duration.layoutParams = LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f,
+        )
+        timesRow.addView(elapsed)
+        timesRow.addView(duration)
+        timesRow.visibility = if (shown) View.VISIBLE else View.GONE
+    }
+    progress.visibility = if (shown) View.VISIBLE else View.GONE
 }
 
 /** Battery percent in the corner, refreshed once a minute. */
@@ -291,7 +340,7 @@ internal fun AmbientActivity.rebuildLyricSlots() {
                     ),
                 )
             }
-            setPadding(dp(8), 0, dp(8), 0)
+            setPadding(0, 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 dp(
@@ -322,7 +371,7 @@ internal fun AmbientActivity.rebuildLyricSlots() {
         maxLines = 2
         ellipsize = android.text.TextUtils.TruncateAt.END
         AmbientStyleRender.applyTextEffect(this, style, 12f)
-        setPadding(dp(8), dp(2), dp(8), 0)
+        setPadding(0, dp(2), 0, 0)
         visibility = View.GONE
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,

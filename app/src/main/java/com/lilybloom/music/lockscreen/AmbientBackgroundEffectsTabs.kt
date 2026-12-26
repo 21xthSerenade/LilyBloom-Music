@@ -173,11 +173,6 @@ internal fun AmbientBackgroundTab(
             percent = style.scrimPercent,
             onPercent = { value -> update { it.copy(scrimPercent = value) } },
         )
-        SettingsSubRow(
-            title = stringResource(R.string.ambient_vignette),
-            checked = style.vignette,
-            onCheckedChange = { value -> update { it.copy(vignette = value) } },
-        )
         RowDivider()
         SettingsSubRow(
             title = stringResource(R.string.ambient_ken_burns),

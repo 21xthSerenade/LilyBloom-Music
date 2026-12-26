@@ -83,24 +83,13 @@ internal fun AmbientCustomizeView.renderPreview() {
             )
         })
     }
-    if (s.vignette) {
-        previewBox.addView(View(context).apply {
-            background = AmbientStyleRender.vignetteDrawable()
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-        })
-    }
-
     val textColor = s.textColorArgb
+    // Clock and lyrics float free; glass belongs to the song card.
     val clockPanel = LinearLayout(context).apply {
         orientation = VERTICAL
         gravity = AmbientStyleRender.gravityOf(s.clockAlign)
-        if (s.glassEnabled) {
-            background = AmbientStyleRender.glassDrawable(context, s)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-        }
+        background = null
+        setPadding(0, 0, 0, 0)
         layoutParams = LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -109,9 +98,8 @@ internal fun AmbientCustomizeView.renderPreview() {
         }
     }
     val clockView = TextView(context).apply {
-        textSize = 40f * s.scale(s.clockSizePercent) *
-            if (s.clockStyle == AmbientClockStyle.STACKED) 0.82f else 1f
-        setTextColor(s.resolvedClockColorArgb())
+        textSize = AmbientStyleRender.clockTextSizeSp(s, 40f, 56f)
+        setTextColor(AmbientStyleRender.clockColorArgb(s))
         gravity = AmbientStyleRender.textGravityOf(s.clockAlign)
         includeFontPadding = false
         setLineSpacing(0f, 0.95f)
@@ -122,6 +110,9 @@ internal fun AmbientCustomizeView.renderPreview() {
         paint.isFakeBoldText = fakeBold
         AmbientStyleRender.applyClockPaint(this, s)
         AmbientStyleRender.applyClockTextEffect(this, s, 10f)
+        if (AmbientStyleRender.isIos(s)) {
+            setShadowLayer(14f, 0f, 2f, 0x66000000)
+        }
     }
     val dateView = TextView(context).apply {
         textSize = 11f * s.scale(s.dateSizePercent)
@@ -143,10 +134,8 @@ internal fun AmbientCustomizeView.renderPreview() {
     val lyricPanel = LinearLayout(context).apply {
         orientation = VERTICAL
         gravity = AmbientStyleRender.gravityOf(s.lyricAlign)
-        if (s.glassEnabled) {
-            background = AmbientStyleRender.glassDrawable(context, s)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-        }
+        background = null
+        setPadding(0, 0, 0, 0)
         layoutParams = LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -229,18 +218,23 @@ internal fun AmbientCustomizeView.renderPreview() {
         })
     }
 
-    val column = LinearLayout(context).apply {
+    val ios = AmbientStyleRender.isIos(s)
+    val songCard = LinearLayout(context).apply {
         orientation = VERTICAL
-        val side = dp((20 * s.scale(s.edgePaddingPercent)).toInt())
-        setPadding(side, dp(12), side, dp(10))
-        layoutParams = FrameLayout.LayoutParams(
+        gravity = Gravity.CENTER_HORIZONTAL
+        layoutParams = LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
-        addView(clockPanel)
-        addView(Space(context), LayoutParams(1, 0, 1f))
-        addView(lyricPanel)
-        addView(Space(context), LayoutParams(1, 0, 1f))
+        if (AmbientStyleRender.songCardGlass(s)) {
+            background = AmbientStyleRender.glassDrawable(
+                context, s, cornerBaseDp = 20,
+            )
+            setPadding(dp(12), dp(10), dp(12), dp(8))
+        } else {
+            background = null
+            setPadding(0, 0, 0, 0)
+        }
         if (s.showTitle) {
             addView(TextView(context).apply {
                 text = trackTitle.ifBlank {
@@ -252,6 +246,10 @@ internal fun AmbientCustomizeView.renderPreview() {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
+                layoutParams = LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
             })
         }
         if (s.showArtist) {
@@ -264,11 +262,55 @@ internal fun AmbientCustomizeView.renderPreview() {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
+                layoutParams = LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
             })
         }
         if (s.showProgress && s.progressStyle != AmbientProgressStyle.HIDDEN) {
-            val track = FrameLayout(context).apply {
-                layoutParams = LayoutParams(
+            val bar = AmbientWavyProgress(context).apply {
+                max = 1000
+                progress = 450
+                wavyEnabled = ios
+                waveActive = false
+                amplitudeScale = 0.45f
+                activeColorArgb = s.accentColorArgb
+                inactiveColorArgb =
+                    AmbientStyleRender.withAlpha(textColor, 0.32f)
+                strokeDp = when (s.progressStyle) {
+                    AmbientProgressStyle.THIN -> 2.2f
+                    AmbientProgressStyle.THICK -> 4f
+                    else -> 3.2f
+                }
+                progressDrawable =
+                    context.getDrawable(R.drawable.widget_progress_ambient)
+            }
+            fun timeLabel(text: String, gravity: Int) = TextView(context).apply {
+                this.text = text
+                setTextColor(AmbientStyleRender.withAlpha(textColor, 0.7f))
+                textSize = 10f
+                this.gravity = gravity
+                includeFontPadding = false
+            }
+            if (ios) {
+                addView(LinearLayout(context).apply {
+                    orientation = HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(8) }
+                    addView(timeLabel("0:18", Gravity.START))
+                    bar.layoutParams = LayoutParams(0, dp(14), 1f).apply {
+                        marginStart = dp(8)
+                        marginEnd = dp(8)
+                    }
+                    addView(bar)
+                    addView(timeLabel("-2:41", Gravity.END))
+                })
+            } else {
+                bar.layoutParams = LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     dp(
                         when (s.progressStyle) {
@@ -278,23 +320,43 @@ internal fun AmbientCustomizeView.renderPreview() {
                         },
                     ),
                 ).apply { topMargin = dp(10) }
-                background = pillDrawable(
-                    AmbientStyleRender.withAlpha(textColor, 0.2f),
-                )
-            }
-            track.addView(View(context).apply {
-                layoutParams = FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT)
-                background = pillDrawable(s.accentColorArgb)
-                post {
-                    layoutParams = FrameLayout.LayoutParams(
-                        (track.width * 0.45f).toInt(),
+                addView(bar)
+                addView(LinearLayout(context).apply {
+                    orientation = HORIZONTAL
+                    layoutParams = LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(4) }
+                    addView(
+                        timeLabel("0:18", Gravity.START),
+                        LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                     )
-                }
-            })
-            addView(track)
+                    addView(
+                        timeLabel("2:59", Gravity.END),
+                        LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                    )
+                })
+            }
         }
         addView(previewTransport(s))
+    }
+    val column = LinearLayout(context).apply {
+        orientation = VERTICAL
+        val side = if (ios) {
+            dp(12)
+        } else {
+            dp((20 * s.scale(s.edgePaddingPercent)).toInt())
+        }
+        setPadding(side, dp(12), side, dp(10))
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        addView(clockPanel)
+        addView(Space(context), LayoutParams(1, 0, 1f))
+        addView(lyricPanel)
+        addView(Space(context), LayoutParams(1, 0, 1f))
+        addView(songCard)
     }
     previewBox.addView(column)
     renderPreviewClock()
@@ -347,49 +409,68 @@ internal fun AmbientCustomizeView.softened(bitmap: Bitmap, percent: Int): Bitmap
 
 internal fun AmbientCustomizeView.previewTransport(s: AmbientStyle): LinearLayout {
     // Shrink the row to the preview width instead of letting the
-    // fixed button sizes overlap on narrow phones.
-    val designDp = (if (s.showTranslateButton) 32 else 0) +
-        (if (s.showFavoriteButton) 32 else 0) + 38 + 46 + 38 +
-        (if (s.showShuffleButton) 32 else 0) +
-        (if (s.showRomanizationButton) 32 else 0)
+    // fixed button sizes overlap on narrow phones. The 6dp gaps
+    // between visible buttons are budgeted, never shrunk.
+    val ios = AmbientStyleRender.isIos(s)
+    val entries = mutableListOf<Pair<Int, Int>?>()
+    if (s.showTranslateButton) entries += R.drawable.ic_widget_translate to 32
+    if (s.showFavoriteButton) entries += R.drawable.ic_widget_star to 32
+    entries += null
+    entries += R.drawable.ic_widget_previous to 38
+    entries += R.drawable.ic_widget_pause to 46
+    entries += R.drawable.ic_widget_next to 38
+    entries += null
+    if (s.showShuffleButton) entries += R.drawable.ic_widget_shuffle to 32
+    if (s.showRomanizationButton) entries += R.drawable.ic_widget_globe to 32
+    val visibleCount = entries.count { it != null }
+    val designDp = entries.sumOf { it?.second ?: 0 }
     val screenDp = (resources.displayMetrics.widthPixels /
         resources.displayMetrics.density).toInt()
-    val availableDp = screenDp - 32 -
-        (40 * s.scale(s.edgePaddingPercent)).toInt() -
-        if (s.glassEnabled) 20 else 0
+    val columnSideDp = if (ios) {
+        12
+    } else {
+        (20 * s.scale(s.edgePaddingPercent)).toInt()
+    }
+    val cardPadDp = if (AmbientStyleRender.songCardGlass(s)) 24 else 0
+    val availableDp = screenDp - 32 - columnSideDp * 2 - cardPadDp
     val fit = AmbientStyleRender.fittedTransportScale(
         dp(availableDp), dp(designDp),
+        dp(AmbientStyleRender.TRANSPORT_GAP_DP), visibleCount,
     )
-    fun button(iconRes: Int, sizeDp: Int, lit: Boolean = false): ImageView =
+    fun button(iconRes: Int, sizeDp: Int): ImageView =
         ImageView(context).apply {
             val fitted = (sizeDp * fit).toInt().coerceAtLeast(24)
             layoutParams = LayoutParams(dp(fitted), dp(fitted))
             setImageResource(iconRes)
             setColorFilter(s.textColorArgb)
-            background = AmbientStyleRender.transportBackground(context, s, lit)
+            background = AmbientStyleRender.transportBackground(
+                context, s, lit = false,
+            )
             val pad = dp(fitted / 4)
             setPadding(pad, pad, pad, pad)
         }
     return LinearLayout(context).apply {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
+        background = null
+        setPadding(0, 0, 0, 0)
         layoutParams = LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = dp(10) }
-        if (s.glassEnabled) {
-            background = AmbientStyleRender.glassDrawable(context, s)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+        ).apply { topMargin = dp(6) }
+        var firstButton = true
+        for (entry in entries) {
+            if (entry == null) {
+                addView(Space(context), LayoutParams(0, 1, 1f))
+            } else {
+                val view = button(entry.first, entry.second)
+                if (!firstButton) {
+                    (view.layoutParams as LayoutParams).marginStart =
+                        dp(AmbientStyleRender.TRANSPORT_GAP_DP)
+                }
+                firstButton = false
+                addView(view)
+            }
         }
-        if (s.showTranslateButton) addView(button(R.drawable.ic_widget_translate, 32))
-        if (s.showFavoriteButton) addView(button(R.drawable.ic_widget_star, 32))
-        addView(Space(context), LayoutParams(0, 1, 1f))
-        addView(button(R.drawable.ic_widget_previous, 38))
-        addView(button(R.drawable.ic_widget_pause, 46))
-        addView(button(R.drawable.ic_widget_next, 38))
-        addView(Space(context), LayoutParams(0, 1, 1f))
-        if (s.showShuffleButton) addView(button(R.drawable.ic_widget_shuffle, 32))
-        if (s.showRomanizationButton) addView(button(R.drawable.ic_widget_globe, 32))
     }
 }
-

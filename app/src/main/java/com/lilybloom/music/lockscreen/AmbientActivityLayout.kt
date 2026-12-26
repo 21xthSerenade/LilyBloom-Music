@@ -10,7 +10,6 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.Space
 import android.widget.TextView
 import androidx.core.view.ViewCompat
@@ -35,15 +34,6 @@ internal fun AmbientActivity.buildLayout(): View {
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
     }
-    vignetteView = View(this).apply {
-        layoutParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-        )
-        background = AmbientStyleRender.vignetteDrawable()
-        visibility = View.GONE
-    }
-
     clock = TextView(this).apply {
         setTextColor(Color.WHITE)
         textSize = 64f
@@ -79,6 +69,10 @@ internal fun AmbientActivity.buildLayout(): View {
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
         setShadowLayer(10f, 0f, 1f, 0x66000000)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
     }
     artist = TextView(this).apply {
         setTextColor(0xCCFFFFFF.toInt())
@@ -92,16 +86,25 @@ internal fun AmbientActivity.buildLayout(): View {
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(2) }
     }
-    progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+    progress = AmbientWavyProgress(this).apply {
         max = MediaWidgetSnapshot.PROGRESS_MAX
         progressDrawable = getDrawable(R.drawable.widget_progress_ambient)
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             dp(4),
-        ).apply { topMargin = dp(18) }
+        )
     }
     elapsed = timeLabel(Gravity.START)
     duration = timeLabel(Gravity.END)
+    progressRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(18) }
+        addView(progress)
+    }
     timesRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         layoutParams = LinearLayout.LayoutParams(
@@ -139,7 +142,7 @@ internal fun AmbientActivity.buildLayout(): View {
         setPadding(pad, pad, pad, pad)
         setOnClickListener { toggleLyricMode(AmbientLyricMode.ROMANIZED) }
     }
-    val transport = LinearLayout(this).apply {
+    transportRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
         layoutParams = LinearLayout.LayoutParams(
@@ -161,15 +164,15 @@ internal fun AmbientActivity.buildLayout(): View {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = dp(10) }
-        addView(transport)
+        ).apply { topMargin = dp(8) }
+        addView(transportRow)
     }
     transportButtons.clear()
     transportButtons.addAll(
         listOf(translate, like, toggle, shuffle, globe),
     )
-    for (index in 0 until transport.childCount) {
-        (transport.getChildAt(index) as? ImageButton)?.let { button ->
+    for (index in 0 until transportRow.childCount) {
+        (transportRow.getChildAt(index) as? ImageButton)?.let { button ->
             if (button !in transportButtons) transportButtons += button
         }
     }
@@ -180,7 +183,21 @@ internal fun AmbientActivity.buildLayout(): View {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = dp(22) }
+        ).apply { bottomMargin = dp(10) }
+    }
+
+    songCard = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        )
+        addView(title)
+        addView(artist)
+        addView(progressRow)
+        addView(timesRow)
+        addView(transportPanel)
     }
 
     column = LinearLayout(this).apply {
@@ -191,12 +208,8 @@ internal fun AmbientActivity.buildLayout(): View {
         addView(Space(this@buildLayout), LinearLayout.LayoutParams(1, 0, 1f))
         addView(lyricWindow)
         addView(Space(this@buildLayout), LinearLayout.LayoutParams(1, 0, 1f))
-        addView(title)
-        addView(artist)
-        addView(progress)
-        addView(timesRow)
-        addView(transportPanel)
         addView(notificationRow)
+        addView(songCard)
     }
 
     closeButton = ImageButton(this).apply {
@@ -257,7 +270,6 @@ internal fun AmbientActivity.buildLayout(): View {
         setBackgroundColor(Color.BLACK)
         addView(this@buildLayout.background)
         addView(scrimView)
-        addView(vignetteView)
         addView(
             column,
             FrameLayout.LayoutParams(
@@ -281,7 +293,9 @@ internal fun AmbientActivity.buildLayout(): View {
                 WindowInsetsCompat.Type.displayCutout(),
         )
         topInsetPx = bars.top
-        bottomInsetPx = bars.bottom
+        navBottomInsetPx = insets.getInsetsIgnoringVisibility(
+            WindowInsetsCompat.Type.navigationBars(),
+        ).bottom
         applyColumnPadding()
         insets
     }

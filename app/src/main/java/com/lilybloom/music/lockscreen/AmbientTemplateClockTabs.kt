@@ -168,17 +168,14 @@ private fun AmbientTemplateCard(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = clockText,
-                    color = Color(applied.resolvedClockColorArgb()),
+                    color = Color(AmbientStyleRender.clockColorArgb(applied)),
                     fontFamily = clockFamily,
-                    fontSize = (24f * applied.scale(applied.clockSizePercent) *
-                        if (applied.clockStyle == AmbientClockStyle.STACKED) {
-                            0.8f
-                        } else {
-                            1f
-                        }).sp,
+                    fontSize = AmbientStyleRender.clockTextSizeSp(
+                        applied, 24f, 34f,
+                    ).sp,
                     fontWeight = ambientFontWeight(applied.clockWeight),
                     textAlign = ambientTextAlign(applied.clockAlign),
-                    lineHeight = 26.sp,
+                    lineHeight = if (AmbientStyleRender.isIos(applied)) 36.sp else 26.sp,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.weight(1f))

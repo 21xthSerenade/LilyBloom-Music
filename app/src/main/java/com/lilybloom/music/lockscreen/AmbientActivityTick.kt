@@ -20,7 +20,7 @@ internal fun AmbientActivity.trimCacheImpl(cache: LinkedHashMap<String, *>) {
     }
 }
 
-/** The notification icons at the foot of the screen. */
+/** The notification icons above the song card. */
 internal fun AmbientActivity.refreshNotificationsImpl() {
     if (!notificationRowInitialized) return
     val packages = if (
@@ -72,10 +72,16 @@ internal fun AmbientActivity.tickImpl() {
     } else {
         ""
     }
-    duration.text = if (displayed.durationMs > 0L) {
-        MediaWidgetSnapshot.formatTime(displayed.durationMs)
-    } else {
-        ""
+    duration.text = AmbientStyleRender.progressEndLabel(
+        style, displayed.positionAt(now), displayed.durationMs,
+    )
+    if (progressInitialized) {
+        progress.waveActive = AmbientStyleRender.waveShouldAnimate(
+            style,
+            isPlaying = snapshot.isPlaying,
+            visible = customizeView?.visibility != View.VISIBLE,
+        )
+        progress.amplitudeScale = if (progress.waveActive) 1f else 0.45f
     }
     updateLyricWindow()
     if (!snapshot.isPlaying && pausedSinceMs > 0L && now - pausedSinceMs > PAUSED_TIMEOUT_MS) {
