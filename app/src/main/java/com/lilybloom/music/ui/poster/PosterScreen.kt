@@ -196,24 +196,10 @@ internal fun PosterScreen(
     fun neighbourSongs(): List<Song> =
         posterNeighbourSongs(currentSelected, recent, library)
 
-    LaunchedEffect(selectedIds) {
-        publishArtwork()
-        val pickedJobs = prefetchArtwork(selected)
-        if (pickedJobs.isNotEmpty()) {
-            scope.launch {
-                pickedJobs.joinAll()
-                neighbourSongs().chunked(2).forEach { pair ->
-                    pair.map { neighbour ->
-                        scope.launch {
-                            loadPosterArtwork(
-                                context, listOf(neighbour), POSTER_ART_PX,
-                            )
-                        }
-                    }.joinAll()
-                }
-            }
-        }
-    }
+    PosterArtworkPrefetchEffect(
+        selectedIds, selected, scope, context,
+        ::publishArtwork, ::prefetchArtwork, ::neighbourSongs,
+    )
 
     val sourcePhoto = photo ?: videoInfo?.frame
     var enhancedPhoto by remember { mutableStateOf<Pair<Bitmap, Bitmap>?>(null) }
@@ -231,79 +217,15 @@ internal fun PosterScreen(
         enhancedPerson = enhanced.second
     }
 
-    val mediaTokenState = remember { mutableIntStateOf(0) }
-    var mediaToken by mediaTokenState
-    val photoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val token = ++mediaToken
-        videoUri = null
-        videoInfo = null
-        photoUri = uri
-        cutoutOn = false
-        splitLayers = false
-        subjectBounds = null
-        person = null
-        personSize = 1f
-        personShift = 0f
-        resetSplitPhotoTransform()
-        cutoutFailed = false
-        cutting = true
-        scope.launch {
-            val loaded = loadPosterPhoto(context, uri)
-            if (token != mediaToken) return@launch
-            photo = loaded
-            if (loaded == null) {
-                cutting = false
-                cutoutFailed = true
-                return@launch
-            }
-            val cut = cutOutPerson(loaded)
-            if (token != mediaToken) return@launch
-            person = cut?.person
-            subjectBounds = cut?.bounds
-            cutoutOn = cut != null
-            cutoutFailed = cut == null
-            cutting = false
-        }
-    }
-    val videoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val token = ++mediaToken
-        photoUri = null
-        photo = null
-        person = null
-        subjectBounds = null
-        splitLayers = false
-        cutoutOn = false
-        resetSplitPhotoTransform()
-        cutting = false
-        cutoutFailed = false
-        videoUri = uri
-        scope.launch {
-            val info = loadPosterVideo(context, uri)
-            if (token == mediaToken) videoInfo = info
-        }
-    }
-
-    var backgroundToken by remember { mutableIntStateOf(0) }
-    val backgroundPhotoPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val token = ++backgroundToken
-        scope.launch {
-            val loaded = loadPosterPhoto(context, uri, MAX_BACKGROUND_PHOTO_SIDE)
-            if (token != backgroundToken) return@launch
-            if (loaded != null) {
-                backgroundPhoto = loaded
-                design = design.copy(background = PosterBackground.PHOTO)
-            }
-        }
-    }
+    val mediaPickers = rememberPosterMediaPickers(
+        context, scope, videoUriState, videoInfoState, photoUriState,
+        cutoutOnState, splitLayersState, subjectBoundsState, personState,
+        personSizeState, personShiftState, cutoutFailedState, cuttingState,
+        photoState, backgroundPhotoState, designState, ::resetSplitPhotoTransform,
+    )
+    val photoPicker = mediaPickers.photo
+    val videoPicker = mediaPickers.video
+    val backgroundPhotoPicker = mediaPickers.background
 
     fun buildScene(): PosterScene = buildPosterScene(
         photo = photo, videoInfo = videoInfo, enhance = enhance,

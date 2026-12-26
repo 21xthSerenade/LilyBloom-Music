@@ -220,7 +220,7 @@ class MediaWidgetPill : AppWidgetProvider() {
         }
 
         /** One measured capsule size and what fits inside it. */
-        private class PillSize(
+        internal class PillSize(
             val widthPx: Int,
             val capsuleDp: Int,
             val artDp: Int,
@@ -235,56 +235,8 @@ class MediaWidgetPill : AppWidgetProvider() {
             val sizeKey: String = "${widthPx}|capsule$capsuleDp|btn$buttonDp"
         }
 
-        /** The capsule's size, as [MediaWidget.measure] reads it. */
-        private fun measure(
-            context: Context,
-            manager: AppWidgetManager,
-            id: Int,
-            optionsOverride: Bundle?,
-        ): PillSize {
-            val options = optionsOverride
-                ?: runCatching { manager.getAppWidgetOptions(id) }.getOrNull()
-            val landscape =
-                context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            val widthDp = options?.getInt(
-                if (landscape) {
-                    AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
-                } else {
-                    AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
-                },
-            )?.takeIf { it > 0 } ?: FALLBACK_WIDTH_DP
-            val heightDp = options?.getInt(
-                if (landscape) {
-                    AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
-                } else {
-                    AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
-                },
-            )?.takeIf { it > 0 } ?: CAPSULE_DP
-            val capsuleDp = heightDp.coerceIn(CAPSULE_MIN_DP, CAPSULE_HUGE_DP)
-                .let { if (heightDp > CAPSULE_DP) it else minOf(CAPSULE_DP, it) }
-            val artDp = (capsuleDp - ART_INSET_DP).coerceAtLeast(ART_MIN_DP)
-            val buttonDp = when {
-                widthDp < PREV_NEXT_MIN_WIDTH_DP -> BUTTON_TINY_DP
-                widthDp < ART_MIN_WIDTH_DP -> BUTTON_NARROW_DP
-                capsuleDp >= CAPSULE_HUGE_DP -> BUTTON_HUGE_DP
-                capsuleDp < 64 || widthDp < 230 -> BUTTON_SMALL_DP
-                else -> BUTTON_DP
-            }
-            return PillSize(
-                widthPx = (widthDp * context.resources.displayMetrics.density)
-                    .roundToInt().coerceIn(1, MAX_WIDTH_PX),
-                capsuleDp = capsuleDp,
-                artDp = artDp,
-                buttonDp = buttonDp,
-                showTitle = capsuleDp >= TITLE_MIN_CAPSULE_DP &&
-                    widthDp >= TITLE_MIN_WIDTH_DP,
-                showArt = widthDp >= ART_MIN_WIDTH_DP,
-                showPrevNext = widthDp >= PREV_NEXT_MIN_WIDTH_DP,
-                showLikeButton = widthDp >= LIKE_MIN_WIDTH_DP,
-                showShuffleButton = widthDp >= SHUFFLE_MIN_WIDTH_DP,
-                showAmbientButton = widthDp >= AMBIENT_MIN_WIDTH_DP,
-            )
-        }
+        private fun measure(context: Context, manager: AppWidgetManager, id: Int, optionsOverride: Bundle?): PillSize =
+            measureImpl(context, manager, id, optionsOverride)
 
         private fun views(
             context: Context,
@@ -467,36 +419,13 @@ class MediaWidgetPill : AppWidgetProvider() {
             return views
         }
 
-        private fun RemoteViews.setImageAlpha(viewId: Int, alpha: Int) =
-            setInt(viewId, "setImageAlpha", alpha)
+        private fun RemoteViews.setImageAlpha(viewId: Int, alpha: Int) = setImageAlphaImpl(viewId, alpha)
 
-        /** Same intent as [MediaWidget]'s, and why it has no action is explained there. */
-        private fun openPlayer(context: Context): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true)
-            return PendingIntent.getActivity(
-                context,
-                REQUEST_OPEN_PLAYER,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
+        private fun openPlayer(context: Context): PendingIntent = openPlayerImpl(context)
 
-        /** Opens the ambient always-on display. */
-        private fun openAmbient(context: Context): PendingIntent {
-            val intent = AmbientFullScreen.activityIntent(context)
-            return PendingIntent.getActivity(
-                context,
-                REQUEST_OPEN_AMBIENT,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
+        private fun openAmbient(context: Context): PendingIntent = openAmbientImpl(context)
 
-        private fun AppWidgetManager.push(id: Int, views: RemoteViews) {
-            runCatching { updateAppWidget(id, views) }
-        }
+        private fun AppWidgetManager.push(id: Int, views: RemoteViews) = pushImpl(id, views)
 
         private val ACTIONS = listOf(
             R.id.widget_like to MediaWidgetActions.ACTION_LIKE,
@@ -524,35 +453,35 @@ class MediaWidgetPill : AppWidgetProvider() {
         private val renderGeneration = AtomicLong(0L)
 
         /** Four cells by the launcher's 70n − 30 arithmetic, for a host that hasn't said. */
-        private const val FALLBACK_WIDTH_DP = 250
+        internal const val FALLBACK_WIDTH_DP = 250
 
         /** Bounds the bitmap parcelled to the host on a tablet-wide instance. */
-        private const val MAX_WIDTH_PX = 960
+        internal const val MAX_WIDTH_PX = 960
 
-        private const val RENDER_TIMEOUT_MS = 8_000L
+        internal const val RENDER_TIMEOUT_MS = 8_000L
 
-        private const val CAPSULE_DP = 78
-        private const val CAPSULE_MIN_DP = 40
-        private const val ART_INSET_DP = 14
-        private const val ART_MIN_DP = 36
-        private const val BUTTON_DP = 38
-        private const val BUTTON_SMALL_DP = 34
-        private const val TITLE_MIN_CAPSULE_DP = 60
-        private const val LIKE_MIN_WIDTH_DP = 215
-        private const val SHUFFLE_MIN_WIDTH_DP = 235
-        private const val AMBIENT_MIN_WIDTH_DP = 270
-        private const val CAPSULE_HUGE_DP = 110
-        private const val BUTTON_HUGE_DP = 44
-        private const val BUTTON_NARROW_DP = 28
-        private const val BUTTON_TINY_DP = 32
-        private const val ART_MIN_WIDTH_DP = 150
-        private const val TITLE_MIN_WIDTH_DP = 170
-        private const val PREV_NEXT_MIN_WIDTH_DP = 110
+        internal const val CAPSULE_DP = 78
+        internal const val CAPSULE_MIN_DP = 40
+        internal const val ART_INSET_DP = 14
+        internal const val ART_MIN_DP = 36
+        internal const val BUTTON_DP = 38
+        internal const val BUTTON_SMALL_DP = 34
+        internal const val TITLE_MIN_CAPSULE_DP = 60
+        internal const val LIKE_MIN_WIDTH_DP = 215
+        internal const val SHUFFLE_MIN_WIDTH_DP = 235
+        internal const val AMBIENT_MIN_WIDTH_DP = 270
+        internal const val CAPSULE_HUGE_DP = 110
+        internal const val BUTTON_HUGE_DP = 44
+        internal const val BUTTON_NARROW_DP = 28
+        internal const val BUTTON_TINY_DP = 32
+        internal const val ART_MIN_WIDTH_DP = 150
+        internal const val TITLE_MIN_WIDTH_DP = 170
+        internal const val PREV_NEXT_MIN_WIDTH_DP = 110
 
-        private const val ALPHA_ENABLED = 255
-        private const val ALPHA_DISABLED = 90
+        internal const val ALPHA_ENABLED = 255
+        internal const val ALPHA_DISABLED = 90
 
-        private const val REQUEST_OPEN_PLAYER = 0
-        private const val REQUEST_OPEN_AMBIENT = 1
+        internal const val REQUEST_OPEN_PLAYER = 0
+        internal const val REQUEST_OPEN_AMBIENT = 1
     }
 }

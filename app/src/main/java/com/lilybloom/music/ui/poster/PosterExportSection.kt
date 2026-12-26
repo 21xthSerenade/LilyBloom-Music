@@ -101,45 +101,7 @@ internal fun ExportSection(
     var audioPickerOpen by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel(stringResource(R.string.poster_export))
-        // The export format as an even 2x2 grid: image, motion photo,
-        // GIF, video, every cell the same width whatever its label.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ChoiceChip(
-                label = stringResource(R.string.poster_export_image),
-                selected = kind == PosterExportKind.IMAGE,
-                modifier = Modifier.weight(1f),
-            ) { onKindChange(PosterExportKind.IMAGE) }
-            ChoiceChip(
-                label = stringResource(R.string.poster_export_motion_photo),
-                selected = kind == PosterExportKind.MOTION,
-                modifier = Modifier.weight(1f),
-            ) { onKindChange(PosterExportKind.MOTION) }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ChoiceChip(
-                label = stringResource(R.string.poster_export_gif),
-                selected = kind == PosterExportKind.GIF,
-                modifier = Modifier.weight(1f),
-            ) { onKindChange(PosterExportKind.GIF) }
-            ChoiceChip(
-                label = stringResource(R.string.poster_export_video),
-                selected = kind == PosterExportKind.VIDEO,
-                modifier = Modifier.weight(1f),
-            ) { onKindChange(PosterExportKind.VIDEO) }
-        }
-        if (kind == PosterExportKind.MOTION) {
-            Text(
-                stringResource(R.string.poster_export_motion_note),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        PosterExportKindGrid(kind, onKindChange)
         if (kind != PosterExportKind.IMAGE) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

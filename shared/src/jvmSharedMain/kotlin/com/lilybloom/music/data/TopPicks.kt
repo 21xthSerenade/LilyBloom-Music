@@ -13,8 +13,6 @@ import com.lilybloom.music.data.model.WatchTarget
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import com.lilybloom.music.data.model.normalizedArtistName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -25,7 +23,7 @@ import kotlin.random.Random
 /** Builds Home's "Top Picks for You" row out of what the account already tells YouTube. */
 object TopPicks {
 
-    private const val TAG = "LilyBloom Music"
+    internal const val TAG = "LilyBloom Music"
 
     /** How many artists get a page fetched — and so a card. */
     private const val ARTISTS = 3
@@ -52,7 +50,7 @@ object TopPicks {
     private const val PICK_PREFIX = "pick:"
 
     /** Below this, a filtered station would be over before it got going; keep it unfiltered. */
-    private const val MIN_FILTERED_QUEUE = 12
+    internal const val MIN_FILTERED_QUEUE = 12
 
     /** What this app knows about the listener's taste without asking YouTube. */
     data class LocalTaste(
@@ -192,50 +190,16 @@ object TopPicks {
     }
 
     /** A Made for You station that sounds different on every tap. */
-    private suspend fun freshStation(pick: TopPick, target: WatchTarget): Result<List<Song>> = coroutineScope {
-        val mixAsync = async { YtMusicRepository.watchQueue(target) }
-        val history = YtMusicRepository.recentHistory().getOrNull().orEmpty()
-        val seeds = history.take(SEED_POOL).shuffled().take(SEED_RADIOS)
-        val radios = seeds.map { seed ->
-            async {
-                YtMusicRepository.watchQueue(WatchTarget(playlistId = "RDAMVM${seed.videoId}", videoId = seed.videoId))
-                    .getOrNull().orEmpty()
-            }
-        }
-        val mix = mixAsync.await().getOrElse { failure ->
-            if (seeds.isEmpty()) return@coroutineScope Result.failure(failure)
-            emptyList()
-        }
-        val around = radios.awaitAll().flatten()
-
-        val discovery = pick.kind == TopPickKind.DISCOVERY_STATION
-        val heard = if (discovery) history.mapTo(HashSet()) { it.videoId } + pick.exclude else emptySet()
-        val seedArtist = pick.artistName?.takeIf { discovery }?.lowercase(Locale.ROOT)
-        fun keep(song: Song): Boolean =
-            song.videoId !in heard &&
-                (seedArtist == null || !song.artist.lowercase(Locale.ROOT).contains(seedArtist))
-        val core = mix.filter(::keep).shuffled().take(STATION_FROM_MIX)
-        val coreIds = core.mapTo(HashSet()) { it.videoId }
-        val extra = around.filter { keep(it) && it.videoId !in coreIds }
-            .distinctBy { it.videoId }
-            .shuffled()
-            .take(STATION_SIZE - core.size)
-        val station = (core + extra).shuffled()
-        Log.d(TAG, "station ${pick.kind}: mix=${mix.size} core=${core.size} radios=${seeds.size} extra=${extra.size}")
-        when {
-            station.size >= MIN_FILTERED_QUEUE -> Result.success(station)
-            mix.isNotEmpty() -> Result.success(mix.shuffled())
-            else -> Result.failure(IllegalStateException("${pick.kind} came back empty"))
-        }
-    }
+    private suspend fun freshStation(pick: TopPick, target: WatchTarget): Result<List<Song>> =
+        freshStationImpl(pick, target)
 
     /** History tracks a station's extra radios are seeded from: the recent end of it. */
-    private const val SEED_POOL = 40
-    private const val SEED_RADIOS = 3
-    private const val STATION_FROM_MIX = 30
-    private const val STATION_SIZE = 60
+    internal const val SEED_POOL = 40
+    internal const val SEED_RADIOS = 3
+    internal const val STATION_FROM_MIX = 30
+    internal const val STATION_SIZE = 60
 
-    private class ArtistCard(val page: ArtistPage, val browseId: String) {
+    internal class ArtistCard(val page: ArtistPage, val browseId: String) {
         val name: String get() = page.name.orEmpty()
 
         /** The page's "Fans might also like", by name, without the artist themselves. */
@@ -256,56 +220,16 @@ object TopPicks {
     }
 
     private const val RELATED_CANDIDATES = 4
-    private const val PHOTO_LOOKUPS_AT_ONCE = 4
+    internal const val PHOTO_LOOKUPS_AT_ONCE = 4
 
     /** Apple Music photos for [artists] and the people their fans also play, by name. */
-    private suspend fun applePhotos(artists: List<ArtistCard>): Map<String, String> = coroutineScope {
-        val catalogues = LinkedHashMap<String, suspend () -> Collection<String>>()
-        artists.forEach { artist -> catalogues.putIfAbsent(artist.name) { AppleCatalogue.titlesOf(artist.page) } }
-        artists.forEach { artist ->
-            artist.related.forEach { (name, channel) ->
-                catalogues.putIfAbsent(name) {
-                    YtMusicRepository.artistLanding(channel).getOrNull()?.let(AppleCatalogue::titlesOf).orEmpty()
-                }
-            }
-        }
-        val limiter = Semaphore(PHOTO_LOOKUPS_AT_ONCE)
-        catalogues.map { (name, catalogue) ->
-            async { limiter.withPermit { AppleArtistPhotos.photoFor(name, catalogue)?.let { name to it } } }
-        }.awaitAll().filterNotNull().toMap()
-    }
+    private suspend fun applePhotos(artists: List<ArtistCard>): Map<String, String> =
+        applePhotosImpl(artists)
 
     private fun latestRelease(
         artists: List<ArtistCard>,
         shownPicks: Set<String> = emptySet(),
-    ): TopPick? {
-        data class Candidate(val rank: Int, val artist: ArtistCard, val item: ShelfItem, val year: Int, val single: Boolean)
-        val candidates = artists.flatMapIndexed { rank, artist ->
-            artist.page.sections
-                .mapNotNull { shelf -> shelf.items.firstOrNull()?.takeIf { it.browseId?.startsWith("MPRE") == true } }
-                .map { item ->
-                    Candidate(rank, artist, item, yearOf(item.subtitle), SINGLE.containsMatchIn(item.subtitle))
-                }
-        }
-        val ordered = candidates.sortedWith(
-            compareByDescending<Candidate> { it.year }.thenByDescending { it.single }.thenBy { it.rank },
-        )
-        val best = ordered.firstOrNull { candidate ->
-            pickSignature(
-                TopPickKind.LATEST_RELEASE,
-                candidate.artist.name,
-                candidate.item.title,
-            ) !in shownPicks
-        } ?: ordered.firstOrNull() ?: return null
-        return TopPick(
-            kind = TopPickKind.LATEST_RELEASE,
-            title = best.item.title,
-            subtitle = best.item.subtitle,
-            artistName = best.artist.name,
-            images = listOfNotNull(best.item.thumbnailUrl),
-            browseId = best.item.browseId,
-        )
-    }
+    ): TopPick? = latestReleaseImpl(artists, shownPicks)
 
     private fun personalStation(mixes: Map<Mix, ShelfItem>, history: List<Song>, local: LocalTaste): TopPick? {
         val watch = mixes[Mix.SUPERMIX]?.watchTarget()
@@ -495,36 +419,10 @@ object TopPicks {
     }
 
     /** A mood's queue: the mood's own playlists, played as they are and shuffled together. */
-    private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = coroutineScope {
-        val mood = pick.mood ?: return@coroutineScope Result.failure(IllegalStateException("mood card without a mood"))
-        val shelves = YtMusicRepository.moodGenreShelves(TopPickMood.CATEGORY_BROWSE_ID, mood.params)
-            .getOrElse { return@coroutineScope Result.failure(it) }
-        val playlists = { shelf: HomeShelf -> shelf.items.filter { it.browseId?.startsWith("VL") == true } }
-        val candidates = shelves.filter { playlists(it).isNotEmpty() }
-        val score = { shelf: HomeShelf ->
-            val title = shelf.title.lowercase(Locale.ROOT)
-            2 * mood.shelfWords.count { it in title } + pick.hints.count { it.isNotBlank() && it in title }
-        }
-        val best = candidates.maxOfOrNull(score)
-            ?: return@coroutineScope Result.failure(IllegalStateException("no playlists for $mood"))
-        val shelf = candidates.filter { score(it) == best }.random()
-        val chosen = playlists(shelf).take(6).shuffled().take(MOOD_PLAYLISTS)
-        val songs = chosen.map { item ->
-            async {
-                val playlistId = item.browseId!!.removePrefix("VL")
-                YtMusicRepository.playlistAsAudio(playlistId).getOrNull()?.takeIf { it.isNotEmpty() }
-                    ?: YtMusicRepository.browseSongs(item.browseId!!).getOrNull()?.songs.orEmpty()
-            }
-        }.awaitAll().flatten()
-            .distinctBy { it.videoId }
-            .shuffled()
-            .take(MOOD_QUEUE)
-        if (songs.isEmpty()) Result.failure(IllegalStateException("$mood playlists were empty"))
-        else Result.success(songs)
-    }
+    private suspend fun moodQueue(pick: TopPick): Result<List<Song>> = moodQueueImpl(pick)
 
-    private const val MOOD_PLAYLISTS = 3
-    private const val MOOD_QUEUE = 60
+    internal const val MOOD_PLAYLISTS = 3
+    internal const val MOOD_QUEUE = 60
 
     /** A mood station for a Find Your Mood tile — the same queue the Mood for You card plays. */
     fun moodStation(mood: TopPickMood, hints: List<String> = regionHints()): TopPick =
@@ -543,7 +441,7 @@ object TopPicks {
     private val YEAR = Regex("""\b(19|20)\d{2}\b""")
     private val SINGLE = Regex("""\b(Single|EP)\b""")
 
-    private fun yearOf(subtitle: String): Int =
+    internal fun yearOf(subtitle: String): Int =
         YEAR.findAll(subtitle).lastOrNull()?.value?.toIntOrNull() ?: 0
 
     /** What one pick is called in [Build.recent]: kind, artist and title. */
@@ -553,7 +451,7 @@ object TopPicks {
         title = pick.title,
     )
 
-    private fun pickSignature(kind: TopPickKind, artist: String, title: String): String =
+    internal fun pickSignature(kind: TopPickKind, artist: String, title: String): String =
         PICK_PREFIX + kind.name + ":" + normalizedArtistName(artist) + ":" + title.trim().lowercase(Locale.ROOT)
 
     /** A day's row as stored on disk, so Home can paint it before any request. */

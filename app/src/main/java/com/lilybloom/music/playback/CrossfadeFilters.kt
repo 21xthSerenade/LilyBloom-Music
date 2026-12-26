@@ -81,21 +81,6 @@ import com.lilybloom.music.playback.CrossfadeController.Companion.LOCK_MAX_BEATS
 import com.lilybloom.music.playback.CrossfadeController.Companion.TEMPO_STEP_PER_BEAT
 import com.lilybloom.music.playback.CrossfadeController.Companion.MAX_TOTAL_SPEED_UP
 import com.lilybloom.music.playback.CrossfadeController.Companion.EASE_DONE
-import com.lilybloom.music.playback.CrossfadeController.Companion.EASE_FALLBACK_STEP_MS
-import com.lilybloom.music.playback.CrossfadeController.Companion.SPEED_NOTCH_STEPS
-import com.lilybloom.music.playback.CrossfadeController.Companion.SPEED_NOTCH_STEP_MS
-import com.lilybloom.music.playback.CrossfadeController.Companion.SPEED_NOTCH_HOLD_MS
-import com.lilybloom.music.playback.CrossfadeController.Companion.SPEED_CHANGE_EPSILON
-import com.lilybloom.music.playback.CrossfadeController.Companion.FILTER_SWEEP_SHAPE
-import com.lilybloom.music.playback.CrossfadeController.Companion.ENTRY_HIGH_PASS_HZ
-import com.lilybloom.music.playback.CrossfadeController.Companion.ENTRY_OPEN_BY
-import com.lilybloom.music.playback.CrossfadeController.Companion.ENTRY_SHAPE
-import com.lilybloom.music.playback.CrossfadeController.Companion.VOCAL_SEPARATION_FLOOR_HZ
-import com.lilybloom.music.playback.CrossfadeController.Companion.VOCAL_SEPARATION_HIGH_PASS_HZ
-import com.lilybloom.music.playback.CrossfadeController.Companion.BLEND_ENTRY_HIGH_PASS_HZ
-import com.lilybloom.music.playback.CrossfadeController.Companion.BLEND_ENTRY_CLASH_HIGH_PASS_HZ
-import com.lilybloom.music.playback.CrossfadeController.Companion.BLEND_EXIT_CLASH_LOW_PASS_HZ
-import com.lilybloom.music.playback.CrossfadeController.Companion.BLEND_EXIT_LOW_PASS_HZ
 
 /** Aims the incoming filter at [incomingAt] and the outgoing one at [outgoingAt]. */
 internal fun CrossfadeController.rideFilters(incomingAt: Float, outgoingAt: Float?) {

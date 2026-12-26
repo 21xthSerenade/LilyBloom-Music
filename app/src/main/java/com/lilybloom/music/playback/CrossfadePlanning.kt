@@ -62,8 +62,6 @@ import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
 import com.lilybloom.music.playback.CrossfadeController.Companion.DEFAULT_SMART_FALLBACK_SECONDS
 import com.lilybloom.music.playback.CrossfadeController.Companion.ARM_LEAD_MS
 import com.lilybloom.music.playback.CrossfadeController.Companion.MEASURED_ENOUGH_TO_ENTER_ON
-import com.lilybloom.music.playback.CrossfadeController.Companion.IDLE_STEP_MS
-import com.lilybloom.music.playback.CrossfadeController.Companion.LOOP_ARM_LEAD_MS
 
 /** Arms a crossfade as the playing track runs out. */
 internal fun CrossfadeController.considerAutoTransition() {

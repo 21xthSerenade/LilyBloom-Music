@@ -20,9 +20,9 @@ import kotlin.math.roundToInt
 /** What the MediaSession, and so every control surface, actually talks to. */
 internal class SessionPlayer(
     player: Player,
-    private val crossfade: CrossfadeController,
+    internal val crossfade: CrossfadeController,
     /** Reports that what just came through here was the *user's* doing. */
-    private val onUserIntent: () -> Unit,
+    internal val onUserIntent: () -> Unit,
     /** Reports whether playback was just started (true) or paused (false) by the user. */
     private val onManualPlaybackState: (Boolean) -> Unit = {},
     /** @see PartySync.shouldDeferPlay */
@@ -30,8 +30,8 @@ internal class SessionPlayer(
     /** @see PartySync.onLockedTransport */
     private val lockedTransport: (Boolean) -> Boolean,
     /** Cast or the watch, whichever is the speaker — its clock is what this reports. */
-    private val cast: RemoteSpeaker,
-    private val onQueueUndoRouteChanged: () -> Unit,
+    internal val cast: RemoteSpeaker,
+    internal val onQueueUndoRouteChanged: () -> Unit,
     /** Flips the app's own shuffle — the queue edit in [QueueShuffle]. */
     private val onShuffleRequest: () -> Unit,
     /** A locked listener's action was refused here; tell them why. */
@@ -39,10 +39,10 @@ internal class SessionPlayer(
     private val getSubtitle: () -> String?,
 ) : ForwardingPlayer(player), CastSink {
 
-    private val listeners = CopyOnWriteArraySet<Player.Listener>()
-    private var reportedPlayWhenReady = false
-    private var reportedPlaybackState = Player.STATE_IDLE
-    private var reportedIsPlaying = false
+    internal val listeners = CopyOnWriteArraySet<Player.Listener>()
+    internal var reportedPlayWhenReady = false
+    internal var reportedPlaybackState = Player.STATE_IDLE
+    internal var reportedIsPlaying = false
 
     init {
         cast.sink = this
@@ -118,30 +118,10 @@ internal class SessionPlayer(
     override fun getContentPosition() =
         if (cast.active) cast.positionMs else crossfade.loopPositionMs() ?: super.getContentPosition()
 
-    private var lastMixPositionMs = C.TIME_UNSET
+    internal var lastMixPositionMs = C.TIME_UNSET
 
     /** Re-anchors every controller on the loop mix's playhead. */
-    fun announceMixPosition(wrapped: Boolean) {
-        val now = currentPosition
-        val before = if (wrapped && lastMixPositionMs != C.TIME_UNSET) lastMixPositionMs else (now - 1).coerceAtLeast(0L)
-        lastMixPositionMs = now
-        fun info(position: Long) = Player.PositionInfo(
-            null,
-            currentMediaItemIndex,
-            currentMediaItem,
-            null,
-            currentPeriodIndex,
-            position,
-            position,
-            C.INDEX_UNSET,
-            C.INDEX_UNSET,
-        )
-        val old = info(before)
-        val new = info(now)
-        listeners.forEach { it.onPositionDiscontinuity(old, new, Player.DISCONTINUITY_REASON_INTERNAL) }
-        val events = Player.Events(FlagSet.Builder().add(Player.EVENT_POSITION_DISCONTINUITY).build())
-        listeners.forEach { it.onEvents(this, events) }
-    }
+    fun announceMixPosition(wrapped: Boolean) = announceMixPositionImpl(wrapped)
 
     override fun getBufferedPosition() = if (cast.active) cast.positionMs else super.getBufferedPosition()
 
@@ -231,70 +211,11 @@ internal class SessionPlayer(
     private fun nudgeReceiverVolume(delta: Float) =
         cast.setVolume(cast.deviceVolume / 100f + delta)
 
-    override fun onRemotePlaybackChanged() {
-        val flags = FlagSet.Builder()
-        val playWhenReady = getPlayWhenReady()
-        val state = getPlaybackState()
-        val playing = isPlaying()
-        if (playWhenReady != reportedPlayWhenReady) {
-            reportedPlayWhenReady = playWhenReady
-            flags.add(Player.EVENT_PLAY_WHEN_READY_CHANGED)
-            listeners.forEach {
-                it.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE)
-            }
-        }
-        if (state != reportedPlaybackState) {
-            reportedPlaybackState = state
-            flags.add(Player.EVENT_PLAYBACK_STATE_CHANGED)
-            listeners.forEach { it.onPlaybackStateChanged(state) }
-        }
-        if (playing != reportedIsPlaying) {
-            reportedIsPlaying = playing
-            flags.add(Player.EVENT_IS_PLAYING_CHANGED)
-            listeners.forEach { it.onIsPlayingChanged(playing) }
-        }
-        flags.add(Player.EVENT_POSITION_DISCONTINUITY)
-        val position = Player.PositionInfo(
-            null,
-            currentMediaItemIndex,
-            currentMediaItem,
-            null,
-            currentPeriodIndex,
-            currentPosition,
-            contentPosition,
-            C.INDEX_UNSET,
-            C.INDEX_UNSET,
-        )
-        listeners.forEach {
-            it.onPositionDiscontinuity(position, position, Player.DISCONTINUITY_REASON_INTERNAL)
-        }
-        val events = Player.Events(flags.build())
-        listeners.forEach { it.onEvents(this, events) }
-    }
+    override fun onRemotePlaybackChanged() = onRemotePlaybackChangedImpl()
 
-    override fun onRemoteRouteChanged() {
-        onQueueUndoRouteChanged()
-        val commands = availableCommands
-        listeners.forEach { it.onAvailableCommandsChanged(commands) }
-        val info = getDeviceInfo()
-        listeners.forEach { it.onDeviceInfoChanged(info) }
-        val events = Player.Events(
-            FlagSet.Builder()
-                .add(Player.EVENT_AVAILABLE_COMMANDS_CHANGED)
-                .add(Player.EVENT_DEVICE_INFO_CHANGED)
-                .build()
-        )
-        listeners.forEach { it.onEvents(this, events) }
-        onRemoteVolumeChanged()
-    }
+    override fun onRemoteRouteChanged() = onRemoteRouteChangedImpl()
 
-    override fun onRemoteVolumeChanged() {
-        val volume = getDeviceVolume()
-        val muted = isDeviceMuted()
-        listeners.forEach { it.onDeviceVolumeChanged(volume, muted) }
-        val events = Player.Events(FlagSet.Builder().add(Player.EVENT_DEVICE_VOLUME_CHANGED).build())
-        listeners.forEach { it.onEvents(this, events) }
-    }
+    override fun onRemoteVolumeChanged() = onRemoteVolumeChangedImpl()
 
     /** Back, on a receiver: restart past the first seconds, else the previous track. */
     private fun castPrevious() {
@@ -309,7 +230,7 @@ internal class SessionPlayer(
     private fun locked(): Boolean = ListenTogether.state.value.controlsLocked
 
     /** [locked], for an action being refused: the surface that asked hears why. */
-    private fun refused(): Boolean = locked().also { if (it) onLockedRefusal() }
+    internal fun refused(): Boolean = locked().also { if (it) onLockedRefusal() }
 
     /** A locked play while the host has paused does nothing here; say so, as the phone does. */
     private fun explainLockedPlay() {
@@ -519,26 +440,8 @@ internal class SessionPlayer(
         }
     }
 
-    override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
-        if (refused()) return
-        onUserIntent()
-        crossfade.onSkipRequested()
-        if (mediaItemIndex !in 0 until wrappedPlayer.mediaItemCount) return
-        if (cast.active && mediaItemIndex == wrappedPlayer.currentMediaItemIndex) {
-            cast.seekTo(positionMs)
-            return
-        }
-        if (mediaItemIndex <= wrappedPlayer.currentMediaItemIndex) {
-            wrappedPlayer.seekTo(mediaItemIndex, positionMs)
-            return
-        }
-        QueueCoordinator.jumpToQueueItem(
-            wrappedPlayer,
-            mediaItemIndex,
-            positionMs = positionMs,
-            play = false,
-        )
-    }
+    override fun seekTo(mediaItemIndex: Int, positionMs: Long) =
+        seekToIndexImpl(mediaItemIndex, positionMs)
 
     /** The queue screen's history tap: [QueueCoordinator.replayFromHistory] on the native. */
     fun replayFromHistory(index: Int): Boolean {

@@ -65,8 +65,6 @@ import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_VIEW_FADER
 import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_WAVE_RETRY_MS
 import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_PREVIEW_STALE_MS
 import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
-import com.lilybloom.music.playback.CrossfadeController.Companion.ANCHOR_TOLERANCE_NANOS
-import com.lilybloom.music.playback.CrossfadeController.Companion.TEMPO_TOLERANCE
 
 
 internal fun CrossfadeController.mixGeometry(): MixGeometry {

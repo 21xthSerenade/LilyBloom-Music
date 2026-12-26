@@ -160,7 +160,7 @@ object LocalMediaRepository {
     }
 
     /** The parts of a scanner row worth reading back. */
-    private class ScannedTags(
+    internal class ScannedTags(
         val albumName: String?,
         val artworkUrl: String?,
         val dateAddedSeconds: Long?,
@@ -168,7 +168,7 @@ object LocalMediaRepository {
     )
 
     /** What MediaStore writes into a column it has nothing for. */
-    private fun String?.cleanTag(): String? =
+    internal fun String?.cleanTag(): String? =
         takeUnless { it.isNullOrBlank() || it == "<unknown>" }
 
     /** A way for a build to look beyond MediaStore. */
@@ -437,57 +437,8 @@ object LocalMediaRepository {
             lower.endsWith(".3gp")
     }
 
-    /** A song built from a file in the downloads folder the app has no record of. */
-    private fun buildSongFromUri(
-        context: Context,
-        uriStr: String,
-        fileName: String,
-        scanned: ScannedTags? = null,
-    ): Song {
-        var title = fileName.substringBeforeLast(".")
-        var artist = "Unknown Artist"
-        var albumName: String? = null
-        var durationText: String? = null
-        var trackNumber: Int? = null
-        var embeddedArt: String? = null
-
-        runCatching {
-            val retriever = MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context, Uri.parse(uriStr))
-                val metaTitle = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
-                val metaArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
-                val metaAlbum = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
-                val metaDur = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                val metaTrack = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
-
-                if (!metaTitle.isNullOrBlank()) title = metaTitle
-                if (!metaArtist.isNullOrBlank()) artist = metaArtist
-                albumName = metaAlbum.cleanTag()
-                if (metaDur != null && metaDur > 0) durationText = formatDuration(metaDur)
-                trackNumber = trackNumberFromTag(metaTrack)
-                if (scanned?.artworkUrl == null) {
-                    embeddedArt = cachedEmbeddedArt(File(context.cacheDir, EMBEDDED_ART_DIR), uriStr, retriever.embeddedPicture)
-                }
-            } finally {
-                retriever.release()
-            }
-        }
-
-        return Song(
-            videoId = uriStr,
-            title = title,
-            artist = artist,
-            thumbnailUrl = scanned?.artworkUrl ?: embeddedArt,
-            durationText = durationText,
-            albumName = albumName ?: scanned?.albumName,
-            localUri = uriStr,
-            localDateAddedSeconds = scanned?.dateAddedSeconds,
-            localDateModifiedSeconds = scanned?.dateModifiedSeconds,
-            trackNumber = trackNumber,
-            sourceQuality = localSourceQuality(fileName),
-        )
-    }
+    private fun buildSongFromUri(context: Context, uriStr: String, fileName: String, scanned: ScannedTags? = null): Song =
+        buildSongFromUriImpl(context, uriStr, fileName, scanned)
 
     /** MediaStore packs the disc into the same int (`disc * 1000 + track`). */
     internal fun trackNumberFromMediaStore(raw: Int?): Int? {
@@ -507,18 +458,12 @@ object LocalMediaRepository {
         }.getOrNull()
     }
 
-    private const val EMBEDDED_ART_DIR = "embedded_art"
+    internal const val EMBEDDED_ART_DIR = "embedded_art"
 
     /** `CD_TRACK_NUMBER` arrives as `"3"` or `"3/12"`. */
     internal fun trackNumberFromTag(raw: String?): Int? {
         val head = raw?.substringBefore('/')?.trim() ?: return null
         return head.toIntOrNull()?.takeIf { it in 1..999 }
     }
-
-    private fun formatDuration(ms: Long): String {
-        val totalSecs = ms / 1000
-        val minutes = totalSecs / 60
-        val secs = totalSecs % 60
-        return String.format(Locale.ROOT, "%d:%02d", minutes, secs)
-    }
+    private fun formatDuration(ms: Long): String = formatDurationImpl(ms)
 }

@@ -387,59 +387,13 @@ object Innertube {
     class NotSignedInException : IllegalStateException("Sign in to YouTube Music to do that")
 
 
-    /** Thumbs up / down / neither, for [videoId]. */
-    suspend fun rate(videoId: String, status: LikeStatus) {
-        requireSession()
-        val endpoint = when (status) {
-            LikeStatus.LIKE -> "like/like"
-            LikeStatus.DISLIKE -> "like/dislike"
-            LikeStatus.INDIFFERENT -> "like/removelike"
-        }
-        val response = postMusic(endpoint) {
-            putJsonObject("target") { put("videoId", videoId) }
-        }
-        response["error"]?.let { error ->
-            val message = error.jsonObject["message"]?.jsonPrimitive?.contentOrNull
-            error("YouTube Music refused the rating: ${message ?: error}")
-        }
-        Log.d(TAG, "$endpoint $videoId -> ${findString(response, "text") ?: "no confirmation"}")
-    }
+    suspend fun rate(videoId: String, status: LikeStatus) = rateImpl(videoId, status)
 
-    /** Saves an album or playlist to the library, or takes it back out. */
-    suspend fun ratePlaylist(playlistId: String, saved: Boolean) {
-        requireSession()
-        val endpoint = if (saved) "like/like" else "like/removelike"
-        val response = postMusic(endpoint) {
-            putJsonObject("target") { put("playlistId", playlistId) }
-        }
-        response["error"]?.let { error ->
-            val message = error.jsonObject["message"]?.jsonPrimitive?.contentOrNull
-            error("YouTube Music refused the change: ${message ?: error}")
-        }
-        Log.d(TAG, "$endpoint $playlistId -> ${findString(response, "text") ?: "no confirmation"}")
-    }
+    suspend fun ratePlaylist(playlistId: String, saved: Boolean) = ratePlaylistImpl(playlistId, saved)
 
-    /** Subscribes to an artist's channel, or unsubscribes from it. */
-    suspend fun setSubscribed(channelId: String, subscribed: Boolean) {
-        requireSession()
-        val endpoint = if (subscribed) "subscription/subscribe" else "subscription/unsubscribe"
-        val response = postMusic(endpoint) {
-            putJsonArray("channelIds") { add(channelId) }
-        }
-        response["error"]?.let { error ->
-            val message = error.jsonObject["message"]?.jsonPrimitive?.contentOrNull
-            error("YouTube Music refused the change: ${message ?: error}")
-        }
-        Log.d(TAG, "$endpoint $channelId -> ${findString(response, "text") ?: "no confirmation"}")
-    }
+    suspend fun setSubscribed(channelId: String, subscribed: Boolean) = setSubscribedImpl(channelId, subscribed)
 
-    /** Adds or removes a track from the library, using a token minted by YouTube for exactly. */
-    suspend fun sendFeedback(token: String) {
-        requireSession()
-        postMusic("feedback") {
-            putJsonArray("feedbackTokens") { add(token) }
-        }
-    }
+    suspend fun sendFeedback(token: String) = sendFeedbackImpl(token)
 
     /** Creates a playlist and returns its id. */
     suspend fun createPlaylist(

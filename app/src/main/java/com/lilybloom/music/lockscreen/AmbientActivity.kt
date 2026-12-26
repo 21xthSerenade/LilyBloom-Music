@@ -93,6 +93,7 @@ class AmbientActivity : Activity() {
     internal val translateInitialized: Boolean get() = ::translate.isInitialized
     internal val globeInitialized: Boolean get() = ::globe.isInitialized
     internal val batteryViewInitialized: Boolean get() = ::batteryView.isInitialized
+    internal val notificationRowInitialized: Boolean get() = ::notificationRow.isInitialized
     internal var customizeView: AmbientCustomizeView? = null
 
     /** System-bar insets, for padding when a swipe reveals the bars. */
@@ -434,74 +435,10 @@ class AmbientActivity : Activity() {
         }
     }
 
-    internal fun trimCache(cache: LinkedHashMap<String, *>) {
-        while (cache.size >= MAX_CACHED_TRACKS) {
-            cache.remove(cache.keys.first())
-        }
-    }
+    internal fun trimCache(cache: LinkedHashMap<String, *>) = trimCacheImpl(cache)
+    internal fun refreshNotifications() = refreshNotificationsImpl()
 
-    /** The notification icons at the foot of the screen. */
-    internal fun refreshNotifications() {
-        if (!::notificationRow.isInitialized) return
-        val packages = if (
-            style.showNotifications &&
-            AmbientNotifications.isAccessEnabled(this)
-        ) {
-            AmbientNotifications.load(this)
-        } else {
-            emptyList()
-        }
-        if (packages == notificationKey) return
-        notificationKey = packages
-        notificationRow.removeAllViews()
-        notificationRow.visibility = if (packages.isEmpty()) View.GONE else View.VISIBLE
-        for (pkg in packages) {
-            val icon = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull() ?: continue
-            val label = runCatching {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0))
-            }.getOrNull()
-            notificationRow.addView(FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply {
-                    marginStart = dp(4)
-                    marginEnd = dp(4)
-                }
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0x40FFFFFF)
-                }
-                contentDescription = label
-                addView(ImageView(this@AmbientActivity).apply {
-                    layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
-                    setImageDrawable(icon)
-                })
-            })
-        }
-    }
-
-    internal fun tick() {
-        if (!::clock.isInitialized) return
-        maybeSwapTrack()
-        val nowDate = Date()
-        clock.text = AmbientStyleRender.clockText(this, style, nowDate)
-        date.text = AmbientStyleRender.dateText(style, nowDate)
-        updateBattery(nowDate)
-        val now = SystemClock.elapsedRealtime()
-        progress.progress = displayed.progressAt(now)
-        elapsed.text = if (displayed.durationMs > 0L) {
-            MediaWidgetSnapshot.formatTime(displayed.positionAt(now))
-        } else {
-            ""
-        }
-        duration.text = if (displayed.durationMs > 0L) {
-            MediaWidgetSnapshot.formatTime(displayed.durationMs)
-        } else {
-            ""
-        }
-        updateLyricWindow()
-        if (!snapshot.isPlaying && pausedSinceMs > 0L && now - pausedSinceMs > PAUSED_TIMEOUT_MS) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
+    internal fun tick() = tickImpl()
 
     internal companion object {
         const val TICK_MS = 500L

@@ -27,21 +27,21 @@ class PrecisionAudioSink(
 
     /** Whether the precision Float32 DSP path is currently active for the configured format. */
     var isPrecisionActive: Boolean = false
-        private set
+        internal set
 
     /** The PCM encoding format of the incoming decoder buffers when precision mode is active. */
     var inputPcmEncoding: PcmEncoding? = null
-        private set
+        internal set
 
     /** The target PCM encoding format written to [delegate] when precision mode is active. */
     var targetOutputEncoding: PcmEncoding? = null
-        private set
+        internal set
 
     /** The format passed to the most recent [configure] invocation. */
     var activeFormat: Format? = null
-        private set
+        internal set
 
-    private var processCounter: Long = 0L
+    internal var processCounter: Long = 0L
 
     /** Sample rate of the configured format, for timestamping split sub-blocks. */
     internal var configuredSampleRate: Int = 0
@@ -57,11 +57,11 @@ class PrecisionAudioSink(
     internal var pendingAccessUnitCount: Int = 0
 
     /** Frames already emitted from the decoder buffer currently being drained. */
-    private var timestampedInputTimeUs: Long = C.TIME_UNSET
+    internal var timestampedInputTimeUs: Long = C.TIME_UNSET
     internal var framesEmittedForInput: Long = 0L
 
     /** Whether audio has flowed since the last flush. */
-    private var streaming = false
+    internal var streaming = false
 
     /** End of the last block the DSP chain processed, in the renderer's timebase. */
     internal var processedEndUs: Long = C.TIME_UNSET
@@ -399,58 +399,12 @@ class PrecisionAudioSink(
         return position - dspChain.karaoke.latencyUs
     }
 
-    override fun flush() {
-        processedEndUs = C.TIME_UNSET
-        dspChain.transition.leadUs = 0L
-        loopInterrupted()
-        streaming = false
-        outputByteBuffer.clear()
-        outputByteBuffer.flip()
-        audioBlock.clear()
-        pendingPresentationTimeUs = C.TIME_UNSET
-        pendingAccessUnitCount = 0
-        timestampedInputTimeUs = C.TIME_UNSET
-        framesEmittedForInput = 0L
-        if (isPrecisionActive) {
-            dspChain.flush()
-        }
-        delegate.flush()
-    }
+    override fun flush() = flushImpl()
 
-    override fun reset() {
-        processedEndUs = C.TIME_UNSET
-        dspChain.transition.leadUs = 0L
-        loopInterrupted()
-        streaming = false
-        processCounter = 0L
-        outputByteBuffer.clear()
-        outputByteBuffer.flip()
-        audioBlock.clear()
-        pendingPresentationTimeUs = C.TIME_UNSET
-        pendingAccessUnitCount = 0
-        timestampedInputTimeUs = C.TIME_UNSET
-        framesEmittedForInput = 0L
-        if (isPrecisionActive) {
-            dspChain.reset()
-        }
-        isPrecisionActive = false
-        inputPcmEncoding = null
-        targetOutputEncoding = null
-        activeFormat = null
-        configuredSampleRate = 0
-        if (isAudible()) {
-            AudioOutputStatus.publishOutputExactness(exact = false, detail = null)
-            AudioOutputStatus.publishDsp(
-                decoderOutputEncoding = null,
-                dspFormat = "Float32",
-                dspAvailable = true,
-            )
-        }
-        delegate.reset()
-    }
+    override fun reset() = resetImpl()
 
     /** A flush or a reset drops everything queued. */
-    private fun loopInterrupted() {
+    internal fun loopInterrupted() {
         val port = loop
         if ((port.outArm != null && loopRendering) || (port.inArm != null && loopInStarted)) {
             port.interrupted = true
@@ -489,32 +443,7 @@ class PrecisionAudioSink(
     override fun supportsFormat(format: Format): Boolean =
         getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
 
-    /** How well this sink can carry [format], which Media3 reads for more than a yes/no. */
-    override fun getFormatSupport(format: Format): Int {
-        if (shouldActivatePrecision(format)) {
-            val pcm16Format = format.buildUpon()
-                .setPcmEncoding(C.ENCODING_PCM_16BIT)
-                .build()
-            val floatFormat = format.buildUpon()
-                .setPcmEncoding(C.ENCODING_PCM_FLOAT)
-                .build()
-            val pcm16Playable =
-                delegate.getFormatSupport(pcm16Format) != AudioSink.SINK_FORMAT_UNSUPPORTED
-            val floatIsNative = floatIsNative(floatFormat)
-
-            if (format.pcmEncoding == C.ENCODING_PCM_FLOAT) {
-                return when {
-                    floatIsNative -> AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
-                    pcm16Playable -> AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING
-                    else -> AudioSink.SINK_FORMAT_UNSUPPORTED
-                }
-            }
-            if (floatIsNative || pcm16Playable) {
-                return AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
-            }
-        }
-        return delegate.getFormatSupport(format)
-    }
+    override fun getFormatSupport(format: Format): Int = getFormatSupportImpl(format)
 
     companion object {
         internal const val TAG = "PrecisionAudioSink"

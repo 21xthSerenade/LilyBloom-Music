@@ -9,15 +9,14 @@
  */
 package com.lilybloom.music.ui.components.backdrop
 
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -41,18 +40,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
-import com.lilybloom.music.ui.components.backdrop.highlight.HighlightElement
 import com.lilybloom.music.ui.components.backdrop.internal.ShapeProvider
 import com.lilybloom.music.ui.components.backdrop.internal.recordLayer
-import com.lilybloom.music.ui.components.backdrop.shadow.InnerShadow
-import com.lilybloom.music.ui.components.backdrop.shadow.InnerShadowElement
-import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
-import com.lilybloom.music.ui.components.backdrop.shadow.ShadowElement
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.ceil
 import kotlin.math.max
 
 /** Whether a forced record may run now, or must coalesce into a trailing one. */
@@ -62,134 +54,6 @@ internal fun backdropForceDue(
     hasRecord: Boolean,
     immediate: Boolean,
 ): Boolean = immediate || !hasRecord || elapsedMs >= minIntervalMs
-
-private val DefaultHighlight = { Highlight.Default }
-private val DefaultShadow = { Shadow.Default }
-private val DefaultOnDrawBackdrop: DrawScope.(DrawScope.() -> Unit) -> Unit = { it() }
-
-/** Opt-in shared blur: every surface sampling the same [LayerBackdrop] with an equal [key]. */
-class SharedBlurSpec(
-    val key: Any,
-    val marginPx: Float,
-    val cadenceMs: Long,
-    val directDraw: Boolean,
-    val effects: BackdropEffectScope.() -> Unit,
-    /** The full per-surface chain, for frames the shared copy cannot place. */
-    val fallbackEffects: BackdropEffectScope.() -> Unit
-)
-
-fun Modifier.drawPlainBackdrop(
-    backdrop: Backdrop,
-    shape: () -> Shape,
-    effects: BackdropEffectScope.() -> Unit,
-    layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
-    exportedBackdrop: LayerBackdrop? = null,
-    onDrawBehind: (DrawScope.() -> Unit)? = null,
-    onDrawBackdrop: DrawScope.(drawBackdrop: DrawScope.() -> Unit) -> Unit = DefaultOnDrawBackdrop,
-    onDrawSurface: (DrawScope.() -> Unit)? = null,
-    onDrawFront: (DrawScope.() -> Unit)? = null
-): Modifier {
-    val shapeProvider = ShapeProvider(shape)
-    return this
-        .then(
-            if (layerBlock != null) {
-                Modifier.graphicsLayer(layerBlock)
-            } else {
-                Modifier
-            }
-        )
-        .then(
-            DrawBackdropElement(
-                backdrop = backdrop,
-                shapeProvider = shapeProvider,
-                effects = effects,
-                layerBlock = layerBlock,
-                exportedBackdrop = exportedBackdrop,
-                onDrawBehind = onDrawBehind,
-                onDrawBackdrop = onDrawBackdrop,
-                onDrawSurface = onDrawSurface,
-                onDrawFront = onDrawFront,
-                backdropScale = 1f,
-                sharedBlur = null
-            )
-        )
-}
-
-fun Modifier.drawBackdrop(
-    backdrop: Backdrop,
-    shape: () -> Shape,
-    effects: BackdropEffectScope.() -> Unit,
-    highlight: (() -> Highlight?)? = DefaultHighlight,
-    shadow: (() -> Shadow?)? = DefaultShadow,
-    innerShadow: (() -> InnerShadow?)? = null,
-    layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
-    exportedBackdrop: LayerBackdrop? = null,
-    onDrawBehind: (DrawScope.() -> Unit)? = null,
-    onDrawBackdrop: DrawScope.(drawBackdrop: DrawScope.() -> Unit) -> Unit = DefaultOnDrawBackdrop,
-    onDrawSurface: (DrawScope.() -> Unit)? = null,
-    onDrawFront: (DrawScope.() -> Unit)? = null,
-    backdropScale: Float = 1f,
-    sharedBlur: SharedBlurSpec? = null,
-    recordEveryDraw: Boolean = false,
-    minRecordIntervalMs: Long = 0L
-): Modifier {
-    val shapeProvider = ShapeProvider(shape)
-    return this
-        .then(
-            if (layerBlock != null) {
-                Modifier.graphicsLayer(layerBlock)
-            } else {
-                Modifier
-            }
-        )
-        .then(
-            if (innerShadow != null) {
-                InnerShadowElement(
-                    shapeProvider = shapeProvider,
-                    shadow = innerShadow
-                )
-            } else {
-                Modifier
-            }
-        )
-        .then(
-            if (shadow != null) {
-                ShadowElement(
-                    shapeProvider = shapeProvider,
-                    shadow = shadow
-                )
-            } else {
-                Modifier
-            }
-        )
-        .then(
-            if (highlight != null) {
-                HighlightElement(
-                    shapeProvider = shapeProvider,
-                    highlight = highlight
-                )
-            } else {
-                Modifier
-            }
-        )
-        .then(
-            DrawBackdropElement(
-                backdrop = backdrop,
-                shapeProvider = shapeProvider,
-                effects = effects,
-                layerBlock = layerBlock,
-                exportedBackdrop = exportedBackdrop,
-                onDrawBehind = onDrawBehind,
-                onDrawBackdrop = onDrawBackdrop,
-                onDrawSurface = onDrawSurface,
-                onDrawFront = onDrawFront,
-                backdropScale = backdropScale.coerceIn(0.025f, 1f),
-                sharedBlur = sharedBlur,
-                recordEveryDraw = recordEveryDraw,
-                minRecordIntervalMs = minRecordIntervalMs
-            )
-        )
-}
 
 internal class DrawBackdropNode(
     var backdrop: Backdrop,
@@ -207,30 +71,30 @@ internal class DrawBackdropNode(
     var minRecordIntervalMs: Long = 0L
 ) : LayoutModifierNode, DrawModifierNode, GlobalPositionAwareModifierNode, ObserverModifierNode, Modifier.Node() {
 
-    private val effectScope =
+    internal val effectScope =
         object : BackdropEffectScopeImpl() {
 
             override val shape: Shape get() = shapeProvider.innerShape
         }
 
-    private var graphicsLayer: GraphicsLayer? = null
+    internal var graphicsLayer: GraphicsLayer? = null
 
     internal var forceRecord = true
     internal var forceImmediateRecord = true
-    private var attachGeneration = 0L
-    private var lastRecordNanos = 0L
-    private var recordedSize: IntSize? = null
-    private var recordedPosition: Offset? = null
-    private var recordedVersion: Long = Long.MIN_VALUE
+    internal var attachGeneration = 0L
+    internal var lastRecordNanos = 0L
+    internal var recordedSize: IntSize? = null
+    internal var recordedPosition: Offset? = null
+    internal var recordedVersion: Long = Long.MIN_VALUE
     private var refreshJob: Job? = null
     private var refreshDeadlineMs = Long.MAX_VALUE
 
     // Shared-blur state: the entry this surface currently draws from, where
     // it last drew (so the export only re-records on a real change), and the
     // source listener that wakes it when the backdrop content moves.
-    private var sharedEntry: SharedBlurEntry? = null
-    private var lastSharedRect: Rect? = null
-    private var lastSharedSize: IntSize? = null
+    internal var sharedEntry: SharedBlurEntry? = null
+    internal var lastSharedRect: Rect? = null
+    internal var lastSharedSize: IntSize? = null
     private var listeningTo: LayerBackdrop? = null
     private var wakeJob: Job? = null
 
@@ -239,10 +103,10 @@ internal class DrawBackdropNode(
     private val versionListener: () -> Unit = { onBackdropVersion() }
 
     /** What the export below replays: the own layer, or a direct shared crop. */
-    private var exportDraw: DrawScope.() -> Unit = { drawRecordedBackdrop() }
+    internal var exportDraw: DrawScope.() -> Unit = { drawRecordedBackdrop() }
 
     /** True only on the draw that actually re-recorded the backdrop. */
-    private var recordedThisDraw = false
+    internal var recordedThisDraw = false
 
     private val layoutLayerBlock: GraphicsLayerScope.() -> Unit = {
         clip = true
@@ -250,9 +114,9 @@ internal class DrawBackdropNode(
         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
     }
 
-    private var layoutCoordinates: LayoutCoordinates? by mutableStateOf(null, neverEqualPolicy())
+    internal var layoutCoordinates: LayoutCoordinates? by mutableStateOf(null, neverEqualPolicy())
 
-    private var padding by mutableFloatStateOf(0f)
+    internal var padding by mutableFloatStateOf(0f)
 
     private val recordBackdropBlock: (DrawScope.() -> Unit) = {
         val canvas = drawContext.canvas
@@ -360,7 +224,7 @@ internal class DrawBackdropNode(
     // recorded, rather than recording the backdrop a second time. Upstream
     // re-runs the whole capture and effect chain for the export, which doubles
     // the surface's cost on every frame it is exported.
-    private val drawRecordedBackdrop: DrawScope.() -> Unit = {
+    internal val drawRecordedBackdrop: DrawScope.() -> Unit = {
         val layer = graphicsLayer
         if (layer != null) {
             val scale = backdropScale
@@ -374,7 +238,7 @@ internal class DrawBackdropNode(
         }
     }
 
-    private fun scheduleRefresh(waitMs: Long) {
+    internal fun scheduleRefresh(waitMs: Long) {
         if (!isAttached) return
         val deadline = System.nanoTime() / 1_000_000 + waitMs
         // Coalesce: keep the earliest pending deadline only.
@@ -427,7 +291,7 @@ internal class DrawBackdropNode(
         wakeJob = null
     }
 
-    private fun syncVersionListener() {
+    internal fun syncVersionListener() {
         val target = backdrop as? LayerBackdrop
         if (listeningTo === target) return
         listeningTo?.versionListeners?.remove(versionListener)
@@ -458,167 +322,11 @@ internal class DrawBackdropNode(
     }
 
     /** Draw from the shared blurred copy, recording it first when this surface is not covered. */
-    private fun DrawScope.drawSharedBackdrop(): Boolean {
-        if (recordEveryDraw) return false
-        val spec = sharedBlur ?: return false
-        val layerBackdrop = backdrop as? LayerBackdrop ?: return false
-        if (layerBlock != null) return false
-        val coordinates = layoutCoordinates?.takeIf { it.isAttached } ?: return false
-        val layerCoordinates = layerBackdrop.layerCoordinates
-            ?.takeIf { it.isAttached } ?: return false
-        val origin = runCatching { layerCoordinates.localPositionOf(coordinates) }
-            .getOrNull() ?: return false
-        val far = runCatching {
-            layerCoordinates.localPositionOf(coordinates, Offset(size.width, size.height))
-        }.getOrNull() ?: return false
-        val rect = Rect(
-            left = minOf(origin.x, far.x),
-            top = minOf(origin.y, far.y),
-            right = maxOf(origin.x, far.x),
-            bottom = maxOf(origin.y, far.y)
-        )
-        val bounds = Rect(
-            0f,
-            0f,
-            layerCoordinates.size.width.toFloat(),
-            layerCoordinates.size.height.toFloat()
-        )
-        if (rect.width > bounds.width + spec.marginPx * 2 ||
-            rect.height > bounds.height + spec.marginPx * 2
-        ) {
-            return false
-        }
-
-        syncVersionListener()
-        val entry = sharedEntry?.takeIf {
-            it.backdrop === layerBackdrop && it.specKey == spec.key
-        } ?: obtainSharedEntry(layerBackdrop, spec).also { next ->
-            // A spec-key change (governor tier, resolution) moves this
-            // surface to a new entry; leave the old one or its layer and
-            // participant registration leak for the process lifetime.
-            sharedEntry?.let { old ->
-                if (old !== next) {
-                    if (old.participants[this@DrawBackdropNode]?.generation == attachGeneration) {
-                        old.participants.remove(this@DrawBackdropNode)
-                    }
-                    if (old.participants.isEmpty()) releaseSharedEntry(old)
-                }
-            }
-            sharedEntry = next
-        }
-        val now = System.nanoTime()
-        entry.participants[this@DrawBackdropNode] =
-            SharedParticipant(rect, now, attachGeneration)
-        // Attached participants keep their union share even while static;
-        // only detached registrations are pruned here.
-        val stale = entry.participants.entries.filter {
-            it.key !== this@DrawBackdropNode && !it.key.isAttached &&
-                now - it.value.lastSeenNanos > PARTICIPANT_STALE_NS
-        }.map { it.key }
-        stale.forEach { entry.participants.remove(it) }
-        var needed = rect
-        entry.participants.values.forEach { needed = needed.unionWith(it.rect) }
-        needed = needed.inflatedBy(spec.marginPx)
-
-        val recorded = entry.recordedUnion
-        val covered = recorded != null && recorded.containsRect(needed)
-        val version = layerBackdrop.contentVersion
-        val sourceChanged = version != entry.recordedVersion
-        val elapsedMs = if (entry.lastRecordNanos == 0L) {
-            Long.MAX_VALUE
-        } else {
-            (now - entry.lastRecordNanos) / 1_000_000
-        }
-        val cadenceDue = elapsedMs >= spec.cadenceMs
-        val forceDue = forceRecord && backdropForceDue(
-            elapsedMs = elapsedMs,
-            minIntervalMs = spec.cadenceMs,
-            hasRecord = entry.layer != null && covered,
-            immediate = forceImmediateRecord,
-        )
-        val mustRecord = entry.layer == null || !covered || forceDue
-        val sharedRecorded = mustRecord || (sourceChanged && cadenceDue)
-        if (sharedRecorded) {
-            val headroom = max(spec.marginPx, density * SHARED_HEADROOM_DP)
-            var target = when {
-                recorded == null -> needed.inflatedBy(headroom)
-                !covered -> recorded.unionWith(needed.inflatedBy(headroom))
-                recorded.areaPx > needed.areaPx * 2f -> needed.inflatedBy(headroom)
-                else -> recorded
-            }
-            target = target.clampedTo(bounds.inflatedBy(spec.marginPx))
-            if (!target.containsRect(needed)) target = target.unionWith(needed)
-            recordShared(entry, spec, layerBackdrop, coordinates, origin, target, version, now)
-        }
-        val union = entry.recordedUnion ?: return false
-        val layer = entry.layer ?: return false
-        if (sharedRecorded) {
-            forceRecord = false
-            forceImmediateRecord = false
-        }
-        setUsingShared(true)
-
-        if (spec.directDraw) {
-            drawSharedCrop(layer, union, origin)
-            exportDraw = { drawSharedCrop(layer, union, origin) }
-            val currentSize = IntSize(size.width.toInt(), size.height.toInt())
-            recordedThisDraw = sharedRecorded ||
-                lastSharedRect != rect || lastSharedSize != currentSize
-            lastSharedRect = rect
-            lastSharedSize = currentSize
-        } else {
-            val ownLayer = graphicsLayer ?: return false
-            val scale = backdropScale
-            val pad = padding
-            val targetSize = IntSize(
-                ((size.width * scale).toInt() + pad.toInt() * 2).coerceAtLeast(1),
-                ((size.height * scale).toInt() + pad.toInt() * 2).coerceAtLeast(1)
-            )
-            val cropOffset = Offset(
-                pad + (union.left - origin.x) * scale,
-                pad + (union.top - origin.y) * scale
-            )
-            val cropMoved = recordedPosition?.let {
-                (cropOffset - it).getDistance() > 0.5f
-            } ?: true
-            val cropRecorded = sharedRecorded || cropMoved ||
-                recordedSize != targetSize || lastRecordNanos == 0L
-            if (cropRecorded) {
-                recordLayer(this@DrawBackdropNode, ownLayer, size = targetSize) {
-                    val canvas = drawContext.canvas
-                    canvas.translate(cropOffset.x, cropOffset.y)
-                    drawLayer(layer)
-                }
-                lastRecordNanos = now
-                recordedSize = targetSize
-                recordedPosition = cropOffset
-                recordedVersion = version
-            }
-            ownLayer.topLeft =
-                if (pad != 0f) IntOffset(-pad.toInt(), -pad.toInt()) else IntOffset.Zero
-            drawRecordedBackdrop()
-            exportDraw = { drawRecordedBackdrop() }
-            recordedThisDraw = cropRecorded
-            lastSharedRect = rect
-        }
-
-        if (!sharedRecorded && (sourceChanged || forceRecord) && spec.cadenceMs > 0L) {
-            scheduleRefresh((spec.cadenceMs - elapsedMs).coerceIn(16, spec.cadenceMs))
-        }
-        // Static shared source: version listener wakes, no idle check.
-        return true
-    }
+    private fun DrawScope.drawSharedBackdrop(): Boolean = drawSharedBackdropImpl(this)
 
     /** Blit this surface's window of the shared copy, scaled back up. */
-    private fun DrawScope.drawSharedCrop(layer: GraphicsLayer, union: Rect, origin: Offset) {
-        val canvas = drawContext.canvas
-        canvas.save()
-        canvas.translate(union.left - origin.x, union.top - origin.y)
-        val scale = backdropScale
-        if (scale != 1f) canvas.scale(1f / scale, 1f / scale)
-        drawLayer(layer)
-        canvas.restore()
-    }
+    private fun DrawScope.drawSharedCrop(layer: GraphicsLayer, union: Rect, origin: Offset) =
+        drawSharedCropImpl(this, layer, union, origin)
 
     private fun DrawScope.recordShared(
         entry: SharedBlurEntry,
@@ -629,47 +337,12 @@ internal class DrawBackdropNode(
         target: Rect,
         version: Long,
         now: Long
-    ) {
-        val graphicsContext = requireGraphicsContext()
-        val layer = entry.layer ?: graphicsContext.createGraphicsLayer().also {
-            entry.layer = it
-            entry.layerContext = graphicsContext
-        }
-        if (entry.appliedEffects !== spec.effects) {
-            entry.effectScope.density = effectScope.density
-            entry.effectScope.fontScale = effectScope.fontScale
-            entry.effectScope.layoutDirection = effectScope.layoutDirection
-            entry.effectScope.size = Size(target.width * backdropScale, target.height * backdropScale)
-            entry.effectScope.apply(spec.effects)
-            layer.renderEffect = entry.effectScope.renderEffect
-            entry.appliedEffects = spec.effects
-        }
-        val scale = backdropScale
-        val layerSize = IntSize(
-            ceil(target.width * scale).toInt().coerceAtLeast(1),
-            ceil(target.height * scale).toInt().coerceAtLeast(1)
-        )
-        recordLayer(this@DrawBackdropNode, layer, size = layerSize) {
-            val canvas = drawContext.canvas
-            canvas.translate((origin.x - target.left) * scale, (origin.y - target.top) * scale)
-            if (scale != 1f) canvas.scale(scale, scale)
-            with(layerBackdrop) {
-                drawBackdrop(density = effectScope, coordinates = coordinates, layerBlock = null)
-            }
-        }
-        entry.recordedUnion = target
-        entry.recordedVersion = version
-        entry.lastRecordNanos = now
-        lastAnyRecordNanos = now
-    }
+    ) = recordSharedImpl(this, entry, spec, layerBackdrop, coordinates, origin, target, version, now)
 
     private fun obtainSharedEntry(
         layerBackdrop: LayerBackdrop,
         spec: SharedBlurSpec
-    ): SharedBlurEntry {
-        val key = layerBackdrop to spec.key
-        return sharedBlurEntries.getOrPut(key) { SharedBlurEntry(layerBackdrop, spec.key) }
-    }
+    ): SharedBlurEntry = obtainSharedEntryImpl(layerBackdrop, spec)
 
     override fun MeasureScope.measure(
         measurable: Measurable,
@@ -735,7 +408,7 @@ internal class DrawBackdropNode(
         observeReads { updateEffects() }
     }
 
-    private fun setUsingShared(value: Boolean) {
+    internal fun setUsingShared(value: Boolean) {
         if (usingShared == value) return
         usingShared = value
         refreshEffects()

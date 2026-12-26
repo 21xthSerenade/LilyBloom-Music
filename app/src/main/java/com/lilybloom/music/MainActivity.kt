@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -20,58 +19,29 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.data.AppUpdateChecker
 import com.lilybloom.music.data.listentogether.ListenTogether
-import com.lilybloom.music.data.NerdStats
-import com.lilybloom.music.data.model.BrowseType
-import com.lilybloom.music.data.model.LikeStatus
-import com.lilybloom.music.data.model.ShelfItem
-import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.VolumeHud
 import com.lilybloom.music.ui.navigation.AppRoute
-import com.lilybloom.music.playback.OriginalVersion
 import com.lilybloom.music.playback.PlayerDeepLink
-import com.lilybloom.music.playback.QueueShuffle
 import com.lilybloom.music.playback.autoplayEnabledFor
-import com.lilybloom.music.playback.QueueScreenUndo
-import com.lilybloom.music.download.Downloads
-import com.lilybloom.music.data.PlaylistCoverStore
-import com.lilybloom.music.ui.components.withPlaylistCover
-import com.lilybloom.music.ui.components.withPlaylistCovers
-import com.lilybloom.music.playback.rememberMediaController
-import com.lilybloom.music.playback.rememberPlayerState
 import com.lilybloom.music.ui.MainViewModel
 import com.lilybloom.music.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
-import com.lilybloom.music.ui.components.QueueActionNotice
-import com.lilybloom.music.ui.player.GlassStageUiState
-import com.lilybloom.music.ui.player.LyricsTranslationStateHolder
-import com.lilybloom.music.ui.player.PlayerSurface
-import com.lilybloom.music.data.lyrics.LyricsTranslation
-import com.lilybloom.music.ui.player.MusicVideoEngine
 import com.lilybloom.music.ui.player.PlayerSheetMotion
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableStateListOf
 import com.lilybloom.music.ui.player.PlayerDock
-import com.lilybloom.music.data.OfflinePlaylists
-import com.lilybloom.music.data.toGroup
-import com.lilybloom.music.data.settings.LibraryViewType
-import com.lilybloom.music.data.settings.LocalMusicSort
-import com.lilybloom.music.data.settings.SongSort
 import com.lilybloom.music.ui.replay.ReplayStoryPage
 import com.lilybloom.music.ui.theme.SystemBarIcons
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -217,342 +187,16 @@ internal fun LilyBloomApp(
             showUpdateDialog = true
         }
     }
-    val queryState = viewModel.query.collectAsStateWithLifecycle()
-    val query by queryState
-    val resultsState = viewModel.results.collectAsStateWithLifecycle()
-    val results by resultsState
-    val exploreStateState = viewModel.explore.collectAsStateWithLifecycle()
-    val exploreState by exploreStateState
-    val mixesStateState = viewModel.mixes.collectAsStateWithLifecycle()
-    val mixesState by mixesStateState
-    val selectedMoodGenreState = viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
-    val selectedMoodGenre by selectedMoodGenreState
-    val moodGenreShelvesState = viewModel.moodGenreShelves.collectAsStateWithLifecycle()
-    val moodGenreShelves by moodGenreShelvesState
-    val libraryStateState = viewModel.library.collectAsStateWithLifecycle()
-    val libraryState by libraryStateState
-    val filterState = viewModel.filter.collectAsStateWithLifecycle()
-    val filter by filterState
-    val searchSourceState = viewModel.searchSource.collectAsStateWithLifecycle()
-    val searchSource by searchSourceState
-    val libraryResultsState = viewModel.libraryResults.collectAsStateWithLifecycle()
-    val libraryResults by libraryResultsState
-    val addonResultsState = viewModel.addonResults.collectAsStateWithLifecycle()
-    val addonResults by addonResultsState
-    val addonCeiling = collectAddonCeiling()
-    val signedInState = viewModel.signedIn.collectAsStateWithLifecycle()
-    val signedIn by signedInState
-    val activeJamInviteCodeState = rememberSaveable { mutableStateOf<String?>(null) }
-    var activeJamInviteCode by activeJamInviteCodeState
-    val activeJamInviteServerState = rememberSaveable { mutableStateOf<String?>(null) }
-    var activeJamInviteServer by activeJamInviteServerState
-    RevealEffects(
-        signedIn = signedIn,
-        activeJamInviteCode = activeJamInviteCode,
-        onJamInvite = { code, server ->
-            activeJamInviteCode = code
-            activeJamInviteServer = server
-            dismissPlayer()
-            replayStory = null
-            showReplayShare = false
-            webSession = null
-            navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
-        },
-        onFloatingSettings = {
-            dismissPlayer()
-            replayStory = null
-            showReplayShare = false
-            webSession = null
-            navigator.reset(AppRoute.Settings)
-        },
-        onSignedInInvite = {
-            navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
-        },
+    val librarySearch = rememberLibrarySearchState(
+        viewModel = viewModel, detail = detail, topDetail = topDetail,
+        dismissPlayer = dismissPlayer, replayStoryState = replayStoryState,
+        showReplayShareState = showReplayShareState, webSessionState = webSessionState,
+        navigator = navigator,
     )
-    val accountState = viewModel.account.collectAsStateWithLifecycle()
-    val account by accountState
-    val selectedChannelNameState = viewModel.selectedChannelName.collectAsStateWithLifecycle()
-    val selectedChannelName by selectedChannelNameState
-    val googleAccountsState = viewModel.googleAccounts.collectAsStateWithLifecycle()
-    val googleAccounts by googleAccountsState
-    val activeAccountIdState = viewModel.activeAccountId.collectAsStateWithLifecycle()
-    val activeAccountId by activeAccountIdState
-    val activeProfileIdState = viewModel.activeProfileId.collectAsStateWithLifecycle()
-    val activeProfileId by activeProfileIdState
-    val historyStateState = viewModel.history.collectAsStateWithLifecycle()
-    val historyState by historyStateState
-    val lyricsSnapshotRaw by viewModel.lyricsSnapshot.collectAsStateWithLifecycle()
-    val searchHistoryState = viewModel.searchHistory.collectAsStateWithLifecycle()
-    val searchHistory by searchHistoryState
-    val searchSuggestionsState = viewModel.suggestions.collectAsStateWithLifecycle()
-    val searchSuggestions by searchSuggestionsState
-    val searchLoadingMoreState = viewModel.searchLoadingMore.collectAsStateWithLifecycle()
-    val searchLoadingMore by searchLoadingMoreState
-    val searchScrollResetState = viewModel.searchScrollReset.collectAsStateWithLifecycle()
-    val searchScrollReset by searchScrollResetState
-    val releaseLibraryState = viewModel.releaseLibrary.collectAsStateWithLifecycle()
-    val releaseLibrary by releaseLibraryState
-    val isLocalDetail = detail?.browseId.isDeviceFolder()
-    val isReleaseDetail = detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST
-    val detailSongSorts by AppSettings.detailSongSorts.collectAsStateWithLifecycle()
-    val songSort = topDetail?.browseId?.let { detailSongSorts[it] } ?: SongSort.DEFAULT
-    val songSortMenuOpenState = remember { mutableStateOf(false) }
-    var songSortMenuOpen by songSortMenuOpenState
-    val downloadedMusicSort by AppSettings.downloadedMusicSort.collectAsStateWithLifecycle()
-    val localMusicSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
-    val downloadedMusicViewType by AppSettings.downloadedMusicViewType.collectAsStateWithLifecycle()
-    val localMusicViewType by AppSettings.localMusicViewType.collectAsStateWithLifecycle()
-    val folderSortOf: (String) -> LocalMusicSort = { id ->
-        if (id == "local:downloads") downloadedMusicSort else localMusicSort
-    }
-    val folderViewTypeOf: (String) -> LibraryViewType = { id ->
-        if (id == "local:downloads") downloadedMusicViewType else localMusicViewType
-    }
-    val folderMenuOpenState = remember { mutableStateOf(false) }
-    var folderMenuOpen by folderMenuOpenState
-    val detailSearchingState = rememberSaveable(topDetail?.browseId) { mutableStateOf(false) }
-    var detailSearching by detailSearchingState
-    val likeStatuses by viewModel.likeStatuses.collectAsStateWithLifecycle()
-    val offlineLiked by OfflinePlaylists.liked.collectAsStateWithLifecycle()
-    val offlinePlaylistsState = OfflinePlaylists.playlists.collectAsStateWithLifecycle()
-    val offlinePlaylists by offlinePlaylistsState
-    val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
-    val likeStatusOf: (Song) -> LikeStatus = { song ->
-        val uri = song.localUri
-        when {
-            uri != null -> if (uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
-            else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
-        }
-    }
-    val toggleLikeOf: (Song) -> Unit = { song ->
-        if (song.localUri != null) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
-    }
-    val pinnedToOriginalState = OriginalVersion.pinned.collectAsStateWithLifecycle()
-    val pinnedToOriginal by pinnedToOriginalState
-    val qualityUpgradesInFlightState = NerdStats.racingLossless.collectAsStateWithLifecycle()
-    val qualityUpgradesInFlight by qualityUpgradesInFlightState
-    val playlistsState = viewModel.playlists.collectAsStateWithLifecycle()
-    val playlists by playlistsState
-    val playlistsLoadingState = viewModel.playlistsLoading.collectAsStateWithLifecycle()
-    val playlistsLoading by playlistsLoadingState
-    val coverVersions by PlaylistCoverStore.versions.collectAsStateWithLifecycle()
-    val libraryStateWithCovers = remember(libraryState, coverVersions) {
-        libraryState.withPlaylistCovers()
-    }
-
-    val savedDownloads by Downloads.saved.collectAsStateWithLifecycle()
-    val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
-    val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
-    val webdavUrlState = AppSettings.webdavUrl.collectAsStateWithLifecycle()
-    val webdavUrl by webdavUrlState
-    val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
-    val librarySortState = AppSettings.librarySort.collectAsStateWithLifecycle()
-    val librarySort by librarySortState
-    val savedCollectionsState = Downloads.collections.collectAsStateWithLifecycle()
-    val savedCollections by savedCollectionsState
-    val downloadedReleases = remember(savedCollections, savedDownloads) {
-        Downloads.savedReleases()
-    }
-    val localPlaylistsState = com.lilybloom.music.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
-    val localPlaylists by localPlaylistsState
-    val localPlaylistSubtitles = localPlaylists.map { playlist ->
-        stringResource(R.string.local_playlist_subtitle, playlist.songs.size)
-    }
-    val localPlaylistItems = remember(localPlaylists, localPlaylistSubtitles, coverVersions) {
-        localPlaylists.mapIndexed { index, playlist ->
-            ShelfItem(
-                title = playlist.title,
-                subtitle = localPlaylistSubtitles[index],
-                thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
-                videoId = null,
-                browseId = playlist.browseId,
-            ).withPlaylistCover()
-        }
-    }
-    val downloadIdFor: (String?) -> String? = { id ->
-        id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { it in savedCollections }
-    }
-    LocalDetailReloadEffects(
-        viewModel = viewModel,
-        topDetail = topDetail,
-        savedDownloads = savedDownloads,
-        savedCollections = savedCollections,
-        offlinePlaylists = offlinePlaylists,
-        localMusicFolderUri = localMusicFolderUri,
-        filterNonMusicAudio = filterNonMusicAudio,
-        webdavUrl = webdavUrl,
-        smbHost = smbHost,
-    )
-    val controller = rememberMediaController()
-    val player = rememberPlayerState(controller)
-
-    val studioFullScreen = route is AppRoute.Poster || route is AppRoute.LyricVideo
-    val roomFullScreen = route == AppRoute.ListenTogether && partyState.inParty
-    var pausedByStudio by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(studioFullScreen, controller) {
-        val c = controller ?: return@LaunchedEffect
-        if (studioFullScreen) {
-            if (!partyState.controlsLocked && c.playWhenReady) {
-                pausedByStudio = c.currentMediaItem?.mediaId
-                c.pause()
-            }
-        } else if (pausedByStudio != null) {
-            val stopped = pausedByStudio
-            pausedByStudio = null
-            if (c.currentMediaItem?.mediaId == stopped) c.play()
-        }
-    }
-    val queueUndoState = QueueScreenUndo.notice.collectAsStateWithLifecycle()
-    val queueUndo by queueUndoState
-    DisposableEffect(controller) {
-        MusicVideoEngine.attach(controller)
-        onDispose { MusicVideoEngine.attach(null) }
-    }
-    val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
-    val playPauseBusy = player.isLoading || awaitingPartyStart
-    val controlsLocked = partyState.controlsLocked
-    val queueNoticeState = remember { mutableStateOf<QueueActionNotice?>(null) }
-    var queueNotice by queueNoticeState
-    var queueNoticeId by remember { mutableIntStateOf(0) }
-    val queueUndoNoticeState = remember { mutableStateOf<QueueActionNotice?>(null) }
-    var queueUndoNotice by queueUndoNoticeState
-    LaunchedEffect(queueUndo) {
-        queueUndoNotice = queueUndo?.let { notice ->
-            queueNoticeId += 1
-            QueueActionNotice(queueNoticeId, notice.message)
-        }
-    }
-    val showQueueNotice: (String) -> Unit = { message ->
-        queueNoticeId += 1
-        queueNotice = QueueActionNotice(queueNoticeId, message)
-    }
-    LaunchedEffect(queueNotice?.id) {
-        val shown = queueNotice ?: return@LaunchedEffect
-        delay(3_000)
-        if (queueNotice?.id == shown.id) queueNotice = null
-    }
-    val hostOnlyMessage = stringResource(R.string.listen_together_host_only_notice)
-    val showHostOnlyNotice: () -> Unit = { showQueueNotice(hostOnlyMessage) }
-
-    /** Whether the host has taken the music, and say so if they have. */
-    val refusedByHost: () -> Boolean = {
-        val locked = ListenTogether.state.value.controlsLocked
-        if (locked) showHostOnlyNotice()
-        locked
-    }
-
-    /** The one play/pause every surface presses. */
-    val togglePlayPause: () -> Unit = {
-        controller?.let { c ->
-            val party = ListenTogether.state.value
-            if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
-                showHostOnlyNotice()
-            } else if (c.isPlaying) {
-                c.pause()
-            } else {
-                c.play()
-            }
-        }
-    }
-    val shuffleEnabledState = QueueShuffle.enabled.collectAsStateWithLifecycle()
-    val shuffleEnabled by shuffleEnabledState
-    val versionContext = LocalContext.current
-    val missingVersions = remember { mutableStateListOf<String>() }
-    val convertedFromVideoState = remember { mutableStateOf<Song?>(null) }
-    var convertedFromVideo by convertedFromVideoState
-    val convertedAudioIdState = remember { mutableStateOf<String?>(null) }
-    var convertedAudioId by convertedAudioIdState
-    val switchingAudioVersionState = remember { mutableStateOf(false) }
-    var switchingAudioVersion by switchingAudioVersionState
-    val keepVideoIdState = remember { mutableStateOf<String?>(null) }
-    var keepVideoId by keepVideoIdState
-    val convertedFromAudioState = remember { mutableStateOf<Song?>(null) }
-    var convertedFromAudio by convertedFromAudioState
-    val convertedVideoIdState = remember { mutableStateOf<String?>(null) }
-    var convertedVideoId by convertedVideoIdState
-    val optimisticVersionSongState = remember { mutableStateOf<Song?>(null) }
-    var optimisticVersionSong by optimisticVersionSongState
-    val pendingVersionSourceIdState = remember { mutableStateOf<String?>(null) }
-    var pendingVersionSourceId by pendingVersionSourceIdState
-    val pendingVersionTargetIdState = remember { mutableStateOf<String?>(null) }
-    var pendingVersionTargetId by pendingVersionTargetIdState
-    val pendingVersionIsVideoState = remember { mutableStateOf<Boolean?>(null) }
-    var pendingVersionIsVideo by pendingVersionIsVideoState
-    val versionCheckingState = remember { mutableStateOf(false) }
-    var versionChecking by versionCheckingState
-    // Which surface asked for the switch; only it shows the optimistic row.
-    val versionOriginState = remember { mutableStateOf<PlayerSurface?>(null) }
-    var versionOrigin by versionOriginState
-    // Surface-local UI state, retained while the other surface is up.
-    val portraitLyricsState = remember { LyricsTranslationStateHolder() }
-    val glassStageUiState = remember { GlassStageUiState() }
-
-    val restoredPair by viewModel.versionPair.collectAsStateWithLifecycle()
-    LaunchedEffect(
-        restoredPair?.generation, player.song?.videoId, player.song?.queueEntryId,
-    ) {
-        val pair = restoredPair ?: return@LaunchedEffect
-        val current = player.song ?: return@LaunchedEffect
-        val currentId = current.videoId
-        if (!pair.involves(currentId)) return@LaunchedEffect
-        // The pair belongs to one queue entry; a duplicate row elsewhere
-        // never inherits its artwork, labels, or return path.
-        if (pair.original.queueEntryId == null ||
-            pair.original.queueEntryId != current.queueEntryId
-        ) {
-            return@LaunchedEffect
-        }
-        if (currentId == pair.counterpartId && pair.original.isVideoOrigin) {
-            convertedFromVideo = pair.original; convertedAudioId = currentId
-        } else if (currentId == pair.counterpartId) {
-            convertedFromAudio = pair.original; convertedVideoId = currentId
-        }
-    }
-    val syncedLyricsEnabled by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
-    val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
-    val lyricsSourceOrder by AppSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
-    val prioritizeSyllableSync by AppSettings.prioritizeSyllableSync.collectAsStateWithLifecycle()
-    val lyricsOwnerIdState = remember { mutableStateOf<String?>(null) }
-    var lyricsOwnerId by lyricsOwnerIdState
-    // Audio/Video pair identity, kept both ways so returning never refetches.
-    val pairStateState = viewModel.versionPair.collectAsStateWithLifecycle()
-    val pairState by pairStateState
-    val lyricsPair = pairState?.let { it.original to it.counterpartId }
-    // One gated snapshot for both surfaces; stale documents never draw.
-    val lyricsSnapshot = lyricsSnapshotRaw.forPlaying(
-        playingId = player.song?.videoId,
-        playingEntryId = player.song?.queueEntryId,
-        pairOriginalId = pairState?.original?.videoId,
-        pairCounterpartId = pairState?.counterpartId,
-        pairEntryId = pairState?.original?.queueEntryId,
-    )
-    val lyrics = lyricsSnapshot.lines
-    val lyricsSource = lyricsSnapshot.source
-    val lyricsChecked = lyricsSnapshot.checked
-    val lyricsProviderStates = lyricsSnapshot.providerStates
-    // Document identity, shared by both surfaces' sub-lyrics state.
-    val lyricsIdentity = remember(lyrics) {
-        lyrics?.takeIf { it.isNotEmpty() }
-            ?.let { LyricsTranslation.subLyricsIdentity("", it) }
-    }
-    val lyricsSettingsKeyState = remember { mutableStateOf<String?>(null) }
-    var lyricsSettingsKey by lyricsSettingsKeyState
-    LyricsLoadEffect(
-        viewModel = viewModel,
-        player = player,
-        syncedLyricsEnabled = syncedLyricsEnabled,
-        lyricsSources = lyricsSources,
-        lyricsSourceOrder = lyricsSourceOrder,
-        prioritizeSyllableSync = prioritizeSyllableSync,
-        lyrics = lyrics,
-        lyricsChecked = lyricsChecked,
-        lyricsPair = lyricsPair,
-        lyricsOwnerIdState = lyricsOwnerIdState,
-        lyricsSettingsKeyState = lyricsSettingsKeyState,
-        convertedFromAudioState = convertedFromAudioState,
-        convertedVideoIdState = convertedVideoIdState,
-        convertedFromVideoState = convertedFromVideoState,
-        convertedAudioIdState = convertedAudioIdState,
+    val playerShell = rememberPlayerShellState(route = route, partyState = partyState)
+    val versionLyrics = rememberVersionLyricsState(
+        viewModel = viewModel, player = playerShell.player,
+        lyricsSnapshotRaw = librarySearch.lyricsSnapshotRaw,
     )
 
     val (
@@ -600,64 +244,64 @@ internal fun LilyBloomApp(
         viewModel = viewModel,
         navigator = navigator,
         selectedTab = selectedTab,
-        selectedMoodGenre = selectedMoodGenre,
+        selectedMoodGenre = librarySearch.selectedMoodGenre,
         route = route,
         detail = detail,
         topDetail = topDetail,
         detailStack = detailStack,
-        signedIn = signedIn,
-        account = account,
+        signedIn = librarySearch.signedIn,
+        account = librarySearch.account,
         replayLandingPage = replayLandingPage,
     )
 
     val playbackActions = buildPlaybackActions(
         context = context,
-        versionContext = versionContext,
+        versionContext = versionLyrics.versionContext,
         scope = scope,
         viewModel = viewModel,
-        missingVersions = missingVersions,
-        refusedByHost = refusedByHost,
-        showQueueNotice = showQueueNotice,
-        controller = controller,
-        player = player,
+        missingVersions = versionLyrics.missingVersions,
+        refusedByHost = playerShell.refusedByHost,
+        showQueueNotice = playerShell.showQueueNotice,
+        controller = playerShell.controller,
+        player = playerShell.player,
         partyState = partyState,
         topPicks = topPicks,
         queueLabel = queueLabel,
         activeRadioSeedState = activeRadioSeedState,
-        convertedAudioIdState = convertedAudioIdState,
-        convertedFromAudioState = convertedFromAudioState,
-        convertedFromVideoState = convertedFromVideoState,
-        convertedVideoIdState = convertedVideoIdState,
-        keepVideoIdState = keepVideoIdState,
-        optimisticVersionSongState = optimisticVersionSongState,
-        pendingVersionIsVideoState = pendingVersionIsVideoState,
-        pendingVersionSourceIdState = pendingVersionSourceIdState,
-        pendingVersionTargetIdState = pendingVersionTargetIdState,
+        convertedAudioIdState = versionLyrics.convertedAudioIdState,
+        convertedFromAudioState = versionLyrics.convertedFromAudioState,
+        convertedFromVideoState = versionLyrics.convertedFromVideoState,
+        convertedVideoIdState = versionLyrics.convertedVideoIdState,
+        keepVideoIdState = versionLyrics.keepVideoIdState,
+        optimisticVersionSongState = versionLyrics.optimisticVersionSongState,
+        pendingVersionIsVideoState = versionLyrics.pendingVersionIsVideoState,
+        pendingVersionSourceIdState = versionLyrics.pendingVersionSourceIdState,
+        pendingVersionTargetIdState = versionLyrics.pendingVersionTargetIdState,
         playRequestGenerationState = playRequestGenerationState,
-        switchingAudioVersionState = switchingAudioVersionState,
-        versionCheckingState = versionCheckingState,
-        versionOriginState = versionOriginState,
+        switchingAudioVersionState = versionLyrics.switchingAudioVersionState,
+        versionCheckingState = versionLyrics.versionCheckingState,
+        versionOriginState = versionLyrics.versionOriginState,
     )
     PendingVersionEffects(
         playbackActions = playbackActions,
         viewModel = viewModel,
-        player = player,
-        pairStateState = pairStateState,
-        pendingVersionTargetIdState = pendingVersionTargetIdState,
-        pendingVersionSourceIdState = pendingVersionSourceIdState,
-        optimisticVersionSongState = optimisticVersionSongState,
+        player = playerShell.player,
+        pairStateState = versionLyrics.pairStateState,
+        pendingVersionTargetIdState = versionLyrics.pendingVersionTargetIdState,
+        pendingVersionSourceIdState = versionLyrics.pendingVersionSourceIdState,
+        optimisticVersionSongState = versionLyrics.optimisticVersionSongState,
         activeRadioSeedState = activeRadioSeedState,
-        keepVideoIdState = keepVideoIdState,
-        convertedAudioIdState = convertedAudioIdState,
-        convertedVideoIdState = convertedVideoIdState,
-        convertedFromVideoState = convertedFromVideoState,
-        convertedFromAudioState = convertedFromAudioState,
-        switchingAudioVersionState = switchingAudioVersionState,
+        keepVideoIdState = versionLyrics.keepVideoIdState,
+        convertedAudioIdState = versionLyrics.convertedAudioIdState,
+        convertedVideoIdState = versionLyrics.convertedVideoIdState,
+        convertedFromVideoState = versionLyrics.convertedFromVideoState,
+        convertedFromAudioState = versionLyrics.convertedFromAudioState,
+        switchingAudioVersionState = versionLyrics.switchingAudioVersionState,
     )
 
     // ---- Links from outside the app ----
     ExternalLinksHost(
-        controller = controller,
+        controller = playerShell.controller,
         viewModel = viewModel,
         navigator = navigator,
         dismissPlayer = dismissPlayer,
@@ -672,14 +316,14 @@ internal fun LilyBloomApp(
 
     val tail = rememberSurfaceTailState(
         viewModel = viewModel, context = context, menus = menus,
-        downloadIdFor = downloadIdFor, navigator = navigator, player = player,
-        controller = controller, scope = scope, showQueueNotice = showQueueNotice,
+        downloadIdFor = librarySearch.downloadIdFor, navigator = navigator, player = playerShell.player,
+        controller = playerShell.controller, scope = scope, showQueueNotice = playerShell.showQueueNotice,
         topDetail = topDetail, route = route, detail = detail,
         replayStory = replayStory, showReplayShare = showReplayShare,
         selectedTab = selectedTab, replayEntryId = replayEntryId,
         yearStoryOpen = yearStoryOpen, onYearStoryOpen = { yearStoryOpen = true },
         showNowPlaying = showNowPlaying, detailStack = detailStack,
-        selectedMoodGenre = selectedMoodGenre,
+        selectedMoodGenre = librarySearch.selectedMoodGenre,
         onSelectedTabChange = { selectedTab = it },
     )
 
@@ -706,30 +350,30 @@ internal fun LilyBloomApp(
             homeFeed.topPicksLoadingState, showUpdateDialogState, updateNotice,
         ),
         library = LibraryPart(
-            queryState, resultsState, exploreStateState, mixesStateState,
-            selectedMoodGenreState, moodGenreShelvesState, libraryStateState, filterState,
-            searchSourceState, libraryResultsState, addonResultsState, addonCeiling,
-            signedInState, activeJamInviteCodeState, activeJamInviteServerState, accountState,
-            selectedChannelNameState, googleAccountsState, activeAccountIdState, activeProfileIdState,
-            historyStateState, searchHistoryState, searchSuggestionsState, searchLoadingMoreState,
-            searchScrollResetState, releaseLibraryState, isLocalDetail, isReleaseDetail,
-            songSort, songSortMenuOpenState, folderSortOf, folderViewTypeOf,
-            folderMenuOpenState, detailSearchingState, offlinePlaylistsState, offlinePlaylistGroups,
-            likeStatusOf, toggleLikeOf, pinnedToOriginalState, qualityUpgradesInFlightState,
-            playlistsState, playlistsLoadingState, webdavUrlState, librarySortState,
-            savedCollectionsState, downloadedReleases, localPlaylistsState, localPlaylistItems,
-            downloadIdFor,
+            librarySearch.queryState, librarySearch.resultsState, librarySearch.exploreStateState, librarySearch.mixesStateState,
+            librarySearch.selectedMoodGenreState, librarySearch.moodGenreShelvesState, librarySearch.libraryStateState, librarySearch.filterState,
+            librarySearch.searchSourceState, librarySearch.libraryResultsState, librarySearch.addonResultsState, librarySearch.addonCeiling,
+            librarySearch.signedInState, librarySearch.activeJamInviteCodeState, librarySearch.activeJamInviteServerState, librarySearch.accountState,
+            librarySearch.selectedChannelNameState, librarySearch.googleAccountsState, librarySearch.activeAccountIdState, librarySearch.activeProfileIdState,
+            librarySearch.historyStateState, librarySearch.searchHistoryState, librarySearch.searchSuggestionsState, librarySearch.searchLoadingMoreState,
+            librarySearch.searchScrollResetState, librarySearch.releaseLibraryState, librarySearch.isLocalDetail, librarySearch.isReleaseDetail,
+            librarySearch.songSort, librarySearch.songSortMenuOpenState, librarySearch.folderSortOf, librarySearch.folderViewTypeOf,
+            librarySearch.folderMenuOpenState, librarySearch.detailSearchingState, librarySearch.offlinePlaylistsState, librarySearch.offlinePlaylistGroups,
+            librarySearch.likeStatusOf, librarySearch.toggleLikeOf, librarySearch.pinnedToOriginalState, librarySearch.qualityUpgradesInFlightState,
+            librarySearch.playlistsState, librarySearch.playlistsLoadingState, librarySearch.webdavUrlState, librarySearch.librarySortState,
+            librarySearch.savedCollectionsState, librarySearch.downloadedReleases, librarySearch.localPlaylistsState, librarySearch.localPlaylistItems,
+            librarySearch.downloadIdFor,
         ),
         playerPart = PlayerPart(
-            controller, player, studioFullScreen, roomFullScreen,
-            queueUndoState, playPauseBusy, controlsLocked, queueNoticeState,
-            queueUndoNoticeState, showQueueNotice, showHostOnlyNotice, refusedByHost,
-            togglePlayPause, shuffleEnabledState, versionContext, missingVersions,
-            convertedFromVideoState, convertedAudioIdState, switchingAudioVersionState, keepVideoIdState,
-            convertedFromAudioState, convertedVideoIdState, optimisticVersionSongState, pendingVersionSourceIdState,
-            pendingVersionTargetIdState, pendingVersionIsVideoState, versionCheckingState, versionOriginState,
-            portraitLyricsState, glassStageUiState, lyrics, lyricsSource,
-            lyricsChecked, lyricsProviderStates, lyricsIdentity,
+            playerShell.controller, playerShell.player, playerShell.studioFullScreen, playerShell.roomFullScreen,
+            playerShell.queueUndoState, playerShell.playPauseBusy, playerShell.controlsLocked, playerShell.queueNoticeState,
+            playerShell.queueUndoNoticeState, playerShell.showQueueNotice, playerShell.showHostOnlyNotice, playerShell.refusedByHost,
+            playerShell.togglePlayPause, playerShell.shuffleEnabledState, versionLyrics.versionContext, versionLyrics.missingVersions,
+            versionLyrics.convertedFromVideoState, versionLyrics.convertedAudioIdState, versionLyrics.switchingAudioVersionState, versionLyrics.keepVideoIdState,
+            versionLyrics.convertedFromAudioState, versionLyrics.convertedVideoIdState, versionLyrics.optimisticVersionSongState, versionLyrics.pendingVersionSourceIdState,
+            versionLyrics.pendingVersionTargetIdState, versionLyrics.pendingVersionIsVideoState, versionLyrics.versionCheckingState, versionLyrics.versionOriginState,
+            versionLyrics.portraitLyricsState, versionLyrics.glassStageUiState, versionLyrics.lyrics, versionLyrics.lyricsSource,
+            versionLyrics.lyricsChecked, versionLyrics.lyricsProviderStates, versionLyrics.lyricsIdentity,
         ),
         surface = SurfacePart(
             homeListState, exploreListState, moodGenreListState, libraryListState,
@@ -740,7 +384,7 @@ internal fun LilyBloomApp(
             detailListStates, localFolderStates, pageStates, pageKeysSeen,
             detailScrolled, radioLabel, searchLabel, historyLabel,
             replayLabel, queueLabel, tabs, scope,
-            { songs -> uploadSongsToWebDav(context, scope, showQueueNotice, topDetail, viewModel, songs) },
+            { songs -> uploadSongsToWebDav(context, scope, playerShell.showQueueNotice, topDetail, viewModel, songs) },
             { browseId, name, subtitle, type, artwork ->
                 openDetailByName(context, viewModel, scope, browseId, name, subtitle, type, artwork)
             }, tail.browseMenuActions.onBrowseLongPress, tail.browseMenuActions.shelfSong,

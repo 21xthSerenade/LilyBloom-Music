@@ -41,7 +41,7 @@ import kotlinx.serialization.json.JsonObject
 object YtMusicRepository {
 
     internal const val TAG = "LilyBloom Music"
-    private val moodGenreShelfCache = BoundedTtlCache<String, List<HomeShelf>>(64)
+    internal val moodGenreShelfCache = BoundedTtlCache<String, List<HomeShelf>>(64)
     private val audioVersionCache = BoundedTtlCache<String, Song>(256)
 
     /** Official replacement videos only; search/resolve never widen this. */
@@ -182,80 +182,31 @@ object YtMusicRepository {
     const val RECENT_TITLE = "Recents"
 
 
-    /** The server-defined mood and genre categories used by Explore. */
-    suspend fun moodAndGenres(): Result<List<MoodGenreSection>> = call("moods-and-genres") {
-        InnertubeParser.parseMoodAndGenres(Innertube.browse("FEmusic_moods_and_genres"))
-    }
+    suspend fun moodAndGenres(): Result<List<MoodGenreSection>> = moodAndGenresImpl()
 
-    /** The playlist shelves behind one mood/genre category. */
-    suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> {
-        val key = "$browseId:${params.orEmpty()}"
-        moodGenreShelfCache.get(key)?.let { return Result.success(it) }
-        return call("mood-genre:$browseId") {
-            InnertubeParser.parseHome(Innertube.browse(browseId, params))
-        }.also { result -> result.getOrNull()?.let { moodGenreShelfCache.put(key, it, MOOD_CACHE_TTL_MS) } }
-    }
-
+    suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> =
+        moodGenreShelvesImpl(browseId, params)
     /** A category card borrows the first real cover from the playlists it opens. */
     suspend fun moodGenreArtwork(browseId: String, params: String?): Result<String?> =
-        moodGenreShelves(browseId, params).map { shelves ->
-            shelves.asSequence().flatMap { it.items.asSequence() }
-                .mapNotNull(ShelfItem::thumbnailUrl)
-                .firstOrNull()
-        }
-
+        moodGenreArtworkImpl(browseId, params)
     /** One page of a search response, with the token for its next page if present. */
     data class SearchPage(
         val rows: List<SearchResult>,
         val continuation: String?,
     )
 
-    /** Fetches only the first search page. */
     suspend fun searchPage(query: String, filter: SearchFilter, anonymous: Boolean = true): Result<SearchPage> =
-        call("search:${filter.name}") {
-            InnertubeParser.parseSearchPage(
-                Innertube.search(query, filter.params, anonymous),
-                includeVideos = filter == SearchFilter.VIDEOS,
-            ).let { page ->
-                SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
-            }
-        }
+        searchPageImpl(query, filter, anonymous)
 
-    /** Fetches the next page of a search only when the result list needs it. */
-    suspend fun searchContinuation(token: String, filter: SearchFilter): Result<SearchPage> = call("search:continuation") {
-        InnertubeParser.parseSearchPage(
-            Innertube.searchContinuation(token),
-            includeVideos = filter == SearchFilter.VIDEOS,
-        ).let { page ->
-            SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
-        }
-    }
-
+    suspend fun searchContinuation(token: String, filter: SearchFilter): Result<SearchPage> =
+        searchContinuationImpl(token, filter)
     /** Compatibility helper for callers that need candidates but not a scrolling result screen. */
-    suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> =
-        searchPage(query, filter).map { it.rows }
-
+    suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> = searchImpl(query, filter)
 
     /** What YouTube Music would suggest completing [input] to. */
-    suspend fun searchSuggestions(input: String): Result<List<String>> =
-        call("suggest") {
-            InnertubeParser.parseSearchSuggestions(Innertube.searchSuggestions(input))
-        }
-
+    suspend fun searchSuggestions(input: String): Result<List<String>> = searchSuggestionsImpl(input)
     /** Live media results for the typeahead phase: tracks. */
-    suspend fun searchTypeahead(input: String): Result<SearchPage> =
-        call("typeahead:$input") {
-            val cards = InnertubeParser.parseSearchSuggestionEntities(Innertube.searchSuggestions(input))
-                .distinctBy { it.identityKey() }
-            if (cards.isNotEmpty()) return@call SearchPage(cards, continuation = null)
-            InnertubeParser.parseSearchPage(
-                Innertube.searchTypeahead(input),
-                includeVideos = false,
-            ).let { page ->
-                SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
-            }
-        }
-
+    suspend fun searchTypeahead(input: String): Result<SearchPage> = searchTypeaheadImpl(input)
 
     /** The catalogue (audio-only) release of a music-video upload. */
     suspend fun resolveAudio(song: Song): Song {
@@ -277,22 +228,9 @@ object YtMusicRepository {
     }
 
 
-    /** Signed-in profile for the settings header. */
-    suspend fun account(): Result<Account> = call("account") {
-        InnertubeParser.parseAccount(Innertube.accountMenu())
-            ?: error("No account details")
-    }
+    suspend fun account(): Result<Account> = accountImpl()
 
-    /** The channels this login can act as — its own, plus any brand channels. */
-    suspend fun accountChannels(): Result<List<AccountChannel>> = call("channels") {
-        val viaInnertube = runCatching {
-            InnertubeParser.parseAccountChannels(Innertube.accountsList())
-        }.onFailure { Log.w(TAG, "accounts_list unavailable: ${it.message}") }
-            .getOrNull()
-            .orEmpty()
-        if (viaInnertube.isNotEmpty()) return@call viaInnertube
-        InnertubeParser.parseAccountChannels(Innertube.accountSwitcher())
-    }
+    suspend fun accountChannels(): Result<List<AccountChannel>> = accountChannelsImpl()
 
     /** The whole library in one shot — requires a signed-in session. */
     suspend fun library(): Result<LibraryPage> = libraryImpl()

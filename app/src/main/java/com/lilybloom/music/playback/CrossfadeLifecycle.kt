@@ -56,7 +56,6 @@ import kotlin.math.sin
 import java.util.Locale
 import com.lilybloom.music.playback.CrossfadeController.Companion.MIX_VIEW_CONTEXT
 import com.lilybloom.music.playback.CrossfadeController.Companion.TAG
-import com.lilybloom.music.playback.CrossfadeController.Companion.IDLE_STEP_MS
 import com.lilybloom.music.playback.CrossfadeController.Phase
 import com.lilybloom.music.playback.CrossfadeController.Render
 import com.lilybloom.music.playback.CrossfadeController.PositionClock

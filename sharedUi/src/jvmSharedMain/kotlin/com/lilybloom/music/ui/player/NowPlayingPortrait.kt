@@ -453,30 +453,5 @@ internal fun NowPlayingPortrait(
         sleeveLayer = sleeveLayer,
         frostOff = frostOff,
     )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { playerBounds = it }
-            .then(dockHost)
-            .background(Color.Black),
-    ) {
-        val artworkMeshBackdrop = NowPlayingPortraitBackdrop(state)
-        val topScrimBrush = NowPlayingPortraitScrim(state, artworkMeshBackdrop)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(stableStatusBarInsets())
-                .navigationBarsPadding()
-                .toggleSpotifyCanvasControlsOnTap(
-                    enabled = spotifyCanvasPresentation && !mixing,
-                    onToggle = { spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen },
-                )
-                .then(skipSwipeGesture),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            NowPlayingPortraitTopStrip(state, topScrimBrush)
-            NowPlayingPortraitBody(state)
-        }
-        NowPlayingPortraitActionPill(state)
-    }
+    NowPlayingPortrait(state, dockHost)
 }

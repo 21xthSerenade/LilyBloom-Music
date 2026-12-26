@@ -176,37 +176,7 @@ internal fun BoxScope.TopChromeHost(
     }
 
     FrostedTopBar(
-        title = when (route) {
-            AppRoute.Spotify -> stringResource(R.string.spotify)
-            AppRoute.Downloads -> stringResource(R.string.downloads)
-            AppRoute.Discord -> "Discord"
-            AppRoute.History -> stringResource(R.string.history)
-            is AppRoute.LibraryShowAll -> route.shelf.title
-            is AppRoute.ArtistShelf -> route.shelf.title
-            AppRoute.Moods -> stringResource(R.string.find_your_mood)
-            AppRoute.AccountScrobbling -> stringResource(R.string.profile_title)
-            AppRoute.Sources -> stringResource(R.string.sources)
-            AppRoute.ListenTogether -> stringResource(R.string.listen_together)
-            AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
-            AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
-            AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
-            is AppRoute.Poster -> stringResource(R.string.poster_title)
-            is AppRoute.LyricVideo -> stringResource(R.string.lyric_video_title)
-            AppRoute.Equalizer -> stringResource(R.string.equalizer)
-            AppRoute.Settings -> stringResource(R.string.settings)
-            is AppRoute.SettingsSection -> stringResource(route.category.title)
-            is AppRoute.SettingsChoice -> stringResource(route.choice.title)
-            AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
-            AppRoute.Replay -> stringResource(R.string.replay)
-            null -> when {
-                detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
-                detail != null -> detail.title
-                selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                else -> tabs[selectedTab].let {
-                    if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                }
-            }
-        },
+        title = topChromeTitle(route, detail, detailActiveShelf, selectedMoodGenre, tabs, selectedTab),
         transparentBackdrop = true,
         artworkPageChrome = true,
         backButtonHazeState = hazeState,

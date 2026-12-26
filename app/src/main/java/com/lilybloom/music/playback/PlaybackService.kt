@@ -6,7 +6,6 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.widget.Toast
-import android.os.Bundle
 import android.os.SystemClock
 import kotlinx.coroutines.sync.Mutex
 import androidx.media3.common.C
@@ -22,15 +21,12 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.SessionCommand
 import com.lilybloom.music.playback.cast.CastController
 import com.lilybloom.music.playback.cast.CastPlayback
 import com.lilybloom.music.playback.cast.Speakers
 import com.lilybloom.music.playback.audio.bluetooth.BluetoothAudioTracker
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.lyrics.LyricLine
-import com.lilybloom.music.data.model.SearchResult
-import com.lilybloom.music.data.model.ShelfItem
 import java.util.concurrent.ConcurrentHashMap
 import com.lilybloom.music.data.discord.DiscordRPC
 import com.lilybloom.music.data.model.Song
@@ -60,66 +56,8 @@ class PlaybackService : MediaLibraryService() {
     /** Stable identity exposed to every MediaController; delegates change on handoff. */
     internal var sessionFacade: StableSessionPlayer? = null
 
-    internal val searchRanked = ConcurrentHashMap<String, List<SearchResult>>()
-
-    internal val searchEmptyAt = ConcurrentHashMap<String, Long>()
-
-    internal val songCache = ConcurrentHashMap<String, Song>()
-
-    /** [YtMusicRepository.home] cached briefly for Android Auto's browse tree. */
-    /** [YtMusicRepository.recents] cached for Android Auto's browse tree. */
-    internal var cachedRecents: Pair<Long, List<Song>>? = null
-
-    internal var cachedRecentsCookie: String? = null
-
-    internal val recentsMutex = Mutex()
-
-    internal val RECENTS_CACHE_TTL_MS = 30_000L
-
-    /** [YtMusicRepository.quickPicks] cached for Android Auto's browse tree. */
-    internal var cachedQuickPicks: Pair<Long, List<Song>>? = null
-
-    internal var cachedQuickPicksCookie: String? = null
-
-    internal val quickPicksMutex = Mutex()
-
-    internal val QUICK_PICKS_CACHE_TTL_MS = 60_000L
-
-    @Volatile internal var quickPicksFailedAt = Long.MIN_VALUE / 2
-
-    /** [YtMusicRepository.browseSongs] for Liked Music cached for Android Auto's browse tree. */
-    internal var cachedLiked: Pair<Long, List<Song>>? = null
-
-    internal var cachedLikedCookie: String? = null
-
-    internal var cachedLikedPage: YtMusicRepository.SongPage? = null
-
-    internal val autoBrowseContexts = LinkedHashMap<String, AutoBrowseContext>()
-
-    /** Explore's categories, per account; YouTube changes them rarely. */
-    @Volatile internal var cachedExplore: Pair<String?, List<com.lilybloom.music.data.model.MoodGenreSection>>? = null
-
-    internal val likedMutex = Mutex()
-
-    internal val LIKED_CACHE_TTL_MS = 60_000L
-
-    internal var cachedHome: Pair<Long, com.lilybloom.music.data.model.HomeFeed>? = null
-
-    internal var cachedHomeCookie: String? = null
-
-    internal val homeMutex = Mutex()
-
-    internal val HOME_CACHE_TTL_MS = 60_000L
-
-    internal val HOME_NETWORK_TIMEOUT_MS = 2_500L
-
-    internal var cachedPlaylistCards: Pair<Long, List<ShelfItem>>? = null
-
-    internal var cachedPlaylistCookie: String? = null
-
-    internal val playlistsMutex = Mutex()
-
-    internal val PLAYLISTS_CACHE_TTL_MS = 60_000L
+    /** Android Auto browse caches; see [PlaybackBrowseCacheState]. */
+    internal val browseCacheState = PlaybackBrowseCacheState()
 
     internal val audioManager by lazy { getSystemService(AudioManager::class.java) }
 
@@ -312,49 +250,7 @@ class PlaybackService : MediaLibraryService() {
     internal var partySync: PartySync? = null
 
     /** Commands exposed as the secondary buttons on the media notification. */
-    internal val boundedContextCommand = SessionCommand(ACTION_START_BOUNDED_CONTEXT, Bundle.EMPTY)
-
-    internal val clearBoundedContextCommand = SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY)
-
-    internal val favoriteCommand = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
-
-    internal val autoplayCommand = SessionCommand(ACTION_TOGGLE_AUTOPLAY, Bundle.EMPTY)
-
-    internal val shuffleCommand = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
-
-    internal val startStationCommand = SessionCommand(ACTION_START_STATION, Bundle.EMPTY)
-
-    internal val partyStartCommand = SessionCommand(ACTION_PARTY_START, Bundle.EMPTY)
-
-    internal val partyLeaveCommand = SessionCommand(ACTION_PARTY_LEAVE, Bundle.EMPTY)
-
-    internal val revertToOriginalCommand = SessionCommand(ACTION_REVERT_TO_ORIGINAL, Bundle.EMPTY)
-
-    internal val swapToVersionCommand = SessionCommand(ACTION_SWAP_TO_VERSION, Bundle.EMPTY)
-
-    internal val beginRadioQueueCommand = SessionCommand(ACTION_BEGIN_RADIO_QUEUE, Bundle.EMPTY)
-
-    internal val commitRadioQueueCommand = SessionCommand(ACTION_COMMIT_RADIO_QUEUE, Bundle.EMPTY)
-
-    internal val upgradeQualityCommand = SessionCommand(ACTION_UPGRADE_QUALITY, Bundle.EMPTY)
-
-    internal val swapVersionCommand = SessionCommand(ACTION_SWAP_VERSION, Bundle.EMPTY)
-
-    internal val queueDragCommand = SessionCommand(ACTION_QUEUE_DRAG, Bundle.EMPTY)
-
-    internal val queueMoveToUserCommand = SessionCommand(ACTION_QUEUE_MOVE_TO_USER, Bundle.EMPTY)
-
-    internal val queueReplayHistoryCommand = SessionCommand(ACTION_QUEUE_REPLAY_HISTORY, Bundle.EMPTY)
-
-    internal val queueMoveMutex = Mutex()
-
-    internal val queueRemoveUndoCommand = SessionCommand(ACTION_QUEUE_REMOVE_WITH_UNDO, Bundle.EMPTY)
-
-    internal val queueRemoveEntriesUndoCommand = SessionCommand(ACTION_QUEUE_REMOVE_ENTRIES_WITH_UNDO, Bundle.EMPTY)
-
-    internal val queueClearUndoCommand = SessionCommand(ACTION_QUEUE_CLEAR_WITH_UNDO, Bundle.EMPTY)
-
-    internal val queueUndoCommand = SessionCommand(ACTION_QUEUE_UNDO, Bundle.EMPTY)
+    internal val sessionCommandsState = PlaybackSessionCommandsState()
 
     internal var queueUndoEdit: QueueUndoEdit? = null
 

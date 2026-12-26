@@ -107,45 +107,7 @@ internal fun SettingsMiscellaneousSections(
     onWearOs: () -> Unit,
     onEditProxy: () -> Unit,
 ) {
-    if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
-        search, header = stringResource(R.string.settings_group_queue_radio),
-        category = stringResource(R.string.miscellaneous), subgroup = true,
-    ) {
-        val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
-        row(playNextOnSwipeTitle, "swipe", "queue") {
-            SettingsRow(
-                icon = SfIcons.PlaylistPlay,
-                title = playNextOnSwipeTitle,
-                subtitle = if (swipeToPlayNext) {
-                    stringResource(R.string.swipe_plays_next)
-                } else {
-                    stringResource(R.string.swipe_adds_to_queue)
-                },
-                trailing = {
-                    IosSwitch(
-                        checked = swipeToPlayNext,
-                        onCheckedChange = AppSettings::setSwipeToPlayNext,
-                    )
-                },
-                onClick = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
-            )
-        }
-        val dontRepeatSongsTitle = stringResource(R.string.dont_repeat_songs)
-        row(dontRepeatSongsTitle, "radio", "suggestions") {
-            SettingsRow(
-                icon = SfIcons.History,
-                title = dontRepeatSongsTitle,
-                subtitle = stringResource(R.string.dont_repeat_songs_subtitle),
-                trailing = {
-                    IosSwitch(
-                        checked = dontRepeatSuggestions,
-                        onCheckedChange = AppSettings::setDontRepeatSuggestions,
-                    )
-                },
-                onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
-            )
-        }
-    }
+    SettingsMiscQueueGroup(search, shows, swipeToPlayNext, dontRepeatSuggestions)
 
     if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(
         search, header = stringResource(R.string.settings_group_app_behaviour),

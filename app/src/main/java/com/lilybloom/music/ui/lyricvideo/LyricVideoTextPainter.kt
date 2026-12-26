@@ -474,40 +474,7 @@ internal fun LyricVideoPainter.drawLineRows(
         }
         baseline += lineHeight
     }
-    if (codeAtoms != null && codeCaretOverlay) {
-        codeCaretX = caretX
-        codeCaretY = caretY
-        if (caretX.isNaN()) codeCaretRowIndex = -1
-    }
-    if (!caretX.isNaN() && positionMs != null) {
-        val blink = (positionMs / 530f).toLong() % 2L == 0L
-        shapePaint.style = Paint.Style.FILL
-        shapePaint.color = ColorUtils.setAlphaComponent(
-            when {
-                codeAtoms != null -> codeTokenColor(
-                    options.codeLanguage, CodeTokenKind.FUNCTION,
-                )
-                syntax -> 0xFF6EE7B7.toInt()
-                else -> colour
-            },
-            if (codeAtoms != null) {
-                if (blink) 205 else 46
-            } else {
-                if (blink) 242 else 64
-            },
-        )
-        val caretWidth = if (codeAtoms != null) {
-            drawSize * 0.58f
-        } else {
-            (drawSize * 0.065f).coerceAtLeast(2f)
-        }
-        scratchRect2.set(
-            caretX + drawSize * 0.03f, caretY - drawSize * 0.92f,
-            caretX + drawSize * 0.03f + caretWidth,
-            caretY + drawSize * 0.12f,
-        )
-        canvas.drawRect(scratchRect2, shapePaint)
-    }
+    drawLineCaret(canvas, caretX, caretY, positionMs, codeAtoms, syntax, colour, drawSize, codeCaretOverlay)
     wordPaint.clearShadowLayer()
     wordPaint.maskFilter = null
     wordPaint.alpha = 255

@@ -192,28 +192,6 @@ internal fun NowPlayingLandscape(
     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
     val panelOpen = lyricsOpen || queueOpen
 
-    fun landscapeDockPose(): LandscapeDockPose? {
-        if (dock == null) return null
-        val t = dockT()
-        val mini = dock.miniArtOnScreen() ?: return null
-        val anchor = dockFrame.anchor ?: return null
-        val host = dockFrame.host?.takeIf { it.isAttached } ?: return null
-        val sleeve = dockFrame.landscapeArt?.takeIf { it.isAttached } ?: return null
-        val offset = (dock.offset() ?: return null).toInt().toFloat()
-        val travel = dock.sheetTravel.takeIf { it > 0f } ?: return null
-        if (sleeve.size.width <= 0) return null
-        val open = Rect(
-            offset = anchor + host.localPositionOf(sleeve, Offset.Zero),
-            size = Size(sleeve.size.width.toFloat(), sleeve.size.height.toFloat()),
-        )
-        val ride = ((mini.top - open.top) / travel).coerceIn(0f, 1f)
-        val rect = lerp(mini, open.translate(0f, offset * ride), t)
-        return LandscapeDockPose(
-            left = rect.left - anchor.x,
-            top = rect.top - anchor.y - offset,
-            scale = rect.width / open.width,
-        )
-    }
     val landscapeArtShape: () -> Shape = {
         val t = dockT()
         if (vinylSleeve && (dock == null || t >= 1f)) {
@@ -221,7 +199,7 @@ internal fun NowPlayingLandscape(
         } else if (dock == null || t >= 1f) {
             dockFrame.cornerShape(LANDSCAPE_ART_CORNER)
         } else {
-            val scale = landscapeDockPose()?.scale?.takeIf { it > 0f } ?: 1f
+            val scale = landscapeDockPose(dock, dockT, dockFrame)?.scale?.takeIf { it > 0f } ?: 1f
             dockFrame.cornerShape(lerp(dock.miniArtCorner(), LANDSCAPE_ART_CORNER, t) / scale)
         }
     }
@@ -272,7 +250,7 @@ internal fun NowPlayingLandscape(
                             },
                         )
                         .drawWithContent {
-                            val pose = if (docking()) landscapeDockPose() else null
+                            val pose = if (docking()) landscapeDockPose(dock, dockT, dockFrame) else null
                             if (pose != null) {
                                 dockFrame.portalLeft = pose.left
                                 dockFrame.portalTop = pose.top

@@ -59,7 +59,7 @@ import com.lilybloom.music.wear.WearProtocol as P
 /** Tells the watch app what is playing. */
 object WearBridge {
 
-    private const val TAG = "LilyBloomWear"
+    internal const val TAG = "LilyBloomWear"
 
     /** Coalesces the bursts the player reports in — play is two or three callbacks in a row. */
     private const val COALESCE_MS = 120L
@@ -193,7 +193,7 @@ object WearBridge {
     /** True while the watch is playing the queue itself. */
     val watchSession: StateFlow<Boolean> = _watchSession.asStateFlow()
 
-    @Volatile private var streams: DataSource.Factory? = null
+    @Volatile internal var streams: DataSource.Factory? = null
 
     /** The playback service's own source chain — resolver, cache, SMB, local files. */
     fun attachStreams(factory: DataSource.Factory?) {
@@ -311,83 +311,12 @@ object WearBridge {
         scope.launch { put(app, request) }
     }
 
-    private val streamPool = Executors.newCachedThreadPool()
+    internal val streamPool = Executors.newCachedThreadPool()
 
-    /** Serves one read of the watch's player — see [P.PATH_STREAM]. */
-    internal fun serveStream(context: Context, channel: ChannelClient.Channel, ensureService: () -> Unit) {
-        val app = context.applicationContext
-        streamPool.execute {
-            val client = Wearable.getChannelClient(app)
-            var source: DataSource? = null
-            try {
-                val input = DataInputStream(Tasks.await(client.getInputStream(channel), 10, TimeUnit.SECONDS))
-                val output = DataOutputStream(
-                    BufferedOutputStream(Tasks.await(client.getOutputStream(channel), 10, TimeUnit.SECONDS), STREAM_BUFFER),
-                )
-                val uri = input.readUTF()
-                val position = input.readLong()
-                val length = input.readLong()
-                val asked = SystemClock.elapsedRealtime()
-                val factory = streams ?: run {
-                    ensureService()
-                    var waited = 0
-                    while (streams == null && waited < 6_000) {
-                        Thread.sleep(100)
-                        waited += 100
-                    }
-                    streams
-                }
-                val opened = factory?.let { f ->
-                    val ds = f.createDataSource().also { source = it }
-                    runCatching {
-                        DirectSourceGate.ungated { ds.open(
-                            DataSpec.Builder()
-                                .setUri(
-                                    Uri.parse(uri).let { parsed ->
-                                        if (parsed.scheme != "lilybloom" || parsed.authority != "source") parsed else parsed.buildUpon()
-                                            .appendQueryParameter(AudioCache.WATCH_READ_PARAM, "1")
-                                            .build()
-                                    },
-                                )
-                                .setPosition(position)
-                                .setLength(if (length < 0) C.LENGTH_UNSET.toLong() else length)
-                                .build(),
-                        ) }
-                    }.onFailure { Log.w(TAG, "stream open failed: ${it.message}") }.getOrNull()
-                }
-                val ds = source
-                if (opened == null || ds == null) {
-                    output.writeByte(P.STREAM_FAILED)
-                    output.writeLong(-1L)
-                    output.flush()
-                    return@execute
-                }
-                output.writeByte(P.STREAM_OK)
-                output.writeLong(if (opened == C.LENGTH_UNSET.toLong()) -1L else opened)
-                output.flush()
-                Log.d(TAG, "stream open ${SystemClock.elapsedRealtime() - asked}ms @$position ${uri.take(60)}")
-                val buffer = ByteArray(STREAM_BUFFER)
-                var served = 0L
-                while (true) {
-                    val read = ds.read(buffer, 0, buffer.size)
-                    if (read == C.RESULT_END_OF_INPUT) break
-                    if (read > 0) {
-                        output.write(buffer, 0, read)
-                        served += read
-                    }
-                }
-                output.flush()
-                Log.d(TAG, "stream done ${served / 1024}KB in ${SystemClock.elapsedRealtime() - asked}ms")
-            } catch (e: Exception) {
-                Log.d(TAG, "stream ended: ${e.javaClass.simpleName} ${e.message}")
-            } finally {
-                runCatching { source?.close() }
-                runCatching { Tasks.await(client.close(channel), 5, TimeUnit.SECONDS) }
-            }
-        }
-    }
+    internal fun serveStream(context: Context, channel: ChannelClient.Channel, ensureService: () -> Unit) =
+        serveStreamImpl(context, channel, ensureService)
 
-    private const val STREAM_BUFFER = 32 * 1024
+    internal const val STREAM_BUFFER = 32 * 1024
 
     // ---- Internals ----
 

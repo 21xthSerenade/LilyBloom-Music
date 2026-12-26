@@ -7,25 +7,19 @@ import androidx.lifecycle.viewModelScope
 import com.lilybloom.music.auth.AuthStore
 import com.lilybloom.music.auth.SignedIn
 import com.lilybloom.music.auth.GoogleAccountSession
-import com.lilybloom.music.auth.YouTubeProfile
 import com.lilybloom.music.auth.profileId
 import com.lilybloom.music.data.AppUpdateChecker
 import com.lilybloom.music.data.LikeState
 import com.lilybloom.music.data.model.TopPick
 import kotlinx.coroutines.flow.first
-import com.lilybloom.music.data.spotify.SpotifyTrack
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricsSource
-import com.lilybloom.music.data.lyrics.LyricTimelineMapping
 import com.lilybloom.music.ui.navigation.AppNavigator
 import com.lilybloom.music.ui.player.LyricsSnapshot
 import com.lilybloom.music.ui.navigation.decodeSavedStack
 import com.lilybloom.music.ui.navigation.encodeSavedStack
-import com.lilybloom.music.auth.CapturedSession
-import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.model.AccountChannel
-import com.lilybloom.music.data.model.BrowseType
 import com.lilybloom.music.data.model.DetailPage
 import com.lilybloom.music.data.model.HomeChip
 import com.lilybloom.music.data.model.HomeShelf
@@ -34,7 +28,6 @@ import com.lilybloom.music.data.model.LibraryState
 import com.lilybloom.music.data.model.LikeStatus
 import com.lilybloom.music.data.model.MoodGenre
 import com.lilybloom.music.data.model.MoodGenreSection
-import com.lilybloom.music.data.model.PlaylistPrivacy
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.KeyedMix
@@ -57,21 +50,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.lilybloom.music.data.LocalGroup
 import com.lilybloom.music.data.matchesSearch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/** What the Search tab searches: YouTube Music, or the Local Music folder on this device. */
-
-enum class SearchSource { YOUTUBE, LIBRARY, ADDONS }
-
-internal const val NAV_STACK_KEY = "nav_stack"
-
 class MainViewModel(
     app: Application,
     private val savedStateHandle: SavedStateHandle,
-) : AndroidViewModel(app) {
+) : AndroidViewModel(app), MainViewModelActions {
 
     internal val authStore = AuthStore(app)
 
@@ -178,10 +164,6 @@ class MainViewModel(
     /** The words typed into the Addons search before, newest first. */
     val addonSearchHistory: StateFlow<List<String>> = SearchHistory.addonRecent
 
-    fun removeAddonSearch(query: String) = SearchHistory.removeAddonQuery(query)
-
-    fun clearAddonSearchHistory() = SearchHistory.clearAddonQueries()
-
     /** Every track in the Local Music folder, read when the Library source is picked. */
     internal val _librarySongs = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
 
@@ -255,33 +237,11 @@ class MainViewModel(
     )
     val versionPair: StateFlow<VersionPairState?> = _versionPair.asStateFlow()
 
-    fun rememberVersionPair(original: Song, counterpartId: String) =
-        rememberVersionPairImpl(original, counterpartId)
-
-    fun clearVersionPair(counterpartId: String? = null) =
-        clearVersionPairImpl(counterpartId)
-
-    fun lyricTimelineMappingFor(playingId: String): LyricTimelineMapping =
-        lyricTimelineMappingForImpl(playingId)
-
     internal var lyricsGeneration = 0L
     internal var selectedLyricsSource: LyricsSource? = null
 
     /** What the loaded lyrics are for. */
     internal var lyricsFor: List<Any>? = null
-
-    fun loadLyrics(
-        videoId: String,
-        title: String,
-        artist: String,
-        durationMs: Long,
-        album: String? = null,
-        localUri: String? = null,
-        queueEntryId: String? = null,
-    ): Boolean = loadLyricsImpl(videoId, title, artist, durationMs, album, localUri, queueEntryId)
-
-    fun selectLyricsProvider(source: LyricsSource) =
-        selectLyricsProviderImpl(source)
 
     internal val _account = MutableStateFlow<Account?>(null)
     val account: StateFlow<Account?> = _account.asStateFlow()
@@ -357,14 +317,6 @@ class MainViewModel(
     /** Library state of releases that are only a card on some page. */
     val releaseLibrary: StateFlow<Map<String, LibraryState>> = _releaseLibrary.asStateFlow()
 
-    /** Reads whether the release [browseId] is saved, once; a no-op if already known. */
-    fun loadReleaseLibrary(browseId: String) =
-        loadReleaseLibraryImpl(browseId)
-
-    /** Saves the release [browseId] to the library or takes it out. */
-    fun toggleReleaseLibrary(browseId: String) =
-        toggleReleaseLibraryImpl(browseId)
-
     /** Set once per launch if GitHub has a release newer than this build. */
     val updateAvailable: StateFlow<AppUpdateChecker.UpdateInfo?> = AppUpdateChecker.available
 
@@ -378,29 +330,6 @@ class MainViewModel(
             liked + overrides
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
-    fun likeStatusOf(videoId: String): LikeStatus =
-        likeStatuses.value[videoId] ?: LikeStatus.INDIFFERENT
-
-    /** Sets (or clears) the thumbs rating on [videoId]. */
-    fun setLike(videoId: String, status: LikeStatus) =
-        setLikeImpl(videoId, status)
-
-    /** The heart: liked becomes neutral, anything else becomes liked. */
-    fun toggleLike(videoId: String) =
-        toggleLikeImpl(videoId)
-
-    /** As [toggleLike], for the thumb-down. */
-    fun toggleDislike(videoId: String): LikeStatus? =
-        toggleDislikeImpl(videoId)
-
-    /** Saves the album or playlist [browseId] to the library, or takes it out. */
-    fun toggleLibrary(browseId: String) =
-        toggleLibraryImpl(browseId)
-
-    /** Subscribes to the artist page [browseId]'s channel, or unsubscribes. */
-    fun toggleSubscription(browseId: String) =
-        toggleSubscriptionImpl(browseId)
-
     /** The open track menu's account state, or null while it is still being fetched. */
     internal val _songMenu = MutableStateFlow<SongMenu?>(null)
     val songMenu: StateFlow<SongMenu?> = _songMenu.asStateFlow()
@@ -410,10 +339,6 @@ class MainViewModel(
     /** In-flight liked-library continuation sync — see [syncLikedMusic]. */
     internal var likedSyncJob: Job? = null
 
-    /** Loads the account state behind an opening track menu. */
-    fun loadSongMenu(videoId: String?) =
-        loadSongMenuImpl(videoId)
-
     /** The account's own playlists, for the picker and the library tab. */
     internal val _playlists = MutableStateFlow<List<UserPlaylist>>(emptyList())
     val playlists: StateFlow<List<UserPlaylist>> = _playlists.asStateFlow()
@@ -421,100 +346,17 @@ class MainViewModel(
     internal val _playlistsLoading = MutableStateFlow(false)
     val playlistsLoading: StateFlow<Boolean> = _playlistsLoading.asStateFlow()
 
-    /** Re-fetched rather than cached for the session: playlists are edited here. */
-    fun loadPlaylists() =
-        loadPlaylistsImpl()
-
-    /** Adds [song] to every playlist in [playlists] — the picker's ticked rows. */
-    fun addToPlaylists(
-        playlists: List<UserPlaylist>,
-        song: Song,
-        onResult: (added: Int, alreadyThere: Int, failed: Int) -> Unit = { _, _, _ -> },
-    ) =
-        addToPlaylistsImpl(playlists, song, onResult)
-
-    /** Adds every distinct song in [songs] to each selected playlist, serially. */
-    fun addSongsToPlaylists(
-        playlists: List<UserPlaylist>,
-        songs: List<Song>,
-        onResult: (added: Int, alreadyThere: Int, failed: Int) -> Unit = { _, _, _ -> },
-    ) =
-        addSongsToPlaylistsImpl(playlists, songs, onResult)
-
     internal enum class AddOutcome { ADDED, ALREADY_THERE, FAILED }
-
-    /** Creates a playlist, seeded with [song] when the flow started from a track's menu. */
-    fun createPlaylist(title: String, privacy: PlaylistPrivacy, song: Song? = null) =
-        createPlaylistImpl(title, privacy, song)
-
-    /** Account-only batch create; never falls back to a different destination. */
-    fun createPlaylist(
-        title: String,
-        privacy: PlaylistPrivacy,
-        songs: List<Song>,
-        onResult: (added: Int, alreadyThere: Int, failed: Int) -> Unit,
-    ) =
-        createPlaylistImpl(title, privacy, songs, onResult)
-
-    fun createPlaylistWithVideoIds(
-        title: String,
-        privacy: PlaylistPrivacy,
-        videoIds: List<String>,
-        songs: List<Song> = emptyList(),
-        /** [savedLocally] is true when the playlist went to this device, not YouTube Music. */
-        onResult: ((browseId: String?, title: String, savedLocally: Boolean) -> Unit)? = null,
-    ) =
-        createPlaylistWithVideoIdsImpl(title, privacy, videoIds, songs, onResult)
-
-    /** Drops [song] from the playlist page it is being read on. */
-    fun removeFromPlaylist(browseId: String, song: Song) =
-        removeFromPlaylistImpl(browseId, song)
-
-    /** Adds one of [DetailPage.suggestedSongs] to the playlist it was suggested for. */
-    fun addSuggestedSong(browseId: String, song: Song) =
-        addSuggestedSongImpl(browseId, song)
-
-    /** Renames a playlist, and says so everywhere it is named — see [setPlaylistTitle]. */
-    fun renamePlaylist(playlist: UserPlaylist, title: String) =
-        renamePlaylistImpl(playlist, title)
-
-    /** The playlist's entries as they stand on YouTube, for the reorder page. */
-    fun loadPlaylistEntries(playlist: UserPlaylist, onResult: (Result<List<Song>>) -> Unit) =
-        loadPlaylistEntriesImpl(playlist, onResult)
-
-    /** Saves a new running order for [playlist], sent as the fewest moves that get from. */
-    fun reorderPlaylist(
-        playlist: UserPlaylist,
-        original: List<Song>,
-        reordered: List<Song>,
-        onResult: (Boolean) -> Unit = {},
-    ) =
-        reorderPlaylistImpl(playlist, original, reordered, onResult)
-
-    fun deletePlaylist(playlist: UserPlaylist) =
-        deletePlaylistImpl(playlist)
-
-    /** Whether [browseId] is a playlist this account can be asked to edit. */
-    fun editablePlaylist(browseId: String?): UserPlaylist? =
-        editablePlaylistImpl(browseId)
 
     /** Which playlists in this account's library the account actually made, by browse id. */
     internal val _playlistOwned = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val playlistOwned: StateFlow<Map<String, Boolean>> = _playlistOwned.asStateFlow()
-
-    /** Finds out who made the playlist at [browseId], if it isn't already known. */
-    fun resolvePlaylistOwnership(browseId: String?) =
-        resolvePlaylistOwnershipImpl(browseId)
 
     /** Guards against a second lookup while the first is still out. */
     internal val ownershipInFlight = mutableSetOf<String>()
 
     /** Whether the library needs re-fetching. */
     internal var libraryStale = false
-
-    /** Call when the library tab becomes visible. */
-    fun onLibraryShown() =
-        onLibraryShownImpl()
 
     init {
         startMainViewModelImpl()
@@ -523,118 +365,23 @@ class MainViewModel(
     /** Whether a play has been registered since the home feed was last fetched. */
     internal var homeStale = false
 
-    /** Call when the home tab becomes visible. */
-    fun onHomeShown() =
-        onHomeShownImpl()
-
     /** A feed that can be pulled down to refresh. */
     enum class Feed { HOME, EXPLORE, LIBRARY, MIXES }
 
     internal val _refreshing = MutableStateFlow(emptySet<Feed>())
     val refreshing: StateFlow<Set<Feed>> = _refreshing.asStateFlow()
 
-    /** Re-fetches [feed] in place. */
-    fun refresh(feed: Feed) =
-        refreshImpl(feed)
-
-    fun loadExplore() =
-        loadExploreImpl()
-
     internal var exploreRequested = false
-
-    /** Call when the Explore tab becomes visible; loads it the first time. */
-    fun onExploreShown() =
-        onExploreShownImpl()
 
     /** Whose mixes are on screen, so an account switch loads the new listener's. */
     internal var mixesRequestedFor: String? = null
     internal var mixesRequested = false
 
-    fun loadMixes() =
-        loadMixesImpl()
-
-    /** Call when the mixes page becomes visible, and again whenever the account may have. */
-    fun onMixesShown() =
-        onMixesShownImpl()
-
-    fun openMoodGenre(item: MoodGenre) =
-        openMoodGenreImpl(item)
-
-    fun closeMoodGenre(): Boolean =
-        closeMoodGenreImpl()
-
-    /** Tapping a tab should leave any pushed page behind. */
-    fun clearDetail() =
-        clearDetailImpl()
-
-    fun loadHome() =
-        loadHomeImpl()
-
     /** The hour the row on screen was built in, e.g. `2026-10-21T15`. */
     internal var topPicksSlotShown: String? = null
 
-    /** Called when the app comes back to the foreground. */
-    fun refreshTopPicksIfStale() =
-        refreshTopPicksIfStaleImpl()
-
-    /** Called as the Home list nears its end. */
-    fun loadMoreHome() =
-        loadMoreHomeImpl()
-
-    /** Narrows Home to [chip], or back to the whole feed for null. */
-    fun selectHomeChip(chip: HomeChip?) =
-        selectHomeChipImpl(chip)
-
-    /** [loadMoreHome] for the selected chip's feed. */
-    fun loadMoreHomeChip() =
-        loadMoreHomeChipImpl()
-
-    fun loadLibrary() =
-        loadLibraryImpl()
-
-    /** The account's listening history. */
-    fun loadHistory() =
-        loadHistoryImpl()
-
-    /** Removes a track from the account's listening history via its feedback token. */
-    fun removeFromHistory(token: String, onSuccess: () -> Unit = {}, onFailure: (Throwable) -> Unit = {}) =
-        removeFromHistoryImpl(token, onSuccess)
-
     /** Recent searches, kept on device as rich entity records. */
     val searchHistory: StateFlow<List<SearchHistoryEntity>> = SearchHistory.recent
-
-    /** Records a full entity payload in the history. */
-    fun recordEntity(entity: SearchHistoryEntity) = SearchHistory.record(entity)
-
-    /** Records a track entity from a search hit. */
-    fun recordSearch() =
-        recordSearchImpl()
-
-    /** Runs a term the user picked out of a list rather than typed. */
-    fun searchFor(term: String) =
-        searchForImpl(term)
-
-    fun removeSearch(id: String) = SearchHistory.remove(id)
-
-    fun clearSearchHistory() = SearchHistory.clear()
-
-    fun onQueryChange(newValue: String) =
-        onQueryChangeImpl(newValue)
-
-    /** Commits the current query text: clears suggestions/typeahead, runs the full search. */
-    fun submitSearch() =
-        submitSearchImpl()
-
-    /** Points the Search tab at YouTube Music or at the Local Music folder. */
-    fun setSearchSource(source: SearchSource) =
-        setSearchSourceImpl(source)
-
-    /** Reads the Local Music folder for the Library source. */
-    fun loadLibrarySongs() =
-        loadLibrarySongsImpl()
-
-    fun onFilterChange(value: SearchFilter) =
-        onFilterChangeImpl(value)
 
     /** A search asked for, as a request the pipeline below decides what to do with. */
     internal data class SearchRequest(
@@ -643,10 +390,6 @@ class MainViewModel(
         val requestId: Long,
         val refresh: Boolean = false,
     )
-
-    /** Continues the visible search only when the list reaches its end. */
-    fun loadMoreSearchResults() =
-        loadMoreSearchResultsImpl()
 
     companion object {
         /** Today's Top Picks row, kept so the next launch paints it before any request. */
@@ -687,88 +430,6 @@ class MainViewModel(
         val emptyRes: Int,
         val songs: suspend () -> List<Song>,
     )
-
-    fun openDetail(
-        browseId: String,
-        title: String,
-        subtitle: String = "",
-        thumbnailUrl: String? = null,
-        type: BrowseType = BrowseType.OTHER,
-    ) =
-        openDetailImpl(browseId, title, subtitle, thumbnailUrl, type)
-
-    internal fun SpotifyTrack.asPendingSong() = asPendingSongImpl()
-
-    /** Pushes one album, playlist or artist out of a device folder as a page of its own. */
-    fun openLocalGroup(group: LocalGroup) =
-        openLocalGroupImpl(group)
-
-    /** Renames an open page in place — a device playlist, whose title is the store's. */
-    fun retitleDetail(browseId: String, title: String) =
-        retitleDetailImpl(browseId, title)
-
-    fun reloadLocalDetail(browseId: String) =
-        reloadLocalDetailImpl(browseId)
-
-    /** Returns the newest page snapshot for a bounded playback handoff. */
-    fun takePlaybackContext(browseId: String): DetailPage? =
-        takePlaybackContextImpl(browseId)
-
-    /** An album's track listing doesn't repeat the cover on every row. */
-    internal fun List<Song>.withArtwork(fallback: String?): List<Song> {
-        if (fallback == null) return this
-        return map { if (it.thumbnailUrl == null) it.copy(thumbnailUrl = fallback) else it }
-    }
-
-    /** Home and Explore cards don't say what they point at. */
-    fun browseTypeOf(browseId: String, fallback: BrowseType = BrowseType.OTHER): BrowseType =
-        mainViewModelBrowseTypeOf(browseId, fallback)
-
-    /** Every track behind an album or playlist, handed to [onResult] once it is all in. */
-    fun collectSongs(
-        browseId: String,
-        artworkFallback: String? = null,
-        onResult: (Result<List<Song>>) -> Unit,
-    ) =
-        collectSongsImpl(browseId, artworkFallback, onResult)
-
-    /** Pops one page; returns false when there was nothing to pop. */
-    fun closeDetail(): Boolean =
-        closeDetailImpl()
-
-    /** Loads the channel list, unless it is already in hand. */
-    fun loadChannels(force: Boolean = false) =
-        loadChannelsImpl(force)
-
-    /** Acts as [channel] from here on. */
-    fun selectChannel(channel: AccountChannel) =
-        selectChannelImpl(channel)
-
-    /** A session lifted out of the in-app browser. */
-    fun onWebSession(
-        session: CapturedSession,
-        mode: WebSessionMode,
-        onComplete: (Boolean) -> Unit = {},
-    ) =
-        onWebSessionImpl(session, mode, onComplete)
-
-    /** Selects an identity without ever allowing a response to replace it. */
-    fun selectProfile(accountId: String, selectedProfileId: String, supplied: YouTubeProfile? = null) =
-        selectProfileImpl(accountId, selectedProfileId, supplied)
-
-    /** Returns false at an edge, allowing the avatar to play its elastic cue. */
-    fun stepProfile(forward: Boolean): Boolean =
-        stepProfileImpl(forward)
-
-    fun removeAccount(accountId: String) =
-        removeAccountImpl(accountId)
-
-    /** Switches the active account without deleting the one being left. */
-    fun switchAccount(targetAccountId: String) =
-        switchAccountImpl(targetAccountId)
-
-    fun signOut() =
-        signOutImpl()
 
     internal fun Throwable.friendly(): String = friendlyImpl(::text)
 

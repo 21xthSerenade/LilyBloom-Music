@@ -62,7 +62,6 @@ import com.lilybloom.music.playback.CrossfadeController.Companion.HOLD_SAFETY_MS
 import com.lilybloom.music.playback.CrossfadeController.Companion.HOLD_AHEAD_MS
 import com.lilybloom.music.playback.CrossfadeController.Companion.ARM_TIMEOUT_MS
 import com.lilybloom.music.playback.CrossfadeController.Companion.LOCK_START_MS
-import com.lilybloom.music.playback.CrossfadeController.Companion.HANDOFF_GUARD_MS
 
 /** Loads the standby player with the queue, positioned on the incoming track at the plan's. */
 internal fun CrossfadeController.begin(

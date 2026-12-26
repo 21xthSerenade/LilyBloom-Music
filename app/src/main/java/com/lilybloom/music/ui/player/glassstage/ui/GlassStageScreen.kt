@@ -1,12 +1,6 @@
 package com.lilybloom.music.ui.player
 
-import android.content.Context
-import android.content.pm.ActivityInfo
 import android.graphics.BitmapFactory
-import androidx.activity.compose.BackHandler
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,8 +15,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
 import com.lilybloom.music.sharedui.resources.Res as SharedRes
 import com.lilybloom.music.sharedui.resources.lyrics_already_in_language
 import com.lilybloom.music.sharedui.resources.lyrics_already_romanized
@@ -79,26 +71,7 @@ fun GlassStageHost(
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val prefs = remember {
-        val current = context.getSharedPreferences("glass_stage", Context.MODE_PRIVATE)
-        if (!current.contains("source")) {
-            val old = context.getSharedPreferences("glass_card", Context.MODE_PRIVATE)
-            if (old.all.isNotEmpty()) {
-                val editor = current.edit()
-                old.all.forEach { (key, value) ->
-                    when (value) {
-                        is String -> editor.putString(key, value)
-                        is Boolean -> editor.putBoolean(key, value)
-                        is Float -> editor.putFloat(key, value)
-                        is Int -> editor.putInt(key, value)
-                        is Long -> editor.putLong(key, value)
-                    }
-                }
-                editor.apply()
-            }
-        }
-        current
-    }
+    val prefs = rememberGlassStagePrefs(context)
     var stage by remember {
         mutableStateOf(if (startActive) GlassStageStage.Active else GlassStageStage.Display)
     }
@@ -334,83 +307,19 @@ fun GlassStageHost(
         }
     }
 
-    val activity = remember(context) { context.findGlassStageActivity() }
-    val originalOrientation = remember(activity) { activity?.requestedOrientation }
-    var exiting by remember { mutableStateOf(false) }
-    fun forceOrientation(landscape: Boolean) {
-        activity?.requestedOrientation = if (landscape) {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        }
-    }
-    fun exitToPortrait() {
-        lastMode = GlassStageMode.Portrait
-        // Persist before unmount, or the next expand reopens Glass Stage.
-        prefs.edit().putString("last_mode", GlassStageMode.Portrait.name).apply()
-        exiting = true
-        forceOrientation(landscape = false)
-        onClose()
-    }
-    fun classicLandscape() {
-        lastMode = GlassStageMode.Classic
-        prefs.edit().putString("last_mode", GlassStageMode.Classic.name).apply()
-        exiting = true
-        forceOrientation(landscape = true)
-        onClassic()
-    }
-    DisposableEffect(stage) {
-        if (stage != GlassStageStage.Display) forceOrientation(landscape = true)
-        onDispose { }
-    }
-    val hostView = LocalView.current
-    DisposableEffect(activity, hostView, stage) {
-        // The player lives in a bottom-sheet dialog window; hiding only the
-        // activity bars leaves that window's status bar visible.
-        val windows = listOfNotNull(
-            activity?.window,
-            (hostView.parent as? DialogWindowProvider)?.window,
-        ).distinct()
-        val controllers = windows.map {
-            WindowCompat.getInsetsController(it, it.decorView).apply {
-                systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                hide(WindowInsetsCompat.Type.systemBars())
-            }
-        }
-        onDispose {
-            controllers.forEach { it.show(WindowInsetsCompat.Type.systemBars()) }
-        }
-    }
-    DisposableEffect(activity) {
-        onDispose {
-            if (!exiting) {
-                originalOrientation?.let { activity?.requestedOrientation = it }
-            }
-        }
-    }
-
-    BackHandler {
-        // Popup and menu close first; Back never exits past them.
-        when (glassStageBackAction(
-            showModeMenu = showModeMenu,
-            showModelConfirm = showModelConfirm,
-            modelDownloading = photo.modelDownloading,
-            hasModelNotice = photo.modelNotice != null,
-            stage = stage,
-        )) {
-            // Dismiss only: declining is the Cancel button's meaning.
-            GlassStageBackAction.DismissModelConfirm -> showModelConfirm = false
-            // Back stops the download without refusing it for good.
-            GlassStageBackAction.CancelModelDownload ->
-                cancelDepthModelDownload(explicit = false)
-            GlassStageBackAction.DismissModelNotice -> photo.modelNotice = null
-            GlassStageBackAction.CloseModeMenu -> showModeMenu = false
-            GlassStageBackAction.CancelSetup -> cancelSetup()
-            GlassStageBackAction.ReturnToSetup -> stage = GlassStageStage.Setup
-            GlassStageBackAction.Exit -> exitToPortrait()
-        }
-    }
+    val windowActions = rememberGlassStageWindow(
+        context = context, prefs = prefs, stage = stage,
+        showModeMenu = showModeMenu, showModelConfirm = showModelConfirm,
+        photo = photo, onClose = onClose, onClassic = onClassic,
+        setLastMode = { lastMode = it },
+        setShowModeMenu = { showModeMenu = it },
+        setShowModelConfirm = { showModelConfirm = it },
+        setStage = { stage = it },
+        cancelDepthModelDownload = ::cancelDepthModelDownload,
+        cancelSetup = ::cancelSetup,
+    )
+    val exitToPortrait = windowActions.exitToPortrait
+    val classicLandscape = windowActions.classicLandscape
 
     val positionState = rememberUpdatedState(position)
     val stableQueue = remember(queue) { queue }

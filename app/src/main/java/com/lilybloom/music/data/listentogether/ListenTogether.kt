@@ -3,30 +3,20 @@ package com.lilybloom.music.data.listentogether
 import android.content.Context
 import android.os.SystemClock
 import android.content.SharedPreferences
-import android.net.ConnectivityManager
-import android.net.Network
 import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.auth.EncryptedPrefs
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.DebugLog as Log
-import com.lilybloom.music.data.settings.AppSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.timeout
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.request.get
-import io.ktor.client.request.header
 import io.ktor.client.request.post
-import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
-import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.websocket.Frame
 import kotlinx.coroutines.CoroutineScope
@@ -34,19 +24,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.serialization.builtins.serializer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
 import java.util.concurrent.TimeUnit
 
 /**
@@ -141,15 +125,12 @@ object ListenTogether {
 
     val typingNames: StateFlow<List<String>> = chat.typingNames
 
-    private val _localTrackDurationMs = MutableStateFlow(0L)
+    internal val _localTrackDurationMs = MutableStateFlow(0L)
     /** Duration of the party track as this device's player knows it. */
     val localTrackDurationMs: StateFlow<Long> = _localTrackDurationMs.asStateFlow()
 
-    fun reportLocalTrackDuration(videoId: String?, durationMs: Long) {
-        if (videoId != null && videoId == _state.value.playback.track?.videoId && durationMs > 0L) {
-            _localTrackDurationMs.value = durationMs
-        }
-    }
+    fun reportLocalTrackDuration(videoId: String?, durationMs: Long) =
+        reportLocalTrackDurationImpl(videoId, durationMs)
 
     val unreadChatCount: StateFlow<Int> = chat.unreadChatCount
 
@@ -159,7 +140,7 @@ object ListenTogether {
 
     /** A server the user has pointed this install at instead of the built-in one. */
     fun parseAndNormalizeServerUrl(raw: String): ServerUrlValidationResult =
-        parseAndNormalizePartyServerUrl(raw)
+        parseAndNormalizeServerUrlImpl(raw)
 
     internal val _customServer = MutableStateFlow("")
     val customServerUrl: StateFlow<String> = _customServer.asStateFlow()
@@ -171,7 +152,7 @@ object ListenTogether {
     }
 
     /** The dynamic server currently determined to be healthy and available for IDLE operations. */
-    private val _effectiveIdleServer = MutableStateFlow(defaultServer)
+    internal val _effectiveIdleServer = MutableStateFlow(defaultServer)
     fun effectiveIdleServerBase(): String = _effectiveIdleServer.value
 
     /** The server a party switch should target when the invite itself does not name one. */
@@ -187,10 +168,7 @@ object ListenTogether {
     fun activePartyServerBase(): String? = activePartyServerBase
 
     /** The invite URL for a code, pointing at whichever server holds the party. */
-    fun inviteLink(code: String): String {
-        val host = activePartyServerBase()
-        return if (host == null || host == defaultServer) JamInviteLink.url(code, null) else JamInviteLink.url(code, host)
-    }
+    fun inviteLink(code: String): String = inviteLinkImpl(code)
 
     /** Whether idle operations are currently falling back to the default server. */
     val isUsingDefaultFallback: Boolean
@@ -212,37 +190,25 @@ object ListenTogether {
         val isFallback: Boolean = false,
     )
 
-    private val _serverConnectionState = MutableStateFlow<ServerConnectionState>(ServerConnectionState.Checking)
+    internal val _serverConnectionState = MutableStateFlow<ServerConnectionState>(ServerConnectionState.Checking)
     val serverConnectionState: StateFlow<ServerConnectionState> = _serverConnectionState.asStateFlow()
 
-    private val _serverStatus = MutableStateFlow(ServerStatus())
+    internal val _serverStatus = MutableStateFlow(ServerStatus())
     val serverStatus: StateFlow<ServerStatus> = _serverStatus.asStateFlow()
 
-    fun isEligibleForFallback(error: Throwable): Boolean =
-        isEligibleForPartyFallback(error)
+    fun isEligibleForFallback(error: Throwable): Boolean = isEligibleForFallbackImpl(error)
 
     const val CUSTOM_SERVER_TIMEOUT_MS = 6_000L
     const val DEFAULT_SERVER_TIMEOUT_MS = 30_000L
 
-    private var isScreenActive: Boolean = false
-    private var healthMonitorJob: Job? = null
-    private var lastHealthProbeMs = 0L
-    private val resolutionMutex = Mutex()
-    private var activeResolutionJob: Job? = null
-    private var resolutionGeneration = 0L
+    internal var isScreenActive: Boolean = false
+    internal var healthMonitorJob: Job? = null
+    internal var lastHealthProbeMs = 0L
+    internal val resolutionMutex = Mutex()
+    internal var activeResolutionJob: Job? = null
+    internal var resolutionGeneration = 0L
 
-    fun setScreenActive(active: Boolean) {
-        isScreenActive = active
-        if (active && !shouldSkipIdleProbe(
-                screenActive = true,
-                connectionLive = _state.value.connection == Connection.LIVE,
-                inParty = _state.value.code != null,
-                metered = runCatching { AppSettings.meteredConnection.value }.getOrNull(),
-            )
-        ) {
-            refreshServerHealth(showChecking = false)
-        }
-    }
+    fun setScreenActive(active: Boolean) = setScreenActiveImpl(active)
 
     /** Whether the periodic idle health poll should be skipped. */
     internal fun shouldSkipIdleProbe(
@@ -250,109 +216,29 @@ object ListenTogether {
         connectionLive: Boolean,
         inParty: Boolean,
         metered: Boolean?,
-    ): Boolean = shouldSkipPartyIdleProbe(screenActive, connectionLive, inParty, metered)
+    ): Boolean = shouldSkipIdleProbeImpl(screenActive, connectionLive, inParty, metered)
 
-    private fun startHealthMonitor() {
-        healthMonitorJob?.cancel()
-        healthMonitorJob = scope.launch {
-            while (isActive) {
-                delay(HEALTH_POLL_INTERVAL_MS)
-                val snapshot = _state.value
-                if (!shouldSkipIdleProbe(
-                        screenActive = isScreenActive,
-                        connectionLive = snapshot.connection == Connection.LIVE,
-                        inParty = snapshot.code != null,
-                        metered = runCatching { AppSettings.meteredConnection.value }.getOrNull(),
-                    )
-                ) {
-                    refreshServerHealth(showChecking = false)
-                }
-            }
-        }
-    }
+    private fun startHealthMonitor() = startHealthMonitorImpl()
 
     suspend fun resolveServerConnection(
         customServer: String,
         defaultServer: String,
         probeCustom: suspend () -> ProbeResult,
         probeDefault: suspend () -> ProbeResult,
-    ): Pair<String, ServerConnectionState> =
-        resolvePartyServerConnection(customServer, defaultServer, probeCustom, probeDefault)
+    ): Pair<String, ServerConnectionState> = resolveServerConnectionImpl(customServer, defaultServer, probeCustom, probeDefault)
 
     private suspend fun resolveServerConnectionSerialized(
         showChecking: Boolean = false,
         targetGeneration: Long? = null,
-    ): ServerConnectionState {
-        if (showChecking) {
-            resolutionMutex.withLock {
-                if (targetGeneration == null || targetGeneration == resolutionGeneration) {
-                    _serverConnectionState.value = ServerConnectionState.Checking
-                    _serverStatus.value = ServerStatus(Health.CHECKING)
-                }
-            }
-        }
+    ): ServerConnectionState =
+        resolveServerConnectionSerializedImpl(showChecking, targetGeneration)
 
-        val custom = _customServer.value
-        val (effectiveServer, state) = resolveServerConnection(
-            customServer = custom,
-            defaultServer = defaultServer,
-            probeCustom = { probeHealthWithLatency(custom, CUSTOM_SERVER_TIMEOUT_MS) },
-            probeDefault = { probeHealthWithLatency(defaultServer, DEFAULT_SERVER_TIMEOUT_MS) },
-        )
+    fun refreshServerHealth(showChecking: Boolean = false) = refreshServerHealthImpl(showChecking)
 
-        resolutionMutex.withLock {
-            if (targetGeneration == null || targetGeneration == resolutionGeneration) {
-                _effectiveIdleServer.value = effectiveServer
-                _serverConnectionState.value = state
-                _serverStatus.value = ServerStatus(
-                    health = state.health,
-                    latencyMs = state.latencyMs ?: 0L,
-                    isFallback = state.isFallback,
-                )
-            }
-        }
-        return state
-    }
+    suspend fun probeHealthWithLatency(serverUrl: String, timeoutMs: Long): ProbeResult =
+        probeHealthWithLatencyImpl(serverUrl, timeoutMs)
 
-    fun refreshServerHealth(showChecking: Boolean = false) {
-        val now = clock.nowMs()
-        if (!showChecking && now - lastHealthProbeMs < HEALTH_MIN_GAP_MS) return
-        lastHealthProbeMs = now
-        scope.launch {
-            val (job, _) = resolutionMutex.withLock {
-                activeResolutionJob?.cancel()
-                val nextGen = ++resolutionGeneration
-                val newJob = scope.async(start = CoroutineStart.LAZY) {
-                    resolveServerConnectionSerialized(showChecking = showChecking, targetGeneration = nextGen)
-                }
-                activeResolutionJob = newJob
-                Pair(newJob, nextGen)
-            }
-            job.start()
-        }
-    }
-
-    suspend fun probeHealthWithLatency(serverUrl: String, timeoutMs: Long): ProbeResult {
-        val raw = resolveHttpBase(serverUrl)
-        if (raw.isBlank()) return ProbeResult(isOnline = false, latencyMs = 0L)
-        val start = clock.nowMs()
-        val isOnline = runCatching {
-            val response = http.get("$raw/healthz") {
-                timeout { requestTimeoutMillis = timeoutMs }
-            }
-            if (!response.status.isSuccess()) return@runCatching false
-            val body = runCatching { response.bodyAsText() }.getOrDefault("")
-            body.contains("\"ok\":true")
-        }.getOrElse {
-            Log.w(TAG, "health check failed for ${redact(raw)}: ${redact(it.message)}")
-            false
-        }
-        val elapsed = clock.nowMs() - start
-        return ProbeResult(isOnline = isOnline, latencyMs = if (isOnline) elapsed.coerceAtLeast(0L) else 0L)
-    }
-
-    private suspend fun probeHealth(baseUrl: String): Boolean =
-        probeHealthWithLatency(baseUrl, HEALTH_TIMEOUT_MS).isOnline
+    private suspend fun probeHealth(baseUrl: String): Boolean = probeHealthImpl(baseUrl)
 
     data class HealthResolution(
         val resolvedServer: String,
@@ -364,15 +250,14 @@ object ListenTogether {
         customServer: String,
         probeCustom: suspend () -> Boolean,
         probeDefault: suspend () -> Boolean,
-    ): HealthResolution =
-        computePartyHealthResolution(customServer, defaultServer, probeCustom, probeDefault)
+    ): HealthResolution = computeHealthResolutionImpl(customServer, probeCustom, probeDefault)
 
     internal lateinit var prefs: SharedPreferences
     internal lateinit var appContext: Context
     internal var token: String? = null
 
     /** The party token is a bearer credential — presenting it is what rejoins a membership now. */
-    private fun readStoredToken(): String? {
+    internal fun readStoredToken(): String? {
         val legacy = prefs.getString(KEY_TOKEN, null)
         val secure = EncryptedPrefs.openSecure(appContext, SECRET_PREFS)
         if (legacy != null) {
@@ -398,115 +283,27 @@ object ListenTogether {
     internal val sendMutex = Mutex()
     @Volatile internal var socketGeneration = 0L
 
-    fun init(context: Context) {
-        appContext = context.applicationContext
-        prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
-        val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
-            is ServerUrlValidationResult.Valid -> res.normalizedUrl
-            is ServerUrlValidationResult.Invalid -> ""
-        }
-        _customServer.value = normalizedSaved
-        _effectiveIdleServer.value = if (normalizedSaved.isNotBlank()) {
-            normalizedSaved
-        } else {
-            defaultServer
-        }
-
-        val code = prefs.getString(KEY_CODE, null)
-        val saved = readStoredToken()
-        prefs.edit().remove(KEY_CODE).apply()
-        writeStoredToken(null)
-        if (!code.isNullOrBlank() && !saved.isNullOrBlank()) {
-            releaseStaleSlot(code, saved)
-        }
-
-        val manager = context.getSystemService(ConnectivityManager::class.java)
-        if (manager != null) {
-            runCatching {
-                manager.registerDefaultNetworkCallback(
-                    object : ConnectivityManager.NetworkCallback() {
-                        override fun onAvailable(network: Network) {
-                            val snapshot = _state.value
-                            if (!shouldSkipIdleProbe(
-                                    screenActive = isScreenActive,
-                                    connectionLive = snapshot.connection == Connection.LIVE,
-                                    inParty = snapshot.code != null,
-                                    metered = runCatching { AppSettings.meteredConnection.value }.getOrNull(),
-                                )
-                            ) {
-                                refreshServerHealth(showChecking = false)
-                            }
-                        }
-                        override fun onLost(network: Network) {
-                            _serverConnectionState.value = ServerConnectionState.Offline
-                            _serverStatus.value = ServerStatus(Health.OFFLINE)
-                        }
-                    }
-                )
-            }
-        }
-
-        startHealthMonitor()
-        refreshServerHealth(showChecking = true)
-    }
+    fun init(context: Context) = initImpl(context)
 
     /** Hands a previous process's slot back, so the others see them leave now rather than when. */
-    internal fun releaseStaleSlotOnServer(serverBase: String, code: String, held: String) {
-        if (serverBase.isBlank() || code.isBlank() || held.isBlank()) return
-        scope.launch {
-            runCatching {
-                http.post("$serverBase/api/parties/$code/leave") {
-                    header("Authorization", "Bearer $held")
-                }
-            }.onFailure { failure ->
-                Log.i(TAG, "stale party slot left to the server's grace: ${redact(failure.message)}")
-            }
-        }
-    }
+    internal fun releaseStaleSlotOnServer(serverBase: String, code: String, held: String) =
+        releaseStaleSlotOnServerImpl(serverBase, code, held)
 
-    private fun releaseStaleSlot(code: String, held: String) {
-        val server = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase())
-        releaseStaleSlotOnServer(server, code, held)
-    }
+    private fun releaseStaleSlot(code: String, held: String) = releaseStaleSlotImpl(code, held)
 
     /** Points this install at another server, or back at the default one if blank. */
-    suspend fun setCustomServerUrl(normalizedUrl: String): ServerConnectionState {
-        require(parseAndNormalizeServerUrl(normalizedUrl) == ServerUrlValidationResult.Valid(normalizedUrl)) {
-            "setCustomServerUrl accepts only canonical URLs produced by parseAndNormalizeServerUrl"
-        }
-
-        prefs.edit().putString(KEY_SERVER, normalizedUrl).apply()
-        _customServer.value = normalizedUrl
-
-        val (job, _) = resolutionMutex.withLock {
-            activeResolutionJob?.cancel()
-            val nextGen = ++resolutionGeneration
-            val newJob = scope.async(start = CoroutineStart.LAZY) {
-                resolveServerConnectionSerialized(showChecking = true, targetGeneration = nextGen)
-            }
-            activeResolutionJob = newJob
-            Pair(newJob, nextGen)
-        }
-        job.start()
-        return job.await()
-    }
+    suspend fun setCustomServerUrl(normalizedUrl: String): ServerConnectionState =
+        setCustomServerUrlImpl(normalizedUrl)
 
     /** Whether this device has an account it can jam as. */
-    fun canJoin(): Boolean = identity() != null
+    fun canJoin(): Boolean = canJoinImpl()
 
-    fun nickname(): String = prefs.getString(KEY_NICKNAME, null).orEmpty()
+    fun nickname(): String = nicknameImpl()
 
-    fun setNickname(value: String) {
-        prefs.edit().putString(KEY_NICKNAME, value.trim().take(80)).apply()
-    }
+    fun setNickname(value: String) = setNicknameImpl(value)
 
     /** Opens the socket for a membership that was restored from storage. */
-    fun ensureConnected() {
-        if (_state.value.code == null || token == null) return
-        if (socketJob?.isActive == true) return
-        connect()
-    }
+    fun ensureConnected() = ensureConnectedImpl()
 
     suspend fun createParty(nickname: String = nickname()): Result<String> = createPartyImpl(nickname)
 
@@ -654,99 +451,47 @@ object ListenTogether {
     ): PartyIdentity? = identityStore.identity(nickname, serverBase)
 
     /** The picture the rest of the party will see against this device's name. */
-    fun myAvatarUrl(): String? = identity()?.avatar
+    fun myAvatarUrl(): String? = myAvatarUrlImpl()
 
     /** Who is in a party, before committing a slot to it. */
-    suspend fun previewParty(code: String, server: String? = null): Result<PartyPreview> {
-        val cleaned = code.filter { it.isLetterOrDigit() }.uppercase()
-        if (cleaned.length != CODE_LENGTH) {
-            return Result.failure(PartyException("bad_code", "A party code is six letters or digits."))
-        }
-        return runCatching {
-            identityStore.refuseIfRecentlyKicked(cleaned)
-            val base = resolveHttpBase(server ?: effectiveIdleServerBase())
-            if (base.isBlank()) throw PartyException("no_server", "Set the party server address first.")
-            val response = http.get("$base/api/parties/$cleaned/preview")
-            if (!response.status.isSuccess()) {
-                val problem = response.toPartyException()
-                if (problem.statusCode == 404 && problem.code == "http_404") {
-                    return@runCatching PartyPreview(code = cleaned)
-                }
-                throw problem
-            }
-            response.body<PartyPreview>()
-        }.onFailure {
-            Log.w(TAG, "could not look up a party: ${redact(it.message)}")
-        }
-    }
+    suspend fun previewParty(code: String, server: String? = null): Result<PartyPreview> =
+        previewPartyImpl(code, server)
 
     /** The token this device was issued for [code], when it is still the party on screen. */
-    internal fun storedTokenFor(code: String): String? {
-        if (prefs.getString(KEY_CODE, null) != code) return null
-        return token?.takeIf { it.isNotBlank() }
-            ?: readStoredToken()?.takeIf { it.isNotBlank() }
-    }
+    internal fun storedTokenFor(code: String): String? = storedTokenForImpl(code)
 
     internal suspend fun post(
         url: String,
         body: JoinRequest,
         rejoinToken: String? = null,
-    ): PartyMembership {
+    ): PartyMembership = postImpl(url, body, rejoinToken)
 
-        val response = http.post(url) {
-            contentType(ContentType.Application.Json)
-            if (rejoinToken != null) header("Authorization", "Bearer $rejoinToken")
-            setBody(body)
-        }
-        if (!response.status.isSuccess()) throw response.toPartyException()
-        return response.body()
-    }
+    private suspend fun HttpResponse.toPartyException(): PartyException = toPartyExceptionImpl(this)
 
-    private suspend fun HttpResponse.toPartyException(): PartyException {
-        val body = runCatching { bodyAsText() }.getOrDefault("")
-        val parsed = runCatching { json.decodeFromString(ApiError.serializer(), body) }.getOrNull()
-        return PartyException(
-            code = parsed?.code.orEmpty().ifBlank { "http_${status.value}" },
-            message = parsed?.message?.takeIf { it.isNotBlank() }
-                ?: if (status.value == 422) "This account can't be used to jam."
-                else "The party server said ${status.value}.",
-            statusCode = status.value,
-        )
-    }
-
-    fun normalizeServerBase(value: String): String = normalizePartyServerBase(value)
+    fun normalizeServerBase(value: String): String = normalizeServerBaseImpl(value)
 
     /** Resolves the given custom server (or default server if blank) to a fully qualified HTTP. */
-    internal fun resolveHttpBase(server: String): String =
-        resolvePartyHttpBase(server, defaultServer)
+    internal fun resolveHttpBase(server: String): String = resolveHttpBaseImpl(server)
 
     /** A message with every server address taken out of it. */
-    internal fun redact(text: String?): String = redactPartyServerAddresses(
-        text,
-        listOfNotNull(defaultServer, _customServer.value, activePartyServerBase),
-    )
+    internal fun redact(text: String?): String = redactImpl(text)
 
-    internal fun wsBase(): String {
-        val base = activePartyServerBase ?: effectiveIdleServerBase()
-        return resolveHttpBase(base)
-            .replaceFirst("https://", "wss://")
-            .replaceFirst("http://", "ws://")
-    }
+    internal fun wsBase(): String = wsBaseImpl()
 
     const val CODE_LENGTH = 6
 
     internal const val TAG = "ListenTogether"
-    private const val PREFS = "lilybloom_listen_together"
-    private const val KEY_SERVER = "server_url"
+    internal const val PREFS = "lilybloom_listen_together"
+    internal const val KEY_SERVER = "server_url"
 
     internal const val KEY_CODE = "party_code"
-    private const val KEY_TOKEN = "party_token"
-    private const val SECRET_PREFS = "lilybloom_party_secret"
-    private const val KEY_NICKNAME = "party_nickname"
+    internal const val KEY_TOKEN = "party_token"
+    internal const val SECRET_PREFS = "lilybloom_party_secret"
+    internal const val KEY_NICKNAME = "party_nickname"
 
-    private const val PING_INTERVAL_MS = 15_000L
-    private const val HEALTH_POLL_INTERVAL_MS = 10_000L
-    private const val HEALTH_MIN_GAP_MS = 5_000L
-    private const val REPORT_INTERVAL_MS = 10_000L
-    private const val HEALTH_TIMEOUT_MS = 45_000L
+    internal const val PING_INTERVAL_MS = 15_000L
+    internal const val HEALTH_POLL_INTERVAL_MS = 10_000L
+    internal const val HEALTH_MIN_GAP_MS = 5_000L
+    internal const val REPORT_INTERVAL_MS = 10_000L
+    internal const val HEALTH_TIMEOUT_MS = 45_000L
 }

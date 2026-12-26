@@ -1,6 +1,5 @@
 package com.lilybloom.music
 
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -32,11 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.lilybloom.music.auth.DiscordLoginScreen
 import com.lilybloom.music.auth.GoogleAccountSession
 import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.YtMusicLoginScreen
@@ -64,9 +60,6 @@ import com.lilybloom.music.ui.components.ResonanceLoginDialog
 import com.lilybloom.music.ui.components.AppLanguageDialog
 import com.lilybloom.music.ui.components.TranslationLanguageDialog
 import com.lilybloom.music.ui.components.LyricsSourcesDialog
-import com.lilybloom.music.ui.components.ServerEditorHost
-import com.lilybloom.music.ui.components.WebDavConflictAlert
-import com.lilybloom.music.ui.components.FieldConfig
 import androidx.compose.ui.unit.IntOffset
 import com.lilybloom.music.data.settings.LibraryViewType
 import com.lilybloom.music.data.settings.LocalMusicSort
@@ -405,158 +398,15 @@ internal fun RootOverlaysHost(
         LastfmSignInHost(hazeState = hazeState, onClose = { onShowLastfmLoginChange(false) })
     }
 
-    if (showWebDavEditor) {
-        BackHandler { onShowWebDavEditorChange(false) }
-        ServerEditorHost(
-            hazeState = hazeState,
-            title = stringResource(R.string.webdav),
-            description = stringResource(R.string.webdav_description),
-            fields = listOf(
-                FieldConfig(
-                    initial = AppSettings.webdavUrl.value,
-                    placeholder = stringResource(R.string.webdav_server_url_hint),
-                    keyboardType = KeyboardType.Uri,
-                ),
-                FieldConfig(
-                    initial = AppSettings.webdavUsername.value,
-                    placeholder = stringResource(R.string.username),
-                ),
-                FieldConfig(
-                    initial = AppSettings.webdavPassword.value,
-                    placeholder = stringResource(R.string.password),
-                    keyboardType = KeyboardType.Password,
-                    isPassword = true,
-                ),
-            ),
-            canSubmit = { it[0].isNotBlank() },
-            testFailedRes = R.string.webdav_test_failed,
-            onTest = { (url, username, password) ->
-                com.lilybloom.music.data.webdav.WebDavRepository.testConnection(
-                    url.trim(),
-                    username.trim(),
-                    password,
-                )
-            },
-            onSave = { (url, username, password) ->
-                AppSettings.setWebDavUrl(url.trim())
-                AppSettings.setWebDavUsername(username.trim())
-                AppSettings.setWebDavPassword(password)
-                onShowWebDavEditorChange(false)
-            },
-            onDismiss = { onShowWebDavEditorChange(false) },
-        )
-    }
-
-    if (showSmbEditor) {
-        BackHandler { onShowSmbEditorChange(false) }
-        ServerEditorHost(
-            hazeState = hazeState,
-            title = stringResource(R.string.smb),
-            description = stringResource(R.string.smb_description),
-            fields = listOf(
-                FieldConfig(
-                    initial = AppSettings.smbHost.value,
-                    placeholder = stringResource(R.string.smb_server_hint),
-                    keyboardType = KeyboardType.Uri,
-                ),
-                FieldConfig(
-                    initial = AppSettings.smbShare.value,
-                    placeholder = stringResource(R.string.smb_share_hint),
-                ),
-                FieldConfig(
-                    initial = AppSettings.smbBasePath.value,
-                    placeholder = stringResource(R.string.smb_folder_hint),
-                ),
-                FieldConfig(
-                    initial = AppSettings.smbUsername.value,
-                    placeholder = stringResource(R.string.username),
-                ),
-                FieldConfig(
-                    initial = AppSettings.smbPassword.value,
-                    placeholder = stringResource(R.string.password),
-                    keyboardType = KeyboardType.Password,
-                    isPassword = true,
-                ),
-            ),
-            canSubmit = { it[0].isNotBlank() && it[1].isNotBlank() },
-            testFailedRes = R.string.smb_test_failed,
-            onTest = { (host, share, folder, username, password) ->
-                com.lilybloom.music.data.smb.SmbRepository.testConnection(
-                    host.trim(),
-                    share.trim(),
-                    folder.trim(),
-                    username.trim(),
-                    password,
-                )
-            },
-            onSave = { (host, share, folder, username, password) ->
-                AppSettings.setSmbHost(host.trim())
-                AppSettings.setSmbShare(share.trim())
-                AppSettings.setSmbBasePath(folder.trim())
-                AppSettings.setSmbUsername(username.trim())
-                AppSettings.setSmbPassword(password)
-                onShowSmbEditorChange(false)
-            },
-            onDismiss = { onShowSmbEditorChange(false) },
-        )
-    }
-
-    val uploadConflict by com.lilybloom.music.data.webdav.WebDavUploads.conflict.collectAsStateWithLifecycle()
-    uploadConflict?.let { req ->
-        var applyToAll by remember(req) { mutableStateOf(false) }
-        val answer: (com.lilybloom.music.data.webdav.WebDavUploads.Choice) -> Unit = { choice ->
-            req.answer.complete(
-                com.lilybloom.music.data.webdav.WebDavUploads.Resolution(choice, applyToAll),
-            )
-        }
-        BackHandler { answer(com.lilybloom.music.data.webdav.WebDavUploads.Choice.SKIP) }
-        WebDavConflictAlert(
-            hazeState = hazeState,
-            fileName = req.fileName,
-            showApplyToAll = req.remaining > 0,
-            applyToAll = applyToAll,
-            onApplyToAllChange = { applyToAll = it },
-            onOverwrite = { answer(com.lilybloom.music.data.webdav.WebDavUploads.Choice.OVERWRITE) },
-            onKeepBoth = { answer(com.lilybloom.music.data.webdav.WebDavUploads.Choice.KEEP_BOTH) },
-            onSkip = { answer(com.lilybloom.music.data.webdav.WebDavUploads.Choice.SKIP) },
-            onDismiss = { answer(com.lilybloom.music.data.webdav.WebDavUploads.Choice.SKIP) },
-        )
-    }
-
-    // ---- Discord sign-in (full screen WebView) ----
-    if (showDiscordLogin) {
-        BackHandler { onShowDiscordLoginChange(false) }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { onShowDiscordLoginChange(false) }) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.close),
-                            tint = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    Text(
-                        "Sign in to Discord",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                DiscordLoginScreen(
-                    onTokenCaptured = { token ->
-                        AppSettings.setDiscordToken(token)
-                        onShowDiscordLoginChange(false)
-                    },
-                )
-            }
-        }
-    }
+    RootServerAndDiscordOverlays(
+        hazeState = hazeState,
+        showWebDavEditor = showWebDavEditor,
+        onShowWebDavEditorChange = onShowWebDavEditorChange,
+        showSmbEditor = showSmbEditor,
+        onShowSmbEditorChange = onShowSmbEditorChange,
+        showDiscordLogin = showDiscordLogin,
+        onShowDiscordLoginChange = onShowDiscordLoginChange,
+    )
 
     RootOverlaysTail(
         navigator = navigator,

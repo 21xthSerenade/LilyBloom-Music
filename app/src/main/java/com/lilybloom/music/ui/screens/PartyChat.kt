@@ -131,20 +131,10 @@ internal fun PartyChat(
         if (voteEndsAtMs > 0L) lastVoteEndsAtMs = voteEndsAtMs
     }
     val voteHoldEndMs = maxOf(voteEndsAtMs, lastVoteEndsAtMs)
-    fun PartyActivity.voteHoldUntilMs(): Long =
-        if (action == "voteSkip" &&
-            voteHoldEndMs > 0L &&
-            atMs >= voteHoldEndMs - 32_000L &&
-            atMs <= voteHoldEndMs + 5_000L
-        ) {
-            voteHoldEndMs
-        } else {
-            0L
-        }
     val entries = remember(messages, activity, dismissedActivity, nowMs, voteHoldEndMs) {
         (messages.map(PartyChatEntry::Message) + activity
             .filter { entry ->
-                val holdUntilMs = entry.voteHoldUntilMs()
+                val holdUntilMs = entry.voteHoldUntilMs(voteHoldEndMs)
                 if (holdUntilMs > 0L) {
                     // Kept through the burst grace after the timer ends;
                     // PartyActivityLine dismisses itself when it finishes.
@@ -171,43 +161,7 @@ internal fun PartyChat(
     val pinnedMessage = messages.firstOrNull { it.id == pinnedMessageId && !it.deleted }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val dataUrl = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: return@runCatching null
-                        var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                            ?: return@runCatching null
-                        val maxSide = 1600
-                        if (bitmap.width > maxSide || bitmap.height > maxSide) {
-                            val scale = maxSide.toFloat() / maxOf(bitmap.width, bitmap.height)
-                            bitmap = Bitmap.createScaledBitmap(
-                                bitmap,
-                                (bitmap.width * scale).toInt().coerceAtLeast(1),
-                                (bitmap.height * scale).toInt().coerceAtLeast(1),
-                                true,
-                            )
-                        }
-                        var quality = 88
-                        var out = ByteArrayOutputStream()
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                        while (out.size() > 700_000 && quality > 55) {
-                            quality -= 8
-                            out = ByteArrayOutputStream()
-                            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
-                        }
-                        "data:image/jpeg;base64," +
-                            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
-                    }.getOrNull()
-                }
-                if (dataUrl != null) pendingImage = dataUrl
-            }
-        }
-    }
+    val imagePicker = rememberPartyChatImagePicker { pendingImage = it }
 
 
     val lastEntryKey = entries.lastOrNull()?.key
@@ -292,7 +246,7 @@ internal fun PartyChat(
                         when (entry) {
                             is PartyChatEntry.Activity -> PartyActivityLine(
                                 entry.activity,
-                                holdUntilMs = entry.activity.voteHoldUntilMs(),
+                                holdUntilMs = entry.activity.voteHoldUntilMs(voteHoldEndMs),
                             ) {
                                 dismissedActivity = dismissedActivity + entry.key
                             }

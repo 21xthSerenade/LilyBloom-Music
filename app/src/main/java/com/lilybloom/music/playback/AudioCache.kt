@@ -2,30 +2,17 @@ package com.lilybloom.music.playback
 
 import android.content.Context
 import android.media.MediaDataSource
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
-import com.lilybloom.music.R
 import com.lilybloom.music.data.TrackLog
-import com.lilybloom.music.playback.smart.AutomixAnalysisSource
-import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
-import androidx.media3.datasource.TransferListener
-import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheKeyFactory
-import androidx.media3.datasource.cache.CacheWriter
-import androidx.media3.datasource.cache.ContentMetadata
-import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.SimpleCache
-import java.io.IOException
 import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.data.sources.DeviceCodecs
-import com.lilybloom.music.data.sources.SourceKind
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.data.sources.SourceResolver
 import com.lilybloom.music.data.sources.SourceStream
@@ -36,18 +23,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.coroutines.coroutineContext
 
 /** On-disk cache of the audio itself, and the read-ahead that fills it. */
 @UnstableApi
@@ -99,7 +82,7 @@ object AudioCache {
 
     internal lateinit var cache: SimpleCache
 
-    private lateinit var appContext: Context
+    internal lateinit var appContext: Context
 
     internal val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -205,32 +188,13 @@ object AudioCache {
     }
 
     /** Who filled the entry the player reads [uri] from, as [recordServed] tagged it. */
-    fun originOf(uri: Uri): Origin? {
-        if (!::cache.isInitialized || uri.scheme != "lilybloom") return null
-        val key = keyFactory.buildCacheKey(DataSpec(uri))
-        return runCatching { cache.getContentMetadata(key).get(META_ORIGIN, null as String?) }
-            .getOrNull()
-            ?.let { name -> Origin.values().firstOrNull { it.name == name } }
-    }
+    fun originOf(uri: Uri): Origin? = originOfImpl(uri)
 
     /** Whether [key] already holds bytes of YouTube's own stream. */
-    fun heldByYouTube(key: String?): Boolean {
-        if (key == null || !::cache.isInitialized) return false
-        return runCatching {
-            cache.getCachedSpans(key).isNotEmpty() &&
-                cache.getContentMetadata(key).get(META_ORIGIN, null as String?) == Origin.YOUTUBE.name
-        }.getOrDefault(false)
-    }
+    fun heldByYouTube(key: String?): Boolean = heldByYouTubeImpl(key)
 
     /** Whether the device has no usable connection right now. */
-    fun isOffline(): Boolean {
-        if (!::appContext.isInitialized) return false
-        val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return false
-        val capabilities = runCatching { connectivity.getNetworkCapabilities(connectivity.activeNetwork) }
-            .getOrNull()
-        return capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true
-    }
-
+    fun isOffline(): Boolean = isOfflineImpl()
     /** Which kind of server a cache entry's bytes came from, as recorded by [recordServed]. */
     enum class Origin { YOUTUBE, JIOSAAVN, OTHER }
 
@@ -246,247 +210,40 @@ object AudioCache {
         val complete: Boolean,
     )
 
-    private val _contentsChanged = MutableStateFlow(0)
+    internal val _contentsChanged = MutableStateFlow(0)
 
     /** Bumped whenever the cache is emptied, so an open Cached songs folder can re-read itself. */
     val contentsChanged: StateFlow<Int> = _contentsChanged.asStateFlow()
 
     /** What the queue said about the tracks the cache is about to hold. */
-    private val notedSongs = ConcurrentHashMap<String, Song>()
+    internal val notedSongs = ConcurrentHashMap<String, Song>()
 
     /** Tracks that have become current this session — the ones playback has really played. */
-    private val playedIds = ConcurrentHashMap.newKeySet<String>()
+    internal val playedIds = ConcurrentHashMap.newKeySet<String>()
 
     /** Remembers [songs]' metadata for the cache entries they are about to fill. */
-    fun noteSongs(songs: List<Song>) {
-        val playable = songs.filter { it.localUri == null && it.videoId.isNotBlank() }
-        if (playable.isEmpty()) return
-        if (notedSongs.size > MAX_NOTED_SONGS) notedSongs.clear()
-        playable.forEach { notedSongs[it.videoId] = it }
-        if (!::cache.isInitialized) return
-        scope.launch {
-            val keys = cache.keys
-            playable.forEach { song ->
-                val base = cacheKeyBaseOf(song.videoId)
-                keys.filter { it == base || it.startsWith("$base#") }.forEach { key ->
-                    runCatching {
-                        val meta = cache.getContentMetadata(key)
-                        if (meta.get(META_ORIGIN, null as String?) == null) return@runCatching
-                        if (meta.get(META_TITLE, null as String?) != null &&
-                            meta.get(META_ART, null as String?) != null
-                        ) {
-                            return@runCatching
-                        }
-                        cache.applyContentMetadataMutations(
-                            key,
-                            ContentMetadataMutations().also { describe(it, song, null) },
-                        )
-                    }
-                }
-            }
-        }
-    }
+    fun noteSongs(songs: List<Song>) = noteSongsImpl(songs)
 
     /** The track [song] just became current, playing from [uri]. */
-    fun notePlayed(song: Song, uri: Uri?) {
-        if (song.localUri != null || song.videoId.isBlank()) return
-        if (playedIds.size > MAX_NOTED_SONGS) playedIds.clear()
-        playedIds += song.videoId
-        noteSongs(listOf(song))
-        if (!::cache.isInitialized || uri?.scheme != "lilybloom") return
-        scope.launch {
-            val key = keyFactory.buildCacheKey(DataSpec(uri))
-            runCatching {
-                val meta = cache.getContentMetadata(key)
-                if (meta.get(META_ORIGIN, null as String?) == null) return@runCatching
-                if (meta.get(META_PLAYED, null as String?) != null) return@runCatching
-                cache.applyContentMetadataMutations(
-                    key,
-                    ContentMetadataMutations().set(META_PLAYED, "1"),
-                )
-            }
-        }
-    }
+    fun notePlayed(song: Song, uri: Uri?) = notePlayedImpl(song, uri)
 
     /** Tags the cache entry [spec] is filling with who is serving it. */
-    fun recordServed(spec: DataSpec, servedUrl: String) {
-        if (!::cache.isInitialized) return
-        if (spec.uri.scheme != "lilybloom") return
-        val mediaId = mediaIdIn(spec.uri) ?: return
-        val key = spec.key ?: keyFactory.buildCacheKey(spec)
-        val origin = originOf(spec.uri, mediaId, servedUrl)
-        val song = notedSongs[mediaId]
-        val analysis = AutomixAnalysisSource.requestsYouTubeOpus(
-            spec.uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
-        )
-        runCatching {
-            val meta = cache.getContentMetadata(key)
-            fun has(name: String) = meta.get(name, null as String?) != null
-            val usedByPlayback = has(META_PLAYBACK) || !analysis
-            val played = has(META_PLAYED) || (!analysis && mediaId in playedIds)
-            val tagged = meta.get(META_ORIGIN, null as String?) == origin.name &&
-                meta.get(META_MEDIA_ID, null as String?) == mediaId &&
-                has(META_PLAYBACK) == usedByPlayback &&
-                (usedByPlayback || has(META_ANALYSIS)) &&
-                has(META_PLAYED) == played
-            if (tagged && (song == null || has(META_TITLE))) return
-            cache.applyContentMetadataMutations(
-                key,
-                ContentMetadataMutations().also { mutations ->
-                    mutations.set(META_ORIGIN, origin.name)
-                    mutations.set(META_MEDIA_ID, mediaId)
-                    if (usedByPlayback) mutations.set(META_PLAYBACK, "1") else mutations.set(META_ANALYSIS, "1")
-                    if (played) mutations.set(META_PLAYED, "1")
-                    describe(mutations, song, spec.uri)
-                },
-            )
-        }.onFailure {
-            TrackLog.d(TAG, "could not tag cache entry $key: ${it.message}", about = mediaId)
-        }
-    }
+    fun recordServed(spec: DataSpec, servedUrl: String) = recordServedImpl(spec, servedUrl)
 
     /** Every track the player has played from YouTube or JioSaavn audio that is still on disk. */
-    suspend fun cachedSongs(): List<CachedSong> = withContext(Dispatchers.IO) {
-        if (!::cache.isInitialized) return@withContext emptyList()
-        class Entry(
-            val origin: Origin,
-            val meta: ContentMetadata,
-            val bytes: Long,
-            val touched: Long,
-            val complete: Boolean,
-        )
-        val byTrack = LinkedHashMap<String, MutableList<Entry>>()
-        for (key in cache.keys) {
-            val meta = runCatching { cache.getContentMetadata(key) }.getOrNull() ?: continue
-            val origin = meta.get(META_ORIGIN, null as String?)
-                ?.let { runCatching { Origin.valueOf(it) }.getOrNull() }
-                ?: continue
-            if (meta.get(META_PLAYED, null as String?) == null) continue
-            val mediaId = meta.get(META_MEDIA_ID, null as String?) ?: continue
-            val spans = cache.getCachedSpans(key).filter { it.isCached && it.file?.exists() == true }
-            val bytes = spans.sumOf { it.length }
-            if (bytes <= 0L) continue
-            val touched = spans.maxOf { it.lastTouchTimestamp }
-            val length = ContentMetadata.getContentLength(meta)
-            val complete = length > 0 && bytes >= length && cache.isCached(key, 0, length)
-            byTrack.getOrPut(mediaId) { mutableListOf() } += Entry(origin, meta, bytes, touched, complete)
-        }
-        byTrack.map { (mediaId, entries) ->
-            fun field(name: String): String? =
-                entries.firstNotNullOfOrNull { it.meta.get(name, null as String?)?.takeIf(String::isNotBlank) }
-            val bytes = entries.sumOf { it.bytes }
-            val lastUsed = entries.maxOf { it.touched }
-            val origin = entries.maxBy { it.bytes }.origin
-            val complete = entries.any { it.complete }
-            val noted = notedSongs[mediaId]
-            val art = field(META_ART) ?: noted?.thumbnailUrl
-                ?: mediaId.takeIf { SourceRegistry.parseTrackKey(it) == null }
-                    ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
-            CachedSong(
-                song = Song(
-                    videoId = mediaId,
-                    title = field(META_TITLE) ?: noted?.title?.takeIf(String::isNotBlank) ?: mediaId,
-                    artist = field(META_ARTIST) ?: noted?.artist.orEmpty(),
-                    thumbnailUrl = art,
-                    durationText = field(META_DURATION) ?: noted?.durationText,
-                    albumName = field(META_ALBUM) ?: noted?.albumName,
-                    downloadFormat = listOfNotNull(
-                        origin.label,
-                        formatBytes(bytes),
-                        appContext.getString(R.string.cached_song_partial).takeUnless { complete },
-                    ).joinToString(" · "),
-                    localDateAddedSeconds = lastUsed / 1000,
-                ),
-                origin = origin,
-                bytes = bytes,
-                lastUsedMs = lastUsed,
-                complete = complete,
-            )
-        }.sortedByDescending { it.lastUsedMs }
-    }
+    suspend fun cachedSongs(): List<CachedSong> = cachedSongsImpl()
 
     /** Tags music-video bytes in the shared pool for the Video tab. */
-    fun noteVideo(song: Song) {
-        if (song.videoId.isBlank()) return
-        notedSongs[song.videoId] = song
-        if (!::cache.isInitialized) return
-        scope.launch {
-            cache.keys.filter { it.startsWith("music-video:${song.videoId}:") }.forEach { key ->
-                runCatching {
-                    cache.applyContentMetadataMutations(
-                        key,
-                        ContentMetadataMutations().also { describe(it, song, null) },
-                    )
-                }
-            }
-        }
-    }
+    fun noteVideo(song: Song) = noteVideoImpl(song)
 
     /** Music videos held in the shared pool, newest first. */
-    suspend fun cachedVideos(): List<CachedSong> = withContext(Dispatchers.IO) {
-        if (!::cache.isInitialized) return@withContext emptyList()
-        val byVideo = LinkedHashMap<String, MutableList<String>>()
-        cache.keys.filter { it.startsWith("music-video:") }.forEach { key ->
-            val videoId = key.removePrefix("music-video:").substringBefore(':')
-            if (videoId.isNotBlank()) byVideo.getOrPut(videoId) { mutableListOf() } += key
-        }
-        byVideo.mapNotNull { (videoId, keys) ->
-            val spans = keys.flatMap { cache.getCachedSpans(it) }
-                .filter { it.isCached && it.file?.exists() == true }
-            val bytes = spans.sumOf { it.length }
-            if (bytes <= 0L) return@mapNotNull null
-            val touched = spans.maxOf { it.lastTouchTimestamp }
-            fun field(name: String): String? = keys.firstNotNullOfOrNull { key ->
-                runCatching { cache.getContentMetadata(key).get(name, null as String?) }
-                    .getOrNull()?.takeIf(String::isNotBlank)
-            }
-            val noted = notedSongs[videoId]
-            CachedSong(
-                song = Song(
-                    videoId = videoId,
-                    title = field(META_TITLE) ?: noted?.title?.takeIf(String::isNotBlank) ?: videoId,
-                    artist = field(META_ARTIST) ?: noted?.artist.orEmpty(),
-                    thumbnailUrl = field(META_ART) ?: noted?.thumbnailUrl
-                        ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
-                    durationText = field(META_DURATION) ?: noted?.durationText,
-                    albumName = field(META_ALBUM) ?: noted?.albumName,
-                    downloadFormat = formatBytes(bytes),
-                    localDateAddedSeconds = touched / 1000,
-                    isVideo = true,
-                    isOfficialMusicVideo = true,
-                ),
-                origin = Origin.YOUTUBE,
-                bytes = bytes,
-                lastUsedMs = touched,
-                complete = false,
-            )
-        }.sortedByDescending { it.lastUsedMs }
-    }
+    suspend fun cachedVideos(): List<CachedSong> = cachedVideosImpl()
 
     /** Whether the cache holds any bytes of [mediaId]. */
-    fun holds(mediaId: String): Boolean {
-        if (!::cache.isInitialized || mediaId.isBlank()) return false
-        return keysOf(mediaId).any { key -> cache.getCachedSpans(key).any { it.isCached } }
-    }
+    fun holds(mediaId: String): Boolean = holdsImpl(mediaId)
 
     /** Takes every rendition of [mediaId] off disk. */
-    suspend fun remove(mediaId: String): Int = withContext(Dispatchers.IO) {
-        if (!::cache.isInitialized || mediaId.isBlank()) return@withContext 0
-        playedIds.remove(mediaId)
-        analysisHeads.remove(mediaId)
-        analysisHeadsInFlight.remove(mediaId)
-        analysisHeadWant.remove(mediaId)
-        renditionKeys.remove(mediaId)
-        var removed = 0
-        keysOf(mediaId).forEach { key ->
-            runCatching { cache.removeResource(key) }
-                .onSuccess { removed++ }
-                .onFailure { TrackLog.d(TAG, "cache entry $key still in use: ${it.message}", about = mediaId) }
-        }
-        TrackLog.d(TAG, "removed $removed cache entries at the listener's request", about = mediaId)
-        _contentsChanged.value++
-        removed
-    }
+    suspend fun remove(mediaId: String): Int = removeImpl(mediaId)
 
     /** One rendition of a track that is on disk in full, ready to be copied out by [copyOut]. */
     class CompleteCopy(
@@ -498,94 +255,18 @@ object AudioCache {
     )
 
     /** The best complete copy of [mediaId] the cache holds. */
-    fun completeCopyOf(mediaId: String): CompleteCopy? {
-        if (!::cache.isInitialized || mediaId.isBlank()) return null
-        return keysOf(mediaId)
-            .filterNot { it.endsWith("#watch") }
-            .filterNot { key ->
-                runCatching { cache.getContentMetadata(key).get(META_ORIGIN, null as String?) }
-                    .getOrNull() == Origin.OTHER.name
-            }
-            .mapNotNull { key ->
-                val length = runCatching { ContentMetadata.getContentLength(cache.getContentMetadata(key)) }
-                    .getOrDefault(C.LENGTH_UNSET.toLong())
-                if (length <= 0 || !cache.isCached(key, 0, length)) return@mapNotNull null
-                val (extension, mime) = containerOf(key) ?: return@mapNotNull null
-                CompleteCopy(key, length, extension, mime)
-            }
-            .maxByOrNull { it.length }
-    }
-
+    fun completeCopyOf(mediaId: String): CompleteCopy? = completeCopyOfImpl(mediaId)
     /** Writes [copy] to [sink] from disk alone, never the network. */
     suspend fun copyOut(
         copy: CompleteCopy,
         sink: java.io.OutputStream,
         onProgress: (written: Long, total: Long) -> Unit,
-    ) = withContext(Dispatchers.IO) {
-        val source = CacheDataSource.Factory().setCache(cache).createDataSource()
-        val spec = DataSpec.Builder()
-            .setUri(Uri.parse("lilybloom://cache"))
-            .setKey(copy.key)
-            .setPosition(0)
-            .setLength(copy.length)
-            .build()
-        try {
-            source.open(spec)
-            val buffer = ByteArray(COPY_BUFFER_BYTES)
-            var written = 0L
-            while (written < copy.length) {
-                ensureActive()
-                val read = source.read(buffer, 0, buffer.size)
-                if (read == C.RESULT_END_OF_INPUT) break
-                sink.write(buffer, 0, read)
-                written += read
-                onProgress(written, copy.length)
-            }
-            if (written < copy.length) {
-                throw IOException("cached copy ended at $written of ${copy.length} bytes")
-            }
-        } finally {
-            source.close()
-        }
-    }
+    ) = copyOutImpl(copy, sink, onProgress)
 
     /** Drops every entry an addon or module filled ([Origin.OTHER]) that cannot be kept. */
-    fun dropForeignEntries(keep: Set<String>, keepAnalysis: Boolean = false) {
-        if (!::cache.isInitialized) return
-        scope.launch {
-            var dropped = 0
-            cache.keys.toList().forEach { key ->
-                val meta = runCatching { cache.getContentMetadata(key) }.getOrNull() ?: return@forEach
-                val foreign = meta.get(META_ORIGIN, null as String?) == Origin.OTHER.name &&
-                    !keepsAddonCopy(key)
-                val analysisOnly = !keepAnalysis &&
-                    meta.get(META_ANALYSIS, null as String?) != null &&
-                    meta.get(META_PLAYBACK, null as String?) == null &&
-                    meta.get(META_PLAYED, null as String?) == null
-                if (!foreign && !analysisOnly) return@forEach
-                val mediaId = meta.get(META_MEDIA_ID, null as String?)
-                if (mediaId != null && mediaId in keep) return@forEach
-                runCatching { cache.removeResource(key) }
-                    .onSuccess {
-                        dropped++
-                        mediaId?.let { id ->
-                            analysisHeads.remove(id)
-                            analysisHeadWant.remove(id)
-                            renditionKeys.remove(id)
-                        }
-                    }
-                    .onFailure { TrackLog.d(TAG, "unkept cache entry $key still in use: ${it.message}") }
-            }
-            if (dropped > 0) TrackLog.d(TAG, "dropped $dropped addon / analysis-only cache entries")
-        }
-    }
+    fun dropForeignEntries(keep: Set<String>, keepAnalysis: Boolean = false) =
+        dropForeignEntriesImpl(keep, keepAnalysis)
 
-    private val Origin.label: String
-        get() = when (this) {
-            Origin.YOUTUBE -> SourceKind.YOUTUBE.label
-            Origin.JIOSAAVN -> SourceKind.JIOSAAVN.label
-            Origin.OTHER -> "Addon"
-        }
 
     internal const val META_ORIGIN = "bc_origin"
     internal const val META_MEDIA_ID = "bc_media_id"
@@ -596,15 +277,15 @@ object AudioCache {
     internal const val META_ART = "bc_art"
 
     /** Set once a non-analysis request — the player or its read-ahead — has read this entry. */
-    private const val META_PLAYBACK = "bc_playback"
+    internal const val META_PLAYBACK = "bc_playback"
 
     /** Set on an entry Automix's analysis-only YouTube Opus fetch filled. */
-    private const val META_ANALYSIS = "bc_analysis"
+    internal const val META_ANALYSIS = "bc_analysis"
 
     /** Set once the player has played the track from this entry. */
-    private const val META_PLAYED = "bc_played"
-    private const val MAX_NOTED_SONGS = 256
-    private const val COPY_BUFFER_BYTES = 64 * 1024
+    internal const val META_PLAYED = "bc_played"
+    internal const val MAX_NOTED_SONGS = 256
+    internal const val COPY_BUFFER_BYTES = 64 * 1024
 
     private const val CACHE_DIR_NAME = "audio_cache"
     private const val LEGACY_CACHE_DIR_NAME = "audio"

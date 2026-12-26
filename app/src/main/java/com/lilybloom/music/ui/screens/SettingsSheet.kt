@@ -1,19 +1,13 @@
 package com.lilybloom.music.ui.screens
 
-import com.lilybloom.music.wear.WatchInstaller
 import com.lilybloom.music.floating.FloatingSettingsRequest
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.ScrollState
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import androidx.compose.runtime.Composable
@@ -22,15 +16,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import com.lilybloom.music.AppIcon
-import com.lilybloom.music.AppIdentity
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.ui.components.isGlassSupported
@@ -44,10 +35,7 @@ import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.playback.AudioOutputStatus
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
 import com.lilybloom.music.playback.smart.AutomixModels
-import com.lilybloom.music.R
 import com.lilybloom.music.data.sources.DeviceCodecs
-import com.lilybloom.music.data.stats.Backup
-import kotlinx.coroutines.launch
 
 /** Grouped settings, in the shape phones have taught people to expect. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -214,106 +202,32 @@ fun SettingsScreen(
     val party by ListenTogether.state.collectAsStateWithLifecycle()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    // What the last export or import did, shown on the row that did it rather
-    // than as a toast: a backup is the one action here whose outcome nobody can
-    // check by looking at the app afterwards. Held per direction, or an import's
-    // result reports itself under the word "Export".
-    var exportStatus by remember { mutableStateOf<String?>(null) }
-    var importStatus by remember { mutableStateOf<String?>(null) }
-    var confirmImport by remember { mutableStateOf(false) }
-    var confirmClearSongCache by remember { mutableStateOf(false) }
-    var confirmDeleteAutomixModel by remember { mutableStateOf(false) }
-    var showPerformanceWarning by remember { mutableStateOf(false) }
-    var showPerformanceConfirmation by remember { mutableStateOf(false) }
-    val backupScope = rememberCoroutineScope()
+    val launchers = rememberSettingsSheetLaunchers(context, section, searchQuery)
+    var exportStatus by launchers.exportStatus
+    var importStatus by launchers.importStatus
+    var confirmImport by launchers.confirmImport
+    var confirmClearSongCache by launchers.confirmClearSongCache
+    var confirmDeleteAutomixModel by launchers.confirmDeleteAutomixModel
+    var showPerformanceWarning by launchers.showPerformanceWarning
+    var showPerformanceConfirmation by launchers.showPerformanceConfirmation
+    val batterySettingsLauncher = launchers.batterySettingsLauncher
+    val localMusicFolderPicker = launchers.localMusicFolderPicker
+    val exportPicker = launchers.exportPicker
+    val importPicker = launchers.importPicker
+    var showListenBrainzTokenDialog by launchers.showListenBrainzTokenDialog
+    var showAppNameDialog by launchers.showAppNameDialog
+    var customAppName by launchers.customAppName
+    var selectedAppIcon by launchers.selectedAppIcon
+    var usesCustomAppImage by launchers.usesCustomAppImage
+    var customAppImageVersion by launchers.customAppImageVersion
+    var appShortcutPinned by launchers.appShortcutPinned
+    val appImagePicker = launchers.appImagePicker
+    val version = launchers.version
+    var appearanceSubPage by launchers.appearanceSubPage
+    var subPageFromMain by launchers.subPageFromMain
+    val watchAvailable = launchers.watchAvailable
+    val activeScrollState = launchers.activeScrollState
 
-    val batterySettingsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) {
-        showPerformanceConfirmation = true
-    }
-    val localMusicFolderPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-    ) { folder ->
-        if (folder == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(
-                folder,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-        }
-        AppSettings.setLocalMusicFolderUri(folder.toString())
-    }
-
-    /** Both halves go through the system document picker rather than a path of this app's own. */
-    val exportPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
-    ) { target ->
-        if (target == null) return@rememberLauncherForActivityResult
-        backupScope.launch {
-            exportStatus = Backup.exportTo(context, target).fold(
-                onSuccess = { months ->
-                    context.getString(R.string.export_succeeded, context.countOfMonths(months))
-                },
-                onFailure = {
-                    context.getString(R.string.export_failed, it.message ?: context.getString(R.string.unknown_error))
-                },
-            )
-        }
-    }
-    val importPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { source ->
-        if (source == null) return@rememberLauncherForActivityResult
-        backupScope.launch {
-            importStatus = Backup.importFrom(context, source).fold(
-                onSuccess = {
-                    context.getString(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
-                },
-                onFailure = {
-                    context.getString(R.string.import_failed, it.message ?: context.getString(R.string.unknown_error))
-                },
-            )
-        }
-    }
-    var showListenBrainzTokenDialog by remember { mutableStateOf(false) }
-
-    var showAppNameDialog by remember { mutableStateOf(false) }
-    var customAppName by remember { mutableStateOf(AppIdentity.customName(context)) }
-    var selectedAppIcon by remember { mutableStateOf(AppIcon.current(context)) }
-    var usesCustomAppImage by remember { mutableStateOf(AppIdentity.usesCustomImage(context)) }
-    var customAppImageVersion by remember { mutableStateOf(0) }
-    var appShortcutPinned by remember { mutableStateOf(AppIdentity.isPinned(context)) }
-    val identityScope = rememberCoroutineScope()
-    val appImagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        identityScope.launch {
-            if (AppIdentity.saveCustomImage(context, uri)) {
-                AppIdentity.setUsesCustomImage(context, true)
-                usesCustomAppImage = true
-                customAppImageVersion++
-            } else {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.app_identity_image_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
-    }
-
-    val version = remember(context) {
-        runCatching {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "1.0"
-    }
-
-    var appearanceSubPage by rememberSaveable(section) {
-        mutableStateOf<AppearanceSubPage?>(null)
-    }
-    var subPageFromMain by rememberSaveable(section) { mutableStateOf(false) }
     val search = SettingsSearch(
         if (section == null && appearanceSubPage == null) searchQuery else "",
         inPage = section != null || appearanceSubPage != null,
@@ -322,22 +236,7 @@ fun SettingsScreen(
         searchQuery.isNotBlank()
     fun shows(category: SettingsCategory) =
         appearanceSubPage == null && (section == category || searching)
-    val watchAvailable = remember { WatchInstaller.available(context) }
 
-    val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
-    var isFirstSearchComposition by remember { mutableStateOf(true) }
-    LaunchedEffect(searchQuery) {
-        if (isFirstSearchComposition) {
-            isFirstSearchComposition = false
-        } else {
-            isFirstSearchComposition = false
-            scrollState.scrollTo(0)
-        }
-    }
-
-    val subPageScrollState = remember(appearanceSubPage) { ScrollState(0) }
-    val activeScrollState =
-        if (appearanceSubPage != null) subPageScrollState else scrollState
     fun closeAppearanceSubPage(): Boolean {
         if (appearanceSubPage == null) return false
         appearanceSubPage = null
