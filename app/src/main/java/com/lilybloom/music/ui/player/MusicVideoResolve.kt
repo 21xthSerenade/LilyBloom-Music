@@ -5,6 +5,7 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
 import com.lilybloom.music.data.innertube.StreamResolver
+import com.lilybloom.music.data.innertube.newPipeVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
