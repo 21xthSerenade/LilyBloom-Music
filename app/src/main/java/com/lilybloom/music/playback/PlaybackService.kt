@@ -402,6 +402,9 @@ class PlaybackService : MediaLibraryService() {
 
     internal var versionSwapGeneration = 0
 
+    /** Generation whose cancellation was the listener reversing, not a refusal. */
+    internal var versionSwapSuppressedRejectionGeneration: Int? = null
+
     /** Fetches the other cut's opening and measures its offset against the playing one. */
     /** One measurement per pair, shared by every caller that asks for it. */
     internal val versionAlignmentMeasurements = ConcurrentHashMap<Pair<String, String>, Deferred<Long?>>()

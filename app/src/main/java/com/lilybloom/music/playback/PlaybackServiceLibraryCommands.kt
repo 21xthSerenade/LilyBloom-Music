@@ -88,6 +88,22 @@ internal fun PlaybackService.libraryCustomCommand(
                 }
             }
         }
+        ACTION_CANCEL_VERSION_SWAP -> {
+            // Listener reversed a pending swap: cancel it without a
+            // refusal rollback, and restore the picture verdict for
+            // the version that stays playing.
+            versionSwapSuppressedRejectionGeneration = versionSwapGeneration
+            versionSwapJob?.cancel()
+            args.getBundle(EXTRA_SWAP_MEDIA_ITEM)?.let { bundle ->
+                val keepSong = songFromBundle(bundle)
+                if (keepSong.isVideo) {
+                    MusicOnlyPlayback.keep(keepSong.videoId)
+                } else {
+                    session.player.currentMediaItem?.mediaId
+                        ?.let(MusicOnlyPlayback::letGo)
+                }
+            }
+        }
         ACTION_QUEUE_DRAG -> {
             if (args.getBoolean(EXTRA_QUEUE_DRAG_ACTIVE, false)) {
                 partySync?.beginQueueDrag()

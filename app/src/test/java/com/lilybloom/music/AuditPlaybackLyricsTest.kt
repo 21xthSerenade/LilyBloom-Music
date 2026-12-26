@@ -103,4 +103,88 @@ class AuditPlaybackLyricsTest {
             action(shown = false, playing = true, pending = "song-a"),
         )
     }
+
+    @Test
+    fun versionTapSequenceReversesPendingAudioInOneTapOnBothSurfaces() {
+        // Portrait and Glass Stage share selectGlassVersion; the tap
+        // decision is surface-independent, so both run this sequence.
+        for (surface in listOf("Portrait", "GlassStage")) {
+            fun tap(
+                toVideo: Boolean,
+                shown: Boolean,
+                playing: Boolean,
+                pending: String? = null,
+                pendingIsVideo: Boolean? = null,
+                playingId: String,
+            ) = versionTapAction(
+                toVideo = toVideo,
+                shownIsVideo = shown,
+                playingIsVideo = playing,
+                switching = false,
+                checking = false,
+                pendingTargetId = pending,
+                pendingIsVideo = pendingIsVideo,
+                playingId = playingId,
+            )
+            // Audio -> Video: one tap proceeds.
+            assertEquals(
+                surface,
+                VersionTapAction.Proceed,
+                tap(true, shown = false, playing = false, playingId = "audio-a"),
+            )
+            // Video -> Audio: one tap proceeds.
+            assertEquals(
+                surface,
+                VersionTapAction.Proceed,
+                tap(false, shown = true, playing = true, playingId = "video-v"),
+            )
+            // Audio artwork is back optimistically while the Audio
+            // swap is still pending and Video still plays: tapping
+            // Video reverses in this tap, never Blocked.
+            assertEquals(
+                surface,
+                VersionTapAction.ReversePendingAndProceed,
+                tap(
+                    true,
+                    shown = false,
+                    playing = true,
+                    pending = "audio-a",
+                    pendingIsVideo = false,
+                    playingId = "video-v",
+                ),
+            )
+            // Mirror: pending Video, tapping Audio reverses in one tap.
+            assertEquals(
+                surface,
+                VersionTapAction.ReversePendingAndProceed,
+                tap(
+                    false,
+                    shown = true,
+                    playing = false,
+                    pending = "video-v",
+                    pendingIsVideo = true,
+                    playingId = "audio-a",
+                ),
+            )
+            // Repeating the pending direction stays blocked, and a
+            // settled Audio -> Video tap still proceeds in one tap.
+            assertEquals(
+                surface,
+                VersionTapAction.Blocked,
+                tap(
+                    false,
+                    shown = false,
+                    playing = true,
+                    pending = "audio-a",
+                    pendingIsVideo = false,
+                    playingId = "video-v",
+                ),
+            )
+            assertEquals(
+                surface,
+                VersionTapAction.Proceed,
+                tap(true, shown = false, playing = false, playingId = "audio-a"),
+            )
+        }
+    }
 }

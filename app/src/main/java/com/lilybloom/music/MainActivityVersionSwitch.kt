@@ -11,6 +11,7 @@ import com.lilybloom.music.data.model.isOwnVideoItem
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.VersionTapAction
 import com.lilybloom.music.playback.versionTapAction
+import com.lilybloom.music.playback.cancelVersionSwap
 import com.lilybloom.music.playback.swapToVersion
 import com.lilybloom.music.playback.smart.VersionAudioAligner
 import androidx.media3.common.Player
@@ -207,6 +208,7 @@ internal fun PlaybackActions.selectGlassVersion(
             switching = switchingAudioVersion,
             checking = versionChecking,
             pendingTargetId = pendingVersionTargetId,
+            pendingIsVideo = pendingVersionIsVideo,
             playingId = current.videoId,
         )
     ) {
@@ -226,6 +228,18 @@ internal fun PlaybackActions.selectGlassVersion(
             return
         }
         VersionTapAction.ClearLandedAndProceed -> clearPendingVersion()
+        VersionTapAction.ReversePendingAndProceed -> {
+            if (partyState.inParty) {
+                showQueueNotice(versionContext.getString(R.string.version_switch_in_party))
+                return
+            }
+            clearPendingVersion()
+            optimisticVersionSong = null
+            controller?.cancelVersionSwap(current)
+            // Playback still holds the asked version; cancelling the
+            // pending swap is the whole reversal, in this one tap.
+            if (current.isVideo == toVideo) return
+        }
         VersionTapAction.Proceed -> Unit
     }
     if (current.isVideo == toVideo) {

@@ -87,6 +87,14 @@ fun MediaController.swapToVersion(targetSong: Song) {
     )
 }
 
+/** Cancels a pending version swap, keeping [keepSong] as the playing version. */
+fun MediaController.cancelVersionSwap(keepSong: Song) {
+    sendCustomCommand(
+        SessionCommand(ACTION_CANCEL_VERSION_SWAP, Bundle.EMPTY),
+        bundleOf(EXTRA_SWAP_MEDIA_ITEM to keepSong.toSongBundle()),
+    )
+}
+
 /** Flushes the current radio queue to disk before reporting that it started. */
 suspend fun MediaController.commitRadioQueue() {
     sendCustomCommand(

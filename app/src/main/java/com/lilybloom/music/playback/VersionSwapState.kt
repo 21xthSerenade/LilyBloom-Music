@@ -56,7 +56,9 @@ fun shouldPublishSwapRejection(generation: Int, currentGeneration: Int): Boolean
     generation == currentGeneration
 
 /** What an Audio/Video tap may do right now. */
-enum class VersionTapAction { Proceed, Blocked, AlreadyThere, ClearLandedAndProceed }
+enum class VersionTapAction {
+    Proceed, Blocked, AlreadyThere, ClearLandedAndProceed, ReversePendingAndProceed,
+}
 
 /**
  * A tap is only "already there" when the playing row and the shown row
@@ -70,11 +72,17 @@ fun versionTapAction(
     switching: Boolean,
     checking: Boolean,
     pendingTargetId: String?,
+    pendingIsVideo: Boolean? = null,
     playingId: String?,
 ): VersionTapAction = when {
     switching || checking -> VersionTapAction.Blocked
     pendingTargetId != null && pendingTargetId == playingId ->
         VersionTapAction.ClearLandedAndProceed
+    // The optimistic row can show the pending version before playback
+    // lands it. Tapping back is a reversal, not a blocked repeat: the
+    // first tap cancels the pending swap instead of being swallowed.
+    pendingTargetId != null && pendingIsVideo != null && pendingIsVideo != toVideo ->
+        VersionTapAction.ReversePendingAndProceed
     pendingTargetId != null -> VersionTapAction.Blocked
     shownIsVideo == toVideo && playingIsVideo == toVideo -> VersionTapAction.AlreadyThere
     else -> VersionTapAction.Proceed

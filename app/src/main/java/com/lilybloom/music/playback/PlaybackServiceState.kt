@@ -158,6 +158,9 @@ internal class PlaybackSessionCommandsState {
 
     internal val swapVersionCommand = SessionCommand(ACTION_SWAP_VERSION, Bundle.EMPTY)
 
+    internal val cancelVersionSwapCommand =
+        SessionCommand(ACTION_CANCEL_VERSION_SWAP, Bundle.EMPTY)
+
     internal val queueDragCommand = SessionCommand(ACTION_QUEUE_DRAG, Bundle.EMPTY)
 
     internal val queueMoveToUserCommand = SessionCommand(ACTION_QUEUE_MOVE_TO_USER, Bundle.EMPTY)
@@ -189,6 +192,8 @@ internal val PlaybackService.beginRadioQueueCommand: SessionCommand get() = sess
 internal val PlaybackService.commitRadioQueueCommand: SessionCommand get() = sessionCommandsState.commitRadioQueueCommand
 internal val PlaybackService.upgradeQualityCommand: SessionCommand get() = sessionCommandsState.upgradeQualityCommand
 internal val PlaybackService.swapVersionCommand: SessionCommand get() = sessionCommandsState.swapVersionCommand
+internal val PlaybackService.cancelVersionSwapCommand: SessionCommand
+    get() = sessionCommandsState.cancelVersionSwapCommand
 internal val PlaybackService.queueDragCommand: SessionCommand get() = sessionCommandsState.queueDragCommand
 internal val PlaybackService.queueMoveToUserCommand: SessionCommand get() = sessionCommandsState.queueMoveToUserCommand
 internal val PlaybackService.queueReplayHistoryCommand: SessionCommand get() = sessionCommandsState.queueReplayHistoryCommand

@@ -75,6 +75,7 @@ internal fun PlaybackService.createMediaLibraryCallback(): MediaLibrarySession.C
             .add(commitRadioQueueCommand)
             .add(upgradeQualityCommand)
             .add(swapVersionCommand)
+            .add(cancelVersionSwapCommand)
             .add(queueDragCommand)
             .add(queueMoveToUserCommand)
             .add(queueReplayHistoryCommand)

@@ -80,6 +80,7 @@ internal fun PlaybackService.queueFingerprintOf(deck: Player): QueueFingerprint 
 )
 
 internal fun PlaybackService.publishSwapRejection(targetId: String, generation: Int, reason: String) {
+    if (generation == versionSwapSuppressedRejectionGeneration) return
     if (!shouldPublishSwapRejection(generation, versionSwapGeneration)) return
     AppSettings.versionSwapRejection.value =
         VersionSwapRejection(targetId, generation, reason)

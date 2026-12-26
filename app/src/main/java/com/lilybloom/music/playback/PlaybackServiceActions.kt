@@ -246,6 +246,9 @@ const val EXTRA_BOUNDED_CONTEXT_CONTINUATION = "lilybloom.boundedContext.continu
 const val ACTION_SWAP_VERSION = "com.lilybloom.music.action.SWAP_VERSION"
 const val EXTRA_SWAP_MEDIA_ITEM = "lilybloom.swap.media_item"
 
+/** Session command cancelling a pending version swap the listener reversed. */
+const val ACTION_CANCEL_VERSION_SWAP = "com.lilybloom.music.action.CANCEL_VERSION_SWAP"
+
 /** Session command used by the media notification's and the 4×1 widget's Favorite button. */
 /** How long the service may stay in the foreground, paused, while the watch plays. */
 internal const val WATCH_SESSION_FOREGROUND_MS = 6 * 60 * 60 * 1000L
