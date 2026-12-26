@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -61,7 +64,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Apple Music's scrubber: a hairline capsule with no thumb knob. */
+/** Apple Music's scrubber: a hairline round with no thumb knob. */
 @Composable
 fun ThinSlider(
     value: Float,
@@ -89,14 +92,32 @@ fun ThinSlider(
     /** The played stretch as a travelling sine wave. */
     wavy: Boolean = false,
     wavyPlaying: Boolean = false,
+    /** Green non-player sliders wear the round knob; player volume does not. */
+    roundGlassThumb: Boolean = false,
+    /** Player volume is a plain bar: no thumb, knob, or dot in any state. */
+    showThumb: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var pressed by remember { mutableStateOf(false) }
     val glassEnabled = LocalLiquidGlassSliderEnabled.current
     val dispersion by animateFloatAsState(
-        targetValue = if ((pressed || dragging) && glassEnabled) 1f else 0f,
+        // Round sliders report the press even with glass off, so the idle
+        // glass round can fade to plain while dragged and return on release.
+        targetValue = if ((pressed || dragging) && (glassEnabled || roundGlassThumb)) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
         label = "sliderDispersion",
+    )
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    // Round bubble spring, separate from the round volume thumb above:
+    // ordinary round thumb, no liquid morph.
+    val bubbleAmount by animateFloatAsState(
+        targetValue = if ((pressed || dragging) && roundGlassThumb) 1f else 0f,
+        animationSpec = if (reduceAnimation) {
+            snap()
+        } else {
+            spring(dampingRatio = 0.45f, stiffness = 450f)
+        },
+        label = "roundThumbBubble",
     )
     val height by animateDpAsState(
         targetValue = if (dragging) activeHeight else idleHeight,
@@ -258,7 +279,11 @@ fun ThinSlider(
             }
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
-                val played = filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
+                val played = if (roundGlassThumb || !showThumb) {
+                    filled.coerceAtMost(size.width)
+                } else {
+                    filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width)
+                }
                 if (wavy) {
                     val stroke = 3.2.dp.toPx()
                     val amplitude = 2.4.dp.toPx() * waveAmplitude
@@ -303,18 +328,38 @@ fun ThinSlider(
                 }
             }
         }
-        if (!wavy) {
-            Canvas(Modifier.fillMaxWidth().height(activeHeight + 22.dp)) {
-                val radius = (if (dragging || pressed) 12.dp else 7.dp).toPx()
-                val cx = (size.width * value.coerceIn(0f, 1f))
-                    .coerceIn(radius, (size.width - radius).coerceAtLeast(radius))
-                drawLiquidGlassSliderThumb(
-                    center = Offset(cx, size.height / 2f),
-                    radius = radius,
-                    activeColor = activeColor,
-                    glassEnabled = glassEnabled,
-                    pressedAmount = dispersion,
-                )
+        if (!wavy && showThumb) {
+            Canvas(Modifier.fillMaxWidth().height(activeHeight + 30.dp)) {
+                if (roundGlassThumb) {
+                    val roundWidth = 18.dp.toPx()
+                    val half = roundWidth / 2f
+                    val boundaryX = size.width * value.coerceIn(0f, 1f)
+                    val cx = boundaryX.coerceIn(half, (size.width - half).coerceAtLeast(half))
+                    drawLiquidGlassRoundThumb(
+                        center = Offset(cx, size.height / 2f),
+                        width = roundWidth,
+                        height = 18.dp.toPx(),
+                        trackThickness = height.toPx(),
+                        filledColor = activeColor,
+                        inactiveColor = inactiveColor.copy(alpha = maxOf(inactiveColor.alpha, 0.30f)),
+                        fillStartOffset = -half,
+                        fillEndOffset = boundaryX - cx,
+                        frost = inactiveColor.luminance() < 0.5f,
+                        glassEnabled = glassEnabled,
+                        pressedAmount = bubbleAmount,
+                    )
+                } else {
+                    val radius = (if (dragging || pressed) 12.dp else 7.dp).toPx()
+                    val cx = (size.width * value.coerceIn(0f, 1f))
+                        .coerceIn(radius, (size.width - radius).coerceAtLeast(radius))
+                    drawLiquidGlassSliderThumb(
+                        center = Offset(cx, size.height / 2f),
+                        radius = radius,
+                        activeColor = activeColor,
+                        glassEnabled = glassEnabled,
+                        pressedAmount = dispersion,
+                    )
+                }
             }
         }
         AnimatedVisibility(

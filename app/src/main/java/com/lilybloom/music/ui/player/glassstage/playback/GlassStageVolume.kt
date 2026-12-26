@@ -80,8 +80,9 @@ internal fun GlassStageVolume(ink: Color) {
             onValueChangeFinished = { dragging = false },
             idleHeight = 10.dp,
             activeHeight = 10.dp,
-            activeColor = ink,
-            inactiveColor = ink.copy(alpha = 0.30f),
+            activeColor = Color.White.copy(alpha = 0.92f),
+            inactiveColor = Color.White.copy(alpha = 0.30f),
+            showThumb = false,
             modifier = Modifier.weight(1f),
         )
         Icon(Icons.Rounded.VolumeUp, null, tint = ink, modifier = Modifier.size(20.dp))

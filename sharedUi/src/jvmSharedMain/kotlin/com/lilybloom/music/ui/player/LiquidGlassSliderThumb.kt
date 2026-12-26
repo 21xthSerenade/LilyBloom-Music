@@ -1,14 +1,19 @@
 package com.lilybloom.music.ui.player
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
@@ -126,6 +131,97 @@ fun DrawScope.drawLiquidGlassSliderThumb(
             size = Size(arcRadius * 2f, arcRadius * 2f),
             style = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round),
             blendMode = BlendMode.Screen,
+        )
+    }
+}
+
+/**
+ * Ordinary round thumb for the green non-player sliders. Dark mode is a static white circle. Light mode is a solid
+ * thick-white circle with only a smooth radial-gradient outer falloff and no edge stroke.
+ * The green bar stays straight underneath, with exact min and max ends.
+ * Glass off keeps the knob while idle and goes plain while dragged.
+ * Player volume and wavy progress do not use this renderer.
+ */
+fun DrawScope.drawLiquidGlassRoundThumb(
+    center: Offset,
+    width: Float,
+    height: Float,
+    trackThickness: Float,
+    filledColor: Color,
+    inactiveColor: Color,
+    fillStartOffset: Float,
+    fillEndOffset: Float,
+    frost: Boolean,
+    glassEnabled: Boolean,
+    pressedAmount: Float,
+    enabled: Boolean = true,
+    vertical: Boolean = false,
+) {
+    if (width <= 0f || height <= 0f) return
+    val press = pressedAmount.coerceIn(0f, 1f)
+    val alpha = if (enabled) 1f else 0.45f
+    val glassStrength = if (glassEnabled) 1f else 1f - press
+    val radius = minOf(width, height) / 2f
+    val radiusX = radius
+    val radiusY = radius
+    val oval = Path().apply {
+        addOval(
+            Rect(
+                center.x - radiusX,
+                center.y - radiusY,
+                center.x + radiusX,
+                center.y + radiusY,
+            ),
+        )
+    }
+
+    if (frost) {
+        // One smooth radial falloff, not stacked rings: the grey stays a
+        // hairline outside the solid white knob and fades without steps.
+        val haloRadius = radius + 1.1.dp.toPx()
+        val haloCenter = center + Offset(0f, radius * 0.03f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0f to Color.Transparent,
+                    0.84f to Color.Transparent,
+                    0.91f to Color(0xFF9AA0A6).copy(alpha = 0.14f * alpha),
+                    0.97f to Color(0xFF9AA0A6).copy(alpha = 0.04f * alpha),
+                    1f to Color.Transparent,
+                ),
+                center = haloCenter,
+                radius = haloRadius,
+            ),
+            radius = haloRadius,
+            center = haloCenter,
+        )
+    } else {
+        drawOval(
+            color = Color.Black.copy(alpha = 0.26f * alpha),
+            topLeft = Offset(center.x - radiusX, center.y - radiusY + radius * 0.14f),
+            size = Size(radiusX * 2f, radiusY * 2f),
+        )
+    }
+    if (!glassEnabled && press > 0.01f) {
+        drawCircle(
+            color = (if (frost) Color.White else Color(0xFF242428))
+                .copy(alpha = press * alpha),
+            radius = radius,
+            center = center,
+        )
+    }
+    if (glassStrength > 0.01f) {
+        val effectAlpha = alpha * glassStrength
+        drawPath(
+            path = oval,
+            color = Color.White.copy(alpha = effectAlpha),
+        )
+    }
+    if (!frost) {
+        drawPath(
+            path = oval,
+            color = Color.White.copy(alpha = 0.35f * alpha),
+            style = Stroke(width = 0.8.dp.toPx()),
         )
     }
 }

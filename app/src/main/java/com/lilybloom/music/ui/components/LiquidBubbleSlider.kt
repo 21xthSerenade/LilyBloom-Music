@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -13,8 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import com.lilybloom.music.ui.player.LiquidGlassSliderStyle
-import com.lilybloom.music.ui.player.drawLiquidGlassSliderThumb
+import com.lilybloom.music.ui.player.drawLiquidGlassRoundThumb
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.data.settings.AppSettings
 
 /** The studios' one slider: the iOS model (thick rounded track. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,9 +70,16 @@ fun LiquidBubbleSlider(
     val dragged by interactionSource.collectIsDraggedAsState()
     val held = (pressed || dragged) && enabled
     val glassEnabled = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    // Underdamped on purpose: tap and release keep the ordinary round thumb,
+    // with no liquid morph.
     val growState: State<Float> = animateFloatAsState(
         targetValue = if (held) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        animationSpec = if (reduceAnimation) {
+            snap()
+        } else {
+            spring(dampingRatio = 0.45f, stiffness = 450f)
+        },
         label = "bubbleGrow",
     )
     val currentValue by rememberUpdatedState(value)
@@ -135,22 +146,64 @@ fun LiquidBubbleSlider(
                         maxLines = 1,
                     )
                 }
+                val fraction = if (valueRange.endInclusive > valueRange.start) {
+                    ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
+                        .coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
                 Canvas(
                     modifier = Modifier
-                        .size(28.dp)
-                        .graphicsLayer {
-                            val grow = growState.value
-                            val scale = 1f + 0.52f * grow
-                            scaleX = scale
-                            scaleY = scale
-                        },
+                        // Bubble overflow draws past the measured thumb box
+                        // so inflating never shifts the slider layout.
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(
+                                constraints.copy(
+                                    minWidth = 54.dp.roundToPx(),
+                                    maxWidth = 54.dp.roundToPx(),
+                                    minHeight = 40.dp.roundToPx(),
+                                    maxHeight = 40.dp.roundToPx(),
+                                ),
+                            )
+                            layout(46.dp.roundToPx(), 28.dp.roundToPx()) {
+                                placeable.placeRelative(
+                                    x = -4.dp.roundToPx(),
+                                    y = -6.dp.roundToPx(),
+                                )
+                            }
+                        }
+                        .width(54.dp)
+                        .height(40.dp)
+                        // Keep the round centre on the track travel the
+                        // 28 dp thumb used, so mapping does not move.
+                        .offset(x = (-9f + 18f * fraction).dp),
                 ) {
-                    drawLiquidGlassSliderThumb(
+                    val grow = growState.value
+                    val roundWidth = 18.dp.toPx()
+                    drawLiquidGlassRoundThumb(
                         center = center,
-                        radius = size.minDimension / 2f,
-                        activeColor = active,
+                        width = roundWidth,
+                        height = 18.dp.toPx(),
+                        trackThickness = ((when (style) {
+                            LiquidGlassSliderStyle.BAR -> 8f
+                            LiquidGlassSliderStyle.THIN -> 4f
+                            LiquidGlassSliderStyle.HANDLE -> 8f
+                        }) + 5f * grow.coerceIn(0f, 1f)).dp.toPx(),
+                        filledColor = if (enabled) filled else filled.copy(alpha = 0.35f),
+                        inactiveColor = active.copy(alpha = 0.30f),
+                        fillStartOffset = if (fraction <= 0f) {
+                            (9f - 18f * fraction).dp.toPx()
+                        } else {
+                            -roundWidth / 2f
+                        },
+                        fillEndOffset = if (fraction >= 1f) {
+                            roundWidth / 2f
+                        } else {
+                            (9f - 18f * fraction).dp.toPx()
+                        },
+                        frost = active.luminance() < 0.5f,
                         glassEnabled = glassEnabled,
-                        pressedAmount = growState.value,
+                        pressedAmount = grow,
                         enabled = enabled,
                     )
                 }
@@ -177,7 +230,7 @@ fun LiquidBubbleSlider(
                     LiquidGlassSliderStyle.THIN -> 4f
                     LiquidGlassSliderStyle.HANDLE -> 8f
                 }
-                val trackHeight = (baseTrackHeight + 5f * grow).dp.toPx()
+                val trackHeight = (baseTrackHeight + 5f * grow.coerceIn(0f, 1f)).dp.toPx()
                 val top = (size.height - trackHeight) / 2f
                 val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
                 drawRoundRect(

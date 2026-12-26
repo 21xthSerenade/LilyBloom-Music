@@ -154,8 +154,8 @@ internal fun FloatingLyricsEngine.buildPlayerPanel(palette: FloatingPalette): Li
         thumbColor = palette.onBackground
         contentDescription = context.getString(R.string.floating_seek)
         layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(28f),
-        ).apply { topMargin = dp(8f) }
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(36f),
+        ).apply { topMargin = dp(4f) }
         onScrub = { fraction, finished ->
             scrubbing = !finished
             scrubFraction = fraction

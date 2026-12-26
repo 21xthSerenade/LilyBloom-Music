@@ -354,6 +354,7 @@ internal fun GlassStageFramingSlider(
             idleHeight = 10.dp,
             activeHeight = 10.dp,
             activeColor = Color(0xFF34C759),
+            roundGlassThumb = true,
             inactiveColor = ink.copy(alpha = 0.30f),
             modifier = Modifier.fillMaxWidth(),
         )

@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -33,9 +34,12 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.playback.EqLayout
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.isGlassSupported
-import com.lilybloom.music.ui.player.drawLiquidGlassSliderThumb
+import com.lilybloom.music.ui.player.drawLiquidGlassRoundThumb
+import androidx.compose.ui.graphics.luminance
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import java.util.Locale
@@ -107,7 +111,16 @@ private fun BandFader(
     val currentOnChange by rememberUpdatedState(onChange)
     var pressed by remember { mutableStateOf(false) }
     val glassEnabled = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val grow by animateFloatAsState(if (pressed) 1f else 0f, spring(), label = "faderGrow")
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val grow by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = if (reduceAnimation) {
+            snap()
+        } else {
+            spring(dampingRatio = 0.45f, stiffness = 450f)
+        },
+        label = "faderGrow",
+    )
 
     Canvas(
         modifier = Modifier
@@ -176,14 +189,35 @@ private fun BandFader(
             end = Offset(centreX + trackWidth, centreY),
             strokeWidth = 1.dp.toPx(),
         )
-        val knobRadius = inset * (1f + 0.4f * grow)
-        drawLiquidGlassSliderThumb(
-            center = Offset(centreX, knobY),
-            radius = knobRadius,
-            activeColor = knobColor,
+        val roundHeight = 18.dp.toPx()
+        val morphHalf = roundHeight / 2f *
+            (1f + 0.07f * grow.coerceIn(-0.18f, 1.18f))
+        val roundCentreY = knobY.coerceIn(
+            morphHalf,
+            (size.height - morphHalf).coerceAtLeast(morphHalf),
+        )
+        drawLiquidGlassRoundThumb(
+            center = Offset(centreX, roundCentreY),
+            width = 18.dp.toPx(),
+            height = roundHeight,
+            trackThickness = trackWidth,
+            filledColor = fillColor,
+            inactiveColor = trackColor.copy(alpha = 0.55f),
+            fillStartOffset = if (knobY <= inset + 0.5f) {
+                -roundHeight / 2f
+            } else {
+                minOf(centreY, knobY) - roundCentreY
+            },
+            fillEndOffset = if (knobY >= inset + usable - 0.5f) {
+                roundHeight / 2f
+            } else {
+                maxOf(centreY, knobY) - roundCentreY
+            },
+            frost = knobColor.luminance() < 0.5f,
             glassEnabled = glassEnabled,
             pressedAmount = grow,
             enabled = enabled,
+            vertical = true,
         )
     }
 }

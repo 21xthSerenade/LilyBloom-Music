@@ -229,6 +229,7 @@ private fun StemRow(stem: KaraokeStem, saved: Float, onChange: (Float) -> Unit) 
             idleHeight = 6.dp,
             activeHeight = 10.dp,
             activeColor = Color(0xFF34C759),
+            roundGlassThumb = true,
             modifier = Modifier
                 .width(SLIDER)
                 .padding(end = 10.dp)

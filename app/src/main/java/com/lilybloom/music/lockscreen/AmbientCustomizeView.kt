@@ -383,7 +383,9 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             thumb = LiquidGlassSeekBarThumbDrawable(
                 resources.displayMetrics.density,
                 style.glassEnabled,
-            )
+            ).apply {
+                fraction = if (max > 0) progress.toFloat() / max else 0f
+            }
             splitTrack = false
             layoutParams = LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -391,6 +393,8 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
             ).apply { bottomMargin = dp(4) }
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                    (bar.thumb as? LiquidGlassSeekBarThumbDrawable)?.fraction =
+                        if (bar.max > 0) progress.toFloat() / bar.max else 0f
                     if (!fromUser) return
                     val next = progress + range.first
                     valueLabel.text = format(next)

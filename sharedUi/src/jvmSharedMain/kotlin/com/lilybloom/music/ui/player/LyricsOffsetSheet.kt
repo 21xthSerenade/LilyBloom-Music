@@ -211,6 +211,7 @@ internal fun LyricsOffsetSheet(
                             idleHeight = 6.dp,
                             activeHeight = 10.dp,
                             activeColor = Color(0xFF34C759),
+                roundGlassThumb = true,
                             modifier = Modifier.weight(1f),
                         )
                         OffsetButton(

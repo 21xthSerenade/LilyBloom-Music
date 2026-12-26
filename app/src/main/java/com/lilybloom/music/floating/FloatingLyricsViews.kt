@@ -8,8 +8,9 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import android.animation.ValueAnimator
+import android.view.animation.OvershootInterpolator
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.drawLiquidGlassSliderViewThumb
+import com.lilybloom.music.ui.components.drawLiquidGlassRoundViewThumb
 
 /** The popup's corner resize grip: a small triangle of dots. */
 internal class FloatingResizeHandleView(context: Context) : View(context) {
@@ -72,8 +73,16 @@ internal class FloatingSeekView(context: Context) : View(context) {
         if (scrubbing == value) return
         scrubbing = value
         pressAnimator?.cancel()
+        if (AppSettings.reduceAnimation.value) {
+            pressAmount = if (value) 1f else 0f
+            invalidate()
+            return
+        }
+        // Overshoot both ways: inflate the round thumb on tap, rebound
+        // past the round thumb on release, then settle.
         pressAnimator = ValueAnimator.ofFloat(pressAmount, if (value) 1f else 0f).apply {
-            duration = 180L
+            duration = if (value) 300L else 440L
+            interpolator = OvershootInterpolator(2.4f)
             addUpdateListener {
                 pressAmount = it.animatedValue as Float
                 invalidate()
@@ -102,12 +111,27 @@ internal class FloatingSeekView(context: Context) : View(context) {
         paint.color = trackColor
         canvas.drawLine(left, centreY, right, centreY, paint)
         val progressX = left + (right - left) * fraction
-        paint.color = progressColor
-        canvas.drawLine(left, centreY, progressX, centreY, paint)
-        drawLiquidGlassSliderViewThumb(
-            canvas, paint, progressX, centreY,
-            (7f + 3f * pressAmount) * density, thumbColor,
-            AppSettings.liquidGlass.value, pressAmount, density,
+        if (fraction > 0f) {
+            paint.color = progressColor
+            canvas.drawLine(left, centreY, progressX, centreY, paint)
+        }
+        val roundWidth = 18f * density
+        val morphWidth = roundWidth * (1f + 0.07f * pressAmount.coerceIn(-0.18f, 1.18f))
+        val roundCentreX = progressX.coerceIn(
+            morphWidth / 2f,
+            (width - morphWidth / 2f).coerceAtLeast(morphWidth / 2f),
+        )
+        val frost = (0.2126f * Color.red(thumbColor) + 0.7152f * Color.green(thumbColor) +
+            0.0722f * Color.blue(thumbColor)) / 255f < 0.5f
+        drawLiquidGlassRoundViewThumb(
+            canvas, paint, roundCentreX, centreY,
+            roundWidth, 18f * density,
+            4f * density, progressColor,
+            Color.argb(maxOf(Color.alpha(trackColor), 77), Color.red(trackColor),
+                Color.green(trackColor), Color.blue(trackColor)),
+            if (fraction <= 0f) left - roundCentreX else -roundWidth / 2f,
+            if (fraction >= 1f) roundWidth / 2f else progressX - roundCentreX,
+            frost, AppSettings.liquidGlass.value, pressAmount, density,
         )
     }
 

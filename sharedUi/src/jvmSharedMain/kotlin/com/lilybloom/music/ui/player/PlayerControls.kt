@@ -201,6 +201,9 @@ internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
             onValueChangeFinished = volume::release,
             idleHeight = 6.dp,
             activeHeight = 10.dp,
+            activeColor = Color.White.copy(alpha = 0.92f),
+            inactiveColor = Color.White.copy(alpha = 0.26f),
+            showThumb = false,
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(10.dp))
