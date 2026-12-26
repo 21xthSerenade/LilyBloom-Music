@@ -7,6 +7,8 @@ import com.lilybloom.music.data.sources.SourceKind
 import com.lilybloom.music.data.sources.SourceResolver
 import com.lilybloom.music.data.sources.StreamFormat
 import com.lilybloom.music.data.sources.TrackMatcher
+import com.lilybloom.music.data.sources.isBetter
+import com.lilybloom.music.data.sources.preferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

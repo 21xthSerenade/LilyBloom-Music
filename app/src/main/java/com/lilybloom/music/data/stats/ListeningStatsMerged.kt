@@ -21,7 +21,7 @@ internal class MergedBucket {
 
     fun add(bucket: StoredBucket) {
         bucket.tracks.forEach { entry ->
-            tracks.merge(mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
+            tracks.merge(ListeningStats.mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
         }
         bucket.artists.forEach { entry ->
             val lead = entry.copy(name = ListeningStats.primaryArtist(entry.name) ?: entry.name)
@@ -55,7 +55,7 @@ internal class MergedBucket {
     /** Add only the days that fall within [range], keyed as "YYYY-MM-DD". */
     fun add(bucket: StoredBucket, range: Pair<LocalDate, LocalDate>) {
         bucket.tracks.forEach { entry ->
-            tracks.merge(mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
+            tracks.merge(ListeningStats.mergeKey(entry), entry.copy()) { a, b -> a.also { it.absorb(b) } }
         }
         bucket.artists.forEach { entry ->
             val lead = entry.copy(name = ListeningStats.primaryArtist(entry.name) ?: entry.name)
@@ -147,7 +147,7 @@ internal class MergedBucket {
                 }
         }
 
-        val releases = foldAlbumsByTitle(albums.values)
+        val releases = ListeningStats.foldAlbumsByTitle(albums.values)
         val rankedAlbums = if (weekRange != null) {
             releases
                 .mapNotNull { entry ->
@@ -223,7 +223,7 @@ internal fun albumKey(albumId: String?, name: String, artist: String): String =
     albumId?.let { it } ?: albumKey(name, artist)
 
 /** Which row of the song chart [entry] is added into. */
-internal fun mergeKey(entry: TrackEntry): String =
+internal fun ListeningStats.mergeKey(entry: TrackEntry): String =
     if (entry.id.startsWith("content://") || entry.id.startsWith("file://")) {
         "local" + ALBUM_KEY_SEPARATOR + albumKey(entry.title, entry.artist)
     } else {
@@ -231,7 +231,7 @@ internal fun mergeKey(entry: TrackEntry): String =
     }
 
 /** [albums] with every entry that would be drawn as the same row folded into one. */
-internal fun foldAlbumsByTitle(albums: Collection<NameEntry>): List<NameEntry> {
+internal fun ListeningStats.foldAlbumsByTitle(albums: Collection<NameEntry>): List<NameEntry> {
     val folded = LinkedHashMap<String, NameEntry>()
     albums
         .sortedWith(compareByDescending<NameEntry> { it.id != null }.thenByDescending { it.ms })

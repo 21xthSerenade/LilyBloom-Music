@@ -185,6 +185,7 @@ internal fun NowPlayingLandscape(
     val versionAligning = showVersionAligning && versionAligningFlow
     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
     val panelOpen = lyricsOpen || queueOpen
+    val panelCloseInteraction = remember { MutableInteractionSource() }
 
     val landscapeArtShape: () -> Shape = {
         val t = dockT()
@@ -258,7 +259,6 @@ internal fun NowPlayingLandscape(
                             }
                         }
                         .then(skipSwipeGesture)
-                        .then(artworkLongPressGesture)
                         .graphicsLayer {
                             val t = dockT()
                             val scale = if (t >= 1f) landscapeArtScale else 1f + (landscapeArtScale - 1f) * t
@@ -266,14 +266,26 @@ internal fun NowPlayingLandscape(
                             scaleY = scale
                             translationX = if (t >= 1f) swipeSettle.value else swipeSettle.value * t
                         }
-                        .clickable(
-                            enabled = panelOpen,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            queueOpen = false
-                            closeLyrics()
-                        },
+                        // Panel-close tap only exists while a panel is open,
+                        // as in Portrait: a disabled clickable still consumes
+                        // the down event, which starves the long-press
+                        // detector (it requires an unconsumed down) and made
+                        // the mode sheet unreachable from Classic. Long-press
+                        // stays innermost so it sees the down first.
+                        .then(
+                            if (panelOpen) {
+                                Modifier.clickable(
+                                    interactionSource = panelCloseInteraction,
+                                    indication = null,
+                                ) {
+                                    queueOpen = false
+                                    closeLyrics()
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .then(artworkLongPressGesture),
                 ) {
                     if (videoMode) {
                         WhileShown({ !docking() }) {

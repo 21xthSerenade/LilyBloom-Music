@@ -50,6 +50,7 @@ internal fun rememberGlassStageWindow(
     context: Context,
     prefs: SharedPreferences,
     stage: GlassStageStage,
+    lastMode: GlassStageMode,
     showModeMenu: Boolean,
     showModelConfirm: Boolean,
     photo: GlassStagePhoto,
@@ -73,18 +74,20 @@ internal fun rememberGlassStageWindow(
         }
     }
     fun exitToPortrait() {
-        setLastMode(GlassStageMode.Portrait)
+        val outcome = playerModeSelection(GlassStageMode.Portrait)
+        setLastMode(outcome.mode)
         // Persist before unmount, or the next expand reopens Glass Stage.
-        prefs.edit().putString("last_mode", GlassStageMode.Portrait.name).apply()
+        prefs.edit().putString("last_mode", outcome.mode.name).apply()
         exiting = true
-        forceOrientation(landscape = false)
+        forceOrientation(landscape = outcome.landscape)
         onClose()
     }
     fun classicLandscape() {
-        setLastMode(GlassStageMode.Classic)
-        prefs.edit().putString("last_mode", GlassStageMode.Classic.name).apply()
+        val outcome = playerModeSelection(GlassStageMode.Classic)
+        setLastMode(outcome.mode)
+        prefs.edit().putString("last_mode", outcome.mode.name).apply()
         exiting = true
-        forceOrientation(landscape = true)
+        forceOrientation(landscape = outcome.landscape)
         onClassic()
     }
     DisposableEffect(stage) {
@@ -136,7 +139,17 @@ internal fun rememberGlassStageWindow(
             GlassStageBackAction.CloseModeMenu -> setShowModeMenu(false)
             GlassStageBackAction.CancelSetup -> cancelSetup()
             GlassStageBackAction.ReturnToSetup -> setStage(GlassStageStage.Setup)
-            GlassStageBackAction.Exit -> exitToPortrait()
+            GlassStageBackAction.Exit -> {
+                // Back on the mode sheet cancels it, staying in the mode
+                // it was opened from; Back on Glass Stage itself exits.
+                if (stage == GlassStageStage.Display &&
+                    playerModeSheetDismiss(lastMode).mode == GlassStageMode.Classic
+                ) {
+                    classicLandscape()
+                } else {
+                    exitToPortrait()
+                }
+            }
         }
     }
 

@@ -15,10 +15,6 @@ class EmbeddedArtFlacTest : EmbeddedArtTestBase() {
         return byteArrayOf(head, (len ushr 16).toByte(), (len ushr 8).toByte(), len.toByte()) + payload
     }
 
-    private fun flacPicturePayload(mime: String, art: ByteArray): ByteArray =
-        u32be(3) + u32be(mime.length) + mime.toByteArray() + u32be(0) +
-            ByteArray(16) + u32be(art.size) + art
-
     @Test
     fun `flac picture extracts`() {
         val file = "fLaC".toByteArray() +

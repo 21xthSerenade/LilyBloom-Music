@@ -26,6 +26,10 @@ abstract class EmbeddedArtTestBase {
         ((v ushr 7) and 0x7F).toByte(), (v and 0x7F).toByte(),
     )
 
+    internal fun flacPicturePayload(mime: String, art: ByteArray): ByteArray =
+        u32be(3) + u32be(mime.length) + mime.toByteArray() + u32be(0) +
+            ByteArray(16) + u32be(art.size) + art
+
     internal fun box(type: String, vararg payloads: ByteArray): ByteArray {
         val body = payloads.fold(byteArrayOf()) { acc, b -> acc + b }
         return u32be(8 + body.size) + type.toByteArray() + body

@@ -308,7 +308,7 @@ fun GlassStageHost(
     }
 
     val windowActions = rememberGlassStageWindow(
-        context = context, prefs = prefs, stage = stage,
+        context = context, prefs = prefs, stage = stage, lastMode = lastMode,
         showModeMenu = showModeMenu, showModelConfirm = showModelConfirm,
         photo = photo, onClose = onClose, onClassic = onClassic,
         setLastMode = { lastMode = it },
@@ -364,11 +364,20 @@ fun GlassStageHost(
             onUpright = { exitToPortrait() },
             onClassic = { classicLandscape() },
             onGlassStage = {
-                lastMode = GlassStageMode.GlassStage
-                prefs.edit().putString("last_mode", GlassStageMode.GlassStage.name).apply()
+                val outcome = playerModeSelection(GlassStageMode.GlassStage)
+                lastMode = outcome.mode
+                prefs.edit().putString("last_mode", outcome.mode.name).apply()
                 stage = GlassStageStage.Active
             },
-            onDismiss = { exitToPortrait() },
+            // Cancelling the sheet stays in the mode it was opened
+            // from; only an explicit Portrait choice leaves Classic.
+            onDismiss = {
+                when (playerModeSheetDismiss(lastMode).mode) {
+                    GlassStageMode.Classic -> classicLandscape()
+                    GlassStageMode.GlassStage -> stage = GlassStageStage.Active
+                    GlassStageMode.Portrait -> exitToPortrait()
+                }
+            },
             depth = depth,
             motion3d = motion3d,
             onApplySetup = { newSource, newDepth, newMotion, calibrate ->

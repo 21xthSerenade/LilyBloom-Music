@@ -20,7 +20,7 @@ abstract class SourceResolverTestBase : SourcesTestBase() {
 
     /** A source that answers after [answerAfterMs] with a stream of [format]. */
 
-    internal class FakeSource(
+    internal inner class FakeSource(
         override val displayName: String,
         private val answerAfterMs: Long,
         private val format: StreamFormat?,

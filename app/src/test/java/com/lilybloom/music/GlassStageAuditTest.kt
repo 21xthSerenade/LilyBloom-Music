@@ -1,10 +1,14 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.GlassStageBackAction
+import com.lilybloom.music.ui.player.GlassStageMode
 import com.lilybloom.music.ui.player.GlassStageStage
+import com.lilybloom.music.ui.player.PlayerModeOutcome
 import com.lilybloom.music.ui.player.glassStageArtworkHeightDp
 import com.lilybloom.music.ui.player.glassStageBackAction
 import com.lilybloom.music.ui.player.glassStageLayout
+import com.lilybloom.music.ui.player.playerModeSelection
+import com.lilybloom.music.ui.player.playerModeSheetDismiss
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,6 +70,55 @@ class GlassStageAuditTest {
             GlassStageBackAction.Exit,
             action(stage = GlassStageStage.Display),
         )
+    }
+
+    @Test
+    fun `player mode selection remembers mode and orientation`() {
+        assertEquals(
+            PlayerModeOutcome(GlassStageMode.Portrait, landscape = false, glassStageActive = false),
+            playerModeSelection(GlassStageMode.Portrait),
+        )
+        assertEquals(
+            PlayerModeOutcome(GlassStageMode.Classic, landscape = true, glassStageActive = false),
+            playerModeSelection(GlassStageMode.Classic),
+        )
+        assertEquals(
+            PlayerModeOutcome(GlassStageMode.GlassStage, landscape = true, glassStageActive = true),
+            playerModeSelection(GlassStageMode.GlassStage),
+        )
+    }
+
+    @Test
+    fun `player mode transitions round trip through classic and glass`() {
+        // Portrait -> Classic -> Portrait.
+        var outcome = playerModeSelection(GlassStageMode.Classic)
+        assertEquals(GlassStageMode.Classic, outcome.mode)
+        assertTrue(outcome.landscape)
+        outcome = playerModeSelection(GlassStageMode.Portrait)
+        assertEquals(GlassStageMode.Portrait, outcome.mode)
+        assertFalse(outcome.landscape)
+        // Classic -> Glass Stage -> Classic, and Glass Stage -> Portrait.
+        outcome = playerModeSelection(GlassStageMode.GlassStage)
+        assertTrue(outcome.glassStageActive)
+        assertTrue(outcome.landscape)
+        outcome = playerModeSelection(GlassStageMode.Classic)
+        assertEquals(GlassStageMode.Classic, outcome.mode)
+        assertFalse(outcome.glassStageActive)
+        outcome = playerModeSelection(GlassStageMode.Portrait)
+        assertEquals(GlassStageMode.Portrait, outcome.mode)
+        assertFalse(outcome.landscape)
+    }
+
+    @Test
+    fun `dismissing the mode sheet stays in the current mode`() {
+        // Regression: cancelling the sheet opened from Classic used to
+        // force Portrait and overwrite the remembered mode.
+        for (mode in GlassStageMode.entries) {
+            assertEquals(playerModeSelection(mode), playerModeSheetDismiss(mode))
+            assertEquals(mode, playerModeSheetDismiss(mode).mode)
+        }
+        assertTrue(playerModeSheetDismiss(GlassStageMode.Classic).landscape)
+        assertFalse(playerModeSheetDismiss(GlassStageMode.Portrait).landscape)
     }
 
     @Test

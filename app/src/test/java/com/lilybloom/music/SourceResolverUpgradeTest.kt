@@ -4,6 +4,9 @@ import com.lilybloom.music.data.sources.SourceResolver
 import com.lilybloom.music.data.sources.StreamFormat
 import com.lilybloom.music.data.sources.StreamRequest
 import com.lilybloom.music.data.sources.TrackMatcher
+import com.lilybloom.music.data.sources.bestAcross
+import com.lilybloom.music.data.sources.isBetter
+import com.lilybloom.music.data.sources.preferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

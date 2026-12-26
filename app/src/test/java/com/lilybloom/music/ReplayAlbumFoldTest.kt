@@ -3,6 +3,7 @@ package com.lilybloom.music
 import com.lilybloom.music.data.stats.DayStats
 import com.lilybloom.music.data.stats.ListeningStats
 import com.lilybloom.music.data.stats.NameEntry
+import com.lilybloom.music.data.stats.foldAlbumsByTitle
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

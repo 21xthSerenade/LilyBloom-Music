@@ -76,6 +76,11 @@ internal fun MainViewModel.startMainViewModelImpl() {
     }
 }
 
+internal fun MainViewModel.Companion.browseTypeOf(
+    browseId: String,
+    fallback: BrowseType = BrowseType.OTHER,
+): BrowseType = mainViewModelBrowseTypeOf(browseId, fallback)
+
 internal fun mainViewModelBrowseTypeOf(browseId: String, fallback: BrowseType = BrowseType.OTHER): BrowseType = when {
     browseId.startsWith(Downloads.PLAYLIST_PREFIX) ->
         Downloads.recordIdOf(browseId)

@@ -273,6 +273,39 @@ internal enum class GlassStageStage { Display, Setup, Framing, Active }
 internal enum class GlassStageStyle { Default, Liquid, DarkLiquid }
 internal enum class GlassStageSource { Cover, Photo }
 internal enum class GlassStageMode { Portrait, Classic, GlassStage }
+
+/**
+ * Where a player-mode choice lands: [mode] is what `last_mode`
+ * remembers, [landscape] is the orientation the activity is forced
+ * to, and [glassStageActive] says the Glass Stage surface itself
+ * stays up instead of closing back to the player.
+ */
+internal data class PlayerModeOutcome(
+    val mode: GlassStageMode,
+    val landscape: Boolean,
+    val glassStageActive: Boolean,
+)
+
+/** Selecting a mode in the sheet, from whichever mode it was opened. */
+internal fun playerModeSelection(selected: GlassStageMode): PlayerModeOutcome =
+    when (selected) {
+        GlassStageMode.Portrait ->
+            PlayerModeOutcome(GlassStageMode.Portrait, landscape = false, glassStageActive = false)
+        GlassStageMode.Classic ->
+            PlayerModeOutcome(GlassStageMode.Classic, landscape = true, glassStageActive = false)
+        GlassStageMode.GlassStage ->
+            PlayerModeOutcome(GlassStageMode.GlassStage, landscape = true, glassStageActive = true)
+    }
+
+/**
+ * Dismissing the mode sheet without choosing (outside tap or Back)
+ * changes nothing: the player stays in [current], so cancelling out
+ * of the sheet in Classic must not throw it back to Portrait or
+ * overwrite the remembered mode.
+ */
+internal fun playerModeSheetDismiss(current: GlassStageMode): PlayerModeOutcome =
+    playerModeSelection(current)
+
 internal enum class GlassStagePanelTab { Lyrics, UpNext }
 internal enum class GlassStageDepthState { Idle, Loading, Success, Failed, Cancelled }
 

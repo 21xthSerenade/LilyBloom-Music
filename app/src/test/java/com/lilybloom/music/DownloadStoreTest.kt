@@ -10,6 +10,7 @@ import com.lilybloom.music.download.DownloadStore
 import com.lilybloom.music.download.Downloader
 import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.download.SavedSongMetadata
+import com.lilybloom.music.download.estimatedKbps
 import com.lilybloom.music.download.resolvedDownloadDates
 import com.lilybloom.music.download.youtubeDownloadBadge
 import kotlinx.serialization.json.Json
