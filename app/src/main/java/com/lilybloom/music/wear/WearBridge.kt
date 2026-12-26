@@ -1,20 +1,12 @@
 package com.lilybloom.music.wear
 
-import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.AudioManager
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionCommand
-import androidx.media3.session.SessionToken
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -24,22 +16,14 @@ import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataMap
-import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.Node
 import kotlinx.coroutines.flow.update
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
-import com.google.android.gms.wearable.WearableListenerService
-import com.google.common.util.concurrent.ListenableFuture
 import com.lilybloom.music.data.model.NOTIFICATION_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.playback.ACTION_TOGGLE_FAVORITE
-import com.lilybloom.music.playback.ACTION_TOGGLE_SHUFFLE
-import com.lilybloom.music.playback.CarArtwork
-import com.lilybloom.music.playback.PlaybackService
 import com.lilybloom.music.ui.player.artworkMeshColors
 import com.lilybloom.music.widget.MediaWidgetSnapshot
 import android.net.Uri
@@ -47,18 +31,12 @@ import androidx.media3.common.C
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import com.google.android.gms.wearable.ChannelClient
-import com.lilybloom.music.data.settings.AudioQuality
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.playback.AudioRouting
 import com.lilybloom.music.playback.DirectSourceGate
-import com.lilybloom.music.playback.toMediaItem
-import com.lilybloom.music.playback.toSong
 import android.os.SystemClock
-import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
-import com.lilybloom.music.playback.cast.CastSink
 import com.lilybloom.music.playback.cast.RemoteSpeaker
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +52,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import com.lilybloom.music.wear.WearProtocol as P
 

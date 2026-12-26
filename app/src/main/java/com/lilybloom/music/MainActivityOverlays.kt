@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -39,7 +38,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.auth.DiscordLoginScreen
 import com.lilybloom.music.auth.GoogleAccountSession
-import com.lilybloom.music.auth.SpotifyLoginScreen
 import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.YtMusicLoginScreen
 import com.lilybloom.music.data.AppUpdateChecker
@@ -53,31 +51,16 @@ import kotlinx.coroutines.CoroutineScope
 import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.BitPerfectMode
-import com.lilybloom.music.ui.AddonBlockedAlert
 import com.lilybloom.music.ui.components.AccountProfileSelector
-import com.lilybloom.music.ui.components.DacVolumeHud
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.ui.screens.DriveBackupAlerts
-import com.lilybloom.music.ui.screens.DriveBackupAlertsHost
 import com.lilybloom.music.ui.screens.DiscordDialog
-import com.lilybloom.music.ui.screens.DiscordDialogHost
-import com.lilybloom.music.ui.screens.PartyServerEditor
-import com.lilybloom.music.ui.screens.SignatureApiEditor
-import com.lilybloom.music.ui.components.GlobalProxyEditorAlert
-import com.lilybloom.music.ui.components.SourceProxyEditorAlert
-import com.lilybloom.music.ui.screens.SourceEditorAlert
-import com.lilybloom.music.ui.screens.SpotifyCanvasAuthScreen
-import com.lilybloom.music.ui.components.ConfirmationAlert
-import com.lilybloom.music.ui.components.InfoAlert
 import com.lilybloom.music.ui.MainViewModel
 import com.lilybloom.music.ui.navigation.AppNavigator
 import com.lilybloom.music.data.sources.SourceConfig
-import com.lilybloom.music.data.sources.SourceKind
 import com.lilybloom.music.data.sources.SourceRegistry
-import com.lilybloom.music.ui.components.ChoiceAlert
 import com.lilybloom.music.ui.components.ListenBrainzTokenAlert
 import com.lilybloom.music.ui.components.ResonanceLoginDialog
-import com.lilybloom.music.sharedui.resources.Res as SharedRes
 import com.lilybloom.music.ui.components.AppLanguageDialog
 import com.lilybloom.music.ui.components.TranslationLanguageDialog
 import com.lilybloom.music.ui.components.LyricsSourcesDialog

@@ -1,0 +1,255 @@
+package com.lilybloom.music.ui.screens
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.lilybloom.music.data.model.KeyedMix
+import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.ShelfItem
+import com.lilybloom.music.data.model.UiState
+import com.lilybloom.music.sharedui.resources.Res
+import com.lilybloom.music.sharedui.resources.mixes_none
+import com.lilybloom.music.sharedui.resources.mixes_yours
+import com.lilybloom.music.sharedui.resources.retry
+import com.lilybloom.music.sharedui.resources.stations_made_for_you
+import com.lilybloom.music.sharedui.resources.all_filter
+import com.lilybloom.music.ui.components.MessageState
+import com.lilybloom.music.ui.components.PAGE_GUTTER
+import com.lilybloom.music.ui.components.PullToRefresh
+import com.lilybloom.music.ui.components.ShelfRow
+import com.lilybloom.music.ui.components.SignInBanner
+import com.lilybloom.music.ui.components.contextClick
+import com.lilybloom.music.ui.components.feedSkeleton
+import com.lilybloom.music.ui.components.longPressMenuClickable
+import com.lilybloom.music.data.model.ROW_ART_PX
+import com.lilybloom.music.data.model.CARD_ART_PX
+import org.jetbrains.compose.resources.stringResource
+
+/** Station cards at a fixed width, so a tablet shows more of them rather than the same few. */
+@Composable
+internal fun FeatureCarousel(
+    title: String,
+    items: List<ShelfItem>,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    Column(Modifier.padding(bottom = 24.dp)) {
+        NeutralSectionHeader(title)
+        ShelfRow(
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(items, key = { it.browseId ?: it.title }) { item ->
+                FeatureCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onLongPress = onItemLongPress?.let { { it(item) } },
+                    modifier = Modifier.width(FEATURE_CARD_WIDTH),
+                )
+            }
+        }
+    }
+}
+
+/** One mix as a station card: square artwork on a glass card, name and credit under it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FeatureCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(FEATURE_CORNER)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(glassCardBrush(), shape)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AsyncImage(
+            model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = localizeCardSubtitle(item.subtitle),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** The liquid-glass card fill below the vinyl stations. */
+@Composable
+internal fun glassCardBrush(): Brush {
+    val scheme = MaterialTheme.colorScheme
+    return remember(scheme.onBackground, scheme.surfaceVariant) {
+        Brush.verticalGradient(
+            listOf(
+                scheme.onBackground.copy(alpha = 0.10f),
+                scheme.surfaceVariant.copy(alpha = 0.42f),
+                scheme.surfaceVariant.copy(alpha = 0.30f),
+            ),
+        )
+    }
+}
+
+/** One mood's mixes: its Supermix first, then the numbered ones in order. */
+internal data class MoodMixes(val key: String, val name: String, val items: List<ShelfItem>)
+
+/** The mixes sorted into the page's three kinds; see [groupMixes]. */
+internal class MixSections(
+    val stations: List<ShelfItem>,
+    val yours: List<ShelfItem>,
+    val moods: List<MoodMixes>,
+) {
+    val isEmpty: Boolean get() = stations.isEmpty() && yours.isEmpty() && moods.isEmpty()
+}
+
+/** Sorts the "Mixed for you" cards by name, since the page itself lists them in one. */
+internal fun groupMixes(mixes: List<KeyedMix>): MixSections {
+    val unique = mixes.distinctBy { it.item.browseId ?: it.item.title }
+    val stations = mutableListOf<Pair<Int, ShelfItem>>()
+    val yours = mutableListOf<ShelfItem>()
+    val moods = LinkedHashMap<String, Pair<String, MutableList<Pair<Int, ShelfItem>>>>()
+    fun addMood(name: String, order: Int, item: ShelfItem) {
+        moods.getOrPut(name.lowercase()) { name to mutableListOf() }.second += order to item
+    }
+    unique.forEach { mix ->
+        val key = mix.englishTitle.trim()
+        val rank = SIGNATURE_MIXES.indexOf(key.lowercase())
+        val supermix = MOOD_SUPERMIX.matchEntire(key)
+        val numbered = NUMBERED_MIX.matchEntire(key)
+        when {
+            rank >= 0 -> stations += rank to mix.item
+            supermix != null -> addMood(supermix.groupValues[1], 0, mix.item)
+            numbered != null && !numbered.groupValues[1].equals("My", ignoreCase = true) ->
+                addMood(numbered.groupValues[1], numbered.groupValues[2].toInt(), mix.item)
+            else -> yours += mix.item
+        }
+    }
+    val englishByItem = unique.associate { it.item to it.englishTitle.trim() }
+    return MixSections(
+        stations = stations.sortedBy { it.first }.map { it.second },
+        yours = yours,
+        moods = moods.map { (key, entry) ->
+            val (englishName, members) = entry
+            val sorted = members.sortedBy { it.first }
+            MoodMixes(
+                key = key,
+                name = moodHeading(englishName, sorted, englishByItem),
+                items = sorted.map { it.second },
+            )
+        },
+    )
+}
+
+/** A mood row's heading, in the language its mixes are shown in. */
+private fun moodHeading(
+    englishName: String,
+    members: List<Pair<Int, ShelfItem>>,
+    englishByItem: Map<ShelfItem, String>,
+): String {
+    val shownInEnglish = members.all { (_, item) -> item.title.trim() == englishByItem[item] }
+    if (shownInEnglish) return englishName
+    val numbered = members.filter { it.first > 0 }.map { it.second.title.trim() }
+    val heading = when {
+        numbered.size >= 2 -> numbered.reduce { acc, title -> acc.commonPrefixWith(title) }
+        numbered.size == 1 -> numbered.single()
+        else -> members.firstOrNull()?.second?.title?.trim().orEmpty()
+    }.trimEnd { !it.isLetter() }
+    return heading.takeIf { it.length >= 2 }
+        ?: members.firstOrNull()?.second?.title?.trim()
+        ?: englishName
+}
+
+/** The named mixes' English titles, lower-case, in the order the tiles show them. */
+private val SIGNATURE_MIXES = listOf(
+    "my supermix", "discover mix", "new release mix", "replay mix", "archive mix", "liked music",
+)
+
+/** "Feel Good Supermix" → "Feel Good". "My Supermix" is a tile, matched before this. */
+private val MOOD_SUPERMIX = Regex("""^(.+?)\s+supermix$""", RegexOption.IGNORE_CASE)
+
+/** "Feel Good Mix 2" → "Feel Good", 2. */
+private val NUMBERED_MIX = Regex("""^(.+?)\s+mix\s*(\d+)$""", RegexOption.IGNORE_CASE)
+
+internal val TILE_SPACING = 14.dp
+internal val TILE_CORNER = 24.dp
+internal val WIDE_GRID_WIDTH = 600.dp
+
+/** Below the vinyl six: the tile's artwork and corner, a step down. */
+internal val COMPACT_TILE_ART = 76.dp
+internal val COMPACT_TILE_CORNER = 20.dp
+
+/** One fixed width on every screen, for the rows under the vinyl six. */
+private val FEATURE_CARD_WIDTH = 176.dp
+private val FEATURE_CORNER = 20.dp
