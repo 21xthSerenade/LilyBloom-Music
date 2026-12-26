@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -150,13 +151,37 @@ private fun Modifier.lyricStripScroll(
         }
 }
 
+/**
+ * The strip line's fade-out alpha. The active sung line keeps a floor while
+ * it is still inside its own interval, so a clock correction near the end
+ * cannot blank it early; once it leaves the interval it may fade to zero.
+ */
+internal fun stripLineAlpha(
+    clockMs: Long,
+    startMs: Long,
+    endMs: Long,
+    isActive: Boolean,
+    isInstrumental: Boolean,
+): Float {
+    val fade = ((endMs - startMs) * LYRIC_FADE_FRACTION)
+        .coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
+    val remaining = (endMs - clockMs).toFloat()
+    val computed = 0.78f * (remaining / fade).coerceIn(0f, 1f)
+    return if (isActive && !isInstrumental && clockMs in startMs until endMs) {
+        maxOf(computed, STRIP_ACTIVE_ALPHA_FLOOR)
+    } else {
+        computed
+    }
+}
+
+private const val STRIP_ACTIVE_ALPHA_FLOOR = 0.2f
+
 /** The single lyric line above the scrubber. */
 @Composable
 internal fun CurrentLyricLine(
     lines: List<LyricLine>,
     trackKey: Any,
-    playhead: LyricPlayhead,
-    isPlaying: Boolean,
+    clock: MutableLongState,
     durationMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -206,8 +231,6 @@ internal fun CurrentLyricLine(
         }
         return
     }
-
-    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
 
     val index by remember(lines) {
         derivedStateOf { lyricActiveLineIndex(lines, clock.longValue, { it.timeMs }) }
@@ -287,10 +310,13 @@ internal fun CurrentLyricLine(
                 val end = lines.getOrNull(itemIndex + 1)?.timeMs
                     ?: durationMs.takeIf { it > start }
                     ?: (start + 4_000L)
-                val fade = ((end - start) * LYRIC_FADE_FRACTION)
-                    .coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
-                val remaining = (end - clock.longValue).toFloat()
-                0.78f * (remaining / fade).coerceIn(0f, 1f)
+                stripLineAlpha(
+                    clockMs = clock.longValue,
+                    startMs = start,
+                    endMs = end,
+                    isActive = itemIndex == index,
+                    isInstrumental = itemInstrumental,
+                )
             }
             val fading = if (!itemInstrumental && swept != null && itemIndex == index && glow > 0.01f) {
                 Modifier.alphaLayerWithOutset(alpha = lineAlpha, outset = GLOW_ROOM)

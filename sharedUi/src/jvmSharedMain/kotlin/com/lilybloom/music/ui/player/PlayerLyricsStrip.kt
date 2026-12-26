@@ -12,6 +12,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -49,10 +50,13 @@ internal fun CurrentLyricStrip(
     onClick: () -> Unit,
 ) {
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
+    // One clock for the whole strip: RTL direction and the line itself read
+    // the same tick, so they can never disagree about the active line.
+    val clock = rememberLyricClock(trackKey, playhead, isPlaying, active = isSynced)
     // The synced branch is its own composable: no remember calls or state
     // writes inside a conditional in this composition.
     val stripRtl = if (isSynced) {
-        rememberStripRtl(lines, trackKey, playhead, isPlaying)
+        rememberStripRtl(lines, trackKey, clock)
     } else {
         false
     }
@@ -68,8 +72,7 @@ internal fun CurrentLyricStrip(
                 CurrentLyricLine(
                     lines = lines,
                     trackKey = trackKey,
-                    playhead = playhead,
-                    isPlaying = isPlaying,
+                    clock = clock,
                     durationMs = durationMs,
                     onClick = onClick,
                     modifier = Modifier
@@ -99,10 +102,8 @@ internal fun CurrentLyricStrip(
 private fun rememberStripRtl(
     lines: List<LyricLine>,
     trackKey: String,
-    playhead: LyricPlayhead,
-    isPlaying: Boolean,
+    clock: MutableLongState,
 ): Boolean {
-    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
     val index by remember(lines) {
         derivedStateOf { lyricActiveLineIndex(lines, clock.longValue, { it.timeMs }) }
     }
@@ -120,12 +121,37 @@ private fun rememberStripRtl(
     return isRtl(activeText)
 }
 
+/**
+ * Identity and Unknown read the position the same way, so swapping between
+ * them is not a jump; Offset and Segments move the timeline and are.
+ */
+internal fun lyricMappingDiscontinuityKey(mapping: LyricTimelineMapping): Long =
+    when (mapping) {
+        LyricTimelineMapping.Identity, LyricTimelineMapping.Unknown -> 0L
+        is LyricTimelineMapping.Offset ->
+            OFFSET_DISCONTINUITY_TAG xor (mapping.offsetMs * DISCONTINUITY_MIX)
+        is LyricTimelineMapping.Segments -> {
+            var key = SEGMENTS_DISCONTINUITY_TAG
+            for (segment in mapping.timeMap.segments) {
+                key = (key xor (segment.fromStartMs * DISCONTINUITY_MIX)) * 31L
+                key = (key xor (segment.toStartMs * DISCONTINUITY_MIX)) * 31L
+                key = (key xor (segment.durationMs * DISCONTINUITY_MIX)) * 31L
+            }
+            key
+        }
+    }
+
+private const val OFFSET_DISCONTINUITY_TAG = 0x4F4646534554L
+private const val SEGMENTS_DISCONTINUITY_TAG = 0x5345474D454EL
+private const val DISCONTINUITY_MIX = -7046029254386353131L
+
 /** What the lyrics read the playhead through: the player's latest reading. */
 @Stable
 internal class LyricPlayhead(
     private val position: ReadOnlyPlaybackPosition,
     private val offsetMs: State<Int>,
-    private val mapping: State<LyricTimelineMapping>,
+    private val mapping: State<LyricTimelineMapping> =
+        mutableStateOf(LyricTimelineMapping.Identity),
 ) {
     // Timeline mapping first, then the listener offset; zero house shift.
     val positionMs: Long
@@ -137,8 +163,12 @@ internal class LyricPlayhead(
 
     /** Changes whenever the lyrics are meant to jump: the player seeking. */
     val discontinuity: Long
-        get() = (position.sampledSeeks.toLong() shl 32) or
-            ((offsetMs.value * 31 + mapping.value.hashCode()).toLong() and 0xFFFF_FFFFL)
+        get() {
+            val mappingKey = lyricMappingDiscontinuityKey(mapping.value)
+            val folded = (mappingKey xor (mappingKey ushr 32)).toInt()
+            return (position.sampledSeeks.toLong() shl 32) or
+                ((offsetMs.value * 31 + folded).toLong() and 0xFFFF_FFFFL)
+        }
 
     fun reading(isPlaying: Boolean): LyricClockReading {
         val sampledAt = sampledAtNanos

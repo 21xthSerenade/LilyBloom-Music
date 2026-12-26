@@ -144,6 +144,44 @@ class LyricClockTest : LyricClockTestBase() {
         assertTrue("stayed lost: $last", abs(last - (18_000 - 20_000)) < 40)
     }
 
+    /** A clock that has learned a 2x rate from readings 500 ms apart. */
+    private fun clockAtDoubleRate(): LyricClock {
+        val clock = LyricClock(10_000)
+        clock.frame(0.0, 10_000, 0.0, 0)
+        clock.frame(500.0, 11_000, 500.0, 0)
+        clock.frame(1_000.0, 12_000, 1_000.0, 0)
+        clock.frame(1_500.0, 13_000, 1_500.0, 0)
+        return clock
+    }
+
+    /** An announced jump starts a new run: the learned rate must not steer it. */
+    @Test fun jumpAnchorResetsLearnedRate() {
+        val clock = clockAtDoubleRate()
+        assertEquals(50_000L, clock.frame(2_000.0, 50_000, 2_000.0, 1))
+        // No new reading: the display advances at 1x, not the old 2x.
+        assertEquals(50_500L, clock.frame(2_500.0, 50_000, 2_000.0, 1))
+    }
+
+    /** The jump also un-settles the rate, so the next reading gets the wider tolerance. */
+    @Test fun jumpAnchorUnsettlesRate() {
+        val clock = clockAtDoubleRate()
+        clock.frame(2_000.0, 50_000, 2_000.0, 1)
+        // 500 ms ahead of the 1x expectation: doubted at settled tolerance,
+        // believed at unsettled tolerance, so it anchors and steers at once.
+        clock.frame(2_500.0, 51_000, 2_500.0, 1)
+        val shown = clock.frame(3_000.0, 51_000, 2_500.0, 1)
+        assertTrue("reading after jump was held back as suspect: $shown", shown > 51_400)
+    }
+
+    /** Readings that continue the run keep the learned rate. */
+    @Test fun continuingAnchorKeepsLearnedRate() {
+        val clock = clockAtDoubleRate()
+        clock.frame(2_000.0, 14_000, 2_000.0, 0)
+        // No new reading: the display still advances at the learned 2x.
+        val shown = clock.frame(2_500.0, 14_000, 2_000.0, 0)
+        assertTrue("learned rate was reset by a continuing reading: $shown", shown > 14_800)
+    }
+
     @Test fun unannouncedForwardJumpCatchesUp() {
         var previous = Long.MIN_VALUE
         val last = steady(
