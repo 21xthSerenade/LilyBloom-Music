@@ -51,6 +51,10 @@ fun shouldRestoreSwapVolume(
     adopted: Boolean,
 ): Boolean = !adopted && generation == currentGeneration
 
+/** Only the current swap generation may clear its transient UI state. */
+fun shouldClearVersionSwapUiState(generation: Int, currentGeneration: Int): Boolean =
+    generation == currentGeneration
+
 /** Only the current swap may publish a refusal the UI rolls back on. */
 fun shouldPublishSwapRejection(generation: Int, currentGeneration: Int): Boolean =
     generation == currentGeneration

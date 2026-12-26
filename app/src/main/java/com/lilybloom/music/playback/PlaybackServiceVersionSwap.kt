@@ -442,12 +442,12 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 }
                 loudnessA.setBlendTrim(1f)
                 loudnessB.setBlendTrim(1f)
+                if (swappingMediaId == mediaId) swappingMediaId = null
+            }
+            if (shouldClearVersionSwapUiState(generation, versionSwapGeneration)) {
                 if (!holdsSwitchBar) {
                     AppSettings.smartMixInProgress.value = false
                 }
-                if (swappingMediaId == mediaId) swappingMediaId = null
-            }
-            if (generation == versionSwapGeneration) {
                 AppSettings.versionAlignmentInProgress.value = false
             }
             abortReason?.let { reason ->

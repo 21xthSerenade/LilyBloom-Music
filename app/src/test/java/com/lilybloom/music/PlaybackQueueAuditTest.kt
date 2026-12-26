@@ -5,6 +5,7 @@ import com.lilybloom.music.playback.QueueFingerprint
 import com.lilybloom.music.playback.QueueFingerprintEntry
 import com.lilybloom.music.playback.matches
 import com.lilybloom.music.playback.matchesAnchor
+import com.lilybloom.music.playback.shouldClearVersionSwapUiState
 import com.lilybloom.music.playback.shouldPublishSwapRejection
 import com.lilybloom.music.playback.shouldRestoreSwapVolume
 import org.junit.Assert.assertFalse
@@ -64,5 +65,9 @@ class PlaybackQueueAuditTest {
         assertFalse(shouldRestoreSwapVolume(generation = 3, currentGeneration = 3, adopted = true))
         assertTrue(shouldPublishSwapRejection(generation = 3, currentGeneration = 3))
         assertFalse(shouldPublishSwapRejection(generation = 2, currentGeneration = 3))
+        // Adopted current generation clears shimmer; volume restore stays off.
+        assertTrue(shouldClearVersionSwapUiState(generation = 3, currentGeneration = 3))
+        assertFalse(shouldRestoreSwapVolume(generation = 3, currentGeneration = 3, adopted = true))
+        assertFalse(shouldClearVersionSwapUiState(generation = 2, currentGeneration = 3))
     }
 }
