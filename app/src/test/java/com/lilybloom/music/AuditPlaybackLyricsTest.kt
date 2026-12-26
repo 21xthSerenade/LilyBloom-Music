@@ -80,6 +80,7 @@ class AuditPlaybackLyricsTest {
             shown: Boolean,
             playing: Boolean,
             pending: String? = null,
+            pendingIsVideo: Boolean? = null,
             playingId: String? = "song-a",
         ) = versionTapAction(
             toVideo = true,
@@ -88,6 +89,7 @@ class AuditPlaybackLyricsTest {
             switching = false,
             checking = false,
             pendingTargetId = pending,
+            pendingIsVideo = pendingIsVideo,
             playingId = playingId,
         )
         assertEquals(VersionTapAction.AlreadyThere, action(shown = true, playing = true))
@@ -100,7 +102,7 @@ class AuditPlaybackLyricsTest {
         )
         assertEquals(
             VersionTapAction.ClearLandedAndProceed,
-            action(shown = false, playing = true, pending = "song-a"),
+            action(shown = false, playing = true, pending = "song-a", pendingIsVideo = true),
         )
     }
 

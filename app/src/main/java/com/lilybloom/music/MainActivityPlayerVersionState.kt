@@ -18,6 +18,7 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.playback.QueueShuffle
 import com.lilybloom.music.playback.QueueScreenUndo
+import com.lilybloom.music.playback.VersionResolveOwner
 import com.lilybloom.music.playback.rememberMediaController
 import com.lilybloom.music.playback.rememberPlayerState
 import com.lilybloom.music.ui.MainViewModel
@@ -61,6 +62,8 @@ internal class VersionLyricsState(
     val pendingVersionSourceIdState: androidx.compose.runtime.MutableState<String?>,
     val pendingVersionTargetIdState: androidx.compose.runtime.MutableState<String?>,
     val pendingVersionIsVideoState: androidx.compose.runtime.MutableState<Boolean?>,
+    val pendingVersionQueueEntryIdState: androidx.compose.runtime.MutableState<String?>,
+    val versionResolveOwner: VersionResolveOwner,
     val versionCheckingState: androidx.compose.runtime.MutableState<Boolean>,
     val versionOriginState: androidx.compose.runtime.MutableState<com.lilybloom.music.ui.player.PlayerSurface?>,
     val portraitLyricsState: LyricsTranslationStateHolder,
@@ -187,6 +190,13 @@ internal fun rememberVersionLyricsState(
     var pendingVersionTargetId by pendingVersionTargetIdState
     val pendingVersionIsVideoState = remember { mutableStateOf<Boolean?>(null) }
     var pendingVersionIsVideo by pendingVersionIsVideoState
+    val pendingVersionQueueEntryIdState = remember { mutableStateOf<String?>(null) }
+    var pendingVersionQueueEntryId by pendingVersionQueueEntryIdState
+    // Stable resolve owner: recomposition reuses it, real dispose cancels.
+    val versionResolveOwner = remember { VersionResolveOwner() }
+    DisposableEffect(versionResolveOwner) {
+        onDispose { versionResolveOwner.dispose() }
+    }
     val versionCheckingState = remember { mutableStateOf(false) }
     var versionChecking by versionCheckingState
     // Which surface asked for the switch; only it shows the optimistic row.
@@ -267,6 +277,7 @@ internal fun rememberVersionLyricsState(
         versionContext, missingVersions, convertedFromVideoState, convertedAudioIdState,
         switchingAudioVersionState, keepVideoIdState, convertedFromAudioState, convertedVideoIdState,
         optimisticVersionSongState, pendingVersionSourceIdState, pendingVersionTargetIdState, pendingVersionIsVideoState,
+        pendingVersionQueueEntryIdState, versionResolveOwner,
         versionCheckingState, versionOriginState, portraitLyricsState, glassStageUiState,
         pairStateState, lyrics, lyricsSource, lyricsChecked,
         lyricsProviderStates, lyricsIdentity,

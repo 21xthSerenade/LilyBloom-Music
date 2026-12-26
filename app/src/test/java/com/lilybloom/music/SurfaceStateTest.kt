@@ -172,6 +172,49 @@ class SurfaceStateTest {
     }
 
     @Test
+    fun versionPresentationSettlesByRenditionAndQueueEntry() {
+        fun presentation(
+            pendingIsVideo: Boolean?,
+            pendingTargetId: String?,
+            playingId: String?,
+            playingIsVideo: Boolean?,
+            pendingEntry: String?,
+            playingEntry: String?,
+        ) = versionPresentationFor(
+            PlayerSurface.Portrait, PlayerSurface.Portrait,
+            pendingIsVideo = pendingIsVideo, pendingTargetId = pendingTargetId,
+            playingId = playingId, checking = false,
+            buffering = false, bufferedPercentage = -1,
+            playingIsVideo = playingIsVideo,
+            pendingQueueEntryId = pendingEntry,
+            playingQueueEntryId = playingEntry,
+        )
+        // Same id, pending Video, still playing Audio: still pending.
+        assertTrue(presentation(true, "same", "same", false, "e1", "e1").pending)
+        // Same id and rendition on the same entry: landed.
+        assertFalse(presentation(true, "same", "same", true, "e1", "e1").pending)
+        assertFalse(presentation(false, "same", "same", false, "e1", "e1").pending)
+        assertTrue(presentation(false, "same", "same", true, "e1", "e1").pending)
+        // Duplicate entry B never settles pending A, even same id/mode.
+        assertTrue(presentation(true, "same", "same", true, "entry-a", "entry-b").pending)
+        assertFalse(presentation(true, "same", "same", true, "entry-a", "entry-a").pending)
+        // Legacy null entry settles on id + rendition.
+        assertFalse(presentation(true, "same", "same", true, null, "entry-b").pending)
+        // Other origin surface stays empty.
+        val glass = versionPresentationFor(
+            PlayerSurface.GlassStage, PlayerSurface.Portrait,
+            pendingIsVideo = true, pendingTargetId = "same",
+            playingId = "same", checking = true,
+            buffering = false, bufferedPercentage = -1,
+            playingIsVideo = false,
+            pendingQueueEntryId = "entry-a", playingQueueEntryId = "entry-b",
+        )
+        assertFalse(glass.pending)
+        assertFalse(glass.checking)
+        assertNull(glass.pendingIsVideo)
+    }
+
+    @Test
     fun lyricsSnapshotGatesStaleAndDuplicateRows() {
         val lines = listOf(LyricLine(timeMs = 0L, text = "line"))
         val snapshot = LyricsSnapshot(

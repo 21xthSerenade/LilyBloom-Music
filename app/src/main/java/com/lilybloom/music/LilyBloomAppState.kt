@@ -286,6 +286,7 @@ internal class LilyBloomAppState(
     var pendingVersionSourceId: String? get() = playerPart.pendingVersionSourceId; set(value) { playerPart.pendingVersionSourceId = value }
     var pendingVersionTargetId: String? get() = playerPart.pendingVersionTargetId; set(value) { playerPart.pendingVersionTargetId = value }
     var pendingVersionIsVideo: Boolean? get() = playerPart.pendingVersionIsVideo; set(value) { playerPart.pendingVersionIsVideo = value }
+    var pendingVersionQueueEntryId: String? get() = playerPart.pendingVersionQueueEntryId; set(value) { playerPart.pendingVersionQueueEntryId = value }
     var versionChecking: Boolean get() = playerPart.versionChecking; set(value) { playerPart.versionChecking = value }
     var versionOrigin: PlayerSurface? get() = playerPart.versionOrigin; set(value) { playerPart.versionOrigin = value }
     val portraitLyricsState: LyricsTranslationStateHolder get() = playerPart.portraitLyricsState

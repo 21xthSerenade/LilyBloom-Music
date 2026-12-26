@@ -58,6 +58,7 @@ internal class PlayerPart(
     private val pendingVersionSourceIdState: androidx.compose.runtime.MutableState<String?>,
     private val pendingVersionTargetIdState: androidx.compose.runtime.MutableState<String?>,
     private val pendingVersionIsVideoState: androidx.compose.runtime.MutableState<Boolean?>,
+    private val pendingVersionQueueEntryIdState: androidx.compose.runtime.MutableState<String?>,
     private val versionCheckingState: androidx.compose.runtime.MutableState<Boolean>,
     private val versionOriginState: androidx.compose.runtime.MutableState<PlayerSurface?>,
     val portraitLyricsState: LyricsTranslationStateHolder,
@@ -82,6 +83,7 @@ internal class PlayerPart(
     var pendingVersionSourceId: String? get() = pendingVersionSourceIdState.value; set(value) { pendingVersionSourceIdState.value = value }
     var pendingVersionTargetId: String? get() = pendingVersionTargetIdState.value; set(value) { pendingVersionTargetIdState.value = value }
     var pendingVersionIsVideo: Boolean? get() = pendingVersionIsVideoState.value; set(value) { pendingVersionIsVideoState.value = value }
+    var pendingVersionQueueEntryId: String? get() = pendingVersionQueueEntryIdState.value; set(value) { pendingVersionQueueEntryIdState.value = value }
     var versionChecking: Boolean get() = versionCheckingState.value; set(value) { versionCheckingState.value = value }
     var versionOrigin: PlayerSurface? get() = versionOriginState.value; set(value) { versionOriginState.value = value }
 }

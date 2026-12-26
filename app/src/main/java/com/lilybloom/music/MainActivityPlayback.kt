@@ -14,6 +14,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.isUnresolvedSpotify
 import kotlinx.coroutines.CoroutineScope
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.playback.VersionResolveOwner
 import com.lilybloom.music.playback.QueueCoordinator
 import com.lilybloom.music.playback.QueueCoordinator.asQueueEntry
 import com.lilybloom.music.playback.QueueSource
@@ -77,6 +78,9 @@ internal class PlaybackActions(
     private val setPendingVersionSourceId: (String?) -> Unit,
     private val getPendingVersionTargetId: () -> String?,
     private val setPendingVersionTargetId: (String?) -> Unit,
+    private val getPendingVersionQueueEntryId: () -> String?,
+    private val setPendingVersionQueueEntryId: (String?) -> Unit,
+    internal val versionResolveOwner: VersionResolveOwner,
     private val getPlayRequestGeneration: () -> Int,
     private val setPlayRequestGeneration: (Int) -> Unit,
     private val getSwitchingAudioVersion: () -> Boolean,
@@ -101,6 +105,7 @@ internal class PlaybackActions(
     internal var pendingVersionIsVideo: Boolean? get() = getPendingVersionIsVideo(); set(value) = setPendingVersionIsVideo(value)
     internal var pendingVersionSourceId: String? get() = getPendingVersionSourceId(); set(value) = setPendingVersionSourceId(value)
     internal var pendingVersionTargetId: String? get() = getPendingVersionTargetId(); set(value) = setPendingVersionTargetId(value)
+    internal var pendingVersionQueueEntryId: String? get() = getPendingVersionQueueEntryId(); set(value) = setPendingVersionQueueEntryId(value)
     private var playRequestGeneration: Int get() = getPlayRequestGeneration(); set(value) = setPlayRequestGeneration(value)
     internal var switchingAudioVersion: Boolean get() = getSwitchingAudioVersion(); set(value) = setSwitchingAudioVersion(value)
     internal var versionChecking: Boolean get() = getVersionChecking(); set(value) = setVersionChecking(value)

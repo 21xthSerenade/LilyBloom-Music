@@ -5,6 +5,7 @@ import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.declaredAudioArtworkUrl
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
+import com.lilybloom.music.playback.pendingSwapLanded
 import com.lilybloom.music.ui.LyricsProviderState
 
 /** The two full-player surfaces. Classic is [Portrait] turned sideways. */
@@ -102,7 +103,12 @@ fun portraitSongWithOriginalAudioArtwork(
     )
 }
 
-/** Pending/checking state for [surface]; empty for the other surface. */
+/**
+ * Pending/checking state for [surface]; empty for the other surface.
+ * Pending settles only on the target rendition of the same queue
+ * entry, matching the settlement identity: a same-id row in the old
+ * rendition or a duplicate entry still reads as pending.
+ */
 fun versionPresentationFor(
     surface: PlayerSurface,
     origin: PlayerSurface?,
@@ -112,10 +118,16 @@ fun versionPresentationFor(
     checking: Boolean,
     buffering: Boolean,
     bufferedPercentage: Int,
+    playingIsVideo: Boolean? = null,
+    pendingQueueEntryId: String? = null,
+    playingQueueEntryId: String? = null,
 ): VersionPresentation {
     if (origin != surface) return VersionPresentation()
     return VersionPresentation(
-        pending = pendingIsVideo != null && pendingTargetId != playingId,
+        pending = pendingIsVideo != null && !pendingSwapLanded(
+            pendingTargetId, pendingIsVideo, playingId, playingIsVideo,
+            pendingQueueEntryId, playingQueueEntryId,
+        ),
         checking = checking,
         pendingIsVideo = pendingIsVideo,
         buffering = buffering,

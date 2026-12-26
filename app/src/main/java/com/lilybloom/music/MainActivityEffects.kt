@@ -27,7 +27,9 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.download.SavedCollection
 import com.lilybloom.music.playback.PlayerState
+import com.lilybloom.music.playback.VersionResolveOwner
 import com.lilybloom.music.playback.pendingSwapLanded
+import com.lilybloom.music.playback.queueEntriesProveMismatch
 import com.lilybloom.music.ui.player.MusicVideoEngine
 import com.lilybloom.music.ui.player.refresh
 import com.lilybloom.music.ui.MainViewModel
@@ -185,6 +187,9 @@ internal fun PendingVersionEffects(
     pairStateState: androidx.compose.runtime.State<VersionPairState?>,
     pendingVersionTargetIdState: MutableState<String?>,
     pendingVersionSourceIdState: MutableState<String?>,
+    pendingVersionIsVideoState: MutableState<Boolean?>,
+    pendingVersionQueueEntryIdState: MutableState<String?>,
+    versionResolveOwner: VersionResolveOwner,
     optimisticVersionSongState: MutableState<Song?>,
     activeRadioSeedState: MutableState<Pair<String, String>?>,
     keepVideoIdState: MutableState<String?>,
@@ -197,9 +202,16 @@ internal fun PendingVersionEffects(
     LaunchedEffect(Unit) {
         AppSettings.versionSwapRejected.collect { rejectedId ->
             if (rejectedId != null && rejectedId == pendingVersionTargetIdState.value) {
-                // Service refused the swap: roll optimistic state back now.
+                // Service refused the swap: roll optimistic state back now,
+                // but never a row owned by another queue entry.
+                val pendingEntryId = pendingVersionQueueEntryIdState.value
                 playbackActions.clearPendingVersion()
-                optimisticVersionSongState.value = null
+                val optimistic = optimisticVersionSongState.value
+                if (optimistic == null ||
+                    !queueEntriesProveMismatch(optimistic.queueEntryId, pendingEntryId)
+                ) {
+                    optimisticVersionSongState.value = null
+                }
                 // A refused return keeps the pair; a refused first swap drops it.
                 if (pairStateState.value?.original?.videoId != rejectedId) {
                     viewModel.clearVersionPair(rejectedId)
@@ -208,36 +220,131 @@ internal fun PendingVersionEffects(
             }
         }
     }
-    LaunchedEffect(pendingVersionTargetIdState.value) {
+    LaunchedEffect(
+        pendingVersionTargetIdState.value,
+        pendingVersionIsVideoState.value,
+        pendingVersionQueueEntryIdState.value,
+    ) {
         val targetId = pendingVersionTargetIdState.value ?: return@LaunchedEffect
+        val targetIsVideo = pendingVersionIsVideoState.value
+        val targetEntryId = pendingVersionQueueEntryIdState.value
         delay(90_000L)
-        if (pendingVersionTargetIdState.value == targetId && player.song?.videoId != targetId) {
+        val landed = pendingSwapLanded(
+            targetId, targetIsVideo, player.song?.videoId, player.song?.isVideo,
+            targetEntryId, player.song?.queueEntryId,
+        )
+        if (pendingVersionTargetIdState.value == targetId &&
+            pendingVersionIsVideoState.value == targetIsVideo &&
+            pendingVersionQueueEntryIdState.value == targetEntryId && !landed
+        ) {
             playbackActions.clearPendingVersion()
         }
     }
-    LaunchedEffect(player.song?.videoId, player.song?.queueEntryId) {
+    LaunchedEffect(player.song?.videoId, player.song?.isVideo, player.song?.queueEntryId) {
         val actualId = player.song?.videoId
+        val actualIsVideo = player.song?.isVideo
         val actualEntryId = player.song?.queueEntryId
         // A landed swap refreshes the picture engine from here, not only
         // from onMediaItemTransition: if that callback was missed, the
         // player state reporting the target row is still the landing, and
         // without this the new version never asks for its picture (or the
-        // old picture never unloads on the way back to Audio).
-        val swapLanded = pendingSwapLanded(pendingVersionTargetIdState.value, actualId)
-        if (pendingVersionTargetIdState.value != null &&
-            (swapLanded ||
-                (actualId != pendingVersionSourceIdState.value && actualId != pendingVersionTargetIdState.value))
-        ) {
+        // old picture never unloads on the way back to Audio). Landing is
+        // rendition- and queue-aware: a same-id row in the old rendition
+        // or a duplicate entry never settles the pending swap.
+        val pendingTargetId = pendingVersionTargetIdState.value
+        val pendingSourceId = pendingVersionSourceIdState.value
+        val pendingIsVideo = pendingVersionIsVideoState.value
+        val pendingEntryId = pendingVersionQueueEntryIdState.value
+        val hasPending = pendingTargetId != null || pendingIsVideo != null
+        val swapLanded = pendingSwapLanded(
+            pendingTargetId, pendingIsVideo, actualId, actualIsVideo,
+            pendingEntryId, actualEntryId,
+        )
+        // Track change: the pending swap or the resolve owner belongs to
+        // a queue entry playback has left, or playback moved to a track
+        // that is neither the pending source nor its target. Cleanup is
+        // explicit here and identity-safe; it never relies on the stale
+        // job's finally, and never touches state the new entry owns.
+        val ownerRequest = versionResolveOwner.activeRequest()
+        val ownerJobActive = versionResolveOwner.hasActiveJob()
+        val pendingStale = hasPending && !swapLanded && (
+            queueEntriesProveMismatch(pendingEntryId, actualEntryId) ||
+                (actualId != null && actualId != pendingSourceId &&
+                    actualId != pendingTargetId)
+            )
+        val ownerStale = ownerRequest != null && !swapLanded && (
+            queueEntriesProveMismatch(ownerRequest.queueEntryId, actualEntryId) ||
+                (ownerJobActive && actualId != null &&
+                    actualId != ownerRequest.sourceVideoId &&
+                    actualId != pendingTargetId)
+            )
+        if (pendingStale || ownerStale) {
+            val cancelled = if (ownerRequest != null && (
+                    ownerStale || ownerRequest.queueEntryId == pendingEntryId ||
+                        pendingEntryId == null
+                    )
+            ) {
+                versionResolveOwner.cancelIfOwnedBy(
+                    ownerRequest.sourceVideoId,
+                    ownerRequest.sourceIsVideo,
+                    ownerRequest.queueEntryId,
+                )
+            } else {
+                null
+            }
+            if (pendingStale) {
+                playbackActions.clearPendingVersion()
+                val optimistic = optimisticVersionSongState.value
+                if (optimistic != null && (
+                        optimistic.queueEntryId == pendingEntryId ||
+                            (pendingEntryId == null &&
+                                queueEntriesProveMismatch(
+                                    optimistic.queueEntryId, actualEntryId,
+                                ))
+                        )
+                ) {
+                    optimisticVersionSongState.value = null
+                }
+            }
+            // Busy flags belong to the cancelled resolve only while its
+            // job was active or the stale pending still held them; a
+            // dispatched service swap keeps its own alignment flag.
+            if ((cancelled != null && ownerJobActive) ||
+                (pendingStale && switchingAudioVersionState.value)
+            ) {
+                switchingAudioVersionState.value = false
+                AppSettings.versionAlignmentInProgress.value = false
+            }
+        } else if (swapLanded) {
             playbackActions.clearPendingVersion()
+            MusicVideoEngine.refresh()
         }
-        if (swapLanded) MusicVideoEngine.refresh()
-        if (optimisticVersionSongState.value?.videoId == player.song?.videoId ||
-            (optimisticVersionSongState.value != null && player.song?.videoId != convertedAudioIdState.value && player.song?.videoId != convertedVideoIdState.value && player.song?.videoId != keepVideoIdState.value)
-        ) {
+        val optimistic = optimisticVersionSongState.value
+        val optimisticLanded = optimistic != null && pendingSwapLanded(
+            optimistic.videoId, optimistic.isVideo, actualId, actualIsVideo,
+            optimistic.queueEntryId, actualEntryId,
+        )
+        // Same id in the opposite rendition, or a duplicate entry with
+        // the same id and rendition, never clears the optimistic row as
+        // landed; only a proven other track does.
+        val optimisticOtherTrack = optimistic != null && actualId != null &&
+            optimistic.videoId != actualId &&
+            actualId != convertedAudioIdState.value &&
+            actualId != convertedVideoIdState.value &&
+            actualId != keepVideoIdState.value
+        if (optimisticLanded || optimisticOtherTrack) {
             optimisticVersionSongState.value = null
         }
         if (activeRadioSeedState.value?.first != player.song?.videoId) activeRadioSeedState.value = null
         if (keepVideoIdState.value != player.song?.videoId) keepVideoIdState.value = null
+        // Busy state owned by the playing entry survives pair cleanup
+        // of the entry playback left.
+        val busyOwnedByPlaying =
+            (pendingVersionQueueEntryIdState.value != null &&
+                pendingVersionQueueEntryIdState.value == actualEntryId) ||
+                (versionResolveOwner.hasActiveJob() &&
+                    versionResolveOwner.activeRequest()?.queueEntryId == actualEntryId &&
+                    actualEntryId != null)
         // A duplicate row with the same videoId is a different logical
         // track: the pair state of the old entry never carries over.
         if (player.song?.videoId != convertedAudioIdState.value ||
@@ -246,7 +353,7 @@ internal fun PendingVersionEffects(
         ) {
             convertedFromVideoState.value = null
             convertedAudioIdState.value = null
-            switchingAudioVersionState.value = false
+            if (!busyOwnedByPlaying) switchingAudioVersionState.value = false
         }
         if (player.song?.videoId != convertedVideoIdState.value ||
             (convertedFromAudioState.value?.queueEntryId != null && actualEntryId != null &&
@@ -254,7 +361,7 @@ internal fun PendingVersionEffects(
         ) {
             convertedFromAudioState.value = null
             convertedVideoIdState.value = null
-            switchingAudioVersionState.value = false
+            if (!busyOwnedByPlaying) switchingAudioVersionState.value = false
         }
     }
 }
@@ -287,6 +394,8 @@ internal fun buildPlaybackActions(
     pendingVersionIsVideoState: MutableState<Boolean?>,
     pendingVersionSourceIdState: MutableState<String?>,
     pendingVersionTargetIdState: MutableState<String?>,
+    pendingVersionQueueEntryIdState: MutableState<String?>,
+    versionResolveOwner: VersionResolveOwner,
     playRequestGenerationState: MutableIntState,
     switchingAudioVersionState: MutableState<Boolean>,
     versionCheckingState: MutableState<Boolean>,
@@ -318,6 +427,9 @@ internal fun buildPlaybackActions(
     setPendingVersionSourceId = { pendingVersionSourceIdState.value = it },
     getPendingVersionTargetId = { pendingVersionTargetIdState.value },
     setPendingVersionTargetId = { pendingVersionTargetIdState.value = it },
+    getPendingVersionQueueEntryId = { pendingVersionQueueEntryIdState.value },
+    setPendingVersionQueueEntryId = { pendingVersionQueueEntryIdState.value = it },
+    versionResolveOwner = versionResolveOwner,
     getPlayRequestGeneration = { playRequestGenerationState.intValue },
     setPlayRequestGeneration = { playRequestGenerationState.intValue = it },
     getSwitchingAudioVersion = { switchingAudioVersionState.value },
