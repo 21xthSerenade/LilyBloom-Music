@@ -12,6 +12,20 @@ internal fun Downloads.forget(videoId: String) {
     record(saved = { it - videoId }, meta = { it - videoId })
 }
 
+/**
+ * Drop every record naming [uri].
+ *
+ * One file is recorded under both the id that was asked for and the id that
+ * was fetched, so forgetting a single id left the other pointing at a file
+ * that no longer exists.
+ */
+internal fun Downloads.forgetUri(uri: String) {
+    record(
+        saved = { current -> current.filterValues { it != uri } },
+        meta = { current -> current.filterValues { it.uri != uri } },
+    )
+}
+
 internal fun Downloads.isLocalArtwork(url: String): Boolean =
     url.startsWith("file:") || url.startsWith("content:")
 
@@ -72,10 +86,19 @@ internal fun Downloads.remember(
         downloadFormat = downloadFormat,
         dateAddedSeconds = dateAddedSeconds,
     )
+    // Every alias of the file this replaces follows it to the new uri, or
+    // the alias left behind points at a file that no longer exists.
+    val previousUris = ids.mapNotNull { _saved.value[it] }.toSet() - uri.toString()
     record(
-        saved = { it + ids.associateWith { id -> uri.toString() } },
-        meta = {
-            it + mapOf(asked.videoId to metaAsked, fetched.videoId to metaFetched)
+        saved = { current ->
+            current.mapValues { (_, saved) ->
+                if (saved in previousUris) uri.toString() else saved
+            } + ids.associateWith { id -> uri.toString() }
+        },
+        meta = { current ->
+            current.mapValues { (_, meta) ->
+                if (meta.uri in previousUris) meta.copy(uri = uri.toString()) else meta
+            } + mapOf(asked.videoId to metaAsked, fetched.videoId to metaFetched)
         },
     )
 }

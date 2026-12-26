@@ -14,6 +14,7 @@ import com.lilybloom.music.data.DebugLog as Log
 import androidx.core.content.ContextCompat
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.download.DownloadFileIdentity
 import com.lilybloom.music.download.DownloadStore
 import com.lilybloom.music.download.Downloads
 import kotlinx.coroutines.Dispatchers
@@ -70,10 +71,17 @@ object LocalMediaRepository {
     suspend fun getDownloadedSongs(context: Context): List<Song> = withContext(Dispatchers.IO) {
         val appDownloads = Downloads.getDownloadedSongs(context)
         val knownUris = appDownloads.mapNotNull { it.localUri }.toSet()
+        // The same file is a SAF uri in the download record and a MediaStore
+        // uri in the scanner's index; only the physical key matches them.
+        val knownFiles = appDownloads.mapNotNull { song ->
+            song.localUri?.let { DownloadFileIdentity.keyForUri(it) }
+        }.toSet()
+        val extraFiles = mutableSetOf<String>()
         val extraSongs = mutableListOf<Song>()
 
         /** uri to what the media scanner read off that file. */
         val scanned = mutableMapOf<String, ScannedTags>()
+        val scannedByFile = mutableMapOf<String, ScannedTags>()
 
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -81,6 +89,8 @@ object LocalMediaRepository {
                     MediaStore.Audio.Media._ID,
                     MediaStore.Audio.Media.DISPLAY_NAME,
                     MediaStore.Audio.Media.RELATIVE_PATH,
+                    MediaStore.Audio.Media.VOLUME_NAME,
+                    MediaStore.Audio.Media.DATA,
                     MediaStore.Audio.Media.ALBUM,
                     MediaStore.Audio.Media.DATE_ADDED,
                     MediaStore.Audio.Media.DATE_MODIFIED,
@@ -97,6 +107,9 @@ object LocalMediaRepository {
                 )?.use { cursor ->
                     val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                     val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+                    val relativeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH)
+                    val volumeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.VOLUME_NAME)
+                    val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
                     val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                     val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                     val dateModifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
@@ -104,7 +117,18 @@ object LocalMediaRepository {
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(idCol)
                         val name = cursor.getString(nameCol) ?: continue
+                        val relativePath = cursor.getString(relativeCol)
+                        // The LIKE pre-filter also matches "LilyBloom Music
+                        // Backup" and a nested Music/LilyBloom Music copy.
+                        if (!DownloadFileIdentity.isDownloadFolder(relativePath)) continue
                         val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString()
+                        val fileKey = DownloadFileIdentity.keyForMediaStore(
+                            cursor.getString(volumeCol),
+                            relativePath,
+                            name,
+                        ) ?: DownloadFileIdentity.keyForPath(
+                            if (dataCol >= 0) cursor.getString(dataCol) else null,
+                        )
                         val tags = ScannedTags(
                             albumName = cursor.getString(albumCol).cleanTag(),
                             artworkUrl = trackArtworkUrl(contentUri),
@@ -112,7 +136,11 @@ object LocalMediaRepository {
                             dateModifiedSeconds = cursor.getLong(dateModifiedCol),
                         )
                         scanned[contentUri] = tags
-                        if (contentUri !in knownUris && isAudioFileName(name)) {
+                        if (fileKey != null) scannedByFile.putIfAbsent(fileKey, tags)
+                        if (contentUri !in knownUris &&
+                            (fileKey == null || (fileKey !in knownFiles && extraFiles.add(fileKey))) &&
+                            isAudioFileName(name)
+                        ) {
                             extraSongs.add(buildSongFromUri(context, contentUri, name, tags))
                         }
                     }
@@ -128,7 +156,10 @@ object LocalMediaRepository {
                     folder.listFiles()?.forEach { file ->
                         if (file.isFile && isAudioFileName(file.name)) {
                             val uriStr = Uri.fromFile(file).toString()
-                            if (uriStr !in knownUris) {
+                            val fileKey = DownloadFileIdentity.keyForPath(file.absolutePath)
+                            if (uriStr !in knownUris &&
+                                (fileKey == null || (fileKey !in knownFiles && extraFiles.add(fileKey)))
+                            ) {
                                 val modified = file.lastModified().takeIf { it > 0 }?.div(1_000)
                                 extraSongs.add(
                                     buildSongFromUri(
@@ -147,7 +178,9 @@ object LocalMediaRepository {
 
         val filled = appDownloads.map { song ->
             val uri = song.localUri ?: return@map song
-            val tags = scanned[uri] ?: return@map song
+            val tags = scanned[uri]
+                ?: DownloadFileIdentity.keyForUri(uri)?.let(scannedByFile::get)
+                ?: return@map song
             song.copy(
                 albumName = song.albumName ?: tags.albumName,
                 localDateAddedSeconds = tags.dateAddedSeconds,
@@ -155,7 +188,11 @@ object LocalMediaRepository {
             )
         }
 
-        (filled + extraSongs).distinctBy { it.localUri ?: it.videoId }
+        (filled + extraSongs).distinctBy { song ->
+            song.localUri?.let { DownloadFileIdentity.keyForUri(it) }
+                ?: song.localUri
+                ?: song.videoId
+        }
     }
 
     /** The parts of a scanner row worth reading back. */
@@ -182,6 +219,12 @@ object LocalMediaRepository {
 
         val songs = mutableListOf<Song>()
         val videoIdByUri = Downloads.saved.value.entries.associate { (id, uri) -> uri to id }
+        // A download on the card is recorded under its SAF uri, so the
+        // scanner's row for the same file only matches by physical key.
+        val videoIdByFile = Downloads.saved.value.entries.mapNotNull { (id, uri) ->
+            DownloadFileIdentity.keyForUri(uri)?.let { it to id }
+        }.toMap()
+        val seenFiles = mutableSetOf<String>()
 
         val filterNonMusic = AppSettings.filterNonMusicAudio.value
         val selection = if (filterNonMusic) {
@@ -212,7 +255,7 @@ object LocalMediaRepository {
         runCatching {
             context.contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                AUDIO_PROJECTION,
+                audioProjection(),
                 selection,
                 selectionArgs,
                 sortOrder,
@@ -227,8 +270,12 @@ object LocalMediaRepository {
 
                     if (filterNonMusic && !isEligibleLocalMusic(durationMs, displayName, path)) continue
                     if (treeUri.isNotBlank() && !isInFolder(path, chosen)) continue
+                    // The scanner can hold two rows for one file; one row is
+                    // the track, the other is a duplicate.
+                    val fileKey = columns.fileKey(cursor)
+                    if (fileKey != null && !seenFiles.add(fileKey)) continue
 
-                    songs.add(columns.song(cursor, videoIdByUri))
+                    songs.add(columns.song(cursor, videoIdByUri, videoIdByFile))
                 }
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
@@ -236,20 +283,31 @@ object LocalMediaRepository {
         extraLocalMusic?.invoke(context, songs) ?: songs
     }
 
-    private val AUDIO_PROJECTION = arrayOf(
-        MediaStore.Audio.Media._ID,
-        MediaStore.Audio.Media.DISPLAY_NAME,
-        MediaStore.Audio.Media.TITLE,
-        MediaStore.Audio.Media.ARTIST,
-        MediaStore.Audio.Media.ALBUM,
-        MediaStore.Audio.Media.DURATION,
-        MediaStore.Audio.Media.DATA,
-        MediaStore.Audio.Media.DATE_ADDED,
-        MediaStore.Audio.Media.DATE_MODIFIED,
-        MediaStore.Audio.Media.TRACK,
-    )
+    /** [RELATIVE_PATH] and [VOLUME_NAME] only exist from API 29. */
+    private fun audioProjection(): Array<String> {
+        val base = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATA,
+            MediaStore.Audio.Media.DATE_ADDED,
+            MediaStore.Audio.Media.DATE_MODIFIED,
+            MediaStore.Audio.Media.TRACK,
+        )
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            base + arrayOf(
+                MediaStore.Audio.Media.RELATIVE_PATH,
+                MediaStore.Audio.Media.VOLUME_NAME,
+            )
+        } else {
+            base
+        }
+    }
 
-    /** Where [AUDIO_PROJECTION]'s columns landed in one cursor. */
+    /** Where [audioProjection]'s columns landed in one cursor. */
     private class AudioColumns(cursor: Cursor) {
         val id = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
         val displayName = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
@@ -261,8 +319,22 @@ object LocalMediaRepository {
         val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
         val dateModified = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
         val track = cursor.getColumnIndex(MediaStore.Audio.Media.TRACK)
+        val relativePath = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+        val volumeName = cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
 
-        fun song(cursor: Cursor, videoIdByUri: Map<String, String>): Song {
+        /** The physical file this row indexes, however the download recorded it. */
+        fun fileKey(cursor: Cursor): String? =
+            DownloadFileIdentity.keyForMediaStore(
+                if (volumeName >= 0) cursor.getString(volumeName) else null,
+                if (relativePath >= 0) cursor.getString(relativePath) else null,
+                cursor.getString(displayName),
+            ) ?: DownloadFileIdentity.keyForPath(cursor.getString(data))
+
+        fun song(
+            cursor: Cursor,
+            videoIdByUri: Map<String, String>,
+            videoIdByFile: Map<String, String> = emptyMap(),
+        ): Song {
             val rowId = cursor.getLong(id)
             val name = cursor.getString(displayName).orEmpty()
             val durationMs = cursor.getLong(duration)
@@ -276,7 +348,9 @@ object LocalMediaRepository {
                 null
             }
             return Song(
-                videoId = videoIdByUri[contentUri] ?: contentUri,
+                videoId = videoIdByUri[contentUri]
+                    ?: fileKey(cursor)?.let(videoIdByFile::get)
+                    ?: contentUri,
                 title = songTitle,
                 artist = cursor.getString(artist).cleanTag() ?: "Unknown Artist",
                 thumbnailUrl = trackArtworkUrl(contentUri),
@@ -357,10 +431,13 @@ object LocalMediaRepository {
                 Triple(MediaStore.getMediaUri(context, uri) ?: return@runCatching null, null, null)
             else -> return@runCatching null
         }
-        resolver.query(target, AUDIO_PROJECTION, selection, args, null)?.use { cursor ->
+        resolver.query(target, audioProjection(), selection, args, null)?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             val videoIdByUri = Downloads.saved.value.entries.associate { (id, saved) -> saved to id }
-            AudioColumns(cursor).song(cursor, videoIdByUri)
+            val videoIdByFile = Downloads.saved.value.entries.mapNotNull { (id, saved) ->
+                DownloadFileIdentity.keyForUri(saved)?.let { it to id }
+            }.toMap()
+            AudioColumns(cursor).song(cursor, videoIdByUri, videoIdByFile)
         }
     }.getOrNull()
 

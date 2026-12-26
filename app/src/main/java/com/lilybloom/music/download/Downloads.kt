@@ -248,7 +248,7 @@ object Downloads {
             return@withContext null
         }
         Log.d(TAG, "$videoId was downloaded but the file is gone; forgetting it")
-        forget(videoId)
+        forgetUri(recorded)
         null
     }
 
@@ -263,24 +263,62 @@ object Downloads {
     fun verifiedSavedUri(videoId: String): String? {
         val recorded = _saved.value[videoId] ?: return null
         if (!isMissingLocalFile(recorded)) return recorded
+        val uri = recorded.toUri()
+        // A missing file on a card that is out is not a deleted download.
+        // Without a context to ask, keep the record rather than guess.
+        val context = appContext
+        if (context == null || DownloadStoreSaf.isUnavailable(context, uri)) {
+            Log.w(TAG, "$videoId is on unavailable storage; keeping its record")
+            return null
+        }
         Log.d(TAG, "$videoId was downloaded but the file is gone; forgetting it")
-        forget(videoId)
+        forgetUri(recorded)
         return null
     }
 
-    /** Delete the file saved for [videoId] and forget it. */
+    /**
+     * Delete the file saved for [videoId] and forget it.
+     *
+     * The record is only dropped once the file is actually gone. Forgetting
+     * it after a failed delete — a card that is out, a revoked grant — left
+     * the file on the card with nothing pointing at it.
+     */
     suspend fun delete(context: Context, videoId: String): Boolean = withContext(Dispatchers.IO) {
-        val uri = _saved.value[videoId]?.toUri() ?: return@withContext false
+        val recorded = _saved.value[videoId] ?: return@withContext false
+        val uri = recorded.toUri()
+        // Attempt the delete even when the file will not open: a row that is
+        // present but unreadable can still be removed, and only a delete
+        // that fails on unavailable storage keeps the record.
         val deleted = DownloadStore.delete(context, uri)
-        forget(videoId)
-        deleted
+        if (deleted || (!DownloadStore.exists(context, uri) &&
+                !DownloadStoreSaf.isUnavailable(context, uri))
+        ) {
+            forgetUri(recorded)
+            true
+        } else {
+            Log.w(TAG, "$videoId could not be deleted; keeping its record")
+            false
+        }
     }
 
-    /** Drop the record for [videoId] because a read of the file it names has just failed. */
-    fun forgetMissing(videoId: String) {
-        if (videoId !in _saved.value) return
+    /**
+     * Drop the record for [videoId] because a read of the file it names failed.
+     *
+     * Playback recovery calls this on a file-not-found error, which a removed
+     * SD card produces just as surely as a deletion does. The record only
+     * goes when the storage is reachable and the file is not on it; the track
+     * still restreams for this play either way.
+     */
+    fun forgetMissing(videoId: String, uri: Uri? = null) {
+        val recorded = _saved.value[videoId] ?: return
+        val target = uri ?: recorded.toUri()
+        val context = appContext
+        if (context == null || DownloadStoreSaf.isUnavailable(context, target)) {
+            Log.w(TAG, "$videoId could not be opened and its storage is unavailable; keeping its record")
+            return
+        }
         Log.d(TAG, "$videoId could not be opened; forgetting the download")
-        forget(videoId)
+        forgetUri(recorded)
     }
 
     /** Remember that [songs] were asked for as one release rather than one at a time. */
@@ -322,9 +360,14 @@ object Downloads {
     suspend fun deleteCollection(context: Context, id: String): Boolean {
         if (id == com.lilybloom.music.data.YtMusicRepository.LIKED_MUSIC) AppSettings.setDownloadLikedSongs(false)
         var any = false
+        var allDeleted = true
         tracksOnlyIn(id, _collections.value, _saved.value)
-            .forEach { videoId -> if (delete(context, videoId)) any = true }
-        forgetCollection(id)
+            .forEach { videoId ->
+                if (delete(context, videoId)) any = true else allDeleted = false
+            }
+        // A track that could not be deleted because its card is out keeps
+        // its collection too, or the release is orphaned from its files.
+        if (allDeleted) forgetCollection(id)
         return any
     }
 

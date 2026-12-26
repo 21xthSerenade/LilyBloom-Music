@@ -162,13 +162,18 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun mediaStoreEntry(context: Context, name: String): Uri? = runCatching {
+        // Exactly this folder on internal storage. A LIKE match also found
+        // the SD card's copy and "LilyBloom Music Backup", and adopting one
+        // of those as the internal download duplicated the track.
         context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
-                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-            arrayOf(name, "%$FOLDER%"),
-            null,
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? COLLATE NOCASE AND " +
+                "(${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR " +
+                "${MediaStore.MediaColumns.RELATIVE_PATH} = ?) AND " +
+                "${MediaStore.MediaColumns.VOLUME_NAME} = ?",
+            arrayOf(name, "$relativePath/", relativePath, MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            "${MediaStore.MediaColumns._ID} ASC",
         )?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI.buildUpon()
@@ -208,7 +213,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
         /** Set on the legacy path only: what [part] is renamed to. */
         private val target: File?,
         private val safPartUri: Uri? = null,
-        private val safTreeUri: Uri? = null,
+        private val safParentUri: Uri? = null,
         private val safMimeType: String? = null,
     ) {
         internal var releaseReservation: (() -> Unit)? = null
@@ -238,8 +243,8 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
         }
 
         private fun commitNow(): Uri {
-            if (safPartUri != null && safTreeUri != null && safMimeType != null) {
-                return DownloadStoreSaf.commit(context, safTreeUri, safPartUri, name, safMimeType)
+            if (safPartUri != null && safParentUri != null && safMimeType != null) {
+                return DownloadStoreSaf.commit(context, safParentUri, safPartUri, name, safMimeType)
             }
             if (part != null && target != null) {
                 if (!part.renameTo(target)) error("Could not finish writing $name")

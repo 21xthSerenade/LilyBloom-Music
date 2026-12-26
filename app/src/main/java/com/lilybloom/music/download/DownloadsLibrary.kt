@@ -10,14 +10,18 @@ import kotlinx.coroutines.withContext
 internal suspend fun Downloads.getDownloadedSongsImpl(context: Context): List<Song> = withContext(Dispatchers.IO) {
     val metaMap = _savedMetadata.value
     val result = mutableListOf<Song>()
-    val seenUris = mutableSetOf<String>()
+    // One file can be recorded under a SAF uri and a MediaStore uri; the
+    // physical key is what makes those the same row.
+    val seenFiles = mutableSetOf<String>()
     val migratedAddedByUri = mutableMapOf<String, Long>()
     val migratedFormatByUri = mutableMapOf<String, String>()
 
     for ((_, meta) in metaMap) {
-        if (!seenUris.add(meta.uri)) continue
+        val fileKey = DownloadFileIdentity.keyForUri(meta.uri) ?: meta.uri
+        if (fileKey in seenFiles) continue
         val uri = meta.uri.toUri()
         if (DownloadStore.exists(context, uri)) {
+            seenFiles.add(fileKey)
             val fileModifiedMillis = uri.takeIf { it.scheme == "file" }
                 ?.path
                 ?.let(::File)
@@ -49,7 +53,7 @@ internal suspend fun Downloads.getDownloadedSongsImpl(context: Context): List<So
                 )
             )
         } else if (!DownloadStoreSaf.isUnavailable(context, uri)) {
-            metaMap.filterValues { it.uri == meta.uri }.keys.forEach(::forget)
+            forgetUri(meta.uri)
         }
     }
     if (migratedAddedByUri.isNotEmpty() || migratedFormatByUri.isNotEmpty()) {
@@ -77,18 +81,20 @@ internal suspend fun Downloads.getCollectionSongsImpl(context: Context, collecti
         val metadata = _savedMetadata.value
         val saved = _saved.value
         val metadataByUri = metadata.values.associateBy { it.uri }
-        val seenUris = HashSet<String>()
+        val seenFiles = HashSet<String>()
 
         record.videoIds.mapNotNull { videoId ->
             val uriString = saved[videoId] ?: metadata[videoId]?.uri ?: return@mapNotNull null
-            if (!seenUris.add(uriString)) return@mapNotNull null
+            val fileKey = DownloadFileIdentity.keyForUri(uriString) ?: uriString
+            if (fileKey in seenFiles) return@mapNotNull null
             val uri = uriString.toUri()
             if (!DownloadStore.exists(context, uri)) {
                 if (!DownloadStoreSaf.isUnavailable(context, uri)) {
-                    saved.filterValues { it == uriString }.keys.forEach(::forget)
+                    forgetUri(uriString)
                 }
                 return@mapNotNull null
             }
+            seenFiles.add(fileKey)
 
             val meta = metadata[videoId] ?: metadataByUri[uriString] ?: return@mapNotNull null
             val fileModifiedMillis = uri.takeIf { it.scheme == "file" }

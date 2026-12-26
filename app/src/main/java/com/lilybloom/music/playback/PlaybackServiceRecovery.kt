@@ -173,7 +173,9 @@ internal fun PlaybackService.restreamMissingLocalFile(
     if (scheme != "file" && scheme != "content") return false
     val mediaId = item.mediaId
 
-    Downloads.forgetMissing(mediaId)
+    // A removed SD card reports file-not-found exactly like a deletion;
+    // forgetMissing keeps the record unless the storage proves it is gone.
+    Downloads.forgetMissing(mediaId, uri)
     val restreamed = item.toSong().copy(localUri = null, localPath = null).toMediaItem()
     if (restreamed.localConfiguration?.uri == uri) {
         TrackLog.w(
