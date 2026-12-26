@@ -43,7 +43,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         }
     }
     val exo = ensurePlayer(app)
-    if (top() === view && view.isAvailable) {
+    if (top() === view) {
         if (_frameOn.value !== view) _frameOn.value = null
         exo.setVideoTextureView(view)
         repaint()
@@ -57,7 +57,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         if (_frameOn.value === view) _frameOn.value = null
         val next = top()
         val current = player
-        if (next != null && next.isAvailable) {
+        if (next != null) {
             current?.setVideoTextureView(next)
             repaint()
             // Collapse or handoff: re-evaluate the cap with hysteresis.
@@ -72,7 +72,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
 
 /** Rebind the front surface once its texture exists again. */
 internal fun MusicVideoEngine.reassertSurface(view: TextureView) {
-    if (!view.isAvailable || top() !== view) return
+    if (top() !== view) return
     val exo = player ?: return
     if (_frameOn.value !== view) _frameOn.value = null
     exo.setVideoTextureView(view)

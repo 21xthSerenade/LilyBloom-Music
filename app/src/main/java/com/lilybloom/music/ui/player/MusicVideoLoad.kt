@@ -152,9 +152,6 @@ internal fun MusicVideoEngine.load(videoId: String) {
             phase = VideoLifecyclePolicy.Phase.Idle
             return@launch
         }
-        // Quota eviction off the main thread, before bytes are cached.
-        withContext(Dispatchers.IO) { MusicVideoCache.evictOverQuota(videoId) }
-        if (generation != loadGeneration) return@launch
         val exo = ensurePlayerForLoad()
         if (exo == null) {
             failLoadBeforePrepare(videoId, cap, keepCurrent)
@@ -182,27 +179,18 @@ internal fun MusicVideoEngine.load(videoId: String) {
         }
         val upstream = OkHttpDataSource.Factory(Http.client)
             .setDefaultRequestProperties(stream.headers)
-        val cachedUpstream = MusicVideoCache.dataSourceFactory(
-            upstream, videoId, stream.height, profileId = stream.profileId,
-        )
         val mediaItem = MediaItem.Builder().setUri(stream.url)
             .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
             .build()
         val source: MediaSource = when {
             stream.mimeType.contains("mpegurl", ignoreCase = true) ||
                 stream.url.contains(".m3u8") ->
-                HlsMediaSource.Factory(cachedUpstream).createMediaSource(mediaItem)
+                HlsMediaSource.Factory(upstream).createMediaSource(mediaItem)
             stream.mimeType.contains("dash", ignoreCase = true) ||
                 stream.url.contains(".mpd") ->
-                DashMediaSource.Factory(cachedUpstream).createMediaSource(mediaItem)
+                DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
             else -> ProgressiveMediaSource.Factory(
-                MusicVideoCache.dataSourceFactory(
-                    ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
-                    videoId,
-                    stream.height,
-                    segmented = false,
-                    profileId = stream.profileId,
-                ),
+                ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
             ).createMediaSource(mediaItem)
         }
         if (stream.aspect > 0f) _aspect.value = stream.aspect
