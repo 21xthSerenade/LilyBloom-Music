@@ -3,8 +3,13 @@ package com.lilybloom.music
 import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
+import com.lilybloom.music.ui.player.adaptiveInitialVideoCap
+import com.lilybloom.music.ui.player.reusableStreamCap
 import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
+import com.lilybloom.music.ui.player.shouldWarmVideoRange
+import com.lilybloom.music.ui.player.usableBufferProgress
 import com.lilybloom.music.ui.player.videoBenchmarkStats
+import com.lilybloom.music.ui.player.videoPreparationLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -127,7 +132,7 @@ class MusicVideoPreparationCoordinatorTest {
 class MusicVideoResolverReuseTest {
     @Test
     fun `stream cap reuse keeps identity and held quality exact`() {
-        val reuse = com.lilybloom.music.ui.player::reusableStreamCap
+        val reuse = ::reusableStreamCap
         org.junit.Assert.assertEquals(720, reuse(listOf(480, 720), 720, null, false))
         org.junit.Assert.assertEquals(720, reuse(listOf(720), 480, null, false))
         org.junit.Assert.assertEquals(null, reuse(listOf(480), 720, null, false))
@@ -140,7 +145,7 @@ class MusicVideoResolverReuseTest {
 class MusicVideoWarmRangeTest {
     @Test
     fun `warm range follows audio with hysteresis`() {
-        val should = com.lilybloom.music.ui.player::shouldWarmVideoRange
+        val should = ::shouldWarmVideoRange
         org.junit.Assert.assertTrue(should(null, 0L))
         org.junit.Assert.assertFalse(should(30_000L, 35_000L))
         org.junit.Assert.assertTrue(should(30_000L, 42_000L))
@@ -169,7 +174,7 @@ class MusicVideoSyncSettlingTest {
 class MusicVideoWatchdogQualityTest {
     @Test
     fun `watchdog extension needs usable buffered duration`() {
-        val usable = com.lilybloom.music.ui.player::usableBufferProgress
+        val usable = ::usableBufferProgress
         org.junit.Assert.assertFalse(usable(0L, 300L, 300L))
         org.junit.Assert.assertFalse(usable(0L, 1_500L, 1_500L))
         org.junit.Assert.assertTrue(usable(0L, 2_500L, 2_500L))
@@ -177,7 +182,7 @@ class MusicVideoWatchdogQualityTest {
 
     @Test
     fun `adaptive quality uses measured throughput and held wins`() {
-        val cap = com.lilybloom.music.ui.player::adaptiveInitialVideoCap
+        val cap = ::adaptiveInitialVideoCap
         org.junit.Assert.assertEquals(720, cap(null, null, false, null))
         org.junit.Assert.assertEquals(480, cap(null, null, false, 1_800L))
         org.junit.Assert.assertEquals(720, cap(null, null, false, 8_000L))
@@ -189,7 +194,7 @@ class MusicVideoWatchdogQualityTest {
 class MusicVideoResourcePolicyTest {
     @Test
     fun `resource level downgrades pause and low ram but foreground stays full`() {
-        val level = com.lilybloom.music.ui.player::videoPreparationLevel
+        val level = ::videoPreparationLevel
         val full = com.lilybloom.music.ui.player.VideoPreparationLevel.FULL
         val warm = com.lilybloom.music.ui.player.VideoPreparationLevel.STREAM_AND_WARM
         val cache = com.lilybloom.music.ui.player.VideoPreparationLevel.CACHE_ONLY
