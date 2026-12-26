@@ -271,7 +271,16 @@ internal fun MusicVideoEngine.scheduleCapReevaluation() {
 
 /** The height asked for: the held one, else what Auto opens at for this connection. */
 internal fun MusicVideoEngine.capFor(videoId: String): Int {
-    if (surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) return MINI_HEIGHT
+    if (surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) {
+        // A shown HD stream stays HD in mini; collapsing must not reload.
+        return if (loadedId == videoId && phase == VideoLifecyclePolicy.Phase.Shown &&
+            loadedCap > MINI_HEIGHT
+        ) {
+            loadedCap
+        } else {
+            MINI_HEIGHT
+        }
+    }
     val metered = AppSettings.meteredConnection.value == true
     val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
     val ceiling = stepDown[videoId]
