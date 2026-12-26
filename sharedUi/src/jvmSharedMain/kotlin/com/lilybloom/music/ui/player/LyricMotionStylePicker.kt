@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
@@ -135,11 +139,12 @@ fun LyricMotionStyleButton(
     iconSize: Dp = 19.dp,
     themeAware: Boolean = false,
     showActiveState: Boolean = true,
+    onOpenRequest: (() -> Unit)? = null,
 ) {
     val settings = PlayerSettings
     val selected by settings.lyricMotionStyle.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     val active = showActiveState && selected != LyricMotionStyle.KaraokeSweep
     val chrome = LocalPlayerChrome.current
     val discAlpha by animateFloatAsState(
@@ -162,7 +167,7 @@ fun LyricMotionStyleButton(
                 indication = null,
             ) {
                 haptics.play(Haptic.Select)
-                open = true
+                if (onOpenRequest != null) onOpenRequest() else open = true
             }
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -182,13 +187,33 @@ fun LyricMotionStyleButton(
             modifier = Modifier.size(iconSize),
         )
     }
-    if (open) {
+    if (open && onOpenRequest == null) {
         LyricMotionStylePickerDialog(
             selected = selected,
             onSelect = { settings.setLyricMotionStyle(it) },
             onDismiss = { open = false },
         )
     }
+}
+
+internal object LyricMotionStylePickerPolicy {
+    val maxWidth = 560.dp
+    val maxHeight = 720.dp
+    val gridMaxHeight = 520.dp
+
+    fun glassAlpha(light: Boolean): Float = if (light) 0.72f else 0.42f
+}
+
+internal data class LyricMotionStylePickerSession(
+    val selected: LyricMotionStyle,
+    val pending: LyricMotionStyle = selected,
+    val open: Boolean = true,
+) {
+    fun select(style: LyricMotionStyle) = copy(pending = style)
+    fun save(): Pair<LyricMotionStyle, LyricMotionStylePickerSession> =
+        pending to copy(selected = pending, open = false)
+    fun cancel() = copy(pending = selected, open = false)
+    fun reopen() = copy(pending = selected, open = true)
 }
 
 /** The style grid: every style staging the same short line, live. */
@@ -203,13 +228,51 @@ fun LyricMotionStylePickerDialog(
     val clock = rememberPreviewClock()
     val previewLine = remember(previewText) { previewLine(previewText) }
     val codeLine = remember { codePreviewLine() }
-    var pending by remember(selected) { mutableStateOf(selected) }
-    Dialog(onDismissRequest = onDismiss) {
+    var session by rememberSaveable(
+        selected,
+        saver = listSaver(
+            save = { listOf(it.selected.name, it.pending.name, it.open.toString()) },
+            restore = {
+                LyricMotionStylePickerSession(
+                    selected = LyricMotionStyle.valueOf(it[0]),
+                    pending = LyricMotionStyle.valueOf(it[1]),
+                    open = it[2].toBoolean(),
+                )
+            },
+        ),
+    ) { mutableStateOf(LyricMotionStylePickerSession(selected)) }
+    val pending = session.pending
+    val shape = RoundedCornerShape(28.dp)
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f),
+            shape = shape,
+            color = Color.Transparent,
+            tonalElevation = 0.dp,
+            modifier = Modifier
+                .widthIn(max = LyricMotionStylePickerPolicy.maxWidth)
+                .fillMaxWidth()
+                .heightIn(max = LyricMotionStylePickerPolicy.maxHeight)
+                .then(
+                    with(PlayerPlatform.host) {
+                        Modifier.liquidGlassSurface(
+                            shape = shape,
+                            fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                            glassAlpha = LyricMotionStylePickerPolicy.glassAlpha(light),
+                        )
+                    },
+                ),
         ) {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -260,7 +323,7 @@ fun LyricMotionStylePickerDialog(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f, fill = false).heightIn(max = 520.dp),
+                    modifier = Modifier.weight(1f, fill = false).heightIn(max = LyricMotionStylePickerPolicy.gridMaxHeight),
                 ) {
                     items(LyricMotionStyle.entries) { style ->
                         MotionStyleCell(
@@ -274,7 +337,7 @@ fun LyricMotionStylePickerDialog(
                             selected = style == pending,
                             onSelect = {
                                 haptics.play(Haptic.Select)
-                                pending = style
+                                session = session.select(style)
                             },
                         )
                     }
@@ -291,7 +354,9 @@ fun LyricMotionStylePickerDialog(
                             },
                             indication = null,
                             onClick = {
-                                onSelect(pending)
+                                val (style, saved) = session.save()
+                                session = saved
+                                onSelect(style)
                                 onDismiss()
                             },
                         )
@@ -306,6 +371,7 @@ fun LyricMotionStylePickerDialog(
                     )
                 }
             }
+        }
         }
     }
 }
@@ -323,7 +389,7 @@ private fun MotionStyleCell(
     Column(
         modifier = Modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f))
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) {

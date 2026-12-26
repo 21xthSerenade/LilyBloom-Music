@@ -83,6 +83,7 @@ internal fun LyricsToggles(
     left: Boolean,
     enabled: Boolean = true,
     onKaraokeTouch: () -> Unit = {},
+    onMotionStyleClick: (() -> Unit)? = null,
 ) {
     val hasLyrics = enabled && !lyrics.isNullOrEmpty()
     val translate = @Composable {
@@ -94,7 +95,7 @@ internal fun LyricsToggles(
                 onClick = translation.toggleTranslation,
             )
             Spacer(Modifier.width(8.dp))
-            LyricMotionStyleButton(enabled = hasLyrics)
+            LyricMotionStyleButton(enabled = hasLyrics, onOpenRequest = onMotionStyleClick)
         }
     }
     when {

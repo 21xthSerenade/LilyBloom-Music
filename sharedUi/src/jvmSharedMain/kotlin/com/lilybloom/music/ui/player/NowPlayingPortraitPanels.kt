@@ -21,8 +21,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.lerp
@@ -67,6 +69,8 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
         var queueControlsOpen by queueControlsOpenState
         var queuePaneMounted by queuePaneMountedState
         var queueDragging by queueDraggingState
+        var motionStylePickerOpen by rememberSaveable { mutableStateOf(false) }
+        val selectedMotionStyle by PlayerSettings.lyricMotionStyle.collectAsStateWithLifecycle()
         var dismissBandBottom by dismissBandBottomState
         // ---- Title + menu ----
         Row(
@@ -231,6 +235,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                     LyricsToggles(
                         lyricsTranslation, lyrics, karaokeFeature, left = true,
                         enabled = translateShown,
+                        onMotionStyleClick = { motionStylePickerOpen = true },
                     )
                 }
                 Box(
@@ -241,8 +246,16 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                     LyricsToggles(
                         lyricsTranslation, lyrics, karaokeFeature, left = false,
                         enabled = translateShown, onKaraokeTouch = { lyricsControlsTouches++ },
+                        onMotionStyleClick = { motionStylePickerOpen = true },
                     )
                 }
+            }
+            if (motionStylePickerOpen) {
+                LyricMotionStylePickerDialog(
+                    selected = selectedMotionStyle,
+                    onSelect = { PlayerSettings.setLyricMotionStyle(it) },
+                    onDismiss = { motionStylePickerOpen = false },
+                )
             }
             if (lyricPicker.picking) {
                 LyricsPickBar(
