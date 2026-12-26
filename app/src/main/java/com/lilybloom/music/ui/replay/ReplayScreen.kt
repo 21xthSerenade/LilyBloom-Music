@@ -142,6 +142,11 @@ fun ReplayScreen(
                 }
                 summary == null || summary.isEmpty -> item("empty") { EmptyReplay(state.period, dark) }
                 else -> {
+                    item("open") {
+                        ReplayActionRow(LilyBloomIcons.Play, stringResource(R.string.play_your_replay), dark) {
+                            onOpenStory(ReplayStoryPage.INTRO)
+                        }
+                    }
                     item("cards") {
                         ReplayCardRow(
                             cards = summary.cards(context),
@@ -150,11 +155,7 @@ fun ReplayScreen(
                             onCardClick = onOpenStory,
                         )
                     }
-                    item("open") {
-                        ReplayActionRow(LilyBloomIcons.Play, stringResource(R.string.play_your_replay), dark) {
-                            onOpenStory(ReplayStoryPage.INTRO)
-                        }
-                    }
+                    item("habits") { Habits(summary, dark) }
 
                     chart(
                         key = "songs",
@@ -204,7 +205,6 @@ fun ReplayScreen(
                         }
                     }
 
-                    item("habits") { Habits(summary, dark) }
                     item("share") {
                         ReplayActionRow(
                             Icons.Rounded.IosShare,
@@ -316,16 +316,16 @@ internal fun ReplayCardRow(
     }
 }
 
-/** Lazy-list index of a chart title after the heading, card row and Replay action. */
+/** Lazy-list index of a chart title after heading, action, cards and habits. */
 private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int {
     val songs = summary.songRows(CHART_LENGTH)
     val artists = summary.artistRows(CHART_LENGTH)
     fun span(rows: List<ReplayRow>): Int = if (rows.isEmpty()) 0 else rows.size + 2
 
     return when (page) {
-        ReplayStoryPage.SONGS -> 3
-        ReplayStoryPage.ARTISTS -> 3 + span(songs)
-        ReplayStoryPage.ALBUMS -> 3 + span(songs) + span(artists)
+        ReplayStoryPage.SONGS -> 4
+        ReplayStoryPage.ARTISTS -> 4 + span(songs)
+        ReplayStoryPage.ALBUMS -> 4 + span(songs) + span(artists)
         else -> 0
     }
 }
