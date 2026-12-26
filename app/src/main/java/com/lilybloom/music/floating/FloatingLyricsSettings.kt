@@ -20,7 +20,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.player.LyricMotionStylePickerDialog
+import com.lilybloom.music.ui.player.FloatingLyricMotionStylePickerDialog
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.screens.RowDivider
@@ -233,7 +233,7 @@ internal fun FloatingLyricsSettingsSection() {
     }
 
     if (showMotionPicker) {
-        LyricMotionStylePickerDialog(
+        FloatingLyricMotionStylePickerDialog(
             selected = motionStyle,
             onSelect = { AppSettings.setLyricMotionStyle(it) },
             onDismiss = { showMotionPicker = false },

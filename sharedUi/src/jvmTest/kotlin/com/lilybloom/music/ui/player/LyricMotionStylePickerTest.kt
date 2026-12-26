@@ -8,32 +8,47 @@ import org.junit.Test
 
 class LyricMotionStylePickerTest {
     @Test
-    fun openSelectSaveCancelAndReopen() {
-        val opened = LyricMotionStylePickerSession(LyricMotionStyle.Flip)
-        assertTrue(opened.open)
-        assertEquals(LyricMotionStyle.Flip, opened.pending)
+    fun eachSurfaceOpenSelectSaveCancelAndReopenIndependently() {
+        val surfaces = LyricMotionStylePickerSurface.entries
+        var sessions = surfaces.associateWith {
+            LyricMotionStylePickerSession(it, LyricMotionStyle.Flip)
+        }
+        assertEquals(surfaces.size, sessions.values.map { it.surface }.toSet().size)
+        assertEquals(
+            surfaces.size,
+            surfaces.map { LyricMotionStylePickerPolicy.forSurface(it).sessionKey }.toSet().size,
+        )
 
-        val selected = opened.select(LyricMotionStyle.WordColor)
-        assertTrue(selected.open)
-        assertEquals(LyricMotionStyle.WordColor, selected.pending)
+        for (surface in surfaces) {
+            val opened = sessions.getValue(surface)
+            assertTrue(opened.open)
+            val selected = opened.select(LyricMotionStyle.WordColor)
+            assertEquals(LyricMotionStyle.WordColor, selected.pending)
+            sessions = sessions + (surface to selected)
+            for (other in surfaces - surface) {
+                assertEquals(LyricMotionStyle.Flip, sessions.getValue(other).pending)
+            }
 
-        val (savedStyle, saved) = selected.save()
-        assertEquals(LyricMotionStyle.WordColor, savedStyle)
-        assertFalse(saved.open)
-        assertEquals(LyricMotionStyle.WordColor, saved.reopen().pending)
+            val (savedStyle, saved) = selected.save()
+            assertEquals(LyricMotionStyle.WordColor, savedStyle)
+            assertFalse(saved.open)
+            assertEquals(LyricMotionStyle.WordColor, saved.reopen().pending)
+            assertEquals(surface, saved.reopen().surface)
 
-        val cancelled = selected.cancel()
-        assertFalse(cancelled.open)
-        assertEquals(LyricMotionStyle.Flip, cancelled.reopen().pending)
+            val cancelled = selected.cancel()
+            assertFalse(cancelled.open)
+            assertEquals(LyricMotionStyle.Flip, cancelled.reopen().pending)
+            sessions = sessions + (surface to cancelled.reopen())
+        }
     }
 
     @Test
-    fun pickerFitsContentAndUsesThemeGlassAlpha() {
-        assertTrue(LyricMotionStylePickerPolicy.maxHeight.value < 760f)
-        assertTrue(LyricMotionStylePickerPolicy.gridMaxHeight.value < LyricMotionStylePickerPolicy.maxHeight.value)
-        assertTrue(
-            LyricMotionStylePickerPolicy.glassAlpha(light = true) >
-                LyricMotionStylePickerPolicy.glassAlpha(light = false),
-        )
+    fun pickerRestoresPriorCompactHeightAndThemeGlassAlpha() {
+        for (surface in LyricMotionStylePickerSurface.entries) {
+            val policy = LyricMotionStylePickerPolicy.forSurface(surface)
+            assertEquals(694f, policy.maxHeight.value)
+            assertEquals(520f, policy.gridMaxHeight.value)
+            assertTrue(policy.glassAlpha(light = true) > policy.glassAlpha(light = false))
+        }
     }
 }

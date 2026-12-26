@@ -38,6 +38,7 @@ import com.lilybloom.music.data.LocaleTags
 import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.playback.PlaybackPosition
 import com.lilybloom.music.ui.player.LyricMotionStyleButton
+import com.lilybloom.music.ui.player.LyricMotionStylePickerSurface
 import com.lilybloom.music.ui.player.SyncedLyricsPanel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -215,7 +216,7 @@ internal fun RoomLyrics(state: ListenTogether.State) {
                 if (subLoading && subMode == "translate") CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
                 else Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = if (subMode == "translate") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
-            LyricMotionStyleButton(enabled = track != null, discSize = 40.dp, iconSize = 20.dp, themeAware = true)
+            LyricMotionStyleButton(enabled = track != null, discSize = 40.dp, iconSize = 20.dp, themeAware = true, surface = LyricMotionStylePickerSurface.ListenTogether)
         }
     }
 }

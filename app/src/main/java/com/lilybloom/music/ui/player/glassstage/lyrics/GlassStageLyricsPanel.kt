@@ -51,6 +51,7 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.model.Song
 import android.widget.Toast
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
+import com.lilybloom.music.ui.player.LyricMotionStylePickerSurface
 
 /** Glass Stage's own artwork cache namespace; never the player's key. */
 
@@ -177,7 +178,7 @@ internal fun GlassStagePanel(
                 description = stringResource(R.string.glass_stage_translate),
                 onClick = { toggleSub("translate") },
             ) { Icon(Icons.Rounded.Translate, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
-            LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, showActiveState = false)
+            LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, showActiveState = false, surface = LyricMotionStylePickerSurface.GlassStage)
             GlassStageIconButton(
                 size = buttonSize,
                 touchSize = buttonTouch,

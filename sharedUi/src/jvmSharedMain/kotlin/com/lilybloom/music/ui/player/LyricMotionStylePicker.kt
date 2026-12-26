@@ -139,12 +139,13 @@ fun LyricMotionStyleButton(
     iconSize: Dp = 19.dp,
     themeAware: Boolean = false,
     showActiveState: Boolean = true,
+    surface: LyricMotionStylePickerSurface = LyricMotionStylePickerSurface.PortraitPlayer,
     onOpenRequest: (() -> Unit)? = null,
 ) {
     val settings = PlayerSettings
     val selected by settings.lyricMotionStyle.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    var open by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable(surface.name) { mutableStateOf(false) }
     val active = showActiveState && selected != LyricMotionStyle.KaraokeSweep
     val chrome = LocalPlayerChrome.current
     val discAlpha by animateFloatAsState(
@@ -189,6 +190,7 @@ fun LyricMotionStyleButton(
     }
     if (open && onOpenRequest == null) {
         LyricMotionStylePickerDialog(
+            surface = surface,
             selected = selected,
             onSelect = { settings.setLyricMotionStyle(it) },
             onDismiss = { open = false },
@@ -196,15 +198,31 @@ fun LyricMotionStyleButton(
     }
 }
 
-internal object LyricMotionStylePickerPolicy {
-    val maxWidth = 560.dp
-    val maxHeight = 720.dp
-    val gridMaxHeight = 520.dp
+enum class LyricMotionStylePickerSurface {
+    PortraitPlayer,
+    GlassStage,
+    ListenTogether,
+    FloatingLyrics,
+}
+
+internal data class LyricMotionStylePickerPolicy(
+    val surface: LyricMotionStylePickerSurface,
+    val maxWidth: Dp = 560.dp,
+    val maxHeight: Dp = 694.dp,
+    val gridMaxHeight: Dp = 520.dp,
+) {
+    val sessionKey: String get() = "lyric-motion-picker-${surface.name}"
 
     fun glassAlpha(light: Boolean): Float = if (light) 0.72f else 0.42f
+
+    companion object {
+        fun forSurface(surface: LyricMotionStylePickerSurface) =
+            LyricMotionStylePickerPolicy(surface)
+    }
 }
 
 internal data class LyricMotionStylePickerSession(
+    val surface: LyricMotionStylePickerSurface,
     val selected: LyricMotionStyle,
     val pending: LyricMotionStyle = selected,
     val open: Boolean = true,
@@ -216,31 +234,73 @@ internal data class LyricMotionStylePickerSession(
     fun reopen() = copy(pending = selected, open = true)
 }
 
+@Composable
+fun PortraitLyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) = LyricMotionStylePickerDialog(
+    LyricMotionStylePickerSurface.PortraitPlayer, selected, onSelect, onDismiss,
+)
+
+@Composable
+fun GlassStageLyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) = LyricMotionStylePickerDialog(
+    LyricMotionStylePickerSurface.GlassStage, selected, onSelect, onDismiss,
+)
+
+@Composable
+fun ListenTogetherLyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) = LyricMotionStylePickerDialog(
+    LyricMotionStylePickerSurface.ListenTogether, selected, onSelect, onDismiss,
+)
+
+@Composable
+fun FloatingLyricMotionStylePickerDialog(
+    selected: LyricMotionStyle,
+    onSelect: (LyricMotionStyle) -> Unit,
+    onDismiss: () -> Unit,
+) = LyricMotionStylePickerDialog(
+    LyricMotionStylePickerSurface.FloatingLyrics, selected, onSelect, onDismiss,
+)
+
 /** The style grid: every style staging the same short line, live. */
 @Composable
 fun LyricMotionStylePickerDialog(
+    surface: LyricMotionStylePickerSurface,
     selected: LyricMotionStyle,
     onSelect: (LyricMotionStyle) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val policy = LyricMotionStylePickerPolicy.forSurface(surface)
     val haptics = rememberHaptics()
     val previewText = stringResource(Res.string.lyric_motion_preview_text)
     val clock = rememberPreviewClock()
     val previewLine = remember(previewText) { previewLine(previewText) }
     val codeLine = remember { codePreviewLine() }
     var session by rememberSaveable(
+        policy.sessionKey,
         selected,
         saver = listSaver(
-            save = { listOf(it.selected.name, it.pending.name, it.open.toString()) },
+            save = {
+                listOf(it.surface.name, it.selected.name, it.pending.name, it.open.toString())
+            },
             restore = {
                 LyricMotionStylePickerSession(
-                    selected = LyricMotionStyle.valueOf(it[0]),
-                    pending = LyricMotionStyle.valueOf(it[1]),
-                    open = it[2].toBoolean(),
+                    surface = LyricMotionStylePickerSurface.valueOf(it[0]),
+                    selected = LyricMotionStyle.valueOf(it[1]),
+                    pending = LyricMotionStyle.valueOf(it[2]),
+                    open = it[3].toBoolean(),
                 )
             },
         ),
-    ) { mutableStateOf(LyricMotionStylePickerSession(selected)) }
+    ) { mutableStateOf(LyricMotionStylePickerSession(surface, selected)) }
     val pending = session.pending
     val shape = RoundedCornerShape(28.dp)
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
@@ -261,15 +321,15 @@ fun LyricMotionStylePickerDialog(
             color = Color.Transparent,
             tonalElevation = 0.dp,
             modifier = Modifier
-                .widthIn(max = LyricMotionStylePickerPolicy.maxWidth)
+                .widthIn(max = policy.maxWidth)
                 .fillMaxWidth()
-                .heightIn(max = LyricMotionStylePickerPolicy.maxHeight)
+                .heightIn(max = policy.maxHeight)
                 .then(
                     with(PlayerPlatform.host) {
                         Modifier.liquidGlassSurface(
                             shape = shape,
                             fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                            glassAlpha = LyricMotionStylePickerPolicy.glassAlpha(light),
+                            glassAlpha = policy.glassAlpha(light),
                         )
                     },
                 ),
@@ -323,7 +383,7 @@ fun LyricMotionStylePickerDialog(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f, fill = false).heightIn(max = LyricMotionStylePickerPolicy.gridMaxHeight),
+                    modifier = Modifier.weight(1f, fill = false).heightIn(max = policy.gridMaxHeight),
                 ) {
                     items(LyricMotionStyle.entries) { style ->
                         MotionStyleCell(

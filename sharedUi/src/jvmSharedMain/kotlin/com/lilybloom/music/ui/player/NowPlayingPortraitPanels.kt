@@ -69,7 +69,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
         var queueControlsOpen by queueControlsOpenState
         var queuePaneMounted by queuePaneMountedState
         var queueDragging by queueDraggingState
-        var motionStylePickerOpen by rememberSaveable { mutableStateOf(false) }
+        var motionStylePickerOpen by rememberSaveable("lyric-motion-picker-PortraitPlayer-open") { mutableStateOf(false) }
         val selectedMotionStyle by PlayerSettings.lyricMotionStyle.collectAsStateWithLifecycle()
         var dismissBandBottom by dismissBandBottomState
         // ---- Title + menu ----
@@ -251,7 +251,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                 }
             }
             if (motionStylePickerOpen) {
-                LyricMotionStylePickerDialog(
+                PortraitLyricMotionStylePickerDialog(
                     selected = selectedMotionStyle,
                     onSelect = { PlayerSettings.setLyricMotionStyle(it) },
                     onDismiss = { motionStylePickerOpen = false },
