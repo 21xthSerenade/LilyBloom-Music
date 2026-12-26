@@ -75,15 +75,15 @@ import com.lilybloom.music.ui.haptics.Haptics
 
 /** The sleeve-collapse animation and the panel fade that follows it. */
 internal class NowPlayingCollapse(
-    p: () -> Float,
-    collapseStarted: Boolean,
-    collapseAtRest: Boolean,
-    collapsePastSettling: Boolean,
-    collapsePastHalf: Boolean,
-    collapseAlmostDone: Boolean,
-    collapseDone: Boolean,
-    queueShowing: Boolean,
-    panelFade: Animatable<Float, AnimationVector1D>,
+    val p: () -> Float,
+    val collapseStarted: Boolean,
+    val collapseAtRest: Boolean,
+    val collapsePastSettling: Boolean,
+    val collapsePastHalf: Boolean,
+    val collapseAlmostDone: Boolean,
+    val collapseDone: Boolean,
+    val queueShowing: Boolean,
+    val panelFade: Animatable<Float, AnimationVector1D>,
 )
 
 /** See [NowPlayingScreen]. */
@@ -147,30 +147,30 @@ internal fun rememberNowPlayingCollapse(
 
 /** Hero canvas presentation, clip geometry and the dismiss band. */
 internal class NowPlayingHero(
-    heroMode: Boolean,
-    art: PlayerArtwork,
-    autoMixFrames: AutoMixCoverFrames?,
-    heroIncomingStill: DecodedAutoMixCover?,
-    coverLoaded: () -> Boolean,
-    heroClip: CanvasArtwork?,
-    spotifyCanvasFullscreen: Boolean,
-    spotifyCanvasPresentation: Boolean,
-    heroClipMounted: CanvasArtwork?,
-    clipFullscreen: Boolean,
-    clipPortrait: Boolean,
-    heroT: State<Float>,
-    spotifyChromeAlpha: Float,
-    heroHeightState: MutableState<Dp>,
-    playerBoundsState: MutableState<IntSize>,
-    expandedSquareState: MutableState<Rect>,
-    canvasBottom: (Float) -> Dp,
-    clipBottom: Dp,
-    clipFadeFraction: (Dp) -> Float,
-    statusBarTop: Dp,
-    topStrip: Dp,
-    dismissBandTopState: MutableFloatState,
-    dismissBandBottomState: MutableFloatState,
-    dismissBandSpaceState: MutableState<LayoutCoordinates?>,
+    val heroMode: Boolean,
+    val art: PlayerArtwork,
+    val autoMixFrames: AutoMixCoverFrames?,
+    val heroIncomingStill: DecodedAutoMixCover?,
+    val coverLoaded: () -> Boolean,
+    val heroClip: CanvasArtwork?,
+    val spotifyCanvasFullscreen: Boolean,
+    val spotifyCanvasPresentation: Boolean,
+    val heroClipMounted: CanvasArtwork?,
+    val clipFullscreen: Boolean,
+    val clipPortrait: Boolean,
+    val heroT: State<Float>,
+    val spotifyChromeAlpha: Float,
+    val heroHeightState: MutableState<Dp>,
+    val playerBoundsState: MutableState<IntSize>,
+    val expandedSquareState: MutableState<Rect>,
+    val canvasBottom: (Float) -> Dp,
+    val clipBottom: Dp,
+    val clipFadeFraction: (Dp) -> Float,
+    val statusBarTop: Dp,
+    val topStrip: Dp,
+    val dismissBandTopState: MutableFloatState,
+    val dismissBandBottomState: MutableFloatState,
+    val dismissBandSpaceState: MutableState<LayoutCoordinates?>,
 )
 
 /** See [NowPlayingScreen]. */
@@ -319,9 +319,9 @@ internal fun rememberNowPlayingHero(
 
 /** The player's origin, info-drag and artwork gestures. */
 internal class NowPlayingGestures(
-    openPlaybackOrigin: () -> Unit,
-    skipSwipeGesture: Modifier,
-    artworkLongPressGesture: Modifier,
+    val openPlaybackOrigin: () -> Unit,
+    val skipSwipeGesture: Modifier,
+    val artworkLongPressGesture: Modifier,
 )
 
 /** See [NowPlayingScreen]. */
@@ -437,11 +437,11 @@ internal fun rememberNowPlayingGestures(
 
 /** The full-artwork blur backdrop and its ambient mix. */
 internal class NowPlayingBlur(
-    landscape: Boolean,
-    tabletArtworkBackdrop: Boolean,
-    ambient: AutoMixAmbient,
-    blurAvailable: Boolean,
-    fullArtworkBlurContent: @Composable (Modifier) -> Unit,
+    val landscape: Boolean,
+    val tabletArtworkBackdrop: Boolean,
+    val ambient: AutoMixAmbient,
+    val blurAvailable: Boolean,
+    val fullArtworkBlurContent: @Composable (Modifier) -> Unit,
 )
 
 /** See [NowPlayingScreen]. */
@@ -504,34 +504,35 @@ internal fun rememberNowPlayingBlur(
 
 /** Dock portal geometry and the captured canvas stills. */
 internal class NowPlayingDock(
-    dock: PlayerDock?,
-    dockFrame: DockFrame,
-    dockT: () -> Float,
-    docking: () -> Boolean,
-    dockMoving: Boolean,
-    dockFade: () -> Float,
-    clipTransitionAlpha: () -> Float,
-    still: () -> CanvasStill?,
-    stillMoving: Boolean,
-    gestureArtwork: Boolean,
-    gesturePair: AutoMixCanvasTracks?,
-    captureStandby: (CanvasArtwork) -> Boolean,
-    retainGestureStill: (CanvasArtwork, Boolean, ImageBitmap?, Long) -> Unit,
-    staticHeroUnderlay: DecodedAutoMixCover?,
-    stillTakesOver: () -> Boolean,
-    stillBottomPx: () -> Float,
-    sleeveStillBottomPx: () -> Float,
-    stillFadeFraction: () -> Float,
-    stillAtMount: () -> CanvasStill?,
-    onStillCaptured: (ImageBitmap?, Long) -> Unit,
-    onClipResumed: () -> Unit,
-    sleeveLayer: GraphicsLayer,
-    dockHost: Modifier,
+    val dock: PlayerDock?,
+    val dockFrame: DockFrame,
+    val dockT: () -> Float,
+    val docking: () -> Boolean,
+    val dockMoving: Boolean,
+    val dockFade: () -> Float,
+    val clipTransitionAlpha: () -> Float,
+    val still: () -> CanvasStill?,
+    val stillMoving: Boolean,
+    val gestureArtwork: Boolean,
+    val gesturePair: AutoMixCanvasTracks?,
+    val captureStandby: (CanvasArtwork) -> Boolean,
+    val retainGestureStill: (CanvasArtwork, Boolean, ImageBitmap?, Long) -> Unit,
+    val staticHeroUnderlay: DecodedAutoMixCover?,
+    val stillTakesOver: () -> Boolean,
+    val stillBottomPx: () -> Float,
+    val sleeveStillBottomPx: () -> Float,
+    val stillFadeFraction: () -> Float,
+    val stillAtMount: () -> CanvasStill?,
+    val onStillCaptured: (ImageBitmap?, Long) -> Unit,
+    val onClipResumed: () -> Unit,
+    val sleeveLayer: GraphicsLayer,
+    val dockHost: Modifier,
 )
 
 /** See [NowPlayingScreen]. */
 @Composable
 internal fun rememberNowPlayingDock(
+    heroIncomingStill: DecodedAutoMixCover?,
     canvas: CanvasArtwork?,
     clipFullscreen: Boolean,
     pair: AutoMixCanvasTracks?,
