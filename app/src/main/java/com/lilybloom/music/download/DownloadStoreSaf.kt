@@ -332,7 +332,6 @@ internal object DownloadStoreSaf {
         volume.state == Environment.MEDIA_MOUNTED ||
             volume.state == Environment.MEDIA_MOUNTED_READ_ONLY
 
-    /**
     internal fun targetSegments(documentId: String?, displayName: String?): List<String> =
         DownloadSafPath.targetSegments(documentId, displayName)
 
