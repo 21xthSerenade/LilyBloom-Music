@@ -65,6 +65,8 @@ import kotlin.math.sin
  * 9..width-9, track spanning the same, fill ending at the centre, touch
  * mapping through the same inset. The wavy seek bar and the volume bar have
  * no thumb at all: a full-width track whose fill ends at width * fraction.
+ * The wavy bar keeps its slim vertical divider at the fill end, the
+ * separator between the wavy played stretch and the flat remainder.
  * Dragging is static either way: track thickness never changes and nothing
  * springs or lags behind the finger.
  */
@@ -311,6 +313,26 @@ fun ThinSlider(
                         cornerRadius = radius,
                     )
                 }
+            }
+            if (wavy && fillFactor > 0f) {
+                val divider = SliderGeometry.wavyDivider(
+                    fillEnd = fillEnd,
+                    width = size.width,
+                    height = size.height,
+                    dividerWidth = SliderGeometry.WAVY_DIVIDER_WIDTH_DP.dp.toPx(),
+                    maxDividerHeight = SliderGeometry.WAVY_DIVIDER_MAX_HEIGHT_DP.dp.toPx(),
+                )
+                val alpha = if (dragging) {
+                    activeColor.alpha
+                } else {
+                    mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
+                }
+                drawRoundRect(
+                    color = activeColor.copy(alpha = alpha),
+                    topLeft = Offset(divider.left, divider.top),
+                    size = Size(divider.width, divider.height),
+                    cornerRadius = CornerRadius(divider.cornerRadius),
+                )
             }
         }
         if (knobSurface) {

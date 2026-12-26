@@ -103,4 +103,34 @@ class SliderGeometryTest {
         assertEquals(9f, SliderGeometry.trackEnd(10f, knob), 0.001f)
         assertTrue(SliderGeometry.fillSpan(10f, 1f, knob).isEmpty)
     }
+
+    @Test
+    fun wavyDividerIsSlimVerticalAtFillEnd() {
+        assertEquals(3.5f, SliderGeometry.WAVY_DIVIDER_WIDTH_DP, 0f)
+        assertEquals(16f, SliderGeometry.WAVY_DIVIDER_MAX_HEIGHT_DP, 0f)
+        val mid = SliderGeometry.wavyDivider(
+            fillEnd = 109f, width = width, height = 16f,
+            dividerWidth = 3.5f, maxDividerHeight = 16f,
+        )
+        assertEquals(109f, mid.centreX, 0.001f)
+        assertEquals(109f - 1.75f, mid.left, 0.001f)
+        assertEquals(3.5f, mid.width, 0.001f)
+        assertEquals(16f, mid.height, 0.001f)
+        assertEquals(0f, mid.top, 0.001f)
+        assertEquals(1.75f, mid.cornerRadius, 0.001f)
+    }
+
+    @Test
+    fun wavyDividerClampsAtEndsAndCapsHeight() {
+        val start = SliderGeometry.wavyDivider(0f, width, 24f, 3.5f, 16f)
+        assertEquals(1.75f, start.centreX, 0.001f)
+        assertEquals(0f, start.left, 0.001f)
+        assertEquals(16f, start.height, 0.001f)
+        assertEquals(4f, start.top, 0.001f)
+        val end = SliderGeometry.wavyDivider(width, width, 14f, 3.5f, 16f)
+        assertEquals(width - 1.75f, end.centreX, 0.001f)
+        assertEquals(width, end.left + end.width, 0.001f)
+        assertEquals(14f, end.height, 0.001f)
+        assertEquals(0f, end.top, 0.001f)
+    }
 }

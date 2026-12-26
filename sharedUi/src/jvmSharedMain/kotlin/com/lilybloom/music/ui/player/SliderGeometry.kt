@@ -13,6 +13,47 @@ object SliderGeometry {
     const val KNOB_DIAMETER_DP = 18f
     const val KNOB_RADIUS_DP = KNOB_DIAMETER_DP / 2f
 
+    /** The wavy bar's slim vertical divider: no thumb, on every surface. */
+    const val WAVY_DIVIDER_WIDTH_DP = 3.5f
+    const val WAVY_DIVIDER_MAX_HEIGHT_DP = 16f
+
+    /** Divider bounds in the caller's unit; centre clamped inside the bar. */
+    data class WavyDivider(
+        val centreX: Float,
+        val left: Float,
+        val top: Float,
+        val width: Float,
+        val height: Float,
+        val cornerRadius: Float,
+    )
+
+    /**
+     * The divider at [fillEnd], separating the wavy played stretch from
+     * the flat remainder: [WAVY_DIVIDER_WIDTH_DP] wide, as tall as the
+     * bar up to [WAVY_DIVIDER_MAX_HEIGHT_DP], vertically centred.
+     */
+    fun wavyDivider(
+        fillEnd: Float,
+        width: Float,
+        height: Float,
+        dividerWidth: Float,
+        maxDividerHeight: Float,
+    ): WavyDivider {
+        val dividerHeight = minOf(height, maxDividerHeight).coerceAtLeast(0f)
+        val centreX = fillEnd.coerceIn(
+            dividerWidth / 2f,
+            (width - dividerWidth / 2f).coerceAtLeast(dividerWidth / 2f),
+        )
+        return WavyDivider(
+            centreX = centreX,
+            left = centreX - dividerWidth / 2f,
+            top = (height - dividerHeight) / 2f,
+            width = dividerWidth,
+            height = dividerHeight,
+            cornerRadius = dividerWidth / 2f,
+        )
+    }
+
     /** Value as a 0..1 fraction of its range; a degenerate range reads as 0. */
     fun fraction(value: Float, start: Float, end: Float): Float =
         if (end > start) ((value - start) / (end - start)).coerceIn(0f, 1f) else 0f

@@ -9,11 +9,13 @@ import android.graphics.Path
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.ProgressBar
+import com.lilybloom.music.ui.player.SliderGeometry
 
 /**
  * The ambient progress bar. On the iOS layout the played stretch is
  * a travelling sine wave and the remainder a straight line, with no
- * thumb; elsewhere it draws the ordinary progress drawable. The
+ * thumb and the same slim vertical divider at the fill end as every
+ * wavy surface; elsewhere it draws the ordinary progress drawable. The
  * phase advances only while [waveActive] and the view is on screen,
  * so a paused song, saver mode or a covered screen holds it still.
  */
@@ -96,7 +98,36 @@ internal class AmbientWavyProgress(context: Context) :
                 maxOf(startX, playedEnd), centreY, endX, centreY, paint,
             )
         }
-        if (fraction <= 0f) return
+        if (fraction > 0f) {
+            drawWave(canvas, density, centreY, startX, playedEnd)
+        }
+        val divider = SliderGeometry.wavyDivider(
+            fillEnd = playedEnd,
+            width = width.toFloat(),
+            height = height.toFloat(),
+            dividerWidth = SliderGeometry.WAVY_DIVIDER_WIDTH_DP * density,
+            maxDividerHeight = SliderGeometry.WAVY_DIVIDER_MAX_HEIGHT_DP * density,
+        )
+        paint.style = Paint.Style.FILL
+        paint.color = activeColorArgb
+        canvas.drawRoundRect(
+            android.graphics.RectF(
+                divider.left, divider.top,
+                divider.left + divider.width,
+                divider.top + divider.height,
+            ),
+            divider.cornerRadius, divider.cornerRadius, paint,
+        )
+        paint.style = Paint.Style.STROKE
+    }
+
+    private fun drawWave(
+        canvas: Canvas,
+        density: Float,
+        centreY: Float,
+        startX: Float,
+        playedEnd: Float,
+    ) {
         val wavelength = WAVE_LENGTH_DP * density
         val amplitude = WAVE_AMPLITUDE_DP * density * amplitudeScale
         wavePath.reset()

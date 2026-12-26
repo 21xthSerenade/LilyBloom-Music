@@ -11,6 +11,7 @@ import android.view.View
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import com.lilybloom.music.ui.player.SliderGeometry
 
 /** A decoded cover with its waveform colour and aurora palette. */
 internal data class CachedCover(
@@ -189,7 +190,8 @@ internal class SeekView(context: Context) : View(context) {
         when (style) {
             IslandProgressStyle.THIN, IslandProgressStyle.THICK -> {
                 // Wavy progress wears no thumb: the wave ends at
-                // width * fraction and the flat remainder runs to the end.
+                // width * fraction, the flat remainder runs to the end,
+                // and the slim vertical divider separates the two.
                 val stroke = (if (style == IslandProgressStyle.THICK) 4f else 3f) * density
                 val left = stroke / 2f
                 val right = width - stroke / 2f
@@ -231,6 +233,23 @@ internal class SeekView(context: Context) : View(context) {
                     paint.color = progressColor
                     canvas.drawPath(path, paint)
                 }
+                val divider = SliderGeometry.wavyDivider(
+                    fillEnd = waveEnd,
+                    width = width.toFloat(),
+                    height = height.toFloat(),
+                    dividerWidth = SliderGeometry.WAVY_DIVIDER_WIDTH_DP * density,
+                    maxDividerHeight = SliderGeometry.WAVY_DIVIDER_MAX_HEIGHT_DP * density,
+                )
+                paint.style = Paint.Style.FILL
+                paint.color = progressColor
+                canvas.drawRoundRect(
+                    RectF(
+                        divider.left, divider.top,
+                        divider.left + divider.width,
+                        divider.top + divider.height,
+                    ),
+                    divider.cornerRadius, divider.cornerRadius, paint,
+                )
             }
             IslandProgressStyle.DOTS -> {
                 val dots = 24
