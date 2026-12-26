@@ -1,8 +1,6 @@
 package com.lilybloom.music.ui.player
 
-import android.graphics.SurfaceTexture
 import android.view.TextureView
-import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -39,72 +37,10 @@ internal fun AndroidMusicVideo(
 ) {
     val foreground = rememberIsForeground()
     var view by remember { mutableStateOf<TextureView?>(null) }
-    var surfaceAvailable by remember { mutableStateOf(false) }
-    val claim = remember {
-        object {
-            var release: (() -> Unit)? = null
-            var heldPriority: Int? = null
-            fun clear() {
-                release?.invoke()
-                release = null
-                heldPriority = null
-            }
-        }
-    }
-    DisposableEffect(view) {
+    DisposableEffect(view, foreground, priority) {
         val target = view
-        if (target == null) {
-            onDispose { }
-        } else {
-            surfaceAvailable = target.isAvailable
-            val attachListener = object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) {
-                    surfaceAvailable = target.isAvailable
-                }
-                override fun onViewDetachedFromWindow(v: View) {
-                    // Clear the decoder output before the texture dies.
-                    claim.clear()
-                    surfaceAvailable = false
-                    target.keepScreenOn = false
-                }
-            }
-            target.addOnAttachStateChangeListener(attachListener)
-            if (!target.isAvailable) {
-                target.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                    override fun onSurfaceTextureAvailable(
-                        surface: SurfaceTexture, width: Int, height: Int,
-                    ) { surfaceAvailable = true }
-                    override fun onSurfaceTextureSizeChanged(
-                        surface: SurfaceTexture, width: Int, height: Int,
-                    ) = Unit
-                    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-                        claim.clear()
-                        surfaceAvailable = false
-                        return true
-                    }
-                    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
-                }
-            }
-            onDispose {
-                target.removeOnAttachStateChangeListener(attachListener)
-                claim.clear()
-                target.keepScreenOn = false
-            }
-        }
-    }
-    LaunchedEffect(view, foreground, priority, surfaceAvailable) {
-        val target = view
-        if (target == null || !foreground || !surfaceAvailable ||
-            !target.isAvailable || !target.isAttachedToWindow
-        ) {
-            claim.clear()
-        } else if (claim.release == null || claim.heldPriority != priority) {
-            claim.clear()
-            claim.release = MusicVideoEngine.claim(target, priority)
-            claim.heldPriority = priority
-        } else {
-            MusicVideoEngine.reassertSurface(target)
-        }
+        val release = if (target != null && foreground) MusicVideoEngine.claim(target, priority) else null
+        onDispose { release?.invoke() }
     }
 
     val shown by MusicVideoEngine.shownVideoId.collectAsStateWithLifecycle()
@@ -113,7 +49,7 @@ internal fun AndroidMusicVideo(
     val rendered = view != null && frameOn === view && shown == videoId
     val playing by MusicVideoEngine.playing.collectAsStateWithLifecycle()
 
-    val awake = foreground && rendered && playing && priority >= 1
+    val awake = rendered && playing
     LaunchedEffect(view, awake) { view?.keepScreenOn = awake }
 
     val report by rememberUpdatedState(onRenderedChanged)

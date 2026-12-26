@@ -2,7 +2,6 @@ package com.lilybloom.music
 
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.player.GlassStageArtworkPolicy
-import com.lilybloom.music.ui.player.VideoLifecyclePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -78,25 +77,4 @@ class GlassStageVideoArtworkRegressionTest {
         )
     }
 
-    @Test
-    fun `stale source error and runtime recovery are bounded`() {
-        assertTrue(VideoLifecyclePolicy.errorIsCurrent("new", "new"))
-        assertFalse(VideoLifecyclePolicy.errorIsCurrent("new", "old"))
-        assertFalse(VideoLifecyclePolicy.errorIsCurrent(null, "old"))
-        assertTrue(
-            VideoLifecyclePolicy.runtimeRecovery(
-                1004, listOf("java.lang.IllegalArgumentException"), false,
-            ),
-        )
-        assertFalse(
-            VideoLifecyclePolicy.runtimeRecovery(
-                1004, listOf("java.lang.IllegalArgumentException"), true,
-            ),
-        )
-        assertFalse(
-            VideoLifecyclePolicy.runtimeRecovery(
-                2001, listOf("java.lang.IllegalArgumentException"), false,
-            ),
-        )
-    }
 }

@@ -273,7 +273,6 @@ object InnerTubeXResolver {
         val heights: List<Int>,
         /** InnerTubeX's catalog id for the client that minted [url]; what a refusal skips. */
         val profileId: String,
-        val codec: String = "",
     ) {
         val aspect: Float get() = if (height > 0) width.toFloat() / height else 0f
     }
@@ -299,32 +298,18 @@ object InnerTubeXResolver {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
         innerTube.locale = YouTubeLocale(gl = Innertube.currentRegion, hl = Innertube.currentLanguage)
-        suspend fun ask(allowHls: Boolean) = extractor.extract(
+        val stream = extractor.extract(
             videoId = videoId,
             hints = ContentHints(
                 isAgeRestricted = true.takeIf { ageRestricted },
                 wantVideo = true,
                 maxVideoHeight = maxHeight,
                 playbackClientOverrideId = client,
-            ).withStreamCapabilities(
-                allowHls = allowHls,
-                allowSabr = false,
-                allowBoundedRange = true,
-                allowProgressive = true,
-                allowWebmVideo = false,
-            ),
+            ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),
-        )
-        val stream = try {
-            ask(allowHls = false)?.takeIf { it.videoUrl != null } ?: ask(allowHls = true)
-        } catch (e: StreamResolveException) {
-            if (e.reason == StreamResolveException.Reason.NETWORK) throw e
-            TrackLog.w(TAG, "video: progressive ask failed (${e.reason}); retrying allowing HLS", about = videoId)
-            scope.launch { runCatching { cipherService.refreshAfterStreamRejection() } }
-            ask(allowHls = true)
-        } ?: return null
+        ) ?: return null
         val url = stream.videoUrl?.takeUnless(StreamResolver::isLiveUrl) ?: return null
         val width = stream.videoWidth ?: 0
         val height = stream.videoHeight ?: 0
@@ -347,7 +332,6 @@ object InnerTubeXResolver {
                 .distinct()
                 .sortedDescending(),
             profileId = stream.profileId,
-            codec = stream.videoCodecs.orEmpty(),
         )
     }
 

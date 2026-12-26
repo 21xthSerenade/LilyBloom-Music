@@ -5,108 +5,106 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
 import com.lilybloom.music.data.innertube.StreamResolver
-import com.lilybloom.music.data.innertube.newPipeVideo
-import com.lilybloom.music.data.innertube.probeVideo
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
-/** Picture resolve races usual, visionOS, and NewPipe inside one budget. */
-internal suspend fun MusicVideoEngine.resolve(
-    videoId: String,
-    cap: Int,
-): InnerTubeXResolver.VideoStream? {
-    val refusedHere = refused[videoId].orEmpty().toSet()
-    val timeoutMs = VideoLifecyclePolicy.attemptTimeoutMs(
-        playDeadlineMs,
-        System.currentTimeMillis(),
-        VideoLifecyclePolicy.RESOLVE_TIMEOUT_MS,
-    )
-    if (timeoutMs <= 0L) return null
-    return withTimeoutOrNull(timeoutMs) {
-        racePicture(videoId, cap, refusedHere)
+/**
+ * [videoId]'s picture, asked plainly and then — when that found nothing —
+ * as age-restricted, which InnerTubeX needs told: see
+ * [InnerTubeXResolver.extractVideo]. A video that needed it is asked that
+ * way from the start next time.
+ */
+internal suspend fun MusicVideoEngine.resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
+    val refusedHere = refused[videoId].orEmpty()
+    return try {
+        withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
+    } catch (e: StreamResolveException) {
+        // Every client InnerTubeX may take a picture from was turned away.
+        // NewPipe asks with clients of its own; a video with no picture at
+        // all (NO_MUSIC_VIDEO), or one NewPipe's link was already refused
+        // for, keeps InnerTubeX's answer.
+        if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
+        TrackLog.w(TAG, "video: InnerTubeX found no picture (${e.reason}); asking NewPipe", about = videoId)
+        val fallback = try {
+            StreamResolver.newPipeVideo(videoId, cap)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (n: Exception) {
+            TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+            null
+        }
+        fallback ?: throw e
     }
 }
 
-private suspend fun MusicVideoEngine.racePicture(
+/**
+ * InnerTubeX's usual ask for the picture, with the visionOS client
+ * ([InnerTubeXResolver.VISIONOS_CLIENT]) as its fallback.
+ *
+ * A fallback that waits for the usual ask to give up starts late: when
+ * every video client is refused, InnerTubeX tries them signed in, then
+ * signed out, then embedded, and that took 16 seconds in a listener's log.
+ * So visionOS starts once the usual ask is [VISIONOS_DELAY_MS] in without a
+ * picture, or as soon as it fails, and the first picture either finds is
+ * shown. An answer that the video has no picture (a catalogue track's still
+ * cover) stands, and visionOS isn't asked again once its link was refused.
+ */
+internal suspend fun MusicVideoEngine.withVisionOsFallback(
     videoId: String,
     cap: Int,
-    refusedHere: Set<String>,
+    skip: Set<String>,
 ): InnerTubeXResolver.VideoStream? = coroutineScope {
-    val skip = refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE
-    val pending = LinkedHashMap<String, Deferred<Result<InnerTubeXResolver.VideoStream?>>>()
-    pending["usual"] = async {
-        attempt { checked(innerTubeXPicture(videoId, cap, skip), cap) }
+    val usual = async { attempt { innerTubeXPicture(videoId, cap, skip) } }
+    if (skip.any { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
+        return@coroutineScope usual.await().getOrThrow()
     }
-    if (skip.none { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
-        pending["visionOS"] = async {
-            delay(VISIONOS_DELAY_MS)
-            attempt {
-                checked(
-                    withContext(Dispatchers.IO) {
-                        InnerTubeXResolver.extractVideo(
-                            videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT,
-                        )
-                    },
-                    cap,
+    val early = withTimeoutOrNull(VISIONOS_DELAY_MS) { usual.await() }
+    // Found, or found there is none: either way the usual answer stands.
+    if (early?.isSuccess == true) return@coroutineScope early.getOrThrow()
+
+    TrackLog.d(
+        TAG,
+        if (early == null) "video: nothing after ${VISIONOS_DELAY_MS}ms; asking visionOS alongside"
+        else "video: usual clients failed; asking visionOS",
+        about = videoId,
+    )
+    val vision = async {
+        attempt {
+            withContext(Dispatchers.IO) {
+                InnerTubeXResolver.extractVideo(
+                    videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT,
                 )
             }
         }
     }
-    if (StreamResolver.NEWPIPE_VIDEO_PROFILE !in refusedHere) {
-        pending["NewPipe"] = async {
-            delay(NEWPIPE_DELAY_MS)
-            attempt { checked(StreamResolver.newPipeVideo(videoId, cap), cap) }
+    val usualFirst = early == null && select {
+        usual.onAwait { true }
+        vision.onAwait { false }
+    }
+    if (usualFirst) {
+        val result = usual.await()
+        if (result.isSuccess) {
+            vision.cancel()
+            return@coroutineScope result.getOrThrow()
         }
     }
-    var failure: Throwable? = null
-    while (pending.isNotEmpty()) {
-        val (name, result) = select {
-            pending.forEach { (key, deferred) ->
-                deferred.onAwait { key to it }
-            }
-        }
-        pending.remove(name)
-        val stream = result.getOrNull()
-        if (stream != null) {
-            pending.values.forEach { it.cancel() }
-            TrackLog.d(
-                TAG,
-                "video: $name found ${stream.height}p ${stream.codec} via ${stream.profileId}",
-                about = videoId,
-            )
-            return@coroutineScope stream
-        }
-        result.exceptionOrNull()?.let { failure = it }
-        TrackLog.d(TAG, "video: $name found no picture", about = videoId)
+    // The usual ask failed, or visionOS answered first.
+    val found = vision.await().getOrNull()
+    if (found != null) {
+        usual.cancel()
+        TrackLog.d(TAG, "video: visionOS found the picture", about = videoId)
+        return@coroutineScope found
     }
-    failure?.let { throw it }
-    null
+    // visionOS had nothing: the usual ask's answer is the one to act on.
+    usual.await().getOrThrow()
 }
 
-private suspend fun checked(
-    stream: InnerTubeXResolver.VideoStream?,
-    cap: Int,
-): InnerTubeXResolver.VideoStream? {
-    if (stream == null) return null
-    check(VideoLifecyclePolicy.streamFitsCap(stream.height, cap)) {
-        "stream ${stream.height}p exceeds ${cap}p cap"
-    }
-    check(!stream.codec.startsWith("av01", ignoreCase = true)) {
-        "AV1 picture is not the instant HD path"
-    }
-    check(withContext(Dispatchers.IO) { StreamResolver.probeVideo(stream) }) {
-        "picture stream refused probe via ${stream.profileId}"
-    }
-    return stream
-}
-
+/** [block]'s outcome, with cancellation still cancelling. */
 private suspend inline fun <T> attempt(block: () -> T): Result<T> =
     try {
         Result.success(block())
@@ -116,7 +114,7 @@ private suspend inline fun <T> attempt(block: () -> T): Result<T> =
         Result.failure(e)
     }
 
-private suspend fun MusicVideoEngine.innerTubeXPicture(
+internal suspend fun MusicVideoEngine.innerTubeXPicture(
     videoId: String,
     cap: Int,
     skip: Set<String>,
