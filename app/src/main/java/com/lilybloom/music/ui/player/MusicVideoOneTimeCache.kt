@@ -13,8 +13,10 @@ import com.lilybloom.music.data.innertube.InnerTubeXResolver
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.playback.ChunkedDataSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -254,6 +256,28 @@ internal fun MusicVideoEngine.oneTimeFirstFrame() {
     warmOneTime(fresh, stream)
 }
 
+/** Cancellation is warm failure; lifecycle cleanup still runs. */
+internal suspend fun runOneTimeWarm(
+    finalizerDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    warm: suspend () -> Boolean,
+    finished: (Boolean) -> Unit,
+) {
+    var success = true
+    try {
+        success = warm()
+    } catch (e: CancellationException) {
+        success = false
+        throw e
+    } catch (e: Exception) {
+        success = false
+        throw e
+    } finally {
+        withContext(NonCancellable + finalizerDispatcher) {
+            finished(success)
+        }
+    }
+}
+
 internal fun MusicVideoEngine.warmOneTime(
     entry: OneTimeVideoEntry,
     stream: InnerTubeXResolver.VideoStream,
@@ -265,59 +289,60 @@ internal fun MusicVideoEngine.warmOneTime(
     val duration = if (headOnly) 0L else audioDurationMs()
     val ranges = oneTimeWarmRanges(contentLength, position, duration)
     oneTimeWarmJob = scope.launch(Dispatchers.IO) {
-        var success = true
         val warmStartedAt = android.os.SystemClock.elapsedRealtime()
         var warmBytes = 0L
         try {
-            val shared = AudioCache.sharedCache() ?: run {
-                success = false
-                return@launch
-            }
-            val upstream = OkHttpDataSource.Factory(Http.client)
-                .setDefaultRequestProperties(stream.headers)
-            val factory = CacheDataSource.Factory()
-                .setCache(shared)
-                .setUpstreamDataSourceFactory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
-                .setCacheKeyFactory { entry.key }
-                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-            for ((start, length) in ranges) {
-                if (shared.getCachedBytes(entry.key, start, length) >= length) continue
-                val spec = DataSpec.Builder()
-                    .setUri(stream.url)
-                    .setPosition(start)
-                    .setLength(length)
-                    .setKey(entry.key)
-                    .build()
-                val writer = CacheWriter(factory.createDataSource(), spec, null, null)
-                val handle = coroutineContext[Job]?.invokeOnCompletion { writer.cancel() }
-                try {
-                    writer.cache()
-                    warmBytes += length
-                } finally {
-                    handle?.dispose()
-                }
-            }
+            runOneTimeWarm(
+                warm = {
+                    val shared = AudioCache.sharedCache() ?: return@runOneTimeWarm false
+                    val upstream = OkHttpDataSource.Factory(Http.client)
+                        .setDefaultRequestProperties(stream.headers)
+                    val factory = CacheDataSource.Factory()
+                        .setCache(shared)
+                        .setUpstreamDataSourceFactory(
+                            ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
+                        )
+                        .setCacheKeyFactory { entry.key }
+                        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                    for ((start, length) in ranges) {
+                        if (shared.getCachedBytes(entry.key, start, length) >= length) continue
+                        val spec = DataSpec.Builder()
+                            .setUri(stream.url)
+                            .setPosition(start)
+                            .setLength(length)
+                            .setKey(entry.key)
+                            .build()
+                        val writer = CacheWriter(factory.createDataSource(), spec, null, null)
+                        val handle = coroutineContext[Job]?.invokeOnCompletion { writer.cancel() }
+                        try {
+                            writer.cache()
+                            warmBytes += length
+                        } finally {
+                            handle?.dispose()
+                        }
+                    }
+                    true
+                },
+                finished = { success ->
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - warmStartedAt
+                    if (success && warmBytes > 0L && elapsed > 0L) {
+                        lastWarmThroughputKbps = warmBytes * 8L / elapsed
+                        recordPreparation(
+                            _preparation.value.readiness,
+                            "warm-throughput",
+                            "kbps=$lastWarmThroughputKbps bytes=$warmBytes elapsedMs=$elapsed",
+                            officialVideoId = entry.videoId,
+                        )
+                    }
+                    val wasHeld = oneTime.ready?.key == entry.key
+                    oneTime.warmFinished(entry.key, success)
+                    if (!success && wasHeld) pruneOneTime(listOf(entry.key))
+                },
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            success = false
             TrackLog.d(TAG, "one-time video cache warm failed: ${e.message}", about = entry.videoId)
-        } finally {
-            withContext(Dispatchers.Main) {
-                val elapsed = android.os.SystemClock.elapsedRealtime() - warmStartedAt
-                if (success && warmBytes > 0L && elapsed > 0L) {
-                    lastWarmThroughputKbps = warmBytes * 8L / elapsed
-                    recordPreparation(
-                        _preparation.value.readiness,
-                        "warm-throughput",
-                        "kbps=$lastWarmThroughputKbps bytes=$warmBytes elapsedMs=$elapsed",
-                        officialVideoId = entry.videoId,
-                    )
-                }
-                val wasHeld = oneTime.ready?.key == entry.key
-                oneTime.warmFinished(entry.key, success)
-                if (!success && wasHeld) pruneOneTime(listOf(entry.key))
-            }
         }
     }
 }

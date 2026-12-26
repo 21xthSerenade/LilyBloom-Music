@@ -2,6 +2,12 @@ package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.OneTimeVideoLifecycle
 import com.lilybloom.music.ui.player.oneTimeWarmRanges
+import com.lilybloom.music.ui.player.runOneTimeWarm
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -119,5 +125,32 @@ class OneTimeVideoCacheTest {
         val load = lifecycle.begin("song", "720", 1_000L, ::key)
         assertFalse(load.consumed)
         assertNotEquals(warming.key, load.entry.key)
+    }
+
+    @Test
+    fun `cancelled warm coroutine finalizes as failure and frees held generation`() = runBlocking {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
+        val job = async {
+            runOneTimeWarm(
+                finalizerDispatcher = Dispatchers.Unconfined,
+                warm = {
+                    delay(10_000L)
+                    true
+                },
+                finished = { success -> lifecycle.warmFinished(warming.key, success) },
+            )
+        }
+        delay(20L)
+        job.cancel()
+        try {
+            job.await()
+            throw AssertionError("cancelled warm should rethrow")
+        } catch (expected: CancellationException) {
+            // Expected.
+        }
+        assertEquals(null, lifecycle.ready)
+        val retry = lifecycle.prefetchEntry("song", "720", 1_000L, ::key)
+        assertNotEquals(warming.key, retry?.key)
     }
 }
