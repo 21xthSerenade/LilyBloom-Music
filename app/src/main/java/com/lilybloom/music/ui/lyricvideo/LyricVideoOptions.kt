@@ -131,7 +131,7 @@ internal enum class LyricVideoBackground {
     MESH,
 }
 
-/** How a picked background image is treated; none until the listener chooses. */
+/** How a picked background image is treated; blurred until the listener chooses. */
 internal enum class LyricVideoCustomImageStyle { BLUR, SHARP, MONO }
 
 /** How the card or panel the words sit in is surfaced. */
@@ -343,8 +343,8 @@ internal data class LyricVideoOptions(
     val customColor: Int = LYRIC_VIDEO_CUSTOM_COLORS.first(),
     /** The picked ground image, when [background] is CUSTOM_IMAGE. */
     val customImage: Bitmap? = null,
-    /** Its treatment, deliberately unchosen by default. */
-    val customImageStyle: LyricVideoCustomImageStyle? = null,
+    /** Its treatment, blurred by default so a picked image previews at once. */
+    val customImageStyle: LyricVideoCustomImageStyle? = LyricVideoCustomImageStyle.BLUR,
     /** Where the mandatory LilyBloom Music watermark pill stands. */
     val watermarkPosition: WatermarkPosition = WatermarkPosition.BOTTOM_CENTER,
 ) {

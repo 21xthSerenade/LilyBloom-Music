@@ -253,6 +253,8 @@ internal fun LyricVideoStudio(
                 options = options.copy(
                     background = LyricVideoBackground.CUSTOM_IMAGE,
                     customImage = loaded,
+                    customImageStyle = options.customImageStyle
+                        ?: LyricVideoCustomImageStyle.BLUR,
                 )
                 saved = false
             }

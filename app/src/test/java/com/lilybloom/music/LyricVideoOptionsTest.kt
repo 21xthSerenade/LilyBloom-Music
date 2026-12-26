@@ -3,6 +3,7 @@ package com.lilybloom.music
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricWord
 import com.lilybloom.music.ui.lyricvideo.LyricVideoBackground
+import com.lilybloom.music.ui.lyricvideo.LyricVideoCustomImageStyle
 import com.lilybloom.music.ui.lyricvideo.LyricVideoDuration
 import com.lilybloom.music.ui.lyricvideo.LyricVideoFrameRate
 import com.lilybloom.music.ui.lyricvideo.LyricVideoOptions
@@ -24,6 +25,13 @@ import org.junit.Test
 
 /** The lyric video studio's timing and sizing rules, without a canvas. */
 class LyricVideoOptionsTest {
+
+    @Test fun customImageDefaultsToBlurred() {
+        assertEquals(
+            LyricVideoCustomImageStyle.BLUR,
+            LyricVideoOptions().customImageStyle,
+        )
+    }
 
     @Test fun wordStampsAreUsedAsTheyAre() {
         val line = LyricsShareLine(

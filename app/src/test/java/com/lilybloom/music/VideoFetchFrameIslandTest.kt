@@ -10,6 +10,7 @@ import com.lilybloom.music.ui.player.fullPlayerCap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -106,7 +107,7 @@ class VideoFetchFrameIslandTest {
 
     @Test
     fun `load joins the in-flight prefetch for the same video and cap`() = runBlocking {
-        val scope = CoroutineScope(Dispatchers.Default)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val flight = SingleFlight<Pair<String, Int>, String>(scope)
         val fetches = AtomicInteger(0)
         val gate = CompletableDeferred<Unit>()
@@ -127,7 +128,7 @@ class VideoFetchFrameIslandTest {
 
     @Test
     fun `different cap or video fetches separately`() = runBlocking {
-        val scope = CoroutineScope(Dispatchers.Default)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val flight = SingleFlight<Pair<String, Int>, String>(scope)
         val fetches = AtomicInteger(0)
         suspend fun fetch(key: Pair<String, Int>): String =
@@ -147,7 +148,7 @@ class VideoFetchFrameIslandTest {
 
     @Test
     fun `joined failure is shared and the next ask retries`() = runBlocking {
-        val scope = CoroutineScope(Dispatchers.Default)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val flight = SingleFlight<Pair<String, Int>, String>(scope)
         val fetches = AtomicInteger(0)
         val failing = flight.join("song" to 720) {
@@ -177,7 +178,7 @@ class VideoFetchFrameIslandTest {
 
     @Test
     fun `clear lets a fresh fetch start and the stale one cannot evict it`() = runBlocking {
-        val scope = CoroutineScope(Dispatchers.Default)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val flight = SingleFlight<Pair<String, Int>, String>(scope)
         val fetches = AtomicInteger(0)
         val staleGate = CompletableDeferred<Unit>()

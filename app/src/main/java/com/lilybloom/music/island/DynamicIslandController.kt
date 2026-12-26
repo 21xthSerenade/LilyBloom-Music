@@ -68,7 +68,7 @@ object DynamicIslandController {
     @Volatile
     private var syncingHost = false
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val permissionRetryToken = Any()
 
     @Volatile

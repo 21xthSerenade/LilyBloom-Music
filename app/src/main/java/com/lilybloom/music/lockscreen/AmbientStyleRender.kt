@@ -25,12 +25,7 @@ object AmbientStyleRender {
         (value * context.resources.displayMetrics.density).toInt()
 
     fun withAlpha(argb: Int, alpha: Float): Int =
-        Color.argb(
-            (alpha.coerceIn(0f, 1f) * 255f).toInt(),
-            Color.red(argb),
-            Color.green(argb),
-            Color.blue(argb),
-        )
+        ((alpha.coerceIn(0f, 1f) * 255f).toInt() shl 24) or (argb and 0x00FFFFFF)
 
     /** [from] moved [fraction] of the way to [to], channel by channel. */
     fun blendColors(from: Int, to: Int, fraction: Float): Int {
