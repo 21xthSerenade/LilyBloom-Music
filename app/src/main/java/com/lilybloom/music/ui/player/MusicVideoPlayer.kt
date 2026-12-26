@@ -186,7 +186,7 @@ object MusicVideoEngine {
 
     internal val preparationTimeline = VideoPreparationTimeline()
     internal val _preparation = MutableStateFlow(VideoPreparationSession())
-    val preparation: StateFlow<VideoPreparationSession> = _preparation.asStateFlow()
+    internal val preparation: StateFlow<VideoPreparationSession> = _preparation.asStateFlow()
 
     internal fun recordPreparation(
         readiness: VideoReadiness,

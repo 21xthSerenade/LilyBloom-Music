@@ -148,10 +148,10 @@ internal fun adaptiveInitialVideoCap(
     metered: Boolean,
     measuredThroughputKbps: Long?,
 ): Int {
-    val base = fullPlayerCap(held, stepDownCeiling, metered, AUTO_HEIGHT, METERED_HEIGHT)
+    val base = fullPlayerCap(held, stepDownCeiling, metered, MusicVideoEngine.AUTO_HEIGHT, MusicVideoEngine.METERED_HEIGHT)
     if (held != null || stepDownCeiling != null || metered) return base
     return if (measuredThroughputKbps != null && measuredThroughputKbps in 1L until 2_500L) {
-        METERED_HEIGHT
+        MusicVideoEngine.METERED_HEIGHT
     } else {
         base
     }
