@@ -72,19 +72,73 @@ internal fun LyricsTranslation.cacheKey(trackId: String, target: String, slots: 
         .joinToString("") { "%02x".format(it) }
 }
 
+/**
+ * An entry that can never produce a usable translation: wrong shape, leaked
+ * markers, or the original text handed back as its own translation. Such an
+ * entry is evicted and retried, never replayed as unavailable.
+ */
+internal fun LyricsTranslation.isPoisonedTranslationCache(
+    slots: List<LyricsTranslation.TextSlot>,
+    cached: LyricsTranslation.CachedTranslation,
+    target: String,
+): Boolean {
+    if (cached.version != CACHE_VERSION ||
+        cached.texts.size != slots.size ||
+        cached.sourceLanguage.isBlank() ||
+        !cached.targetLanguage.equals(target, ignoreCase = true) ||
+        cached.texts.all { it.isBlank() } ||
+        cached.texts.any { it.contains('\uE000') || it.contains('\uE001') }
+    ) {
+        return true
+    }
+    if (sameLanguage(cached.sourceLanguage, target)) {
+        val hint = scriptLanguageHint(slots)
+        return hint != null && !sameLanguage(hint, target) &&
+            isUnchangedTranslation(slots, cached.texts)
+    }
+    return isUnchangedTranslation(slots, cached.texts) ||
+        hasSubstantialUnchangedNonLatin(slots, cached.texts, cached.sourceLanguage, target)
+}
+
+internal fun LyricsTranslation.isPoisonedRomanizationCache(
+    slots: List<LyricsTranslation.TextSlot>,
+    cached: LyricsTranslation.CachedTranslation,
+): Boolean =
+    cached.version != CACHE_VERSION ||
+        cached.texts.size != slots.size ||
+        cached.sourceLanguage.isBlank() ||
+        cached.targetLanguage != "Latn" ||
+        cached.texts.all { it.isBlank() } ||
+        cached.texts.any { it.contains('\uE000') || it.contains('\uE001') } ||
+        unchangedWeight(slots, cached.texts) == slots.sumOf { it.text.length }
+
+internal suspend fun LyricsTranslation.evictCache(key: String) {
+    forgetCached(key)
+    withContext(Dispatchers.IO) {
+        diskMutex.withLock {
+            val root = cacheDir ?: return@withLock
+            File(File(root, CACHE_DIRECTORY), "$key.json.gz").delete()
+        }
+    }
+}
+
 internal suspend fun LyricsTranslation.readCache(key: String): LyricsTranslation.CachedTranslation? =
     withContext(Dispatchers.IO) {
         diskMutex.withLock {
             val root = cacheDir ?: return@withLock null
             val file = File(File(root, CACHE_DIRECTORY), "$key.json.gz")
             if (!file.isFile) return@withLock null
-            runCatching {
-                val value = GZIPInputStream(FileInputStream(file)).bufferedReader().use {
+            val value = runCatching {
+                GZIPInputStream(FileInputStream(file)).bufferedReader().use {
                     json.decodeFromString<LyricsTranslation.CachedTranslation>(it.readText())
                 }
-                file.setLastModified(System.currentTimeMillis())
-                value.takeIf { it.version == CACHE_VERSION }
             }.getOrNull()
+            if (value == null || value.version != CACHE_VERSION) {
+                file.delete()
+                return@withLock null
+            }
+            file.setLastModified(System.currentTimeMillis())
+            value
         }
     }
 

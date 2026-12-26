@@ -61,11 +61,13 @@ class TranslationMarkerTest {
         val slots = listOf(LyricsTranslation.TextSlot(0, false, "我自然爱着你", false))
         val batch = LyricsTranslation.Batch(slots, LyricsTranslation.payload(slots))
         assertNull(LyricsTranslation.parseBatchAnswer("not json", batch))
-        assertNull(
+        // A single line cannot misalign; a marker remnant is stripped.
+        assertEquals(
+            listOf("one two"),
             LyricsTranslation.parseBatchAnswer(
                 """[[["one\uE0000001\uE001two","",null,null]],null,"zh-CN"]""",
                 batch,
-            ),
+            )?.translations,
         )
     }
 
