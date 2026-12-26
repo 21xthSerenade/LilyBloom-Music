@@ -71,6 +71,8 @@ internal fun SweptLyricLine(
     motionStyleOverride: LyricMotionStyle? = null,
     motionEnabled: Boolean = true,
     nextLineStartMs: Long? = null,
+    /** Portrait/full, Classic, and Glass Stage only; see lyricSweepPositionMs. */
+    completeSweepTail: Boolean = false,
 ) {
     val chosenMotion by PlayerSettings.lyricMotionStyle.collectAsStateWithLifecycle()
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -156,6 +158,7 @@ internal fun SweptLyricLine(
             effectiveLine.words.lastOrNull()?.endMs ?: effectiveLine.endMs,
             effectiveLine.words.lastOrNull()?.startMs ?: effectiveLine.timeMs,
             nextLineStartMs,
+            completeTail = completeSweepTail,
         )
     }
 

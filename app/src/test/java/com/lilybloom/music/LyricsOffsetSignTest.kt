@@ -151,11 +151,14 @@ class LyricsOffsetSignTest {
     @Test fun sweepTailLandsWholeBeforeTakeover() {
         // The body reads source timestamps as-is; only the tail
         // compresses so the sweep reaches the end before handover.
-        assertEquals(5_000L, lyricSweepPositionMs(5_000L, 4_000L, 6_000L, 5_600L, 6_200L))
-        assertEquals(6_000L, lyricSweepPositionMs(5_976L, 4_000L, 6_000L, 5_600L, 6_200L))
-        assertEquals(6_000L, lyricSweepPositionMs(5_976L, 4_000L, 6_000L, 5_600L, 6_000L))
-        assertEquals(6_800L, lyricSweepPositionMs(6_176L, 4_000L, 6_800L, 6_400L, 6_200L))
-        assertEquals(5_919L, lyricSweepPositionMs(5_900L, 4_000L, 6_000L, 5_600L, 9_000L))
+        assertEquals(5_000L, lyricSweepPositionMs(5_000L, 4_000L, 6_000L, 5_600L, 6_200L, completeTail = true))
+        assertEquals(6_000L, lyricSweepPositionMs(5_976L, 4_000L, 6_000L, 5_600L, 6_200L, completeTail = true))
+        assertEquals(6_000L, lyricSweepPositionMs(5_976L, 4_000L, 6_000L, 5_600L, 6_000L, completeTail = true))
+        assertEquals(6_800L, lyricSweepPositionMs(6_176L, 4_000L, 6_800L, 6_400L, 6_200L, completeTail = true))
+        assertEquals(5_919L, lyricSweepPositionMs(5_900L, 4_000L, 6_000L, 5_600L, 9_000L, completeTail = true))
+        // Surfaces that already sweep whole keep the source clock.
+        assertEquals(5_976L, lyricSweepPositionMs(5_976L, 4_000L, 6_000L, 5_600L, 6_000L))
+        assertEquals(5_900L, lyricSweepPositionMs(5_900L, 4_000L, 6_000L, 5_600L, 9_000L))
     }
 
     @Test fun zeroOffsetKeepsSourceStamps() {

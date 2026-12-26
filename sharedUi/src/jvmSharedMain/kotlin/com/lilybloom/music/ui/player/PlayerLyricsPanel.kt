@@ -84,6 +84,8 @@ internal fun LyricsPanel(
     focusFraction: Float = 0.5f,
     /** Room panel: smaller type, theme colours, no horizontal bleed. */
     compact: Boolean = false,
+    /** Portrait/full and Classic opt in; Listen Together/TV stay identity. */
+    completeSweepTail: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val lyricColor = if (compact) MaterialTheme.colorScheme.onSurface else Color.White
@@ -295,6 +297,7 @@ internal fun LyricsPanel(
                 glowing = glowing,
                 run = run,
                 since = since,
+                completeSweepTail = completeSweepTail,
             )
         }
     }

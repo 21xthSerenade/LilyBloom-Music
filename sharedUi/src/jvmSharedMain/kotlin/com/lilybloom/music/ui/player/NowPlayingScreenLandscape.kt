@@ -459,6 +459,7 @@ internal fun NowPlayingLandscape(
                             onRevealControls = {},
                             onHideControls = {},
                             translationProgress = particleProgress,
+                            completeSweepTail = true,
                             canPick = lyricsShareEnabled,
                             picking = lyricPicker.picking,
                             picked = lyricPicker.picks,

@@ -211,6 +211,7 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                         onHideControls = { lyricsControlsOpen = false },
                         translationProgress = particleProgress,
                         onScrollingChange = { lyricsScrolling = it },
+                        completeSweepTail = true,
                         canPick = lyricsShareEnabled,
                         picking = lyricPicker.picking,
                         picked = lyricPicker.picks,

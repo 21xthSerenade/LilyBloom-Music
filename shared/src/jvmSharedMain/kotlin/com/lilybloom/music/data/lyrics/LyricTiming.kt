@@ -85,12 +85,13 @@ inline fun <T> lyricActiveLineIndex(
 /**
  * The position the sweep and motion staging read for a line.
  *
- * Source timestamps stay as-is through the body of the line. Only the
- * tail is compressed, and only enough for the last word to land whole
- * one frame before the line ends or the next line takes over, whichever
- * comes first. Providers often stamp the last word's end at or after
- * the next line's start; reading the raw clock there demoted the line
- * mid-sweep, so the highlight never reached the end of the text.
+ * Identity by default: Dynamic Island, Floating Lyrics, Ambient, lyric
+ * video, share cards, and Listen Together already sweep whole on the
+ * source timestamps. Only Portrait/full lyrics, Classic, and Glass
+ * Stage opt into [completeTail]. There, source timestamps stay as-is
+ * through the body of the line and only the tail is compressed, enough
+ * for the last word to land whole one frame before the line ends or
+ * the next line takes over, whichever comes first.
  */
 fun lyricSweepPositionMs(
     positionMs: Long,
@@ -98,8 +99,9 @@ fun lyricSweepPositionMs(
     lineEndMs: Long,
     lastWordStartMs: Long,
     nextStartMs: Long?,
+    completeTail: Boolean = false,
 ): Long {
-    if (nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
+    if (!completeTail || nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
     val deadline = minOf(nextStartMs, lineEndMs)
     if (deadline <= lineStartMs) {
         return if (positionMs >= deadline) lineEndMs else positionMs
@@ -122,8 +124,9 @@ fun lyricSweepPositionMs(
     lineEndMs: Long,
     lastWordStartMs: Long,
     nextStartMs: Long?,
+    completeTail: Boolean = false,
 ): Float {
-    if (nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
+    if (!completeTail || nextStartMs == null || lineEndMs <= lineStartMs) return positionMs
     val deadline = minOf(nextStartMs, lineEndMs)
     if (deadline <= lineStartMs) {
         return if (positionMs >= deadline) lineEndMs.toFloat() else positionMs

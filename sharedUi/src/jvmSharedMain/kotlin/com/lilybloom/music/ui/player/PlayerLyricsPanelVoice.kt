@@ -57,6 +57,7 @@ internal fun PanelVoice(
     /** Whether words lift off the line as they are sung. */
     rise: Boolean = true,
     nextLineStartMs: Long? = null,
+    completeSweepTail: Boolean = false,
     color: Color = Color.White,
     modifier: Modifier = Modifier,
 ) {
@@ -88,6 +89,7 @@ internal fun PanelVoice(
             color = color,
             motionEnabled = rise,
             nextLineStartMs = nextLineStartMs,
+            completeSweepTail = completeSweepTail,
         )
     } else if (line.isWordSynced || (motionLead && synced)) {
         val tail by animateFloatAsState(
@@ -110,6 +112,7 @@ internal fun PanelVoice(
             color = color,
             motionEnabled = rise,
             nextLineStartMs = nextLineStartMs,
+            completeSweepTail = completeSweepTail,
         )
     } else {
         val lit by animateFloatAsState(

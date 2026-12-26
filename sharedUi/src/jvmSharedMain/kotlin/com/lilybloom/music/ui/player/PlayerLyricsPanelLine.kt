@@ -91,6 +91,7 @@ internal fun LyricsPanelLine(
     glowing: Boolean,
     run: ScrollRun,
     since: MutableFloatState,
+    completeSweepTail: Boolean = false,
 ) {
     if (!isSynced && isGeniusSectionHeader(line.text)) {
         val sectionTitle = line.text.removePrefix("[").removeSuffix("]").trim()
@@ -353,6 +354,7 @@ internal fun LyricsPanelLine(
                 clock = clock,
                 nextLineStartMs = lines.drop(index + 1)
                     .firstOrNull { !it.isGap }?.timeMs,
+                completeSweepTail = completeSweepTail,
                 style = voiceStyle(style, line.text, alignEnd, duet),
                 isActive = isActive,
                 sung = sung,
@@ -372,6 +374,7 @@ internal fun LyricsPanelLine(
                     clock = clock,
                     nextLineStartMs = lines.drop(index + 1)
                         .firstOrNull { !it.isGap }?.timeMs,
+                    completeSweepTail = completeSweepTail,
                     style = voiceStyle(subStyle, subLine.text, alignEnd, laneLocked = true),
                     isActive = isActive,
                     sung = sung,
@@ -403,6 +406,7 @@ internal fun LyricsPanelLine(
                     PanelVoice(
                         line = backing.withoutBracketPunctuation(),
                         clock = clock,
+                        completeSweepTail = completeSweepTail,
                         style = voiceStyle(style.copy(
                             fontSize = BACKING_FONT_SIZE,
                             lineHeight = BACKING_LINE_HEIGHT,
@@ -428,6 +432,7 @@ internal fun LyricsPanelLine(
                             PanelVoice(
                                 line = subBacking.withoutBracketPunctuation(),
                                 clock = clock,
+                                completeSweepTail = completeSweepTail,
                                 style = voiceStyle(subStyle.copy(
                                     fontSize = SUB_BACKING_FONT_SIZE,
                                     lineHeight = SUB_BACKING_LINE_HEIGHT,

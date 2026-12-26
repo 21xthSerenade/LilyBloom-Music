@@ -113,6 +113,7 @@ fun MotionLyricLine(
         maxLines = 3,
         overflow = TextOverflow.Visible,
         nextLineStartMs = nextLineStartMs,
+        completeSweepTail = true,
     )
 }
 

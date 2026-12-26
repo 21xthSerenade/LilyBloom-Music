@@ -26,6 +26,7 @@ class LyricSweepTest {
             line.words.last().endMs,
             line.words.last().startMs,
             nextStartMs,
+            completeTail = true,
         )
 
     @Test

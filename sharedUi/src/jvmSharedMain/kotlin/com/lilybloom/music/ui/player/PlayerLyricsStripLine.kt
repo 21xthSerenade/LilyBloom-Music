@@ -319,6 +319,7 @@ internal fun CurrentLyricLine(
                     clock = clock,
                     nextLineStartMs = lines.drop(itemIndex + 1)
                         .firstOrNull { !it.isGap }?.timeMs,
+                    completeSweepTail = true,
                     style = voiceStyle(
                         stripStyle,
                         if (supportsLyricStripMarquee) lineText else text,
