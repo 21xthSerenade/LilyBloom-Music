@@ -536,10 +536,9 @@ internal fun MusicVideoEngine.startPreparedRangeFollower(
 /**
  * First-frame watchdog for the current surface attachment. Buffer
  * progress, decoder initialization, readiness, and a rendered frame
- * are tracked separately: a progressing buffer earns another wait
- * only while no decoder/ready state has been reached, and once the
- * decoder is initialized or the player is ready to render, only the
- * render deadline applies. Buffer growth alone never extends it.
+ * are tracked separately. A progressing buffer earns bounded waits
+ * until ready evidence exists; ready-to-render gets its own render
+ * deadline and buffer growth does not extend that deadline.
  */
 internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
     // No attachment, no frame owed; claim starts its own watchdog.
