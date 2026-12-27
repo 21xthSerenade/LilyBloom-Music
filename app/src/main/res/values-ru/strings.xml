@@ -2342,7 +2342,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">Чёткая обложка</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2589,11 +2589,11 @@
     <string name="lyric_video_code_tilt">Наклон экрана кода</string>
     <string name="lyric_video_code_depth">Код 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">Гибко в двух направлениях (по умолчанию)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">Неподвижно на весь экран</string>
+    <string name="lyric_video_code_camera_zoom">Масштаб на курсор</string>
+    <string name="lyric_video_code_camera_cinematic">Медленный кинематографичный</string>
     <string name="lyric_video_code_camera_bullet_time">Орбита bullet time</string>
     <string name="lyric_video_code_camera_dolly_zoom">Зум-долли (эффект головокружения)</string>
     <string name="listen_together_listening_count">Слушают · %1$d</string>
@@ -2860,9 +2860,9 @@
     <string name="download_location_private">Личное хранилище приложения</string>
     <string name="download_location_private_detail">Эти загрузки видит только LilyBloom Music</string>
     <string name="download_location_music">Внутреннее хранилище</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">Внутренняя · Music/LilyBloom Music</string>
     <string name="download_location_custom">SD-карта</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">SD-карта · Music/LilyBloom Music</string>
     <string name="download_location_footer">Выберите папку Music на SD-карте. Загрузки попадут в Music/LilyBloom Music. Изменение применяется только к новым загрузкам; существующие не перемещаются и не удаляются.</string>
     <string name="download_location_unavailable">Папка загрузок недоступна</string>
     <string name="detail_single">сингл</string>
@@ -2871,4 +2871,12 @@
     <string name="detail_episode">эпизод</string>
     <string name="detail_song">песня</string>
     <string name="detail_video">видео</string>
+    <string name="tester_code_title">Код тестировщика</string>
+    <string name="tester_code_message">Для тестировщиков LilyBloom Music. Позволяет проверке дополнений работать на этом телефоне с разблокированным загрузчиком.</string>
+    <string name="tester_code_message_saved">На этом телефоне сохранён код тестировщика. Введите новый, чтобы заменить его, или удалите его.</string>
+    <string name="tester_code_saved">Код тестировщика сохранён</string>
+    <string name="tester_code_removed">Код тестировщика удалён</string>
+    <string name="spotify_import_language_preference">Предпочитаемый язык</string>
+    <string name="spotify_import_language_hint">например, панджаби, маратхи, корейский…</string>
+    <string name="pipeline_pcm_data_rate">Скорость данных PCM</string>
 </resources>

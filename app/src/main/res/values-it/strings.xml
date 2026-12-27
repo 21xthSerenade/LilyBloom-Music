@@ -2053,7 +2053,7 @@
     <string name="lyric_video_frame_rate">Frequenza dei fotogrammi</string>
     <string name="lyric_video_frame_rate_value">%1$d fps</string>
     <string name="lyric_video_preparing">Preparazione del brano…</string>
-    <string name="lyric_video_rendering">Rendering… %1$d%%</string>
+    <string name="lyric_video_rendering">Rendering in corso… %1$d%%</string>
     <string name="lyric_video_failed">Impossibile creare il video. Riprova.</string>
     <string name="lyric_video_silent_note">Non è stato possibile includere l’audio, quindi questo video è muto.</string>
     <string name="lyric_video_unsynced_note">Questi versi non hanno tempi, quindi il video sarà muto e le parole non si illumineranno a tempo.</string>
@@ -2213,7 +2213,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">Copertina nitida</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2460,11 +2460,11 @@
     <string name="lyric_video_code_tilt">Inclinazione dello schermo del codice</string>
     <string name="lyric_video_code_depth">Codice 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">Flessibile in due direzioni (predefinito)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">Fermo a schermo intero</string>
+    <string name="lyric_video_code_camera_zoom">Zoom sul cursore</string>
+    <string name="lyric_video_code_camera_cinematic">Cinematografico lento</string>
     <string name="lyric_video_code_camera_bullet_time">Orbita bullet time</string>
     <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (effetto vertigine)</string>
     <string name="listen_together_listening_count">In ascolto · %1$d</string>
@@ -2731,9 +2731,9 @@
     <string name="download_location_private">Archiviazione privata dell’app</string>
     <string name="download_location_private_detail">Solo LilyBloom Music può vedere questi download</string>
     <string name="download_location_music">Archiviazione interna</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">Interno · Music/LilyBloom Music</string>
     <string name="download_location_custom">Scheda SD</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">Scheda SD · Music/LilyBloom Music</string>
     <string name="download_location_footer">Scegli la cartella Music sulla scheda SD. I download vanno in Music/LilyBloom Music. La modifica riguarda solo i nuovi download; quelli esistenti non vengono spostati né eliminati.</string>
     <string name="download_location_unavailable">Cartella download non disponibile</string>
     <string name="detail_single">singolo</string>
@@ -2742,4 +2742,12 @@
     <string name="detail_episode">episodio</string>
     <string name="detail_song">brano</string>
     <string name="detail_video">video</string>
+    <string name="tester_code_title">Codice tester</string>
+    <string name="tester_code_message">Per i tester di LilyBloom Music. Consente alla verifica degli add-on di funzionare su questo telefono con bootloader sbloccato.</string>
+    <string name="tester_code_message_saved">Un codice tester è salvato su questo telefono. Inseriscine uno nuovo per sostituirlo, oppure rimuovilo.</string>
+    <string name="tester_code_saved">Codice tester salvato</string>
+    <string name="tester_code_removed">Codice tester rimosso</string>
+    <string name="spotify_import_language_preference">Preferenza lingua</string>
+    <string name="spotify_import_language_hint">ad es. punjabi, marathi, coreano…</string>
+    <string name="pipeline_pcm_data_rate">Velocità dati PCM</string>
 </resources>

@@ -2240,7 +2240,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">清晰封面</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2487,11 +2487,11 @@
     <string name="lyric_video_code_tilt">程式碼畫面傾斜</string>
     <string name="lyric_video_code_depth">程式碼 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">雙向靈活（預設）</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">全螢幕靜止</string>
+    <string name="lyric_video_code_camera_zoom">縮放至游標</string>
+    <string name="lyric_video_code_camera_cinematic">緩慢電影感</string>
     <string name="lyric_video_code_camera_bullet_time">子彈時間環繞</string>
     <string name="lyric_video_code_camera_dolly_zoom">滑動變焦（眩暈效果）</string>
     <string name="listen_together_listening_count">正在收聽 · %1$d</string>
@@ -2758,9 +2758,9 @@
     <string name="download_location_private">應用程式私有儲存空間</string>
     <string name="download_location_private_detail">只有 LilyBloom Music 可以看到這些下載</string>
     <string name="download_location_music">內部儲存空間</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">內部 · Music/LilyBloom Music</string>
     <string name="download_location_custom">SD 卡</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">SD 卡 · Music/LilyBloom Music</string>
     <string name="download_location_footer">選擇 SD 卡上的 Music 資料夾。下載將儲存到 Music/LilyBloom Music。變更只影響新的下載；現有下載不會被移動或刪除。</string>
     <string name="download_location_unavailable">下載資料夾無法使用</string>
     <string name="detail_single">單曲</string>
@@ -2769,4 +2769,12 @@
     <string name="detail_episode">集</string>
     <string name="detail_song">歌曲</string>
     <string name="detail_video">影片</string>
+    <string name="tester_code_title">測試者代碼</string>
+    <string name="tester_code_message">供 LilyBloom Music 測試者使用。讓外掛驗證在此已解鎖引導載入程式的手機上運作。</string>
+    <string name="tester_code_message_saved">此手機已儲存測試者代碼。輸入新代碼以取代，或將其移除。</string>
+    <string name="tester_code_saved">測試者代碼已儲存</string>
+    <string name="tester_code_removed">測試者代碼已移除</string>
+    <string name="spotify_import_language_preference">語言偏好</string>
+    <string name="spotify_import_language_hint">例如旁遮普語、馬拉地語、韓語…</string>
+    <string name="pipeline_pcm_data_rate">PCM 資料速率</string>
 </resources>

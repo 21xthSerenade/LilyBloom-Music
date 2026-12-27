@@ -2285,7 +2285,7 @@
     <string name="lyric_video_card_frost">Embun</string>
     <string name="lyric_video_card_smoke">Asap</string>
     <string name="lyric_video_card_porcelain">Porselen</string>
-    <string name="lyric_video_background_artwork_sharp">Karya seni tajam</string>
+    <string name="lyric_video_background_artwork_sharp">Sampul tajam</string>
     <string name="lyric_video_background_artwork_mono">Karya seni monokrom</string>
     <string name="lyric_video_background_porcelain">Porselen</string>
     <string name="lyric_video_effect_underline">Garis bawah</string>
@@ -2311,7 +2311,7 @@
     <string name="ambient_accessibility_missing">Belum diizinkan. Ini jalur yang bekerja di ponsel yang layar kuncinya mengabaikan notifikasi layar penuh. Ketuk untuk panduan.</string>
     <string name="ambient_step_accessibility">Izinkan layanan aksesibilitas LilyBloom agar ambient dapat terbuka di atas layar kunci saat musik diputar. Layanan ini tidak dapat membaca isi layar Anda, dan Dynamic Island memakai layanan yang sama.</string>
     <string name="lyric_video_font_sans_light">Sans ringan</string>
-    <string name="lyric_video_font_sans_medium">Sans medium</string>
+    <string name="lyric_video_font_sans_medium">Sans sedang</string>
     <string name="lyric_video_font_condensed">Kondensasi</string>
     <string name="lyric_video_font_condensed_light">Kondensasi ringan</string>
     <string name="lyric_video_font_mono">Monospace</string>
@@ -2531,9 +2531,9 @@
     <string name="lyric_video_code_tilt">Kemiringan layar kode</string>
     <string name="lyric_video_code_depth">Kode 3D</string>
     <string name="lyric_video_code_camera">Kamera kode</string>
-    <string name="lyric_video_code_camera_flexible">Fleksibel dua arah (default)</string>
+    <string name="lyric_video_code_camera_flexible">Fleksibel dua arah (bawaan)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Diam full selayar</string>
+    <string name="lyric_video_code_camera_still">Diam layar penuh</string>
     <string name="lyric_video_code_camera_zoom">Zoom fokus kursor</string>
     <string name="lyric_video_code_camera_cinematic">Sinematik lambat</string>
     <string name="lyric_video_code_camera_bullet_time">Orbit bullet time</string>
@@ -2585,8 +2585,8 @@
     <string name="glass_stage_portrait">Portrait</string>
     <string name="glass_stage_landscape">Landscape</string>
     <string name="glass_stage_style_default">Bawaan</string>
-    <string name="glass_stage_style_liquid">Liquid glass</string>
-    <string name="glass_stage_style_dark_liquid">Dark liquid glass</string>
+    <string name="glass_stage_style_liquid">Kaca cair</string>
+    <string name="glass_stage_style_dark_liquid">Kaca cair gelap</string>
     <string name="glass_stage_photo_portrait">Foto portrait</string>
     <string name="glass_stage_photo_landscape">Foto landscape</string>
     <string name="glass_stage_choose_photo">Pilih foto</string>
@@ -2760,7 +2760,7 @@
     <string name="download_location_music">Penyimpanan internal</string>
     <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
     <string name="download_location_custom">Kartu SD</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">Kartu SD · Music/LilyBloom Music</string>
     <string name="download_location_footer">Pilih folder Music di kartu SD. Unduhan masuk ke Music/LilyBloom Music. Perubahan lokasi hanya berlaku untuk unduhan baru; unduhan lama tidak dipindahkan atau dihapus.</string>
     <string name="download_location_unavailable">Folder unduhan tidak tersedia</string>
     <string name="detail_single">singel</string>
@@ -2769,4 +2769,12 @@
     <string name="detail_episode">episode</string>
     <string name="detail_song">lagu</string>
     <string name="detail_video">video</string>
+    <string name="tester_code_title">Kode tester</string>
+    <string name="tester_code_message">Untuk tester LilyBloom Music. Membuat verifikasi addon bekerja di HP ini dengan bootloader terbuka.</string>
+    <string name="tester_code_message_saved">Kode tester tersimpan di HP ini. Masukkan kode baru untuk menggantinya, atau hapus kode tersebut.</string>
+    <string name="tester_code_saved">Kode tester tersimpan</string>
+    <string name="tester_code_removed">Kode tester dihapus</string>
+    <string name="spotify_import_language_preference">Preferensi bahasa</string>
+    <string name="spotify_import_language_hint">mis. Punjabi, Marathi, Korea…</string>
+    <string name="pipeline_pcm_data_rate">Laju data PCM</string>
 </resources>

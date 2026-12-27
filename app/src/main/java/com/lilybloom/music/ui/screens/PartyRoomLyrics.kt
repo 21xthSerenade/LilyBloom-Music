@@ -204,7 +204,7 @@ internal fun RoomLyrics(state: ListenTogether.State) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (subLoading && subMode == "roman") CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
-                else Icon(Icons.Rounded.Language, contentDescription = "Romanization", tint = if (subMode == "roman") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                else Icon(Icons.Rounded.Language, contentDescription = stringResource(R.string.glass_stage_romanization), tint = if (subMode == "roman") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
             Box(
                 Modifier.size(40.dp).clip(CircleShape).background(
@@ -214,7 +214,7 @@ internal fun RoomLyrics(state: ListenTogether.State) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (subLoading && subMode == "translate") CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.surface, strokeWidth = 2.dp)
-                else Icon(Icons.Rounded.Translate, contentDescription = "Translate", tint = if (subMode == "translate") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                else Icon(Icons.Rounded.Translate, contentDescription = stringResource(R.string.glass_stage_translate), tint = if (subMode == "translate") MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
             }
             LyricMotionStyleButton(enabled = track != null, discSize = 40.dp, iconSize = 20.dp, themeAware = true, surface = LyricMotionStylePickerSurface.ListenTogether)
         }

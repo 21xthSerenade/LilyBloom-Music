@@ -2180,7 +2180,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">Ảnh bìa sắc nét</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2427,11 +2427,11 @@
     <string name="lyric_video_code_tilt">Độ nghiêng màn hình mã</string>
     <string name="lyric_video_code_depth">Mã 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">Linh hoạt hai hướng (mặc định)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">Đứng yên toàn màn hình</string>
+    <string name="lyric_video_code_camera_zoom">Thu phóng vào con trỏ</string>
+    <string name="lyric_video_code_camera_cinematic">Điện ảnh chậm</string>
     <string name="lyric_video_code_camera_bullet_time">Quỹ đạo bullet time</string>
     <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (hiệu ứng chóng mặt)</string>
     <string name="listen_together_listening_count">Đang nghe · %1$d</string>
@@ -2698,9 +2698,9 @@
     <string name="download_location_private">Bộ nhớ riêng của ứng dụng</string>
     <string name="download_location_private_detail">Chỉ LilyBloom Music mới thấy các bản tải xuống này</string>
     <string name="download_location_music">Bộ nhớ trong</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">Bộ nhớ trong · Music/LilyBloom Music</string>
     <string name="download_location_custom">Thẻ SD</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">Thẻ SD · Music/LilyBloom Music</string>
     <string name="download_location_footer">Chọn thư mục Music trên thẻ SD. Bản tải xuống sẽ vào Music/LilyBloom Music. Thay đổi chỉ áp dụng cho bản tải xuống mới; bản hiện có không bị di chuyển hoặc xóa.</string>
     <string name="download_location_unavailable">Thư mục tải xuống không khả dụng</string>
     <string name="detail_single">đĩa đơn</string>
@@ -2709,4 +2709,12 @@
     <string name="detail_episode">tập</string>
     <string name="detail_song">bài hát</string>
     <string name="detail_video">video</string>
+    <string name="tester_code_title">Mã người thử nghiệm</string>
+    <string name="tester_code_message">Dành cho người thử nghiệm LilyBloom Music. Cho phép xác minh tiện ích bổ sung hoạt động trên điện thoại này với bootloader đã mở khóa.</string>
+    <string name="tester_code_message_saved">Một mã người thử nghiệm đã được lưu trên điện thoại này. Nhập mã mới để thay thế hoặc xóa mã đó.</string>
+    <string name="tester_code_saved">Đã lưu mã người thử nghiệm</string>
+    <string name="tester_code_removed">Đã xóa mã người thử nghiệm</string>
+    <string name="spotify_import_language_preference">Ngôn ngữ ưu tiên</string>
+    <string name="spotify_import_language_hint">ví dụ: tiếng Punjabi, Marathi, Hàn…</string>
+    <string name="pipeline_pcm_data_rate">Tốc độ dữ liệu PCM</string>
 </resources>

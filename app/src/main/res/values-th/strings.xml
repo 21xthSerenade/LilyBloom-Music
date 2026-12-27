@@ -2246,7 +2246,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">ภาพปกคมชัด</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2493,11 +2493,11 @@
     <string name="lyric_video_code_tilt">ความเอียงของหน้าจอโค้ด</string>
     <string name="lyric_video_code_depth">โค้ด 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">ยืดหยุ่นสองทิศทาง (ค่าเริ่มต้น)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">นิ่งเต็มหน้าจอ</string>
+    <string name="lyric_video_code_camera_zoom">ซูมที่เคอร์เซอร์</string>
+    <string name="lyric_video_code_camera_cinematic">ภาพยนตร์ช้า</string>
     <string name="lyric_video_code_camera_bullet_time">วงโคจรบุลเล็ตไทม์</string>
     <string name="lyric_video_code_camera_dolly_zoom">ดอลลีซูม (เอฟเฟกต์เวียนหัว)</string>
     <string name="listen_together_listening_count">กำลังฟัง · %1$d</string>
@@ -2764,9 +2764,9 @@
     <string name="download_location_private">พื้นที่จัดเก็บส่วนตัวของแอป</string>
     <string name="download_location_private_detail">เฉพาะ LilyBloom Music เท่านั้นที่เห็นไฟล์ดาวน์โหลดเหล่านี้</string>
     <string name="download_location_music">พื้นที่จัดเก็บภายใน</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">ภายใน · Music/LilyBloom Music</string>
     <string name="download_location_custom">การ์ด SD</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">การ์ด SD · Music/LilyBloom Music</string>
     <string name="download_location_footer">เลือกโฟลเดอร์ Music ในการ์ด SD ไฟล์ดาวน์โหลดจะอยู่ใน Music/LilyBloom Music การเปลี่ยนแปลงมีผลเฉพาะไฟล์ใหม่ ไฟล์เดิมจะไม่ถูกย้ายหรือลบ</string>
     <string name="download_location_unavailable">โฟลเดอร์ดาวน์โหลดไม่พร้อมใช้งาน</string>
     <string name="detail_single">ซิงเกิล</string>
@@ -2775,4 +2775,12 @@
     <string name="detail_episode">ตอน</string>
     <string name="detail_song">เพลง</string>
     <string name="detail_video">วิดีโอ</string>
+    <string name="tester_code_title">รหัสผู้ทดสอบ</string>
+    <string name="tester_code_message">สำหรับผู้ทดสอบ LilyBloom Music ทำให้การยืนยันส่วนเสริมทำงานบนโทรศัพท์เครื่องนี้ที่ปลดล็อกบูตโหลดเดอร์แล้ว</string>
+    <string name="tester_code_message_saved">มีรหัสผู้ทดสอบบันทึกไว้ในโทรศัพท์เครื่องนี้ ป้อนรหัสใหม่เพื่อแทนที่ หรือลบออก</string>
+    <string name="tester_code_saved">บันทึกรหัสผู้ทดสอบแล้ว</string>
+    <string name="tester_code_removed">ลบรหัสผู้ทดสอบแล้ว</string>
+    <string name="spotify_import_language_preference">ภาษาที่ต้องการ</string>
+    <string name="spotify_import_language_hint">เช่น ปัญจาบี มราฐี เกาหลี…</string>
+    <string name="pipeline_pcm_data_rate">อัตราข้อมูล PCM</string>
 </resources>

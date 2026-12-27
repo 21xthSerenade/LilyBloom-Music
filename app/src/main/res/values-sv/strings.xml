@@ -547,7 +547,7 @@
     <string name="pipeline_bit_depth">Bitdjup</string>
     <string name="pipeline_sample_rate">Samplingshastighet</string>
     <string name="pipeline_bitrate">Bithastighet</string>
-    <string name="pipeline_pcm_data_rate" translatable="false">PCM Data Rate</string>
+    <string name="pipeline_pcm_data_rate">PCM-datahastighet</string>
     <string name="pipeline_channels">Kanaler</string>
     <string name="pipeline_decoder_name">Avkodarnamn</string>
     <string name="pipeline_io_rate">I/O-hastighet</string>
@@ -1300,8 +1300,8 @@
     <string name="offline_liked_empty">Låtar du gillar på den här enheten visas här</string>
     <string name="saved_on_this_device">Sparad på den här enheten</string>
     <string name="spotify_import_empty_playlist">Inga låtar i den här spellistan</string>
-    <string name="spotify_import_language_preference" translatable="false">Language preference</string>
-    <string name="spotify_import_language_hint" translatable="false">e.g. Punjabi, Marathi, Korean…</string>
+    <string name="spotify_import_language_preference">Språkpreferens</string>
+    <string name="spotify_import_language_hint">t.ex. punjabi, marathi, koreanska…</string>
     <string name="spotify_library_subtitle">Dina Spotify-spellistor</string>
     <string name="onboarding_title">LilyBloom Music är en lugn plats för låtarna du älskar, med ditt bibliotek, texter och videor i en enda spelare.</string>
     <string name="onboarding_name_prompt">Vad ska vi kalla dig?</string>
@@ -2134,7 +2134,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">Skarpt omslag</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2381,11 +2381,11 @@
     <string name="lyric_video_code_tilt">Kodskärmens lutning</string>
     <string name="lyric_video_code_depth">Kod 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">Flexibel i två riktningar (standard)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">Stillbild i helskärm</string>
+    <string name="lyric_video_code_camera_zoom">Zooma mot markören</string>
+    <string name="lyric_video_code_camera_cinematic">Långsamt filmiskt</string>
     <string name="lyric_video_code_camera_bullet_time">Bullet time-orbit</string>
     <string name="lyric_video_code_camera_dolly_zoom">Dollyzoom (svindeleffekt)</string>
     <string name="listen_together_listening_count">Lyssnar · %1$d</string>
@@ -2652,9 +2652,9 @@
     <string name="download_location_private">Privat app lagring</string>
     <string name="download_location_private_detail">Endast LilyBloom Music kan se dessa nedladdningar</string>
     <string name="download_location_music">Intern lagring</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">Intern · Music/LilyBloom Music</string>
     <string name="download_location_custom">SD-kort</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">SD-kort · Music/LilyBloom Music</string>
     <string name="download_location_footer">Välj Music-mappen på SD-kortet. Nedladdningar hamnar i Music/LilyBloom Music. Ändringen gäller bara nya nedladdningar; befintliga flyttas eller raderas inte.</string>
     <string name="download_location_unavailable">Nedladdningsmappen är inte tillgänglig</string>
     <string name="detail_single">singel</string>
@@ -2663,4 +2663,9 @@
     <string name="detail_episode">avsnitt</string>
     <string name="detail_song">låt</string>
     <string name="detail_video">video</string>
+    <string name="tester_code_title">Testarkod</string>
+    <string name="tester_code_message">För LilyBloom Music-testare. Låter tilläggsverifiering fungera på den här telefonen med upplåst bootloader.</string>
+    <string name="tester_code_message_saved">En testarkod är sparad på den här telefonen. Ange en ny för att ersätta den, eller ta bort den.</string>
+    <string name="tester_code_saved">Testarkod sparad</string>
+    <string name="tester_code_removed">Testarkod borttagen</string>
 </resources>

@@ -2327,7 +2327,7 @@
     <string name="lyric_video_code_tilt">Helling codescherm</string>
     <string name="lyric_video_code_depth">Code 3D</string>
     <string name="lyric_video_code_camera">Codecamera</string>
-    <string name="lyric_video_code_camera_flexible">Flexibel twee richtingen (standaard)</string>
+    <string name="lyric_video_code_camera_flexible">Flexibel in twee richtingen (standaard)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontaal</string>
     <string name="lyric_video_code_camera_still">Stil volledig scherm</string>
     <string name="lyric_video_code_camera_zoom">Zoomen op cursor</string>
@@ -2565,4 +2565,12 @@
     <string name="detail_episode">aflevering</string>
     <string name="detail_song">nummer</string>
     <string name="detail_video">video</string>
+    <string name="tester_code_title">Testercode</string>
+    <string name="tester_code_message">Voor testers van LilyBloom Music. Laat add-onverificatie werken op deze telefoon met een ontgrendelde bootloader.</string>
+    <string name="tester_code_message_saved">Er is een testercode opgeslagen op deze telefoon. Voer een nieuwe in om deze te vervangen, of verwijder deze.</string>
+    <string name="tester_code_saved">Testercode opgeslagen</string>
+    <string name="tester_code_removed">Testercode verwijderd</string>
+    <string name="spotify_import_language_preference">Taalvoorkeur</string>
+    <string name="spotify_import_language_hint">bijv. Punjabi, Marathi, Koreaans…</string>
+    <string name="pipeline_pcm_data_rate">PCM-datasnelheid</string>
 </resources>

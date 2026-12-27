@@ -2685,4 +2685,12 @@
     <string name="detail_episode">حلقة</string>
     <string name="detail_song">أغنية</string>
     <string name="detail_video">فيديو</string>
+    <string name="tester_code_title">رمز المختبر</string>
+    <string name="tester_code_message">لمختبري LilyBloom Music. يتيح عمل التحقق من الإضافات على هذا الهاتف مع برنامج إقلاع مفتوح.</string>
+    <string name="tester_code_message_saved">تم حفظ رمز مختبر على هذا الهاتف. أدخل رمزًا جديدًا لاستبداله، أو احذفه.</string>
+    <string name="tester_code_saved">تم حفظ رمز المختبر</string>
+    <string name="tester_code_removed">تم حذف رمز المختبر</string>
+    <string name="spotify_import_language_preference">تفضيل اللغة</string>
+    <string name="spotify_import_language_hint">مثال: البنجابية، الماراثية، الكورية…</string>
+    <string name="pipeline_pcm_data_rate">معدل بيانات PCM</string>
 </resources>

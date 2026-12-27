@@ -2279,7 +2279,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">Capa nítida</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2526,11 +2526,11 @@
     <string name="lyric_video_code_tilt">Inclinação da tela de código</string>
     <string name="lyric_video_code_depth">Código 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">Flexível em duas direções (padrão)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">Parado em tela cheia</string>
+    <string name="lyric_video_code_camera_zoom">Zoom no cursor</string>
+    <string name="lyric_video_code_camera_cinematic">Cinematográfico lento</string>
     <string name="lyric_video_code_camera_bullet_time">Órbita bullet time</string>
     <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (efeito vertigem)</string>
     <string name="listen_together_listening_count">Ouvindo · %1$d</string>
@@ -2797,9 +2797,9 @@
     <string name="download_location_private">Armazenamento privado do app</string>
     <string name="download_location_private_detail">Somente o LilyBloom Music pode ver estes downloads</string>
     <string name="download_location_music">Armazenamento interno</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">Interno · Music/LilyBloom Music</string>
     <string name="download_location_custom">Cartão SD</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">Cartão SD · Music/LilyBloom Music</string>
     <string name="download_location_footer">Escolha a pasta Music no cartão SD. Os downloads vão para Music/LilyBloom Music. A mudança afeta apenas novos downloads; os existentes não são movidos nem excluídos.</string>
     <string name="download_location_unavailable">Pasta de downloads indisponível</string>
     <string name="detail_single">single</string>
@@ -2808,4 +2808,12 @@
     <string name="detail_episode">episódio</string>
     <string name="detail_song">música</string>
     <string name="detail_video">vídeo</string>
+    <string name="tester_code_title">Código de testador</string>
+    <string name="tester_code_message">Para testadores do LilyBloom Music. Permite que a verificação de complementos funcione neste telefone com o bootloader desbloqueado.</string>
+    <string name="tester_code_message_saved">Um código de testador está salvo neste telefone. Insira um novo para substituí-lo ou remova-o.</string>
+    <string name="tester_code_saved">Código de testador salvo</string>
+    <string name="tester_code_removed">Código de testador removido</string>
+    <string name="spotify_import_language_preference">Preferência de idioma</string>
+    <string name="spotify_import_language_hint">ex.: punjabi, marathi, coreano…</string>
+    <string name="pipeline_pcm_data_rate">Taxa de dados PCM</string>
 </resources>

@@ -2269,7 +2269,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">स्पष्ट कवर</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2516,11 +2516,11 @@
     <string name="lyric_video_code_tilt">कोड स्क्रीन झुकाव</string>
     <string name="lyric_video_code_depth">कोड 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">दो दिशाओं में लचीला (डिफ़ॉल्ट)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">पूर्ण स्क्रीन पर स्थिर</string>
+    <string name="lyric_video_code_camera_zoom">कर्सर पर ज़ूम</string>
+    <string name="lyric_video_code_camera_cinematic">धीमा सिनेमाई</string>
     <string name="lyric_video_code_camera_bullet_time">बुलेट टाइम ऑर्बिट</string>
     <string name="lyric_video_code_camera_dolly_zoom">डॉली ज़ूम (वर्टिगो)</string>
     <string name="listen_together_listening_count">सुन रहे हैं · %1$d</string>
@@ -2787,9 +2787,9 @@
     <string name="download_location_private">निजी ऐप स्टोरेज</string>
     <string name="download_location_private_detail">इन डाउनलोड को केवल LilyBloom Music देख सकता है</string>
     <string name="download_location_music">आंतरिक स्टोरेज</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">आंतरिक · Music/LilyBloom Music</string>
     <string name="download_location_custom">SD कार्ड</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">SD कार्ड · Music/LilyBloom Music</string>
     <string name="download_location_footer">SD कार्ड पर Music फ़ोल्डर चुनें। डाउनलोड Music/LilyBloom Music में जाएंगे। बदलाव केवल नए डाउनलोड पर लागू होता है; मौजूदा डाउनलोड स्थानांतरित या हटाए नहीं जाते।</string>
     <string name="download_location_unavailable">डाउनलोड फ़ोल्डर उपलब्ध नहीं है</string>
     <string name="detail_single">सिंगल</string>
@@ -2798,4 +2798,12 @@
     <string name="detail_episode">एपिसोड</string>
     <string name="detail_song">गीत</string>
     <string name="detail_video">वीडियो</string>
+    <string name="tester_code_title">टेस्टर कोड</string>
+    <string name="tester_code_message">LilyBloom Music टेस्टरों के लिए। अनलॉक बूटलोडर वाले इस फ़ोन पर ऐड-ऑन सत्यापन को काम करने देता है।</string>
+    <string name="tester_code_message_saved">इस फ़ोन पर एक टेस्टर कोड सहेजा गया है। बदलने के लिए नया दर्ज करें, या उसे हटाएँ।</string>
+    <string name="tester_code_saved">टेस्टर कोड सहेजा गया</string>
+    <string name="tester_code_removed">टेस्टर कोड हटाया गया</string>
+    <string name="spotify_import_language_preference">भाषा प्राथमिकता</string>
+    <string name="spotify_import_language_hint">उदा. पंजाबी, मराठी, कोरियाई…</string>
+    <string name="pipeline_pcm_data_rate">PCM डेटा दर</string>
 </resources>

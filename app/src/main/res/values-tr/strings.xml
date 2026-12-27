@@ -2226,7 +2226,7 @@
     <string name="lyric_video_card_frost">Frost</string>
     <string name="lyric_video_card_smoke">Smoke</string>
     <string name="lyric_video_card_porcelain">Porcelain</string>
-    <string name="lyric_video_background_artwork_sharp">Sharp artwork</string>
+    <string name="lyric_video_background_artwork_sharp">Keskin kapak</string>
     <string name="lyric_video_background_artwork_mono">Mono artwork</string>
     <string name="lyric_video_background_porcelain">Porcelain</string>
     <string name="lyric_video_effect_underline">Underline</string>
@@ -2473,11 +2473,11 @@
     <string name="lyric_video_code_tilt">Kod ekranı eğimi</string>
     <string name="lyric_video_code_depth">Kod 3D</string>
     <string name="lyric_video_code_camera">Code camera</string>
-    <string name="lyric_video_code_camera_flexible">Flexible two-direction (default)</string>
+    <string name="lyric_video_code_camera_flexible">İki yönde esnek (varsayılan)</string>
     <string name="lyric_video_code_camera_horizontal">Horizontal</string>
-    <string name="lyric_video_code_camera_still">Still full screen</string>
-    <string name="lyric_video_code_camera_zoom">Zoom on caret</string>
-    <string name="lyric_video_code_camera_cinematic">Slow cinematic</string>
+    <string name="lyric_video_code_camera_still">Tam ekranda sabit</string>
+    <string name="lyric_video_code_camera_zoom">İmlece yakınlaştır</string>
+    <string name="lyric_video_code_camera_cinematic">Yavaş sinematik</string>
     <string name="lyric_video_code_camera_bullet_time">Bullet time yörüngesi</string>
     <string name="lyric_video_code_camera_dolly_zoom">Dolly zoom (baş dönmesi efekti)</string>
     <string name="listen_together_listening_count">Dinliyor · %1$d</string>
@@ -2744,9 +2744,9 @@
     <string name="download_location_private">Özel uygulama depolaması</string>
     <string name="download_location_private_detail">Bu indirmeleri yalnızca LilyBloom Music görebilir</string>
     <string name="download_location_music">Dahili depolama</string>
-    <string name="download_location_music_detail">Internal · Music/LilyBloom Music</string>
+    <string name="download_location_music_detail">Dahili · Music/LilyBloom Music</string>
     <string name="download_location_custom">SD kart</string>
-    <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
+    <string name="download_location_custom_detail">SD kart · Music/LilyBloom Music</string>
     <string name="download_location_footer">SD karttaki Music klasörünü seçin. İndirmeler Music/LilyBloom Music klasörüne gider. Değişiklik yalnızca yeni indirmeleri etkiler; mevcut indirmeler taşınmaz veya silinmez.</string>
     <string name="download_location_unavailable">İndirme klasörü kullanılamıyor</string>
     <string name="detail_single">tekli</string>
@@ -2755,4 +2755,12 @@
     <string name="detail_episode">bölüm</string>
     <string name="detail_song">şarkı</string>
     <string name="detail_video">video</string>
+    <string name="tester_code_title">Test kodu</string>
+    <string name="tester_code_message">LilyBloom Music test kullanıcıları için. Kilidi açık önyükleyiciye sahip bu telefonda eklenti doğrulamasının çalışmasını sağlar.</string>
+    <string name="tester_code_message_saved">Bu telefonda bir test kodu kayıtlı. Değiştirmek için yeni bir kod girin veya kaldırın.</string>
+    <string name="tester_code_saved">Test kodu kaydedildi</string>
+    <string name="tester_code_removed">Test kodu kaldırıldı</string>
+    <string name="spotify_import_language_preference">Dil tercihi</string>
+    <string name="spotify_import_language_hint">örn. Pencapça, Marathi, Korece…</string>
+    <string name="pipeline_pcm_data_rate">PCM veri hızı</string>
 </resources>
