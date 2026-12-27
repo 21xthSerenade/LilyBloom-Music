@@ -85,6 +85,7 @@ object MusicVideoEngine {
     internal var lastWarmThroughputKbps: Long? = null
     internal var lastWarmThroughputAtMs: Long = 0L
     internal var qualityUpgradeJob: Job? = null
+    internal var qualityUpgradeAttempted: Pair<String, Int>? = null
     internal var preparationDowngradeJob: Job? = null
     internal class Surface(val view: TextureView, val priority: Int)
 

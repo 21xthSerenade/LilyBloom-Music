@@ -732,6 +732,7 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
 internal fun MusicVideoEngine.onAudioReversal() {
     qualityUpgradeJob?.cancel()
     qualityUpgradeJob = null
+    qualityUpgradeAttempted = null
     preparationForeground = false
     alignmentTappedVideoId = null
     recordPreparation(

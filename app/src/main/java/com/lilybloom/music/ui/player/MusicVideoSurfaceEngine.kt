@@ -201,7 +201,8 @@ internal fun MusicVideoEngine.repaint() {
 
 /** 480p adaptive start may rise only after stable buffer and throughput. */
 internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(id: String, generation: Int) {
-    if (loadedCap != METERED_HEIGHT || capFor(id) <= loadedCap) return
+    val targetCap = capFor(id)
+    if (loadedCap != METERED_HEIGHT || targetCap <= loadedCap || qualityUpgradeAttempted == id to targetCap) return
     qualityUpgradeJob?.cancel()
     qualityUpgradeJob = scope.launch {
         delay(15_000L)
@@ -223,6 +224,7 @@ internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(id: String, generat
         stepDown.remove(id)
         // Bypass prepared activation for this one deliberate quality reload.
         loadedStream = null
+        qualityUpgradeAttempted = id to targetCap
         load(id, requireExactCap = true)
     }
 }
