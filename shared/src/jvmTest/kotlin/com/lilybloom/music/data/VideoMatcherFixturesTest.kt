@@ -97,15 +97,15 @@ class VideoMatcherFixturesTest {
     }
 
     @Test
-    fun dominanceNeedsTenTimesViewsAndDriftWithin180() {
+    fun dominanceNeedsTwiceViewsAndDriftWithin180() {
         val target = videoTargetOf(
             audio("audioAfterlife", "Afterlife", "Avenged Sevenfold", "5:52"),
         )
         val competitor = candidate(
             "H9Odafterli", "Afterlife", "Avenged Sevenfold", "5:52",
-            views = 40_000_000, official = false, officialSource = true,
+            views = 200_000_000, official = false, officialSource = true,
         )
-        // Under ten times the known competitor: no drift widening.
+        // Under twice the known competitor: no drift widening.
         val weakMv = candidate(
             "HIRNafterli", "Afterlife", "Avenged Sevenfold", "7:42",
             views = 300_000_000,

@@ -365,7 +365,7 @@ private fun matchable(candidate: Song): Song =
  * AND its title explicitly packages it as the music video, and it
  * still ranks below every verified plain OMV, and an official-source
  * row is ineligible outright. A dominant plain OMV (exact title and
- * artist, ten times every known competitor's views) outranks a
+ * artist, twice every known competitor's views) outranks a
  * closer-runtime plain row and may drift up to 180 seconds. Live, concert, tour,
  * festival and stage packaging is rejected outright, however
  * official the row claims to be, unless the audio target itself is
@@ -424,6 +424,13 @@ internal fun bestOfficialVideoSelection(
     dominantOfficialVideo(verifiedPlain, merged, target, wanted)?.let { (song, competitorMax) ->
         return selection(song, "dominance", competitorMax)
     }
+    // Plain OMV rows on one channel with one exact title differ
+    // only in role, and runtime cannot tell the roles apart: the
+    // concert or art row sits closer to the audio. Views decide
+    // between them, never duration.
+    plainSameChannelViewsWinner(verifiedPlain, target, wanted)?.let {
+        return selection(it, "views")
+    }
     fun strict(pool: List<Song>): Song? {
         // The unwrapped title first, the listed title as a fallback
         // for the rare quote that is not the song proper.
@@ -451,14 +458,14 @@ internal fun bestOfficialVideoSelection(
 private const val DOMINANT_VIDEO_DRIFT_LIMIT_SEC = 180
 
 /** Views multiple that makes one exact OMV the catalogue's music video. */
-private const val DOMINANCE_VIEW_MULTIPLE = 10L
+private const val DOMINANCE_VIEW_MULTIPLE = 2L
 
 /**
  * The dominant plain verified OMV among [verifiedPlain], with the
  * largest known competitor tally it dominates, or null.
  *
  * Exact title core and take markers, a shared artist credit, a
- * known tally at least ten times every known competitor's, and a
+ * known tally at least twice every known competitor's, and a
  * runtime within [DOMINANT_VIDEO_DRIFT_LIMIT_SEC] of the audio.
  * Competitors are every other merged row exact in title and artist
  * with a known tally, eligible or not: a live official-source or
@@ -485,6 +492,23 @@ private fun dominantOfficialVideo(
             candidate to competitorMax
         }
         .maxByOrNull { it.first.viewCount ?: 0L }
+}
+
+/**
+ * The most-watched exact plain OMV when every exact rival sits on
+ * the same channel with a known tally, or null when views cannot
+ * separate them and runtime ranking may proceed.
+ */
+private fun plainSameChannelViewsWinner(
+    verifiedPlain: List<Song>,
+    target: TrackMatcher.Target,
+    wanted: TrackMatcher.TitleParts,
+): Song? {
+    val exact = verifiedPlain.filter { exactTitleAndArtist(it, target, wanted) }
+    if (exact.size < 2) return null
+    val channel = exact.first().artistId ?: return null
+    if (exact.any { it.artistId != channel || it.viewCount == null }) return null
+    return exact.maxByOrNull { it.viewCount ?: 0L }
 }
 
 /** Exact title core and take markers, and a shared artist credit. */
