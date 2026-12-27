@@ -87,11 +87,13 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
     // can surface a live, choreography or otherwise weaker eligible
     // row while a later phrasing holds the studio music video.
     val queries = videoVersionQueries(target)
+    var searchFailed = false
     val candidateGroups = mutableListOf<List<Song>>()
     for (query in queries) {
         val result = search(query, SearchFilter.VIDEOS)
         result.exceptionOrNull()?.let { failure ->
             if (failure is CancellationException) throw failure
+            searchFailed = true
             miss = versionLookupMissFor(failure)
         }
         candidateGroups += result.getOrNull()
@@ -99,7 +101,10 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
             ?.map { it.song }
             .orEmpty()
     }
+    // A pick made while search was unavailable never faced the
+    // full pool, so it is returned but not cached as official.
     val selection = selectVideoVersion(pairCandidate, candidateGroups.flatten(), target)
+        ?.let { if (searchFailed) it.copy(cacheable = false) else it }
     if (selection != null) {
         Log.d(TAG, selection.logLine(song.videoId, queries.size))
         if (selection.cacheable) {
