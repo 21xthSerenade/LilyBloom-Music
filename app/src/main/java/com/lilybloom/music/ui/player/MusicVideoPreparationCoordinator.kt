@@ -730,6 +730,8 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
 
 /** Audio reversal returns the session to speculative policy for its mode. */
 internal fun MusicVideoEngine.onAudioReversal() {
+    qualityUpgradeJob?.cancel()
+    qualityUpgradeJob = null
     preparationForeground = false
     alignmentTappedVideoId = null
     recordPreparation(

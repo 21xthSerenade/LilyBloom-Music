@@ -21,8 +21,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal fun MusicVideoEngine.load(videoId: String) {
-    if (activatePreparedVideo(videoId)) return
+internal fun MusicVideoEngine.load(videoId: String, requireExactCap: Boolean = false) {
+    if (!requireExactCap && activatePreparedVideo(videoId)) return
     oneTimeSongChanged(videoId)
     unload()
     val generation = loadGeneration
@@ -46,8 +46,8 @@ internal fun MusicVideoEngine.load(videoId: String) {
     diag(videoId, "resolving", "asking InnerTubeX for a video stream")
     loadJob = scope.launch {
         val stream = try {
-            reusableCachedStream(videoId, cap)
-                ?: resolveSingleFlight(videoId, cap).await()
+            reusableCachedStream(videoId, cap, allowLowerForeground = !requireExactCap)
+                ?: resolveSingleFlight(videoId, cap, allowLowerForeground = !requireExactCap).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: StreamResolveException) {
@@ -522,6 +522,7 @@ internal fun MusicVideoEngine.cachedStream(videoId: String, cap: Int): InnerTube
 internal fun MusicVideoEngine.reusableCachedStream(
     videoId: String,
     cap: Int,
+    allowLowerForeground: Boolean = preparationForeground,
 ): InnerTubeXResolver.VideoStream? {
     val freshCaps = streams.keys
         .filter { it.first == videoId }
@@ -531,7 +532,7 @@ internal fun MusicVideoEngine.reusableCachedStream(
         freshCaps,
         cap,
         _quality.value.held,
-        preparationForeground,
+        allowLowerForeground,
     ) ?: return null
     if (reuseCap != cap) {
         recordPreparation(
@@ -559,6 +560,8 @@ internal fun MusicVideoEngine.unload() {
     frameConfirmationJob = null
     loadJob?.cancel()
     loadJob = null
+    qualityUpgradeJob?.cancel()
+    qualityUpgradeJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
     syncJob?.cancel()

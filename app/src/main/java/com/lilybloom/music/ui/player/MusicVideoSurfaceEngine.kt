@@ -201,12 +201,12 @@ internal fun MusicVideoEngine.repaint() {
 
 /** 480p adaptive start may rise only after stable buffer and throughput. */
 internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(id: String, generation: Int) {
-    if (loadedCap != METERED_HEIGHT || _quality.value.held != null || capFor(id) <= loadedCap) return
+    if (loadedCap != METERED_HEIGHT || capFor(id) <= loadedCap) return
     qualityUpgradeJob?.cancel()
     qualityUpgradeJob = scope.launch {
         delay(15_000L)
         val exo = player ?: return@launch
-        if (generation != loadGeneration || loadedId != id || surfaces.isEmpty()) return@launch
+        if (generation != loadGeneration || loadedId != id || surfaces.isEmpty() || !preparationForeground) return@launch
         val throughput = freshWarmThroughputKbps(
             lastWarmThroughputKbps,
             lastWarmThroughputAtMs,
@@ -223,6 +223,6 @@ internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(id: String, generat
         stepDown.remove(id)
         // Bypass prepared activation for this one deliberate quality reload.
         loadedStream = null
-        load(id)
+        load(id, requireExactCap = true)
     }
 }

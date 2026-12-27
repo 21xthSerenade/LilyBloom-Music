@@ -70,8 +70,9 @@ private val videoResolverGate = Semaphore(2)
 internal fun MusicVideoEngine.resolveSingleFlight(
     videoId: String,
     cap: Int,
+    allowLowerForeground: Boolean = preparationForeground,
 ): Deferred<InnerTubeXResolver.VideoStream?> {
-    reusableCachedStream(videoId, cap)?.let { stream ->
+    reusableCachedStream(videoId, cap, allowLowerForeground)?.let { stream ->
         return scope.async { stream }
     }
     resolveInFlight.find { (id, inFlightCap) ->
@@ -79,7 +80,7 @@ internal fun MusicVideoEngine.resolveSingleFlight(
             listOf(inFlightCap),
             cap,
             _quality.value.held,
-            preparationForeground,
+            allowLowerForeground,
         ) != null
     }?.let { return it }
     val epoch = resolveEpoch

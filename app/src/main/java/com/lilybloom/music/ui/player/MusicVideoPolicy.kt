@@ -111,7 +111,7 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     }
     val song = if (surfaces.isEmpty()) null else wanted(raw)
     if (song == null) {
-        if (raw == null && surfaces.isNotEmpty() && preparationForeground) {
+        if (raw == null && preparationForeground) {
             onAudioReversal()
         }
         val preparedForAudio = preparationCandidate?.videoId == loadedId &&
@@ -123,6 +123,7 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         val cap = capFor(song.videoId)
         when {
             cap == loadedCap -> startSync()
+            preparationForeground && _quality.value.held != null && cap > loadedCap -> load(song.videoId, requireExactCap = true)
             preparationForeground && loadedCap in METERED_HEIGHT until cap &&
                 sourceIsCurrent() -> {
                 scheduleAdaptiveQualityUpgrade(song.videoId, loadGeneration)
@@ -228,13 +229,15 @@ internal fun videoPreparationCap(
         minOf(MusicVideoEngine.METERED_HEIGHT, stepDownCeiling ?: MusicVideoEngine.METERED_HEIGHT)
 }
 
+internal fun MusicVideoEngine.isLowRamDevice(): Boolean =
+    appContext?.getSystemService(ActivityManager::class.java)?.isLowRamDevice ?: true
+
 internal fun MusicVideoEngine.currentVideoQualityMode(
     lowRam: Boolean? = null,
 ): VideoQualityMode = effectiveVideoQualityMode(
     metered = AppSettings.meteredConnection.value,
     selected = AppSettings.videoQualityCellular.value,
-    lowRam = lowRam ?: appContext?.getSystemService(ActivityManager::class.java)
-        ?.isLowRamDevice == true,
+    lowRam = lowRam ?: isLowRamDevice(),
     measuredThroughputKbps = freshWarmThroughputKbps(
         lastWarmThroughputKbps,
         lastWarmThroughputAtMs,
@@ -261,7 +264,7 @@ internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean
         return MINI_HEIGHT
     }
     val mode = currentVideoQualityMode()
-    val cap = if (preparationForeground) {
+    val foregroundCap = if (preparationForeground) {
         adaptiveInitialVideoCap(
             held = _quality.value.held,
             stepDownCeiling = stepDown[videoId],
@@ -274,6 +277,11 @@ internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean
         )
     } else {
         preparationCapFor(videoId, mode)
+    }
+    val cap = if (preparationForeground && _quality.value.held == null && isLowRamDevice()) {
+        minOf(foregroundCap, METERED_HEIGHT)
+    } else {
+        foregroundCap
     }
     if (cap != AUTO_HEIGHT && _quality.value.held == null) {
         recordPreparation(
