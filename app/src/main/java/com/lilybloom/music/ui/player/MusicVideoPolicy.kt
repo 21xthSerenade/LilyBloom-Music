@@ -7,6 +7,7 @@ import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.ui.player.MusicVideoDiagnosticsUi
@@ -178,25 +179,90 @@ internal fun adaptiveInitialVideoCap(
     }
 }
 
+/** Metered choice, with Wi-Fi high and weak or low-RAM high reduced to medium. */
+internal fun effectiveVideoQualityMode(
+    metered: Boolean?,
+    selected: VideoQualityMode,
+    lowRam: Boolean = false,
+    measuredThroughputKbps: Long? = null,
+): VideoQualityMode {
+    val weak = measuredThroughputKbps != null && measuredThroughputKbps in 1L until 2_500L
+    return when (metered) {
+        false -> if (lowRam || weak) VideoQualityMode.MEDIUM else VideoQualityMode.HIGH
+        true -> if (selected == VideoQualityMode.HIGH && (lowRam || weak)) {
+            VideoQualityMode.MEDIUM
+        } else {
+            selected
+        }
+        null -> VideoQualityMode.DATA_SAVER
+    }
+}
+
+/** Height prepared before a tap; medium and data saver never exceed 480p. */
+internal fun videoPreparationCap(
+    mode: VideoQualityMode,
+    held: Int?,
+    stepDownCeiling: Int?,
+    measuredThroughputKbps: Long?,
+): Int = when (mode) {
+    VideoQualityMode.HIGH -> adaptiveInitialVideoCap(
+        held = held,
+        stepDownCeiling = stepDownCeiling,
+        metered = false,
+        measuredThroughputKbps = measuredThroughputKbps,
+    )
+    VideoQualityMode.MEDIUM, VideoQualityMode.DATA_SAVER ->
+        minOf(MusicVideoEngine.METERED_HEIGHT, stepDownCeiling ?: MusicVideoEngine.METERED_HEIGHT)
+}
+
+internal fun MusicVideoEngine.currentVideoQualityMode(
+    lowRam: Boolean = false,
+): VideoQualityMode = effectiveVideoQualityMode(
+    metered = AppSettings.meteredConnection.value,
+    selected = AppSettings.videoQualityCellular.value,
+    lowRam = lowRam,
+    measuredThroughputKbps = freshWarmThroughputKbps(
+        lastWarmThroughputKbps,
+        lastWarmThroughputAtMs,
+        android.os.SystemClock.elapsedRealtime(),
+    ),
+)
+
+internal fun MusicVideoEngine.preparationCapFor(
+    videoId: String,
+    mode: VideoQualityMode,
+): Int = videoPreparationCap(
+    mode = mode,
+    held = _quality.value.held,
+    stepDownCeiling = stepDown[videoId],
+    measuredThroughputKbps = freshWarmThroughputKbps(
+        lastWarmThroughputKbps,
+        lastWarmThroughputAtMs,
+        android.os.SystemClock.elapsedRealtime(),
+    ),
+)
+
 internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean = false): Int {
     if (!ignoreMiniSurface && surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) {
         return MINI_HEIGHT
     }
-    val cap = adaptiveInitialVideoCap(
-        held = _quality.value.held,
-        stepDownCeiling = stepDown[videoId],
-        metered = AppSettings.meteredConnection.value == true,
-        measuredThroughputKbps = freshWarmThroughputKbps(
-            lastWarmThroughputKbps,
-            lastWarmThroughputAtMs,
-            android.os.SystemClock.elapsedRealtime(),
-        ),
-    )
+    val mode = currentVideoQualityMode()
+    val cap = if (preparationForeground && _quality.value.held != null) {
+        fullPlayerCap(
+            held = _quality.value.held,
+            stepDownCeiling = stepDown[videoId],
+            metered = false,
+            autoHeight = AUTO_HEIGHT,
+            meteredHeight = METERED_HEIGHT,
+        )
+    } else {
+        preparationCapFor(videoId, mode)
+    }
     if (cap != AUTO_HEIGHT && _quality.value.held == null) {
         recordPreparation(
             _preparation.value.readiness,
             "quality-decision",
-            "cap=${cap}p throughputKbps=$lastWarmThroughputKbps metered=${AppSettings.meteredConnection.value}",
+            "cap=${cap}p mode=$mode throughputKbps=$lastWarmThroughputKbps metered=${AppSettings.meteredConnection.value}",
             officialVideoId = videoId,
             cap = cap,
         )

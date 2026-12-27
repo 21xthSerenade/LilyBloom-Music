@@ -89,6 +89,19 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
+    fun `medium warm ranges stay small`() {
+        val ranges = oneTimeWarmRanges(
+            contentLength = 100L * 1024 * 1024,
+            positionMs = 90_000L,
+            durationMs = 180_000L,
+            headBytes = 512L * 1024,
+            rangeBytes = 1024L * 1024,
+        )
+        assertEquals(512L * 1024, ranges.first().second)
+        assertTrue(ranges.drop(1).all { it.second <= 1024L * 1024 })
+    }
+
+    @Test
     fun `prefetch generation is consumed once warmed, lifecycle unchanged`() {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
         val warmed = lifecycle.prefetchEntry("song", "720", 0L, ::key)

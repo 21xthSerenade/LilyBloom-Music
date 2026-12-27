@@ -24,6 +24,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -64,6 +65,8 @@ object MusicVideoEngine {
     internal var preparationJob: Job? = null
     internal var preparationStreamJob: Job? = null
     internal var preparationStreamVideoId: String? = null
+    internal var preparationStreamCap: Int = 0
+    internal var preparationStreamMode: com.lilybloom.music.data.settings.VideoQualityMode? = null
     internal var preparationForeground = false
     internal var preparationPausedAtMs = 0L
 
@@ -174,6 +177,14 @@ object MusicVideoEngine {
         }
         scope.launch {
             MusicOnlyPlayback.pictureChanges.drop(1).collect { refresh() }
+        }
+        scope.launch {
+            combine(
+                AppSettings.meteredConnection,
+                AppSettings.videoQualityCellular,
+            ) { metered, mode -> metered to mode }
+                .drop(1)
+                .collect { reapplyVideoPreparationPolicy() }
         }
     }
 

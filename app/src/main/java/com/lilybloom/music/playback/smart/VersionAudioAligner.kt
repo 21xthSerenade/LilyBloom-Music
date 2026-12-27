@@ -103,6 +103,14 @@ object VersionAudioAligner {
     fun isMeasuring(sourceVideoId: String, targetVideoId: String): Boolean =
         measurements[sourceVideoId to targetVideoId]?.isActive == true
 
+    /** Stops a speculative measurement when policy or track changes. */
+    fun cancelMeasurement(sourceVideoId: String, targetVideoId: String) {
+        val deferred = synchronized(measurementsLock) {
+            measurements.remove(sourceVideoId to targetVideoId)
+        }
+        deferred?.cancel()
+    }
+
     /**
      * The one measurement for a pair, shared by eager preparation and by
      * a tap that joins it: callers never start a second decode of the

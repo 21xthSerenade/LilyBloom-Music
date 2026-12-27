@@ -259,6 +259,11 @@ internal fun MusicVideoEngine.audioIsPlaying(): Boolean =
     controller?.isPlaying
         ?: (playbackDeckMatchesController() && playbackPlayer?.isPlaying == true)
 
+internal fun MusicVideoEngine.audioBuffering(): Boolean =
+    controller?.playbackState == androidx.media3.common.Player.STATE_BUFFERING ||
+        (playbackDeckMatchesController() &&
+            playbackPlayer?.playbackState == androidx.media3.common.Player.STATE_BUFFERING)
+
 /** Sets the one ExoPlayer on [stream]; eager preparation stays paused. */
 internal fun MusicVideoEngine.prepareResolvedStream(
     videoId: String,
@@ -385,7 +390,10 @@ internal fun MusicVideoEngine.startPreparedRangeFollower(
             ) {
                 return@launch
             }
-            if (!audioIsPlaying() || preparationForeground) continue
+            if (currentVideoQualityMode() !=
+                com.lilybloom.music.data.settings.VideoQualityMode.HIGH
+            ) return@launch
+            if (!audioIsPlaying() || audioBuffering() || preparationForeground) continue
             val position = audioPositionMs()
             if (shouldWarmVideoRange(lastCenter, position)) {
                 lastCenter = position

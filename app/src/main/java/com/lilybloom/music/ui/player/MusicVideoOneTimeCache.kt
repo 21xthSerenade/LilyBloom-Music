@@ -10,6 +10,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
+import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.playback.ChunkedDataSource
 import kotlinx.coroutines.CancellationException
@@ -180,16 +181,18 @@ internal fun oneTimeWarmRanges(
     contentLength: Long,
     positionMs: Long,
     durationMs: Long,
+    headBytes: Long = ONE_TIME_HEAD_BYTES,
+    rangeBytes: Long = ONE_TIME_RANGE_BYTES,
 ): List<Pair<Long, Long>> {
-    if (contentLength <= 0L) return listOf(0L to ONE_TIME_HEAD_BYTES)
+    if (contentLength <= 0L) return listOf(0L to headBytes)
     val ranges = ArrayList<Pair<Long, Long>>()
-    ranges += 0L to minOf(ONE_TIME_HEAD_BYTES, contentLength)
+    ranges += 0L to minOf(headBytes, contentLength)
     if (durationMs > 0L && positionMs > 0L) {
         val estimated = (contentLength.toDouble() * positionMs / durationMs).toLong()
-        val start = (estimated - ONE_TIME_RANGE_BYTES / 4)
+        val start = (estimated - rangeBytes / 4)
             .coerceIn(0L, maxOf(0L, contentLength - 1L))
             .let { it - it % ONE_TIME_ALIGN_BYTES }
-        val length = minOf(ONE_TIME_RANGE_BYTES, contentLength - start)
+        val length = minOf(rangeBytes, contentLength - start)
         if (length > 0L && ranges.none { start < it.first + it.second && it.first < start + length }) {
             ranges += start to length
         }
@@ -200,6 +203,8 @@ internal fun oneTimeWarmRanges(
 internal const val ONE_TIME_HEAD_BYTES = 2L * 1024 * 1024
 internal const val ONE_TIME_RANGE_BYTES = 4L * 1024 * 1024
 internal const val ONE_TIME_ALIGN_BYTES = 1024L * 1024
+internal const val MEDIUM_HEAD_BYTES = 512L * 1024
+internal const val MEDIUM_RANGE_BYTES = 1024L * 1024
 
 internal fun MusicVideoEngine.oneTimeIdentity(
     stream: InnerTubeXResolver.VideoStream,
@@ -253,7 +258,13 @@ internal fun MusicVideoEngine.oneTimeFirstFrame() {
     val fresh = oneTime.ready ?: return
     val stream = loadedStream ?: return
     if (!wasConsumed || fresh.videoId != stream.videoId) return
-    warmOneTime(fresh, stream)
+    when (currentVideoQualityMode()) {
+        VideoQualityMode.DATA_SAVER -> return
+        VideoQualityMode.MEDIUM ->
+            warmOneTime(fresh, stream, small = true)
+        VideoQualityMode.HIGH ->
+            warmOneTime(fresh, stream)
+    }
 }
 
 /** Actual upstream bytes reported by CacheWriter, never requested length. */
@@ -318,12 +329,19 @@ internal fun MusicVideoEngine.warmOneTime(
     entry: OneTimeVideoEntry,
     stream: InnerTubeXResolver.VideoStream,
     headOnly: Boolean = false,
+    small: Boolean = false,
 ) {
     oneTimeWarmJob?.cancel()
     val contentLength = Uri.parse(stream.url).getQueryParameter("clen")?.toLongOrNull() ?: 0L
     val position = if (headOnly) 0L else audioPositionMs()
     val duration = if (headOnly) 0L else audioDurationMs()
-    val ranges = oneTimeWarmRanges(contentLength, position, duration)
+    val ranges = oneTimeWarmRanges(
+        contentLength,
+        position,
+        duration,
+        headBytes = if (small) MEDIUM_HEAD_BYTES else ONE_TIME_HEAD_BYTES,
+        rangeBytes = if (small) MEDIUM_RANGE_BYTES else ONE_TIME_RANGE_BYTES,
+    )
     oneTimeWarmJob = scope.launch(Dispatchers.IO) {
         val warmStartedAt = android.os.SystemClock.elapsedRealtime()
         val networkBytes = WarmNetworkBytes()
@@ -442,8 +460,12 @@ internal fun isProgressiveVideoStream(stream: InnerTubeXResolver.VideoStream): B
 internal fun MusicVideoEngine.prefetchWarmHead(
     stream: InnerTubeXResolver.VideoStream,
     cap: Int,
+    small: Boolean = false,
 ) {
     if (!isProgressiveVideoStream(stream)) return
+    if (currentVideoQualityMode() ==
+        VideoQualityMode.DATA_SAVER
+    ) return
     // A held generation from a previous song is stale; song change
     // prunes it through the same lifecycle a load would.
     if (oneTime.active == null && oneTime.heldVideoId() != stream.videoId) {
@@ -455,7 +477,7 @@ internal fun MusicVideoEngine.prefetchWarmHead(
         nowMs = System.currentTimeMillis(),
     ) { nextOneTimeKey(stream.videoId, cap) } ?: return
     TrackLog.d(TAG, "one-time video cache prefetch warming head", about = stream.videoId)
-    warmOneTime(entry, stream, headOnly = true)
+    warmOneTime(entry, stream, headOnly = !small, small = small)
 }
 
 
@@ -466,6 +488,10 @@ internal fun MusicVideoEngine.warmPreparedRange(
     force: Boolean,
 ) {
     if (!isProgressiveVideoStream(stream)) return
+    val mode = currentVideoQualityMode()
+    if (mode == VideoQualityMode.DATA_SAVER &&
+        surfaces.isEmpty()
+    ) return
     val entry = oneTime.active?.takeIf {
         it.videoId == stream.videoId && it.identity == oneTimeIdentity(stream, cap)
     } ?: return
@@ -476,5 +502,10 @@ internal fun MusicVideoEngine.warmPreparedRange(
         officialVideoId = stream.videoId,
         cap = cap,
     )
-    warmOneTime(entry, stream, headOnly = false)
+    warmOneTime(
+        entry,
+        stream,
+        headOnly = false,
+        small = mode == VideoQualityMode.MEDIUM,
+    )
 }

@@ -44,6 +44,14 @@ internal class SingleFlight<K, V>(private val scope: CoroutineScope) {
 
     fun clear() = synchronized(inFlight) { inFlight.clear() }
 
+    fun cancelWhere(predicate: (K) -> Boolean) {
+        val jobs = synchronized(inFlight) {
+            val keys = inFlight.keys.filter(predicate)
+            keys.mapNotNull { inFlight.remove(it) }
+        }
+        jobs.forEach { it.cancel() }
+    }
+
     fun find(predicate: (K) -> Boolean): Deferred<V>? = synchronized(inFlight) {
         inFlight.entries.firstOrNull { predicate(it.key) }?.value
     }
@@ -84,6 +92,10 @@ internal fun MusicVideoEngine.resolveSingleFlight(
             }
         }
     }
+}
+
+internal fun MusicVideoEngine.cancelVideoResolve(videoId: String) {
+    resolveInFlight.cancelWhere { it.first == videoId }
 }
 
 /**
@@ -262,7 +274,11 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
  * Video tap asks again and reports honestly.
  */
 fun MusicVideoEngine.prefetch(videoId: String): kotlinx.coroutines.Job {
-    val cap = capFor(videoId, ignoreMiniSurface = true)
+    val mode = currentVideoQualityMode()
+    if (mode == com.lilybloom.music.data.settings.VideoQualityMode.DATA_SAVER) {
+        return scope.launch { }
+    }
+    val cap = preparationCapFor(videoId, mode)
     recordPreparation(
         VideoReadiness.CANDIDATE_FOUND,
         "video-candidate-found",
@@ -271,7 +287,7 @@ fun MusicVideoEngine.prefetch(videoId: String): kotlinx.coroutines.Job {
         cap = cap,
     )
     cachedStream(videoId, cap)?.let { stream ->
-        if (stream.aspect >= MIN_VIDEO_ASPECT) prefetchWarmHead(stream, cap)
+        if (stream.aspect >= MIN_VIDEO_ASPECT) prefetchWarmHead(stream, cap, small = mode == com.lilybloom.music.data.settings.VideoQualityMode.MEDIUM)
         return scope.launch { }
     }
     val flight = resolveSingleFlight(videoId, cap)
@@ -286,7 +302,11 @@ fun MusicVideoEngine.prefetch(videoId: String): kotlinx.coroutines.Job {
             null
         }
         if (stream != null && stream.aspect >= MIN_VIDEO_ASPECT) {
-            prefetchWarmHead(stream, cap)
+            prefetchWarmHead(
+                stream,
+                cap,
+                small = mode == com.lilybloom.music.data.settings.VideoQualityMode.MEDIUM,
+            )
         }
     }
 }

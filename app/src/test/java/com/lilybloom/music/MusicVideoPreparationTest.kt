@@ -3,7 +3,10 @@ package com.lilybloom.music
 import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
+import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.ui.player.adaptiveInitialVideoCap
+import com.lilybloom.music.ui.player.effectiveVideoQualityMode
+import com.lilybloom.music.ui.player.videoPreparationCap
 import com.lilybloom.music.ui.player.reusableStreamCap
 import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
 import com.lilybloom.music.ui.player.shouldWarmVideoRange
@@ -199,5 +202,57 @@ class MusicVideoResourcePolicyTest {
         org.junit.Assert.assertEquals(warm, videoPreparationLevel(false, false, 1_000L, false))
         org.junit.Assert.assertEquals(cache, videoPreparationLevel(false, false, 60_000L, false))
         org.junit.Assert.assertEquals(full, videoPreparationLevel(true, false, 60_000L, true))
+    }
+}
+
+
+class VideoQualityPolicyTest {
+    @Test
+    fun `wifi is high and metered keeps selected mode`() {
+        assertEquals(
+            VideoQualityMode.HIGH,
+            effectiveVideoQualityMode(false, VideoQualityMode.DATA_SAVER),
+        )
+        assertEquals(
+            VideoQualityMode.DATA_SAVER,
+            effectiveVideoQualityMode(true, VideoQualityMode.DATA_SAVER),
+        )
+        assertEquals(
+            VideoQualityMode.MEDIUM,
+            effectiveVideoQualityMode(true, VideoQualityMode.MEDIUM),
+        )
+        assertEquals(
+            VideoQualityMode.HIGH,
+            effectiveVideoQualityMode(true, VideoQualityMode.HIGH),
+        )
+        assertEquals(
+            VideoQualityMode.DATA_SAVER,
+            effectiveVideoQualityMode(null, VideoQualityMode.HIGH),
+        )
+    }
+
+    @Test
+    fun `weak network and low ram reduce high to medium`() {
+        assertEquals(
+            VideoQualityMode.MEDIUM,
+            effectiveVideoQualityMode(false, VideoQualityMode.HIGH, measuredThroughputKbps = 1_800L),
+        )
+        assertEquals(
+            VideoQualityMode.MEDIUM,
+            effectiveVideoQualityMode(true, VideoQualityMode.HIGH, lowRam = true),
+        )
+        assertEquals(
+            VideoQualityMode.DATA_SAVER,
+            effectiveVideoQualityMode(true, VideoQualityMode.DATA_SAVER, lowRam = true),
+        )
+    }
+
+    @Test
+    fun `preparation caps match mode`() {
+        assertEquals(720, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, null, null, 1_800L))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, 1080, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, 1080, null, null))
+        assertEquals(360, videoPreparationCap(VideoQualityMode.MEDIUM, null, 360, null))
     }
 }
