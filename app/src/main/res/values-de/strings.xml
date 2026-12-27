@@ -906,11 +906,8 @@
 
     <string name="brand_account">Markenkonto</string>
 
-    <string name="card_plays_format">%1$s Wiedergaben</string>
 
-    <string name="card_songs_format">%1$s Titel</string>
 
-    <string name="card_views_format">%1$s Aufrufe</string>
 
     <string name="channel_session_unavailable">Noch keine Sitzung — bitte zuerst YouTube Music öffnen</string>
 

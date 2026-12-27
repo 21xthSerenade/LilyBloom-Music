@@ -144,10 +144,6 @@
     <string name="this_phone">Este teléfono</string>
     <string name="albums">Álbumes</string>
     <string name="artists">Artistas</string>
-    <string name="card_plays_format">%1$s reproducciones</string>
-    <string name="card_song_format">%1$s canción</string>
-    <string name="card_songs_format">%1$s canciones</string>
-    <string name="card_views_format">%1$s vistas</string>
     <string name="clear_search">Borrar búsqueda</string>
     <string name="downloaded">Descargada</string>
     <string name="explore">Explorar</string>
@@ -373,4 +369,19 @@
     <string name="category_country_americana">Country y Americana</string>
     <string name="shelf_forever_favorites">¡Favoritos de siempre!</string>
     <string name="search_videos">Videos</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s canción</item>
+        <item quantity="many">%1$s canciones</item>
+        <item quantity="other">%1$s canciones</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s reproducción</item>
+        <item quantity="many">%1$s reproducciones</item>
+        <item quantity="other">%1$s reproducciones</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s vista</item>
+        <item quantity="many">%1$s vistas</item>
+        <item quantity="other">%1$s vistas</item>
+    </plurals>
 </resources>

@@ -144,10 +144,6 @@
     <string name="this_phone">Этот телефон</string>
     <string name="albums">Альбомы</string>
     <string name="artists">Исполнители</string>
-    <string name="card_plays_format">%1$s прослушиваний</string>
-    <string name="card_song_format">%1$s трек</string>
-    <string name="card_songs_format">%1$s треков</string>
-    <string name="card_views_format">%1$s просмотров</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="downloaded">Загружено</string>
     <string name="explore">Обзор</string>
@@ -373,4 +369,22 @@
     <string name="category_country_americana">Кантри и американа</string>
     <string name="shelf_forever_favorites">Любимое навсегда!</string>
     <string name="search_videos">Видео</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s трек</item>
+        <item quantity="few">%1$s трека</item>
+        <item quantity="many">%1$s треков</item>
+        <item quantity="other">%1$s трека</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s прослушивание</item>
+        <item quantity="few">%1$s прослушивания</item>
+        <item quantity="many">%1$s прослушиваний</item>
+        <item quantity="other">%1$s прослушивания</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s просмотр</item>
+        <item quantity="few">%1$s просмотра</item>
+        <item quantity="many">%1$s просмотров</item>
+        <item quantity="other">%1$s просмотра</item>
+    </plurals>
 </resources>

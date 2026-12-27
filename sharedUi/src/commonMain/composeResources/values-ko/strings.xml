@@ -147,10 +147,6 @@
     <string name="this_phone">이 휴대전화</string>
     <string name="albums">앨범</string>
     <string name="artists">아티스트</string>
-    <string name="card_plays_format">재생 %1$s회</string>
-    <string name="card_song_format">%1$s곡</string>
-    <string name="card_songs_format">%1$s곡</string>
-    <string name="card_views_format">조회 %1$s회</string>
     <string name="clear_search">검색 지우기</string>
     <string name="downloaded">다운로드 완료</string>
     <string name="explore">탐색</string>
@@ -374,4 +370,13 @@
     <string name="category_country_americana">컨트리와 아메리카나</string>
     <string name="shelf_forever_favorites">영원한 즐겨찾기!</string>
     <string name="search_videos">동영상</string>
+    <plurals name="card_song_count">
+        <item quantity="other">%1$s곡</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="other">재생 %1$s회</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="other">조회 %1$s회</item>
+    </plurals>
 </resources>

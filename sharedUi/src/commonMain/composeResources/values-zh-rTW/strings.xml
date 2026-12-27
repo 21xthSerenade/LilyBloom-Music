@@ -144,10 +144,6 @@
     <string name="this_phone">這支手機</string>
     <string name="albums">專輯</string>
     <string name="artists">藝人</string>
-    <string name="card_plays_format">%1$s 次播放</string>
-    <string name="card_song_format">%1$s 首歌曲</string>
-    <string name="card_songs_format">%1$s 首歌曲</string>
-    <string name="card_views_format">%1$s 次觀看</string>
     <string name="clear_search">清除搜尋</string>
     <string name="downloaded">已下載</string>
     <string name="explore">探索</string>
@@ -373,4 +369,13 @@
     <string name="category_country_americana">鄉村與 Americana</string>
     <string name="shelf_forever_favorites">永遠的最愛！</string>
     <string name="search_videos">影片</string>
+    <plurals name="card_song_count">
+        <item quantity="other">%1$s 首歌曲</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="other">%1$s 次播放</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="other">%1$s 次觀看</item>
+    </plurals>
 </resources>

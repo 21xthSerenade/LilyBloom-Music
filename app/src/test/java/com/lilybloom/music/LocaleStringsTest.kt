@@ -104,9 +104,11 @@ class LocaleStringsTest(private val tag: String) {
 
         /** Plural categories a locale must provide. */
         private fun requiredQuantities(tag: String): Set<String> = when (tag) {
-            // Arabic has all six CLDR categories.
+            // CLDR categories per offered language.
             "ar" -> setOf("zero", "one", "two", "few", "many", "other")
-            "nl" -> setOf("one", "other")
+            "pl", "ru" -> setOf("one", "few", "many", "other")
+            "es", "fr", "it", "pt" -> setOf("one", "many", "other")
+            "de", "hi", "nl", "sv", "tr" -> setOf("one", "other")
             else -> setOf("other")
         }
     }

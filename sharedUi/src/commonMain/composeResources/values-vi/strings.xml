@@ -144,10 +144,6 @@
     <string name="this_phone">Điện thoại này</string>
     <string name="albums">Album</string>
     <string name="artists">Nghệ sĩ</string>
-    <string name="card_plays_format">%1$s lượt phát</string>
-    <string name="card_song_format">%1$s bài hát</string>
-    <string name="card_songs_format">%1$s bài hát</string>
-    <string name="card_views_format">%1$s lượt xem</string>
     <string name="clear_search">Xóa tìm kiếm</string>
     <string name="downloaded">Đã tải</string>
     <string name="explore">Khám phá</string>
@@ -373,4 +369,13 @@
     <string name="category_country_americana">Country &amp; Americana</string>
     <string name="shelf_forever_favorites">Yêu thích mãi mãi!</string>
     <string name="search_videos">Video</string>
+    <plurals name="card_song_count">
+        <item quantity="other">%1$s bài hát</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="other">%1$s lượt phát</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="other">%1$s lượt xem</item>
+    </plurals>
 </resources>

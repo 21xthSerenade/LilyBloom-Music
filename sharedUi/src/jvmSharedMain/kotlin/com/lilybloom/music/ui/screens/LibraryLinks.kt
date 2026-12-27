@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -249,10 +250,7 @@ private fun LibraryLinkTile(
             )
             Text(
                 text = link.count?.let {
-                    stringResource(
-                        if (it == 1) Res.string.card_song_format else Res.string.card_songs_format,
-                        it.toString(),
-                    )
+                    pluralStringResource(Res.plurals.card_song_count, it, it.toString())
                 } ?: link.item.subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (image != null) Color.White.copy(alpha = 0.82f)

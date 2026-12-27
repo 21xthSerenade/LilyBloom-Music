@@ -144,10 +144,6 @@
     <string name="this_phone">Bu telefon</string>
     <string name="albums">Albümler</string>
     <string name="artists">Sanatçılar</string>
-    <string name="card_plays_format">%1$s oynatma</string>
-    <string name="card_song_format">%1$s şarkı</string>
-    <string name="card_songs_format">%1$s şarkı</string>
-    <string name="card_views_format">%1$s görüntüleme</string>
     <string name="clear_search">Aramayı temizle</string>
     <string name="downloaded">İndirildi</string>
     <string name="explore">Keşfet</string>
@@ -373,4 +369,16 @@
     <string name="category_country_americana">Country ve Americana</string>
     <string name="shelf_forever_favorites">Sonsuza dek favoriler!</string>
     <string name="search_videos">Videolar</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s şarkı</item>
+        <item quantity="other">%1$s şarkı</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s oynatma</item>
+        <item quantity="other">%1$s oynatma</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s görüntüleme</item>
+        <item quantity="other">%1$s görüntüleme</item>
+    </plurals>
 </resources>

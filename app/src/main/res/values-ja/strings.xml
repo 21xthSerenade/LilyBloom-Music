@@ -1001,11 +1001,8 @@
 
     <string name="subscriptions">登録チャンネル</string>
 
-    <string name="card_views_format">%1$s 回視聴</string>
 
-    <string name="card_plays_format">%1$s 回再生</string>
 
-    <string name="card_songs_format">%1$s 曲</string>
 
 
     <plurals name="track_count_plural">

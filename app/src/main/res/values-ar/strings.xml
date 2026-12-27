@@ -1396,9 +1396,6 @@
     <string name="shelf_trending">رائج</string>
     <string name="shelf_recents">العناصر الأخيرة</string>
     <string name="subscriptions">الاشتراكات</string>
-    <string name="card_views_format">‏%1$s مشاهدة</string>
-    <string name="card_plays_format">‏%1$s مرة تشغيل</string>
-    <string name="card_songs_format">‏%1$s أغنية</string>
     <string name="source_needs_lossless_output">يحتاج إلى إخراج بلا فقدان · استخدم جهازًا يدعم الصوت بلا فقدان</string>
     <string name="source_needs_lossless_bt_codec">يحتاج إلى إخراج بلا فقدان · Bluetooth على %1$s؛ استخدم جهازًا يدعم الصوت بلا فقدان</string>
     <string name="bt_codec_upgrade_title">التبديل إلى %1$s</string>

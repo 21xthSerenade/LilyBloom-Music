@@ -1399,11 +1399,8 @@
     <string name="subscriptions">Subscriptions</string>
 
 
-    <string name="card_views_format">%1$s views</string>
 
-    <string name="card_plays_format">%1$s plays</string>
 
-    <string name="card_songs_format">%1$s songs</string>
 
     <string name="source_needs_lossless_output">Needs a lossless output · use a lossless supported device</string>
     <string name="source_needs_lossless_bt_codec">Needs a lossless output · Bluetooth is on %1$s; use a lossless supported device</string>

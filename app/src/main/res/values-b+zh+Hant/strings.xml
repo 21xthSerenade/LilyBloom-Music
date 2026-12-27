@@ -885,11 +885,8 @@
 
     <string name="brand_account">品牌賬號</string>
 
-    <string name="card_plays_format">%1$s 次播放</string>
 
-    <string name="card_songs_format">%1$s 首歌曲</string>
 
-    <string name="card_views_format">%1$s 次觀看</string>
 
     <string name="channel_session_unavailable">該頁面暫無會話 — 請先開啟 YouTube Music</string>
 

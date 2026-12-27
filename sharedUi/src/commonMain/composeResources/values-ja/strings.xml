@@ -144,10 +144,6 @@
     <string name="this_phone">このスマートフォン</string>
     <string name="albums">アルバム</string>
     <string name="artists">アーティスト</string>
-    <string name="card_plays_format">%1$s 回再生</string>
-    <string name="card_song_format">%1$s 曲</string>
-    <string name="card_songs_format">%1$s 曲</string>
-    <string name="card_views_format">%1$s 回視聴</string>
     <string name="clear_search">検索をクリア</string>
     <string name="downloaded">ダウンロード済み</string>
     <string name="explore">見つける</string>
@@ -373,4 +369,13 @@
     <string name="category_country_americana">カントリー＆アメリカーナ</string>
     <string name="shelf_forever_favorites">ずっとお気に入り！</string>
     <string name="search_videos">ビデオ</string>
+    <plurals name="card_song_count">
+        <item quantity="other">%1$s 曲</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="other">%1$s 回再生</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="other">%1$s 回視聴</item>
+    </plurals>
 </resources>

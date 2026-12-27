@@ -162,10 +162,6 @@
     <string name="this_phone">Deze telefoon</string>
     <string name="albums">Albums</string>
     <string name="artists">Artiesten</string>
-    <string name="card_plays_format">%1$s afspeelbeurten</string>
-    <string name="card_song_format">%1$s nummer</string>
-    <string name="card_songs_format">%1$s nummers</string>
-    <string name="card_views_format">%1$s weergaven</string>
     <string name="clear_search">Zoekopdracht wissen</string>
     <string name="downloaded">Gedownload</string>
     <string name="explore">Ontdekken</string>
@@ -373,4 +369,16 @@
     <string name="category_country_americana">Country &amp; Americana</string>
     <string name="shelf_forever_favorites">Voor altijd favoriet!</string>
     <string name="search_videos">Video\'s</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s nummer</item>
+        <item quantity="other">%1$s nummers</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s afspeelbeurt</item>
+        <item quantity="other">%1$s afspeelbeurten</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s weergave</item>
+        <item quantity="other">%1$s weergaven</item>
+    </plurals>
 </resources>

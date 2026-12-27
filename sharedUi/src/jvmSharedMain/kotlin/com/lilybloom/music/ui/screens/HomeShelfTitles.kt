@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.screens
 
 import com.lilybloom.music.sharedui.resources.*
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -120,23 +121,66 @@ fun localizeShelfTitle(title: String): String {
 @Composable
 internal fun localizeShelfSubtitle(subtitle: String): String {
     val trimmed = subtitle.trim()
+    val lower = trimmed.lowercase(Locale.ROOT)
     return when {
-        trimmed.equals("TOP TUNES RIGHT NOW", ignoreCase = true) ||
-            trimmed.equals("Top tunes right now", ignoreCase = true) ||
-            trimmed.equals("Giai điệu hàng đầu hiện nay", ignoreCase = true) ||
-            trimmed.equals("注目の曲", ignoreCase = true) ->
-            stringResource(Res.string.shelf_top_tunes_right_now)
-        trimmed.equals("From the community", ignoreCase = true) ||
-            trimmed.equals("Từ cộng đồng", ignoreCase = true) ||
-            trimmed.equals("コミュニティより", ignoreCase = true) ->
-            stringResource(Res.string.shelf_from_the_community)
-        trimmed.equals("YouTube Charts", ignoreCase = true) ||
-            trimmed.equals("Bảng xếp hạng YouTube", ignoreCase = true) ||
-            trimmed.equals("YouTube チャート", ignoreCase = true) ->
-            stringResource(Res.string.shelf_youtube_charts)
+        lower in TOP_TUNES_LABELS -> stringResource(Res.string.shelf_top_tunes_right_now)
+        lower in FROM_COMMUNITY_LABELS -> stringResource(Res.string.shelf_from_the_community)
+        lower in YOUTUBE_CHARTS_LABELS -> stringResource(Res.string.shelf_youtube_charts)
         else -> subtitle
     }
 }
+
+private val TOP_TUNES_LABELS = setOf(
+    "top tunes right now", "giai điệu hàng đầu hiện nay", "注目の曲",
+    "أفضل الألحان الآن", "angesagte titel", "temas del momento",
+    "morceaux incontournables", "इस समय के ट्रेंडिंग गाने", "lagu populer saat ini",
+    "brani del momento", "현재 인기 음악", "topnummers op dit moment",
+    "najpopularniejsze teraz", "mais ouvidas do momento", "главные треки прямо сейчас",
+    "topplåtar just nu", "เพลงยอดนิยมตอนนี้", "şu anın popüler parçaları",
+    "当前热门金曲", "當前熱門金曲",
+)
+
+private val FROM_COMMUNITY_LABELS = setOf(
+    "from the community", "từ cộng đồng", "コミュニティより", "من المجتمع",
+    "aus der community", "de la comunidad", "de la communauté", "कम्युनिटी से",
+    "dari komunitas", "dalla community", "커뮤니티 제공", "uit de community",
+    "od społeczności", "da comunidade", "от сообщества", "från communityn",
+    "จากชุมชน", "topluluktan", "来自社区", "來自社群",
+)
+
+private val YOUTUBE_CHARTS_LABELS = setOf(
+    "youtube charts", "bảng xếp hạng youtube", "youtube チャート",
+    "تصنيفات youtube", "youtube-charts", "listas de youtube",
+    "classements youtube", "youtube चार्ट्स", "tangga lagu youtube",
+    "classifiche di youtube", "youtube 차트", "youtube-hitlijsten",
+    "listy przebojów youtube", "paradas do youtube", "чарты youtube",
+    "youtube-topplistor", "youtube listeleri", "youtube 排行榜",
+)
+
+private val SONG_LABELS = setOf(
+    "song", "titre", "morceau", "canción", "brano", "titel", "nummer",
+    "utwór", "låt", "şarkı", "música", "lagu", "bài hát", "เพลง", "曲",
+    "歌曲", "음악", "गाना", "أغنية", "трек",
+)
+
+private val SINGLE_LABELS = setOf(
+    "single", "sencillo", "singolo", "singiel", "singel", "tekli",
+    "シングル", "싱글", "单曲", "單曲", "ซิงเกิล", "đĩa đơn", "सिंगल",
+    "أغنية منفردة", "сингл",
+)
+
+private val CHART_LABELS = setOf(
+    "chart", "charts", "classement", "lista de éxitos", "classifica",
+    "hitlijst", "listy przebojów", "topplista", "liste", "parada",
+    "tangga lagu", "bảng xếp hạng", "チャート", "차트", "排行榜",
+    "ชาร์ต", "चार्ट", "تصنيف", "чарты",
+)
+
+private val PLAYLIST_LABELS = setOf(
+    "playlist", "lista de reproducción", "danh sách phát", "プレイリスト",
+    "재생목록", "afspeellijst", "playlista", "spellista", "çalma listesi",
+    "เพลย์ลิสต์", "प्लेलिस्ट", "قائمة تشغيل", "плейлист", "播放列表",
+)
 
 @Composable
 internal fun localizeCardSubtitle(subtitle: String): String {
@@ -149,32 +193,83 @@ internal fun localizeCardSubtitle(subtitle: String): String {
     val playlistLabel = stringResource(Res.string.playlist)
     val localizedParts = parts.map { part ->
         val trimmed = part.trim()
-        val viewsCount = cardCount(trimmed, listOf(" views", " view", " lượt xem", " 回視聴", "回視聴"))
-        val playsCount = cardCount(trimmed, listOf(" plays", " play", " lượt phát", " 回再生", "回再生"))
-        val songsCount = cardCount(trimmed, listOf(" songs", " song", " bài hát", " 曲", "曲"))
+        val lower = trimmed.lowercase(Locale.ROOT)
+        val viewsCount = cardCount(trimmed, VIEW_SUFFIXES)
+            ?: prefixedCount(trimmed, listOf("조회 " to "회", "ดู " to " ครั้ง"))
+        val playsCount = cardCount(trimmed, PLAY_SUFFIXES)
+            ?: prefixedCount(trimmed, listOf("재생 " to "회", "เล่น " to " ครั้ง"))
+        val songsCount = cardCount(trimmed, SONG_SUFFIXES)
         when {
-            trimmed.equals("Song", ignoreCase = true) || trimmed.equals("Titre", ignoreCase = true) ||
-                trimmed.equals("Bài hát", ignoreCase = true) || trimmed.equals("曲", ignoreCase = true) -> songLabel
-            trimmed.equals("Single", ignoreCase = true) || trimmed.equals("Đĩa đơn", ignoreCase = true) ||
-                trimmed.equals("シングル", ignoreCase = true) -> singleLabel
-            trimmed.equals("Chart", ignoreCase = true) || trimmed.equals("Bảng xếp hạng", ignoreCase = true) ||
-                trimmed.equals("チャート", ignoreCase = true) -> chartLabel
-            trimmed.equals("Playlist", ignoreCase = true) || trimmed.equals("Danh sách phát", ignoreCase = true) ||
-                trimmed.equals("再生リスト", ignoreCase = true) -> playlistLabel
-            viewsCount != null -> stringResource(Res.string.card_views_format, viewsCount)
-            playsCount != null -> stringResource(Res.string.card_plays_format, playsCount)
-            songsCount != null -> {
-                val count = songsCount
-                val singular = count.replace(",", "").replace(" ", "") in setOf("1", "1.0")
-                stringResource(
-                    if (singular) Res.string.card_song_format else Res.string.card_songs_format,
-                    count,
-                )
-            }
+            lower in SONG_LABELS -> songLabel
+            lower in SINGLE_LABELS -> singleLabel
+            lower in CHART_LABELS -> chartLabel
+            lower in PLAYLIST_LABELS -> playlistLabel
+            viewsCount != null -> pluralStringResource(
+                Res.plurals.card_view_count, pluralQuantity(viewsCount), viewsCount,
+            )
+            playsCount != null -> pluralStringResource(
+                Res.plurals.card_play_count, pluralQuantity(playsCount), playsCount,
+            )
+            songsCount != null -> pluralStringResource(
+                Res.plurals.card_song_count, pluralQuantity(songsCount), songsCount,
+            )
+            // Unknown parts are titles or proper names: keep them as sent.
             else -> part
         }
     }
     return localizedParts.joinToString(delimiter)
+}
+
+private val SONG_SUFFIXES = listOf(
+    " songs", " song", " canciones", " canción", " morceaux", " morceau",
+    " brani", " brano", " titel", " nummers", " nummer", " utworów",
+    " utwory", " utwór", " låtar", " låt", " şarkı", " músicas", " música",
+    " lagu", " bài hát", " เพลง", " 首歌曲", " 歌曲", " 曲", "곡",
+    " गाने", " गाना", " أغنية", " أغانٍ", " треков", " трека", " трек",
+)
+
+private val PLAY_SUFFIXES = listOf(
+    " plays", " play", " reproducciones", " reproducción", " écoutes",
+    " écoute", " riproduzioni", " riproduzione", " wiedergaben",
+    " wiedergabe", " afspeelbeurten", " afspeelbeurt", " odtworzeń",
+    " odtworzenia", " spelningar", " spelning", " oynatma", " reproduções",
+    " reprodução", " diputar", " lượt phát", " 回再生", "回再生",
+    " 次播放", " बार सुना गया", " مرة تشغيل", " مرات تشغيل",
+    " прослушиваний", " прослушивания",
+)
+
+private val VIEW_SUFFIXES = listOf(
+    " views", " view", " vistas", " vista", " vues", " vue",
+    " visualizzazioni", " visualizzazione", " aufrufe", " aufruf",
+    " weergaven", " weergave", " wyświetleń", " wyświetlenia",
+    " visningar", " visning", " görüntüleme", " visualizações",
+    " visualização", " tayangan", " lượt xem", " 回視聴", "回視聴",
+    " 次观看", " 次觀看", " बार देखा गया", " مشاهدة", " مشاهدات",
+    " просмотров", " просмотра",
+)
+
+/** Exact integers keep their value; compact counts take the large-count form. */
+internal fun pluralQuantity(count: String): Int {
+    val compact = count.trim()
+    val grouped = Regex("""\d{1,3}([.,\s]\d{3})+""")
+    val digits = when {
+        compact.all { it.isDigit() } -> compact
+        grouped.matches(compact) -> compact.filter { it.isDigit() }
+        else -> return 1_000_000
+    }
+    return digits.toLongOrNull()?.coerceIn(0, Int.MAX_VALUE.toLong())?.toInt() ?: 1_000_000
+}
+
+private fun prefixedCount(value: String, pairs: List<Pair<String, String>>): String? {
+    for ((prefix, suffix) in pairs) {
+        if (value.startsWith(prefix) && value.endsWith(suffix) &&
+            value.length > prefix.length + suffix.length
+        ) {
+            val count = value.removePrefix(prefix).removeSuffix(suffix).trim()
+            if (count.any { it.isDigit() }) return count
+        }
+    }
+    return null
 }
 
 /** Known server category and editorial labels, localized at the display boundary. */

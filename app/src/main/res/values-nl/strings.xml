@@ -1300,9 +1300,6 @@
     <string name="shelf_trending">Populair nu</string>
     <string name="shelf_recents">Recent</string>
     <string name="subscriptions">Abonnementen</string>
-    <string name="card_views_format">%1$s weergaven</string>
-    <string name="card_plays_format">%1$s afspeelbeurten</string>
-    <string name="card_songs_format">%1$s nummers</string>
     <string name="source_needs_lossless_output">Vereist een lossless uitvoer · gebruik een apparaat dat lossless ondersteunt</string>
     <string name="source_needs_lossless_bt_codec">Vereist een lossless uitvoer · Bluetooth staat op %1$s; gebruik een apparaat dat lossless ondersteunt</string>
     <string name="bt_codec_upgrade_title">Overschakelen naar %1$s</string>

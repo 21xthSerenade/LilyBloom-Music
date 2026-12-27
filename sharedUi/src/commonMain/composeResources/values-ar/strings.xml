@@ -162,10 +162,6 @@
     <string name="this_phone">هذا الهاتف</string>
     <string name="albums">الألبومات</string>
     <string name="artists">الفنانون</string>
-    <string name="card_plays_format">‏%1$s مرة تشغيل</string>
-    <string name="card_song_format">‏%1$s أغنية</string>
-    <string name="card_songs_format">‏%1$s أغنية</string>
-    <string name="card_views_format">‏%1$s مشاهدة</string>
     <string name="clear_search">مسح البحث</string>
     <string name="downloaded">تم التنزيل</string>
     <string name="explore">استكشاف</string>
@@ -373,4 +369,28 @@
     <string name="category_country_americana">كانتري وأمريكانا</string>
     <string name="shelf_forever_favorites">المفضلة إلى الأبد!</string>
     <string name="search_videos">الفيديوهات</string>
+    <plurals name="card_song_count">
+        <item quantity="zero">‏%1$s أغنية</item>
+        <item quantity="one">‏%1$s أغنية</item>
+        <item quantity="two">‏%1$s أغنيتان</item>
+        <item quantity="few">‏%1$s أغانٍ</item>
+        <item quantity="many">‏%1$s أغنية</item>
+        <item quantity="other">‏%1$s أغنية</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="zero">‏%1$s مرة تشغيل</item>
+        <item quantity="one">‏%1$s مرة تشغيل</item>
+        <item quantity="two">‏%1$s مرتا تشغيل</item>
+        <item quantity="few">‏%1$s مرات تشغيل</item>
+        <item quantity="many">‏%1$s مرة تشغيل</item>
+        <item quantity="other">‏%1$s مرة تشغيل</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="zero">‏%1$s مشاهدة</item>
+        <item quantity="one">‏%1$s مشاهدة</item>
+        <item quantity="two">‏%1$s مشاهدتان</item>
+        <item quantity="few">‏%1$s مشاهدات</item>
+        <item quantity="many">‏%1$s مشاهدة</item>
+        <item quantity="other">‏%1$s مشاهدة</item>
+    </plurals>
 </resources>

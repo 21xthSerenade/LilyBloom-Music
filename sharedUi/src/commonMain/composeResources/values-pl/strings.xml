@@ -144,10 +144,6 @@
     <string name="this_phone">Ten telefon</string>
     <string name="albums">Albumy</string>
     <string name="artists">Artyści</string>
-    <string name="card_plays_format">%1$s odtworzeń</string>
-    <string name="card_song_format">%1$s utwór</string>
-    <string name="card_songs_format">%1$s utworów</string>
-    <string name="card_views_format">%1$s wyświetleń</string>
     <string name="clear_search">Wyczyść wyszukiwanie</string>
     <string name="downloaded">Pobrane</string>
     <string name="explore">Odkrywaj</string>
@@ -373,4 +369,22 @@
     <string name="category_country_americana">Country i Americana</string>
     <string name="shelf_forever_favorites">Ulubione na zawsze!</string>
     <string name="search_videos">Wideo</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s utwór</item>
+        <item quantity="few">%1$s utwory</item>
+        <item quantity="many">%1$s utworów</item>
+        <item quantity="other">%1$s utworu</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s odtworzenie</item>
+        <item quantity="few">%1$s odtworzenia</item>
+        <item quantity="many">%1$s odtworzeń</item>
+        <item quantity="other">%1$s odtworzenia</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s wyświetlenie</item>
+        <item quantity="few">%1$s wyświetlenia</item>
+        <item quantity="many">%1$s wyświetleń</item>
+        <item quantity="other">%1$s wyświetlenia</item>
+    </plurals>
 </resources>

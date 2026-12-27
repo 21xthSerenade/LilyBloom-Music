@@ -962,11 +962,8 @@
 
     <string name="brand_account">Брендовый аккаунт</string>
 
-    <string name="card_plays_format">%1$s прослушиваний</string>
 
-    <string name="card_songs_format">%1$s треков</string>
 
-    <string name="card_views_format">%1$s просмотров</string>
 
     <string name="channel_session_unavailable">Сессия еще не найдена — сначала откройте YouTube Music</string>
 
@@ -1955,6 +1952,7 @@
     <plurals name="streak_days_count">
         <item quantity="one">%1$d день подряд</item>
         <item quantity="few">%1$d дня подряд</item>
+        <item quantity="many">%1$d дней подряд</item>
         <item quantity="other">%1$d дней подряд</item>
     </plurals>
     <string name="streak_keep_blooming">Ваш цветок сегодня раскрыт. Так держать.</string>

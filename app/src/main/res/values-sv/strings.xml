@@ -1242,11 +1242,8 @@
     <string name="subscriptions">Prenumerationer</string>
 
 
-    <string name="card_views_format">%1$s visningar</string>
 
-    <string name="card_plays_format">%1$s uppspelningar</string>
 
-    <string name="card_songs_format">%1$s låtar</string>
 
     <string name="source_needs_lossless_output">Behöver förlustfri utgång · använd en enhet som stöder förlustfritt</string>
     <string name="source_needs_lossless_bt_codec">Behöver förlustfri utgång · Bluetooth är på %1$s; använd en enhet som stöder förlustfritt</string>

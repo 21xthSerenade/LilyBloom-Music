@@ -144,10 +144,6 @@
     <string name="this_phone">โทรศัพท์เครื่องนี้</string>
     <string name="albums">อัลบั้ม</string>
     <string name="artists">ศิลปิน</string>
-    <string name="card_plays_format">%1$s plays</string>
-    <string name="card_song_format">%1$s เพลง</string>
-    <string name="card_songs_format">%1$s เพลง</string>
-    <string name="card_views_format">%1$s views</string>
     <string name="clear_search">ล้างการค้นหา</string>
     <string name="downloaded">ดาวน์โหลดแล้ว</string>
     <string name="explore">สำรวจ</string>
@@ -373,4 +369,13 @@
     <string name="category_country_americana">คันทรีและอเมริกานา</string>
     <string name="shelf_forever_favorites">รายการโปรดตลอดไป!</string>
     <string name="search_videos">วิดีโอ</string>
+    <plurals name="card_song_count">
+        <item quantity="other">%1$s เพลง</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="other">เล่น %1$s ครั้ง</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="other">ดู %1$s ครั้ง</item>
+    </plurals>
 </resources>

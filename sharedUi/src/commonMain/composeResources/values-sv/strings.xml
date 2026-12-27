@@ -162,10 +162,6 @@
     <string name="this_phone">Den här telefonen</string>
     <string name="albums">Album</string>
     <string name="artists">Artister</string>
-    <string name="card_plays_format">%1$s spelningar</string>
-    <string name="card_song_format">%1$s låt</string>
-    <string name="card_songs_format">%1$s låtar</string>
-    <string name="card_views_format">%1$s visningar</string>
     <string name="clear_search">Rensa sökning</string>
     <string name="downloaded">Nedladdad</string>
     <string name="explore">Utforska</string>
@@ -373,4 +369,16 @@
     <string name="category_country_americana">Country &amp; Americana</string>
     <string name="shelf_forever_favorites">Favoriter för alltid!</string>
     <string name="search_videos">Videor</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s låt</item>
+        <item quantity="other">%1$s låtar</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s spelning</item>
+        <item quantity="other">%1$s spelningar</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s visning</item>
+        <item quantity="other">%1$s visningar</item>
+    </plurals>
 </resources>

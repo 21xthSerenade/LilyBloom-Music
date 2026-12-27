@@ -144,10 +144,6 @@
     <string name="this_phone">यह फ़ोन</string>
     <string name="albums">एल्बम</string>
     <string name="artists">कलाकार</string>
-    <string name="card_plays_format">%1$s बार सुना गया</string>
-    <string name="card_song_format">%1$s गाना</string>
-    <string name="card_songs_format">%1$s गाने</string>
-    <string name="card_views_format">%1$s बार देखा गया</string>
     <string name="clear_search">खोज साफ़ करें</string>
     <string name="downloaded">डाउनलोड किया गया</string>
     <string name="explore">एक्सप्लोर करें</string>
@@ -373,4 +369,16 @@
     <string name="category_country_americana">कंट्री और अमेरिकाना</string>
     <string name="shelf_forever_favorites">हमेशा के पसंदीदा!</string>
     <string name="search_videos">वीडियो</string>
+    <plurals name="card_song_count">
+        <item quantity="one">%1$s गाना</item>
+        <item quantity="other">%1$s गाने</item>
+    </plurals>
+    <plurals name="card_play_count">
+        <item quantity="one">%1$s बार सुना गया</item>
+        <item quantity="other">%1$s बार सुना गया</item>
+    </plurals>
+    <plurals name="card_view_count">
+        <item quantity="one">%1$s बार देखा गया</item>
+        <item quantity="other">%1$s बार देखा गया</item>
+    </plurals>
 </resources>

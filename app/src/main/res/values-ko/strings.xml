@@ -1259,11 +1259,8 @@
     <string name="subscriptions">구독</string>
 
 
-    <string name="card_views_format">조회수 %1$s회</string>
 
-    <string name="card_plays_format">재생 %1$s회</string>
 
-    <string name="card_songs_format">음악 %1$s곡</string>
 
     <string name="source_needs_lossless_output">무손실 출력 필요 · 무손실 지원 기기를 사용하세요</string>
     <string name="source_needs_lossless_bt_codec">무손실 출력 필요 · %1$s 코덱 블루투스가 켜졌습니다. 무손실 지원 기기를 사용하세요</string>
