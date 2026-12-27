@@ -161,6 +161,8 @@ fun NowPlayingScreen(
                 song = stage.portraitState.song, playedBy = stage.portraitState.playedBy, isPlaying = stage.portraitState.isPlaying,
                 isLoading = stage.portraitState.isLoading, position = stage.portraitState.position, durationMs = stage.portraitState.durationMs,
                 audioVersionSwitching = stage.portraitState.audioVersionSwitching, showVersionAligning = stage.portraitState.showVersionAligning,
+                versionPending = stage.portraitState.versionPending, versionPendingIsVideo = stage.portraitState.versionPendingIsVideo,
+                onSelectVersion = stage.portraitState.onSelectVersion, onArtworkLongPress = stage.portraitState.onArtworkLongPress,
                 queue = stage.portraitState.queue,
                 queueIndex = stage.portraitState.queueIndex, hasPrevious = stage.portraitState.hasPrevious, hasNext = stage.portraitState.hasNext,
                 queueRepeatMode = stage.portraitState.queueRepeatMode, queuePresentationPending = stage.portraitState.queuePresentationPending, autoplayEnabled = stage.portraitState.autoplayEnabled,

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +22,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +42,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -52,6 +57,7 @@ import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import androidx.compose.runtime.MutableState
+import kotlinx.coroutines.delay
 
 
 /** Landscape Now Playing: artwork, deck and side panes; see [NowPlayingScreen]. */
@@ -190,6 +196,21 @@ internal fun NowPlayingLandscape(
     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
     val panelOpen = lyricsOpen || queueOpen
     val panelCloseInteraction = remember { MutableInteractionSource() }
+    // Classic carries the same bottom-center pill as Glass Stage: up in
+    // Audio, resting hidden in Video until the artwork is tapped, and
+    // held up while a switch is pending so reversal stays one tap.
+    var versionPillShown by remember(song.videoId, song.queueEntryId, videoMode) {
+        mutableStateOf(true)
+    }
+    var versionPillTouches by remember(song.videoId, song.queueEntryId, videoMode) {
+        mutableIntStateOf(0)
+    }
+    LaunchedEffect(videoMode, versionPillShown, versionPillTouches, versionPending, panelOpen) {
+        if (versionPillAutoHides(videoMode, versionPillShown, versionPending, panelOpen)) {
+            delay(2_600)
+            versionPillShown = false
+        }
+    }
 
     val landscapeArtShape: () -> Shape = {
         val t = dockT()
@@ -310,6 +331,24 @@ internal fun NowPlayingLandscape(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 if (!panelOpen) {
+                                    // Tap brings the pill back, as in Glass
+                                    // Stage; long-press keeps opening the
+                                    // mode sheet from the same artwork.
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .pointerInput(song.videoId, song.queueEntryId) {
+                                                detectTapGestures(
+                                                    onTap = {
+                                                        versionPillShown = !versionPillShown
+                                                        versionPillTouches++
+                                                    },
+                                                    onLongPress = { onArtworkLongPress() },
+                                                )
+                                            },
+                                    )
+                                }
+                                if (!panelOpen) {
                                     VideoCornerControls(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,
@@ -321,6 +360,24 @@ internal fun NowPlayingLandscape(
                                 }
                             }
                         }
+                    }
+                    if (!panelOpen &&
+                        versionPillVisible(videoMode, versionPillShown, versionPending)
+                    ) {
+                        PortraitVersionPill(
+                            videoMode = song.isVideo,
+                            pending = versionPending,
+                            pendingIsVideo = versionPendingIsVideo,
+                            onSelectVersion = { toVideo ->
+                                versionPillShown = true
+                                versionPillTouches++
+                                onSelectVersion(toVideo)
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 8.dp)
+                                .graphicsLayer { alpha = dockFade() },
+                        )
                     }
                     SleeveNerdStats(
                         song = song,

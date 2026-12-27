@@ -1,6 +1,8 @@
 package com.lilybloom.music.ui.player
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VersionPillTest {
@@ -75,4 +77,41 @@ class VersionPillTest {
         )
     }
 
+    @Test
+    fun `pill rests hidden in settled video and returns on tap or pending`() {
+        assertTrue(versionPillVisible(videoMode = false, controlsShown = false, pending = false))
+        assertTrue(versionPillVisible(videoMode = true, controlsShown = true, pending = false))
+        assertFalse(versionPillVisible(videoMode = true, controlsShown = false, pending = false))
+        // Pending holds it up even after the controls rested, for reversal.
+        assertTrue(versionPillVisible(videoMode = true, controlsShown = false, pending = true))
+    }
+
+    @Test
+    fun `auto-hide runs only for settled video without a panel`() {
+        assertTrue(
+            versionPillAutoHides(
+                videoMode = true, controlsShown = true, pending = false, panelOpen = false,
+            ),
+        )
+        assertFalse(
+            versionPillAutoHides(
+                videoMode = false, controlsShown = true, pending = false, panelOpen = false,
+            ),
+        )
+        assertFalse(
+            versionPillAutoHides(
+                videoMode = true, controlsShown = false, pending = false, panelOpen = false,
+            ),
+        )
+        assertFalse(
+            versionPillAutoHides(
+                videoMode = true, controlsShown = true, pending = true, panelOpen = false,
+            ),
+        )
+        assertFalse(
+            versionPillAutoHides(
+                videoMode = true, controlsShown = true, pending = false, panelOpen = true,
+            ),
+        )
+    }
 }
