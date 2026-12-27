@@ -176,7 +176,7 @@ internal fun PlaybackService.watchAlignmentCorrection(
                 if (resumed === active &&
                     generation == versionSwapGeneration &&
                     resumed.currentMediaItem?.mediaId == targetSong.videoId &&
-                    !resumed.playWhenReady &&
+                    !resumed.playWhenReady && !manuallyPaused &&
                     resumed.currentPosition <= 500L
                 ) {
                     resumed.play()

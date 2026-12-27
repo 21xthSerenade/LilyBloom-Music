@@ -317,7 +317,7 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 while (isActive) {
                     if (!queueAnchorMatches()) return false
                     val hold = alignmentHoldMs()
-                    if (hold <= 0L) return true
+                    if (hold <= 0L || !activePlayer.playWhenReady) return true
                     if (!recorded) {
                         recorded = true
                         recordAlignment(
