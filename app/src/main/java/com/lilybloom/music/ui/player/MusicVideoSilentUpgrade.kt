@@ -93,7 +93,6 @@ internal suspend fun MusicVideoEngine.silentVideoSwap(
                 }
                 delay(200L)
             }
-            false
         } ?: false
         if (!ready) return false
 
@@ -112,7 +111,6 @@ internal suspend fun MusicVideoEngine.silentVideoSwap(
                     }
                     delay(150L)
                 }
-                false
             } ?: false
             if (!settled) return false
         }
