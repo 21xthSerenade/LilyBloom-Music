@@ -6,8 +6,11 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.lilybloom.music.data.Http
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
 import com.lilybloom.music.data.settings.VideoQualityMode
@@ -30,6 +33,11 @@ internal data class OneTimeVideoEntry(
     var ready: Boolean = false,
     var used: Boolean = false,
     var warmToken: Int = 0,
+    /** Verified resource size; zero while the stream has not told us. */
+    var contentLength: Long = 0L,
+    var cachedBytes: Long = 0L,
+    /** Only a completed, verified whole-resource write sets this. */
+    var fullFileCached: Boolean = false,
 )
 
 internal data class OneTimeVideoDecision(
@@ -183,6 +191,11 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
         } else {
             warmEntryFor(key, token)
         } ?: return
+        if (entry.fullFileCached) {
+            // A later partial pass can neither unwrite nor demote it.
+            if (!entry.used) entry.ready = true
+            return
+        }
         if (active === entry) {
             // Adopted by a load mid-warm: success proves its bytes; a
             // failed warm leaves playback to write the generation itself.
@@ -207,7 +220,26 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
         } else {
             warmEntryFor(key, token)
         } ?: return
-        if (!entry.used) entry.ready = false
+        // A verified full file stays ready however its writer ended.
+        if (!entry.used && !entry.fullFileCached) entry.ready = false
+    }
+
+    /**
+     * Drops speculative generations for a skip, supersede, or mode
+     * downgrade. The generation on screen ([exceptKey]) is never
+     * speculative and always survives.
+     */
+    fun pruneSpeculative(exceptKey: String? = null): List<String> {
+        val prune = LinkedHashSet<String>()
+        ready?.let { if (it.key != exceptKey) prune += it.key }
+        active?.let {
+            if (it.key != exceptKey && !it.used) prune += it.key
+        }
+        prune += staleKeys.filter { it != exceptKey }
+        if (ready?.key in prune) ready = null
+        if (active?.key in prune) active = null
+        staleKeys.removeAll(prune)
+        return prune.toList()
     }
 
     /** Playback failure falls back to the network on the next load, never to the failed bytes. */
@@ -328,21 +360,92 @@ internal fun MusicVideoEngine.beginOneTime(
     return decision
 }
 
-/** After a consumed generation lands its first frame, warm its successor immediately. */
+/** Publishes the tracker session; the flow is its only mirror. */
+internal fun MusicVideoEngine.publishVideoPrefetch() {
+    _videoPrefetch.value = videoPrefetch.session
+}
+
+/** The prefetch decision for [stream] at its resolved [cap]. */
+internal fun MusicVideoEngine.prefetchDecisionFor(
+    stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+): VideoPrefetchDecision = videoPrefetchDecision(
+    mode = currentVideoQualityMode(),
+    heldCap = _quality.value.held,
+    stepDownCeiling = stepDown[stream.videoId],
+    streamKind = videoStreamKind(stream.mimeType, stream.url),
+).copy(cap = cap)
+
+/**
+ * Stops the running prefetch now. Pause/trim suspend and keep partial
+ * bytes for resume; a skip, supersede, or mode downgrade cancels and
+ * prunes the speculative generation, never the picture on screen.
+ */
+internal fun MusicVideoEngine.cancelVideoPrefetch(
+    reason: String,
+    suspend: Boolean = false,
+    pruneSpeculative: Boolean = false,
+) {
+    val wasRunning = oneTimeWarmJob?.isActive == true || videoPrefetch.session.isRunning
+    oneTimeWarmJob?.cancel()
+    oneTimeWarmJob = null
+    if (suspend) {
+        videoPrefetch.suspend(reason)
+    } else {
+        videoPrefetch.cancel(reason)
+    }
+    if (pruneSpeculative) {
+        val shownKey = oneTime.active
+            ?.takeIf { surfaces.isNotEmpty() && it.videoId == loadedId }
+            ?.key
+        pruneOneTime(oneTime.pruneSpeculative(exceptKey = shownKey))
+    }
+    publishVideoPrefetch()
+    if (wasRunning || pruneSpeculative) {
+        recordPreparation(
+            VideoReadiness.CANCELLED,
+            if (suspend) "video-prefetch-suspended" else "video-prefetch-cancelled",
+            "reason=$reason state=${videoPrefetch.session.state} " +
+                "kind=${videoPrefetch.session.kind} cap=${videoPrefetch.session.cap}p " +
+                "cachedBytes=${videoPrefetch.session.cachedBytes} " +
+                "contentLength=${videoPrefetch.session.contentLength}",
+            officialVideoId = videoPrefetch.session.videoId ?: loadedId,
+            cap = videoPrefetch.session.cap,
+        )
+    }
+}
+
+/** Segmented streams prepare and buffer; they never claim a full file. */
+internal fun MusicVideoEngine.recordSegmentedPrefetch(
+    stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+) {
+    val streamKind = videoStreamKind(stream.mimeType, stream.url)
+    videoPrefetch.segmented(stream.videoId, cap, streamKind)
+    publishVideoPrefetch()
+    recordPreparation(
+        VideoReadiness.SEGMENTED_STREAM,
+        "segmented-prefetch-honest",
+        "kind=$streamKind cap=${cap}p prepared and buffered only; no full file",
+        officialVideoId = stream.videoId,
+        cap = cap,
+    )
+}
+
+/**
+ * After a consumed generation lands its first frame, its successor is
+ * prefetched under the same mode policy: whole file for Medium/High,
+ * nothing speculative for Low/Off.
+ */
 internal fun MusicVideoEngine.oneTimeFirstFrame() {
     val wasConsumed = oneTime.active?.used == true
     oneTime.firstFrame()
     val fresh = oneTime.ready ?: return
     val stream = loadedStream ?: return
     if (!wasConsumed || fresh.videoId != stream.videoId) return
-    if (loadedCap > maxOf(videoModeCeiling(currentVideoQualityMode()), _quality.value.held ?: 0)) return
-    when (currentVideoQualityMode()) {
-        VideoQualityMode.DATA_SAVER, VideoQualityMode.OFF -> return
-        VideoQualityMode.MEDIUM ->
-            warmOneTime(fresh, stream, small = true)
-        VideoQualityMode.HIGH ->
-            warmOneTime(fresh, stream)
-    }
+    val decision = prefetchDecisionFor(stream, loadedCap)
+    if (decision.kind != VideoPrefetchKind.FULL_FILE) return
+    warmOneTime(fresh, stream, cap = loadedCap, kind = decision.kind, force = true)
 }
 
 /** Actual upstream bytes reported by CacheWriter, never requested length. */
@@ -409,24 +512,97 @@ internal suspend fun runOneTimeWarm(
     }
 }
 
+/**
+ * Writes [entry] under the mode policy. FULL_FILE is one
+ * whole-resource CacheWriter over the progressive stream (bounded
+ * ranges underneath via ChunkedDataSource), verified byte-for-byte
+ * in cache before it may claim readiness; PARTIAL is the Low head
+ * plus neighbourhood. The writer is bounded, joins instead of
+ * duplicating, and its finalizer cannot touch a replacement
+ * generation.
+ */
 internal fun MusicVideoEngine.warmOneTime(
     entry: OneTimeVideoEntry,
     stream: InnerTubeXResolver.VideoStream,
+    cap: Int,
+    kind: VideoPrefetchKind,
     headOnly: Boolean = false,
     small: Boolean = false,
+    force: Boolean = false,
 ) {
+    if (kind != VideoPrefetchKind.FULL_FILE && kind != VideoPrefetchKind.PARTIAL) return
+    val contentLength = Uri.parse(stream.url).getQueryParameter("clen")?.toLongOrNull() ?: 0L
+    if (contentLength > 0L) entry.contentLength = contentLength
+    val boundBytes = videoPrefetchBoundBytes(AppSettings.audioCacheLimitBytes.value)
+    val boundExceededAtStart = kind == VideoPrefetchKind.FULL_FILE &&
+        contentLength > boundBytes
+    val effectiveKind = if (boundExceededAtStart) VideoPrefetchKind.PARTIAL else kind
+    val claimed = videoPrefetch.begin(
+        videoId = entry.videoId,
+        cap = cap,
+        kind = effectiveKind,
+        cacheKey = entry.key,
+        contentLength = contentLength,
+        cachedBytes = entry.cachedBytes,
+        force = force,
+    )
+    publishVideoPrefetch()
+    if (!claimed) {
+        if (videoPrefetch.session.isFullFileCached &&
+            videoPrefetch.session.cacheKey == entry.key
+        ) {
+            recordPreparation(
+                VideoReadiness.FULL_FILE_CACHED,
+                "full-file-cache-hit",
+                "cap=${cap}p cachedBytes=${videoPrefetch.session.cachedBytes} " +
+                    "contentLength=${videoPrefetch.session.contentLength}",
+                officialVideoId = entry.videoId,
+                cap = cap,
+            )
+        }
+        return
+    }
+    // A different generation's writer is superseded by this claim.
     oneTimeWarmJob?.cancel()
     val warmToken = oneTime.claimWarm(entry.key)
-    val contentLength = Uri.parse(stream.url).getQueryParameter("clen")?.toLongOrNull() ?: 0L
     val position = if (headOnly) 0L else audioPositionMs()
     val duration = if (headOnly) 0L else audioDurationMs()
-    val ranges = oneTimeWarmRanges(
-        contentLength,
-        position,
-        duration,
-        headBytes = if (small) MEDIUM_HEAD_BYTES else ONE_TIME_HEAD_BYTES,
-        rangeBytes = if (small) MEDIUM_RANGE_BYTES else ONE_TIME_RANGE_BYTES,
+    val ranges: List<Pair<Long, Long>> = when {
+        effectiveKind == VideoPrefetchKind.FULL_FILE && contentLength > 0L ->
+            listOf(0L to contentLength)
+        effectiveKind == VideoPrefetchKind.FULL_FILE ->
+            // No clen: one open-ended whole-resource spec; the bound
+            // is enforced from writer progress and the total is
+            // verified from cache spans and metadata at EOF.
+            listOf(0L to -1L)
+        else -> oneTimeWarmRanges(
+            contentLength,
+            position,
+            duration,
+            headBytes = if (small) MEDIUM_HEAD_BYTES else ONE_TIME_HEAD_BYTES,
+            rangeBytes = if (small) MEDIUM_RANGE_BYTES else ONE_TIME_RANGE_BYTES,
+        )
+    }
+    recordPreparation(
+        if (effectiveKind == VideoPrefetchKind.FULL_FILE) {
+            VideoReadiness.FULL_FILE_PREFETCHING
+        } else {
+            VideoReadiness.PARTIAL_PREFETCHING
+        },
+        if (effectiveKind == VideoPrefetchKind.FULL_FILE) {
+            "full-file-prefetch-start"
+        } else {
+            "partial-prefetch-start"
+        },
+        "mode=${currentVideoQualityMode()} cap=${cap}p contentLength=$contentLength " +
+            "boundBytes=$boundBytes boundExceeded=$boundExceededAtStart force=$force",
+        officialVideoId = entry.videoId,
+        cap = cap,
     )
+    var verifiedTotal = 0L
+    var verifiedCached = 0L
+    var partialCached = 0L
+    var boundExceeded = boundExceededAtStart
     oneTimeWarmJob = scope.launch(Dispatchers.IO) {
         val warmStartedAt = android.os.SystemClock.elapsedRealtime()
         val networkBytes = WarmNetworkBytes()
@@ -434,6 +610,25 @@ internal fun MusicVideoEngine.warmOneTime(
             runOneTimeWarm(
                 warm = {
                     val shared = AudioCache.sharedCache() ?: return@runOneTimeWarm false
+                    // Prune orphaned picture generations from older
+                    // songs, caps, and processes; keepers are the
+                    // lifecycle's own active and ready generations.
+                    val keep = listOfNotNull(entry.key, oneTime.active?.key, oneTime.ready?.key)
+                    videoPrefetchPruneKeys(shared.keys, keep).forEach { orphan ->
+                        runCatching { shared.removeResource(orphan) }
+                    }
+                    if (effectiveKind == VideoPrefetchKind.FULL_FILE &&
+                        contentLength > 0L &&
+                        shared.getCachedBytes(entry.key, 0L, contentLength) >= contentLength
+                    ) {
+                        // Playback or an earlier writer already holds
+                        // every byte: a cache hit, not a download.
+                        verifiedTotal = contentLength
+                        verifiedCached = contentLength
+                        entry.fullFileCached = true
+                        entry.cachedBytes = contentLength
+                        return@runOneTimeWarm true
+                    }
                     val upstream = OkHttpDataSource.Factory(Http.client)
                         .setDefaultRequestProperties(stream.headers)
                     val factory = CacheDataSource.Factory()
@@ -443,35 +638,122 @@ internal fun MusicVideoEngine.warmOneTime(
                         )
                         .setCacheKeyFactory { entry.key }
                         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                    var completedRangeBytes = 0L
+                    var lastReportedBytes = 0L
                     for ((start, length) in ranges) {
-                        if (shared.getCachedBytes(entry.key, start, length) >= length) continue
+                        if (length > 0L &&
+                            shared.getCachedBytes(entry.key, start, length) >= length
+                        ) {
+                            completedRangeBytes += length
+                            continue
+                        }
                         val spec = DataSpec.Builder()
                             .setUri(stream.url)
                             .setPosition(start)
-                            .setLength(length)
+                            .apply { if (length > 0L) setLength(length) }
                             .setKey(entry.key)
                             .build()
                         networkBytes.nextRange()
+                        var writerRef: CacheWriter? = null
                         val writer = CacheWriter(
                             factory.createDataSource(),
                             spec,
                             null,
-                            CacheWriter.ProgressListener { _, _, newBytesCached ->
+                            CacheWriter.ProgressListener { _, bytesCached, newBytesCached ->
                                 networkBytes.onProgress(newBytesCached)
+                                val held = completedRangeBytes + bytesCached
+                                if (effectiveKind == VideoPrefetchKind.FULL_FILE &&
+                                    held > boundBytes
+                                ) {
+                                    boundExceeded = true
+                                    writerRef?.cancel()
+                                }
+                                if (held - lastReportedBytes >= 4L * 1024 * 1024) {
+                                    lastReportedBytes = held
+                                    entry.cachedBytes = held
+                                    videoPrefetch.progress(entry.key, held, contentLength)
+                                    publishVideoPrefetch()
+                                }
                             },
                         )
+                        writerRef = writer
                         val handle = coroutineContext[Job]?.invokeOnCompletion { writer.cancel() }
                         try {
                             writer.cache()
                         } finally {
                             handle?.dispose()
                         }
+                        if (length > 0L) completedRangeBytes += length
                     }
-                    true
+                    if (boundExceeded && effectiveKind == VideoPrefetchKind.FULL_FILE) {
+                        partialCached = entry.cachedBytes
+                        return@runOneTimeWarm false
+                    }
+                    if (effectiveKind == VideoPrefetchKind.FULL_FILE) {
+                        val spans = shared.getCachedSpans(entry.key)
+                            .filter { it.isCached }
+                            .sortedBy { it.position }
+                        var contiguous = 0L
+                        var maxEnd = 0L
+                        for (span in spans) {
+                            maxEnd = maxOf(maxEnd, span.position + span.length)
+                            if (span.position <= contiguous) {
+                                contiguous = maxOf(contiguous, span.position + span.length)
+                            }
+                        }
+                        val metadataLength = ContentMetadata
+                            .getContentLength(shared.getContentMetadata(entry.key))
+                            .coerceAtLeast(0L)
+                        val total = when {
+                            contentLength > 0L -> contentLength
+                            metadataLength > 0L -> metadataLength
+                            else -> contiguous
+                        }
+                        val cached = if (contentLength > 0L) {
+                            shared.getCachedBytes(entry.key, 0L, contentLength)
+                        } else {
+                            contiguous
+                        }
+                        if (!fullFileVerified(total, cached, writerCompleted = true) ||
+                            contiguous < total || maxEnd > total
+                        ) {
+                            TrackLog.d(
+                                TAG,
+                                "full-file prefetch unverified cached=$cached total=$total " +
+                                    "contiguous=$contiguous maxEnd=$maxEnd",
+                                about = entry.videoId,
+                            )
+                            return@runOneTimeWarm false
+                        }
+                        runCatching {
+                            shared.applyContentMetadataMutations(
+                                entry.key,
+                                ContentMetadataMutations().apply {
+                                    ContentMetadataMutations.setContentLength(this, total)
+                                },
+                            )
+                        }
+                        verifiedTotal = total
+                        verifiedCached = cached
+                        entry.contentLength = total
+                        entry.cachedBytes = cached
+                        entry.fullFileCached = true
+                        true
+                    } else {
+                        partialCached = ranges.sumOf { (start, length) ->
+                            if (length > 0L) {
+                                shared.getCachedBytes(entry.key, start, length)
+                            } else {
+                                0L
+                            }
+                        }
+                        entry.cachedBytes = partialCached
+                        true
+                    }
                 },
                 finished = { outcome ->
-                    val success = outcome == WarmOutcome.SUCCESS
                     val elapsed = android.os.SystemClock.elapsedRealtime() - warmStartedAt
+                    val success = outcome == WarmOutcome.SUCCESS
                     val throughput = if (success) {
                         warmThroughputKbps(networkBytes.total, elapsed)
                     } else {
@@ -487,17 +769,92 @@ internal fun MusicVideoEngine.warmOneTime(
                             officialVideoId = entry.videoId,
                         )
                     }
-                    val wasHeld = oneTime.ready?.key == entry.key
-                    if (outcome == WarmOutcome.SUSPENDED) {
-                        oneTime.warmSuspended(entry.key, warmToken)
-                    } else {
-                        oneTime.warmFinished(entry.key, success, warmToken)
-                        if (!success && wasHeld &&
-                            oneTime.ready?.key != entry.key
-                        ) {
-                            pruneOneTime(listOf(entry.key))
+                    val ownsSession = videoPrefetch.session.cacheKey == entry.key
+                    when {
+                        boundExceeded -> {
+                            // Partial bytes stay for playback and
+                            // resume; the bound, not readiness, ended it.
+                            oneTime.warmSuspended(entry.key, warmToken)
+                            if (ownsSession) {
+                                videoPrefetch.boundExceeded(
+                                    entry.key,
+                                    maxOf(partialCached, entry.cachedBytes),
+                                    contentLength,
+                                )
+                                recordPreparation(
+                                    VideoReadiness.PARTIAL_PREFETCH_CACHED,
+                                    "full-file-prefetch-bound",
+                                    "cap=${cap}p cachedBytes=${entry.cachedBytes} " +
+                                        "contentLength=$contentLength boundBytes=$boundBytes; " +
+                                        "partial only, no full file",
+                                    officialVideoId = entry.videoId,
+                                    cap = cap,
+                                )
+                            }
+                        }
+                        outcome == WarmOutcome.SUSPENDED -> {
+                            oneTime.warmSuspended(entry.key, warmToken)
+                            if (ownsSession && videoPrefetch.session.isRunning) {
+                                videoPrefetch.suspend("writer cancelled")
+                            }
+                        }
+                        success && effectiveKind == VideoPrefetchKind.FULL_FILE -> {
+                            oneTime.warmFinished(entry.key, true, warmToken)
+                            if (ownsSession) {
+                                videoPrefetch.completeFullFile(
+                                    entry.key,
+                                    verifiedCached,
+                                    verifiedTotal,
+                                )
+                                recordPreparation(
+                                    VideoReadiness.FULL_FILE_CACHED,
+                                    "full-file-prefetch-complete",
+                                    "cap=${cap}p cachedBytes=$verifiedCached " +
+                                        "contentLength=$verifiedTotal " +
+                                        "cacheHit=${networkBytes.total == 0L} elapsedMs=$elapsed",
+                                    officialVideoId = entry.videoId,
+                                    cap = cap,
+                                )
+                            }
+                        }
+                        success -> {
+                            oneTime.warmFinished(entry.key, true, warmToken)
+                            if (ownsSession) {
+                                videoPrefetch.completePartial(
+                                    entry.key,
+                                    partialCached,
+                                    contentLength,
+                                )
+                                recordPreparation(
+                                    VideoReadiness.PARTIAL_PREFETCH_CACHED,
+                                    "partial-prefetch-cached",
+                                    "cap=${cap}p cachedBytes=$partialCached " +
+                                        "contentLength=$contentLength; partial only",
+                                    officialVideoId = entry.videoId,
+                                    cap = cap,
+                                )
+                            }
+                        }
+                        else -> {
+                            val wasHeld = oneTime.ready?.key == entry.key
+                            oneTime.warmFinished(entry.key, false, warmToken)
+                            if (wasHeld && oneTime.ready?.key != entry.key) {
+                                pruneOneTime(listOf(entry.key))
+                            }
+                            if (ownsSession) {
+                                videoPrefetch.fail(entry.key, "prefetch writer failed")
+                                recordPreparation(
+                                    VideoReadiness.FAILED,
+                                    "video-prefetch-failed",
+                                    "kind=$effectiveKind cap=${cap}p " +
+                                        "contentLength=$contentLength",
+                                    officialVideoId = entry.videoId,
+                                    cap = cap,
+                                )
+                            }
                         }
                     }
+                    publishVideoPrefetch()
                 },
             )
         } catch (e: CancellationException) {
@@ -511,6 +868,8 @@ internal fun MusicVideoEngine.warmOneTime(
 internal fun MusicVideoEngine.pruneOneTime(keys: Collection<String>) {
     val distinct = keys.distinct().filter { it.isNotBlank() }
     if (distinct.isEmpty()) return
+    videoPrefetch.pruned(distinct)
+    publishVideoPrefetch()
     oneTimePendingPrune += distinct
     scope.launch(Dispatchers.IO) {
         val shared = AudioCache.sharedCache() ?: return@launch
@@ -528,7 +887,9 @@ internal fun MusicVideoEngine.oneTimeSongChanged(videoId: String?) {
     if (oneTime.heldVideoId() == videoId) return
     oneTimeWarmJob?.cancel()
     oneTimeWarmJob = null
+    videoPrefetch.cancel("song changed")
     pruneOneTime(oneTime.songChanged(videoId))
+    publishVideoPrefetch()
 }
 
 internal fun MusicVideoEngine.oneTimeUnload() {
@@ -536,29 +897,47 @@ internal fun MusicVideoEngine.oneTimeUnload() {
 }
 
 internal fun MusicVideoEngine.oneTimeFailed() {
+    // The failed generation's writer stops before its bytes are
+    // pruned, so it cannot recreate them under the dead key.
+    if (videoPrefetch.session.cacheKey != null &&
+        videoPrefetch.session.cacheKey == oneTime.active?.key
+    ) {
+        cancelVideoPrefetch("playback failed")
+    }
     pruneOneTime(oneTime.failed())
 }
 
 /** Progressive bytes are the only kind the one-time cache can hold. */
 internal fun isProgressiveVideoStream(stream: InnerTubeXResolver.VideoStream): Boolean =
-    !stream.mimeType.contains("mpegurl", ignoreCase = true) &&
-        !stream.url.contains(".m3u8") &&
-        !stream.mimeType.contains("dash", ignoreCase = true) &&
-        !stream.url.contains(".mpd")
+    videoStreamKind(stream.mimeType, stream.url) == VideoStreamKind.PROGRESSIVE
 
 /**
- * Warms [stream]'s head bytes into a fresh one-time generation, through
- * the same lifecycle a load consumes. No generation is allocated when
- * one already owns the cache.
+ * Prefetches [stream] into a one-time generation before any Video
+ * tap, under the mode policy: Off nothing, Low a partial 480p head,
+ * Medium the whole 480p file, High the whole 720p file (manual cap
+ * exact). Segmented streams are recorded honestly and left to the
+ * prepared player's buffer.
  */
 internal fun MusicVideoEngine.warmStreamHead(
     stream: InnerTubeXResolver.VideoStream,
     cap: Int,
     small: Boolean = false,
 ) {
-    if (!isProgressiveVideoStream(stream)) return
+    val decision = prefetchDecisionFor(stream, cap)
+    when (decision.kind) {
+        VideoPrefetchKind.NONE -> {
+            if (videoPrefetch.session.videoId == stream.videoId) {
+                cancelVideoPrefetch("mode off", pruneSpeculative = true)
+            }
+            return
+        }
+        VideoPrefetchKind.SEGMENTED -> {
+            recordSegmentedPrefetch(stream, cap)
+            return
+        }
+        VideoPrefetchKind.PARTIAL, VideoPrefetchKind.FULL_FILE -> Unit
+    }
     if (cap > maxOf(videoModeCeiling(currentVideoQualityMode()), _quality.value.held ?: 0)) return
-    if (currentVideoQualityMode() == VideoQualityMode.OFF) return
     // A held generation from a previous song is stale; song change
     // prunes it through the same lifecycle a load would.
     if (oneTime.active == null && oneTime.heldVideoId() != stream.videoId) {
@@ -576,40 +955,86 @@ internal fun MusicVideoEngine.warmStreamHead(
         videoId = stream.videoId,
         identity = identity,
         nowMs = System.currentTimeMillis(),
-    ) { nextOneTimeKey(stream.videoId, cap) } ?: return
-    if (entry.ready) return
-    TrackLog.d(TAG, "one-time video cache warming head", about = stream.videoId)
-    warmOneTime(entry, stream, headOnly = !small, small = small)
+    ) { nextOneTimeKey(stream.videoId, cap) } ?: run {
+        // A ready generation already owns the cache; if it is the
+        // verified full file, say so instead of warming again.
+        oneTime.ready?.takeIf { it.fullFileCached && it.videoId == stream.videoId }?.let {
+            videoPrefetch.begin(
+                it.videoId, cap, VideoPrefetchKind.FULL_FILE, it.key, it.contentLength,
+                cachedBytes = it.cachedBytes, force = true,
+            )
+            videoPrefetch.completeFullFile(it.key, it.cachedBytes, it.contentLength)
+            publishVideoPrefetch()
+            recordPreparation(
+                VideoReadiness.FULL_FILE_CACHED,
+                "full-file-cache-hit",
+                "cap=${cap}p cachedBytes=${it.cachedBytes} contentLength=${it.contentLength}",
+                officialVideoId = stream.videoId,
+                cap = cap,
+            )
+        }
+        return
+    }
+    if (entry.ready && !entry.fullFileCached &&
+        decision.kind == VideoPrefetchKind.PARTIAL
+    ) {
+        return
+    }
+    TrackLog.d(TAG, "one-time video cache prefetching ${decision.kind}", about = stream.videoId)
+    warmOneTime(
+        entry,
+        stream,
+        cap = cap,
+        kind = decision.kind,
+        headOnly = decision.kind == VideoPrefetchKind.PARTIAL && !small,
+        small = small,
+        force = false,
+    )
 }
 
-
-/** Warms head plus the current Audio neighbourhood into the active generation. */
+/**
+ * Prefetch for the installed prepared source: Medium/High complete
+ * the whole file before the tap, Low keeps its partial head, Off
+ * fetches nothing, segmented stays a buffered player only. Joining
+ * a running writer of the same generation is a no-op.
+ */
 internal fun MusicVideoEngine.warmPreparedRange(
     stream: InnerTubeXResolver.VideoStream,
     cap: Int,
     force: Boolean,
 ) {
-    if (!isProgressiveVideoStream(stream)) return
     val mode = currentVideoQualityMode()
+    val decision = prefetchDecisionFor(stream, cap)
+    when (decision.kind) {
+        VideoPrefetchKind.NONE -> {
+            if (videoPrefetch.session.videoId == stream.videoId) {
+                cancelVideoPrefetch("mode off", pruneSpeculative = true)
+            }
+            return
+        }
+        VideoPrefetchKind.SEGMENTED -> {
+            recordSegmentedPrefetch(stream, cap)
+            return
+        }
+        VideoPrefetchKind.PARTIAL, VideoPrefetchKind.FULL_FILE -> Unit
+    }
     if (cap > maxOf(videoModeCeiling(mode), _quality.value.held ?: 0)) return
-    if (mode == VideoQualityMode.OFF) return
-    if (mode == VideoQualityMode.DATA_SAVER &&
-        surfaces.isEmpty()
-    ) return
+    // Low partial warming is pre-tap only; foreground playback itself
+    // is the fetch once the picture is on screen.
+    if (mode == VideoQualityMode.DATA_SAVER && surfaces.isNotEmpty()) return
+    // The active generation is the installed source's own; its
+    // identity label carries the asked cap, which can differ from
+    // the stream height the player reports as loaded.
     val entry = oneTime.active?.takeIf {
-        it.videoId == stream.videoId && it.identity == oneTimeIdentity(stream, cap)
+        it.videoId == stream.videoId && loadedId == stream.videoId
     } ?: return
-    recordPreparation(
-        VideoReadiness.BUFFERING,
-        "warm-range-start",
-        "positionMs=${audioPositionMs()} force=$force",
-        officialVideoId = stream.videoId,
-        cap = cap,
-    )
     warmOneTime(
         entry,
         stream,
+        cap = cap,
+        kind = decision.kind,
         headOnly = false,
-        small = mode == VideoQualityMode.MEDIUM,
+        small = mode == VideoQualityMode.DATA_SAVER,
+        force = force,
     )
 }

@@ -157,6 +157,12 @@ object MusicVideoEngine {
     internal val oneTime = OneTimeVideoLifecycle(STREAM_TTL_MS)
     internal var oneTimeGeneration = 0
     internal var oneTimeWarmJob: Job? = null
+
+    /** Prefetch ownership: full file, partial, segmented, or none. */
+    internal val videoPrefetch = VideoPrefetchTracker()
+    internal val _videoPrefetch = MutableStateFlow(VideoPrefetchSession())
+    internal val videoPrefetchSession: StateFlow<VideoPrefetchSession> =
+        _videoPrefetch.asStateFlow()
     internal val oneTimePendingPrune = LinkedHashSet<String>()
     internal var loadedStream: InnerTubeXResolver.VideoStream? = null
 
@@ -200,6 +206,7 @@ object MusicVideoEngine {
                 resolveEpoch++
                 resolveInFlight.clear()
                 refused.clear()
+                cancelVideoPrefetch("resolver session changed", pruneSpeculative = true)
                 refresh()
             }
         }
@@ -403,6 +410,15 @@ object MusicVideoEngine {
                     val readyToRender = top() != null &&
                         (player?.videoSize?.width ?: 0) > 0
                     if (readyToRender) noteReadyToRender()
+                    if ((player?.totalBufferedDuration ?: 0L) > 0L) {
+                        recordPreparation(
+                            VideoReadiness.BUFFER_READY,
+                            "buffer-ready",
+                            "bufferedMs=${player?.bufferedPosition ?: -1L} " +
+                                "bufferedDurationMs=${player?.totalBufferedDuration ?: -1L} " +
+                                "fullFileCached=${oneTime.active?.fullFileCached == true}",
+                        )
+                    }
                     recordPreparation(
                         if (readyToRender) {
                             VideoReadiness.READY_TO_RENDER
@@ -537,6 +553,13 @@ object MusicVideoEngine {
         val desired = height?.coerceAtLeast(BASE_VIDEO_HEIGHT)
             ?: videoModeCeiling(currentVideoQualityMode())
         if (loadedCap != desired) {
+            // Manual quality is explicit: the old cap's writer stops
+            // and its speculative bytes go; no silent upgrade either way.
+            if (videoPrefetch.session.isRunning &&
+                videoPrefetch.session.cap != desired
+            ) {
+                cancelVideoPrefetch("manual quality change", pruneSpeculative = true)
+            }
             loadedStream = null
             load(id, requireExactCap = true, exactCap = desired)
         }

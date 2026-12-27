@@ -391,8 +391,13 @@ internal fun MusicVideoEngine.stopStalePreparation(
     preparationStreamJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
-    oneTimeWarmJob?.cancel()
-    oneTimeWarmJob = null
+    // Downgrade stops the writer now; a stale cap's bytes are pruned,
+    // a same-cap partial/full generation survives for the new mode.
+    cancelVideoPrefetch(
+        "mode or cap changed",
+        pruneSpeculative = videoPrefetch.session.cap != cap ||
+            mode == VideoQualityMode.OFF,
+    )
     cancelVideoResolve(candidate.videoId)
     if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
     return true
@@ -411,10 +416,13 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
     if (!foreground && mode == VideoQualityMode.OFF &&
         surfaces.none { it.priority > 0 }
     ) {
+        if (videoPrefetch.session.videoId == candidate.videoId) {
+            cancelVideoPrefetch("mode off", pruneSpeculative = true)
+        }
         recordPreparation(
             VideoReadiness.CANDIDATE_FOUND,
             "video-preparation-off",
-            "no preparation before Video tap",
+            "no preparation before Video tap; no prefetch",
             officialVideoId = candidate.videoId,
             sourceVideoId = identity.sourceVideoId,
             queueEntryId = identity.queueEntryId,
@@ -459,7 +467,10 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             }
             preparationStreamJob?.cancel()
             preparationWarmJob?.cancel()
-            oneTimeWarmJob?.cancel()
+            cancelVideoPrefetch(
+                "stale preparation cap",
+                pruneSpeculative = videoPrefetch.session.cap != cap,
+            )
             cancelVideoResolve(candidate.videoId)
             if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
         } else {
@@ -468,6 +479,9 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             // install first; the foreground load owns the desired cap.
             preparationSourceClaim?.let {
                 sourceOwnership.setPreparationForeground(it, true, desiredCap = cap)
+            }
+            if (videoPrefetch.session.cap != cap) {
+                cancelVideoPrefetch("tap at a different cap", pruneSpeculative = true)
             }
             recordPreparation(
                 VideoReadiness.RESOLVING_STREAM,
@@ -560,7 +574,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             return@launch
         }
         if (decision == VideoSourceInstallDecision.WARM_INSTALLED) {
-            warmPreparedRange(stream, cap, force = false)
+            warmPreparedRange(stream, cap, force = claim.foreground)
             return@launch
         }
         if (decision == VideoSourceInstallDecision.INSTALL_BACKGROUND) {
@@ -576,7 +590,11 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
                 recordPreparation(
                     VideoReadiness.STREAM_RESOLVED,
                     "video-preparation-data-saver",
-                    "partial 480p prefetch; remainder continues on Video tap",
+                    if (isProgressiveVideoStream(stream)) {
+                        "partial ${cap}p prefetch; remainder continues on Video tap"
+                    } else {
+                        "segmented ${cap}p stream; no partial cache, buffer on Video tap"
+                    },
                     officialVideoId = candidate.videoId,
                     cap = cap,
                     trackGeneration = generation,
@@ -643,14 +661,14 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             return@launch
         }
         if (decision == VideoSourceInstallDecision.WARM_INSTALLED) {
-            warmPreparedRange(stream, cap, force = false)
+            warmPreparedRange(stream, cap, force = claim.foreground)
             return@launch
         }
         if (loadedId == candidate.videoId && sourceGeneration == loadGeneration &&
             loadedStream != null && loadedCap == cap
         ) {
             sourceOwnership.markInstalled(claim, loadGeneration)
-            warmPreparedRange(stream, cap, force = false)
+            warmPreparedRange(stream, cap, force = claim.foreground)
             return@launch
         }
         // A foreground picture for another video owns the one player.
@@ -677,7 +695,14 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
 }
 
 internal fun MusicVideoEngine.supersedePreparation(reason: String) {
-    if (preparationIdentity == null && preparationJob == null) return
+    if (preparationIdentity == null && preparationJob == null) {
+        // A successor prefetch can outlive its preparation session;
+        // a skip still stops and prunes it.
+        if (oneTimeWarmJob?.isActive == true) {
+            cancelVideoPrefetch(reason, pruneSpeculative = true)
+        }
+        return
+    }
     preparationCandidate?.videoId?.let { cancelVideoResolve(it) }
     val alignmentSource = preparationSource
     val alignmentCandidate = preparationCandidate
@@ -697,6 +722,9 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
     preparationSourceClaim = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
+    // Skip/supersede: the old song's writer stops and its speculative
+    // bytes are pruned before the new song prepares its own.
+    cancelVideoPrefetch(reason, pruneSpeculative = true)
     preparationStreamVideoId = null
     preparationStreamCap = 0
     preparationStreamMode = null
@@ -724,7 +752,24 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
 
 /** Applies a metered-mode or network change to the current candidate. */
 internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
-    if (preparationForeground && surfaces.isNotEmpty()) return
+    if (preparationForeground && surfaces.isNotEmpty()) {
+        // The shown picture is left alone, but a downgrade still
+        // stops a speculative successor/full-file writer it no
+        // longer allows, and prunes that generation.
+        val candidate = preparationCandidate
+        val mode = currentVideoQualityMode()
+        val desiredCap = candidate?.let { preparationCapFor(it.videoId, mode) } ?: 0
+        val session = videoPrefetch.session
+        if (session.isRunning &&
+            (mode == VideoQualityMode.OFF ||
+                (mode == VideoQualityMode.DATA_SAVER &&
+                    session.kind == VideoPrefetchKind.FULL_FILE) ||
+                (desiredCap > 0 && session.cap != desiredCap))
+        ) {
+            cancelVideoPrefetch("mode downgrade", pruneSpeculative = true)
+        }
+        return
+    }
     val candidate = preparationCandidate ?: run {
         val context = appContext ?: return
         val source = preparationSource ?: return
@@ -733,6 +778,7 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
             // search; Off prepares nothing before a Video tap.
             preparationJob?.cancel()
             preparationJob = null
+            cancelVideoPrefetch("mode off", pruneSpeculative = true)
         } else {
             onPlaybackTransition(context, playbackPlayer, source, reason = -2)
         }
@@ -753,8 +799,7 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
         preparationStreamJob = null
         preparationWarmJob?.cancel()
         preparationWarmJob = null
-        oneTimeWarmJob?.cancel()
-        oneTimeWarmJob = null
+        cancelVideoPrefetch("mode off", pruneSpeculative = true)
         cancelVideoResolve(candidate.videoId)
         preparationSource?.let { source ->
             VersionAudioAligner.cancelMeasurement(source.videoId, candidate.videoId)
@@ -793,8 +838,7 @@ internal fun MusicVideoEngine.onPreparationPaused() {
     // Speculative bytes stop now, not after a grace period. Partial
     // one-time bytes, resolved stream metadata, candidate identity, and
     // alignment head cache stay put so resume joins instead of restarting.
-    oneTimeWarmJob?.cancel()
-    oneTimeWarmJob = null
+    cancelVideoPrefetch("audio paused", suspend = true)
     preparationWarmJob?.cancel()
     preparationWarmJob = null
     if (!shown) {
@@ -833,8 +877,7 @@ internal fun MusicVideoEngine.onPreparationTrimMemory(level: Int) {
         "preparation-trim-memory",
         "level=$level foreground=$preparationForeground",
     )
-    oneTimeWarmJob?.cancel()
-    oneTimeWarmJob = null
+    cancelVideoPrefetch("trim memory", suspend = true)
     preparationWarmJob?.cancel()
     preparationWarmJob = null
     if (!preparationForeground && surfaces.isEmpty()) {

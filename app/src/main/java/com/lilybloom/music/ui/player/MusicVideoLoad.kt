@@ -36,6 +36,21 @@ internal fun MusicVideoEngine.load(
     val cap = recovery?.cap
         ?: exactCap?.coerceAtLeast(BASE_VIDEO_HEIGHT)
         ?: capFor(videoId)
+    // A writer for another video or cap is superseded by this load;
+    // the same video at the same cap keeps completing its file and
+    // this load plays from its cache spans.
+    val runningPrefetch = videoPrefetch.session
+    if (runningPrefetch.isRunning &&
+        shouldCancelVideoPrefetch(
+            runningPrefetch.videoId,
+            runningPrefetch.cap,
+            videoId,
+            cap,
+            VideoPrefetchKind.FULL_FILE,
+        )
+    ) {
+        cancelVideoPrefetch("load supersedes prefetch", pruneSpeculative = true)
+    }
     // Foreground ownership is claimed before unload, so a preparation
     // continuation that runs first after the shared fetch yields
     // instead of unloading this generation or installing paused.
@@ -364,7 +379,20 @@ internal fun MusicVideoEngine.prepareResolvedStream(
         cap = cap,
     )
     exo.prepare()
+    recordPreparation(
+        VideoReadiness.PLAYER_PREPARED,
+        "player-prepared",
+        "startMs=$start surface=${top() != null} eager=${!foreground} " +
+            "prefetchState=${videoPrefetch.session.state} " +
+            "fullFileCached=${oneTime.active?.fullFileCached == true}",
+        officialVideoId = videoId,
+        cap = cap,
+    )
     if (foreground) {
+        // Medium/High keep completing the whole file after the tap;
+        // Low/Off fetch nothing beyond playback itself. Joining a
+        // running writer of this generation is a no-op.
+        if (progressive) warmPreparedRange(stream, cap, force = false)
         top()?.let { markFrameWhenReady(it, exo) }
         startWatchdog(videoId, generation)
         lastSeekAt = System.currentTimeMillis()
@@ -392,6 +420,17 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
         return false
     }
     preparationForeground = true
+    val prefetchedEntry = oneTime.active?.takeIf { it.videoId == videoId }
+    if (prefetchedEntry?.fullFileCached == true) {
+        recordPreparation(
+            VideoReadiness.FULL_FILE_CACHED,
+            "full-file-cache-hit",
+            "cap=${loadedCap}p cachedBytes=${prefetchedEntry.cachedBytes} " +
+                "contentLength=${prefetchedEntry.contentLength} playback from cache",
+            officialVideoId = videoId,
+            cap = loadedCap,
+        )
+    }
     // The installed prepared source becomes the foreground owner; a
     // later background continuation cannot unload it.
     sourceOwnership.promoteInstalled(
@@ -425,6 +464,7 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
         seek(exo, start + seekLeadMs)
     }
     exo.playWhenReady = audioIsPlaying()
+    loadedStream?.let { warmPreparedRange(it, loadedCap, force = false) }
     top()?.let { markFrameWhenReady(it, exo) }
     startWatchdog(videoId, loadGeneration)
     startSync()
