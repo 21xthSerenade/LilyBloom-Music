@@ -146,7 +146,7 @@ internal fun rememberNowPlayingScreenStage(
     var videoRendered by videoRenderedState
     val videoAspectState = PlayerPlatform.host.musicVideoAspect.collectAsStateWithLifecycle()
     val screenOrientation = rememberScreenOrientation()
-    var fullscreenRequested by remember { mutableStateOf(false) }
+    var fullscreenRequest by remember { mutableStateOf<VideoFullscreenRequest?>(null) }
     var fullscreenReturnsPortrait by remember { mutableStateOf(false) }
     val sideways = landscapePlayerAvailable(windowWidth, windowHeight)
     val artworkGate = autoMixArtworkGate()
@@ -174,17 +174,30 @@ internal fun rememberNowPlayingScreenStage(
     var wasSideways by remember { mutableStateOf(sideways) }
     LaunchedEffect(sideways) {
         if (wasSideways && !sideways && fullscreenReturnsPortrait) {
-            fullscreenRequested = false
+            fullscreenRequest = null
             fullscreenReturnsPortrait = false
         }
         wasSideways = sideways
     }
     val fullscreenInPlace = videoFullscreenInPlace(windowWidth, windowHeight)
+    // A request from another size class never activates, and the effect
+    // retires that exact request so returning cannot revive it. A newer
+    // request made in the current class is kept untouched.
+    val fullscreenRequested = fullscreenRequest.isCurrent(fullscreenInPlace)
+    LaunchedEffect(fullscreenInPlace) {
+        val request = fullscreenRequest
+        if (fullscreenRequest === request) {
+            fullscreenRequest = request.keptAfterResize(fullscreenInPlace)
+            if (request != null && fullscreenRequest == null) {
+                fullscreenReturnsPortrait = false
+            }
+        }
+    }
     var inPlaceFullscreen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(fullscreenInPlace, videoMode) {
         if (!fullscreenInPlace || !videoMode) inPlaceFullscreen = false
         if (!videoMode) {
-            fullscreenRequested = false
+            fullscreenRequest = null
             fullscreenReturnsPortrait = false
         }
     }
@@ -203,7 +216,7 @@ internal fun rememberNowPlayingScreenStage(
             // the explicit request, and exit stays in Classic. Portrait
             // asks for landscape and remembers to return upright.
             fullscreenReturnsPortrait = !sideways
-            fullscreenRequested = true
+            fullscreenRequest = VideoFullscreenRequest(fullscreenInPlace)
             if (!sideways) screenOrientation.landscape()
         }
     }
@@ -212,7 +225,7 @@ internal fun rememberNowPlayingScreenStage(
             inPlaceFullscreen = false
         } else {
             val returnsPortrait = fullscreenReturnsPortrait
-            fullscreenRequested = false
+            fullscreenRequest = null
             fullscreenReturnsPortrait = false
             if (returnsPortrait) screenOrientation.portrait()
         }

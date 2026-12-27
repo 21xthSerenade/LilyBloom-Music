@@ -266,6 +266,21 @@ internal fun videoFullscreenActive(
     fullscreenRequested && sideways
 }
 
+/**
+ * A fullscreen request bound to the window size class it was made in.
+ * Crossing that class (fold, unfold, split-screen resize) retires the
+ * request instead of letting it pop back when the window returns.
+ */
+internal class VideoFullscreenRequest(val fullscreenInPlace: Boolean)
+
+internal fun VideoFullscreenRequest?.isCurrent(fullscreenInPlace: Boolean): Boolean =
+    this != null && this.fullscreenInPlace == fullscreenInPlace
+
+/** The request to keep after a resize: itself while current, else none. */
+internal fun VideoFullscreenRequest?.keptAfterResize(
+    fullscreenInPlace: Boolean,
+): VideoFullscreenRequest? = if (isCurrent(fullscreenInPlace)) this else null
+
 /** How long the player stands under the lyrics untouched before standing down. */
 internal const val LYRICS_CONTROLS_IDLE_MS = 5_000L
 /** Default Spotify Canvas delay before its optional automatic collapse. */
