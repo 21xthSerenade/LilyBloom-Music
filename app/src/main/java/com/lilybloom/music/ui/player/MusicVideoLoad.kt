@@ -10,12 +10,9 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.TrackLog
-import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.innertube.InnerTubeXResolver
 import com.lilybloom.music.data.model.VersionTimeMap
 import com.lilybloom.music.playback.AudioCache
-import com.lilybloom.music.playback.alignmentHoldMs
-import com.lilybloom.music.playback.smart.VersionAudioAligner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -257,9 +254,11 @@ internal fun musicalPositionMs(
 }
 
 /**
- * Where the picture belongs for the master clock: mapped through the
- * official time map or the measured offset while the source cut is
- * still playing, raw once the target cut itself is the master.
+ * Where the picture belongs for the master clock, from the locked
+ * alignment snapshot only: official map, cached/measured offset, or
+ * the raw locked fallback while measuring. The sync loop never
+ * re-reads the offset cache, so a late result cannot move the
+ * target silently; it enters as one controlled correction.
  */
 internal fun MusicVideoEngine.musicalPositionMs(clock: AudioMasterClock): Long {
     val master = clock.positionMs
@@ -268,11 +267,7 @@ internal fun MusicVideoEngine.musicalPositionMs(clock: AudioMasterClock): Long {
     if (source.videoId == candidate.videoId) return master
     if (clock.mediaId == candidate.videoId && clock.isVideo) return master
     if (clock.mediaId != null && clock.mediaId != source.videoId) return master
-    return musicalPositionMs(
-        master,
-        YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId),
-        VersionAudioAligner.getCachedOffsetMs(source.videoId, candidate.videoId),
-    )
+    return currentAlignmentSnapshot()?.musicalPositionMs(master) ?: master
 }
 
 internal fun MusicVideoEngine.musicalPositionMs(): Long =
@@ -285,12 +280,7 @@ internal fun MusicVideoEngine.musicalHoldMs(clock: AudioMasterClock): Long {
     if (source.videoId == candidate.videoId) return 0L
     if (clock.mediaId == candidate.videoId && clock.isVideo) return 0L
     if (clock.mediaId != null && clock.mediaId != source.videoId) return 0L
-    val master = clock.positionMs
-    val officialMap = YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
-    if (officialMap != null) return officialMap.holdMsAt(master)
-    val cached = VersionAudioAligner.getCachedOffsetMs(source.videoId, candidate.videoId)
-        ?: return 0L
-    return alignmentHoldMs(master, cached)
+    return currentAlignmentSnapshot()?.holdMs(clock.positionMs) ?: 0L
 }
 
 internal fun MusicVideoEngine.musicalHoldMs(): Long =
@@ -301,13 +291,7 @@ internal fun MusicVideoEngine.audioPositionMs(clock: AudioMasterClock): Long {
     if (musical >= 0L) return musical
     // Before the target content begins, hold the segment's first frame
     // instead of locking the picture to a playing position 0.
-    val source = preparationSource
-    val candidate = preparationCandidate
-    if (source != null && candidate != null) {
-        YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
-            ?.let { return it.holdPositionMsAt(clock.positionMs) }
-    }
-    return 0L
+    return currentAlignmentSnapshot()?.holdPositionMs(clock.positionMs) ?: 0L
 }
 
 internal fun MusicVideoEngine.audioPositionMs(): Long =
@@ -354,6 +338,10 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     decoderInitializedAtMs = 0L
     readyToRenderGeneration = -1
     readyToRenderAtMs = 0L
+    // Foreground initial seek locks the alignment mapping for this
+    // load generation; background preparation only reads it, and
+    // activation locks it then.
+    if (foreground) lockAlignmentForActivation()
     val start = audioPositionMs()
     triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
     diag(
@@ -384,7 +372,10 @@ internal fun MusicVideoEngine.prepareResolvedStream(
         "player-prepared",
         "startMs=$start surface=${top() != null} eager=${!foreground} " +
             "prefetchState=${videoPrefetch.session.state} " +
-            "fullFileCached=${oneTime.active?.fullFileCached == true}",
+            "fullFileCached=${oneTime.active?.fullFileCached == true} " +
+            "alignmentState=${videoAlignment.snapshot?.state} " +
+            "alignmentLockedGeneration=" +
+            "${videoAlignment.snapshot?.lockedLoadGeneration}",
         officialVideoId = videoId,
         cap = cap,
     )
@@ -442,11 +433,18 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
         },
         sourceVideoId = preparationSource?.videoId,
     )
+    // Activation locks the same mapping the initial seek, first
+    // frame, and sync loop will all read for this load generation.
+    lockAlignmentForActivation()
     val start = audioPositionMs()
     recordPreparation(
         VideoReadiness.BUFFERING,
         "prepared-video-activate",
-        "startMs=$start state=${exo.playbackState} bufferedMs=${exo.bufferedPosition}",
+        "startMs=$start state=${exo.playbackState} bufferedMs=${exo.bufferedPosition} " +
+            "alignmentState=${videoAlignment.snapshot?.state} " +
+            "alignmentOffsetMs=${videoAlignment.snapshot?.offsetMs} " +
+            "alignmentLockedGeneration=" +
+            "${videoAlignment.snapshot?.lockedLoadGeneration}",
         officialVideoId = videoId,
         cap = loadedCap,
     )

@@ -265,8 +265,11 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                     // Join the eager measurement if it is already
                     // running; land on the best estimate now and let
                     // the watcher correct this same swap when it lands.
-                    val eagerRunning = MusicVideoEngine.alignmentPair ==
-                        (sourceSong.videoId to targetSong.videoId) &&
+                    val eagerSnapshot = MusicVideoEngine.videoAlignment.snapshot
+                    val eagerRunning = eagerSnapshot?.key?.sourceVideoId ==
+                        sourceSong.videoId &&
+                        eagerSnapshot?.key?.candidateVideoId == targetSong.videoId &&
+                        eagerSnapshot?.measurementInFlight == true &&
                         MusicVideoEngine.alignmentJob?.isActive == true
                     val deferred = measureVersionAlignmentAsync(sourceSong, targetSong)
                     MusicVideoEngine.alignmentDiagnostics.onFallback()

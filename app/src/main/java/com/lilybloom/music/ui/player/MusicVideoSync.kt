@@ -200,9 +200,14 @@ internal fun MusicVideoEngine.sync() {
         return
     }
     recordAudioClockDiagnostic(clock, "audio-clock-source")
+    // Same locked snapshot as initial seek and first frame; a
+    // recovery load only moves the generation label, never mapping.
+    ensureAlignmentLockedForLoad()
     val speed = clock.speed
-    // Musical position in the picture's cut, not the raw source clock:
-    // an instrumental intro must not start the picture early.
+    // Musical position in the picture's cut through the locked
+    // alignment snapshot, not the raw source clock and never a live
+    // offset-cache read: an instrumental intro must not start the
+    // picture early, and a late measurement corrects exactly once.
     val audioPos = audioPositionMs(clock)
     val now = System.currentTimeMillis()
     if (!clock.isPlaying) {

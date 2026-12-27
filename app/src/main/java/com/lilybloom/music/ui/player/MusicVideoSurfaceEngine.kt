@@ -213,6 +213,10 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     ) {
         return false
     }
+    // First frame reads the same locked alignment snapshot as the
+    // initial seek and sync; only the generation label may follow a
+    // recovery load, the mapping itself never moves here.
+    val alignment = ensureAlignmentLockedForLoad()
     _frameOn.value = surface.view
     _shownVideoId.value = id
     // Replacement frame is real: retained visual and recovery budget end.
@@ -222,7 +226,11 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
         VideoReadiness.FIRST_FRAME_RENDERED,
         "first-frame-rendered",
         "generation=$generation attachment=$surfaceAttachmentId " +
-            "firstForGeneration=$firstForGeneration",
+            "firstForGeneration=$firstForGeneration " +
+            "alignmentState=${alignment?.state} " +
+            "alignmentOffsetMs=${alignment?.offsetMs} " +
+            "alignmentLockedGeneration=${alignment?.lockedLoadGeneration} " +
+            "alignmentCorrectionApplied=${alignment?.correctionApplied}",
         officialVideoId = id,
     )
     diag(

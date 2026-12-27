@@ -82,13 +82,15 @@ object MusicVideoEngine {
 
     /** Eager alignment for the prepared pair; see the preparation coordinator. */
     internal val alignmentDiagnostics = AlignmentDiagnostics()
-    internal var alignmentPair: Pair<String, String>? = null
+    internal val videoAlignment = VideoAlignmentOwnership()
+    internal val _videoAlignment = MutableStateFlow<VideoAlignmentSnapshot?>(null)
+    internal val videoAlignmentSession: StateFlow<VideoAlignmentSnapshot?> =
+        _videoAlignment.asStateFlow()
     internal var alignmentJob: Job? = null
-    internal var alignmentReadyPair: Pair<String, String>? = null
-    internal var alignmentFailedPair: Pair<String, String>? = null
     internal var alignmentRetriedAfterFailure = false
     internal var alignmentTappedVideoId: String? = null
     internal var alignmentJoinRecordedPair: Pair<String, String>? = null
+    internal var alignmentRecordedState: Pair<VideoAlignmentKey, VideoAlignmentState>? = null
     internal var preparationWarmJob: Job? = null
     internal var firstFrameAtMs = 0L
     internal var syncSettledGeneration = -1
