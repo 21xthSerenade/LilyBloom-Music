@@ -282,6 +282,7 @@ internal fun MusicVideoEngine.prepareResolvedStream(
         cap = cap,
     )
     loadedStream = stream
+    loadedCap = if (stream.height > 0) minOf(cap, stream.height) else cap
     val progressive = isProgressiveVideoStream(stream)
     val source = buildVideoMediaSource(stream, cap)
     if (stream.aspect > 0f) _aspect.value = stream.aspect

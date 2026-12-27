@@ -1,6 +1,7 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 package com.lilybloom.music.ui.player
 
+import android.app.ActivityManager
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.HttpDataSource
 import com.lilybloom.music.BuildConfig
@@ -110,13 +111,25 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     }
     val song = if (surfaces.isEmpty()) null else wanted(raw)
     if (song == null) {
+        if (raw == null && surfaces.isNotEmpty() && preparationForeground) {
+            onAudioReversal()
+        }
         val preparedForAudio = preparationCandidate?.videoId == loadedId &&
             preparationIdentity?.sourceVideoId == (raw?.videoId ?: preparationIdentity?.sourceVideoId)
         if (!preparedForAudio && (surfaces.isNotEmpty() || raw?.videoId != loadedId)) unload()
         return
     }
     if (song.videoId == loadedId) {
-        if (capFor(song.videoId) != loadedCap) load(song.videoId) else startSync()
+        val cap = capFor(song.videoId)
+        when {
+            cap == loadedCap -> startSync()
+            preparationForeground && loadedCap in METERED_HEIGHT until cap &&
+                sourceIsCurrent() -> {
+                scheduleAdaptiveQualityUpgrade(song.videoId, loadGeneration)
+                startSync()
+            }
+            else -> load(song.videoId)
+        }
         return
     }
     load(song.videoId)
@@ -216,11 +229,12 @@ internal fun videoPreparationCap(
 }
 
 internal fun MusicVideoEngine.currentVideoQualityMode(
-    lowRam: Boolean = false,
+    lowRam: Boolean? = null,
 ): VideoQualityMode = effectiveVideoQualityMode(
     metered = AppSettings.meteredConnection.value,
     selected = AppSettings.videoQualityCellular.value,
-    lowRam = lowRam,
+    lowRam = lowRam ?: appContext?.getSystemService(ActivityManager::class.java)
+        ?.isLowRamDevice == true,
     measuredThroughputKbps = freshWarmThroughputKbps(
         lastWarmThroughputKbps,
         lastWarmThroughputAtMs,
@@ -247,13 +261,16 @@ internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean
         return MINI_HEIGHT
     }
     val mode = currentVideoQualityMode()
-    val cap = if (preparationForeground && _quality.value.held != null) {
-        fullPlayerCap(
+    val cap = if (preparationForeground) {
+        adaptiveInitialVideoCap(
             held = _quality.value.held,
             stepDownCeiling = stepDown[videoId],
             metered = false,
-            autoHeight = AUTO_HEIGHT,
-            meteredHeight = METERED_HEIGHT,
+            measuredThroughputKbps = freshWarmThroughputKbps(
+                lastWarmThroughputKbps,
+                lastWarmThroughputAtMs,
+                android.os.SystemClock.elapsedRealtime(),
+            ),
         )
     } else {
         preparationCapFor(videoId, mode)

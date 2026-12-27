@@ -201,7 +201,7 @@ internal fun MusicVideoEngine.repaint() {
 
 /** 480p adaptive start may rise only after stable buffer and throughput. */
 internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(id: String, generation: Int) {
-    if (loadedCap != METERED_HEIGHT || _quality.value.held != null) return
+    if (loadedCap != METERED_HEIGHT || _quality.value.held != null || capFor(id) <= loadedCap) return
     qualityUpgradeJob?.cancel()
     qualityUpgradeJob = scope.launch {
         delay(15_000L)

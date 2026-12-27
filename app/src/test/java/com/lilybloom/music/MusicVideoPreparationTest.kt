@@ -254,5 +254,6 @@ class VideoQualityPolicyTest {
         assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, 1080, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, 1080, null, null))
         assertEquals(360, videoPreparationCap(VideoQualityMode.MEDIUM, null, 360, null))
+        assertEquals(720, adaptiveInitialVideoCap(null, null, false, null))
     }
 }

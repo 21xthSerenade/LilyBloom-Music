@@ -726,3 +726,17 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
         )
     }
 }
+
+
+/** Audio reversal returns the session to speculative policy for its mode. */
+internal fun MusicVideoEngine.onAudioReversal() {
+    preparationForeground = false
+    alignmentTappedVideoId = null
+    recordPreparation(
+        _preparation.value.readiness,
+        "audio-reversal",
+        "foreground preparation reset",
+        officialVideoId = preparationCandidate?.videoId,
+    )
+    reapplyVideoPreparationPolicy()
+}
