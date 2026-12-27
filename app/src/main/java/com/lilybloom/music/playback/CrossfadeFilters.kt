@@ -224,6 +224,9 @@ internal fun CrossfadeController.fallGain(progress: Float): Float =
 
 /** The incoming fader for the blend in flight. */
 internal fun CrossfadeController.mixRise(progress: Float): Float {
+    // Tumpuk: incoming at full level over the outgoing track; the gain
+    // slew in driveFade still ramps it clicklessly.
+    if (campurModeActive == com.lilybloom.music.data.settings.CampurMode.TUMPUK) return 1f
     if (!render.advanced) return riseGain(progress)
     val styled = when (render.style) {
         TransitionStyle.DJ_BLEND ->
@@ -237,6 +240,7 @@ internal fun CrossfadeController.mixRise(progress: Float): Float {
 
 /** The outgoing fader, [mixRise]'s partner: held at full in a blend until. */
 internal fun CrossfadeController.mixFall(progress: Float): Float {
+    if (campurModeActive == com.lilybloom.music.data.settings.CampurMode.TUMPUK) return 1f
     if (!render.advanced) return fallGain(progress)
     if (render.echo) return 1f
     val styled = when (render.style) {

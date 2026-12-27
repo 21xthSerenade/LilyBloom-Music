@@ -127,6 +127,9 @@ class CrossfadeController(
     /** Which setting armed the fade in flight, so [driveFade] knows which one being switched. */
     internal var smartFadeActive = false
 
+    /** Campur mode snapshot for the transition in flight, null when not Campur. */
+    internal var campurModeActive: com.lilybloom.music.data.settings.CampurMode? = null
+
     /** Where the incoming track is cued when the lap hands the queue over. */
     internal var incomingCueTimeMs: Long = 0L
 

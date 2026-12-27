@@ -87,6 +87,31 @@ internal fun CrossfadeController.planAutoTransition(player: ExoPlayer) {
         return
     }
 
+    if (AppSettings.campurEnabled.value) {
+        // Campur wins over Automix and plain crossfade for this transition.
+        // Video on either side is excluded, like Automix; party and karaoke
+        // are already held above.
+        val nextIndex = player.nextMediaItemIndex
+        if (nextIndex == C.INDEX_UNSET) return
+        val currentItem = player.currentMediaItem ?: return
+        val nextItem = player.getMediaItemAt(nextIndex)
+        if (currentItem.isVideoOrigin || nextItem.isVideoOrigin) return
+        if (isSelfTransition(player.currentMediaItemIndex, nextIndex)) return
+        val fade = fadeFor(duration)
+        if (fade <= 0L) return
+        player.currentMediaItem?.mediaId?.let { plannedTransition = it to duration - fade }
+        val remaining = duration - player.currentPosition
+        if (SleepTimer.afterTrack.value) {
+            if (remaining > fade) return
+            beginSleepFadeOut(fade)
+            return
+        }
+        holdAhead(player, duration)
+        if (remaining > fade + ARM_LEAD_MS) return
+        begin(fade, endMs = duration, smart = false, campurMode = AppSettings.campurMode.value)
+        return
+    }
+
     if (AppSettings.smartFadeEnabled.value) {
         considerSmartTransition(duration)
         return

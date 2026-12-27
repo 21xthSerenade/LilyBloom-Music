@@ -30,6 +30,7 @@ internal fun CrossfadeController.begin(
     beatMs: Long = 0L,
     renderStyle: Render = Render(),
     plan: TransitionPlan? = null,
+    campurMode: com.lilybloom.music.data.settings.CampurMode? = null,
 ): Boolean {
     val out = active()
     val into = standby()
@@ -41,6 +42,7 @@ internal fun CrossfadeController.begin(
     fadeMs = fade
     fadeEndMs = endMs
     smartFadeActive = smart
+    campurModeActive = campurMode
     incomingCueTimeMs = cueTimeMs.coerceAtLeast(0L)
     incomingPlaybackRate = playbackRate
     outgoingPlaybackRate = outgoingRate
@@ -349,10 +351,10 @@ internal fun CrossfadeController.driveFade() {
     if (AppSettings.smartMixView.value != null) AppSettings.smartMixProgress.value = progress
     rideFilters(incomingAt, outgoingAt)
 
-    val settingSwitchedOff = if (smartFadeActive) {
-        !AppSettings.smartFadeEnabled.value
-    } else {
-        configuredFadeMs() <= 0L
+    val settingSwitchedOff = when {
+        campurModeActive != null -> !AppSettings.campurEnabled.value || mixingHeld()
+        smartFadeActive -> !AppSettings.smartFadeEnabled.value
+        else -> configuredFadeMs() <= 0L
     }
     // Switching the setting off mid-fade bails like any other interrupt:
     // both gains ramp instead of the session snapping to full and the
