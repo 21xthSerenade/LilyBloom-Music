@@ -2690,4 +2690,5 @@
     <string name="spotify_import_language_preference">تفضيل اللغة</string>
     <string name="spotify_import_language_hint">مثال: البنجابية، الماراثية، الكورية…</string>
     <string name="pipeline_pcm_data_rate">معدل بيانات PCM</string>
+    <string name="follow_system">اتباع النظام</string>
 </resources>

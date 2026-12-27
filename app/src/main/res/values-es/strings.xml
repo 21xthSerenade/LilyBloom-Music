@@ -2804,4 +2804,5 @@
     <string name="spotify_import_language_preference">Preferencia de idioma</string>
     <string name="spotify_import_language_hint">p. ej., panyabí, maratí, coreano…</string>
     <string name="pipeline_pcm_data_rate">Tasa de datos PCM</string>
+    <string name="follow_system">Seguir el sistema</string>
 </resources>

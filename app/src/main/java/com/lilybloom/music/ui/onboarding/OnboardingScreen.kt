@@ -60,6 +60,7 @@ import com.lilybloom.music.R
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.components.SUPPORTED_LANGUAGES
 import com.lilybloom.music.ui.components.applyAppLanguageAndRestart
+import com.lilybloom.music.ui.components.applyFollowSystemAndRestart
 import com.lilybloom.music.ui.theme.lilyGradientBackground
 
 /** The two welcome pages: a name for Listen Together, then the YouTube sign-in. */
@@ -231,9 +232,18 @@ private fun WelcomeLanguageDialog(onDismiss: () -> Unit) {
         title = { Text(stringResource(R.string.app_language)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(R.string.follow_system),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontSize = 16.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { applyFollowSystemAndRestart(context) }
+                        .padding(vertical = 10.dp),
+                )
                 SUPPORTED_LANGUAGES.forEach { language ->
                     Text(
-                        text = stringResource(language.nameRes),
+                        text = language.endonym,
                         style = MaterialTheme.typography.bodyLarge,
                         fontSize = 16.sp,
                         modifier = Modifier

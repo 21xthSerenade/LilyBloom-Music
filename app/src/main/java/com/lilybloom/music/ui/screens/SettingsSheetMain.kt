@@ -379,12 +379,22 @@ internal fun SettingsSheetFooter(
         ) {
             val appLanguageTitle = stringResource(R.string.app_language)
             row(appLanguageTitle, "locale", "translate") {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val storedTag = com.lilybloom.music.AppLocale.storedTag(context)
                 val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
                     ?: Locale.getDefault().toLanguageTag()
+                val followSystem = storedTag ==
+                    com.lilybloom.music.data.LocaleTags.FOLLOW_SYSTEM ||
+                    (storedTag == null &&
+                        AppCompatDelegate.getApplicationLocales().get(0) == null)
                 SettingsRow(
                     icon = SfIcons.Language,
                     title = appLanguageTitle,
-                    subtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
+                    subtitle = if (followSystem) {
+                        stringResource(R.string.follow_system)
+                    } else {
+                        stringResource(languageDisplayNameRes(selectedLanguage))
+                    },
                     onClick = onAppLanguage,
                 )
             }

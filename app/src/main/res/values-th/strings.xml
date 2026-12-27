@@ -2780,4 +2780,5 @@
     <string name="spotify_import_language_preference">ภาษาที่ต้องการ</string>
     <string name="spotify_import_language_hint">เช่น ปัญจาบี มราฐี เกาหลี…</string>
     <string name="pipeline_pcm_data_rate">อัตราข้อมูล PCM</string>
+    <string name="follow_system">ตามระบบ</string>
 </resources>

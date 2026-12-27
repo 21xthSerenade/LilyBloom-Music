@@ -2774,4 +2774,5 @@
     <string name="spotify_import_language_preference">Preferensi bahasa</string>
     <string name="spotify_import_language_hint">mis. Punjabi, Marathi, Korea…</string>
     <string name="pipeline_pcm_data_rate">Laju data PCM</string>
+    <string name="follow_system">Ikuti sistem</string>
 </resources>

@@ -2833,4 +2833,5 @@
     <string name="spotify_import_language_preference">Préférence de langue</string>
     <string name="spotify_import_language_hint">par ex. pendjabi, marathi, coréen…</string>
     <string name="pipeline_pcm_data_rate">Débit de données PCM</string>
+    <string name="follow_system">Suivre le système</string>
 </resources>

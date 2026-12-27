@@ -2774,4 +2774,5 @@
     <string name="spotify_import_language_preference">语言偏好</string>
     <string name="spotify_import_language_hint">例如旁遮普语、马拉地语、韩语…</string>
     <string name="pipeline_pcm_data_rate">PCM 数据速率</string>
+    <string name="follow_system">跟随系统</string>
 </resources>

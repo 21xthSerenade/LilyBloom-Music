@@ -2714,4 +2714,5 @@
     <string name="spotify_import_language_preference">Ngôn ngữ ưu tiên</string>
     <string name="spotify_import_language_hint">ví dụ: tiếng Punjabi, Marathi, Hàn…</string>
     <string name="pipeline_pcm_data_rate">Tốc độ dữ liệu PCM</string>
+    <string name="follow_system">Theo hệ thống</string>
 </resources>

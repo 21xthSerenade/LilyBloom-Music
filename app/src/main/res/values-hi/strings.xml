@@ -2803,4 +2803,5 @@
     <string name="spotify_import_language_preference">भाषा प्राथमिकता</string>
     <string name="spotify_import_language_hint">उदा. पंजाबी, मराठी, कोरियाई…</string>
     <string name="pipeline_pcm_data_rate">PCM डेटा दर</string>
+    <string name="follow_system">सिस्टम का पालन करें</string>
 </resources>

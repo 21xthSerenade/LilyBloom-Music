@@ -49,6 +49,26 @@ class LocalizationTest {
     }
 
     @Test
+    fun supportedLanguages_showEndonyms() {
+        val byTag = SUPPORTED_LANGUAGES.associateBy { it.tag }
+        assertEquals("English", byTag["en"]?.endonym)
+        assertEquals("Bahasa Indonesia", byTag["id"]?.endonym)
+        assertEquals("日本語", byTag["ja"]?.endonym)
+        assertEquals("العربية", byTag["ar"]?.endonym)
+        assertEquals("繁體中文（香港）", byTag["zh-HK"]?.endonym)
+        assertTrue(SUPPORTED_LANGUAGES.all { it.endonym.isNotBlank() })
+    }
+
+    @Test
+    fun resolveSystemTag_mapsToSupportedOrEnglish() {
+        assertEquals("id", LocaleTags.resolveSystemTag(listOf("in-ID")))
+        assertEquals("zh-HK", LocaleTags.resolveSystemTag(listOf("zh-Hant-HK")))
+        assertEquals("ar", LocaleTags.resolveSystemTag(listOf("he-IL", "ar-EG")))
+        assertEquals("en", LocaleTags.resolveSystemTag(listOf("he-IL", "ms-MY")))
+        assertEquals("en", LocaleTags.resolveSystemTag(emptyList()))
+    }
+
+    @Test
     fun supportedLanguages_neverHebrew() {
         val tags = SUPPORTED_LANGUAGES.map { it.tag }
         assertFalse("Hebrew (he) must not return", "he" in tags)

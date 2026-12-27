@@ -2877,4 +2877,5 @@
     <string name="spotify_import_language_preference">Предпочитаемый язык</string>
     <string name="spotify_import_language_hint">например, панджаби, маратхи, корейский…</string>
     <string name="pipeline_pcm_data_rate">Скорость данных PCM</string>
+    <string name="follow_system">Как в системе</string>
 </resources>

@@ -2649,4 +2649,5 @@
     <string name="tester_code_removed">테스터 코드 삭제됨</string>
     <string name="spotify_import_language_preference">언어 선호도</string>
     <string name="spotify_import_language_hint">예: 펀자브어, 마라티어, 한국어…</string>
+    <string name="follow_system">시스템 따르기</string>
 </resources>

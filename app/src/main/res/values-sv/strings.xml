@@ -2665,4 +2665,5 @@
     <string name="tester_code_message_saved">En testarkod är sparad på den här telefonen. Ange en ny för att ersätta den, eller ta bort den.</string>
     <string name="tester_code_saved">Testarkod sparad</string>
     <string name="tester_code_removed">Testarkod borttagen</string>
+    <string name="follow_system">Följ systemet</string>
 </resources>

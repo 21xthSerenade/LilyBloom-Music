@@ -9,6 +9,23 @@ object LocaleTags {
     const val ZH_TW_WIRE = "zh-TW"
     const val ZH_CN_WIRE = "zh-CN"
 
+    /** Stored choice meaning the app follows the system language. */
+    const val FOLLOW_SYSTEM = "system"
+
+    /** The 21 app languages, canonical tags. */
+    val SUPPORTED_APP_TAGS = setOf(
+        "en", "es", "fr", "de", "pl", "pt", "id", "hi", "ja", "ru",
+        "zh-CN", "zh-TW", "zh-HK", "it", "tr", "th", "vi", "ko", "sv", "ar", "nl",
+    )
+
+    /** Canonical tag when it is an app language, else null. */
+    fun supportedAppTag(raw: String?): String? =
+        canonicalAppTag(raw).takeIf { it in SUPPORTED_APP_TAGS }
+
+    /** First supported system language, else English. */
+    fun resolveSystemTag(systemTags: List<String>): String =
+        systemTags.firstNotNullOfOrNull { supportedAppTag(it) } ?: "en"
+
     /**
      * Canonical app-language identity. Unlike [normalizeAppTag], which deliberately
      * collapses Chinese variants for service requests, this keeps the three Chinese

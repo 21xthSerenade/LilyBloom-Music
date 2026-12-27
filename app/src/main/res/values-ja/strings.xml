@@ -2789,4 +2789,5 @@
     <string name="tester_code_message_saved">この端末にテスターコードが保存されています。新しいコードを入力して置き換えるか、削除してください。</string>
     <string name="tester_code_saved">テスターコードを保存しました</string>
     <string name="tester_code_removed">テスターコードを削除しました</string>
+    <string name="follow_system">システムに従う</string>
 </resources>
