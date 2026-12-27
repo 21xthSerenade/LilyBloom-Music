@@ -52,7 +52,6 @@ import com.lilybloom.music.ui.components.AccountProfileSelector
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.ui.screens.DriveBackupAlerts
 import com.lilybloom.music.ui.screens.DiscordDialog
-import com.lilybloom.music.ui.screens.SettingsChoiceKind
 import com.lilybloom.music.ui.MainViewModel
 import com.lilybloom.music.ui.navigation.AppNavigator
 import com.lilybloom.music.data.sources.SourceConfig
