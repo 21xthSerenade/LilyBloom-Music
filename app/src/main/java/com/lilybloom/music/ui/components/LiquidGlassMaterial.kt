@@ -153,9 +153,9 @@ fun Modifier.liquidGlass(
     paneParams: LiquidGlassPaneParams = LiquidGlassPaneParams(),
     dispersionScale: Float = 1f,
 ): Modifier {
-    if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    if (reduceDynamicBlur) {
+    if (!isGlassSupported() && surfaceTint == null) return this
+    if (reduceDynamicBlur || !isGlassSupported()) {
         val fallback = surfaceTint ?: MaterialTheme.colorScheme.surface
         val edge = if (fallback.luminance() > 0.5f) {
             Color.Black.copy(alpha = 0.10f)
