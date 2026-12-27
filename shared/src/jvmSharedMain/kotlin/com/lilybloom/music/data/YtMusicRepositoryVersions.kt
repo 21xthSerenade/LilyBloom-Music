@@ -33,7 +33,7 @@ internal suspend fun YtMusicRepository.resolveAudioUncached(song: Song): Song {
     when (val official = officialVersion(song, wantAudio = true)) {
         is OfficialVersion.Found -> {
             rememberAudioVersion(song.videoId, official.song)
-            rememberPair(song, official.song.videoId)
+            rememberPair(song, official.song.videoId, recordOriginalRow = false)
             return official.song
         }
         is OfficialVersion.Unavailable -> miss = official.miss
@@ -55,7 +55,7 @@ internal suspend fun YtMusicRepository.resolveAudioUncached(song: Song): Song {
         if (match != null) {
             Log.d(TAG, "audio switch: '${song.title}' -> '${match.title}' ($query)")
             rememberAudioVersion(song.videoId, match)
-            rememberPair(song, match.videoId)
+            rememberPair(song, match.videoId, recordOriginalRow = false)
             return match
         }
     }

@@ -42,6 +42,24 @@ class OriginalVideoRowCacheTest {
     }
 
     @Test
+    fun automaticAudioConversionDoesNotRecordOriginalVideo() {
+        val concert = song("video-concert-row", isVideo = true, official = true)
+        val audio = song("audio-concert-row", isVideo = false)
+
+        YtMusicRepository.rememberPair(
+            concert,
+            audio.videoId,
+            recordOriginalRow = false,
+        )
+
+        assertNull(YtMusicRepository.originalVideoRow(audio.videoId))
+        assertEquals(
+            concert to audio.videoId,
+            YtMusicRepository.versionPairFor(audio.videoId),
+        )
+    }
+
+    @Test
     fun autoResolvedVerifiedVideoIsNotCachedAsOriginal() {
         val audio = song("audio-resolved-row", isVideo = false)
         val official = song("video-resolved-row", isVideo = true, official = true)

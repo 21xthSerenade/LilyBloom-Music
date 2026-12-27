@@ -110,6 +110,11 @@ object YtMusicRepository {
      * cache; an unverified fallback match is returned to its caller
      * but cached nowhere, so the next resolve ranks candidates again.
      */
+    /** Records an automatic pair without making [original] an original row. */
+    fun rememberAutomaticVersionPair(original: Song, counterpartId: String) {
+        rememberPair(original, counterpartId, recordOriginalRow = false)
+    }
+
     internal fun rememberResolvedVideoVersion(audioId: String, video: Song) {
         if (!video.isVideo || video.videoId == audioId) return
         missingVideoVersions.remove(missKey(audioId))

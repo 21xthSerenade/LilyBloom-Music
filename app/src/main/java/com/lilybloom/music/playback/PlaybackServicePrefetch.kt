@@ -166,7 +166,7 @@ internal suspend fun PlaybackService.resolveMusicOnly(video: Song): Song? {
 
 internal fun PlaybackService.applyMusicOnly(exoPlayer: ExoPlayer, index: Int, item: MediaItem, video: Song, audio: Song) {
     TrackLog.d("LilyBloom Music", "music-only: playing '${audio.title}' (${audio.videoId})", about = video.videoId)
-    YtMusicRepository.rememberVideoVersion(audio.videoId, video)
+    YtMusicRepository.rememberAutomaticVersionPair(video, audio.videoId)
     val replacement = QueueShuffle.withQueueMetadata(
         audio.asMusicOnlyOf(video).toMediaItem(),
         newEntryId = item.queueEntryId,

@@ -38,7 +38,7 @@ private fun decodeField(value: String): String? =
 fun encodeVersionPair(state: VersionPairState): String {
     val song = state.original
     val fields = linkedMapOf(
-        "v" to "1",
+        "v" to "2",
         "generation" to state.generation.toString(),
         "counterpartId" to state.counterpartId,
         "videoId" to song.videoId,
@@ -71,7 +71,7 @@ fun decodeVersionPair(text: String?): VersionPairState? {
         val split = line.indexOf('=')
         if (split <= 0) null else line.substring(0, split) to decodeField(line.substring(split + 1))
     }.toMap()
-    if (fields["v"] != "1") return null
+    if (fields["v"] != "2") return null
     val videoId = fields["videoId"] ?: return null
     val counterpartId = fields["counterpartId"] ?: return null
     if (videoId == counterpartId) return null
