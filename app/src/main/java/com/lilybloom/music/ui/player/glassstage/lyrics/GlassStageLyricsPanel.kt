@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -99,7 +100,7 @@ internal fun GlassStagePanel(
             .glassStageSurface(style, RoundedCornerShape(28.dp))
             .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 8.dp),
     ) {
-        val segmentWidth = ((maxWidth - 48.dp - 8.dp - 12.dp) / 2).coerceIn(48.dp, 104.dp)
+        val segmentWidth = ((maxWidth - 100.dp) / 2).coerceIn(48.dp, 112.dp)
         val buttonSize = if (maxWidth < 210.dp) 34.dp else 40.dp
         // 48 dp touch around the same disc when the panel is wide enough.
         val buttonTouch = if (maxWidth >= 240.dp) 48.dp else buttonSize
@@ -109,13 +110,10 @@ internal fun GlassStagePanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Box(Modifier.fillMaxWidth().height(56.dp)) {
             Row(
-                Modifier.offset(x = (-8).dp).glassStageSurface(style, RoundedCornerShape(50), nested = true).padding(4.dp),
+                Modifier.align(Alignment.TopCenter).offset(x = (-20).dp)
+                    .glassStageSurface(style, RoundedCornerShape(50), nested = true).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 GlassStageSegment(
@@ -128,7 +126,7 @@ internal fun GlassStagePanel(
                 ) { onTab(GlassStagePanelTab.UpNext) }
             }
             Box(
-                Modifier.size(48.dp).offset(y = (-8).dp).clip(RoundedCornerShape(50))
+                Modifier.align(Alignment.TopEnd).size(48.dp).offset(y = (-4).dp).clip(RoundedCornerShape(50))
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable { onExit() },
                 contentAlignment = Alignment.Center,
