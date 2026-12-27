@@ -147,6 +147,7 @@ internal fun rememberNowPlayingScreenStage(
     val videoAspectState = PlayerPlatform.host.musicVideoAspect.collectAsStateWithLifecycle()
     val screenOrientation = rememberScreenOrientation()
     var fullscreenRequested by remember { mutableStateOf(false) }
+    var fullscreenReturnsPortrait by remember { mutableStateOf(false) }
     val sideways = landscapePlayerAvailable(windowWidth, windowHeight)
     val artworkGate = autoMixArtworkGate()
     val canvasPair = rememberAutoMixCanvasPair(coverEntry, queue, isPlaying, sideways, fullCanvasWindow, fullBleedArt, artworkGate)
@@ -170,27 +171,50 @@ internal fun rememberNowPlayingScreenStage(
     val vinylSleeve = vinylArtwork && !videoMode && canvas == null
     val freezeOutgoingCanvas = pair?.liveOutgoing == true && pair.freezeOutgoing
     val incomingFullWindow = !sideways && fullCanvasWindow && pair?.incomingClip?.source == CanvasSource.SPOTIFY
-    LaunchedEffect(sideways) { if (!sideways) fullscreenRequested = false }
+    var wasSideways by remember { mutableStateOf(sideways) }
+    LaunchedEffect(sideways) {
+        if (wasSideways && !sideways && fullscreenReturnsPortrait) {
+            fullscreenRequested = false
+            fullscreenReturnsPortrait = false
+        }
+        wasSideways = sideways
+    }
     val fullscreenInPlace = videoFullscreenInPlace(windowWidth, windowHeight)
     var inPlaceFullscreen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(fullscreenInPlace, videoMode) {
         if (!fullscreenInPlace || !videoMode) inPlaceFullscreen = false
+        if (!videoMode) {
+            fullscreenRequested = false
+            fullscreenReturnsPortrait = false
+        }
     }
-    val videoFullscreen = videoMode && if (fullscreenInPlace) inPlaceFullscreen else sideways
+    val videoFullscreen = videoFullscreenActive(
+        videoMode = videoMode,
+        fullscreenInPlace = fullscreenInPlace,
+        inPlaceFullscreen = inPlaceFullscreen,
+        fullscreenRequested = fullscreenRequested,
+        sideways = sideways,
+    )
     val enterFullscreen = {
         if (fullscreenInPlace) {
             inPlaceFullscreen = true
         } else {
+            // Classic is already landscape: the corner button only flips
+            // the explicit request, and exit stays in Classic. Portrait
+            // asks for landscape and remembers to return upright.
+            fullscreenReturnsPortrait = !sideways
             fullscreenRequested = true
-            screenOrientation.landscape()
+            if (!sideways) screenOrientation.landscape()
         }
     }
     val exitFullscreen = {
         if (fullscreenInPlace) {
             inPlaceFullscreen = false
         } else {
+            val returnsPortrait = fullscreenReturnsPortrait
             fullscreenRequested = false
-            screenOrientation.portrait()
+            fullscreenReturnsPortrait = false
+            if (returnsPortrait) screenOrientation.portrait()
         }
     }
     val canvasAspectState = remember(canvas?.url) { mutableFloatStateOf(promotedCanvas?.incomingAspect ?: 0f) }

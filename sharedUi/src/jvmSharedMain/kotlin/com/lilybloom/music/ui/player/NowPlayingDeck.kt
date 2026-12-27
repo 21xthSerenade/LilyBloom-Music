@@ -249,6 +249,23 @@ private val IN_PLACE_VIDEO_FULLSCREEN_MIN_SIDE = 600.dp
 internal fun videoFullscreenInPlace(windowWidth: Dp, windowHeight: Dp): Boolean =
     minOf(windowWidth, windowHeight) >= IN_PLACE_VIDEO_FULLSCREEN_MIN_SIDE
 
+/**
+ * Full screen is an explicit request, never a side effect of Classic's
+ * landscape shape: entering Classic while Video plays keeps the picture in
+ * the artwork until its corner button asks for full screen.
+ */
+internal fun videoFullscreenActive(
+    videoMode: Boolean,
+    fullscreenInPlace: Boolean,
+    inPlaceFullscreen: Boolean,
+    fullscreenRequested: Boolean,
+    sideways: Boolean,
+): Boolean = videoMode && if (fullscreenInPlace) {
+    inPlaceFullscreen
+} else {
+    fullscreenRequested && sideways
+}
+
 /** How long the player stands under the lyrics untouched before standing down. */
 internal const val LYRICS_CONTROLS_IDLE_MS = 5_000L
 /** Default Spotify Canvas delay before its optional automatic collapse. */

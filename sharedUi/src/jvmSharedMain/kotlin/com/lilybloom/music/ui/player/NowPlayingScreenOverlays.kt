@@ -213,8 +213,11 @@ internal fun NowPlayingBackHandlers(
     var showAudioPipeline by showAudioPipelineState
     var showCast by showCastState
     var lyricsShare by lyricsShareState
+    // Back leaves only an explicitly requested full screen. Classic's
+    // landscape artwork is not full screen, so Back there keeps its
+    // ordinary meaning instead of forcing Portrait.
     PlayerBackHandler(
-        enabled = if (fullscreenInPlace) videoFullscreen else sideways && (videoMode || fullscreenRequested),
+        enabled = videoFullscreen || (!fullscreenInPlace && fullscreenRequested),
         onBack = exitFullscreen,
     )
 
