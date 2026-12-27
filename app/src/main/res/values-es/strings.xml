@@ -2805,4 +2805,6 @@
     <string name="spotify_import_language_hint">p. ej., panyabí, maratí, coreano…</string>
     <string name="pipeline_pcm_data_rate">Tasa de datos PCM</string>
     <string name="follow_system">Seguir el sistema</string>
+    <string name="video_quality_choice_title">Calidad de vídeo con datos móviles</string>
+    <string name="video_quality_choice_footer">Esta opción se aplica a los datos móviles. En Wi-Fi, Alta se aplica automáticamente: el video empieza en 480p y sube cuando la conexión lo permite.</string>
 </resources>

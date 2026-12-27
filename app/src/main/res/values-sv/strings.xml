@@ -2666,4 +2666,6 @@
     <string name="tester_code_saved">Testarkod sparad</string>
     <string name="tester_code_removed">Testarkod borttagen</string>
     <string name="follow_system">Följ systemet</string>
+    <string name="video_quality_choice_title">Videokvalitet vid mobildata</string>
+    <string name="video_quality_choice_footer">Detta val gäller mobildata. På Wi-Fi gäller Hög automatiskt: videon startar på 480p och stiger när anslutningen tillåter.</string>
 </resources>

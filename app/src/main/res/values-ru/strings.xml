@@ -2878,4 +2878,6 @@
     <string name="spotify_import_language_hint">например, панджаби, маратхи, корейский…</string>
     <string name="pipeline_pcm_data_rate">Скорость данных PCM</string>
     <string name="follow_system">Как в системе</string>
+    <string name="video_quality_choice_title">Качество видео при мобильных данных</string>
+    <string name="video_quality_choice_footer">Этот выбор применяется к мобильным данным. В Wi-Fi автоматически применяется высокое качество: видео начинается с 480p и повышается, когда соединение позволяет.</string>
 </resources>

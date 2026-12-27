@@ -2761,4 +2761,6 @@
     <string name="spotify_import_language_hint">örn. Pencapça, Marathi, Korece…</string>
     <string name="pipeline_pcm_data_rate">PCM veri hızı</string>
     <string name="follow_system">Sistemi takip et</string>
+    <string name="video_quality_choice_title">Mobil veri kullanımında video kalitesi</string>
+    <string name="video_quality_choice_footer">Bu seçim mobil veriler için geçerlidir. Wi-Fi’da Yüksek otomatik olarak uygulanır: video 480p ile başlar ve bağlantı izin verdiğinde yükselir.</string>
 </resources>

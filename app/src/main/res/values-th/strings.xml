@@ -2781,4 +2781,6 @@
     <string name="spotify_import_language_hint">เช่น ปัญจาบี มราฐี เกาหลี…</string>
     <string name="pipeline_pcm_data_rate">อัตราข้อมูล PCM</string>
     <string name="follow_system">ตามระบบ</string>
+    <string name="video_quality_choice_title">คุณภาพวิดีโอเมื่อใช้ข้อมูลมือถือ</string>
+    <string name="video_quality_choice_footer">ตัวเลือกนี้ใช้กับข้อมูลมือถือ บน Wi-Fi คุณภาพสูงจะใช้โดยอัตโนมัติ: วิดีโอเริ่มที่ 480p และเพิ่มขึ้นเมื่อการเชื่อมต่ออนุญาต</string>
 </resources>

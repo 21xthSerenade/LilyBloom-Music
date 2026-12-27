@@ -2775,4 +2775,6 @@
     <string name="spotify_import_language_hint">例如旁遮普语、马拉地语、韩语…</string>
     <string name="pipeline_pcm_data_rate">PCM 数据速率</string>
     <string name="follow_system">跟随系统</string>
+    <string name="video_quality_choice_title">使用移动数据时的视频质量</string>
+    <string name="video_quality_choice_footer">此选项适用于移动数据。在 Wi-Fi 下会自动应用高画质：视频从 480p 开始，并在连接允许时提升。</string>
 </resources>

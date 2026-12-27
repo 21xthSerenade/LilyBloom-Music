@@ -2689,4 +2689,6 @@
     <string name="detail_song">song</string>
     <string name="detail_video">video</string>
     <string name="follow_system">Follow system</string>
+    <string name="video_quality_choice_title">Video Quality on Mobile Data</string>
+    <string name="video_quality_choice_footer">This choice applies on mobile data. On Wi-Fi, High applies automatically: video starts at 480p and rises when the connection allows.</string>
 </resources>

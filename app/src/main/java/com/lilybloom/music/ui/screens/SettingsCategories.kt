@@ -102,7 +102,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
-    VIDEO_QUALITY_CELLULAR(R.string.on_mobile_data),
+    VIDEO_QUALITY_CELLULAR(R.string.video_quality_choice_title),
     DOWNLOAD_QUALITY(R.string.download_quality),
     DOWNLOAD_LOCATION(R.string.download_location),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
@@ -268,10 +268,7 @@ fun SettingsChoicePage(
                     selected = selected,
                     label = { it.localizedLabel() },
                     detail = { it.localizedDetail() },
-                    footer = stringResource(
-                        R.string.audio_quality_connection,
-                        stringResource(R.string.mobile_data).lowercase(Locale.getDefault()),
-                    ),
+                    footer = stringResource(R.string.video_quality_choice_footer),
                 ) { mode ->
                     AppSettings.setVideoQualityCellular(mode)
                     onChosen()

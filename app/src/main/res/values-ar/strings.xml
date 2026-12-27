@@ -2691,4 +2691,6 @@
     <string name="spotify_import_language_hint">مثال: البنجابية، الماراثية، الكورية…</string>
     <string name="pipeline_pcm_data_rate">معدل بيانات PCM</string>
     <string name="follow_system">اتباع النظام</string>
+    <string name="video_quality_choice_title">جودة الفيديو عند استخدام بيانات الجوال</string>
+    <string name="video_quality_choice_footer">ينطبق هذا الاختيار على بيانات الجوال. على Wi-Fi، تنطبق الجودة العالية تلقائيًا: يبدأ الفيديو عند 480p ويرتفع عندما يسمح الاتصال.</string>
 </resources>

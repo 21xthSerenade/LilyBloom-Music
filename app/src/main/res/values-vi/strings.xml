@@ -2715,4 +2715,6 @@
     <string name="spotify_import_language_hint">ví dụ: tiếng Punjabi, Marathi, Hàn…</string>
     <string name="pipeline_pcm_data_rate">Tốc độ dữ liệu PCM</string>
     <string name="follow_system">Theo hệ thống</string>
+    <string name="video_quality_choice_title">Chất lượng video khi dùng dữ liệu di động</string>
+    <string name="video_quality_choice_footer">Lựa chọn này áp dụng cho dữ liệu di động. Trên Wi-Fi, Cao áp dụng tự động: video bắt đầu ở 480p và tăng khi kết nối cho phép.</string>
 </resources>

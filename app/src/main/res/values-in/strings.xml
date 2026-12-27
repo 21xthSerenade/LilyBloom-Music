@@ -2775,4 +2775,6 @@
     <string name="spotify_import_language_hint">mis. Punjabi, Marathi, Korea…</string>
     <string name="pipeline_pcm_data_rate">Laju data PCM</string>
     <string name="follow_system">Ikuti sistem</string>
+    <string name="video_quality_choice_title">Kualitas Video saat Menggunakan Data Seluler</string>
+    <string name="video_quality_choice_footer">Pilihan ini berlaku saat menggunakan data seluler. Saat menggunakan Wi-Fi, kualitas Tinggi berlaku secara otomatis: video dimulai pada 480p dan meningkat apabila koneksi memungkinkan.</string>
 </resources>

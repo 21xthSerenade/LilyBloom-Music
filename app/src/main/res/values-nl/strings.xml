@@ -2571,4 +2571,6 @@
     <string name="spotify_import_language_hint">bijv. Punjabi, Marathi, Koreaans…</string>
     <string name="pipeline_pcm_data_rate">PCM-datasnelheid</string>
     <string name="follow_system">Systeem volgen</string>
+    <string name="video_quality_choice_title">Videokwaliteit bij mobiele data</string>
+    <string name="video_quality_choice_footer">Deze keuze geldt voor mobiele data. Op wifi geldt automatisch Hoog: video start op 480p en stijgt wanneer de verbinding dat toelaat.</string>
 </resources>
