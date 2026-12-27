@@ -38,12 +38,14 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.GlassGovernor
+import com.lilybloom.music.ui.components.GlassLight
+import com.lilybloom.music.ui.components.rememberWeakGlassTier
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.backdrop.Backdrop
 import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
-import com.lilybloom.music.ui.components.GlassLight
 import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
@@ -51,7 +53,6 @@ import kotlin.math.roundToInt
 
 /** How much taller than the bar the pill stands while it is lifted. */
 internal val PILL_GROW_HEIGHT = 9.dp
-
 
 /** Places a pill-sized child centred on [center] at [size]. */
 internal fun Modifier.pillPlacement(center: () -> Offset, size: () -> Size): Modifier =
@@ -88,6 +89,7 @@ internal fun GlassSelectionPill(
     val page = LocalAppBackdrop.current
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val weakTier = rememberWeakGlassTier()
     val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
             if (glassPerformance) fillColor
@@ -104,7 +106,9 @@ internal fun GlassSelectionPill(
                     qwea0Lens(
                         bevel = LENS_HEIGHT.toPx(),
                         refract = LENS_AMOUNT.toPx() * motion.material,
-                        dispersion = 0f,
+                        // Use the same governor-controlled dispersion as the app's
+                        // other QWEA0 glass surfaces; zero here removed the spectral rim.
+                        dispersion = if (weakTier) GlassGovernor.dispersion() * 0.5f else GlassGovernor.dispersion(),
                         lightDir = GlassLight.dir,
                         specStrength = 1.2f * motion.material,
                         adaptiveTint = false,
