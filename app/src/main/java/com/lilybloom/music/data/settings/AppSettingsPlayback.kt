@@ -91,6 +91,22 @@ internal fun AppSettings.setCrossfadeSecondsImpl(value: Int) {
     prefs.edit().putInt(KEY_CROSSFADE, value).apply()
 }
 
+internal fun AppSettings.setCampurEnabledImpl(value: Boolean) {
+    campurEnabled.value = value
+    prefs.edit().putBoolean(KEY_CAMPUR_ENABLED, value).apply()
+}
+
+internal fun AppSettings.setCampurModeImpl(value: CampurMode) {
+    campurMode.value = value
+    prefs.edit().putString(KEY_CAMPUR_MODE, value.name).apply()
+}
+
+internal fun AppSettings.setCampurDurationSecondsImpl(value: Int) {
+    val snapped = value.takeIf { it in setOf(3, 5, 8, 12) } ?: 5
+    campurDurationSeconds.value = snapped
+    prefs.edit().putInt(KEY_CAMPUR_DURATION, snapped).apply()
+}
+
 internal fun AppSettings.setSmartFadeEnabledImpl(value: Boolean) {
     if (smartFadeEnabled.value != value) {
         val previous = _autoMixArtwork.value

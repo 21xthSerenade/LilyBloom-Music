@@ -85,6 +85,11 @@ object AppSettings : AppSettingsActions {
 
     val crossfadeSeconds = MutableStateFlow(0)
 
+    /** Campur mix: off by default, last choice remembered. */
+    val campurEnabled = MutableStateFlow(false)
+    val campurMode = MutableStateFlow(CampurMode.SAMBUNG)
+    val campurDurationSeconds = MutableStateFlow(5)
+
     /** Lets Automix's analyzer decide the transition's timing and length from each track's. */
     val smartFadeEnabled = MutableStateFlow(false)
 

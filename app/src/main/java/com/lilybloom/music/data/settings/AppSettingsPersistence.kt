@@ -136,6 +136,12 @@ internal fun AppSettings.readAll() {
     downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
     crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
     smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
+    campurEnabled.value = prefs.getBoolean(KEY_CAMPUR_ENABLED, false)
+    campurMode.value = runCatching {
+        CampurMode.valueOf(prefs.getString(KEY_CAMPUR_MODE, null) ?: CampurMode.SAMBUNG.name)
+    }.getOrDefault(CampurMode.SAMBUNG)
+    campurDurationSeconds.value =
+        prefs.getInt(KEY_CAMPUR_DURATION, 5).takeIf { it in setOf(3, 5, 8, 12) } ?: 5
     hapticFeedbackEnabled.value = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
     HapticsSettings.enabled = hapticFeedbackEnabled.value
     _autoMixArtwork.value = AutoMixArtworkPreferences(

@@ -35,6 +35,12 @@ internal const val KEY_CROSSFADE = "crossfade_seconds"
 
 internal const val KEY_SMART_FADE = "smart_fade_enabled"
 
+internal const val KEY_CAMPUR_ENABLED = "campur_enabled"
+
+internal const val KEY_CAMPUR_MODE = "campur_mode"
+
+internal const val KEY_CAMPUR_DURATION = "campur_duration_seconds"
+
 internal const val KEY_HAPTIC_FEEDBACK = "haptic_feedback_enabled"
 
 internal const val KEY_AUTOMIX_ART_TRANSITION = "automix_art_transition"
