@@ -2806,4 +2806,6 @@
     <string name="follow_system">Systemsprache verwenden</string>
     <string name="video_quality_choice_title">Videoqualität bei Mobilfunkdaten</string>
     <string name="video_quality_choice_footer">Diese Auswahl gilt für mobile Daten. Im WLAN gilt automatisch Hoch: Das Video startet mit 480p und steigt, wenn die Verbindung es erlaubt.</string>
+    <string name="notifications_title">Benachrichtigungen</string>
+    <string name="notifications_empty">Noch keine Benachrichtigungen.</string>
 </resources>

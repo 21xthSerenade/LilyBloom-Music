@@ -2806,4 +2806,6 @@
     <string name="follow_system">सिस्टम का पालन करें</string>
     <string name="video_quality_choice_title">मोबाइल डेटा उपयोग करते समय वीडियो गुणवत्ता</string>
     <string name="video_quality_choice_footer">यह विकल्प मोबाइल डेटा पर लागू होता है। Wi-Fi पर उच्च गुणवत्ता अपने आप लागू होती है: वीडियो 480p से शुरू होता है और कनेक्शन अनुमति दे तो बढ़ता है।</string>
+    <string name="notifications_title">सूचनाएँ</string>
+    <string name="notifications_empty">अभी कोई सूचना नहीं है।</string>
 </resources>

@@ -2652,4 +2652,6 @@
     <string name="follow_system">시스템 따르기</string>
     <string name="video_quality_choice_title">모바일 데이터 사용 시 비디오 품질</string>
     <string name="video_quality_choice_footer">이 선택은 모바일 데이터에 적용됩니다. Wi-Fi에서는 높음이 자동으로 적용되어 동영상이 480p로 시작하고 연결이 허용하면 올라갑니다.</string>
+    <string name="notifications_title">알림</string>
+    <string name="notifications_empty">아직 알림이 없습니다.</string>
 </resources>

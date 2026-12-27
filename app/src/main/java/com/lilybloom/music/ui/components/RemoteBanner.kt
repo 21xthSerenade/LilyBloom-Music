@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -90,5 +92,102 @@ fun RemoteBannerHost(modifier: Modifier = Modifier, enabled: Boolean = true) {
                 )
             }
         }
+    }
+}
+
+/** Bell beside the profile, with a red unread badge. */
+@Composable
+fun NotificationBellButton(modifier: Modifier = Modifier) {
+    val state by RemoteConfig.state.collectAsStateWithLifecycle()
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Box(modifier = modifier) {
+        androidx.compose.material3.IconButton(onClick = {
+            open = true
+            RemoteConfig.markInboxRead()
+        }) {
+            Icon(
+                imageVector = Icons.Rounded.Notifications,
+                contentDescription = androidx.compose.ui.res.stringResource(
+                    com.lilybloom.music.R.string.notifications_title,
+                ),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        if (state.unreadInboxCount > 0) {
+            Box(
+                Modifier.align(Alignment.TopEnd)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.Red)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = state.unreadInboxCount.coerceAtMost(99).toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                )
+            }
+        }
+    }
+    if (open) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { open = false },
+            title = {
+                Text(androidx.compose.ui.res.stringResource(
+                    com.lilybloom.music.R.string.notifications_title,
+                ))
+            },
+            text = {
+                if (state.inbox.isEmpty()) {
+                    Text(androidx.compose.ui.res.stringResource(
+                        com.lilybloom.music.R.string.notifications_empty,
+                    ))
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .androidx.compose.foundation.verticalScroll(
+                                androidx.compose.foundation.rememberScrollState(),
+                            ),
+                    ) {
+                        state.inbox.forEach { item ->
+                            val context = LocalContext.current
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                    .clickable(enabled = item.notice.url.isNotBlank()) {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse(item.notice.url)),
+                                            )
+                                        }
+                                    }
+                                    .padding(14.dp),
+                            ) {
+                                if (item.notice.title.isNotBlank()) {
+                                    Text(
+                                        item.notice.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                if (item.notice.body.isNotBlank()) {
+                                    Text(
+                                        item.notice.body,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Box(Modifier.padding(4.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { open = false }) {
+                    Text(androidx.compose.ui.res.stringResource(com.lilybloom.music.R.string.close))
+                }
+            },
+        )
     }
 }

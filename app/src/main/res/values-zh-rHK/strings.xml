@@ -2777,4 +2777,6 @@
     <string name="follow_system">跟隨系統</string>
     <string name="video_quality_choice_title">使用流動數據時的影片品質</string>
     <string name="video_quality_choice_footer">此選項適用於流動數據。在 Wi-Fi 下會自動套用高畫質：影片由 480p 開始，並在連線允許時提升。</string>
+    <string name="notifications_title">通知</string>
+    <string name="notifications_empty">尚無通知。</string>
 </resources>

@@ -2872,4 +2872,6 @@
     <string name="follow_system">Zgodnie z systemem</string>
     <string name="video_quality_choice_title">Jakość wideo przy danych mobilnych</string>
     <string name="video_quality_choice_footer">Ten wybór dotyczy danych mobilnych. W Wi-Fi automatycznie obowiązuje Wysoka: wideo zaczyna się od 480p i rośnie, gdy połączenie na to pozwala.</string>
+    <string name="notifications_title">Powiadomienia</string>
+    <string name="notifications_empty">Nie ma jeszcze powiadomień.</string>
 </resources>

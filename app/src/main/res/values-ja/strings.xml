@@ -2792,4 +2792,6 @@
     <string name="follow_system">システムに従う</string>
     <string name="video_quality_choice_title">モバイルデータ使用時の動画品質</string>
     <string name="video_quality_choice_footer">この選択はモバイルデータに適用されます。Wi-Fiでは高画質が自動的に適用され、動画は480pで始まり、接続が許せば上がります。</string>
+    <string name="notifications_title">通知</string>
+    <string name="notifications_empty">通知はまだありません。</string>
 </resources>

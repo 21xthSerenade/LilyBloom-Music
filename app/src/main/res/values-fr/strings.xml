@@ -2836,4 +2836,6 @@
     <string name="follow_system">Suivre le système</string>
     <string name="video_quality_choice_title">Qualité vidéo en données mobiles</string>
     <string name="video_quality_choice_footer">Ce choix s’applique aux données mobiles. En Wi-Fi, Élevée s’applique automatiquement : la vidéo commence en 480p et augmente lorsque la connexion le permet.</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_empty">Aucune notification pour le moment.</string>
 </resources>

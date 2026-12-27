@@ -2840,4 +2840,6 @@
     <string name="follow_system">Seguir o sistema</string>
     <string name="video_quality_choice_title">Qualidade de vídeo em dados móveis</string>
     <string name="video_quality_choice_footer">Esta opção aplica-se aos dados móveis. No Wi-Fi, Alta aplica-se automaticamente: o vídeo começa em 480p e sobe quando a conexão permite.</string>
+    <string name="notifications_title">Notificações</string>
+    <string name="notifications_empty">Ainda não há notificações.</string>
 </resources>

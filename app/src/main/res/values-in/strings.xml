@@ -2777,4 +2777,6 @@
     <string name="follow_system">Ikuti sistem</string>
     <string name="video_quality_choice_title">Kualitas Video saat Menggunakan Data Seluler</string>
     <string name="video_quality_choice_footer">Pilihan ini berlaku saat menggunakan data seluler. Saat menggunakan Wi-Fi, kualitas Tinggi berlaku secara otomatis: video dimulai pada 480p dan meningkat apabila koneksi memungkinkan.</string>
+    <string name="notifications_title">Notifikasi</string>
+    <string name="notifications_empty">Belum ada notifikasi.</string>
 </resources>

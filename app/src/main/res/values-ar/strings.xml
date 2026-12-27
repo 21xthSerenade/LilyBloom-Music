@@ -2693,4 +2693,6 @@
     <string name="follow_system">اتباع النظام</string>
     <string name="video_quality_choice_title">جودة الفيديو عند استخدام بيانات الجوال</string>
     <string name="video_quality_choice_footer">ينطبق هذا الاختيار على بيانات الجوال. على Wi-Fi، تنطبق الجودة العالية تلقائيًا: يبدأ الفيديو عند 480p ويرتفع عندما يسمح الاتصال.</string>
+    <string name="notifications_title">الإشعارات</string>
+    <string name="notifications_empty">لا توجد إشعارات بعد.</string>
 </resources>

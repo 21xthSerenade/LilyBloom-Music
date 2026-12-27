@@ -68,6 +68,7 @@ import com.lilybloom.music.ui.components.BottomFadeScrim
 import com.lilybloom.music.ui.components.TopFadeBlur
 import com.lilybloom.music.ui.components.BottomTab
 import com.lilybloom.music.ui.components.FrostedTopBar
+import com.lilybloom.music.ui.components.NotificationBellButton
 import com.lilybloom.music.ui.components.TopBarAccountButton
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.components.SearchField
@@ -429,6 +430,7 @@ internal fun BoxScope.TopChromeHost(
                             onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
                         )
                     }
+                    NotificationBellButton()
                     if (route == null && detail == null && selectedTab == TAB_HOME && partyState.inParty) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -449,13 +451,13 @@ internal fun BoxScope.TopChromeHost(
                                     Box(
                                         Modifier.align(Alignment.TopEnd)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.error)
+                                            .background(androidx.compose.ui.graphics.Color.Red)
                                             .padding(horizontal = 5.dp, vertical = 1.dp),
                                     ) {
                                         Text(
                                             text = partyUnread.coerceAtMost(99).toString(),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onError,
+                                            color = androidx.compose.ui.graphics.Color.White,
                                         )
                                     }
                                 }

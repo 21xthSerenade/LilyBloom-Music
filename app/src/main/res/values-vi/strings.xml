@@ -2717,4 +2717,6 @@
     <string name="follow_system">Theo hệ thống</string>
     <string name="video_quality_choice_title">Chất lượng video khi dùng dữ liệu di động</string>
     <string name="video_quality_choice_footer">Lựa chọn này áp dụng cho dữ liệu di động. Trên Wi-Fi, Cao áp dụng tự động: video bắt đầu ở 480p và tăng khi kết nối cho phép.</string>
+    <string name="notifications_title">Thông báo</string>
+    <string name="notifications_empty">Chưa có thông báo.</string>
 </resources>

@@ -2880,4 +2880,6 @@
     <string name="follow_system">Как в системе</string>
     <string name="video_quality_choice_title">Качество видео при мобильных данных</string>
     <string name="video_quality_choice_footer">Этот выбор применяется к мобильным данным. В Wi-Fi автоматически применяется высокое качество: видео начинается с 480p и повышается, когда соединение позволяет.</string>
+    <string name="notifications_title">Уведомления</string>
+    <string name="notifications_empty">Уведомлений пока нет.</string>
 </resources>
