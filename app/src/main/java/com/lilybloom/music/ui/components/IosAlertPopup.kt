@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -38,9 +40,16 @@ fun IosAlertPopup(
                 .lightweightLiquidGlass(
                     shape = shape,
                     fallbackColor = MaterialTheme.colorScheme.surface,
-                    glassAlpha = 0.82f,
+                    glassAlpha = 0.96f,
                 ),
-            content = content,
-        )
+        ) {
+            // Opaque like the updater card: content colour is the
+            // theme's onSurface, never a default black on dark glass.
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            ) {
+                content()
+            }
+        }
     }
 }

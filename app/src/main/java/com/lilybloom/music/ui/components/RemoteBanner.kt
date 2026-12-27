@@ -179,7 +179,7 @@ fun NotificationBellButton(modifier: Modifier = Modifier) {
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(
                                         MaterialTheme.colorScheme.surfaceVariant
-                                            .copy(alpha = 0.55f),
+                                            .copy(alpha = 0.92f),
                                     )
                                     .clickable { selected = item }
                                     .padding(14.dp),
@@ -189,6 +189,7 @@ fun NotificationBellButton(modifier: Modifier = Modifier) {
                                         item.notice.title,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -197,7 +198,8 @@ fun NotificationBellButton(modifier: Modifier = Modifier) {
                                     Text(
                                         item.notice.body,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                            .copy(alpha = 0.85f),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
