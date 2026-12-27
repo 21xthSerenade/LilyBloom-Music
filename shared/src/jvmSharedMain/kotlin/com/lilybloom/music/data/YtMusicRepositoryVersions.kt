@@ -224,7 +224,9 @@ internal fun selectVideoVersion(
  * runtime alone never qualifies.
  */
 private fun dominatesPair(selection: VideoSelection, pair: Song): Boolean {
-    if (selection.reason != "dominance") return false
+    // Views evidence, not the stage name: a strict or views winner
+    // with twice the pair's known tally earns the pair's place too.
+    if (selection.reason !in setOf("dominance", "strict", "views")) return false
     val views = selection.song.viewCount ?: return false
     val pairViews = pair.viewCount ?: return false
     return views >= pairViews * 2
