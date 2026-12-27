@@ -156,8 +156,14 @@ fun Modifier.liquidGlass(
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     if (reduceDynamicBlur) {
-        return background(MaterialTheme.colorScheme.surface, shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+        val fallback = surfaceTint ?: MaterialTheme.colorScheme.surface
+        val edge = if (fallback.luminance() > 0.5f) {
+            Color.Black.copy(alpha = 0.10f)
+        } else {
+            GLASS_EDGE_COLOR
+        }
+        return background(fallback, shape)
+            .border(GLASS_EDGE_WIDTH, edge, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val context = LocalContext.current

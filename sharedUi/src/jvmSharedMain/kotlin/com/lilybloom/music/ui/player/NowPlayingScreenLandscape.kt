@@ -365,7 +365,7 @@ internal fun NowPlayingLandscape(
                         versionPillVisible(videoMode, versionPillShown, versionPending)
                     ) {
                         PortraitVersionPill(
-                            videoMode = song.isVideo,
+                            videoMode = videoMode,
                             pending = versionPending,
                             pendingIsVideo = versionPendingIsVideo,
                             onSelectVersion = { toVideo ->

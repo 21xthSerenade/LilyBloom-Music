@@ -452,12 +452,13 @@ internal fun Modifier.glassStageSurface(
             background(Color.White.copy(alpha = 0.48f), shape)
                 .border(1.dp, Color.Black.copy(alpha = 0.10f), shape)
         style == GlassStageStyle.Liquid && glassOn ->
-            liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f))
+            liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f), dispersionScale = 0f)
         style == GlassStageStyle.DarkLiquid && glassOn ->
             liquidGlass(
                 shape,
                 surfaceTint = Color.Black.copy(alpha = 0.46f),
                 material = GlassMaterial.StrongDark,
+                dispersionScale = 0f,
             )
         style == GlassStageStyle.DarkLiquid ->
             background(Color.Black.copy(alpha = 0.78f), shape)
@@ -483,7 +484,7 @@ internal fun glassStageInk(style: GlassStageStyle, brightFrost: Boolean = false)
 internal fun Modifier.glassStageSheet(shape: RoundedCornerShape): Modifier {
     val glassOn = LocalLiquidGlassEnabled.current
     return if (glassOn) {
-        liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f), mode = LiquidGlassMaterialMode.LIGHT_LENS, reach = LiquidGlassReach.LIGHT_REFRACTION)
+        liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f), mode = LiquidGlassMaterialMode.LIGHT_LENS, reach = LiquidGlassReach.LIGHT_REFRACTION, dispersionScale = 0f)
     } else {
         background(MaterialTheme.colorScheme.surface, shape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), shape)
