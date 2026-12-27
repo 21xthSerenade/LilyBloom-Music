@@ -582,6 +582,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 readyToRenderAtMs = readyToRenderAtMs.takeIf {
                     readyToRenderGeneration == generation
                 },
+                extensionsUsed = extensions,
             )
             if (wakeDelayMs > 0L) {
                 delay(wakeDelayMs)
@@ -605,10 +606,12 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                     decoderInitialized
                 },
                 readyToRenderAtMs = readyToRenderAtMs.takeIf { readyToRender },
+                extensionsUsed = extensions,
             )
             val renderElapsedMs = renderDeadlineMs?.let {
                 (nowMs - (it - RENDER_FRAME_TIMEOUT_MS)).coerceAtLeast(0L)
             } ?: 0L
+            val renderTimeoutExpired = renderDeadlineMs?.let { nowMs >= it } ?: true
             val retries = watchdogRetried[videoId] ?: 0
             val nextCap = LADDER.firstOrNull { it < loadedCap }
             val action = watchdogAction(
@@ -621,7 +624,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 ladderSize = LADDER.size,
                 decoderInitialized = decoderInitialized,
                 readyToRender = readyToRender,
-                renderTimeoutExpired = renderElapsedMs >= RENDER_FRAME_TIMEOUT_MS,
+                renderTimeoutExpired = renderTimeoutExpired,
             )
             recordPreparation(
                 watchdogReadiness(state),
@@ -650,7 +653,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                     firstFrameDeadlineMs = nowMs + FIRST_FRAME_TIMEOUT_MS
                     TrackLog.d(
                         TAG,
-                        "video: buffer progressing before decoder ready; waiting again",
+                        "video: buffer progressing before a frame; waiting again",
                         about = videoId,
                     )
                 }

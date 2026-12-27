@@ -47,10 +47,10 @@ class VideoWatchdogScheduleTest {
     }
 
     @Test
-    fun `later ready evidence does not move decoder deadline`() {
-        assertEquals(4_000L, renderFrameDeadlineMs(0L, 0L, 1_000L))
+    fun `ready evidence starts its own render deadline`() {
+        assertEquals(5_000L, renderFrameDeadlineMs(0L, 0L, 1_000L))
         assertEquals(
-            3_000L,
+            4_000L,
             watchdogWakeDelayMs(1_000L, 8_000L, 0L, 0L, 1_000L),
         )
         // Evidence before a new attachment starts at that attachment.
@@ -58,13 +58,13 @@ class VideoWatchdogScheduleTest {
     }
 
     @Test
-    fun `buffer growth cannot extend an expired render deadline`() {
+    fun `progressing buffer extends decoder-only deadline but not ready deadline`() {
         assertEquals(
             0L,
             watchdogWakeDelayMs(4_000L, 12_000L, 0L, 0L, null),
         )
         assertEquals(
-            WatchdogAction.StepDownCached,
+            WatchdogAction.Wait,
             watchdogAction(
                 bufferingProgressing = true,
                 extensionsUsed = 0,
@@ -76,6 +76,26 @@ class VideoWatchdogScheduleTest {
                 renderTimeoutExpired = true,
             ),
         )
+        assertEquals(8_000L, renderFrameDeadlineMs(0L, 0L, null, extensionsUsed = 1))
+        assertEquals(
+            4_000L,
+            watchdogWakeDelayMs(4_000L, 12_000L, 0L, 0L, null, extensionsUsed = 1),
+        )
+        assertEquals(
+            WatchdogAction.StepDownCached,
+            watchdogAction(
+                bufferingProgressing = true,
+                extensionsUsed = 0,
+                retries = 0,
+                hasNextCap = true,
+                nextCapCached = true,
+                ladderSize = 2,
+                decoderInitialized = true,
+                readyToRender = true,
+                renderTimeoutExpired = true,
+            ),
+        )
+        assertEquals(4_000L, renderFrameDeadlineMs(0L, 0L, 0L, extensionsUsed = 1))
     }
 
     @Test

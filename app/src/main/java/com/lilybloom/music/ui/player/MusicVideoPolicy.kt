@@ -304,9 +304,10 @@ internal const val WATCHDOG_PROGRESS_MS = 250L
 
 /**
  * How long decoder-initialized or ready-to-render may go without a
- * first frame on the current surface. The clock starts at the later
- * of the attachment and the first decoder/ready evidence; later
- * ready evidence and buffer growth never extend this deadline.
+ * first frame on the current surface. Ready evidence starts its own
+ * clock at the later of attachment and readiness. A decoder-only
+ * load whose buffer is still progressing may earn bounded
+ * extensions below.
  */
 internal const val RENDER_FRAME_TIMEOUT_MS = 4_000L
 
@@ -317,10 +318,15 @@ internal fun renderFrameDeadlineMs(
     attachedAtMs: Long,
     decoderInitializedAtMs: Long?,
     readyToRenderAtMs: Long?,
+    extensionsUsed: Int = 0,
 ): Long? {
-    val firstEvidenceMs = listOfNotNull(decoderInitializedAtMs, readyToRenderAtMs)
-        .minOrNull() ?: return null
-    return maxOf(attachedAtMs, firstEvidenceMs) + RENDER_FRAME_TIMEOUT_MS
+    if (readyToRenderAtMs != null) {
+        return maxOf(attachedAtMs, readyToRenderAtMs) + RENDER_FRAME_TIMEOUT_MS
+    }
+    val decoderAtMs = decoderInitializedAtMs ?: return null
+    val extensions = extensionsUsed.coerceIn(0, WATCHDOG_MAX_EXTENSIONS)
+    return maxOf(attachedAtMs, decoderAtMs) +
+        RENDER_FRAME_TIMEOUT_MS * (extensions + 1)
 }
 
 /**
@@ -335,11 +341,13 @@ internal fun watchdogWakeDelayMs(
     attachedAtMs: Long,
     decoderInitializedAtMs: Long?,
     readyToRenderAtMs: Long?,
+    extensionsUsed: Int = 0,
 ): Long {
     val renderDeadlineMs = renderFrameDeadlineMs(
         attachedAtMs,
         decoderInitializedAtMs,
         readyToRenderAtMs,
+        extensionsUsed,
     )
     return if (renderDeadlineMs != null) {
         (renderDeadlineMs - nowMs).coerceAtLeast(0L)
@@ -368,12 +376,13 @@ internal fun watchdogAction(
     readyToRender: Boolean = false,
     renderTimeoutExpired: Boolean = true,
 ): WatchdogAction = when {
-    // A decoder that initialized, or a player ready to render, is no
-    // longer waiting on the network: only the render deadline applies,
-    // and buffer growth alone cannot extend it.
+    // Ready-to-render is no longer waiting on the network. Decoder
+    // initialization alone can happen from the container head while
+    // the seek range is still arriving, so progressing buffer earns
+    // bounded extensions until ready evidence exists.
     (decoderInitialized || readyToRender) && !renderTimeoutExpired ->
         WatchdogAction.WaitForRenderFrame
-    bufferingProgressing && !decoderInitialized && !readyToRender &&
+    bufferingProgressing && !readyToRender &&
         extensionsUsed < WATCHDOG_MAX_EXTENSIONS ->
         WatchdogAction.Wait
     retries < ladderSize && hasNextCap ->
