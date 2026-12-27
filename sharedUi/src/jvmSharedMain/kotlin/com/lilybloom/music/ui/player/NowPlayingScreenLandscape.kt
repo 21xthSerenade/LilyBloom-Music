@@ -180,6 +180,7 @@ internal fun NowPlayingLandscape(
     var canvasSurfaceRendered by canvasRenderedState
     var queueOpen by queueOpenState
     var videoRendered by videoRenderedState
+    var showVideoQuality by showVideoQualityState
     var showLyricsProviders by showLyricsProvidersState
     val landscapeArtScale by animateFloatAsState(
         targetValue = when {
@@ -356,6 +357,7 @@ internal fun NowPlayingLandscape(
                                     VideoCornerControls(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,
+                                        onOpenQuality = { showVideoQuality = true },
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
