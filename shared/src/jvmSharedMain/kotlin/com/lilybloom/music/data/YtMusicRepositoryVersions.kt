@@ -72,22 +72,14 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
     cachedVideoVersion(song.videoId)?.let { return it }
     val target = videoTargetOf(song)
     var miss = VersionLookupMiss.NOT_FOUND
+    // YouTube's pairing is one candidate, never a short-circuit: a
+    // plain paired title can hide a concert, art or studio take, and
+    // OMV type alone does not say which. The pair competes with the
+    // search pool under the same rules; it only stands as a fallback
+    // when search ranks nothing.
+    var pairCandidate: Song? = null
     when (val official = officialVersion(song, wantAudio = false)) {
-        is OfficialVersion.Found -> {
-            // YouTube's own pairing is verified OMV evidence, but a
-            // live/concert upload paired with a studio audio row is
-            // still the wrong take; fall through to search for the
-            // studio music video instead of caching the live row.
-            if (!hasLivePerformancePackaging(official.song, target)) {
-                rememberResolvedVideoVersion(song.videoId, official.song)
-                return official.song
-            }
-            Log.d(
-                TAG,
-                "video switch: paired video '${official.song.title}' " +
-                    "is a live performance, searching on",
-            )
-        }
+        is OfficialVersion.Found -> pairCandidate = official.song
         is OfficialVersion.Unavailable -> miss = official.miss
         OfficialVersion.NotPaired -> Unit
     }
@@ -107,20 +99,99 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
             ?.map { it.song }
             .orEmpty()
     }
-    bestOfficialVideoAcrossQueries(candidateGroups, target)?.let { match ->
-        Log.d(
-            TAG,
-            "video switch: '${song.title}' -> '${match.title}' " +
-                "(${candidateGroups.sumOf { it.size }} candidates, ${queries.size} queries)",
-        )
-        rememberResolvedVideoVersion(song.videoId, match)
-        return match
+    val selection = selectVideoVersion(pairCandidate, candidateGroups.flatten(), target)
+    if (selection != null) {
+        Log.d(TAG, selection.logLine(song.videoId, queries.size))
+        if (selection.cacheable) {
+            rememberResolvedVideoVersion(song.videoId, selection.song, selection.evidence)
+        } else {
+            // A pair fallback is returned, not cached as an official
+            // pick: the next resolve ranks it against search again.
+            rememberAutomaticVersionPair(song, selection.song.videoId)
+        }
+        return selection.song
     }
-    Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
+    Log.w(
+        TAG,
+        "video selection v=$VIDEO_MATCHER_VERSION source=none reason=no-match " +
+            "target=${song.videoId} pair=${pairCandidate?.videoId ?: "none"} " +
+            "candidates=${candidateGroups.sumOf { it.size }} queries=${queries.size}",
+    )
     if (song.durationText != null && song.artist.isNotBlank()) {
-        missingVideoVersions.put(missKey(song.videoId), miss, miss.ttlMs)
+        missingVideoVersions.put(videoMissKey(song.videoId), miss, miss.ttlMs)
     }
     return null
+}
+
+/** One ranked video pick with the evidence that chose it. */
+internal data class VideoSelection(
+    val song: Song,
+    /** pair or search: which pool the pick came from. */
+    val source: String,
+    /** dominance, strict, official-channel, fallback or pair-fallback. */
+    val reason: String,
+    val driftSec: Int?,
+    val competitorMaxViewCount: Long?,
+    val candidateCount: Int,
+    val pairCandidateId: String?,
+    /** False only for a pair fallback search could not rank. */
+    val cacheable: Boolean = true,
+) {
+    val evidence: String get() = "$source:$reason"
+
+    /** One structured line: every field a wrong pick needs to explain itself. */
+    fun logLine(targetId: String, queryCount: Int): String =
+        "video selection v=$VIDEO_MATCHER_VERSION source=$source reason=$reason " +
+            "target=$targetId chosen=${song.videoId} views=${song.viewCount ?: "unknown"} " +
+            "competitorMaxViews=${competitorMaxViewCount ?: "unknown"} " +
+            "driftSec=${driftSec ?: "unknown"} pair=${pairCandidateId ?: "none"} " +
+            "candidates=$candidateCount queries=$queryCount cacheable=$cacheable"
+}
+
+/**
+ * The video counterpart with [pairCandidate] competing in the same
+ * pool as the [searchCandidates], or the pair alone as an uncached
+ * fallback when search ranks nothing and the pair is not packaged
+ * as a live, fan, lyric or official-source row.
+ */
+internal fun selectVideoVersion(
+    pairCandidate: Song?,
+    searchCandidates: List<Song>,
+    target: TrackMatcher.Target,
+): VideoSelection? {
+    val pool = listOfNotNull(pairCandidate) + searchCandidates
+    bestOfficialVideoSelection(pool, target)?.let { selection ->
+        return selection.copy(
+            source = if (selection.song.videoId == pairCandidate?.videoId) "pair" else "search",
+            pairCandidateId = pairCandidate?.videoId,
+        )
+    }
+    val pair = pairCandidate ?: return null
+    val wantedTitle = unwrapQuotedTitle(target.title) ?: target.title
+    val wanted = TrackMatcher.parseTitle(wantedTitle, target.artist)
+    if (!pair.isVideo || !pair.isOfficialMusicVideo || pair.isOfficialSource ||
+        hasLivePerformancePackaging(pair, target) || hasNonMvPackaging(pair, wanted)
+    ) {
+        return null
+    }
+    return VideoSelection(
+        song = pair,
+        source = "pair",
+        reason = "pair-fallback",
+        driftSec = driftSecOf(pair, target),
+        competitorMaxViewCount = competitorMaxViewCount(
+            mergeVideoCandidates(pool), pair, target, wanted,
+        ),
+        candidateCount = pool.size,
+        pairCandidateId = pair.videoId,
+        cacheable = false,
+    )
+}
+
+private fun driftSecOf(candidate: Song, target: TrackMatcher.Target): Int? {
+    val wantedSec = target.durationSec ?: return null
+    val gotSec = TrackMatcher.secondsOf(candidate.durationText) ?: return null
+    return kotlin.math.abs(wantedSec - gotSec)
 }
 
 /**
@@ -250,7 +321,10 @@ private fun matchable(candidate: Song): Song =
  * channel also uploads live stages, teasers and official-source
  * rows. A non-OMV row only stands in when it is on that same channel
  * AND its title explicitly packages it as the music video, and it
- * still ranks below every verified plain OMV. Live, concert, tour,
+ * still ranks below every verified plain OMV, and an official-source
+ * row is ineligible outright. A dominant plain OMV (exact title and
+ * artist, ten times every known competitor's views) outranks a
+ * closer-runtime plain row and may drift up to 180 seconds. Live, concert, tour,
  * festival and stage packaging is rejected outright, however
  * official the row claims to be, unless the audio target itself is
  * that live take. Choreography and similar official uploads rank
@@ -258,7 +332,14 @@ private fun matchable(candidate: Song): Song =
  * music video matches. The row returned is the candidate as listed,
  * artwork and all; unwrapping a quoted title only steers the match.
  */
-internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Target): Song? {
+internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Target): Song? =
+    bestOfficialVideoSelection(candidates, target)?.song
+
+/** [bestOfficialVideo] with the evidence that chose it. */
+internal fun bestOfficialVideoSelection(
+    candidates: List<Song>,
+    target: TrackMatcher.Target,
+): VideoSelection? {
     val wantedTitle = unwrapQuotedTitle(target.title) ?: target.title
     val wanted = TrackMatcher.parseTitle(wantedTitle, target.artist)
     // One upload listed by several queries is one candidate: merge
@@ -267,9 +348,13 @@ internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Targ
     val liveIds = candidates
         .filter { hasLivePerformancePackaging(it, target) }
         .mapTo(HashSet()) { it.videoId }
+    val merged = mergeVideoCandidates(candidates)
     val eligible = mergeVideoCandidates(candidates.filterNot { it.videoId in liveIds })
         .filter { candidate ->
             candidate.isVideo &&
+                // Official-source rows are label audio with static
+                // art: ineligible however plain or exact they read.
+                !candidate.isOfficialSource &&
                 !hasNonMvPackaging(candidate, wanted) &&
                 (candidate.isOfficialMusicVideo ||
                     isSameChannelMusicVideo(candidate, target, wanted))
@@ -279,6 +364,24 @@ internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Targ
         NON_MV_MARKERS.none { marker -> candidate.title.contains(marker, ignoreCase = true) }
     val (verifiedPlain, verifiedMarked) = verified.partition(::isPlain)
     val unverifiedPlain = unverified.filter(::isPlain)
+    fun selection(song: Song, reason: String, competitorMax: Long? = null) = VideoSelection(
+        song = song,
+        source = "search",
+        reason = reason,
+        driftSec = driftSecOf(song, target),
+        competitorMaxViewCount = competitorMax
+            ?: competitorMaxViewCount(merged, song, target, wanted),
+        candidateCount = candidates.size,
+        pairCandidateId = null,
+    )
+    // Dominance first: a plain verified OMV the whole catalogue
+    // watches, exact in title and artist, is the music video even
+    // when a plain-titled concert or art row sits closer to the
+    // audio runtime, and even when its visual intro drifts far
+    // past the usual window. Duration alone chooses wrong there.
+    dominantOfficialVideo(verifiedPlain, merged, target, wanted)?.let { (song, competitorMax) ->
+        return selection(song, "dominance", competitorMax)
+    }
     fun strict(pool: List<Song>): Song? {
         // The unwrapped title first, the listed title as a fallback
         // for the rare quote that is not the song proper.
@@ -287,13 +390,85 @@ internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Targ
             ?: return null
         return pool.firstOrNull { it.videoId == match.videoId }
     }
-    return strict(verifiedPlain)
-        ?: officialChannelMatch(verifiedPlain, target, wanted)
-        ?: strict(unverifiedPlain)
-        ?: officialChannelMatch(unverifiedPlain, target, wanted)
-        ?: strict(verifiedMarked)
-        ?: officialChannelMatch(verifiedMarked, target, wanted)
+    strict(verifiedPlain)?.let { return selection(it, "strict") }
+    officialChannelMatch(verifiedPlain, target, wanted)?.let {
+        return selection(it, "official-channel")
+    }
+    strict(unverifiedPlain)?.let { return selection(it, "fallback") }
+    officialChannelMatch(unverifiedPlain, target, wanted)?.let {
+        return selection(it, "fallback")
+    }
+    strict(verifiedMarked)?.let { return selection(it, "marked") }
+    officialChannelMatch(verifiedMarked, target, wanted)?.let {
+        return selection(it, "marked")
+    }
+    return null
 }
+
+/** Drift a dominant MV may carry: visual intros and credits, video only. */
+private const val DOMINANT_VIDEO_DRIFT_LIMIT_SEC = 180
+
+/** Views multiple that makes one exact OMV the catalogue's music video. */
+private const val DOMINANCE_VIEW_MULTIPLE = 10L
+
+/**
+ * The dominant plain verified OMV among [verifiedPlain], with the
+ * largest known competitor tally it dominates, or null.
+ *
+ * Exact title core and take markers, a shared artist credit, a
+ * known tally at least ten times every known competitor's, and a
+ * runtime within [DOMINANT_VIDEO_DRIFT_LIMIT_SEC] of the audio.
+ * Competitors are every other merged row exact in title and artist
+ * with a known tally, eligible or not: a live official-source or
+ * concert row is exactly what the tally must beat. No known
+ * competitor, no dominance: an unopposed row earns no drift.
+ * This widening is video-only; audio matching keeps its limits.
+ */
+private fun dominantOfficialVideo(
+    verifiedPlain: List<Song>,
+    merged: List<Song>,
+    target: TrackMatcher.Target,
+    wanted: TrackMatcher.TitleParts,
+): Pair<Song, Long>? {
+    if (wanted.core.isBlank()) return null
+    return verifiedPlain
+        .mapNotNull { candidate ->
+            val views = candidate.viewCount ?: return@mapNotNull null
+            if (!exactTitleAndArtist(candidate, target, wanted)) return@mapNotNull null
+            val drift = driftSecOf(candidate, target) ?: return@mapNotNull null
+            if (drift > DOMINANT_VIDEO_DRIFT_LIMIT_SEC) return@mapNotNull null
+            val competitorMax = competitorMaxViewCount(merged, candidate, target, wanted)
+                ?: return@mapNotNull null
+            if (views / DOMINANCE_VIEW_MULTIPLE < competitorMax) return@mapNotNull null
+            candidate to competitorMax
+        }
+        .maxByOrNull { it.first.viewCount ?: 0L }
+}
+
+/** Exact title core and take markers, and a shared artist credit. */
+private fun exactTitleAndArtist(
+    candidate: Song,
+    target: TrackMatcher.Target,
+    wanted: TrackMatcher.TitleParts,
+): Boolean {
+    if (!TrackMatcher.sharesArtist(target.artist, candidate.artist)) return false
+    return listOf(matchable(candidate).title, candidate.title).any { title ->
+        val got = TrackMatcher.parseTitle(title, candidate.artist)
+        got.core == wanted.core && got.versions == wanted.versions
+    }
+}
+
+/** Largest known tally among exact-title, shared-artist rows other than [song]. */
+internal fun competitorMaxViewCount(
+    merged: List<Song>,
+    song: Song,
+    target: TrackMatcher.Target,
+    wanted: TrackMatcher.TitleParts,
+): Long? = merged
+    .filter { it.videoId != song.videoId && it.viewCount != null }
+    .filter { exactTitleAndArtist(it, target, wanted) }
+    .mapNotNull { it.viewCount }
+    .maxOrNull()
 
 /**
  * The best counterpart across every query's candidates, ranked

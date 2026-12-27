@@ -39,7 +39,7 @@ object YtMusicRepository {
     private val audioVersionCache = BoundedTtlCache<String, Song>(256)
 
     /** Official replacement videos only; search/resolve never widen this. */
-    private val videoVersionCache = BoundedTtlCache<String, Song>(256)
+    private val videoVersionCache = BoundedTtlCache<String, CachedVideoVersion>(256)
 
     /** Original video rows by audio counterpart id, OMV or not. */
     internal val originalVideoRows = BoundedTtlCache<String, Song>(256)
@@ -63,8 +63,24 @@ object YtMusicRepository {
 
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache.get(videoId)
+    /**
+     * The cached official video, only while the matcher that chose
+     * it is current: a matcher change revalidates instead of
+     * resurrecting a pick made under older rules.
+     */
     fun cachedVideoVersion(videoId: String): Song? =
-        videoVersionCache.get(videoId)?.takeIf { it.isOfficialMusicVideo }
+        videoVersionCache.get(videoId)
+            ?.takeIf {
+                it.matcherVersion == VIDEO_MATCHER_VERSION &&
+                    it.song.isOfficialMusicVideo && !it.song.isOfficialSource
+            }
+            ?.song
+
+    /** Why the cached video was chosen, for selection logs and tests. */
+    fun cachedVideoEvidence(videoId: String): String? =
+        videoVersionCache.get(videoId)
+            ?.takeIf { it.matcherVersion == VIDEO_MATCHER_VERSION }
+            ?.evidence
 
     /** The video row [audioId] was converted from, even if not OMV. */
     fun originalVideoRow(audioId: String): Song? =
@@ -72,7 +88,7 @@ object YtMusicRepository {
 
     /** True only while a completed lookup's negative answer is still fresh. */
     fun isVideoVersionMissing(videoId: String): Boolean =
-        missingVideoVersions.get(missKey(videoId)) != null
+        missingVideoVersions.get(videoMissKey(videoId)) != null
 
     /** The pair recorded for either side, as original row to counterpart id. */
     fun versionPairFor(videoId: String): Pair<Song, String>? = versionPairs.get(videoId)
@@ -91,12 +107,16 @@ object YtMusicRepository {
      */
     fun rememberVideoVersion(audioId: String, video: Song) {
         if (!video.isVideo || video.videoId == audioId) return
-        missingVideoVersions.remove(missKey(audioId))
+        missingVideoVersions.remove(videoMissKey(audioId))
         // Original row always round-trips; only OMV joins the
         // official replacement cache that resolve/search read.
         originalVideoRows.put(audioId, video, VERSION_CACHE_TTL_MS)
-        if (video.isOfficialMusicVideo) {
-            videoVersionCache.put(audioId, video, VERSION_CACHE_TTL_MS)
+        if (video.isOfficialMusicVideo && !video.isOfficialSource) {
+            videoVersionCache.put(
+                audioId,
+                CachedVideoVersion(video, VIDEO_MATCHER_VERSION, "original-row"),
+                VERSION_CACHE_TTL_MS,
+            )
         }
         rememberPair(video, audioId)
     }
@@ -115,11 +135,19 @@ object YtMusicRepository {
         rememberPair(original, counterpartId, recordOriginalRow = false)
     }
 
-    internal fun rememberResolvedVideoVersion(audioId: String, video: Song) {
+    internal fun rememberResolvedVideoVersion(
+        audioId: String,
+        video: Song,
+        evidence: String = "resolved",
+    ) {
         if (!video.isVideo || video.videoId == audioId) return
-        missingVideoVersions.remove(missKey(audioId))
-        if (!video.isOfficialMusicVideo) return
-        videoVersionCache.put(audioId, video, VERSION_CACHE_TTL_MS)
+        missingVideoVersions.remove(videoMissKey(audioId))
+        if (!video.isOfficialMusicVideo || video.isOfficialSource) return
+        videoVersionCache.put(
+            audioId,
+            CachedVideoVersion(video, VIDEO_MATCHER_VERSION, evidence),
+            VERSION_CACHE_TTL_MS,
+        )
         rememberPair(video, audioId, recordOriginalRow = false)
     }
 

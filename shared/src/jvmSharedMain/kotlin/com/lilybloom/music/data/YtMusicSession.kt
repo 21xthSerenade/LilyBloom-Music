@@ -11,3 +11,7 @@ internal fun sessionKey(): String {
 }
 
 internal fun missKey(videoId: String): String = "${sessionKey()}|$videoId"
+
+/** Video misses are matcher-versioned: a matcher change revalidates them. */
+internal fun videoMissKey(videoId: String): String =
+    "${missKey(videoId)}|video-matcher-$VIDEO_MATCHER_VERSION"

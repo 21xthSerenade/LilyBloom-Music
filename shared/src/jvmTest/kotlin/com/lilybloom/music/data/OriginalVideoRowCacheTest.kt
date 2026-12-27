@@ -64,8 +64,15 @@ class OriginalVideoRowCacheTest {
         val audio = song("audio-resolved-row", isVideo = false)
         val official = song("video-resolved-row", isVideo = true, official = true)
 
-        YtMusicRepository.rememberResolvedVideoVersion(audio.videoId, official)
+        YtMusicRepository.rememberResolvedVideoVersion(
+            audio.videoId, official, evidence = "search:dominance",
+        )
 
+        // The cache carries the evidence that chose the pick.
+        assertEquals(
+            "search:dominance",
+            YtMusicRepository.cachedVideoEvidence(audio.videoId),
+        )
         // Verified OMV joins the official replacement cache and the
         // pair record, but never the original row that outranks
         // every later search.
@@ -88,5 +95,19 @@ class OriginalVideoRowCacheTest {
         assertNull(YtMusicRepository.cachedVideoVersion(audio.videoId))
         assertNull(YtMusicRepository.versionPairFor(audio.videoId))
         assertNull(YtMusicRepository.versionPairFor(unverified.videoId))
+    }
+}
+
+class OfficialSourceCacheTest {
+    @Test
+    fun officialSourceNeverJoinsOfficialCache() {
+        val audio = Song("audio-osm-row", "Song", "Artist", null, isVideo = false)
+        val officialSource = Song(
+            "video-osm-row", "Song", "Artist", null,
+            isVideo = true, isOfficialMusicVideo = true, isOfficialSource = true,
+        )
+        YtMusicRepository.rememberResolvedVideoVersion(audio.videoId, officialSource)
+        assertNull(YtMusicRepository.cachedVideoVersion(audio.videoId))
+        assertNull(YtMusicRepository.cachedVideoEvidence(audio.videoId))
     }
 }
