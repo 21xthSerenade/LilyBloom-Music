@@ -41,16 +41,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import com.lilybloom.music.ui.player.LiquidGlassSliderStyle
+import com.lilybloom.music.ui.player.LiquidBubbleGlassSliderThumb
 import com.lilybloom.music.ui.player.SliderGeometry
-import com.lilybloom.music.ui.player.drawPlainSliderKnob
 
 /**
  * The studios' one slider, on the shared geometry contract ([SliderGeometry]):
- * an 18 dp plain knob, centre travelling 9..width-9, track spanning the same,
- * fill ending at the centre. The thumb slot measures exactly the knob, so
- * Material3's own placement and touch mapping land on that contract with no
- * extra inset. Dragging is static: track thickness never changes and the
- * value bubble only appears, at a fixed minimum width, while held.
+ * an 18 dp thumb whose centre travels 9..width-9. The measured thumb slot and
+ * Material3's own touch mapping remain unchanged; only its drawing changes
+ * while pressed, through the shared Liquid Glass thumb renderer.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,7 +120,7 @@ fun LiquidBubbleSlider(
                     Box(
                         modifier = Modifier
                             .offset(y = (-48).dp)
-                            // Overflow only: the bubble centres on the knob
+                            // Overflow only: the value bubble centres on the knob
                             // without widening the measured thumb.
                             .layout { measurable, constraints ->
                                 val placeable = measurable.measure(
@@ -169,14 +167,12 @@ fun LiquidBubbleSlider(
                         )
                     }
                 }
-                Canvas(modifier = Modifier.size(SliderGeometry.KNOB_DIAMETER_DP.dp)) {
-                    drawPlainSliderKnob(
-                        center = center,
-                        radius = size.minDimension / 2f,
-                        lightTheme = lightTheme,
-                        enabled = enabled,
-                    )
-                }
+                LiquidBubbleGlassSliderThumb(
+                    modifier = Modifier.size(SliderGeometry.KNOB_DIAMETER_DP.dp),
+                    isPressed = held,
+                    enabled = enabled,
+                    lightTheme = lightTheme,
+                )
             }
         },
         track = { state ->

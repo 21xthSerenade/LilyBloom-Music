@@ -1,0 +1,198 @@
+package com.lilybloom.music.ui.components
+
+import android.os.Build
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
+import com.lilybloom.music.ui.components.backdrop.drawBackdrop
+import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
+import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
+import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
+import com.lilybloom.music.ui.player.LiquidBubbleGlassSliderInteraction
+import com.lilybloom.music.ui.player.LocalLiquidGlassSliderEnabled
+import com.lilybloom.music.ui.player.drawPlainSliderKnob
+import com.lilybloom.music.ui.rememberIsForeground
+
+/**
+ * Android-only thumb renderer. The shared slider owns gesture/value geometry;
+ * this component owns only the short-lived material/optics animation.
+ */
+@Composable
+internal fun LiquidBubbleGlassSliderThumbRenderer(
+    modifier: Modifier,
+    interaction: LiquidBubbleGlassSliderInteraction,
+) {
+    val glassEnabled = LocalLiquidGlassEnabled.current && LocalLiquidGlassSliderEnabled.current
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val weakTier = rememberWeakGlassTier()
+    val canUseGlass = glassEnabled && interaction.enabled && !reduceDynamicBlur &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    // The animation remains alive briefly after release, then returns to the
+    // exact plain thumb. The measured slot never changes size.
+    val press by animateFloatAsState(
+        targetValue = if (canUseGlass && interaction.isPressed) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (interaction.isPressed) 105 else 145,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "liquidGlassSliderThumbPress",
+    )
+
+    val lightTheme = interaction.lightTheme
+    val backdrop = LocalAppBackdrop.current
+    val context = LocalContext.current
+    val foreground = rememberIsForeground()
+    val runtimeShaderAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val dynamicLensActive = canUseGlass && !glassPerformance && runtimeShaderAvailable &&
+        press > 0.01f && foreground
+
+    // The gravity sensor and frame governor run only during the interactive
+    // lens state, never while every slider is idle.
+    DisposableEffect(context, dynamicLensActive) {
+        if (dynamicLensActive) {
+            GlassGovernor.surfaceEntered(context)
+            GlassLight.entered(context)
+        }
+        onDispose {
+            if (dynamicLensActive) {
+                GlassLight.left()
+                GlassGovernor.surfaceLeft()
+            }
+        }
+    }
+
+    if (!canUseGlass || press <= 0.01f) {
+        Canvas(modifier) {
+            drawPlainSliderKnob(
+                center = Offset(size.width / 2f, size.height / 2f),
+                radius = size.minDimension / 2f,
+                lightTheme = lightTheme,
+                enabled = interaction.enabled,
+            )
+        }
+        return
+    }
+
+    val shape = remember { RoundedCornerShape(percent = 50) }
+    val shapeLambda = remember(shape) { { shape } }
+    val quality = GlassGovernor.quality
+    val dispersion = when {
+        quality <= 0 -> 0f
+        weakTier -> GlassGovernor.dispersion() * 0.5f
+        else -> GlassGovernor.dispersion()
+    }
+    val backdropScale = when {
+        glassPerformance -> 0.65f
+        weakTier -> 0.70f
+        quality <= 0 -> 0.62f
+        quality == 1 -> 0.82f
+        else -> 1f
+    }
+    val recordCadenceMs = when {
+        weakTier -> 48L
+        quality <= 0 -> 64L
+        quality == 1 -> 32L
+        else -> 16L
+    }
+    val glassAlpha = if (lightTheme) 0.42f else 0.06f
+    val rimColor = if (lightTheme) {
+        Color.Black.copy(alpha = 0.14f * press)
+    } else {
+        Color.White.copy(alpha = 0.22f * press)
+    }
+    val effects: BackdropEffectScope.() -> Unit = {
+        if (runtimeShaderAvailable && !glassPerformance) {
+            qwea0Lens(
+                // Lens dimensions follow the thumb's live size, keeping the
+                // bevel proportional on different display densities.
+                bevel = size.minDimension * 0.32f * press,
+                refract = size.minDimension * 0.48f * press,
+                dispersion = dispersion,
+                lightDir = GlassLight.dir,
+                specStrength = (if (weakTier) 0.8f else 1.05f) * press,
+                adaptiveTint = false,
+                dimAmount = 0f,
+                press = press,
+                touch = Offset.Zero,
+                mergeCenter = Offset.Zero,
+                mergeSize = androidx.compose.ui.geometry.Size.Zero,
+                mergeRadius = 0f,
+                blendK = 0f,
+            )
+        }
+    }
+    val highlight = remember(press) {
+        { if (press > 0.01f) Highlight.Default.copy(alpha = press) else null }
+    }
+    val shadow = remember(press) {
+        {
+            if (press > 0.01f) {
+                Shadow(
+                    radius = 5.dp,
+                    offset = androidx.compose.ui.unit.DpOffset(0.dp, 1.dp),
+                    color = Color.Black.copy(alpha = 0.24f),
+                    alpha = press,
+                )
+            } else {
+                null
+            }
+        }
+    }
+
+    val pillWidth = 18.dp + 12.dp * press
+    val pillHeight = 18.dp + 2.dp * press
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .width(pillWidth)
+                .height(pillHeight)
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = shapeLambda,
+                    effects = effects,
+                    highlight = highlight,
+                    shadow = shadow,
+                    backdropScale = backdropScale,
+                    recordEveryDraw = dynamicLensActive,
+                    minRecordIntervalMs = recordCadenceMs,
+                ),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val radius = CornerRadius(size.height / 2f, size.height / 2f)
+                drawRoundRect(
+                    color = Color.White.copy(alpha = glassAlpha * press),
+                    cornerRadius = radius,
+                )
+                drawRoundRect(
+                    color = rimColor,
+                    cornerRadius = radius,
+                    style = Stroke(width = 0.85.dp.toPx()),
+                )
+            }
+        }
+    }
+}
