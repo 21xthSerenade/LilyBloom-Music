@@ -174,7 +174,7 @@ private fun SpeedDialTile(
             modifier = Modifier.fillMaxSize(),
         )
         Text(
-            text = localizeRemoteLabel(item.title),
+            text = item.title,
             style = MaterialTheme.typography.labelMedium,
             color = Color.White,
             maxLines = 1,

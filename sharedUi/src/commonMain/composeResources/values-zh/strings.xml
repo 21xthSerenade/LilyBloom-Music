@@ -145,6 +145,7 @@
     <string name="albums">专辑</string>
     <string name="artists">艺人</string>
     <string name="card_plays_format">%1$s 次播放</string>
+    <string name="card_song_format">%1$s 首歌曲</string>
     <string name="card_songs_format">%1$s 首歌曲</string>
     <string name="card_views_format">%1$s 次观看</string>
     <string name="clear_search">清除搜索</string>

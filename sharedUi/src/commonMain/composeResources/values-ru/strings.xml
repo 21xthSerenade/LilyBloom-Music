@@ -145,6 +145,7 @@
     <string name="albums">Альбомы</string>
     <string name="artists">Исполнители</string>
     <string name="card_plays_format">%1$s прослушиваний</string>
+    <string name="card_song_format">%1$s трек</string>
     <string name="card_songs_format">%1$s треков</string>
     <string name="card_views_format">%1$s просмотров</string>
     <string name="clear_search">Очистить поиск</string>

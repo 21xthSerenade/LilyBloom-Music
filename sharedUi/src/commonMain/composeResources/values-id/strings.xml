@@ -145,6 +145,7 @@
     <string name="albums">Album</string>
     <string name="artists">Artis</string>
     <string name="card_plays_format">%1$s diputar</string>
+    <string name="card_song_format">%1$s lagu</string>
     <string name="card_songs_format">%1$s lagu</string>
     <string name="card_views_format">%1$s tayangan</string>
     <string name="clear_search">Hapus pencarian</string>

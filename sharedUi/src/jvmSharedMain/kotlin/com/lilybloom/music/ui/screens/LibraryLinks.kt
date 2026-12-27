@@ -248,7 +248,12 @@ private fun LibraryLinkTile(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = link.count?.let { "$it songs" } ?: link.item.subtitle,
+                text = link.count?.let {
+                    stringResource(
+                        if (it == 1) Res.string.card_song_format else Res.string.card_songs_format,
+                        it.toString(),
+                    )
+                } ?: link.item.subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (image != null) Color.White.copy(alpha = 0.82f)
                 else MaterialTheme.colorScheme.onSurfaceVariant,

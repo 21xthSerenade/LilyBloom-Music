@@ -145,6 +145,7 @@
     <string name="albums">एल्बम</string>
     <string name="artists">कलाकार</string>
     <string name="card_plays_format">%1$s बार सुना गया</string>
+    <string name="card_song_format">%1$s गाना</string>
     <string name="card_songs_format">%1$s गाने</string>
     <string name="card_views_format">%1$s बार देखा गया</string>
     <string name="clear_search">खोज साफ़ करें</string>

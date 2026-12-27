@@ -145,6 +145,7 @@
     <string name="albums">Albums</string>
     <string name="artists">Artistes</string>
     <string name="card_plays_format">%1$s écoutes</string>
+    <string name="card_song_format">%1$s morceau</string>
     <string name="card_songs_format">%1$s morceaux</string>
     <string name="card_views_format">%1$s vues</string>
     <string name="clear_search">Effacer la recherche</string>

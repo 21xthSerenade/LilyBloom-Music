@@ -163,6 +163,7 @@
     <string name="albums">Album</string>
     <string name="artists">Artister</string>
     <string name="card_plays_format">%1$s spelningar</string>
+    <string name="card_song_format">%1$s låt</string>
     <string name="card_songs_format">%1$s låtar</string>
     <string name="card_views_format">%1$s visningar</string>
     <string name="clear_search">Rensa sökning</string>

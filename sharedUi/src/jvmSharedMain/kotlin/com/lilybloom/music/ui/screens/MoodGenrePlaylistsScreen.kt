@@ -40,7 +40,7 @@ fun MoodGenrePlaylistsScreen(
     ) {
         item {
             Text(
-                text = title,
+                text = localizeRemoteLabel(title),
                 style = MaterialTheme.typography.displayLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,

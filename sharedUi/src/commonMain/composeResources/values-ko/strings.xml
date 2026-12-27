@@ -148,6 +148,7 @@
     <string name="albums">앨범</string>
     <string name="artists">아티스트</string>
     <string name="card_plays_format">재생 %1$s회</string>
+    <string name="card_song_format">%1$s곡</string>
     <string name="card_songs_format">%1$s곡</string>
     <string name="card_views_format">조회 %1$s회</string>
     <string name="clear_search">검색 지우기</string>

@@ -145,7 +145,8 @@
     <string name="albums">อัลบั้ม</string>
     <string name="artists">ศิลปิน</string>
     <string name="card_plays_format">%1$s plays</string>
-    <string name="card_songs_format">%1$s songs</string>
+    <string name="card_song_format">%1$s เพลง</string>
+    <string name="card_songs_format">%1$s เพลง</string>
     <string name="card_views_format">%1$s views</string>
     <string name="clear_search">ล้างการค้นหา</string>
     <string name="downloaded">ดาวน์โหลดแล้ว</string>

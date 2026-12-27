@@ -84,7 +84,7 @@ internal fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
             Spacer(Modifier.height(10.dp))
-            Text(localizeRemoteLabel(item.title), style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = MaterialTheme.typography.headlineMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (item.subtitle.isNotBlank()) {
                 Text(item.subtitle, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

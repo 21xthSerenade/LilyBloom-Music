@@ -195,7 +195,7 @@ internal fun PyramidCarousel(
                                 },
                         ) {
                             Text(
-                                text = localizeRemoteLabel(item.title),
+                                text = item.title,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White,
                                 maxLines = 1,
@@ -296,7 +296,7 @@ internal fun ChartsList(
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = localizeRemoteLabel(item.title),
+                        text = item.title,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,

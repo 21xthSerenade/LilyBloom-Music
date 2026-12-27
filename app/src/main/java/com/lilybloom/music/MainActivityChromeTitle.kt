@@ -12,6 +12,7 @@ import com.lilybloom.music.data.model.MoodGenre
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.ui.components.BottomTab
+import com.lilybloom.music.ui.screens.localizeRemoteLabel
 import com.lilybloom.music.sharedui.resources.Res as SharedRes
 
 @Composable
@@ -48,7 +49,7 @@ internal fun topChromeTitle(
         null -> when {
             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
             detail != null -> detail.title
-            selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
+            selectedMoodGenre != null -> localizeRemoteLabel(selectedMoodGenre?.title.orEmpty())
             else -> tabs[selectedTab].let {
                 if (it.label == "Play") stringResource(R.string.listen_now) else it.label
             }

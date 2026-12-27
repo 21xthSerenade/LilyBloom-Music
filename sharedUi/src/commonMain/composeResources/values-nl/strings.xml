@@ -163,6 +163,7 @@
     <string name="albums">Albums</string>
     <string name="artists">Artiesten</string>
     <string name="card_plays_format">%1$s afspeelbeurten</string>
+    <string name="card_song_format">%1$s nummer</string>
     <string name="card_songs_format">%1$s nummers</string>
     <string name="card_views_format">%1$s weergaven</string>
     <string name="clear_search">Zoekopdracht wissen</string>

@@ -136,14 +136,14 @@ class DownloadService : Service() {
 
         val song = current
         val title = when {
-            runningStates.size > 1 -> "Downloading ${runningStates.size} songs"
-            else -> song?.title ?: "Downloading"
+            runningStates.size > 1 -> resources.getQuantityString(R.plurals.downloading_song_count, runningStates.size, runningStates.size)
+            else -> song?.title ?: getString(R.string.download_notification_title)
         }
         val text = when {
-            runningStates.size > 1 && waiting > 0 -> "$waiting more queued"
+            runningStates.size > 1 && waiting > 0 -> getString(R.string.download_notification_queued, song?.title.orEmpty(), waiting)
             runningStates.size > 1 -> song?.title.orEmpty()
-            song == null -> "Starting"
-            waiting > 0 -> "${song.artist} · $waiting more queued"
+            song == null -> getString(R.string.download_notification_starting)
+            waiting > 0 -> getString(R.string.download_notification_queued, song.artist, waiting)
             else -> song.artist
         }
 

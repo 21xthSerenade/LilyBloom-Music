@@ -171,7 +171,7 @@ fun VideoShelfCard(
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = localizeRemoteLabel(item.title),
+            text = item.title,
             style = MaterialTheme.typography.titleMedium,
             color = titleColor,
             maxLines = 1,
@@ -370,7 +370,7 @@ internal fun ShelfCard(
                 Spacer(Modifier.width(4.dp))
             }
             Text(
-                text = localizeRemoteLabel(item.title),
+                text = item.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,

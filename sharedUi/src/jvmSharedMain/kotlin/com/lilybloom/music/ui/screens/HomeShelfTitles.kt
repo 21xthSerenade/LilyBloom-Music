@@ -182,23 +182,23 @@ internal fun localizeCardSubtitle(subtitle: String): String {
 
 /** Known server category and editorial labels, localized at the display boundary. */
 @Composable
-internal fun localizeRemoteLabel(title: String): String {
+fun localizeRemoteLabel(title: String): String {
     val normalized = title.trim().trim('!', '¡').trim().lowercase(Locale.ROOT)
     return when (normalized) {
-        "indonesian pop", "pop indonesia" -> stringResource(Res.string.category_indonesian_pop)
-        "recap", "rekap" -> stringResource(Res.string.category_recap)
-        "gaming" -> stringResource(Res.string.category_gaming)
-        "party", "pesta" -> stringResource(Res.string.category_party)
-        "blues" -> stringResource(Res.string.category_blues)
-        "dangdut" -> stringResource(Res.string.category_dangdut)
-        "decades", "dekade" -> stringResource(Res.string.category_decades)
-        "indonesian rock", "rock indonesia" -> stringResource(Res.string.category_indonesian_rock)
-        "k-pop", "kpop" -> stringResource(Res.string.category_k_pop)
-        "pop" -> stringResource(Res.string.category_pop)
-        "reggae & caribbean", "reggae & karibia" -> stringResource(Res.string.category_reggae_caribbean)
-        "thai", "thailand" -> stringResource(Res.string.category_thai)
-        "country & americana" -> stringResource(Res.string.category_country_americana)
-        "favorit selamanya", "forever favorites" -> stringResource(Res.string.shelf_forever_favorites)
+        "endonezya popu", "indonesian pop", "indonesische pop", "indonesischer pop", "indonesisk pop", "indonezyjski pop", "pop indonesia", "pop indonesiano", "pop indonesio", "pop indonésienne", "pop indonésio", "индонезийский поп", "بوب إندونيسي", "इंडोनेशियाई पॉप", "ป๊อปอินโดนีเซีย", "インドネシアン・ポップ", "印尼流行", "印度尼西亚流行", "인도네시아 팝" -> stringResource(Res.string.category_indonesian_pop)
+        "podsumowanie", "recap", "recapitulação", "rekap", "resumen", "riepilogo", "récap", "rückblick", "sammanfattning", "terugblik", "tổng kết", "özet", "итоги", "ملخص", "रिकैप", "สรุป", "まとめ", "回顧", "回顾", "리캡" -> stringResource(Res.string.category_recap)
+        "gamen", "gaming", "giochi", "gry", "jeux vidéo", "jogos", "oyun", "spel", "trò chơi", "videojuegos", "игры", "ألعاب", "गेमिंग", "เกม", "ゲーム", "游戏", "遊戲", "게임" -> stringResource(Res.string.category_gaming)
+        "feest", "fest", "festa", "fiesta", "fête", "impreza", "parti", "party", "pesta", "tiệc tùng", "вечеринка", "حفلات", "पार्टी", "ปาร์ตี้", "パーティー", "派对", "派對", "파티" -> stringResource(Res.string.category_party)
+        "blues", "блюз", "بلوز", "ब्लूज़", "บลูส์", "ブルース", "蓝调", "藍調", "블루스" -> stringResource(Res.string.category_blues)
+        "dangdut", "дангдут", "دانغدوت", "डांगडुट", "ดันดุต", "ダンドゥット", "당둣" -> stringResource(Res.string.category_dangdut)
+        "decades", "decenni", "decennia", "dekade", "dekady", "décadas", "décennies", "jahrzehnte", "on yıllar", "thập niên", "årtionden", "десятилетия", "عقود", "दशक", "ทศวรรษ", "年代", "年代別", "시대별" -> stringResource(Res.string.category_decades)
+        "endonezya rocku", "indonesian rock", "indonesische rock", "indonesischer rock", "indonesisk rock", "indonezyjski rock", "rock indonesia", "rock indonesiano", "rock indonesio", "rock indonésien", "rock indonésio", "индонезийский рок", "روك إندونيسي", "इंडोनेशियाई रॉक", "ร็อกอินโดนีเซีย", "インドネシアン・ロック", "印尼搖滾", "印度尼西亚摇滚", "인도네시아 록" -> stringResource(Res.string.category_indonesian_rock)
+        "k-pop", "كي-بوب", "के-पॉप" -> stringResource(Res.string.category_k_pop)
+        "pop", "поп", "بوب", "पॉप", "ป๊อป", "ポップ", "流行", "팝" -> stringResource(Res.string.category_pop)
+        "reggae & caribbean", "reggae & caribe", "reggae & cariben", "reggae & karibia", "reggae & karibien", "reggae & karibik", "reggae e caraibi", "reggae e caribe", "reggae et caraïbes", "reggae i karaiby", "reggae ve karayipler", "reggae y caribe", "регги и карибы", "ريغي وكاريبي", "रेगे और कैरिबियन", "เร็กเก้และแคริบเบียน", "レゲエ＆カリビアン", "雷鬼与加勒比", "雷鬼與加勒比海", "레게 & 카리브해" -> stringResource(Res.string.category_reggae_caribbean)
+        "nhạc thái", "tailandés", "tailandês", "tajskie", "tayland müziği", "thai", "thailand", "thailandese", "thailändisch", "thailändskt", "thais", "thaï", "тайская музыка", "موسيقى تايلاندية", "थाई", "เพลงไทย", "タイ", "泰国音乐", "泰國音樂", "태국 음악" -> stringResource(Res.string.category_thai)
+        "country & americana", "country e americana", "country et americana", "country i americana", "country ve americana", "country y americana", "кантри и американа", "كانتري وأمريكانا", "कंट्री और अमेरिकाना", "คันทรีและอเมริกานา", "カントリー＆アメリカーナ", "乡村与 americana", "鄉村與 americana", "컨트리와 아메리카나" -> stringResource(Res.string.category_country_americana)
+        "favoris pour toujours", "favorit selamanya", "favoriter för alltid", "favoritos de siempre", "favoritos para sempre", "forever favorites", "für immer favoriten", "preferiti per sempre", "sonsuza dek favoriler", "ulubione na zawsze", "voor altijd favoriet", "yêu thích mãi mãi", "любимое навсегда", "المفضلة إلى الأبد", "हमेशा के पसंदीदा", "รายการโปรดตลอดไป", "ずっとお気に入り！", "永远的最爱！", "永遠的最愛！", "영원한 즐겨찾기" -> stringResource(Res.string.shelf_forever_favorites)
         else -> title
     }
 }

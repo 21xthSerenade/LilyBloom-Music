@@ -308,7 +308,7 @@ if (showSpotifyImportDialog) {
                     ),
                 )
                 browseId?.let { id ->
-                    viewModel.openDetail(id, pTitle, "${songs.size} songs", songs.firstOrNull()?.thumbnailUrl)
+                    viewModel.openDetail(id, pTitle, resources.getQuantityString(R.plurals.song_count_plural, songs.size, songs.size), songs.firstOrNull()?.thumbnailUrl)
                 }
             }
         },

@@ -301,7 +301,7 @@ private fun StationTile(
         }
         Spacer(Modifier.height(if (vinyl) 12.dp else 8.dp))
         Text(
-            text = localizeRemoteLabel(item.title),
+            text = item.title,
             style = if (vinyl) {
                 MaterialTheme.typography.titleMedium
             } else {

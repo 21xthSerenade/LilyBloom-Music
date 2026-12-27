@@ -76,14 +76,23 @@ internal fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() -
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = localizeRemoteLabel(item.title),
+                text = item.title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
+                text = item.subtitle.ifBlank {
+                    stringResource(
+                        when (item.type) {
+                            BrowseType.ALBUM -> Res.string.albums
+                            BrowseType.ARTIST -> Res.string.artists
+                            BrowseType.PLAYLIST -> Res.string.playlist_action
+                            BrowseType.OTHER -> Res.string.search_more
+                        },
+                    )
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

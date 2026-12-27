@@ -98,7 +98,7 @@ private fun FeatureCard(
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = localizeRemoteLabel(item.title),
+            text = item.title,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
