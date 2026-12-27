@@ -197,22 +197,22 @@ internal fun selectVideoVersion(
             pairCandidateId = pairCandidate?.videoId,
         )
     }
-    val pair = pair ?: return null
-    if (!pair.isVideo || !pair.isOfficialMusicVideo || pair.isOfficialSource ||
-        hasLivePerformancePackaging(pair, target) || hasNonMvPackaging(pair, wanted)
+    val fallbackPair = pair ?: return null
+    if (!fallbackPair.isVideo || !pair.isOfficialMusicVideo || pair.isOfficialSource ||
+        hasLivePerformancePackaging(fallbackPair, target) || hasNonMvPackaging(fallbackPair, wanted)
     ) {
         return null
     }
     return VideoSelection(
-        song = pair,
+        song = fallbackPair,
         source = "pair",
         reason = "pair-fallback",
-        driftSec = driftSecOf(pair, target),
+        driftSec = driftSecOf(fallbackPair, target),
         competitorMaxViewCount = competitorMaxViewCount(
-            mergeVideoCandidates(pool), pair, target, wanted,
+            mergeVideoCandidates(pool), fallbackPair, target, wanted,
         ),
         candidateCount = pool.size,
-        pairCandidateId = pair.videoId,
+        pairCandidateId = fallbackPair.videoId,
         cacheable = false,
     )
 }
