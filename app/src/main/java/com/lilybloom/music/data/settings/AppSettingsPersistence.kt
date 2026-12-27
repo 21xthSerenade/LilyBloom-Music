@@ -103,6 +103,12 @@ internal fun AppSettings.readAll() {
     videoQualityCellular.value = VideoQualityMode.entries.firstOrNull {
         it.name == prefs.getString(KEY_VIDEO_QUALITY_CELLULAR, null)
     } ?: VideoQualityMode.DATA_SAVER
+    // Existing installs already have a stored choice; only a fresh
+    // install with no stored mode gets the one-time prompt.
+    videoQualityPromptChosen.value = prefs.getBoolean(
+        KEY_VIDEO_QUALITY_PROMPT_CHOSEN,
+        prefs.contains(KEY_VIDEO_QUALITY_CELLULAR),
+    )
     upgradeLengthSlackSeconds.value = prefs.getInt(
         KEY_UPGRADE_LENGTH_SLACK_SECONDS,
         DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS,

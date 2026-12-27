@@ -36,6 +36,8 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.RemoteBannerHost
+import com.lilybloom.music.ui.navigation.AppRoute
+import com.lilybloom.music.ui.screens.SettingsChoiceKind
 import com.lilybloom.music.ui.components.IdentifySongHost
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
@@ -251,6 +253,15 @@ internal fun LilyBloomAppState.RootBox() {
             showUpdateDialog = showUpdateDialog,
             onShowUpdateDialogChange = { showUpdateDialog = it },
             onboardingComplete = onboardingComplete,
+            playerIsPlaying = player.isPlaying,
+            playerHasSong = player.song != null,
+            onOpenVideoQualitySettings = {
+                dismissPlayer()
+                navigator.pushAll(
+                    AppRoute.Settings,
+                    AppRoute.SettingsChoice(SettingsChoiceKind.VIDEO_QUALITY_CELLULAR),
+                )
+            },
             updateNotice = updateNotice,
             hazeState = hazeState,
             showLyricsSources = showLyricsSources,

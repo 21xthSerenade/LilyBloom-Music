@@ -211,6 +211,14 @@
     <string name="video_quality_medium_detail">点按“视频”前小幅缓冲 480p；速度与流量均衡</string>
     <string name="video_quality_data_saver_detail">点按“视频”后才开始缓冲；最省流量，但加载更久</string>
     <string name="video_quality_off_detail">点按“视频”前不做任何准备；之后以稳定 480p 播放，不升级</string>
+    <string name="video_quality_prompt_title">使用移动数据时的视频质量</string>
+    <string name="video_quality_prompt_subtitle">请选择视频使用移动数据的方式。您可随时在设置中更改此选项。</string>
+    <string name="video_quality_prompt_set_now">立即设置</string>
+    <string name="video_quality_prompt_later">稍后再说</string>
+    <string name="video_quality_prompt_off_detail">点按前不做准备 · 最高 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">点按后才开始 · 最高 480p</string>
+    <string name="video_quality_prompt_medium_detail">少量 480p 缓冲 · 稳定时最高 720p</string>
+    <string name="video_quality_prompt_high_detail">480p 缓冲 · 稳定时最高 1080p，流量使用最多</string>
     <string name="playback">播放</string>
     <string name="appearance">外观</string>
     <string name="storage">存储空间</string>

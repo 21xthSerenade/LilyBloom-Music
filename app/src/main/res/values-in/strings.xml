@@ -211,6 +211,14 @@
     <string name="video_quality_medium_detail">Buffer kecil 480p sebelum tap Video; seimbang antara kecepatan dan kuota</string>
     <string name="video_quality_data_saver_detail">Buffer mulai setelah tap Video; kuota paling aman, fetch lebih lama</string>
     <string name="video_quality_off_detail">Tanpa persiapan Video sebelum tap Video; setelah itu 480p stabil tanpa upgrade</string>
+    <string name="video_quality_prompt_title">Kualitas Video saat Menggunakan Kuota</string>
+    <string name="video_quality_prompt_subtitle">Silakan tentukan cara Video menggunakan kuota Anda. Pengaturan ini dapat diubah kapan saja melalui menu Pengaturan.</string>
+    <string name="video_quality_prompt_set_now">Atur Sekarang</string>
+    <string name="video_quality_prompt_later">Nanti Saja</string>
+    <string name="video_quality_prompt_off_detail">Tanpa persiapan sebelum diketuk · maks 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">Mulai setelah diketuk · maks 480p</string>
+    <string name="video_quality_prompt_medium_detail">Buffer kecil 480p · naik maks 720p saat stabil</string>
+    <string name="video_quality_prompt_high_detail">Buffer 480p · naik maks 1080p saat stabil, kuota terbanyak</string>
     <string name="playback">Pemutaran</string>
     <string name="appearance">Tampilan</string>
     <string name="storage">Penyimpanan</string>

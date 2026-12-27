@@ -304,6 +304,14 @@
     <string name="video_quality_medium_detail">Small 480p buffer before you tap Video; balanced speed and data use</string>
     <string name="video_quality_data_saver_detail">Buffer starts after you tap Video; safest for data, fetching takes longer</string>
     <string name="video_quality_off_detail">No Video preparation before you tap Video; then stable 480p with no upgrade</string>
+    <string name="video_quality_prompt_title">Video Quality on Mobile Data</string>
+    <string name="video_quality_prompt_subtitle">Please choose how Video uses your mobile data. This setting can be changed at any time in Settings.</string>
+    <string name="video_quality_prompt_set_now">Set Up Now</string>
+    <string name="video_quality_prompt_later">Maybe Later</string>
+    <string name="video_quality_prompt_off_detail">No preparation before tap · 480p max</string>
+    <string name="video_quality_prompt_data_saver_detail">Starts after tap · 480p max</string>
+    <string name="video_quality_prompt_medium_detail">Small 480p buffer · up to 720p when stable</string>
+    <string name="video_quality_prompt_high_detail">480p buffer · up to 1080p when stable, most data</string>
     <string name="playback">Playback</string>
     <string name="appearance">Appearance</string>
     <string name="storage">Storage</string>

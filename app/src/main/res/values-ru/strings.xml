@@ -226,6 +226,14 @@
     <string name="video_quality_medium_detail">Небольшой буфер 480p до нажатия «Видео»; баланс скорости и расхода данных</string>
     <string name="video_quality_data_saver_detail">Буфер начинается после нажатия «Видео»; безопаснее всего для данных, загрузка занимает больше времени</string>
     <string name="video_quality_off_detail">Без подготовки видео до нажатия «Видео»; затем стабильные 480p без повышения</string>
+    <string name="video_quality_prompt_title">Качество видео при мобильных данных</string>
+    <string name="video_quality_prompt_subtitle">Пожалуйста, выберите, как Видео использует мобильные данные. Эту настройку можно изменить в любой момент в Настройках.</string>
+    <string name="video_quality_prompt_set_now">Настроить сейчас</string>
+    <string name="video_quality_prompt_later">Позже</string>
+    <string name="video_quality_prompt_off_detail">Без подготовки до нажатия · макс. 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">Начинается после нажатия · макс. 480p</string>
+    <string name="video_quality_prompt_medium_detail">Небольшой буфер 480p · до 720p при стабильности</string>
+    <string name="video_quality_prompt_high_detail">Буфер 480p · до 1080p при стабильности, больше всего данных</string>
     <string name="playback">Воспроизведение</string>
     <string name="appearance">Внешний вид</string>
     <string name="storage">Хранилище</string>

@@ -237,6 +237,14 @@
     <string name="video_quality_medium_detail">Đệm nhỏ 480p trước khi chạm Video; cân bằng tốc độ và dữ liệu</string>
     <string name="video_quality_data_saver_detail">Đệm bắt đầu sau khi chạm Video; an toàn nhất cho dữ liệu, tải lâu hơn</string>
     <string name="video_quality_off_detail">Không chuẩn bị video trước khi chạm Video; sau đó phát 480p ổn định, không nâng cấp</string>
+    <string name="video_quality_prompt_title">Chất lượng video khi dùng dữ liệu di động</string>
+    <string name="video_quality_prompt_subtitle">Vui lòng chọn cách Video sử dụng dữ liệu di động của bạn. Cài đặt này có thể thay đổi bất cứ lúc nào trong phần Cài đặt.</string>
+    <string name="video_quality_prompt_set_now">Thiết lập ngay</string>
+    <string name="video_quality_prompt_later">Để sau</string>
+    <string name="video_quality_prompt_off_detail">Không chuẩn bị trước khi chạm · tối đa 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">Bắt đầu sau khi chạm · tối đa 480p</string>
+    <string name="video_quality_prompt_medium_detail">Đệm 480p nhỏ · tối đa 720p khi ổn định</string>
+    <string name="video_quality_prompt_high_detail">Đệm 480p · tối đa 1080p khi ổn định, dùng nhiều dữ liệu nhất</string>
     <string name="playback">Phát nhạc</string>
     <string name="appearance">Giao diện</string>
     <string name="storage">Bộ nhớ</string>

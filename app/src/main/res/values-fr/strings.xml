@@ -217,6 +217,14 @@
     <string name="video_quality_medium_detail">Petit tampon 480p avant de toucher Vidéo ; équilibre entre vitesse et données</string>
     <string name="video_quality_data_saver_detail">Le tampon commence après avoir touché Vidéo ; le plus économe en données, le chargement prend plus de temps</string>
     <string name="video_quality_off_detail">Aucune préparation vidéo avant de toucher Vidéo ; ensuite 480p stable sans amélioration</string>
+    <string name="video_quality_prompt_title">Qualité vidéo en données mobiles</string>
+    <string name="video_quality_prompt_subtitle">Veuillez choisir comment Vidéo utilise vos données mobiles. Ce réglage peut être modifié à tout moment dans les Réglages.</string>
+    <string name="video_quality_prompt_set_now">Configurer maintenant</string>
+    <string name="video_quality_prompt_later">Plus tard</string>
+    <string name="video_quality_prompt_off_detail">Aucune préparation avant de toucher · 480p max</string>
+    <string name="video_quality_prompt_data_saver_detail">Commence après le toucher · 480p max</string>
+    <string name="video_quality_prompt_medium_detail">Petit tampon 480p · jusqu’à 720p si stable</string>
+    <string name="video_quality_prompt_high_detail">Tampon 480p · jusqu’à 1080p si stable, le plus de données</string>
     <string name="playback">Lecture</string>
     <string name="appearance">Apparence</string>
     <string name="storage">Stockage</string>

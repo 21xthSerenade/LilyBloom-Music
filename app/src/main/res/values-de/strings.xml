@@ -216,6 +216,14 @@
     <string name="video_quality_medium_detail">Kleiner 480p-Puffer vor dem Tippen auf Video; ausgewogene Geschwindigkeit und Datennutzung</string>
     <string name="video_quality_data_saver_detail">Puffer startet erst nach dem Tippen auf Video; am datenschonendsten, Laden dauert länger</string>
     <string name="video_quality_off_detail">Keine Videovorbereitung vor dem Tippen auf Video; danach stabiles 480p ohne Upgrade</string>
+    <string name="video_quality_prompt_title">Videoqualität bei Mobilfunkdaten</string>
+    <string name="video_quality_prompt_subtitle">Bitte wählen Sie, wie Video Ihre Mobilfunkdaten nutzt. Diese Einstellung kann jederzeit in den Einstellungen geändert werden.</string>
+    <string name="video_quality_prompt_set_now">Jetzt einrichten</string>
+    <string name="video_quality_prompt_later">Später</string>
+    <string name="video_quality_prompt_off_detail">Keine Vorbereitung vor dem Tippen · max. 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">Startet nach dem Tippen · max. 480p</string>
+    <string name="video_quality_prompt_medium_detail">Kleiner 480p-Puffer · bis 720p bei Stabilität</string>
+    <string name="video_quality_prompt_high_detail">480p-Puffer · bis 1080p bei Stabilität, meiste Daten</string>
     <string name="playback">Wiedergabe</string>
     <string name="appearance">Erscheinungsbild</string>
     <string name="storage">Speicher</string>

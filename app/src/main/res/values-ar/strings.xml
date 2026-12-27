@@ -299,6 +299,14 @@
     <string name="video_quality_medium_detail">تخزين مؤقت صغير بدقة 480p قبل الضغط على الفيديو؛ توازن بين السرعة واستخدام البيانات</string>
     <string name="video_quality_data_saver_detail">يبدأ التخزين المؤقت بعد الضغط على الفيديو؛ الأكثر أمانًا للبيانات، ويستغرق الجلب وقتًا أطول</string>
     <string name="video_quality_off_detail">لا تحضير للفيديو قبل الضغط على الفيديو؛ بعد ذلك 480p ثابت دون ترقية</string>
+    <string name="video_quality_prompt_title">جودة الفيديو عند استخدام بيانات الجوال</string>
+    <string name="video_quality_prompt_subtitle">يُرجى تحديد كيفية استخدام الفيديو لبيانات الجوال الخاصة بكم. يمكن تغيير هذا الإعداد في أي وقت من الإعدادات.</string>
+    <string name="video_quality_prompt_set_now">الإعداد الآن</string>
+    <string name="video_quality_prompt_later">لاحقًا</string>
+    <string name="video_quality_prompt_off_detail">لا تحضير قبل الضغط · بحد أقصى 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">يبدأ بعد الضغط · بحد أقصى 480p</string>
+    <string name="video_quality_prompt_medium_detail">تخزين مؤقت صغير 480p · حتى 720p عند الاستقرار</string>
+    <string name="video_quality_prompt_high_detail">تخزين مؤقت 480p · حتى 1080p عند الاستقرار، أكبر استخدام للبيانات</string>
     <string name="playback">التشغيل</string>
     <string name="appearance">المظهر</string>
     <string name="storage">التخزين</string>

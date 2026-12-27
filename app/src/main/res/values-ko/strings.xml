@@ -265,6 +265,14 @@
     <string name="video_quality_medium_detail">비디오를 탭하기 전에 작은 480p 버퍼링; 속도와 데이터 사용의 균형</string>
     <string name="video_quality_data_saver_detail">비디오를 탭한 뒤 버퍼링 시작; 데이터에 가장 안전하지만 불러오는 데 더 오래 걸립니다</string>
     <string name="video_quality_off_detail">비디오를 탭하기 전에는 준비하지 않습니다. 이후 안정적인 480p로 재생하며 업그레이드하지 않습니다</string>
+    <string name="video_quality_prompt_title">모바일 데이터 사용 시 비디오 품질</string>
+    <string name="video_quality_prompt_subtitle">비디오가 모바일 데이터를 사용하는 방식을 선택해 주세요. 이 설정은 설정에서 언제든지 변경할 수 있습니다.</string>
+    <string name="video_quality_prompt_set_now">지금 설정</string>
+    <string name="video_quality_prompt_later">나중에</string>
+    <string name="video_quality_prompt_off_detail">탭 전 준비 없음 · 최대 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">탭 후 시작 · 최대 480p</string>
+    <string name="video_quality_prompt_medium_detail">작은 480p 버퍼 · 안정 시 최대 720p</string>
+    <string name="video_quality_prompt_high_detail">480p 버퍼 · 안정 시 최대 1080p, 데이터 사용량 최대</string>
     <string name="playback">재생</string>
     <string name="appearance">모양</string>
     <string name="storage">저장 공간</string>

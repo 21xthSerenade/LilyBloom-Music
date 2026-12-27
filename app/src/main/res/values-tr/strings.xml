@@ -229,6 +229,14 @@
     <string name="video_quality_medium_detail">Video’ya dokunmadan önce küçük 480p arabellek; hız ve veri kullanımı dengeli</string>
     <string name="video_quality_data_saver_detail">Arabellek Video’ya dokunduktan sonra başlar; veri için en güvenli, yükleme daha uzun sürer</string>
     <string name="video_quality_off_detail">Video’ya dokunmadan önce video hazırlığı yok; sonrasında yükseltme olmadan kararlı 480p</string>
+    <string name="video_quality_prompt_title">Mobil veri kullanımında video kalitesi</string>
+    <string name="video_quality_prompt_subtitle">Lütfen Videonun mobil verinizi nasıl kullanacağını seçin. Bu ayar, Ayarlar bölümünden istediğiniz zaman değiştirilebilir.</string>
+    <string name="video_quality_prompt_set_now">Şimdi ayarla</string>
+    <string name="video_quality_prompt_later">Daha sonra</string>
+    <string name="video_quality_prompt_off_detail">Dokunmadan önce hazırlık yok · en fazla 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">Dokunduktan sonra başlar · en fazla 480p</string>
+    <string name="video_quality_prompt_medium_detail">Küçük 480p arabellek · kararlıyken 720p’ye kadar</string>
+    <string name="video_quality_prompt_high_detail">480p arabellek · kararlıyken 1080p’ye kadar, en çok veri</string>
     <string name="playback">Oynatma</string>
     <string name="appearance">Görünüm</string>
     <string name="storage">Depolama</string>

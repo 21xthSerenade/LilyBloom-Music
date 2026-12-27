@@ -223,6 +223,14 @@
     <string name="video_quality_medium_detail">บัฟเฟอร์เล็ก 480p ก่อนแตะวิดีโอ สมดุลระหว่างความเร็วและการใช้ข้อมูล</string>
     <string name="video_quality_data_saver_detail">เริ่มบัฟเฟอร์หลังแตะวิดีโอ ประหยัดข้อมูลที่สุด แต่โหลดนานกว่า</string>
     <string name="video_quality_off_detail">ไม่เตรียมวิดีโอก่อนแตะวิดีโอ หลังจากนั้นเล่น 480p อย่างเสถียรโดยไม่อัปเกรด</string>
+    <string name="video_quality_prompt_title">คุณภาพวิดีโอเมื่อใช้ข้อมูลมือถือ</string>
+    <string name="video_quality_prompt_subtitle">โปรดเลือกว่าวิดีโอจะใช้ข้อมูลมือถือของคุณอย่างไร คุณสามารถเปลี่ยนการตั้งค่านี้ได้ตลอดเวลาในเมนูตั้งค่า</string>
+    <string name="video_quality_prompt_set_now">ตั้งค่าตอนนี้</string>
+    <string name="video_quality_prompt_later">ไว้ภายหลัง</string>
+    <string name="video_quality_prompt_off_detail">ไม่เตรียมก่อนแตะ · สูงสุด 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">เริ่มหลังแตะ · สูงสุด 480p</string>
+    <string name="video_quality_prompt_medium_detail">บัฟเฟอร์ 480p เล็กน้อย · สูงสุด 720p เมื่อเสถียร</string>
+    <string name="video_quality_prompt_high_detail">บัฟเฟอร์ 480p · สูงสุด 1080p เมื่อเสถียร ใช้ข้อมูลมากที่สุด</string>
     <string name="playback">การเล่น</string>
     <string name="appearance">ลักษณะที่ปรากฏ</string>
     <string name="storage">พื้นที่จัดเก็บ</string>

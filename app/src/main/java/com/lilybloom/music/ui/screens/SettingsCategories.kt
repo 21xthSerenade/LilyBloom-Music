@@ -259,7 +259,12 @@ fun SettingsChoicePage(
             SettingsChoiceKind.VIDEO_QUALITY_CELLULAR -> {
                 val selected by AppSettings.videoQualityCellular.collectAsStateWithLifecycle()
                 ChoiceGroup(
-                    options = VideoQualityMode.entries,
+                    options = listOf(
+                        VideoQualityMode.OFF,
+                        VideoQualityMode.DATA_SAVER,
+                        VideoQualityMode.MEDIUM,
+                        VideoQualityMode.HIGH,
+                    ),
                     selected = selected,
                     label = { it.localizedLabel() },
                     detail = { it.localizedDetail() },

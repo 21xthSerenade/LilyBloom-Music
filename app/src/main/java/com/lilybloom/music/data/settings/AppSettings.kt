@@ -34,6 +34,9 @@ object AppSettings : AppSettingsActions {
     /** Metered picture preparation; Wi-Fi always uses the high policy. */
     val videoQualityCellular = MutableStateFlow(VideoQualityMode.DATA_SAVER)
 
+    /** True once the metered Video quality choice has been made explicitly. */
+    val videoQualityPromptChosen = MutableStateFlow(false)
+
     /** The app-wide proxy. */
     val proxyEnabled = MutableStateFlow(false)
 

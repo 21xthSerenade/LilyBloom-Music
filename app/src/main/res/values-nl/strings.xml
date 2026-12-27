@@ -275,6 +275,14 @@
     <string name="video_quality_medium_detail">Kleine 480p-buffer voordat je op Video tikt; balans tussen snelheid en datagebruik</string>
     <string name="video_quality_data_saver_detail">Buffer start nadat je op Video tikt; veiligst voor data, ophalen duurt langer</string>
     <string name="video_quality_off_detail">Geen videovoorbereiding voordat je op Video tikt; daarna stabiel 480p zonder upgrade</string>
+    <string name="video_quality_prompt_title">Videokwaliteit bij mobiele data</string>
+    <string name="video_quality_prompt_subtitle">Kies hoe Video uw mobiele data gebruikt. Deze instelling kan altijd worden gewijzigd in Instellingen.</string>
+    <string name="video_quality_prompt_set_now">Nu instellen</string>
+    <string name="video_quality_prompt_later">Later</string>
+    <string name="video_quality_prompt_off_detail">Geen voorbereiding voor tikken · max. 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">Start na tikken · max. 480p</string>
+    <string name="video_quality_prompt_medium_detail">Kleine 480p-buffer · tot 720p als stabiel</string>
+    <string name="video_quality_prompt_high_detail">480p-buffer · tot 1080p als stabiel, meeste data</string>
     <string name="playback">Afspelen</string>
     <string name="appearance">Weergave</string>
     <string name="storage">Opslag</string>

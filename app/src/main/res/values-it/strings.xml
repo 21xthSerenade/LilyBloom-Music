@@ -243,6 +243,14 @@
     <string name="video_quality_medium_detail">Buffer ridotto a 480p prima di toccare Video; equilibrio tra velocità e dati</string>
     <string name="video_quality_data_saver_detail">Il buffer inizia dopo aver toccato Video; più sicuro per i dati, il caricamento richiede più tempo</string>
     <string name="video_quality_off_detail">Nessuna preparazione video prima di toccare Video; poi 480p stabile senza upgrade</string>
+    <string name="video_quality_prompt_title">Qualità video con dati mobili</string>
+    <string name="video_quality_prompt_subtitle">Scelga come Video utilizza i Suoi dati mobili. Questa impostazione può essere modificata in qualsiasi momento nelle Impostazioni.</string>
+    <string name="video_quality_prompt_set_now">Configura ora</string>
+    <string name="video_quality_prompt_later">Più tardi</string>
+    <string name="video_quality_prompt_off_detail">Nessuna preparazione prima del tocco · max 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">Inizia dopo il tocco · max 480p</string>
+    <string name="video_quality_prompt_medium_detail">Piccolo buffer 480p · fino a 720p se stabile</string>
+    <string name="video_quality_prompt_high_detail">Buffer 480p · fino a 1080p se stabile, più dati</string>
     <string name="playback">Riproduzione</string>
     <string name="appearance">Aspetto</string>
     <string name="storage">Archiviazione</string>

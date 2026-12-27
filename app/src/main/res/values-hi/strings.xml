@@ -216,6 +216,14 @@
     <string name="video_quality_medium_detail">वीडियो टैप करने से पहले छोटा 480p बफ़र; गति और डेटा उपयोग में संतुलित</string>
     <string name="video_quality_data_saver_detail">बफ़र वीडियो टैप करने के बाद शुरू होता है; डेटा के लिए सबसे सुरक्षित, लोड होने में अधिक समय लगता है</string>
     <string name="video_quality_off_detail">वीडियो टैप करने से पहले कोई तैयारी नहीं; उसके बाद स्थिर 480p, कोई अपग्रेड नहीं</string>
+    <string name="video_quality_prompt_title">मोबाइल डेटा उपयोग करते समय वीडियो गुणवत्ता</string>
+    <string name="video_quality_prompt_subtitle">कृपया चुनें कि वीडियो आपके मोबाइल डेटा का उपयोग कैसे करे। यह सेटिंग सेटिंग्स में कभी भी बदली जा सकती है।</string>
+    <string name="video_quality_prompt_set_now">अभी सेट करें</string>
+    <string name="video_quality_prompt_later">बाद में</string>
+    <string name="video_quality_prompt_off_detail">टैप से पहले कोई तैयारी नहीं · अधिकतम 480p</string>
+    <string name="video_quality_prompt_data_saver_detail">टैप के बाद शुरू · अधिकतम 480p</string>
+    <string name="video_quality_prompt_medium_detail">छोटा 480p बफ़र · स्थिर होने पर 720p तक</string>
+    <string name="video_quality_prompt_high_detail">480p बफ़र · स्थिर होने पर 1080p तक, सबसे अधिक डेटा</string>
     <string name="playback">प्लेबैक</string>
     <string name="appearance">दिखावट</string>
     <string name="storage">स्टोरेज</string>
