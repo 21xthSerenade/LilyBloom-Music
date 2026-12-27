@@ -2796,4 +2796,12 @@
     <string name="video_quality_wifi_choice_footer">この選択はWi-Fiに適用されます。再生中は解像度が固定されます。変更する場合は動画品質メニューから手動で選択してください。</string>
     <string name="notifications_title">通知</string>
     <string name="notifications_empty">通知はまだありません。</string>
+    <string name="campur">Campur mix</string>
+    <string name="campur_subtitle">曲を次の曲へつなぐ、または重ねる</string>
+    <string name="campur_mode">モード</string>
+    <string name="campur_sambung">Sambung</string>
+    <string name="campur_sambung_subtitle">Sambung は次の曲へなめらかにつなぎます</string>
+    <string name="campur_tumpuk">Tumpuk</string>
+    <string name="campur_tumpuk_subtitle">Tumpuk は両方の曲を同時に再生し、古い曲が終わります</string>
+    <string name="campur_duration">長さ</string>
 </resources>

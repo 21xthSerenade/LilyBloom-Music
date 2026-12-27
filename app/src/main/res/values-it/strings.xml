@@ -2778,4 +2778,12 @@
     <string name="video_quality_wifi_choice_footer">Questa scelta si applica al Wi-Fi. La risoluzione resta fissa durante la riproduzione; modificala manualmente nel menu della qualità video.</string>
     <string name="notifications_title">Notifiche</string>
     <string name="notifications_empty">Nessuna notifica per ora.</string>
+    <string name="campur">Campur mix</string>
+    <string name="campur_subtitle">Sfuma o sovrapponi un brano al successivo</string>
+    <string name="campur_mode">Modalità</string>
+    <string name="campur_sambung">Sambung</string>
+    <string name="campur_sambung_subtitle">Sambung sfuma dolcemente nel brano successivo</string>
+    <string name="campur_tumpuk">Tumpuk</string>
+    <string name="campur_tumpuk_subtitle">Tumpuk riproduce entrambi i brani insieme, poi il vecchio finisce</string>
+    <string name="campur_duration">Durata</string>
 </resources>

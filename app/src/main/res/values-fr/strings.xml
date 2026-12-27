@@ -2840,4 +2840,12 @@
     <string name="video_quality_wifi_choice_footer">Ce choix s’applique au Wi-Fi. La résolution reste fixe pendant la lecture ; modifiez-la manuellement dans le menu de qualité vidéo.</string>
     <string name="notifications_title">Notifications</string>
     <string name="notifications_empty">Aucune notification pour le moment.</string>
+    <string name="campur">Campur mix</string>
+    <string name="campur_subtitle">Enchaîner ou superposer un titre au suivant</string>
+    <string name="campur_mode">Mode</string>
+    <string name="campur_sambung">Sambung</string>
+    <string name="campur_sambung_subtitle">Sambung enchaîne en douceur vers le titre suivant</string>
+    <string name="campur_tumpuk">Tumpuk</string>
+    <string name="campur_tumpuk_subtitle">Tumpuk joue les deux titres ensemble, puis l'ancien se termine</string>
+    <string name="campur_duration">Durée</string>
 </resources>

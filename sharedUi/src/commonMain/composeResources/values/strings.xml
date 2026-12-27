@@ -382,4 +382,8 @@
         <item quantity="other">%1$s views</item>
     </plurals>
     <string name="speed_dial_tile_description">Speed dial: %1$s</string>
+    <string name="queue_campur">Campur mix</string>
+    <string name="queue_campur_on">Campur mix on</string>
+    <string name="queue_campur_off">Campur mix off</string>
+    <string name="queue_campur_unavailable">Blend or overlap one track into the next</string>
 </resources>

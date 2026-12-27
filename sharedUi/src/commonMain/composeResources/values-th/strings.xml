@@ -379,4 +379,8 @@
         <item quantity="other">ดู %1$s ครั้ง</item>
     </plurals>
     <string name="speed_dial_tile_description">สปีดไดอัล: %1$s</string>
+    <string name="queue_campur">Campur mix</string>
+    <string name="queue_campur_on">Campur mix</string>
+    <string name="queue_campur_off">Campur mix</string>
+    <string name="queue_campur_unavailable">เชื่อมหรือซ้อนเพลงเข้ากับเพลงถัดไป</string>
 </resources>

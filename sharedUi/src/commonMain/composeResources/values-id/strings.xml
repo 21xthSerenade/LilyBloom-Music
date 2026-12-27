@@ -379,4 +379,8 @@
         <item quantity="other">%1$s tayangan</item>
     </plurals>
     <string name="speed_dial_tile_description">Panggilan cepat: %1$s</string>
+    <string name="queue_campur">Campur mix</string>
+    <string name="queue_campur_on">Campur mix</string>
+    <string name="queue_campur_off">Campur mix</string>
+    <string name="queue_campur_unavailable">Sambung atau tumpuk lagu ke lagu berikutnya</string>
 </resources>

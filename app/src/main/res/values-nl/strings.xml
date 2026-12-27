@@ -2577,4 +2577,12 @@
     <string name="video_quality_wifi_choice_footer">Deze keuze geldt voor Wi-Fi. De resolutie blijft vast tijdens afspelen; wijzig deze handmatig in het videokwaliteitsmenu.</string>
     <string name="notifications_title">Meldingen</string>
     <string name="notifications_empty">Nog geen meldingen.</string>
+    <string name="campur">Campur mix</string>
+    <string name="campur_subtitle">Een nummer in het volgende laten overvloeien of overlappen</string>
+    <string name="campur_mode">Modus</string>
+    <string name="campur_sambung">Sambung</string>
+    <string name="campur_sambung_subtitle">Sambung vloeit soepel over in het volgende nummer</string>
+    <string name="campur_tumpuk">Tumpuk</string>
+    <string name="campur_tumpuk_subtitle">Tumpuk speelt beide nummers samen, daarna eindigt het oude</string>
+    <string name="campur_duration">Duur</string>
 </resources>

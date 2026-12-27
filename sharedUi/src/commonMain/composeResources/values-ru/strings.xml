@@ -388,4 +388,8 @@
         <item quantity="other">%1$s просмотра</item>
     </plurals>
     <string name="speed_dial_tile_description">Быстрый набор: %1$s</string>
+    <string name="queue_campur">Campur mix</string>
+    <string name="queue_campur_on">Campur mix</string>
+    <string name="queue_campur_off">Campur mix</string>
+    <string name="queue_campur_unavailable">Смешать или наложить трек на следующий</string>
 </resources>

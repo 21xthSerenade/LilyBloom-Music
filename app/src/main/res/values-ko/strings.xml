@@ -2656,4 +2656,12 @@
     <string name="video_quality_wifi_choice_footer">이 선택은 Wi-Fi에 적용됩니다. 재생 중 해상도는 고정되며, 비디오 품질 메뉴에서 수동으로 변경할 수 있습니다.</string>
     <string name="notifications_title">알림</string>
     <string name="notifications_empty">아직 알림이 없습니다.</string>
+    <string name="campur">Campur mix</string>
+    <string name="campur_subtitle">곡을 다음 곡으로 잇거나 겹치기</string>
+    <string name="campur_mode">모드</string>
+    <string name="campur_sambung">Sambung</string>
+    <string name="campur_sambung_subtitle">Sambung은 다음 곡으로 부드럽게 이어집니다</string>
+    <string name="campur_tumpuk">Tumpuk</string>
+    <string name="campur_tumpuk_subtitle">Tumpuk은 두 곡을 함께 재생한 뒤 이전 곡이 끝납니다</string>
+    <string name="campur_duration">길이</string>
 </resources>

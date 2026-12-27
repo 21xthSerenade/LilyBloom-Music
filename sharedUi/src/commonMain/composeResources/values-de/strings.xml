@@ -382,4 +382,8 @@
         <item quantity="other">%1$s Aufrufe</item>
     </plurals>
     <string name="speed_dial_tile_description">Kurzwahl: %1$s</string>
+    <string name="queue_campur">Campur mix</string>
+    <string name="queue_campur_on">Campur mix</string>
+    <string name="queue_campur_off">Campur mix</string>
+    <string name="queue_campur_unavailable">Einen Titel in den nächsten blenden oder überlagern</string>
 </resources>

@@ -379,4 +379,8 @@
         <item quantity="other">%1$s 回視聴</item>
     </plurals>
     <string name="speed_dial_tile_description">スピードダイヤル: %1$s</string>
+    <string name="queue_campur">Campur mix</string>
+    <string name="queue_campur_on">Campur mix</string>
+    <string name="queue_campur_off">Campur mix</string>
+    <string name="queue_campur_unavailable">曲を次の曲へつなぐ、または重ねる</string>
 </resources>
