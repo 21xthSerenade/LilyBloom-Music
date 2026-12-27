@@ -308,7 +308,7 @@ internal fun GlassStageBase(
                 Modifier.fillMaxSize().background(
                     Color.Black.copy(
                         alpha = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-                            0.12f
+                            0.04f
                         } else {
                             0.35f
                         },
@@ -427,7 +427,7 @@ internal fun GlassStageBase(
         }
         val luminance = remember(bitmap) { photoLuminance(bitmap) }
         val brightShare = ((luminance - 0.72f) / 0.23f).coerceIn(0f, 1f)
-        val scrimAlpha = 0.16f - brightShare * 0.10f
+        val scrimAlpha = 0.10f - brightShare * 0.08f
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(
@@ -464,14 +464,14 @@ internal fun Modifier.glassStageSurface(
     }
     if (!glassOn || reduceDynamicBlur) {
         val fallback = if (light) {
-            Color(0xFFF5F5F7).copy(alpha = if (nested) 0.96f else 0.92f)
+            Color.White.copy(alpha = if (nested) 0.98f else 0.96f)
         } else {
             Color.Black.copy(alpha = if (nested) 0.86f else 0.78f)
         }
         return background(fallback, shape).border(1.dp, rim, shape)
     }
     val tint = if (light) {
-        Color(0xFFF4F4F6).copy(alpha = if (nested) 0.82f else 0.70f)
+        Color.White.copy(alpha = if (nested) 0.90f else 0.84f)
     } else {
         Color.Black.copy(alpha = if (nested) 0.62f else 0.46f)
     }
