@@ -236,7 +236,12 @@ internal fun MusicVideoEngine.startEagerAlignment(
         queueEntryId = identity.queueEntryId,
     )
     val existing = videoAlignment.snapshot?.takeIf { it.key == key }
-    if (existing?.measurementInFlight == true && alignmentJob?.isActive == true) {
+    val officialMap = YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
+    // A late official map outranks an in-flight measurement; joining
+    // that measurement must not hide it from controlled correction.
+    if (officialMap == null &&
+        existing?.measurementInFlight == true && alignmentJob?.isActive == true
+    ) {
         if (preparationForeground && alignmentJoinRecordedPair != pair) {
             alignmentJoinRecordedPair = pair
             alignmentDiagnostics.onJoinedOnTap()
@@ -261,7 +266,6 @@ internal fun MusicVideoEngine.startEagerAlignment(
         videoAlignment.onMeasurementCancelled(key)
         publishVideoAlignment()
     }
-    val officialMap = YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
     val cachedOffset = VersionAudioAligner.getCachedOffsetMs(source.videoId, candidate.videoId)
     var begin = videoAlignment.begin(
         key = key,
@@ -269,6 +273,7 @@ internal fun MusicVideoEngine.startEagerAlignment(
         cachedOffsetMs = cachedOffset,
         measurementAllowed = allowMeasurement,
         smartAlignmentEnabled = AppSettings.smartVersionAlignment.value,
+        masterPositionMs = masterPositionMs(),
     )
     publishVideoAlignment()
     if (begin.correction.kind != VideoAlignmentCorrectionKind.NONE) {
@@ -285,6 +290,10 @@ internal fun MusicVideoEngine.startEagerAlignment(
             queueEntryId = identity.queueEntryId,
             trackGeneration = generation,
         )
+        if (begin.snapshot.state == VideoAlignmentState.MAP_READY) {
+            alignmentJob?.cancel()
+            alignmentJob = null
+        }
         applyAlignmentCorrection(begin.correction)
         return
     }

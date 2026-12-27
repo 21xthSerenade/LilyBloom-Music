@@ -126,6 +126,7 @@ internal class VideoAlignmentOwnership {
         cachedOffsetMs: Long?,
         measurementAllowed: Boolean,
         smartAlignmentEnabled: Boolean,
+        masterPositionMs: Long? = null,
     ): VideoAlignmentBegin {
         val existing = snapshot?.takeIf { it.key == key }
         if (existing != null) {
@@ -133,7 +134,7 @@ internal class VideoAlignmentOwnership {
             // is a result like any other: one controlled correction,
             // never a silent mapping change under the sync loop.
             if (officialMap != null && existing.state != VideoAlignmentState.MAP_READY) {
-                val correction = applyMap(existing, officialMap)
+                val correction = applyMap(existing, officialMap, masterPositionMs)
                 return VideoAlignmentBegin(
                     snapshot = snapshot!!,
                     shouldMeasure = false,
@@ -408,16 +409,23 @@ internal class VideoAlignmentOwnership {
     private fun applyMap(
         existing: VideoAlignmentSnapshot,
         officialMap: VersionTimeMap,
+        masterPositionMs: Long?,
     ): VideoAlignmentCorrection {
-        if (existing.correctionApplied &&
-            existing.state == VideoAlignmentState.CACHED_OFFSET_READY
-        ) {
+        // One controlled correction per lock: a map arriving after
+        // that correction never moves the active mapping again.
+        if (existing.correctionApplied) {
             return VideoAlignmentCorrection(
                 VideoAlignmentCorrectionKind.NONE,
                 existing,
             )
         }
-        val wasLocked = existing.isLocked && !existing.isReady
+        // Any locked mapping, cached offset included, is already
+        // driving the picture. The map outranks it, but only through
+        // the same one controlled correction as a late measurement.
+        val wasLocked = existing.isLocked
+        val deltaMs = masterPositionMs?.let { master ->
+            officialMap.mapMusical(master) - existing.musicalPositionMs(master)
+        }
         val updated = existing.copy(
             state = VideoAlignmentState.MAP_READY,
             map = officialMap,
@@ -428,12 +436,14 @@ internal class VideoAlignmentOwnership {
         )
         snapshot = updated
         return VideoAlignmentCorrection(
-            kind = if (wasLocked) {
-                VideoAlignmentCorrectionKind.SEEK_ONCE
-            } else {
-                VideoAlignmentCorrectionKind.MAPPING_UPDATED
+            kind = when {
+                !wasLocked -> VideoAlignmentCorrectionKind.MAPPING_UPDATED
+                deltaMs == null || abs(deltaMs) > ALIGNMENT_CORRECTION_MIN_MS ->
+                    VideoAlignmentCorrectionKind.SEEK_ONCE
+                else -> VideoAlignmentCorrectionKind.NUDGE_ONCE
             },
             snapshot = updated,
+            deltaMs = deltaMs ?: 0L,
         )
     }
 
@@ -476,6 +486,7 @@ internal fun MusicVideoEngine.currentAlignmentSnapshot(): VideoAlignmentSnapshot
             .getCachedOffsetMs(key.sourceVideoId, key.candidateVideoId),
         measurementAllowed = false,
         smartAlignmentEnabled = true,
+        masterPositionMs = masterPositionMs(),
     )
     publishVideoAlignment()
     return begin.snapshot

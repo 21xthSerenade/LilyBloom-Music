@@ -206,4 +206,74 @@ class VideoAlignmentOwnershipTest {
         assertTrue(begin.snapshot.correctionApplied)
         assertEquals(9, begin.snapshot.lockedLoadGeneration)
     }
+
+    @Test
+    fun `late map after locked cached offset is one controlled correction`() {
+        val ownership = VideoAlignmentOwnership()
+        ownership.begin(key(), null, -18_000L, measurementAllowed = true, smartAlignmentEnabled = true)
+        ownership.lockForActivation(key(), loadGeneration = 9)
+        val begin = ownership.begin(
+            key(), map(), null,
+            measurementAllowed = true,
+            smartAlignmentEnabled = true,
+            masterPositionMs = 30_000L,
+        )
+        // Cached mapping put the picture at 12s; the map says 10s.
+        assertEquals(VideoAlignmentCorrectionKind.SEEK_ONCE, begin.correction.kind)
+        assertEquals(-2_000L, begin.correction.deltaMs)
+        assertEquals(VideoAlignmentState.MAP_READY, begin.snapshot.state)
+        assertTrue(begin.snapshot.correctionApplied)
+        assertEquals(9, begin.snapshot.lockedLoadGeneration)
+        // Recovery only moves the generation label, correction stays spent.
+        val relocked = ownership.relockLoadGeneration(loadGeneration = 10)!!
+        assertEquals(10, relocked.lockedLoadGeneration)
+        assertTrue(relocked.correctionApplied)
+        assertEquals(10_000L, relocked.musicalPositionMs(30_000L))
+        // A second map cannot move the mapping again.
+        val second = ownership.begin(
+            key(),
+            VersionTimeMap(
+                listOf(VersionTimeMap.Segment(fromStartMs = 25_000, toStartMs = 0, durationMs = 60_000)),
+            ),
+            null,
+            measurementAllowed = true,
+            smartAlignmentEnabled = true,
+            masterPositionMs = 30_000L,
+        )
+        assertEquals(VideoAlignmentCorrectionKind.NONE, second.correction.kind)
+        assertEquals(10_000L, ownership.snapshot?.musicalPositionMs(30_000L))
+    }
+
+    @Test
+    fun `equivalent late map nudges instead of seeking`() {
+        val ownership = VideoAlignmentOwnership()
+        ownership.begin(key(), null, -20_000L, measurementAllowed = true, smartAlignmentEnabled = true)
+        ownership.lockForActivation(key(), loadGeneration = 9)
+        val begin = ownership.begin(
+            key(), map(), null,
+            measurementAllowed = true,
+            smartAlignmentEnabled = true,
+            masterPositionMs = 30_000L,
+        )
+        assertEquals(VideoAlignmentCorrectionKind.NUDGE_ONCE, begin.correction.kind)
+        assertEquals(0L, begin.correction.deltaMs)
+        assertTrue(begin.snapshot.correctionApplied)
+    }
+
+    @Test
+    fun `map before activation updates mapping without correction`() {
+        val ownership = VideoAlignmentOwnership()
+        ownership.begin(key(), null, -18_000L, measurementAllowed = true, smartAlignmentEnabled = true)
+        val begin = ownership.begin(
+            key(), map(), null,
+            measurementAllowed = true,
+            smartAlignmentEnabled = true,
+            masterPositionMs = 30_000L,
+        )
+        assertEquals(VideoAlignmentCorrectionKind.MAPPING_UPDATED, begin.correction.kind)
+        assertEquals(-2_000L, begin.correction.deltaMs)
+        assertFalse(begin.snapshot.correctionApplied)
+        val locked = ownership.lockForActivation(key(), loadGeneration = 4)!!
+        assertEquals(10_000L, locked.musicalPositionMs(30_000L))
+    }
 }
