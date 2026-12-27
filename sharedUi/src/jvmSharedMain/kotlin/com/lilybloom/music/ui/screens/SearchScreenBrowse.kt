@@ -41,7 +41,7 @@ import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.components.PAGE_GUTTER
 import com.lilybloom.music.ui.components.thumbnailBorder
-import java.util.Locale
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
