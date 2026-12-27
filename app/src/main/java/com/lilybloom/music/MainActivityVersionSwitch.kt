@@ -178,6 +178,7 @@ internal suspend fun PlaybackActions.switchToMusicOnly(
             title = song.title,
             artist = song.artist,
             isVideoOrigin = true,
+            convertedFromVideoId = song.videoId.takeIf { it != audio.videoId },
             queueTier = song.queueTier,
             queueEntryId = song.queueEntryId,
             setVideoId = song.setVideoId,

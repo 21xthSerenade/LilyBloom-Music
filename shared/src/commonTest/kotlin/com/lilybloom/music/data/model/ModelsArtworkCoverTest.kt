@@ -343,4 +343,40 @@ class ModelsArtworkCoverTest {
         assertTrue(sameIdVideo.isVideo)
         assertTrue(sameIdVideo.isVideoOrigin)
     }
+
+    @Test
+    fun convertedAudioWithDifferentIdIsNotOwnVideoItemButKeepsCover() {
+        val originalVideo = Song(
+            "coverId1234", "Song", "Artist", originalStill, isVideo = true,
+        )
+        val catalogue = Song("audioId1234", "Song", "Artist - Topic", null)
+        val converted = catalogue.withAudioArtworkHierarchy(originalVideo)
+            .copy(isVideoOrigin = true)
+        // The original still stays the Audio cover, proven as such,
+        // but the converted row is not the video item itself:
+        // showing it as Video must resolve a real counterpart.
+        assertEquals(originalStill, converted.thumbnailUrl)
+        assertTrue(converted.thumbnailFromOriginalVideo)
+        assertEquals("coverId1234", converted.convertedFromVideoId)
+        assertFalse(converted.isOwnVideoItem())
+        assertEquals(
+            "https://i.ytimg.com/vi/coverId1234/maxresdefault.jpg",
+            converted.audioArtworkAt(1200),
+        )
+        // Declared Audio artwork still wins, and provenance alone
+        // keeps the converted row from claiming the video item.
+        val declared = Song("audioId1234", "Song", "Artist", declaredCover)
+            .withAudioArtworkHierarchy(originalVideo)
+            .copy(isVideoOrigin = true)
+        assertEquals(declaredCover, declared.thumbnailUrl)
+        assertFalse(declared.isOwnVideoItem())
+        // An id-only swap to a different audio id carries the same
+        // provenance; a same-id swap stays the own video item.
+        val swapped = originalVideo.versionSwapTarget(
+            "audioId1234", targetIsVideo = false,
+        )
+        assertFalse(swapped.isOwnVideoItem())
+        assertEquals(originalStill, swapped.thumbnailUrl)
+        assertTrue(originalVideo.ownAudioVersion().isOwnVideoItem())
+    }
 }

@@ -38,7 +38,9 @@ private fun decodeField(value: String): String? =
 fun encodeVersionPair(state: VersionPairState): String {
     val song = state.original
     val fields = linkedMapOf(
-        "v" to "2",
+        // v3 pairs are chosen under the view-dominance matcher;
+        // older persisted pairs revalidate instead of resurrecting.
+        "v" to "3",
         "generation" to state.generation.toString(),
         "counterpartId" to state.counterpartId,
         "videoId" to song.videoId,
@@ -53,6 +55,9 @@ fun encodeVersionPair(state: VersionPairState): String {
         "isVideoOrigin" to song.isVideoOrigin.toString(),
         "isOfficialMusicVideo" to song.isOfficialMusicVideo.toString(),
         "thumbnailFromOriginalVideo" to song.thumbnailFromOriginalVideo.toString(),
+        "viewCount" to song.viewCount?.toString(),
+        "isOfficialSource" to song.isOfficialSource.toString(),
+        "convertedFromVideoId" to song.convertedFromVideoId,
         "setVideoId" to song.setVideoId,
         "feedbackToken" to song.feedbackToken,
         "queueTier" to song.queueTier.name,
@@ -71,7 +76,7 @@ fun decodeVersionPair(text: String?): VersionPairState? {
         val split = line.indexOf('=')
         if (split <= 0) null else line.substring(0, split) to decodeField(line.substring(split + 1))
     }.toMap()
-    if (fields["v"] != "2") return null
+    if (fields["v"] != "3") return null
     val videoId = fields["videoId"] ?: return null
     val counterpartId = fields["counterpartId"] ?: return null
     if (videoId == counterpartId) return null
@@ -92,6 +97,9 @@ fun decodeVersionPair(text: String?): VersionPairState? {
             isVideoOrigin = fields["isVideoOrigin"] == "true",
             isOfficialMusicVideo = fields["isOfficialMusicVideo"] == "true",
             thumbnailFromOriginalVideo = fields["thumbnailFromOriginalVideo"] == "true",
+            viewCount = fields["viewCount"]?.toLongOrNull()?.takeIf { it >= 0 },
+            isOfficialSource = fields["isOfficialSource"] == "true",
+            convertedFromVideoId = fields["convertedFromVideoId"],
             setVideoId = fields["setVideoId"],
             feedbackToken = fields["feedbackToken"],
             queueTier = tier,

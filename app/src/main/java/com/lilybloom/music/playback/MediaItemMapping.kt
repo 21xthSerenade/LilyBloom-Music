@@ -64,6 +64,10 @@ fun MediaItem.toSong() = Song(
     isOfficialMusicVideo = mediaMetadata.extras?.getBoolean(EXTRA_OFFICIAL_VIDEO) == true,
     thumbnailFromOriginalVideo = mediaMetadata.extras
         ?.getBoolean(EXTRA_THUMBNAIL_FROM_ORIGINAL_VIDEO) == true,
+    viewCount = mediaMetadata.extras?.getLong(EXTRA_VIEW_COUNT, -1L)
+        ?.takeIf { it >= 0 },
+    isOfficialSource = mediaMetadata.extras?.getBoolean(EXTRA_OFFICIAL_SOURCE) == true,
+    convertedFromVideoId = mediaMetadata.extras?.getString(EXTRA_CONVERTED_FROM_VIDEO_ID),
 )
 
 internal val mediaItemTiers = java.util.Collections.synchronizedMap(java.util.WeakHashMap<MediaItem, QueueTier>())
@@ -162,6 +166,9 @@ private const val EXTRA_THUMBNAIL_URL = "lilybloom.thumbnailUrl"
 private const val EXTRA_THUMBNAIL_FROM_ORIGINAL_VIDEO =
     "lilybloom.thumbnailFromOriginalVideo"
 private const val EXTRA_IS_PODCAST = "lilybloom.isPodcast"
+private const val EXTRA_VIEW_COUNT = "lilybloom.viewCount"
+private const val EXTRA_OFFICIAL_SOURCE = "lilybloom.isOfficialSource"
+private const val EXTRA_CONVERTED_FROM_VIDEO_ID = "lilybloom.convertedFromVideoId"
 
 /** Set only on the replacement item produced by [QualityUpgrade]. */
 const val EXTRA_QUALITY_UPGRADED = "lilybloom.qualityUpgraded"
@@ -238,6 +245,7 @@ fun Song.toMediaItem(): MediaItem {
                     feedbackToken != null ||
                     isExplicit != null || isVideo || isVideoOrigin || isPodcast || radioName != null ||
                     thumbnailUrl != null || thumbnailFromOriginalVideo ||
+                    viewCount != null || isOfficialSource || convertedFromVideoId != null ||
                     sourceQuality != null ||
                     playbackSource != null || playbackSourceType != null || playbackSourceId != null
                 ) {
@@ -265,6 +273,9 @@ fun Song.toMediaItem(): MediaItem {
                             EXTRA_THUMBNAIL_FROM_ORIGINAL_VIDEO to
                                 thumbnailFromOriginalVideo,
                             EXTRA_IS_PODCAST to isPodcast,
+                            EXTRA_VIEW_COUNT to (viewCount ?: -1L),
+                            EXTRA_OFFICIAL_SOURCE to isOfficialSource,
+                            EXTRA_CONVERTED_FROM_VIDEO_ID to convertedFromVideoId,
                             EXTRA_SOURCE_QUALITY to sourceQuality,
                             EXTRA_SOURCE_HI_RES to sourceHiRes,
                         ),

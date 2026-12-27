@@ -96,6 +96,8 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                         versionOrigin = PlayerSurface.Portrait
                         optimisticVersionSong = cached.withAudioArtworkHierarchy(song).copy(
                             isVideoOrigin = true,
+                            convertedFromVideoId =
+                                song.videoId.takeIf { it != cached.videoId },
                             queueTier = song.queueTier,
                             queueEntryId = song.queueEntryId,
                             radioName = song.radioName,

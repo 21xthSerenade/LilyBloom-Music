@@ -93,6 +93,12 @@ data class Song(
      * art, not the music video, however plain its title reads.
      */
     val isOfficialSource: Boolean = false,
+    /**
+     * The video item this catalogue audio row was converted from,
+     * when it is a different id. Provenance for the cover and the
+     * way back; never proof this row itself is that video item.
+     */
+    val convertedFromVideoId: String? = null,
 ) {
     /** Legacy derived property: true if and only if [queueTier] is [QueueTier.AUTOPLAY]. */
     val fromAutoplay: Boolean get() = queueTier == QueueTier.AUTOPLAY
@@ -154,15 +160,29 @@ data class Song(
     )
 }
 
-/** Whether this row itself is a video item, whatever mode it is shown in. */
-fun Song.isOwnVideoItem(): Boolean =
-    isVideoOrigin || thumbnailFromOriginalVideo ||
-        youTubeThumbnailVideoId(thumbnailUrl.orEmpty()) == videoId
+/**
+ * Whether this row itself is a video item, whatever mode it is
+ * shown in. A catalogue audio row converted from a different video
+ * id is not that item, even though it keeps the original still as
+ * its cover and the video-origin flag for the queue entry: showing
+ * it as Video must resolve the real counterpart, not itself.
+ */
+fun Song.isOwnVideoItem(): Boolean {
+    if (convertedFromVideoId != null && convertedFromVideoId != videoId) return false
+    val thumbnailId = youTubeThumbnailVideoId(thumbnailUrl.orEmpty())
+    if (!isVideo && thumbnailFromOriginalVideo &&
+        thumbnailId != null && thumbnailId != videoId
+    ) {
+        return false
+    }
+    return isVideoOrigin || thumbnailId == videoId
+}
 
 /** This same item shown as Audio, with its own thumbnail as cover. */
 fun Song.ownAudioVersion(): Song = copy(
     isVideo = false,
     isVideoOrigin = true,
+    convertedFromVideoId = null,
     isOfficialMusicVideo = false,
     thumbnailFromOriginalVideo = thumbnailFromOriginalVideo ||
         youTubeThumbnailVideoId(thumbnailUrl.orEmpty()) == videoId,
@@ -172,6 +192,7 @@ fun Song.ownAudioVersion(): Song = copy(
 fun Song.ownVideoVersion(): Song = copy(
     isVideo = true,
     isVideoOrigin = true,
+    convertedFromVideoId = null,
     thumbnailFromOriginalVideo = thumbnailFromOriginalVideo ||
         youTubeThumbnailVideoId(thumbnailUrl.orEmpty()) == videoId,
 )
@@ -234,6 +255,15 @@ fun Song.audioArtworkAt(px: Int): String? {
  * original item's thumbnail becomes the Audio cover, proven as such.
  */
 fun Song.withAudioArtworkHierarchy(original: Song): Song {
+    val converted = withAudioArtworkHierarchyRow(original)
+    return if (original.videoId != videoId) {
+        converted.copy(convertedFromVideoId = original.videoId)
+    } else {
+        converted
+    }
+}
+
+private fun Song.withAudioArtworkHierarchyRow(original: Song): Song {
     if (declaredAudioArtworkUrl() != null) {
         return copy(thumbnailFromOriginalVideo = false)
     }
@@ -295,6 +325,7 @@ fun Song.versionSwapTarget(targetVideoId: String, targetIsVideo: Boolean): Song 
             isVideoOrigin = targetVideoId == videoId && isOwnVideoItem(),
             thumbnailUrl = declared ?: provenStill ?: thumbnailUrl,
             thumbnailFromOriginalVideo = declared == null && provenStill != null,
+            convertedFromVideoId = convertedFromVideoId.takeIf { targetVideoId == videoId },
         )
     }
     val provenStill = stated?.takeIf {
@@ -306,6 +337,11 @@ fun Song.versionSwapTarget(targetVideoId: String, targetIsVideo: Boolean): Song 
         isVideoOrigin = isVideoOrigin || provenStill != null,
         thumbnailUrl = declared ?: provenStill,
         thumbnailFromOriginalVideo = declared == null && provenStill != null,
+        convertedFromVideoId = when {
+            targetVideoId == videoId -> convertedFromVideoId
+            isOwnVideoItem() -> videoId
+            else -> convertedFromVideoId
+        },
     )
 }
 
