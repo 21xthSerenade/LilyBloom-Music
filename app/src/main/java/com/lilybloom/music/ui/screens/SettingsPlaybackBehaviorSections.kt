@@ -14,7 +14,9 @@ import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.MaterialTheme
 import com.lilybloom.music.ui.components.IosSwitch
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -27,6 +29,7 @@ import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.playback.AudioOutputStatus
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
 import com.lilybloom.music.data.settings.AutomixPerformanceMode
+import com.lilybloom.music.data.settings.CampurMode
 import com.lilybloom.music.playback.smart.AutomixModels
 import com.lilybloom.music.R
 import kotlin.math.roundToInt
@@ -68,7 +71,8 @@ internal fun SettingsPlaybackBehaviorSections(
         search, header = stringResource(R.string.settings_group_transitions),
         category = stringResource(R.string.playback), subgroup = true,
     ) {
-        if (!smartFade) {
+        val campurEnabled by AppSettings.campurEnabled.collectAsStateWithLifecycle()
+        if (!smartFade && !campurEnabled) {
             val crossfadeTitle = stringResource(R.string.crossfade)
             row(crossfadeTitle, "fade", "gapless") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -81,6 +85,55 @@ internal fun SettingsPlaybackBehaviorSections(
                         onSliderValue = { AppSettings.setCrossfadeSeconds(it.roundToInt()) },
                         valueRange = 0f..12f,
                         steps = 11,
+                    )
+                }
+            }
+        }
+        val campurTitle = stringResource(R.string.campur)
+        row(campurTitle, "campur", "mix", "overlap", "sambung", "tumpuk", "crossfade") {
+            BypassedByBitPerfect(bitPerfectReady) {
+                val campurMode by AppSettings.campurMode.collectAsStateWithLifecycle()
+                val campurDuration by AppSettings.campurDurationSeconds.collectAsStateWithLifecycle()
+                SettingsRow(
+                    icon = SfIcons.Waves,
+                    title = campurTitle,
+                    subtitle = stringResource(R.string.campur_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = campurEnabled,
+                            onCheckedChange = AppSettings::setCampurEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setCampurEnabled(!campurEnabled) },
+                )
+                if (campurEnabled) {
+                    SettingsRow(
+                        title = stringResource(R.string.campur_mode),
+                        subtitle = stringResource(
+                            if (campurMode == CampurMode.SAMBUNG) {
+                                R.string.campur_sambung_subtitle
+                            } else {
+                                R.string.campur_tumpuk_subtitle
+                            },
+                        ),
+                    )
+                    SegmentedControl(
+                        options = listOf(
+                            stringResource(R.string.campur_sambung),
+                            stringResource(R.string.campur_tumpuk),
+                        ),
+                        selectedIndex = CampurMode.entries.indexOf(campurMode),
+                        onSelect = { AppSettings.setCampurMode(CampurMode.entries[it]) },
+                        modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
+                    )
+                    SettingsRow(title = stringResource(R.string.campur_duration))
+                    SegmentedControl(
+                        options = listOf("3s", "5s", "8s", "12s"),
+                        selectedIndex = listOf(3, 5, 8, 12).indexOf(campurDuration).coerceAtLeast(0),
+                        onSelect = {
+                            AppSettings.setCampurDurationSeconds(listOf(3, 5, 8, 12)[it])
+                        },
+                        modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
                 }
             }
