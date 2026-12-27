@@ -99,7 +99,7 @@ internal fun GlassStagePanel(
             .glassStageSurface(style, RoundedCornerShape(28.dp))
             .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 8.dp),
     ) {
-        val segmentWidth = ((maxWidth - 48.dp - 28.dp) / 2).coerceIn(48.dp, 104.dp)
+        val segmentWidth = ((maxWidth - 48.dp - 8.dp - 12.dp) / 2).coerceIn(48.dp, 104.dp)
         val buttonSize = if (maxWidth < 210.dp) 34.dp else 40.dp
         // 48 dp touch around the same disc when the panel is wide enough.
         val buttonTouch = if (maxWidth >= 240.dp) 48.dp else buttonSize
@@ -111,7 +111,7 @@ internal fun GlassStagePanel(
     ) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -127,9 +127,8 @@ internal fun GlassStagePanel(
                     tab == GlassStagePanelTab.UpNext, ink, Modifier.width(segmentWidth),
                 ) { onTab(GlassStagePanelTab.UpNext) }
             }
-            Spacer(Modifier.weight(1f))
             Box(
-                Modifier.size(48.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                Modifier.size(48.dp).offset(y = (-8).dp).clip(RoundedCornerShape(50))
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable { onExit() },
                 contentAlignment = Alignment.Center,

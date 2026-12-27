@@ -304,7 +304,17 @@ internal fun GlassStageBase(
                         scaleY = 1.08f
                     },
             )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            Box(
+                Modifier.fillMaxSize().background(
+                    Color.Black.copy(
+                        alpha = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+                            0.12f
+                        } else {
+                            0.35f
+                        },
+                    ),
+                ),
+            )
             val artSize = minOf(maxHeight * 0.78f, maxWidth * 0.40f)
             AsyncImage(
                 model = coverRequest,
