@@ -106,8 +106,8 @@ class OneTimeVideoCacheTest {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
         val warmed = lifecycle.warmEntry("song", "720", 0L, ::key)
         assertEquals(warmed?.key, lifecycle.ready?.key)
-        // A second warm never allocates over the held generation.
-        assertEquals(null, lifecycle.warmEntry("song", "720", 1L, ::key))
+        // A second warm resumes the same held generation, never a duplicate.
+        assertEquals(warmed?.key, lifecycle.warmEntry("song", "720", 1L, ::key)?.key)
         lifecycle.warmFinished(warmed!!.key, success = true)
         val load = lifecycle.begin("song", "720", 2_000L, ::key)
         assertTrue(load.consumed)
@@ -116,6 +116,52 @@ class OneTimeVideoCacheTest {
         lifecycle.firstFrame()
         assertEquals(listOf(warmed.key), lifecycle.unload())
         assertEquals(load.fresh?.key, lifecycle.ready?.key)
+    }
+
+    @Test
+    fun `downgrade invalidates old ready generation so medium can warm`() {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val high = lifecycle.warmEntry("song", "1080", 0L, ::key)!!
+        lifecycle.warmFinished(high.key, success = true)
+
+        assertEquals(
+            listOf(high.key),
+            lifecycle.invalidateMismatched("song", "480", includeActive = true),
+        )
+        val medium = lifecycle.warmEntry("song", "480", 1_000L, ::key)
+        assertEquals("480", medium?.identity)
+        assertNotEquals(high.key, medium?.key)
+    }
+
+    @Test
+    fun `downgrade keeps consumed active and replaces stale successor`() {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val warmed = lifecycle.warmEntry("song", "720", 0L, ::key)!!
+        lifecycle.warmFinished(warmed.key, success = true)
+        val load = lifecycle.begin("song", "720", 1_000L, ::key)
+        assertTrue(load.consumed)
+
+        assertEquals(
+            listOf(load.fresh!!.key),
+            lifecycle.invalidateMismatched("song", "480", includeActive = true),
+        )
+        assertEquals(warmed.key, lifecycle.active?.key)
+        val successor = lifecycle.warmEntry("song", "480", 2_000L, ::key)
+        assertEquals("480", successor?.identity)
+        assertEquals(warmed.key, lifecycle.active?.key)
+    }
+
+    @Test
+    fun `shown active generation is not invalidated for a warm`() {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val shown = lifecycle.begin("song", "1080", 0L, ::key).entry
+
+        assertEquals(
+            emptyList<String>(),
+            lifecycle.invalidateMismatched("song", "480", includeActive = false),
+        )
+        assertEquals(shown.key, lifecycle.active?.key)
+        assertEquals(null, lifecycle.warmEntry("song", "480", 1_000L, ::key))
     }
 
     @Test

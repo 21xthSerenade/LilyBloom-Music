@@ -381,6 +381,32 @@ internal fun MusicVideoEngine.startEagerAlignment(
     }
 }
 
+/**
+ * Stops speculative work prepared under another mode/cap, including a
+ * prepared player whose stream job already finished. Shown picture is
+ * left alone; only an empty-surface preparation is unloaded.
+ */
+internal fun MusicVideoEngine.stopStalePreparation(
+    candidate: Song,
+    mode: VideoQualityMode,
+    cap: Int,
+): Boolean {
+    val staleMode = preparationStreamMode != null &&
+        (preparationStreamMode != mode || preparationStreamCap != cap)
+    val staleLoaded = surfaces.isEmpty() && loadedId == candidate.videoId &&
+        loadedCap != cap
+    if (!staleMode && !staleLoaded) return false
+    preparationStreamJob?.cancel()
+    preparationStreamJob = null
+    preparationWarmJob?.cancel()
+    preparationWarmJob = null
+    oneTimeWarmJob?.cancel()
+    oneTimeWarmJob = null
+    cancelVideoResolve(candidate.videoId)
+    if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
+    return true
+}
+
 internal fun MusicVideoEngine.continuePreparationAfterCandidate(
     generation: Int,
     identity: VideoPreparationIdentity,
@@ -427,6 +453,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
     }
     val cap = upgradeCap?.coerceAtLeast(BASE_VIDEO_HEIGHT)
         ?: preparationCapFor(candidate.videoId, mode)
+    if (!foreground) stopStalePreparation(candidate, mode, cap)
     if (preparationStreamJob?.isActive == true &&
         preparationStreamVideoId == candidate.videoId
     ) {
@@ -694,6 +721,11 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
         )
         return
     }
+    stopStalePreparation(
+        candidate,
+        mode,
+        preparationCapFor(candidate.videoId, mode),
+    )
     if (audioIsPlaying()) {
         continuePreparationAfterCandidate(
             preparationGeneration,

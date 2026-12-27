@@ -102,9 +102,41 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
     }
 
     /**
-     * Allocates the held generation preparation warms head bytes into.
-     * Null when a generation already owns the cache: warming never
-     * evicts or duplicates the existing one-time lifecycle.
+     * Drops held generations that no longer match the current mode/cap
+     * identity. A consumed active generation is never dropped here; only
+     * its stale successor can be replaced. A speculative active generation
+     * is dropped only when the caller proves it is not on screen.
+     */
+    fun invalidateMismatched(
+        videoId: String,
+        identity: String,
+        includeActive: Boolean,
+    ): List<String> {
+        val prune = LinkedHashSet<String>()
+        val held = ready
+        if (held != null && held !== active &&
+            (held.videoId != videoId || held.identity != identity)
+        ) {
+            prune += held.key
+            ready = null
+        }
+        val current = active
+        if (includeActive && current != null && !current.used &&
+            (current.videoId != videoId || current.identity != identity)
+        ) {
+            prune += current.key
+            active = null
+            if (ready === current) ready = null
+        }
+        staleKeys.removeAll(prune)
+        return prune.toList()
+    }
+
+    /**
+     * Acquires the generation preparation warms head bytes into: the same
+     * unfinished generation resumes, a fresh successor can warm beside a
+     * consumed active generation, and mismatched generations must be
+     * invalidated by the caller first.
      */
     fun warmEntry(
         videoId: String,
@@ -112,7 +144,19 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
         nowMs: Long,
         nextKey: () -> String,
     ): OneTimeVideoEntry? {
-        if (active != null || ready != null) return null
+        val held = ready
+        if (held != null) {
+            return held.takeIf {
+                it.videoId == videoId && it.identity == identity &&
+                    !it.ready && !it.used
+            }
+        }
+        val current = active
+        if (current != null && !current.used) {
+            return current.takeIf {
+                it.videoId == videoId && it.identity == identity
+            }
+        }
         val created = OneTimeVideoEntry(videoId, identity, nextKey(), nowMs)
         ready = created
         return created
@@ -473,11 +517,20 @@ internal fun MusicVideoEngine.warmStreamHead(
     if (oneTime.active == null && oneTime.heldVideoId() != stream.videoId) {
         oneTimeSongChanged(stream.videoId)
     }
+    val identity = oneTimeIdentity(stream, cap)
+    pruneOneTime(
+        oneTime.invalidateMismatched(
+            stream.videoId,
+            identity,
+            includeActive = !preparationForeground && surfaces.isEmpty(),
+        ),
+    )
     val entry = oneTime.warmEntry(
         videoId = stream.videoId,
-        identity = oneTimeIdentity(stream, cap),
+        identity = identity,
         nowMs = System.currentTimeMillis(),
     ) { nextOneTimeKey(stream.videoId, cap) } ?: return
+    if (entry.ready) return
     TrackLog.d(TAG, "one-time video cache warming head", about = stream.videoId)
     warmOneTime(entry, stream, headOnly = !small, small = small)
 }
