@@ -209,6 +209,12 @@ internal fun MusicVideoEngine.startSync() {
     }
 }
 
+/** Stops the sync loop; the next claim or activation restarts it. */
+internal fun MusicVideoEngine.stopSync() {
+    syncJob?.cancel()
+    syncJob = null
+}
+
 /**
  * One bounded drift correction before the first frame shows. The
  * seek stays inside the installed load and output, so the frame
@@ -251,6 +257,10 @@ private fun MusicVideoEngine.correctPreShownDrift(
 /** Holds the picture to the audio: same play state, same rate, the same moment. */
 internal fun MusicVideoEngine.sync() {
     val exo = player ?: return
+    // No surface, no picture to hold: during the release grace the
+    // loop is stopped and direct listener calls must not seek or
+    // restart playback blind. Reattachment restarts sync.
+    if (surfaces.isEmpty()) return
     if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
     val clock = audioMasterClock()
     if (clock.source == AudioMasterClockSource.NONE) {

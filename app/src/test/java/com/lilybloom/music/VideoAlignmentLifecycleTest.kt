@@ -7,6 +7,7 @@ import com.lilybloom.music.ui.player.shouldRedrawReattachedSurface
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** Video alignment lifecycle: pre-shown sync, reattachment, grace, clock identity. */
 class VideoAlignmentLifecycleTest {
@@ -144,5 +145,36 @@ class VideoAlignmentLifecycleTest {
                 playbackState = Player.STATE_READY,
             ),
         )
+    }
+
+    @Test
+    fun `release grace stops sync before the grace delay`() {
+        val root = File(".").canonicalFile
+        fun source(name: String): String {
+            val direct = File(
+                root,
+                "src/main/java/com/lilybloom/music/ui/player/$name",
+            )
+            return if (direct.exists()) {
+                direct.readText()
+            } else {
+                File(
+                    root,
+                    "app/src/main/java/com/lilybloom/music/ui/player/$name",
+                ).readText()
+            }
+        }
+        val surface = source("MusicVideoSurfaceEngine.kt")
+        val grace = surface.indexOf("surface-release-grace")
+        assertTrue(grace >= 0)
+        // Sync stops when the grace starts, not when it expires.
+        assertTrue(surface.lastIndexOf("stopSync()", grace) >= 0)
+        assertTrue(
+            surface.indexOf("delay(RELEASE_GRACE_MS)", grace) > grace,
+        )
+        // Direct listener calls cannot sync blind without a surface.
+        val sync = source("MusicVideoSync.kt")
+        assertTrue(sync.contains("if (surfaces.isEmpty()) return"))
+        assertTrue(sync.contains("syncJob?.cancel()"))
     }
 }

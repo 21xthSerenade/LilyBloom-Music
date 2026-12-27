@@ -862,8 +862,7 @@ internal fun MusicVideoEngine.unload(
     loadJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
-    syncJob?.cancel()
-    syncJob = null
+    stopSync()
     loadedId = null
     loadedStream = null
     loadedProfile = null

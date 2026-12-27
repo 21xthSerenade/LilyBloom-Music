@@ -556,6 +556,16 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
             if (view.surfaceTextureListener === listener) {
                 view.surfaceTextureListener = null
             }
+            // The grace keeps the load, not the sync loop: no
+            // drift seeks or stall recovery without a surface.
+            // The next claim restarts sync through activation.
+            stopSync()
+            recordPreparation(
+                _preparation.value.readiness,
+                "surface-release-grace",
+                "graceMs=$RELEASE_GRACE_MS syncStopped=true",
+                officialVideoId = loadedId,
+            )
             releaseJob = scope.launch {
                 delay(RELEASE_GRACE_MS)
                 if (surfaces.isEmpty()) {
