@@ -359,7 +359,6 @@ internal fun MusicVideoEngine.prepareResolvedStream(
         cap = cap,
     )
     sourceGeneration = generation
-    media3FirstFrameLoad = null
     beginFrameEpochForLoad(videoId, generation)
     exo.setMediaSource(source, start + if (foreground) seekLeadMs else 0L)
     exo.playWhenReady = foreground && audioIsPlaying()

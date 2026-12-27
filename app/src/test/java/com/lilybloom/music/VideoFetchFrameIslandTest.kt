@@ -13,6 +13,7 @@ import com.lilybloom.music.ui.player.watchdogRenderState
 import com.lilybloom.music.ui.player.VideoReadiness
 import com.lilybloom.music.ui.player.FirstFrameGate
 import com.lilybloom.music.ui.player.FrameEpochToken
+import com.lilybloom.music.ui.player.TextureFrameAdapter
 import com.lilybloom.music.ui.player.TextureFrameEpoch
 import com.lilybloom.music.ui.player.frameMediaId
 import com.lilybloom.music.ui.player.parseFrameMediaId
@@ -172,7 +173,23 @@ class VideoFetchFrameIslandTest {
         generation: Int = 3,
         attachmentId: Long = 10L,
         texture: Any? = null,
-    ) = FrameEpochToken(videoId, generation, attachmentId, texture)
+        output: Any? = null,
+    ) = FrameEpochToken(videoId, generation, attachmentId, texture, output)
+
+    /** Drives the production adapter with a manually drained barrier. */
+    private class AdapterHarness(var currentTexture: Any?) {
+        val barriers = ArrayDeque<Runnable>()
+        val confirmed = mutableListOf<FrameEpochToken>()
+        val adapter = TextureFrameAdapter(
+            postBarrier = { barriers += it },
+            currentTexture = { currentTexture },
+            confirm = { confirmed += it },
+        )
+
+        fun drainBarriers() {
+            while (barriers.isNotEmpty()) barriers.removeFirst().run()
+        }
+    }
 
     @Test
     fun `frame media id round trips load identity`() {
@@ -183,147 +200,133 @@ class VideoFetchFrameIslandTest {
     }
 
     @Test
-    fun `timestamp or media3 alone never confirms an epoch`() {
+    fun `queued old texture update cannot open new epoch`() {
         val texture = Any()
-        val token = epochToken(texture = texture)
-        val epoch = TextureFrameEpoch(token, baselineTimestamp = 100L)
-        // Baseline update may be the queued pre-epoch frame.
-        assertFalse(epoch.onTextureUpdated(token, texture, 100L))
-        // Changed timestamp alone is only a queued-frame signal.
-        assertFalse(epoch.onTextureUpdated(token, texture, 140L))
-        assertTrue(epoch.onMedia3FirstFrame(token))
-        // Media3 alone, without a texture update, confirms nothing.
-        val mediaOnly = TextureFrameEpoch(token, baselineTimestamp = 100L)
-        assertFalse(mediaOnly.onMedia3FirstFrame(token))
-        assertFalse(mediaOnly.onTextureUpdated(token, texture, 100L))
-        assertTrue(mediaOnly.onTextureUpdated(token, texture, 140L))
+        val output = Any()
+        val harness = AdapterHarness(texture)
+        // Load B epoch on the same view, texture, and attachment.
+        harness.adapter.beginEpoch(epochToken("next", 4, texture = texture, output = output))
+        // Queued update from load A, before and after analytics B
+        // but before the barrier: never paired, never confirms.
+        harness.adapter.onTextureUpdated(texture)
+        harness.adapter.onMedia3FirstFrame("next", 4, output)
+        harness.adapter.onTextureUpdated(texture)
+        assertTrue(harness.confirmed.isEmpty())
+        // Only an update consumed after the barrier confirms B.
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(texture)
+        assertEquals(1, harness.confirmed.size)
+        assertEquals(4, harness.confirmed.single().loadGeneration)
     }
 
     @Test
-    fun `stale load event cannot confirm new generation on same attachment`() {
+    fun `texture update before analytics is not paired retroactively`() {
         val texture = Any()
-        val tokenA = epochToken(generation = 3, texture = texture)
-        val tokenB = epochToken(videoId = "next", generation = 4, texture = texture)
-        val epochB = TextureFrameEpoch(tokenB, baselineTimestamp = 100L)
-        // Same view, texture, and attachment; only the load moved.
-        assertFalse(epochB.onTextureUpdated(tokenA, texture, 140L))
-        assertFalse(epochB.onMedia3FirstFrame(tokenA))
-        assertFalse(epochB.onTextureUpdated(tokenB, texture, 140L))
-        assertTrue(epochB.onMedia3FirstFrame(tokenB))
+        val output = Any()
+        val harness = AdapterHarness(texture)
+        harness.adapter.beginEpoch(epochToken(texture = texture, output = output))
+        harness.adapter.onTextureUpdated(texture)
+        harness.adapter.onMedia3FirstFrame("song", 3, output)
+        harness.drainBarriers()
+        assertTrue(harness.confirmed.isEmpty())
+        harness.adapter.onTextureUpdated(texture)
+        assertEquals(1, harness.confirmed.size)
     }
 
     @Test
-    fun `stale attachment and texture events cannot confirm new epoch`() {
+    fun `analytics for another output or load never arms epoch`() {
+        val texture = Any()
+        val output = Any()
+        val harness = AdapterHarness(texture)
+        harness.adapter.beginEpoch(epochToken("next", 4, texture = texture, output = output))
+        // Late analytics A, and analytics B rendered elsewhere.
+        harness.adapter.onMedia3FirstFrame("song", 3, output)
+        harness.adapter.onMedia3FirstFrame("next", 4, Any())
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(texture)
+        assertTrue(harness.confirmed.isEmpty())
+        harness.adapter.onMedia3FirstFrame("next", 4, output)
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(texture)
+        assertEquals(1, harness.confirmed.size)
+    }
+
+    @Test
+    fun `reclaim replacement and recovery epochs wait for own proof`() {
         val textureA = Any()
         val textureB = Any()
-        val oldAttachment = epochToken(attachmentId = 10L, texture = textureA)
-        val newAttachment = epochToken(attachmentId = 11L, texture = textureA)
-        val epoch = TextureFrameEpoch(newAttachment, baselineTimestamp = 100L)
-        assertFalse(epoch.onTextureUpdated(oldAttachment, textureA, 140L))
-        assertFalse(epoch.onMedia3FirstFrame(oldAttachment))
-        assertFalse(epoch.onTextureUpdated(newAttachment, textureA, 140L))
-        assertTrue(epoch.onMedia3FirstFrame(newAttachment))
-        // Replacement texture, same view and generation.
-        val replacement = epochToken(attachmentId = 11L, texture = textureB)
-        val replaced = TextureFrameEpoch(replacement, baselineTimestamp = 140L)
-        assertFalse(replaced.onTextureUpdated(newAttachment, textureA, 180L))
-        assertFalse(replaced.onTextureUpdated(replacement, textureA, 180L))
-        assertFalse(replaced.onTextureUpdated(replacement, textureB, 180L))
-        assertTrue(replaced.onMedia3FirstFrame(replacement))
+        val outputA = Any()
+        val outputB = Any()
+        val harness = AdapterHarness(textureA)
+        harness.adapter.beginEpoch(epochToken(attachmentId = 10L, texture = textureA, output = outputA))
+        harness.adapter.onMedia3FirstFrame("song", 3, outputA)
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(textureA)
+        assertEquals(1, harness.confirmed.size)
+        // Re-claim: same load and texture, new attachment and output.
+        harness.adapter.beginEpoch(epochToken(attachmentId = 11L, texture = textureA, output = outputB))
+        harness.adapter.onMedia3FirstFrame("song", 3, outputA)
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(textureA)
+        assertEquals(1, harness.confirmed.size)
+        // Replacement texture: old texture and output prove nothing.
+        harness.currentTexture = textureB
+        harness.adapter.beginEpoch(epochToken(attachmentId = 11L, texture = textureB, output = outputB))
+        harness.adapter.onMedia3FirstFrame("song", 3, outputB)
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(textureA)
+        assertEquals(1, harness.confirmed.size)
+        harness.adapter.onTextureUpdated(textureB)
+        assertEquals(2, harness.confirmed.size)
+        // Recovery: same video, attachment, texture; new generation.
+        harness.adapter.beginEpoch(epochToken(generation = 4, attachmentId = 11L, texture = textureB, output = outputB))
+        harness.adapter.onMedia3FirstFrame("song", 3, outputB)
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(textureB)
+        assertEquals(2, harness.confirmed.size)
+        harness.adapter.onMedia3FirstFrame("song", 4, outputB)
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(textureB)
+        assertEquals(3, harness.confirmed.size)
     }
 
     @Test
-    fun `pending texture update is not completed by another load media3 event`() {
+    fun `invalidate and duplicate callbacks confirm at most once`() {
         val texture = Any()
-        val tokenA = epochToken(generation = 3, texture = texture)
-        val tokenB = epochToken(videoId = "next", generation = 4, texture = texture)
-        val epochA = TextureFrameEpoch(tokenA, baselineTimestamp = 100L)
-        assertFalse(epochA.onTextureUpdated(tokenA, texture, 140L))
-        // Source switches before A's Media3 event; B gets a fresh epoch.
-        val epochB = TextureFrameEpoch(tokenB, baselineTimestamp = 140L)
-        assertFalse(epochB.onMedia3FirstFrame(tokenA))
-        assertFalse(epochB.onTextureUpdated(tokenA, texture, 180L))
-        assertFalse(epochB.onMedia3FirstFrame(tokenB))
-        assertTrue(epochB.onTextureUpdated(tokenB, texture, 180L))
+        val output = Any()
+        val harness = AdapterHarness(texture)
+        harness.adapter.beginEpoch(epochToken(texture = texture, output = output))
+        harness.adapter.onMedia3FirstFrame("song", 3, output)
+        // Unload before the barrier: barrier and update are no-ops.
+        harness.adapter.invalidateEpoch()
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(texture)
+        assertTrue(harness.confirmed.isEmpty())
+        // Duplicate analytics, barriers, and updates: one confirm.
+        harness.adapter.beginEpoch(epochToken(texture = texture, output = output))
+        harness.adapter.onMedia3FirstFrame("song", 3, output)
+        harness.adapter.onMedia3FirstFrame("song", 3, output)
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(texture)
+        harness.adapter.onTextureUpdated(texture)
+        harness.adapter.onMedia3FirstFrame("song", 3, output)
+        harness.drainBarriers()
+        harness.adapter.onTextureUpdated(texture)
+        assertEquals(1, harness.confirmed.size)
     }
 
     @Test
-    fun `media3 first does not let queued texture update confirm new load`() {
+    fun `epoch state machine is fail closed without barrier`() {
         val texture = Any()
-        val tokenA = epochToken(generation = 3, texture = texture)
-        val tokenB = epochToken(videoId = "next", generation = 4, texture = texture)
-        val epochB = TextureFrameEpoch(tokenB, baselineTimestamp = 100L)
-        assertFalse(epochB.onMedia3FirstFrame(tokenA))
-        assertFalse(epochB.onTextureUpdated(tokenA, texture, 140L))
-        assertFalse(epochB.onTextureUpdated(tokenB, texture, 100L))
-        assertFalse(epochB.onTextureUpdated(tokenB, texture, 140L))
-        assertTrue(epochB.onMedia3FirstFrame(tokenB))
-    }
-
-    @Test
-    fun `out of order stale events never combine into a confirmation`() {
-        val texture = Any()
-        val tokenA = epochToken(generation = 3, attachmentId = 10L, texture = texture)
-        val tokenB = epochToken(
-            videoId = "next", generation = 4, attachmentId = 11L, texture = texture,
-        )
-        val epochB = TextureFrameEpoch(tokenB, baselineTimestamp = 100L)
-        assertFalse(epochB.onMedia3FirstFrame(tokenA))
-        assertFalse(epochB.onTextureUpdated(tokenB, texture, 140L))
-        assertFalse(epochB.onTextureUpdated(tokenA, texture, 180L))
-        assertFalse(epochB.onMedia3FirstFrame(tokenA))
-        assertTrue(epochB.onMedia3FirstFrame(tokenB))
-    }
-
-    @Test
-    fun `reclaim and recovery generations wait for their own epoch`() {
-        val texture = Any()
-        val first = epochToken(generation = 3, attachmentId = 10L, texture = texture)
-        val epoch = TextureFrameEpoch(first, baselineTimestamp = 100L)
-        assertFalse(epoch.onTextureUpdated(first, texture, 140L))
-        assertTrue(epoch.onMedia3FirstFrame(first))
-        // Re-claimed view: new attachment, same load.
-        val reclaimed = epochToken(generation = 3, attachmentId = 11L, texture = texture)
-        val reclaimEpoch = TextureFrameEpoch(reclaimed, baselineTimestamp = 140L)
-        assertFalse(reclaimEpoch.onTextureUpdated(first, texture, 180L))
-        assertFalse(reclaimEpoch.onMedia3FirstFrame(first))
-        assertFalse(reclaimEpoch.onTextureUpdated(reclaimed, texture, 180L))
-        assertTrue(reclaimEpoch.onMedia3FirstFrame(reclaimed))
-        // Recovery/step-down: same video and attachment, new generation.
-        val recovery = epochToken(generation = 4, attachmentId = 11L, texture = texture)
-        val recoveryEpoch = TextureFrameEpoch(recovery, baselineTimestamp = 180L)
-        assertFalse(recoveryEpoch.onTextureUpdated(reclaimed, texture, 220L))
-        assertFalse(recoveryEpoch.onMedia3FirstFrame(reclaimed))
-        assertFalse(recoveryEpoch.onMedia3FirstFrame(recovery))
-        assertTrue(recoveryEpoch.onTextureUpdated(recovery, texture, 220L))
-    }
-
-    @Test
-    fun `duplicate epoch events confirm exactly once`() {
-        val texture = Any()
-        val token = epochToken(texture = texture)
-        val epoch = TextureFrameEpoch(token, baselineTimestamp = 100L)
-        assertFalse(epoch.onTextureUpdated(token, texture, 140L))
-        assertTrue(epoch.onMedia3FirstFrame(token))
-        assertFalse(epoch.onMedia3FirstFrame(token))
-        assertFalse(epoch.onTextureUpdated(token, texture, 180L))
-        val gate = FirstFrameGate()
-        assertTrue(
-            gate.tryConfirmTextureUpdate(
-                3, 3, "song", "song", 10L, 10L,
-                eventTexture = texture,
-                boundTexture = texture,
-                currentTexture = texture,
-            ),
-        )
-        assertFalse(
-            gate.tryConfirmTextureUpdate(
-                3, 3, "song", "song", 10L, 10L,
-                eventTexture = texture,
-                boundTexture = texture,
-                currentTexture = texture,
-            ),
-        )
+        val output = Any()
+        val epoch = TextureFrameEpoch(epochToken(texture = texture, output = output))
+        assertFalse(epoch.onTextureUpdated(texture))
+        assertFalse(epoch.onMedia3FirstFrame("song", 3, Any()))
+        assertTrue(epoch.onMedia3FirstFrame("song", 3, output))
+        assertFalse(epoch.onTextureUpdated(texture))
+        epoch.openBarrier()
+        assertTrue(epoch.onTextureUpdated(texture))
+        assertFalse(epoch.onTextureUpdated(texture))
     }
 
     @Test

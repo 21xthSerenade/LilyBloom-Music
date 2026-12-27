@@ -123,13 +123,8 @@ object MusicVideoEngine {
     internal val textureFrameListeners =
         java.util.WeakHashMap<TextureView, TextureFrameListener>()
 
-    /**
-     * Load whose first frame Media3 analytics already reported, as
-     * video id to load generation. An epoch begun after that event
-     * (new attachment, replacement texture) may reuse the signal;
-     * a stale load's event never matches a newer epoch.
-     */
-    internal var media3FirstFrameLoad: Pair<String, Int>? = null
+    /** Output Surface currently handed to the player, if any. */
+    internal var videoOutput: android.view.Surface? = null
 
     /** Which load attempt is current, bumped by every load and unload. */
     internal var loadGeneration = 0
@@ -426,9 +421,8 @@ object MusicVideoEngine {
                 )
                 return
             }
-            media3FirstFrameLoad = load
             textureFrameListeners.values.forEach {
-                it.onMedia3FirstFrame(load.first, load.second)
+                it.onMedia3FirstFrame(load.first, load.second, output)
             }
             recordPreparation(
                 _preparation.value.readiness,
