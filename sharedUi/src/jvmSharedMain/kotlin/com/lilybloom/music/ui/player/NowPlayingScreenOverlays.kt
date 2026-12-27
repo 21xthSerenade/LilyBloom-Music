@@ -31,6 +31,7 @@ internal fun NowPlayingQueuePlaybackControls(
     onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
     queueAutoMixControl: (@Composable (Modifier) -> Unit)?,
+    queueCampurControl: (@Composable (Modifier) -> Unit)? = null,
 ) {
     QueuePlaybackControls(
         shuffleEnabled = shuffleEnabled,
@@ -40,6 +41,7 @@ internal fun NowPlayingQueuePlaybackControls(
         onCycleRepeat = onCycleRepeat,
         onToggleAutoplay = onToggleAutoplay,
         autoMixControl = queueAutoMixControl,
+        campurControl = queueCampurControl,
     )
 }
 

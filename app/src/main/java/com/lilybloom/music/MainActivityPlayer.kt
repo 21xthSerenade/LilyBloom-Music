@@ -55,6 +55,7 @@ import com.lilybloom.music.ui.player.surfaceDisplayedSong
 import com.lilybloom.music.ui.player.versionPresentationFor
 import com.lilybloom.music.data.lyrics.LyricTimelineMapping
 import com.lilybloom.music.ui.player.QueueAutoMixPill
+import com.lilybloom.music.ui.player.QueueCampurPill
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
 import com.lilybloom.music.ui.player.QueueBulkAction
 import androidx.compose.ui.window.Dialog
@@ -288,6 +289,20 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
                 onToggle = {
                     if (!BitPerfectOutput.ready.value) {
                         AppSettings.setSmartFadeEnabled(!AppSettings.smartFadeEnabled.value)
+                    }
+                },
+                modifier = pillModifier,
+            )
+        },
+        queueCampurControl = { pillModifier ->
+            val campur by AppSettings.campurEnabled.collectAsStateWithLifecycle()
+            val bitPerfectReady by BitPerfectOutput.ready.collectAsStateWithLifecycle()
+            QueueCampurPill(
+                checked = campur,
+                enabled = !bitPerfectReady && !partyState.inParty && !displayedSong.isVideo,
+                onToggle = {
+                    if (!BitPerfectOutput.ready.value) {
+                        AppSettings.setCampurEnabled(!AppSettings.campurEnabled.value)
                     }
                 },
                 modifier = pillModifier,
