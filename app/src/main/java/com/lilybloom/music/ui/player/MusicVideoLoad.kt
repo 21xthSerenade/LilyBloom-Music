@@ -27,11 +27,26 @@ internal fun MusicVideoEngine.load(
 ) {
     if (!requireExactCap && activatePreparedVideo(videoId)) return
     oneTimeSongChanged(videoId)
-    unload()
+    val cap = exactCap?.coerceAtLeast(BASE_VIDEO_HEIGHT) ?: capFor(videoId)
+    // Foreground ownership is claimed before unload, so a preparation
+    // continuation that runs first after the shared fetch yields
+    // instead of unloading this generation or installing paused.
+    val claim = sourceOwnership.beginForegroundLoad(
+        VideoSourceClaimKey(
+            sessionGeneration = preparationGeneration.takeIf {
+                preparationCandidate?.videoId == videoId ||
+                    preparationIdentity?.sourceVideoId == videoId
+            },
+            sourceVideoId = preparationSource?.videoId,
+            videoId = videoId,
+            cap = cap,
+        ),
+    )
+    loadSourceClaim = claim
+    unload(preserveOwnership = claim)
     val generation = loadGeneration
     if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
     loadedId = videoId
-    val cap = exactCap?.coerceAtLeast(BASE_VIDEO_HEIGHT) ?: capFor(videoId)
     loadedCap = cap
     currentAudioSong()?.let { current ->
         AudioCache.noteVideo(
@@ -54,7 +69,9 @@ internal fun MusicVideoEngine.load(
         } catch (e: CancellationException) {
             throw e
         } catch (e: StreamResolveException) {
-            if (generation != loadGeneration) return@launch
+            if (generation != loadGeneration || !sourceOwnership.isCurrent(claim)) {
+                return@launch
+            }
             TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
             val attempts = e.diagnostics?.attempts.orEmpty()
             attempts.forEach { a ->
@@ -75,21 +92,26 @@ internal fun MusicVideoEngine.load(
             )
             loadedId = null
             if (e.reason != StreamResolveException.Reason.NETWORK) {
+                sourceOwnership.invalidatePending(videoId)
                 rememberNoPicture(videoId)
             } else if (networkRetried.add(videoId)) {
                 TrackLog.w(TAG, "video: resolve hit the network; retrying once", about = videoId)
                 delay(1_500L)
-                if (generation == loadGeneration && loadedId == null &&
-                    surfaces.isNotEmpty() && rawWanted()?.videoId == videoId
+                if (generation == loadGeneration && sourceOwnership.isCurrent(claim) &&
+                    loadedId == null && surfaces.isNotEmpty() &&
+                    rawWanted()?.videoId == videoId
                 ) {
                     load(videoId)
                 }
             } else {
+                sourceOwnership.invalidatePending(videoId)
                 _unavailable.value = _unavailable.value + videoId
             }
             return@launch
         } catch (e: Exception) {
-            if (generation != loadGeneration) return@launch
+            if (generation != loadGeneration || !sourceOwnership.isCurrent(claim)) {
+                return@launch
+            }
             TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
             recordPreparation(
                 VideoReadiness.FAILED,
@@ -100,10 +122,13 @@ internal fun MusicVideoEngine.load(
             )
             diag(videoId, "resolve-error", "${e.javaClass.simpleName}: ${e.message}")
             loadedId = null
+            sourceOwnership.invalidatePending(videoId)
             _unavailable.value = _unavailable.value + videoId
             return@launch
         }
-        if (generation != loadGeneration) return@launch
+        if (!sourceOwnership.foregroundMayInstall(claim, generation, loadGeneration)) {
+            return@launch
+        }
         if (stream == null || stream.aspect < MIN_VIDEO_ASPECT ||
             (cap >= BASE_VIDEO_HEIGHT && stream.height < BASE_VIDEO_HEIGHT)
         ) {
@@ -115,17 +140,23 @@ internal fun MusicVideoEngine.load(
                 cap = cap,
             )
             diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
+            sourceOwnership.invalidatePending(videoId)
             rememberNoPicture(videoId)
             loadedId = null
             return@launch
         }
-        prepareResolvedStream(
+        val installed = prepareResolvedStream(
             videoId = videoId,
             stream = stream,
             cap = cap,
             generation = generation,
             foreground = true,
         )
+        if (installed) {
+            sourceOwnership.markInstalled(claim, generation)
+        } else {
+            sourceOwnership.release(claim)
+        }
     }
 }
 
@@ -327,6 +358,17 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
         return false
     }
     preparationForeground = true
+    // The installed prepared source becomes the foreground owner; a
+    // later background continuation cannot unload it.
+    sourceOwnership.promoteInstalled(
+        videoId = videoId,
+        cap = loadedCap,
+        generation = loadGeneration,
+        sessionGeneration = preparationGeneration.takeIf {
+            preparationCandidate?.videoId == videoId
+        },
+        sourceVideoId = preparationSource?.videoId,
+    )
     val start = audioPositionMs()
     recordPreparation(
         VideoReadiness.BUFFERING,
@@ -596,7 +638,14 @@ internal fun MusicVideoEngine.removeStreams(videoId: String) {
     streams.keys.removeAll { it.first == videoId }
 }
 
-internal fun MusicVideoEngine.unload() {
+internal fun MusicVideoEngine.unload(
+    preserveOwnership: VideoSourceClaim? = null,
+    clearPendingOwnership: Boolean = false,
+) {
+    sourceOwnership.clearCurrent(
+        preserve = preserveOwnership,
+        clearPending = clearPendingOwnership,
+    )
     loadGeneration++
     sourceGeneration = -1
     watchdogJob?.cancel()

@@ -79,7 +79,7 @@ internal fun MusicVideoEngine.giveUp(id: String) {
     val prior = _diagnostics.value?.takeIf { it.videoId == id }
     diag(id, "give-up", "artwork fallback after [${prior?.stage}] ${prior?.detail}")
     rememberNoPicture(id)
-    unload()
+    unload(clearPendingOwnership = true)
 }
 
 /** The track the picture should be of, before this play's verdict. */
@@ -121,7 +121,9 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         }
         val preparedForAudio = preparationCandidate?.videoId == loadedId &&
             preparationIdentity?.sourceVideoId == (raw?.videoId ?: preparationIdentity?.sourceVideoId)
-        if (!preparedForAudio && (surfaces.isNotEmpty() || raw?.videoId != loadedId)) unload()
+        if (!preparedForAudio && (surfaces.isNotEmpty() || raw?.videoId != loadedId)) {
+            unload(clearPendingOwnership = raw?.videoId in noPicture)
+        }
         return
     }
     if (song.videoId == loadedId) {

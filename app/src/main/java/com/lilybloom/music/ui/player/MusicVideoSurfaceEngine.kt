@@ -113,6 +113,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
                         audioIsPlaying()
                     if (keepPrepared) {
                         player?.playWhenReady = false
+                        sourceOwnership.demoteCurrent()
                         recordPreparation(
                             _preparation.value.readiness,
                             "prepared-video-retained",

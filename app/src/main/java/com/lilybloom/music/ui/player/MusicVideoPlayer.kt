@@ -69,6 +69,14 @@ object MusicVideoEngine {
     internal var preparationStreamMode: com.lilybloom.music.data.settings.VideoQualityMode? = null
     internal var preparationForeground = false
 
+    /**
+     * Single MediaSource/generation owner. Fetch joining stays with
+     * [resolveInFlight]; this decides who may unload and install.
+     */
+    internal val sourceOwnership = VideoSourceOwnership()
+    internal var preparationSourceClaim: VideoSourceClaim? = null
+    internal var loadSourceClaim: VideoSourceClaim? = null
+
     /** Eager alignment for the prepared pair; see the preparation coordinator. */
     internal val alignmentDiagnostics = AlignmentDiagnostics()
     internal var alignmentPair: Pair<String, String>? = null

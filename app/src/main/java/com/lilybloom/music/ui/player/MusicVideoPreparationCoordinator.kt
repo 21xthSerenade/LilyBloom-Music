@@ -383,6 +383,10 @@ internal fun MusicVideoEngine.stopStalePreparation(
     val staleLoaded = surfaces.isEmpty() && loadedId == candidate.videoId &&
         loadedCap != cap
     if (!staleMode && !staleLoaded) return false
+    preparationSourceClaim?.takeIf { !it.installed }?.let {
+        sourceOwnership.invalidate(it)
+        preparationSourceClaim = null
+    }
     preparationStreamJob?.cancel()
     preparationStreamJob = null
     preparationWarmJob?.cancel()
@@ -431,10 +435,15 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         preparationStreamVideoId == candidate.videoId
     ) {
         if (preparationStreamMode == mode && preparationStreamCap == cap) {
+            // Joining promotes (or demotes) the running session itself;
+            // its completion reads this, not the captured launch value.
+            preparationSourceClaim?.let {
+                sourceOwnership.setPreparationForeground(it, foreground, desiredCap = cap)
+            }
             recordPreparation(
                 VideoReadiness.RESOLVING_STREAM,
                 "preparation-join",
-                "stream job already active mode=$mode cap=${cap}p",
+                "stream job already active mode=$mode cap=${cap}p foreground=$foreground",
                 officialVideoId = candidate.videoId,
                 sourceVideoId = identity.sourceVideoId,
                 queueEntryId = identity.queueEntryId,
@@ -444,24 +453,48 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             return
         }
         if (!foreground) {
+            preparationSourceClaim?.takeIf { !it.installed }?.let {
+                sourceOwnership.invalidate(it)
+                preparationSourceClaim = null
+            }
             preparationStreamJob?.cancel()
             preparationWarmJob?.cancel()
             oneTimeWarmJob?.cancel()
             cancelVideoResolve(candidate.videoId)
             if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
         } else {
-            // Tap joins the running fetch; the load path reuses its stream.
+            // Tap joins the running fetch at a different cap: the
+            // stale-cap preparation is invalidated so it cannot
+            // install first; the foreground load owns the desired cap.
+            preparationSourceClaim?.let {
+                sourceOwnership.setPreparationForeground(it, true, desiredCap = cap)
+            }
+            recordPreparation(
+                VideoReadiness.RESOLVING_STREAM,
+                "preparation-join",
+                "tap joins fetch; foreground load owns cap=${cap}p",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = identity.sourceVideoId,
+                queueEntryId = identity.queueEntryId,
+                cap = cap,
+                trackGeneration = generation,
+            )
             return
         }
     }
     preparationStreamVideoId = candidate.videoId
     preparationStreamCap = cap
     preparationStreamMode = mode
+    val claim = sourceOwnership.beginPreparation(
+        VideoSourceClaimKey(generation, identity.sourceVideoId, candidate.videoId, cap),
+        foreground = foreground,
+    )
+    preparationSourceClaim = claim
     preparationStreamJob = scope.launch {
         recordPreparation(
             VideoReadiness.RESOLVING_STREAM,
             "stream-resolve-start",
-            "eager=${!foreground} mode=$mode cap=${cap}p",
+            "eager=${!claim.foreground} mode=$mode cap=${cap}p",
             officialVideoId = candidate.videoId,
             sourceVideoId = identity.sourceVideoId,
             queueEntryId = identity.queueEntryId,
@@ -489,6 +522,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             null
         }
         if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
+            if (!claim.installed) sourceOwnership.release(claim)
             return@launch
         }
         if (stream == null || stream.aspect < MIN_VIDEO_ASPECT ||
@@ -504,11 +538,37 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
                 cap = cap,
                 trackGeneration = generation,
             )
+            if (!claim.installed) sourceOwnership.release(claim)
             return@launch
         }
-        if (!foreground) {
+        // Installation ownership is decided at completion, after the
+        // shared fetch: a foreground load that claimed the player
+        // while this job resolved makes this continuation yield
+        // without unload/install, whichever continuation runs first.
+        var decision = sourceOwnership.preparationDecision(claim, surfaces.isNotEmpty())
+        if (decision == VideoSourceInstallDecision.YIELD) {
+            recordPreparation(
+                VideoReadiness.RESOLVING_STREAM,
+                "preparation-yield",
+                "foreground owner installs; background does not unload",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = identity.sourceVideoId,
+                queueEntryId = identity.queueEntryId,
+                cap = cap,
+                trackGeneration = generation,
+            )
+            return@launch
+        }
+        if (decision == VideoSourceInstallDecision.WARM_INSTALLED) {
+            warmPreparedRange(stream, cap, force = false)
+            return@launch
+        }
+        if (decision == VideoSourceInstallDecision.INSTALL_BACKGROUND) {
             val modeNow = currentVideoQualityMode(lowRam = lowRam)
-            if (modeNow == VideoQualityMode.OFF) return@launch
+            if (modeNow == VideoQualityMode.OFF) {
+                sourceOwnership.release(claim)
+                return@launch
+            }
             if (modeNow == VideoQualityMode.DATA_SAVER) {
                 if (audioIsPlaying() && !audioBuffering()) {
                     warmStreamHead(stream, cap, small = true)
@@ -521,6 +581,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
                     cap = cap,
                     trackGeneration = generation,
                 )
+                sourceOwnership.release(claim)
                 return@launch
             }
             if (!audioIsPlaying()) {
@@ -532,6 +593,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
                     cap = cap,
                     trackGeneration = generation,
                 )
+                sourceOwnership.release(claim)
                 return@launch
             }
             while (audioBuffering()) {
@@ -541,34 +603,76 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
                         preparationGeneration,
                         identity,
                         preparationIdentity,
-                    ) || !audioIsPlaying() || preparationForeground && surfaces.isNotEmpty()
-                ) return@launch
+                    )) {
+                    sourceOwnership.release(claim)
+                    return@launch
+                }
+                // Promotion or a foreground claim during the wait is
+                // honoured by re-deciding below, not by abandoning
+                // the session to a paused background install.
+                if (claim.foreground && surfaces.isNotEmpty()) break
+                if (!sourceOwnership.isCurrent(claim)) break
+                if (!audioIsPlaying()) {
+                    sourceOwnership.release(claim)
+                    return@launch
+                }
             }
             val settledMode = currentVideoQualityMode(lowRam = lowRam)
-            if (settledMode == VideoQualityMode.DATA_SAVER ||
-                settledMode == VideoQualityMode.OFF
-            ) return@launch
+            if (!(claim.foreground && surfaces.isNotEmpty()) &&
+                sourceOwnership.isCurrent(claim) &&
+                (settledMode == VideoQualityMode.DATA_SAVER ||
+                    settledMode == VideoQualityMode.OFF)
+            ) {
+                sourceOwnership.release(claim)
+                return@launch
+            }
+        }
+        // Re-decide after any wait: ownership may have moved.
+        decision = sourceOwnership.preparationDecision(claim, surfaces.isNotEmpty())
+        if (decision == VideoSourceInstallDecision.YIELD) {
+            recordPreparation(
+                VideoReadiness.RESOLVING_STREAM,
+                "preparation-yield",
+                "foreground owner installs; background does not unload",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = identity.sourceVideoId,
+                queueEntryId = identity.queueEntryId,
+                cap = cap,
+                trackGeneration = generation,
+            )
+            return@launch
+        }
+        if (decision == VideoSourceInstallDecision.WARM_INSTALLED) {
+            warmPreparedRange(stream, cap, force = false)
+            return@launch
         }
         if (loadedId == candidate.videoId && sourceGeneration == loadGeneration &&
             loadedStream != null && loadedCap == cap
         ) {
+            sourceOwnership.markInstalled(claim, loadGeneration)
             warmPreparedRange(stream, cap, force = false)
             return@launch
         }
         // A foreground picture for another video owns the one player.
         if (surfaces.isNotEmpty() && loadedId != null && loadedId != candidate.videoId) {
+            sourceOwnership.release(claim)
             return@launch
         }
-        unload()
+        unload(preserveOwnership = claim)
         loadedId = candidate.videoId
         loadedCap = cap
-        prepareResolvedStream(
+        val installed = prepareResolvedStream(
             videoId = candidate.videoId,
             stream = stream,
             cap = cap,
             generation = loadGeneration,
-            foreground = foreground && surfaces.isNotEmpty(),
+            foreground = decision == VideoSourceInstallDecision.INSTALL_FOREGROUND,
         )
+        if (installed) {
+            sourceOwnership.markInstalled(claim, loadGeneration)
+        } else {
+            sourceOwnership.release(claim)
+        }
     }
 }
 
@@ -587,6 +691,10 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
     preparationJob = null
     preparationStreamJob?.cancel()
     preparationStreamJob = null
+    // The superseded session's preparation token dies with it; a
+    // foreground owner for the shown picture is not preparation's.
+    sourceOwnership.invalidatePreparationSession(preparationGeneration)
+    preparationSourceClaim = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
     preparationStreamVideoId = null
@@ -637,6 +745,10 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
     if (mode == VideoQualityMode.OFF) {
         preparationJob?.cancel()
         preparationJob = null
+        preparationSourceClaim?.takeIf { !it.installed }?.let {
+            sourceOwnership.invalidate(it)
+            preparationSourceClaim = null
+        }
         preparationStreamJob?.cancel()
         preparationStreamJob = null
         preparationWarmJob?.cancel()
@@ -688,6 +800,10 @@ internal fun MusicVideoEngine.onPreparationPaused() {
     if (!shown) {
         preparationJob?.cancel()
         preparationJob = null
+        preparationSourceClaim?.takeIf { !it.installed }?.let {
+            sourceOwnership.invalidate(it)
+            preparationSourceClaim = null
+        }
         preparationStreamJob?.cancel()
         preparationStreamJob = null
         preparationCandidate?.videoId?.let { cancelVideoResolve(it) }
@@ -723,13 +839,13 @@ internal fun MusicVideoEngine.onPreparationTrimMemory(level: Int) {
     preparationWarmJob = null
     if (!preparationForeground && surfaces.isEmpty()) {
         player?.playWhenReady = false
-        unload()
+        unload(clearPendingOwnership = true)
     }
 }
 
 internal fun MusicVideoEngine.stopPreparation(reason: String) {
     supersedePreparation(reason)
-    if (surfaces.isEmpty()) unload()
+    if (surfaces.isEmpty()) unload(clearPendingOwnership = true)
 }
 
 /** Video tap joins the running session and raises its priority. */
@@ -747,6 +863,9 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
     if (candidate != null && identity != null &&
         (candidate.videoId == videoId || identity.sourceVideoId == videoId)
     ) {
+        // Promote the active session itself; its completion reads
+        // foreground from the claim, not from its launch capture.
+        sourceOwnership.promotePreparation(preparationGeneration, videoId)
         continuePreparationAfterCandidate(
             preparationGeneration,
             identity,
@@ -760,6 +879,7 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
 /** Audio reversal returns the session to speculative policy for its mode. */
 internal fun MusicVideoEngine.onAudioReversal() {
     preparationForeground = false
+    sourceOwnership.demoteCurrent()
     alignmentTappedVideoId = null
     recordPreparation(
         _preparation.value.readiness,
