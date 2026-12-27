@@ -2693,4 +2693,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">Chọn thư mục Music trên thẻ SD. Bản tải xuống sẽ vào Music/LilyBloom Music. Thay đổi chỉ áp dụng cho bản tải xuống mới; bản hiện có không bị di chuyển hoặc xóa.</string>
     <string name="download_location_unavailable">Thư mục tải xuống không khả dụng</string>
+    <string name="detail_single">đĩa đơn</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">podcast</string>
+    <string name="detail_episode">tập</string>
+    <string name="detail_song">bài hát</string>
+    <string name="detail_video">video</string>
 </resources>

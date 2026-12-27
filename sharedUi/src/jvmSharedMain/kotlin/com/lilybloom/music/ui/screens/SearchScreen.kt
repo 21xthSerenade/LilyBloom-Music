@@ -243,7 +243,7 @@ fun SearchScreen(
             }
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
                 SearchFilterTabs(
-                    options = SearchFilterLabels,
+                    options = searchFilterLabels(),
                     selectedIndex = filter.ordinal,
                     onSelect = { onFilterChange(SearchFilter.entries[it]) },
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 10.dp),

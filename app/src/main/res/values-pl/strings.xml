@@ -2835,4 +2835,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">Wybierz folder Music na karcie SD. Pobrane pliki trafią do Music/LilyBloom Music. Zmiana dotyczy tylko nowych pobrań; istniejące pliki nie są przenoszone ani usuwane.</string>
     <string name="download_location_unavailable">Folder pobierania niedostępny</string>
+    <string name="detail_single">singiel</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">podcast</string>
+    <string name="detail_episode">odcinek</string>
+    <string name="detail_song">utwór</string>
+    <string name="detail_video">wideo</string>
 </resources>

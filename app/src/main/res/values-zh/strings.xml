@@ -2753,4 +2753,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">选择 SD 卡上的 Music 文件夹。下载将保存到 Music/LilyBloom Music。更改只影响新的下载；现有下载不会被移动或删除。</string>
     <string name="download_location_unavailable">下载文件夹不可用</string>
+    <string name="detail_single">单曲</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">播客</string>
+    <string name="detail_episode">集</string>
+    <string name="detail_song">歌曲</string>
+    <string name="detail_video">视频</string>
 </resources>

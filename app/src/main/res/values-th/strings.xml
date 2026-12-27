@@ -2759,4 +2759,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">เลือกโฟลเดอร์ Music ในการ์ด SD ไฟล์ดาวน์โหลดจะอยู่ใน Music/LilyBloom Music การเปลี่ยนแปลงมีผลเฉพาะไฟล์ใหม่ ไฟล์เดิมจะไม่ถูกย้ายหรือลบ</string>
     <string name="download_location_unavailable">โฟลเดอร์ดาวน์โหลดไม่พร้อมใช้งาน</string>
+    <string name="detail_single">ซิงเกิล</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">พอดแคสต์</string>
+    <string name="detail_episode">ตอน</string>
+    <string name="detail_song">เพลง</string>
+    <string name="detail_video">วิดีโอ</string>
 </resources>

@@ -163,4 +163,15 @@ internal fun SearchFilterTabs(
 internal const val BLOCKED_ROW_ALPHA = 0.38f
 
 /** The filter tabs' labels; the same list on every recomposition. */
-internal val SearchFilterLabels = SearchFilter.entries.map { it.label }
+@Composable
+internal fun searchFilterLabels(): List<String> = SearchFilter.entries.map { filter ->
+    when (filter) {
+        SearchFilter.ALL -> stringResource(Res.string.all_filter)
+        SearchFilter.SONGS -> stringResource(Res.string.search_songs)
+        SearchFilter.VIDEOS -> stringResource(Res.string.search_videos)
+        SearchFilter.ALBUMS -> stringResource(Res.string.albums)
+        SearchFilter.ARTISTS -> stringResource(Res.string.artists)
+        SearchFilter.PLAYLISTS -> stringResource(Res.string.playlists)
+        SearchFilter.LIBRARY -> stringResource(Res.string.library)
+    }
+}

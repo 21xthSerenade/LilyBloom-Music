@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.screens.localizeShelfTitle
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,7 +139,7 @@ internal fun LazyListScope.detailSuggestedAndSections(
         }
         Column(Modifier.padding(top = 22.dp)) {
             SectionHeading(
-                title = shelf.title,
+                title = localizeShelfTitle(shelf.title),
                 palette = palette,
                 onShowAll = if (canShowAll) { { onActiveShelfChange(shelf) } } else null,
                 horizontalPadding = ARTIST_CONTENT_GUTTER,

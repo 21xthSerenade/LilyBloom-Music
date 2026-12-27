@@ -2647,4 +2647,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">Välj Music-mappen på SD-kortet. Nedladdningar hamnar i Music/LilyBloom Music. Ändringen gäller bara nya nedladdningar; befintliga flyttas eller raderas inte.</string>
     <string name="download_location_unavailable">Nedladdningsmappen är inte tillgänglig</string>
+    <string name="detail_single">singel</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">podcast</string>
+    <string name="detail_episode">avsnitt</string>
+    <string name="detail_song">låt</string>
+    <string name="detail_video">video</string>
 </resources>

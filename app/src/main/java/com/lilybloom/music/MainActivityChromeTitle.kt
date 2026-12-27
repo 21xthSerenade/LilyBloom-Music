@@ -13,6 +13,7 @@ import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.ui.components.BottomTab
 import com.lilybloom.music.ui.screens.localizeRemoteLabel
+import com.lilybloom.music.ui.screens.localizeShelfTitle
 import com.lilybloom.music.sharedui.resources.Res as SharedRes
 
 @Composable
@@ -29,8 +30,8 @@ internal fun topChromeTitle(
         AppRoute.Downloads -> stringResource(R.string.downloads)
         AppRoute.Discord -> "Discord"
         AppRoute.History -> stringResource(R.string.history)
-        is AppRoute.LibraryShowAll -> route.shelf.title
-        is AppRoute.ArtistShelf -> route.shelf.title
+        is AppRoute.LibraryShowAll -> localizeShelfTitle(route.shelf.title)
+        is AppRoute.ArtistShelf -> localizeShelfTitle(route.shelf.title)
         AppRoute.Moods -> stringResource(R.string.find_your_mood)
         AppRoute.AccountScrobbling -> stringResource(R.string.profile_title)
         AppRoute.Sources -> stringResource(R.string.sources)
@@ -47,7 +48,7 @@ internal fun topChromeTitle(
         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
         AppRoute.Replay -> stringResource(R.string.replay)
         null -> when {
-            detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
+            detail != null && detailActiveShelf != null -> localizeShelfTitle(detailActiveShelf?.title.orEmpty())
             detail != null -> detail.title
             selectedMoodGenre != null -> localizeRemoteLabel(selectedMoodGenre?.title.orEmpty())
             else -> tabs[selectedTab].let {

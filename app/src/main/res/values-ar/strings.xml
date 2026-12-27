@@ -2669,4 +2669,10 @@
     <string name="download_location_custom_detail">بطاقة SD · Music/LilyBloom Music</string>
     <string name="download_location_footer">اختر مجلد Music على بطاقة SD. تذهب التنزيلات إلى Music/LilyBloom Music. يؤثر تغيير الموقع على التنزيلات الجديدة فقط؛ لا تُنقل التنزيلات الحالية أو تُحذف.</string>
     <string name="download_location_unavailable">مجلد التنزيل غير متاح</string>
+    <string name="detail_single">أغنية منفردة</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">بودكاست</string>
+    <string name="detail_episode">حلقة</string>
+    <string name="detail_song">أغنية</string>
+    <string name="detail_video">فيديو</string>
 </resources>

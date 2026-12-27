@@ -2739,4 +2739,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">SD karttaki Music klasörünü seçin. İndirmeler Music/LilyBloom Music klasörüne gider. Değişiklik yalnızca yeni indirmeleri etkiler; mevcut indirmeler taşınmaz veya silinmez.</string>
     <string name="download_location_unavailable">İndirme klasörü kullanılamıyor</string>
+    <string name="detail_single">tekli</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">podcast</string>
+    <string name="detail_episode">bölüm</string>
+    <string name="detail_song">şarkı</string>
+    <string name="detail_video">video</string>
 </resources>

@@ -2549,4 +2549,10 @@
     <string name="download_location_custom_detail">SD-kaart · Music/LilyBloom Music</string>
     <string name="download_location_footer">Kies de map Music op de SD-kaart. Downloads gaan naar Music/LilyBloom Music. Locatie wijzigen beïnvloedt alleen nieuwe downloads; bestaande downloads worden niet verplaatst of verwijderd.</string>
     <string name="download_location_unavailable">Downloadmap niet beschikbaar</string>
+    <string name="detail_single">single</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">podcast</string>
+    <string name="detail_episode">aflevering</string>
+    <string name="detail_song">nummer</string>
+    <string name="detail_video">video</string>
 </resources>

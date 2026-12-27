@@ -2629,4 +2629,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">SD 카드의 Music 폴더를 선택하세요. 다운로드는 Music/LilyBloom Music에 저장됩니다. 변경은 새 다운로드에만 적용되며 기존 다운로드는 이동하거나 삭제하지 않습니다.</string>
     <string name="download_location_unavailable">다운로드 폴더를 사용할 수 없음</string>
+    <string name="detail_single">싱글</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">팟캐스트</string>
+    <string name="detail_episode">에피소드</string>
+    <string name="detail_song">곡</string>
+    <string name="detail_video">동영상</string>
 </resources>

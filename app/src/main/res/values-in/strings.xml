@@ -2753,4 +2753,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">Pilih folder Music di kartu SD. Unduhan masuk ke Music/LilyBloom Music. Perubahan lokasi hanya berlaku untuk unduhan baru; unduhan lama tidak dipindahkan atau dihapus.</string>
     <string name="download_location_unavailable">Folder unduhan tidak tersedia</string>
+    <string name="detail_single">singel</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">podcast</string>
+    <string name="detail_episode">episode</string>
+    <string name="detail_song">lagu</string>
+    <string name="detail_video">video</string>
 </resources>

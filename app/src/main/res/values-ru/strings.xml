@@ -2855,4 +2855,10 @@
     <string name="download_location_custom_detail">SD card · Music/LilyBloom Music</string>
     <string name="download_location_footer">Выберите папку Music на SD-карте. Загрузки попадут в Music/LilyBloom Music. Изменение применяется только к новым загрузкам; существующие не перемещаются и не удаляются.</string>
     <string name="download_location_unavailable">Папка загрузок недоступна</string>
+    <string name="detail_single">сингл</string>
+    <string name="detail_ep">EP</string>
+    <string name="detail_podcast">подкаст</string>
+    <string name="detail_episode">эпизод</string>
+    <string name="detail_song">песня</string>
+    <string name="detail_video">видео</string>
 </resources>

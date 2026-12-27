@@ -264,7 +264,7 @@ internal fun DetailPage.headerLines(trackCount: Int, playtime: String? = null): 
         else -> null
     }
     val meta = listOfNotNull(
-        (kind ?: localKind ?: type.localizedLabel())?.capitalizeWords(),
+        (kind?.localizedKind() ?: localKind ?: type.localizedLabel())?.capitalizeWords(),
         year,
         trackCount.takeIf { it > 0 }?.let {
             pluralStringResource(R.plurals.track_count_plural, it, it).capitalizeWords()
@@ -284,6 +284,20 @@ private fun String.capitalizeWords(): String =
 private val KIND_WORDS = setOf(
     "album", "single", "ep", "playlist", "artist", "podcast", "episode", "song", "video",
 )
+
+@Composable
+private fun String.localizedKind(): String = when (lowercase(Locale.ROOT)) {
+    "album" -> stringResource(R.string.album)
+    "single" -> stringResource(R.string.detail_single)
+    "ep" -> stringResource(R.string.detail_ep)
+    "playlist" -> stringResource(R.string.playlist)
+    "artist" -> stringResource(R.string.artist)
+    "podcast" -> stringResource(R.string.detail_podcast)
+    "episode" -> stringResource(R.string.detail_episode)
+    "song" -> stringResource(R.string.detail_song)
+    "video" -> stringResource(R.string.detail_video)
+    else -> this
+}
 
 @Composable
 private fun BrowseType.localizedLabel(): String? = when (this) {

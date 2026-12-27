@@ -263,7 +263,7 @@ internal fun DetailRoutePage(
         searching = detailSearching && page.browseId == detail?.browseId,
         onSearchingChange = { onDetailSearchingChange(it) },
         onArtistClick = { id, name ->
-            viewModel.openDetail(id, name, "Artist", null, BrowseType.ARTIST)
+            viewModel.openDetail(id, name, context.getString(R.string.artist), null, BrowseType.ARTIST)
         },
         onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
         onToggleLibrary = if (signedIn) {

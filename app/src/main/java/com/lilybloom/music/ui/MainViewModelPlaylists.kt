@@ -261,7 +261,7 @@ internal fun MainViewModel.createPlaylistWithVideoIdsImpl(
                     val created = UserPlaylist(
                         playlistId = playlistId,
                         title = name,
-                        subtitle = "${batches.sumOf { it.size }} songs",
+                        subtitle = getApplication<Application>().resources.getQuantityString(R.plurals.song_count_plural, batches.sumOf { it.size }, batches.sumOf { it.size }),
                         thumbnailUrl = null,
                     )
                     _playlists.value = listOf(created) +
