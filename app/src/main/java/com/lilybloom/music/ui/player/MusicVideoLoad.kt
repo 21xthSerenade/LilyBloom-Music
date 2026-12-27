@@ -297,6 +297,10 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     loadedMime = stream.mimeType
     loadedHeight = stream.height
     decoderName = null
+    decoderInitializedGeneration = -1
+    decoderInitializedAtMs = 0L
+    readyToRenderGeneration = -1
+    readyToRenderAtMs = 0L
     val start = audioPositionMs()
     triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
     diag(
@@ -418,26 +422,62 @@ internal fun MusicVideoEngine.startPreparedRangeFollower(
 }
 
 /**
- * First-frame watchdog. A picture whose buffer is still progressing keeps
- * its valid stream and earns another wait; only a stalled buffer steps
- * down, to a cached cap when one is held instead of resolving again.
+ * First-frame watchdog for the current surface attachment. Buffer
+ * progress, decoder initialization, readiness, and a rendered frame
+ * are tracked separately: a progressing buffer earns another wait
+ * only while no decoder/ready state has been reached, and once the
+ * decoder is initialized or the player is ready to render, only the
+ * render deadline applies. Buffer growth alone never extends it.
  */
 internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
+    val attachmentId = topSurface()?.attachmentId
+    if (watchdogJob?.isActive == true && watchdogVideoId == videoId &&
+        watchdogGeneration == generation && watchdogAttachmentId == attachmentId
+    ) {
+        return
+    }
     watchdogJob?.cancel()
+    watchdogVideoId = videoId
+    watchdogGeneration = generation
+    watchdogAttachmentId = attachmentId
     watchdogJob = scope.launch {
         var previousBuffered = player?.bufferedPosition ?: 0L
         var extensions = 0
+        var nextDelayMs = FIRST_FRAME_TIMEOUT_MS
         while (true) {
-            delay(FIRST_FRAME_TIMEOUT_MS)
-            if (generation != loadGeneration || loadedId != videoId ||
-                _shownVideoId.value == videoId
-            ) {
+            delay(nextDelayMs)
+            if (generation != loadGeneration || loadedId != videoId) return@launch
+            val surface = topSurface() ?: return@launch
+            // A newer attachment starts its own watchdog via claim;
+            // this one must not act for it.
+            if (attachmentId != null && surface.attachmentId != attachmentId) {
                 return@launch
             }
-            if (surfaces.isEmpty()) return@launch
+            if (firstFrameGate.isConfirmed(generation, surface.attachmentId)) {
+                return@launch
+            }
             val buffered = player?.bufferedPosition ?: 0L
             val bufferedDuration = player?.totalBufferedDuration ?: 0L
             val progressing = usableBufferProgress(previousBuffered, buffered, bufferedDuration)
+            val decoderInitialized = decoderInitializedGeneration == generation
+            val readyToRender = readyToRenderGeneration == generation
+            val state = watchdogRenderState(
+                bufferProgressing = progressing,
+                decoderInitialized = decoderInitialized,
+                readyToRender = readyToRender,
+                firstFrameRendered = false,
+            )
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            val renderBaseMs = maxOf(
+                if (decoderInitialized) decoderInitializedAtMs else 0L,
+                if (readyToRender) readyToRenderAtMs else 0L,
+                surface.attachedAtElapsedMs,
+            )
+            val renderElapsedMs = if (decoderInitialized || readyToRender) {
+                (nowMs - renderBaseMs).coerceAtLeast(0L)
+            } else {
+                0L
+            }
             val retries = watchdogRetried[videoId] ?: 0
             val nextCap = LADDER.firstOrNull { it < loadedCap }
             val action = watchdogAction(
@@ -448,16 +488,27 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 nextCapCached = nextCap != null &&
                     cachedStream(videoId, nextCap) != null,
                 ladderSize = LADDER.size,
+                decoderInitialized = decoderInitialized,
+                readyToRender = readyToRender,
+                renderTimeoutExpired = renderElapsedMs >= RENDER_FRAME_TIMEOUT_MS,
             )
             recordPreparation(
-                VideoReadiness.BUFFERING,
+                watchdogReadiness(state),
                 "watchdog-timeout",
-                "action=$action bufferedMs=$buffered previousMs=$previousBuffered bufferedDurationMs=$bufferedDuration usable=$progressing extensions=$extensions",
+                "action=$action state=$state bufferProgressing=$progressing " +
+                    "decoderInitialized=$decoderInitialized decoder=$decoderName " +
+                    "readyToRender=$readyToRender firstFrameRendered=false " +
+                    "attachment=${surface.attachmentId} bufferedMs=$buffered " +
+                    "previousMs=$previousBuffered bufferedDurationMs=$bufferedDuration " +
+                    "extensions=$extensions renderElapsedMs=$renderElapsedMs " +
+                    "renderTimeoutMs=$RENDER_FRAME_TIMEOUT_MS",
                 officialVideoId = videoId,
             )
             diag(
                 videoId, "watchdog-timeout",
-                "no first frame in ${FIRST_FRAME_TIMEOUT_MS}ms; action=$action " +
+                "no first frame on attachment=${surface.attachmentId}; action=$action " +
+                    "state=$state bufferProgressing=$progressing " +
+                    "decoderInitialized=$decoderInitialized readyToRender=$readyToRender " +
                     "buffered=$buffered previous=$previousBuffered " +
                     "exoState=${player?.playbackState} stage=$loadStage",
             )
@@ -465,9 +516,20 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 WatchdogAction.Wait -> {
                     extensions++
                     previousBuffered = buffered
+                    nextDelayMs = FIRST_FRAME_TIMEOUT_MS
                     TrackLog.d(
                         TAG,
-                        "video: buffering progressing; keeping stream, waiting again",
+                        "video: buffer progressing before decoder ready; waiting again",
+                        about = videoId,
+                    )
+                }
+                WatchdogAction.WaitForRenderFrame -> {
+                    previousBuffered = buffered
+                    nextDelayMs = (RENDER_FRAME_TIMEOUT_MS - renderElapsedMs)
+                        .coerceIn(250L, RENDER_FRAME_TIMEOUT_MS)
+                    TrackLog.d(
+                        TAG,
+                        "video: decoder/ready without a frame; render deadline applies",
                         about = videoId,
                     )
                 }
@@ -566,6 +628,13 @@ internal fun MusicVideoEngine.unload() {
     sourceGeneration = -1
     watchdogJob?.cancel()
     watchdogJob = null
+    watchdogVideoId = null
+    watchdogGeneration = -1
+    watchdogAttachmentId = null
+    decoderInitializedGeneration = -1
+    decoderInitializedAtMs = 0L
+    readyToRenderGeneration = -1
+    readyToRenderAtMs = 0L
     frameConfirmationJob?.cancel()
     frameConfirmationJob = null
     loadJob?.cancel()

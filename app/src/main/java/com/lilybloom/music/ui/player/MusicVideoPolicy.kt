@@ -37,10 +37,16 @@ internal fun MusicVideoEngine.diag(videoId: String, stage: String, detail: Strin
         append("\nwatchdogTimeoutMs=").append(FIRST_FRAME_TIMEOUT_MS)
         append(" surfaces=").append(surfaces.map { it.priority }.toString())
         append(" frameOnSurface=").append(_frameOn.value != null)
+        append(" attachment=").append(topSurface()?.attachmentId)
+        append(" firstFrameOnAttachment=").append(
+            topSurface()?.let { firstFrameGate.isConfirmed(loadGeneration, it.attachmentId) },
+        )
         append("\nprofile=").append(loadedProfile)
         append(" mime=").append(loadedMime)
         append(" height=").append(loadedHeight)
         append(" decoder=").append(decoderName)
+        append(" decoderInitialized=").append(decoderInitializedGeneration == loadGeneration)
+        append(" readyToRender=").append(readyToRenderGeneration == loadGeneration)
         append("\ndecoderState=").append(exo?.playbackState ?: -1)
         append(" playWhenReady=").append(exo?.playWhenReady)
         append(" bufferedMs=").append(exo?.bufferedPosition ?: -1L)
@@ -233,8 +239,11 @@ internal fun MusicVideoEngine.isRefusal(error: PlaybackException): Boolean =
 
 /** What the first-frame watchdog does when its wait expires. */
 internal enum class WatchdogAction {
-    /** Buffering is progressing: keep the valid stream, wait again. */
+    /** Buffering is progressing and no decoder/ready state yet: wait again. */
     Wait,
+
+    /** Decoder/ready state reached; wait only for the render deadline. */
+    WaitForRenderFrame,
 
     /** Step down to a cap whose stream is already cached: no re-resolve. */
     StepDownCached,
@@ -248,11 +257,54 @@ internal enum class WatchdogAction {
     GiveUp,
 }
 
+/**
+ * Where a load without a confirmed frame on the current surface is
+ * actually stuck. Buffer growth, decoder initialization, readiness,
+ * and a rendered frame are different states and are never conflated:
+ * only FIRST_FRAME_RENDERED means a frame reached the surface.
+ */
+internal enum class WatchdogRenderState {
+    BUFFERING,
+    BUFFER_PROGRESSING,
+    DECODER_INITIALIZED,
+    READY_TO_RENDER,
+    FIRST_FRAME_RENDERED,
+}
+
+internal fun watchdogRenderState(
+    bufferProgressing: Boolean,
+    decoderInitialized: Boolean,
+    readyToRender: Boolean,
+    firstFrameRendered: Boolean,
+): WatchdogRenderState = when {
+    firstFrameRendered -> WatchdogRenderState.FIRST_FRAME_RENDERED
+    readyToRender -> WatchdogRenderState.READY_TO_RENDER
+    decoderInitialized -> WatchdogRenderState.DECODER_INITIALIZED
+    bufferProgressing -> WatchdogRenderState.BUFFER_PROGRESSING
+    else -> WatchdogRenderState.BUFFERING
+}
+
+internal fun watchdogReadiness(state: WatchdogRenderState): VideoReadiness = when (state) {
+    WatchdogRenderState.BUFFERING -> VideoReadiness.BUFFERING
+    WatchdogRenderState.BUFFER_PROGRESSING -> VideoReadiness.BUFFER_PROGRESSING
+    WatchdogRenderState.DECODER_INITIALIZED -> VideoReadiness.DECODER_INITIALIZED
+    WatchdogRenderState.READY_TO_RENDER -> VideoReadiness.READY_TO_RENDER
+    WatchdogRenderState.FIRST_FRAME_RENDERED -> VideoReadiness.FIRST_FRAME_RENDERED
+}
+
 /** Extensions a progressing buffer may earn before the watchdog acts. */
 internal const val WATCHDOG_MAX_EXTENSIONS = 3
 
 /** Buffered growth that counts as progress between watchdog checks. */
 internal const val WATCHDOG_PROGRESS_MS = 250L
+
+/**
+ * How long decoder-initialized or ready-to-render may go without a
+ * first frame on the current surface, measured from the later of
+ * that state and the surface attachment. Buffer growth never
+ * extends this deadline.
+ */
+internal const val RENDER_FRAME_TIMEOUT_MS = 4_000L
 
 internal fun usableBufferProgress(
     previousBufferedMs: Long,
@@ -270,8 +322,17 @@ internal fun watchdogAction(
     hasNextCap: Boolean,
     nextCapCached: Boolean,
     ladderSize: Int,
+    decoderInitialized: Boolean = false,
+    readyToRender: Boolean = false,
+    renderTimeoutExpired: Boolean = true,
 ): WatchdogAction = when {
-    bufferingProgressing && extensionsUsed < WATCHDOG_MAX_EXTENSIONS ->
+    // A decoder that initialized, or a player ready to render, is no
+    // longer waiting on the network: only the render deadline applies,
+    // and buffer growth alone cannot extend it.
+    (decoderInitialized || readyToRender) && !renderTimeoutExpired ->
+        WatchdogAction.WaitForRenderFrame
+    bufferingProgressing && !decoderInitialized && !readyToRender &&
+        extensionsUsed < WATCHDOG_MAX_EXTENSIONS ->
         WatchdogAction.Wait
     retries < ladderSize && hasNextCap ->
         if (nextCapCached) WatchdogAction.StepDownCached

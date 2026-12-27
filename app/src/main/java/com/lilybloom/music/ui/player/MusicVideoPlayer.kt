@@ -164,6 +164,17 @@ object MusicVideoEngine {
     internal var loadedHeight = 0
     internal var decoderName: String? = null
 
+    /** Decoder/ready progress for the current load, for the watchdog. */
+    internal var decoderInitializedGeneration = -1
+    internal var decoderInitializedAtMs = 0L
+    internal var readyToRenderGeneration = -1
+    internal var readyToRenderAtMs = 0L
+
+    /** Identity of the running first-frame watchdog, if any. */
+    internal var watchdogVideoId: String? = null
+    internal var watchdogGeneration = -1
+    internal var watchdogAttachmentId: Long? = null
+
     init {
         scope.launch {
             InnerTubeXResolver.sessionGeneration.drop(1).collect {
@@ -323,12 +334,15 @@ object MusicVideoEngine {
             initializedTimestampMs: Long,
             initializationDurationMs: Long,
         ) {
+            if (!sourceIsCurrent()) return
             this@MusicVideoEngine.decoderName = decoderName
+            noteDecoderInitialized()
             loadedId?.let {
                 recordPreparation(
-                    VideoReadiness.BUFFERING,
+                    VideoReadiness.DECODER_INITIALIZED,
                     "decoder-init",
-                    "decoder=$decoderName initMs=$initializationDurationMs",
+                    "decoder=$decoderName initMs=$initializationDurationMs " +
+                        "generation=$loadGeneration attachment=${topSurface()?.attachmentId}",
                     officialVideoId = it,
                 )
                 diag(it, "decoder-init", "decoder=$decoderName initMs=$initializationDurationMs")
@@ -363,15 +377,22 @@ object MusicVideoEngine {
                     "buffering-start",
                     "bufferedMs=${player?.bufferedPosition ?: -1L} bufferedDurationMs=${player?.totalBufferedDuration ?: -1L}",
                 )
-                Player.STATE_READY -> recordPreparation(
-                    if (top() != null && (player?.videoSize?.width ?: 0) > 0) {
-                        VideoReadiness.READY_TO_RENDER
-                    } else {
-                        VideoReadiness.PLAYER_READY
-                    },
-                    "player-state-ready",
-                    "surface=${top() != null} videoSize=${player?.videoSize?.width}x${player?.videoSize?.height}",
-                )
+                Player.STATE_READY -> {
+                    val readyToRender = top() != null &&
+                        (player?.videoSize?.width ?: 0) > 0
+                    if (readyToRender) noteReadyToRender()
+                    recordPreparation(
+                        if (readyToRender) {
+                            VideoReadiness.READY_TO_RENDER
+                        } else {
+                            VideoReadiness.PLAYER_READY
+                        },
+                        "player-state-ready",
+                        "surface=${top() != null} attachment=${topSurface()?.attachmentId} " +
+                            "decoderInitialized=${decoderInitializedGeneration == loadGeneration} " +
+                            "videoSize=${player?.videoSize?.width}x${player?.videoSize?.height}",
+                    )
+                }
             }
             if (playbackState == Player.STATE_ENDED) {
                 recordPreparation(

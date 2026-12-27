@@ -6,7 +6,11 @@ import com.lilybloom.music.island.islandPlayerSuppressed
 import com.lilybloom.music.playback.pendingSwapLanded
 import com.lilybloom.music.playback.versionAlignmentBlocksSwap
 import com.lilybloom.music.ui.player.WatchdogAction
+import com.lilybloom.music.ui.player.WatchdogRenderState
 import com.lilybloom.music.ui.player.watchdogAction
+import com.lilybloom.music.ui.player.watchdogReadiness
+import com.lilybloom.music.ui.player.watchdogRenderState
+import com.lilybloom.music.ui.player.VideoReadiness
 import com.lilybloom.music.ui.player.FirstFrameGate
 import com.lilybloom.music.ui.player.SingleFlight
 import com.lilybloom.music.data.settings.VideoQualityMode
@@ -265,6 +269,90 @@ class VideoFetchFrameIslandTest {
         assertEquals(
             WatchdogAction.GiveUp,
             watchdogAction(false, 0, 1, hasNextCap = false, nextCapCached = false, ladderSize = 2),
+        )
+    }
+
+    @Test
+    fun `buffer growth does not extend watchdog after decoder or ready`() {
+        // Decoder initialized, render deadline still running: wait for
+        // the frame, not for more buffer.
+        assertEquals(
+            WatchdogAction.WaitForRenderFrame,
+            watchdogAction(
+                true, 0, 0, hasNextCap = true, nextCapCached = true, ladderSize = 2,
+                decoderInitialized = true, renderTimeoutExpired = false,
+            ),
+        )
+        // Render deadline expired: progressing buffer cannot extend it.
+        assertEquals(
+            WatchdogAction.StepDownCached,
+            watchdogAction(
+                true, 0, 0, hasNextCap = true, nextCapCached = true, ladderSize = 2,
+                decoderInitialized = true, renderTimeoutExpired = true,
+            ),
+        )
+        assertEquals(
+            WatchdogAction.StepDownResolve,
+            watchdogAction(
+                true, 0, 0, hasNextCap = true, nextCapCached = false, ladderSize = 2,
+                readyToRender = true, renderTimeoutExpired = true,
+            ),
+        )
+        // Ready but inside the render deadline waits for the frame only.
+        assertEquals(
+            WatchdogAction.WaitForRenderFrame,
+            watchdogAction(
+                false, 0, 0, hasNextCap = false, nextCapCached = false, ladderSize = 2,
+                readyToRender = true, renderTimeoutExpired = false,
+            ),
+        )
+        assertEquals(
+            WatchdogAction.RetryFresh,
+            watchdogAction(
+                true, 0, 0, hasNextCap = false, nextCapCached = false, ladderSize = 2,
+                decoderInitialized = true, readyToRender = true,
+                renderTimeoutExpired = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `watchdog states separate buffer decoder ready and frame`() {
+        assertEquals(
+            WatchdogRenderState.BUFFERING,
+            watchdogRenderState(false, false, false, false),
+        )
+        assertEquals(
+            WatchdogRenderState.BUFFER_PROGRESSING,
+            watchdogRenderState(true, false, false, false),
+        )
+        assertEquals(
+            WatchdogRenderState.DECODER_INITIALIZED,
+            watchdogRenderState(true, true, false, false),
+        )
+        assertEquals(
+            WatchdogRenderState.READY_TO_RENDER,
+            watchdogRenderState(true, true, true, false),
+        )
+        assertEquals(
+            WatchdogRenderState.FIRST_FRAME_RENDERED,
+            watchdogRenderState(true, true, true, true),
+        )
+        assertEquals(
+            VideoReadiness.BUFFER_PROGRESSING,
+            watchdogReadiness(WatchdogRenderState.BUFFER_PROGRESSING),
+        )
+        assertEquals(
+            VideoReadiness.DECODER_INITIALIZED,
+            watchdogReadiness(WatchdogRenderState.DECODER_INITIALIZED),
+        )
+        assertEquals(
+            VideoReadiness.READY_TO_RENDER,
+            watchdogReadiness(WatchdogRenderState.READY_TO_RENDER),
+        )
+        assertEquals(
+            VideoReadiness.FIRST_FRAME_RENDERED,
+            watchdogReadiness(WatchdogRenderState.FIRST_FRAME_RENDERED),
         )
     }
 

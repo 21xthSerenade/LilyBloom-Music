@@ -57,6 +57,9 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         }
     }
     val exo = ensurePlayer(app)
+    if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
+        noteReadyToRender()
+    }
     recordPreparation(
         if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
             VideoReadiness.READY_TO_RENDER
@@ -122,6 +125,24 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
                 }
             }
         }
+    }
+}
+
+/** Decoder progress for this load; distinct from buffer and frame. */
+internal fun MusicVideoEngine.noteDecoderInitialized() {
+    if (!sourceIsCurrent()) return
+    if (decoderInitializedGeneration != loadGeneration) {
+        decoderInitializedGeneration = loadGeneration
+        decoderInitializedAtMs = SystemClock.elapsedRealtime()
+    }
+}
+
+/** Ready-to-render progress for this load; still not a frame. */
+internal fun MusicVideoEngine.noteReadyToRender() {
+    if (!sourceIsCurrent() || topSurface() == null) return
+    if (readyToRenderGeneration != loadGeneration) {
+        readyToRenderGeneration = loadGeneration
+        readyToRenderAtMs = SystemClock.elapsedRealtime()
     }
 }
 
@@ -210,6 +231,9 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     watchdogRetried.remove(id)
     watchdogJob?.cancel()
     watchdogJob = null
+    watchdogVideoId = null
+    watchdogGeneration = -1
+    watchdogAttachmentId = null
     if (firstForGeneration) {
         firstFrameAtMs = SystemClock.elapsedRealtime()
         oneTimeFirstFrame()
@@ -230,8 +254,18 @@ internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlay
     val surface = topSurface()?.takeIf { it.view === view } ?: return
     if (firstFrameGate.isConfirmed(generation, surface.attachmentId)) {
         _frameOn.value = view
+        if (watchdogAttachmentId != surface.attachmentId) {
+            watchdogJob?.cancel()
+            watchdogJob = null
+            watchdogVideoId = null
+            watchdogGeneration = -1
+            watchdogAttachmentId = null
+        }
         return
     }
+    // This attachment owes a first frame: the watchdog guards it even
+    // when another surface already showed this generation.
+    startWatchdog(id, generation)
     frameConfirmationJob?.cancel()
     frameConfirmationJob = scope.launch {
         repeat(40) {
@@ -244,6 +278,7 @@ internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlay
                 return@launch
             }
             if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
+                noteReadyToRender()
                 recordPreparation(
                     VideoReadiness.READY_TO_RENDER,
                     "ready-to-render-poll",

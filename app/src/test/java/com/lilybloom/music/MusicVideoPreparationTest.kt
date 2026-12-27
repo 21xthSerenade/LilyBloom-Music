@@ -21,6 +21,9 @@ class MusicVideoPreparationTest {
     @Test
     fun `readiness separates candidate stream ready and rendered frame`() {
         assertTrue(VideoReadiness.CANDIDATE_FOUND.ordinal < VideoReadiness.STREAM_RESOLVED.ordinal)
+        assertTrue(VideoReadiness.BUFFERING.ordinal < VideoReadiness.BUFFER_PROGRESSING.ordinal)
+        assertTrue(VideoReadiness.BUFFER_PROGRESSING.ordinal < VideoReadiness.DECODER_INITIALIZED.ordinal)
+        assertTrue(VideoReadiness.DECODER_INITIALIZED.ordinal < VideoReadiness.READY_TO_RENDER.ordinal)
         assertTrue(VideoReadiness.PLAYER_READY.ordinal < VideoReadiness.READY_TO_RENDER.ordinal)
         assertTrue(VideoReadiness.READY_TO_RENDER.ordinal < VideoReadiness.FIRST_FRAME_RENDERED.ordinal)
     }
@@ -50,7 +53,7 @@ class MusicVideoPreparationTest {
         now = 1_000L
         record(VideoReadiness.PREPARING_MEDIA, "prepare-start")
         now = 1_100L
-        record(VideoReadiness.BUFFERING, "decoder-init")
+        record(VideoReadiness.DECODER_INITIALIZED, "decoder-init")
         now = 1_400L
         record(VideoReadiness.FIRST_FRAME_RENDERED, "first-frame-rendered")
 
