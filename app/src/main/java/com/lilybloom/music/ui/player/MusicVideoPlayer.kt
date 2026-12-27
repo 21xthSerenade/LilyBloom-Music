@@ -258,7 +258,7 @@ object MusicVideoEngine {
      * verdict. A null bitmap means artwork is the retained visual.
      */
     internal val _retainedVisual = MutableStateFlow<RetainedVideoVisual?>(null)
-    val retainedVisual: StateFlow<RetainedVideoVisual?> = _retainedVisual.asStateFlow()
+    internal val retainedVisual: StateFlow<RetainedVideoVisual?> = _retainedVisual.asStateFlow()
 
     internal val _diagnostics = MutableStateFlow<MusicVideoDiagnosticsUi?>(null)
 
