@@ -666,7 +666,12 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
     val candidate = preparationCandidate ?: run {
         val context = appContext ?: return
         val source = preparationSource ?: return
-        if (currentVideoQualityMode() != VideoQualityMode.OFF) {
+        if (currentVideoQualityMode() == VideoQualityMode.OFF) {
+            // Downgrading before the candidate lands still stops the
+            // search; Off prepares nothing before a Video tap.
+            preparationJob?.cancel()
+            preparationJob = null
+        } else {
             onPlaybackTransition(context, playbackPlayer, source, reason = -2)
         }
         return
