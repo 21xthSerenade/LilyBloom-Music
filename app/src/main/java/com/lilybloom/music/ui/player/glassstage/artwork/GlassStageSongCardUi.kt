@@ -71,7 +71,7 @@ internal fun GlassStageSongCard(
     onModeMenu: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val ink = glassStageInk(style, brightFrost = true)
+    val ink = glassStageInk(style)
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     // Progress keeps its own duration while only the artwork swaps mode.
     var stableDurationMs by remember { mutableLongStateOf(durationMs) }
@@ -98,7 +98,7 @@ internal fun GlassStageSongCard(
         }
     }
     BoxWithConstraints(
-        modifier.glassStageSurface(style, RoundedCornerShape(26.dp), brightFrost = true),
+        modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
     ) {
         val density = LocalDensity.current
         val compactHeight = maxHeight < 400.dp || density.fontScale > 1.2f
@@ -135,7 +135,7 @@ internal fun GlassStageSongCard(
                 pendingIsVideo = pendingIsVideo,
                 videoBuffering = videoBuffering,
                 bufferedPercentage = bufferedPercentage,
-                ink = glassStageInk(style),
+                ink = ink,
                 style = style,
                 videoControls = videoControls,
                 onVideoControlsChange = { videoControls = it },
@@ -156,7 +156,7 @@ internal fun GlassStageSongCard(
                             fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
                         Text(song.artist, style = MaterialTheme.typography.bodySmall,
-                            color = ink.copy(alpha = 0.75f), maxLines = 1,
+                            color = ink.copy(alpha = 0.82f), maxLines = 1,
                             overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = onToggleLike, modifier = Modifier.size(favoriteButton)) {
@@ -186,7 +186,7 @@ internal fun GlassStageSongCard(
                     isPlaying = isPlaying,
                     activeColor = ink,
                     inactiveColor = ink.copy(alpha = 0.3f),
-                    labelColor = ink.copy(alpha = 0.75f),
+                    labelColor = ink.copy(alpha = 0.82f),
                 )
                 Row(
                     Modifier.fillMaxWidth(),

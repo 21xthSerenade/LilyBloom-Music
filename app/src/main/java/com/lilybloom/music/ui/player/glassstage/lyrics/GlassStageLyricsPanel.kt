@@ -76,8 +76,7 @@ internal fun GlassStagePanel(
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ink = Color.White
-    val brightPanel = style == GlassStageStyle.DarkLiquid
+    val ink = glassStageInk(style)
     val context = LocalContext.current
     val noLyricsNotice = org.jetbrains.compose.resources.stringResource(
         SharedRes.string.lyrics_not_available,
@@ -93,14 +92,7 @@ internal fun GlassStagePanel(
     }
     BoxWithConstraints(
         modifier
-            .then(
-                if (brightPanel) {
-                    // Bright photo: blur like the song card, no flat box.
-                    Modifier.glassStageSurface(style, RoundedCornerShape(28.dp), brightFrost = true)
-                } else {
-                    Modifier
-                },
-            )
+            .glassStageSurface(style, RoundedCornerShape(28.dp))
             .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 8.dp),
     ) {
         val endPad = if (maxWidth < 300.dp) 36.dp else 52.dp
@@ -116,7 +108,7 @@ internal fun GlassStagePanel(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Row(
-            Modifier.offset(x = (-8).dp).padding(end = endPad).glassStageSurface(style, RoundedCornerShape(50)).padding(4.dp),
+            Modifier.offset(x = (-8).dp).padding(end = endPad).glassStageSurface(style, RoundedCornerShape(50), nested = true).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             GlassStageSegment(
@@ -154,7 +146,7 @@ internal fun GlassStagePanel(
             }
         }
         Row(
-            Modifier.offset(x = (-10).dp).glassStageSurface(style, RoundedCornerShape(50))
+            Modifier.offset(x = (-10).dp).glassStageSurface(style, RoundedCornerShape(50), nested = true)
                 .padding(
                     horizontal = 10.dp,
                     vertical = if (buttonTouch > buttonSize) 2.dp else 6.dp,
@@ -163,6 +155,7 @@ internal fun GlassStagePanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlassStageIconButton(
+                ink = ink,
                 size = buttonSize,
                 touchSize = buttonTouch,
                 active = lyricSubMode == "roman",
@@ -171,6 +164,7 @@ internal fun GlassStagePanel(
                 onClick = { toggleSub("roman") },
             ) { Icon(Icons.Rounded.Language, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
             GlassStageIconButton(
+                ink = ink,
                 size = buttonSize,
                 touchSize = buttonTouch,
                 active = lyricSubMode == "translate",
@@ -178,8 +172,9 @@ internal fun GlassStagePanel(
                 description = stringResource(R.string.glass_stage_translate),
                 onClick = { toggleSub("translate") },
             ) { Icon(Icons.Rounded.Translate, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
-            LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, showActiveState = false, surface = LyricMotionStylePickerSurface.GlassStage)
+            LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, themeAware = true, showActiveState = false, surface = LyricMotionStylePickerSurface.GlassStage)
             GlassStageIconButton(
+                ink = ink,
                 size = buttonSize,
                 touchSize = buttonTouch,
                 active = false,
@@ -194,6 +189,7 @@ internal fun GlassStagePanel(
 
 @Composable
 internal fun GlassStageIconButton(
+    ink: Color,
     size: Dp = 40.dp,
     touchSize: Dp = size,
     active: Boolean,
@@ -214,13 +210,13 @@ internal fun GlassStageIconButton(
         Box(
             Modifier.size(size).clip(CircleShape)
                 .background(
-                    if (active) Color.White.copy(alpha = 0.30f) else Color.Transparent,
+                    if (active) ink.copy(alpha = 0.22f) else Color.Transparent,
                 ),
             contentAlignment = Alignment.Center,
         ) {
             if (loading) {
                 CircularProgressIndicator(
-                    Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp,
+                    Modifier.size(18.dp), color = ink, strokeWidth = 2.dp,
                 )
             } else icon()
         }

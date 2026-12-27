@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -94,7 +96,6 @@ fun GlassStageHost(
                 ?: android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
         )
     }
-    var style = GlassStageStyle.Liquid
     var source by remember { mutableStateOf(
         runCatching { GlassStageSource.valueOf(prefs.getString("source", null) ?: "") }
             .getOrDefault(GlassStageSource.Cover)) }
@@ -131,12 +132,12 @@ fun GlassStageHost(
         offsetY = prefs.getFloat("photo_offset_y", 0f)
     } }
     val photoBitmap = photo.bitmap
-    style = if (remember(photoBitmap) {
-            photoBitmap?.let { photoLuminance(it, rightRegion = true) > 0.72f } == true
-        }) {
-        GlassStageStyle.DarkLiquid
+    // Material follows the app theme, not the photo: a bright cover in
+    // dark theme and a dark cover in light theme keep the same frost.
+    val style = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        GlassStageStyle.LightFrost
     } else {
-        GlassStageStyle.Liquid
+        GlassStageStyle.DarkClear
     }
     // last_mode is written only by an explicit mode choice, never by
     // opening or cancelling the sheet.

@@ -270,7 +270,11 @@ internal fun glassStageBackAction(
 
 
 internal enum class GlassStageStage { Display, Setup, Framing, Active }
-internal enum class GlassStageStyle { Default, Liquid, DarkLiquid }
+/**
+ * Glass Stage material follows the app theme, never the photo's
+ * brightness: dark theme is clear dark glass, light theme is frost.
+ */
+internal enum class GlassStageStyle { DarkClear, LightFrost }
 internal enum class GlassStageSource { Cover, Photo }
 internal enum class GlassStageMode { Portrait, Classic, GlassStage }
 

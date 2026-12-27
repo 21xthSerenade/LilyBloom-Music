@@ -183,12 +183,12 @@ internal fun GlassStageActive(
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    Modifier.glassStageSurface(style, RoundedCornerShape(50))
+                    Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                 ) {
                     Icon(Icons.AutoMirrored.Rounded.ExitToApp,
                         stringResource(R.string.glass_stage_exit),
-                        tint = Color.White, modifier = Modifier.size(20.dp))
+                        tint = glassStageInk(style), modifier = Modifier.size(20.dp))
                 }
             }
             if (showModeMenu) {

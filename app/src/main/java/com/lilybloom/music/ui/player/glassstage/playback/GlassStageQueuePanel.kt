@@ -197,10 +197,10 @@ internal fun GlassStageQueueColumn(
     queue: List<Song>,
     queueIndex: Int,
     onJumpTo: (Int) -> Unit,
-    style: GlassStageStyle = GlassStageStyle.Liquid,
+    style: GlassStageStyle = GlassStageStyle.DarkClear,
     modifier: Modifier = Modifier,
 ) {
-    val ink = glassStageInk(style, brightFrost = true)
+    val ink = glassStageInk(style)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val listState = rememberLazyListState()
         LaunchedEffect(queueIndex) {
@@ -236,7 +236,7 @@ internal fun GlassStageQueueColumn(
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
-                        Text(item.artist, color = ink.copy(alpha = 0.72f), maxLines = 1,
+                        Text(item.artist, color = ink.copy(alpha = 0.80f), maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall)
                     }

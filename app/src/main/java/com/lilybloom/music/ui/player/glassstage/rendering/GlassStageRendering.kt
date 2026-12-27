@@ -115,6 +115,7 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
@@ -197,16 +198,15 @@ import kotlin.math.roundToInt
 
 /** Glass Stage's own artwork cache namespace; never the player's key. */
 
-/** Mean luminance from a coarse sample, for adaptive contrast only. */
-internal fun photoLuminance(bitmap: Bitmap, rightRegion: Boolean = false): Float {
+/** Mean luminance from a coarse sample, for the photo scrim only. */
+internal fun photoLuminance(bitmap: Bitmap): Float {
     val stepX = (bitmap.width / 32).coerceAtLeast(1)
     val stepY = (bitmap.height / 32).coerceAtLeast(1)
     var total = 0f
     var count = 0
     var y = 0
-    val startX = if (rightRegion) (bitmap.width * 0.58f).toInt() else 0
     while (y < bitmap.height) {
-        var x = startX
+        var x = 0
         while (x < bitmap.width) {
             val pixel = bitmap.getPixel(x, y)
             total += 0.2126f * android.graphics.Color.red(pixel) / 255f +
@@ -431,60 +431,64 @@ internal fun GlassStageBase(
     }
 }
 
+/**
+ * One material family for every Glass Stage panel and the pills nested
+ * in it, whichever photo is behind: dark theme clear dark glass, light
+ * theme white frost, same blur, no dispersion. A nested pill takes a
+ * stronger tint of the same family so it separates without inverting.
+ * Without blur the tint goes near-opaque so ink stays readable.
+ */
 @Composable
 internal fun Modifier.glassStageSurface(
     style: GlassStageStyle,
     shape: RoundedCornerShape,
-    brightFrost: Boolean = false,
+    nested: Boolean = false,
 ): Modifier {
     val glassOn = LocalLiquidGlassEnabled.current
-    return when {
-        // Bright photo: transparent white frost, blur at 10% strength.
-        style == GlassStageStyle.DarkLiquid && brightFrost && glassOn ->
-            liquidGlass(
-                shape,
-                surfaceTint = Color.White.copy(alpha = 0.48f),
-                material = GlassMaterial.FrostThin,
-                mode = LiquidGlassMaterialMode.BLURRED,
-                reach = LiquidGlassReach.BACKDROP_BLUR,
-            )
-        style == GlassStageStyle.DarkLiquid && brightFrost ->
-            background(Color.White.copy(alpha = 0.48f), shape)
-                .border(1.dp, Color.Black.copy(alpha = 0.10f), shape)
-        style == GlassStageStyle.Liquid && glassOn ->
-            liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f), dispersionScale = 0f)
-        style == GlassStageStyle.DarkLiquid && glassOn ->
-            liquidGlass(
-                shape,
-                surfaceTint = Color.Black.copy(alpha = 0.46f),
-                material = GlassMaterial.StrongDark,
-                dispersionScale = 0f,
-            )
-        style == GlassStageStyle.DarkLiquid ->
-            background(Color.Black.copy(alpha = 0.78f), shape)
-                .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
-        style == GlassStageStyle.Liquid ->
-            background(Color.Black.copy(alpha = 0.55f), shape)
-                .border(1.dp, Color.White.copy(alpha = 0.28f), shape)
-        else ->
-            background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), shape)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), shape)
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val light = style == GlassStageStyle.LightFrost
+    val rim = if (light) {
+        Color.Black.copy(alpha = 0.10f)
+    } else {
+        Color.White.copy(alpha = 0.18f)
     }
+    if (!glassOn || reduceDynamicBlur) {
+        val fallback = if (light) {
+            Color.White.copy(alpha = if (nested) 0.94f else 0.88f)
+        } else {
+            Color.Black.copy(alpha = if (nested) 0.86f else 0.78f)
+        }
+        return background(fallback, shape).border(1.dp, rim, shape)
+    }
+    val tint = if (light) {
+        Color.White.copy(alpha = if (nested) 0.78f else 0.62f)
+    } else {
+        Color.Black.copy(alpha = if (nested) 0.62f else 0.46f)
+    }
+    return liquidGlass(
+        shape,
+        surfaceTint = tint,
+        material = GlassMaterial.Frost,
+        mode = LiquidGlassMaterialMode.BLURRED,
+        reach = LiquidGlassReach.BACKDROP_BLUR,
+        dispersionScale = 0f,
+    ).border(1.dp, rim, shape)
 }
 
-@Composable
-internal fun glassStageInk(style: GlassStageStyle, brightFrost: Boolean = false): Color = when {
-    style == GlassStageStyle.DarkLiquid && brightFrost -> Color(0xFF111111)
-    style == GlassStageStyle.Default -> MaterialTheme.colorScheme.onSurface
-    else -> Color.White
-}
+/** Ink for [glassStageSurface]: dark on light frost, white on dark clear. */
+internal fun glassStageInk(style: GlassStageStyle): Color =
+    if (style == GlassStageStyle.LightFrost) Color(0xFF111111) else Color.White
 
-/** Sheet glass follows Appearance; off is flat surface. */
+/** Sheet glass is the panel material; off is flat surface. */
 @Composable
 internal fun Modifier.glassStageSheet(shape: RoundedCornerShape): Modifier {
-    val glassOn = LocalLiquidGlassEnabled.current
-    return if (glassOn) {
-        liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f), mode = LiquidGlassMaterialMode.LIGHT_LENS, reach = LiquidGlassReach.LIGHT_REFRACTION, dispersionScale = 0f)
+    val style = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        GlassStageStyle.LightFrost
+    } else {
+        GlassStageStyle.DarkClear
+    }
+    return if (LocalLiquidGlassEnabled.current) {
+        glassStageSurface(style, shape)
     } else {
         background(MaterialTheme.colorScheme.surface, shape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f), shape)
@@ -492,8 +496,11 @@ internal fun Modifier.glassStageSheet(shape: RoundedCornerShape): Modifier {
 }
 
 @Composable
-internal fun glassStageSheetInk(): Color =
-    if (LocalLiquidGlassEnabled.current) Color.White else MaterialTheme.colorScheme.onSurface
+internal fun glassStageSheetInk(): Color = when {
+    !LocalLiquidGlassEnabled.current -> MaterialTheme.colorScheme.onSurface
+    MaterialTheme.colorScheme.surface.luminance() > 0.5f -> Color(0xFF111111)
+    else -> Color.White
+}
 
 /**
  * Isolated artwork media: Audio/Video fetching, loading and rendering live

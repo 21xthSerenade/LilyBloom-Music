@@ -140,7 +140,7 @@ internal fun GlassStageArtwork(
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    Modifier.size(30.dp).glassStageSurface(style, CircleShape),
+                    Modifier.size(30.dp).glassStageSurface(style, CircleShape, nested = true),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Icons.Rounded.MoreVert,
@@ -154,7 +154,7 @@ internal fun GlassStageArtwork(
                 // Visual pill inset inside the 48 dp touch row.
                 Box(
                     Modifier.matchParentSize().padding(vertical = 8.dp)
-                        .glassStageSurface(style, RoundedCornerShape(50)),
+                        .glassStageSurface(style, RoundedCornerShape(50), nested = true),
                 )
                 VersionPill(
                     audioLabel = stringResource(R.string.glass_stage_audio),

@@ -96,12 +96,12 @@ internal fun GlassStageLyricsColumn(
     isPlaying: Boolean,
     lyricsChecked: Boolean,
     onSeekFraction: (Float) -> Unit,
-    style: GlassStageStyle = GlassStageStyle.Liquid,
+    style: GlassStageStyle = GlassStageStyle.DarkClear,
     modifier: Modifier = Modifier,
 ) {
     val policy = rememberVisualPerformancePolicy()
-    val ink = glassStageInk(style, brightFrost = true)
-    val textShadow = if (style == GlassStageStyle.DarkLiquid) {
+    val ink = glassStageInk(style)
+    val textShadow = if (style == GlassStageStyle.LightFrost) {
         Shadow(Color.White.copy(alpha = 0.35f), Offset(0f, 1f), 5f)
     } else {
         glassStageTextShadow
@@ -351,7 +351,7 @@ internal fun GlassStageLyricsColumn(
                     if (sub != null) {
                         Text(
                             sub,
-                            color = ink.copy(alpha = if (current) 0.85f else 0.55f),
+                            color = ink.copy(alpha = if (current) 0.90f else 0.70f),
                             style = MaterialTheme.typography.bodySmall.copy(
                                 shadow = textShadow, lineHeight = 18.sp,
                             ),
