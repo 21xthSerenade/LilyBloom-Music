@@ -21,6 +21,7 @@ import androidx.media3.common.Player
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.MusicVideoEngine
+import com.lilybloom.music.ui.player.onAudioReversal
 import com.lilybloom.music.ui.player.onVideoTap
 import com.lilybloom.music.ui.player.prefetch
 import kotlinx.coroutines.CancellationException
@@ -388,6 +389,7 @@ internal fun PlaybackActions.selectGlassVersion(
                 return
             }
             cancelPendingVersionResolve(keepSong = current)
+            if (!toVideo) MusicVideoEngine.onAudioReversal()
             // Playback still holds the asked version; cancelling the
             // pending swap is the whole reversal, in this one tap.
             if (current.isVideo == toVideo) return
