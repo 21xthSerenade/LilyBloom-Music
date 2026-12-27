@@ -507,6 +507,7 @@ private fun plainSameChannelViewsWinner(
     wanted: TrackMatcher.TitleParts,
 ): Song? {
     val exact = verifiedPlain.filter { exactTitleAndArtist(it, target, wanted) }
+        .filter { (driftSecOf(it, target) ?: Int.MAX_VALUE) <= DOMINANT_VIDEO_DRIFT_LIMIT_SEC }
     if (exact.size < 2) return null
     val channel = exact.first().artistId ?: return null
     if (exact.any { it.artistId != channel || it.viewCount == null }) return null
