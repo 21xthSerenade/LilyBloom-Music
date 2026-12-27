@@ -49,66 +49,71 @@ class VideoMatcherFixturesTest {
     @Test
     fun whatIsLoveDominantMvBeatsPlainConcertPairCandidate() {
         val target = videoTargetOf(audio("audioWhatLove", "What is Love?", "TWICE", "3:29"))
-        // Plain title, OMV type, exact runtime: duration alone
-        // chooses this concert row, and YouTube pairs it.
+        // Real rows, fetched 2026-12-28: same title, same channel,
+        // both OMV. The concert sits closer to the audio runtime.
+        val channel = "UCAq0pFGa2w9SjxOq0ZxKVIw"
         val concertPair = candidate(
-            "M83concert1", "What is Love?", "TWICE", "3:29", views = 2_000_000,
+            "M83nVWOlQ0k", "What is Love?", "TWICE", "3:33",
+            views = 4_400_000, artistId = channel,
         )
         val mv = candidate(
-            "i0p1whatlov", "What is Love?", "TWICE", "3:44", views = 700_000_000,
+            "i0p1bmr0EmE", "What is Love?", "TWICE", "3:44",
+            views = 966_000_000, artistId = channel,
         )
 
         val selection = selectVideoVersion(concertPair, listOf(mv), target)
 
-        assertEquals("i0p1whatlov", selection?.song?.videoId)
+        assertEquals("i0p1bmr0EmE", selection?.song?.videoId)
         assertEquals("search", selection?.source)
         assertEquals("dominance", selection?.reason)
-        assertEquals(2_000_000L, selection?.competitorMaxViewCount)
+        assertEquals(4_400_000L, selection?.competitorMaxViewCount)
         assertTrue(selection!!.logLine("audioWhatLove", 4).contains("reason=dominance"))
-        assertTrue(selection.logLine("audioWhatLove", 4).contains("chosen=i0p1whatlov"))
+        assertTrue(selection.logLine("audioWhatLove", 4).contains("chosen=i0p1bmr0EmE"))
+        // Paired as the MV, it keeps priority over the concert row.
+        val paired = selectVideoVersion(mv, listOf(concertPair), target)
+        assertEquals("i0p1bmr0EmE", paired?.song?.videoId)
+        assertEquals("pair", paired?.source)
     }
 
     @Test
-    fun afterlifeDominantMvDrift110BeatsLiveOfficialSourcePair() {
+    fun afterlifeMvBeatsStaticArtRowAtTwiceViews() {
         val target = videoTargetOf(
-            audio("audioAfterlife", "Afterlife", "Avenged Sevenfold", "5:52"),
+            audio("audioAfterlife", "Afterlife", "Avenged Sevenfold", "5:53"),
         )
-        // The paired row is a live official-source take under a
-        // plain title at the exact runtime.
-        val livePair = candidate(
-            "H9Odafterli", "Afterlife", "Avenged Sevenfold", "5:52",
-            views = 10_000_000, official = false, officialSource = true,
+        // Real rows, fetched 2026-12-28: same title, same channel,
+        // both OMV. The static art row matches the audio runtime;
+        // the MV is 110 seconds shorter and only 2.37x the views.
+        val channel = "UCJls2FMEbRYxi28jcuKe2vA"
+        val staticPair = candidate(
+            "vJB8NCxcWe8", "Afterlife", "Avenged Sevenfold", "5:54",
+            views = 5_900_000, artistId = channel,
         )
-        // The MV drifts 110 seconds on visual intro and credits,
-        // past the usual 90 second window.
         val mv = candidate(
-            "HIRNafterli", "Afterlife", "Avenged Sevenfold", "7:42",
-            views = 300_000_000,
+            "KG0gp3Q5HwE", "Afterlife", "Avenged Sevenfold", "4:03",
+            views = 14_000_000, artistId = channel,
         )
 
-        val selection = selectVideoVersion(livePair, listOf(mv), target)
+        val selection = selectVideoVersion(staticPair, listOf(mv), target)
 
-        assertEquals("HIRNafterli", selection?.song?.videoId)
+        assertEquals("KG0gp3Q5HwE", selection?.song?.videoId)
         assertEquals("dominance", selection?.reason)
         assertEquals(110, selection?.driftSec)
-        // The official-source row alone is never a video version.
-        assertNull(selectVideoVersion(livePair, emptyList(), target))
-        assertNull(bestOfficialVideo(listOf(livePair), target))
+        assertEquals(5_900_000L, selection?.competitorMaxViewCount)
     }
 
     @Test
     fun dominanceNeedsTwiceViewsAndDriftWithin180() {
         val target = videoTargetOf(
-            audio("audioAfterlife", "Afterlife", "Avenged Sevenfold", "5:52"),
+            audio("audioAfterlife", "Afterlife", "Avenged Sevenfold", "5:53"),
         )
         val competitor = candidate(
-            "H9Odafterli", "Afterlife", "Avenged Sevenfold", "5:52",
-            views = 200_000_000, official = false, officialSource = true,
+            "vJB8NCxcWe8", "Afterlife", "Avenged Sevenfold", "5:54",
+            views = 5_900_000, official = false, officialSource = true,
         )
         // Under twice the known competitor: no drift widening.
         val weakMv = candidate(
-            "HIRNafterli", "Afterlife", "Avenged Sevenfold", "7:42",
-            views = 300_000_000,
+            "KG0gp3Q5HwE", "Afterlife", "Avenged Sevenfold", "4:03",
+            views = 10_000_000,
         )
         assertNull(bestOfficialVideo(listOf(competitor, weakMv), target))
         // Past 180 seconds of drift: no dominance either.
@@ -125,18 +130,36 @@ class VideoMatcherFixturesTest {
     }
 
     @Test
-    fun eillDominantMvBeatsPlainArtRow() {
-        val target = videoTargetOf(audio("audioEill", "片っぽ", "eill", "3:10"))
-        val artRow = candidate(
-            "xBqkeillart", "片っぽ", "eill", "3:10", views = 500_000,
+    fun eillSuffixedMvBeatsExactTitlePianoSession() {
+        val target = videoTargetOf(audio("audioEill", "フィナーレ。", "eill", "4:03"))
+        // Real rows, fetched 2026-12-28: the piano session title
+        // matches the audio exactly; the anime MV carries the
+        // romanised suffix. Same channel, both OMV.
+        val channel = "UC4iNFY-sJX359rLWBIZkUbw"
+        val pianoPair = candidate(
+            "xBqkJOTz6C0", "フィナーレ。", "eill", "4:45",
+            views = 867_000, artistId = channel,
         )
         val mv = candidate(
-            "1lYbeillmv1", "片っぽ", "eill", "4:05", views = 80_000_000,
+            "1lYb9nLO_FY", "フィナーレ。 - Finale.", "eill", "4:03",
+            views = 39_000_000, artistId = channel,
+        )
+        // Suffixed rivals with live and cover packaging stay out
+        // however many views they carry.
+        val liveSuffix = candidate(
+            "eillLive001", "フィナーレ。 - Finale. (Live)", "eill", "4:03",
+            views = 60_000_000, artistId = channel,
+        )
+        val coverSuffix = candidate(
+            "eillCover01", "フィナーレ。 - Finale. (Cover)", "eill", "4:03",
+            views = 55_000_000, artistId = channel,
         )
 
-        val selection = selectVideoVersion(artRow, listOf(mv), target)
+        val selection = selectVideoVersion(
+            pianoPair, listOf(liveSuffix, coverSuffix, mv), target,
+        )
 
-        assertEquals("1lYbeillmv1", selection?.song?.videoId)
+        assertEquals("1lYb9nLO_FY", selection?.song?.videoId)
         assertEquals("dominance", selection?.reason)
     }
 
