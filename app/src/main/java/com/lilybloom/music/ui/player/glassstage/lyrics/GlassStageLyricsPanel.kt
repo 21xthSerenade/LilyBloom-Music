@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,12 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.sharedui.resources.Res as SharedRes
@@ -82,6 +83,7 @@ internal fun GlassStagePanel(
     modifier: Modifier = Modifier,
 ) {
     val ink = glassStageInk(style)
+    val pillOffset = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 20.dp else (-20).dp
     val context = LocalContext.current
     val noLyricsNotice = org.jetbrains.compose.resources.stringResource(
         SharedRes.string.lyrics_not_available,
@@ -112,7 +114,7 @@ internal fun GlassStagePanel(
     ) {
         Box(Modifier.fillMaxWidth().height(56.dp)) {
             Row(
-                Modifier.align(Alignment.TopCenter).offset(x = (-20).dp)
+                Modifier.align(Alignment.TopCenter).offset(x = pillOffset)
                     .glassStageSurface(style, RoundedCornerShape(50), nested = true).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
