@@ -511,7 +511,15 @@ private fun plainSameChannelViewsWinner(
     return exact.maxByOrNull { it.viewCount ?: 0L }
 }
 
-/** Exact title core and take markers, and a shared artist credit. */
+/**
+ * Exact title core and take markers, and a shared artist credit.
+ * A romanised suffix after the title proper ("フィナーレ。 -
+ * Finale.") files the candidate under the suffix and keeps the
+ * title proper as context; that translation shape is the same
+ * title, so the MV stays eligible beside an exact-titled session
+ * row. Eligibility is all it earns: live and cover packaging is
+ * still rejected, and views still separate plain rivals.
+ */
 private fun exactTitleAndArtist(
     candidate: Song,
     target: TrackMatcher.Target,
@@ -520,7 +528,8 @@ private fun exactTitleAndArtist(
     if (!TrackMatcher.sharesArtist(target.artist, candidate.artist)) return false
     return listOf(matchable(candidate).title, candidate.title).any { title ->
         val got = TrackMatcher.parseTitle(title, candidate.artist)
-        got.core == wanted.core && got.versions == wanted.versions
+        got.versions == wanted.versions &&
+            (got.core == wanted.core || TrackMatcher.isTranslationMatch(wanted, got))
     }
 }
 
