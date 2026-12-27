@@ -261,6 +261,7 @@
     <string name="video_quality">비디오 품질</string>
     <string name="video_quality_data_saver">데이터 절약</string>
     <string name="video_quality_mobile_subtitle">비디오 준비는 이 선택에 따라 모바일 데이터를 사용합니다.</string>
+    <string name="video_quality_wifi_subtitle">Wi-Fi에서는 높은 품질이 자동으로 적용됩니다. 비디오는 480p로 시작하며 연결 상태가 허용하면 올라갑니다.</string>
     <string name="video_quality_high_detail">비디오를 탭하기 전에 480p로 버퍼링하고 안정되면 올라갑니다. 가장 빠르고 데이터를 가장 많이 사용합니다</string>
     <string name="video_quality_medium_detail">비디오를 탭하기 전에 작은 480p 버퍼링; 속도와 데이터 사용의 균형</string>
     <string name="video_quality_data_saver_detail">비디오를 탭한 뒤 버퍼링 시작; 데이터에 가장 안전하지만 불러오는 데 더 오래 걸립니다</string>

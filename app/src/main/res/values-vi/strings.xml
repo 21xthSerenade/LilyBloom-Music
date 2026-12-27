@@ -233,6 +233,7 @@
     <string name="video_quality">Chất lượng video</string>
     <string name="video_quality_data_saver">Tiết kiệm dữ liệu</string>
     <string name="video_quality_mobile_subtitle">Việc chuẩn bị video dùng dữ liệu di động theo lựa chọn này.</string>
+    <string name="video_quality_wifi_subtitle">Khi dùng Wi-Fi, chất lượng cao được áp dụng tự động. Video bắt đầu ở 480p và tăng khi kết nối cho phép.</string>
     <string name="video_quality_high_detail">Đệm 480p trước khi chạm Video, tăng khi ổn định; nhanh nhất, dùng nhiều dữ liệu nhất</string>
     <string name="video_quality_medium_detail">Đệm nhỏ 480p trước khi chạm Video; cân bằng tốc độ và dữ liệu</string>
     <string name="video_quality_data_saver_detail">Đệm bắt đầu sau khi chạm Video; an toàn nhất cho dữ liệu, tải lâu hơn</string>

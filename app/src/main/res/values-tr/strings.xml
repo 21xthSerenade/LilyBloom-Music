@@ -225,6 +225,7 @@
     <string name="video_quality">Video kalitesi</string>
     <string name="video_quality_data_saver">Veri tasarrufu</string>
     <string name="video_quality_mobile_subtitle">Video hazırlığı bu seçime göre mobil veri kullanır.</string>
+    <string name="video_quality_wifi_subtitle">Wi-Fi\'de yüksek kalite otomatik olarak uygulanır. Video 480p ile başlar ve bağlantı izin verdiğinde yükselir.</string>
     <string name="video_quality_high_detail">Video’ya dokunmadan önce 480p arabellek, kararlı olunca yükselir; en hızlı, en çok veriyi kullanır</string>
     <string name="video_quality_medium_detail">Video’ya dokunmadan önce küçük 480p arabellek; hız ve veri kullanımı dengeli</string>
     <string name="video_quality_data_saver_detail">Arabellek Video’ya dokunduktan sonra başlar; veri için en güvenli, yükleme daha uzun sürer</string>

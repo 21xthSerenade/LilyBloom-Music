@@ -219,6 +219,7 @@
     <string name="video_quality">คุณภาพวิดีโอ</string>
     <string name="video_quality_data_saver">ประหยัดข้อมูล</string>
     <string name="video_quality_mobile_subtitle">การเตรียมวิดีโอจะใช้เน็ตมือถือตามตัวเลือกนี้</string>
+    <string name="video_quality_wifi_subtitle">เมื่อใช้ Wi-Fi คุณภาพสูงจะมีผลโดยอัตโนมัติ วิดีโอจะเริ่มที่ 480p และเพิ่มขึ้นเมื่อการเชื่อมต่อเอื้ออำนวย</string>
     <string name="video_quality_high_detail">บัฟเฟอร์ 480p ก่อนแตะวิดีโอ และเพิ่มเมื่อเสถียร เร็วที่สุดและใช้ข้อมูลมากที่สุด</string>
     <string name="video_quality_medium_detail">บัฟเฟอร์เล็ก 480p ก่อนแตะวิดีโอ สมดุลระหว่างความเร็วและการใช้ข้อมูล</string>
     <string name="video_quality_data_saver_detail">เริ่มบัฟเฟอร์หลังแตะวิดีโอ ประหยัดข้อมูลที่สุด แต่โหลดนานกว่า</string>

@@ -245,6 +245,25 @@ internal fun SettingsSheetTopAndMain(
                 category = audioVideoQualityTitle,
                 subgroup = true,
             ) {
+                // Wi-Fi has no choice to make: High applies there, so the
+                // row only states it, mirroring the audio rows above.
+                val videoWifiTitle = stringResource(R.string.on_wifi)
+                val videoWifiSubtitle = stringResource(R.string.video_quality_wifi_subtitle)
+                row(
+                    videoWifiTitle,
+                    videoWifiSubtitle,
+                    stringResource(R.string.video_quality),
+                    "video", "buffer", "wi-fi", "wifi", "high",
+                ) {
+                    SettingsRow(
+                        icon = SfIcons.Wifi,
+                        title = videoWifiTitle,
+                        subtitle = videoWifiSubtitle,
+                        badge = stringResource(R.string.in_use).takeIf { metered == false },
+                        value = "${VideoQualityMode.HIGH.localizedLabel()} · " +
+                            VideoQualityMode.HIGH.capLabel(),
+                    )
+                }
                 val videoMobileTitle = stringResource(R.string.on_mobile_data)
                 val videoMobileSubtitle = stringResource(R.string.video_quality_mobile_subtitle)
                 row(
@@ -258,7 +277,8 @@ internal fun SettingsSheetTopAndMain(
                         title = videoMobileTitle,
                         subtitle = videoMobileSubtitle,
                         badge = stringResource(R.string.in_use).takeIf { metered == true },
-                        value = videoQualityCellular.localizedLabel(),
+                        value = "${videoQualityCellular.localizedLabel()} · " +
+                            videoQualityCellular.capLabel(),
                         onClick = { onOpenChoice(SettingsChoiceKind.VIDEO_QUALITY_CELLULAR) },
                     )
                 }

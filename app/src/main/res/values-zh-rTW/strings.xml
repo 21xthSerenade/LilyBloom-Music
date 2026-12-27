@@ -207,6 +207,7 @@
     <string name="video_quality">影片品質</string>
     <string name="video_quality_data_saver">省流量</string>
     <string name="video_quality_mobile_subtitle">影片準備會依此選項使用行動數據。</string>
+    <string name="video_quality_wifi_subtitle">使用 Wi-Fi 時會自動採用高畫質。影片由 480p 開始，並會在連線許可時提升。</string>
     <string name="video_quality_high_detail">點按「影片」前先緩衝 480p，穩定後再升級；最快，流量使用最多</string>
     <string name="video_quality_medium_detail">點按「影片」前小幅緩衝 480p；速度與流量均衡</string>
     <string name="video_quality_data_saver_detail">點按「影片」後才開始緩衝；最省流量，但載入較久</string>

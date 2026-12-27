@@ -207,6 +207,7 @@
     <string name="video_quality">视频质量</string>
     <string name="video_quality_data_saver">省流量</string>
     <string name="video_quality_mobile_subtitle">视频准备会根据此选项使用移动数据。</string>
+    <string name="video_quality_wifi_subtitle">使用 Wi-Fi 时会自动采用高画质。视频从 480p 开始，并在连接允许时提升。</string>
     <string name="video_quality_high_detail">点按“视频”前先缓冲 480p，稳定后再升级；最快，流量使用最多</string>
     <string name="video_quality_medium_detail">点按“视频”前小幅缓冲 480p；速度与流量均衡</string>
     <string name="video_quality_data_saver_detail">点按“视频”后才开始缓冲；最省流量，但加载更久</string>

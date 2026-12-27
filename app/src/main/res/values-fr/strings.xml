@@ -213,6 +213,7 @@
     <string name="video_quality">Qualité vidéo</string>
     <string name="video_quality_data_saver">Économie de données</string>
     <string name="video_quality_mobile_subtitle">La préparation vidéo utilise les données mobiles selon ce choix.</string>
+    <string name="video_quality_wifi_subtitle">En Wi-Fi, la qualité élevée s’applique automatiquement. La vidéo commence en 480p et monte lorsque la connexion le permet.</string>
     <string name="video_quality_high_detail">Tampon 480p avant de toucher Vidéo, monte quand c’est stable ; le plus rapide, consomme le plus de données</string>
     <string name="video_quality_medium_detail">Petit tampon 480p avant de toucher Vidéo ; équilibre entre vitesse et données</string>
     <string name="video_quality_data_saver_detail">Le tampon commence après avoir touché Vidéo ; le plus économe en données, le chargement prend plus de temps</string>

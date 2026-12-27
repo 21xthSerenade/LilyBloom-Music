@@ -295,6 +295,7 @@
     <string name="video_quality">جودة الفيديو</string>
     <string name="video_quality_data_saver">توفير البيانات</string>
     <string name="video_quality_mobile_subtitle">يستخدم تحضير الفيديو بيانات الجوال وفقًا لهذا الاختيار.</string>
+    <string name="video_quality_wifi_subtitle">تُطبَّق الجودة العالية تلقائيًا عند استخدام Wi-Fi. يبدأ الفيديو بجودة 480p ويرتفع عندما تسمح سرعة الاتصال بذلك.</string>
     <string name="video_quality_high_detail">تخزين مؤقت 480p قبل الضغط على الفيديو، ويرتفع عند الاستقرار؛ الأسرع ويستخدم أكبر قدر من البيانات</string>
     <string name="video_quality_medium_detail">تخزين مؤقت صغير بدقة 480p قبل الضغط على الفيديو؛ توازن بين السرعة واستخدام البيانات</string>
     <string name="video_quality_data_saver_detail">يبدأ التخزين المؤقت بعد الضغط على الفيديو؛ الأكثر أمانًا للبيانات، ويستغرق الجلب وقتًا أطول</string>

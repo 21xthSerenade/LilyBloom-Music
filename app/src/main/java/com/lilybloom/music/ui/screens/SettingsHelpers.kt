@@ -198,6 +198,7 @@ import com.lilybloom.music.data.settings.PlayerTheme
 import com.lilybloom.music.data.stats.Backup
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.ui.player.fullBleedArtworkAvailable
+import com.lilybloom.music.ui.player.videoModeCeiling
 import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import kotlinx.coroutines.launch
@@ -277,6 +278,9 @@ internal fun VideoQualityMode.localizedLabel(): String = stringResource(
         VideoQualityMode.OFF -> R.string.off
     },
 )
+
+/** The mode's picture ceiling as Settings shows it, from the policy itself. */
+internal fun VideoQualityMode.capLabel(): String = "${videoModeCeiling(this)}p"
 
 @Composable
 internal fun VideoQualityMode.localizedDetail(): String = stringResource(

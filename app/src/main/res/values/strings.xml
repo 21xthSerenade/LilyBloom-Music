@@ -300,6 +300,7 @@
     <string name="video_quality">Video quality</string>
     <string name="video_quality_data_saver">Data saver</string>
     <string name="video_quality_mobile_subtitle">Video preparation uses mobile data according to this choice.</string>
+    <string name="video_quality_wifi_subtitle">High quality applies automatically on Wi-Fi. Video starts at 480p and rises when the connection allows.</string>
     <string name="video_quality_high_detail">480p buffer before you tap Video, rising when stable; fastest, uses the most data</string>
     <string name="video_quality_medium_detail">Small 480p buffer before you tap Video; balanced speed and data use</string>
     <string name="video_quality_data_saver_detail">Buffer starts after you tap Video; safest for data, fetching takes longer</string>

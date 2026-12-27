@@ -265,6 +265,7 @@
     <string name="video_quality">Videokvalitet</string>
     <string name="video_quality_data_saver">Datasparande</string>
     <string name="video_quality_mobile_subtitle">Videoförberedelsen använder mobildata enligt det här valet.</string>
+    <string name="video_quality_wifi_subtitle">På Wi-Fi gäller hög kvalitet automatiskt. Videon börjar på 480p och stiger när anslutningen tillåter det.</string>
     <string name="video_quality_high_detail">480p-buffert innan du trycker på Video, stiger när det är stabilt; snabbast, använder mest data</string>
     <string name="video_quality_medium_detail">Liten 480p-buffert innan du trycker på Video; balans mellan hastighet och data</string>
     <string name="video_quality_data_saver_detail">Bufferten startar efter att du trycker på Video; säkrast för data, hämtningen tar längre tid</string>

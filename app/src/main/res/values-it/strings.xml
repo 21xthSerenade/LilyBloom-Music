@@ -239,6 +239,7 @@
     <string name="video_quality">Qualità video</string>
     <string name="video_quality_data_saver">Risparmio dati</string>
     <string name="video_quality_mobile_subtitle">La preparazione del video usa i dati mobili in base a questa scelta.</string>
+    <string name="video_quality_wifi_subtitle">Via Wi-Fi si applica automaticamente la qualità alta. Il video inizia a 480p e sale quando la connessione lo consente.</string>
     <string name="video_quality_high_detail">Buffer 480p prima di toccare Video, sale quando è stabile; più veloce, usa più dati</string>
     <string name="video_quality_medium_detail">Buffer ridotto a 480p prima di toccare Video; equilibrio tra velocità e dati</string>
     <string name="video_quality_data_saver_detail">Il buffer inizia dopo aver toccato Video; più sicuro per i dati, il caricamento richiede più tempo</string>

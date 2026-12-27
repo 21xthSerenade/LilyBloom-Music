@@ -211,6 +211,7 @@
     <string name="video_quality">Jakość wideo</string>
     <string name="video_quality_data_saver">Oszczędzanie danych</string>
     <string name="video_quality_mobile_subtitle">Przygotowanie wideo zużywa dane komórkowe zgodnie z tym wyborem.</string>
+    <string name="video_quality_wifi_subtitle">Na Wi-Fi automatycznie obowiązuje wysoka jakość. Wideo zaczyna się od 480p i rośnie, gdy połączenie na to pozwala.</string>
     <string name="video_quality_high_detail">Bufor 480p przed dotknięciem Wideo, rośnie po ustabilizowaniu; najszybciej, zużywa najwięcej danych</string>
     <string name="video_quality_medium_detail">Mały bufor 480p przed dotknięciem Wideo; równowaga szybkości i zużycia danych</string>
     <string name="video_quality_data_saver_detail">Bufor zaczyna się po dotknięciu Wideo; najbezpieczniej dla danych, pobieranie trwa dłużej</string>

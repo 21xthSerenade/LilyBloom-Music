@@ -207,6 +207,7 @@
     <string name="video_quality">動画品質</string>
     <string name="video_quality_data_saver">データ節約</string>
     <string name="video_quality_mobile_subtitle">動画の準備では、この選択に応じてモバイルデータを使用します。</string>
+    <string name="video_quality_wifi_subtitle">Wi-Fi接続時は高画質が自動的に適用されます。動画は480pから開始し、接続状況に応じて上がります。</string>
     <string name="video_quality_high_detail">動画をタップする前に480pでバッファし、安定したら上がります。最速で、データ使用量は最大です</string>
     <string name="video_quality_medium_detail">動画をタップする前に小さな480pバッファ。速度とデータ使用量のバランス型です</string>
     <string name="video_quality_data_saver_detail">動画をタップした後にバッファ開始。データを最も節約できますが、読み込みに時間がかかります</string>
