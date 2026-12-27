@@ -517,7 +517,8 @@ internal fun MusicVideoEngine.startPreparedRangeFollower(
  * render deadline applies. Buffer growth alone never extends it.
  */
 internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
-    val attachmentId = topSurface()?.attachmentId
+    // No attachment, no frame owed; claim starts its own watchdog.
+    val attachmentId = topSurface()?.attachmentId ?: return
     if (watchdogJob?.isActive == true && watchdogVideoId == videoId &&
         watchdogGeneration == generation && watchdogAttachmentId == attachmentId
     ) {
@@ -530,9 +531,9 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
     watchdogJob = scope.launch {
         var previousBuffered = player?.bufferedPosition ?: 0L
         var extensions = 0
-        var nextDelayMs = FIRST_FRAME_TIMEOUT_MS
+        var firstFrameDeadlineMs =
+            android.os.SystemClock.elapsedRealtime() + FIRST_FRAME_TIMEOUT_MS
         while (true) {
-            delay(nextDelayMs)
             if (generation != loadGeneration || loadedId != videoId) return@launch
             val surface = topSurface() ?: return@launch
             // A newer attachment starts its own watchdog via claim;
@@ -542,6 +543,24 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
             }
             if (firstFrameGate.isConfirmed(generation, surface.attachmentId)) {
                 return@launch
+            }
+            // Poll only until decoder/ready evidence exists, then wake
+            // exactly at the render deadline. Sleeping the whole
+            // first-frame timeout first would execute it late.
+            val wakeDelayMs = watchdogWakeDelayMs(
+                nowMs = android.os.SystemClock.elapsedRealtime(),
+                firstFrameDeadlineMs = firstFrameDeadlineMs,
+                attachedAtMs = surface.attachedAtElapsedMs,
+                decoderInitializedAtMs = decoderInitializedAtMs.takeIf {
+                    decoderInitializedGeneration == generation
+                },
+                readyToRenderAtMs = readyToRenderAtMs.takeIf {
+                    readyToRenderGeneration == generation
+                },
+            )
+            if (wakeDelayMs > 0L) {
+                delay(wakeDelayMs)
+                continue
             }
             val buffered = player?.bufferedPosition ?: 0L
             val bufferedDuration = player?.totalBufferedDuration ?: 0L
@@ -555,16 +574,16 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 firstFrameRendered = false,
             )
             val nowMs = android.os.SystemClock.elapsedRealtime()
-            val renderBaseMs = maxOf(
-                if (decoderInitialized) decoderInitializedAtMs else 0L,
-                if (readyToRender) readyToRenderAtMs else 0L,
-                surface.attachedAtElapsedMs,
+            val renderDeadlineMs = renderFrameDeadlineMs(
+                attachedAtMs = surface.attachedAtElapsedMs,
+                decoderInitializedAtMs = decoderInitializedAtMs.takeIf {
+                    decoderInitialized
+                },
+                readyToRenderAtMs = readyToRenderAtMs.takeIf { readyToRender },
             )
-            val renderElapsedMs = if (decoderInitialized || readyToRender) {
-                (nowMs - renderBaseMs).coerceAtLeast(0L)
-            } else {
-                0L
-            }
+            val renderElapsedMs = renderDeadlineMs?.let {
+                (nowMs - (it - RENDER_FRAME_TIMEOUT_MS)).coerceAtLeast(0L)
+            } ?: 0L
             val retries = watchdogRetried[videoId] ?: 0
             val nextCap = LADDER.firstOrNull { it < loadedCap }
             val action = watchdogAction(
@@ -603,7 +622,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 WatchdogAction.Wait -> {
                     extensions++
                     previousBuffered = buffered
-                    nextDelayMs = FIRST_FRAME_TIMEOUT_MS
+                    firstFrameDeadlineMs = nowMs + FIRST_FRAME_TIMEOUT_MS
                     TrackLog.d(
                         TAG,
                         "video: buffer progressing before decoder ready; waiting again",
@@ -611,9 +630,9 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                     )
                 }
                 WatchdogAction.WaitForRenderFrame -> {
+                    // Evidence raced the wake calculation; the loop
+                    // recomputes the exact remaining deadline.
                     previousBuffered = buffered
-                    nextDelayMs = (RENDER_FRAME_TIMEOUT_MS - renderElapsedMs)
-                        .coerceIn(250L, RENDER_FRAME_TIMEOUT_MS)
                     TrackLog.d(
                         TAG,
                         "video: decoder/ready without a frame; render deadline applies",

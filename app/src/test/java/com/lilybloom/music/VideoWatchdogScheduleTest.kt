@@ -1,0 +1,148 @@
+package com.lilybloom.music
+
+import com.lilybloom.music.ui.player.WatchdogAction
+import com.lilybloom.music.ui.player.renderFrameDeadlineMs
+import com.lilybloom.music.ui.player.watchdogAction
+import com.lilybloom.music.ui.player.watchdogWakeDelayMs
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VideoWatchdogScheduleTest {
+
+    @Test
+    fun `decoder at zero wakes at render deadline not first frame timeout`() = runTest {
+        var actedAtMs = -1L
+        val watchdog = async {
+            var nowMs = 0L
+            while (true) {
+                val wakeMs = watchdogWakeDelayMs(
+                    nowMs = nowMs,
+                    firstFrameDeadlineMs = 8_000L,
+                    attachedAtMs = 0L,
+                    decoderInitializedAtMs = 0L,
+                    readyToRenderAtMs = null,
+                )
+                if (wakeMs == 0L) {
+                    actedAtMs = nowMs
+                    break
+                }
+                delay(wakeMs)
+                nowMs += wakeMs
+            }
+        }
+        advanceTimeBy(3_999L)
+        runCurrent()
+        assertFalse(watchdog.isCompleted)
+        advanceTimeBy(1L)
+        runCurrent()
+        assertTrue(watchdog.isCompleted)
+        assertEquals(4_000L, actedAtMs)
+    }
+
+    @Test
+    fun `later ready evidence does not move decoder deadline`() {
+        assertEquals(4_000L, renderFrameDeadlineMs(0L, 0L, 1_000L))
+        assertEquals(
+            3_000L,
+            watchdogWakeDelayMs(1_000L, 8_000L, 0L, 0L, 1_000L),
+        )
+        // Evidence before a new attachment starts at that attachment.
+        assertEquals(9_000L, renderFrameDeadlineMs(5_000L, 0L, 1_000L))
+    }
+
+    @Test
+    fun `buffer growth cannot extend an expired render deadline`() {
+        assertEquals(
+            0L,
+            watchdogWakeDelayMs(4_000L, 12_000L, 0L, 0L, null),
+        )
+        assertEquals(
+            WatchdogAction.StepDownCached,
+            watchdogAction(
+                bufferingProgressing = true,
+                extensionsUsed = 0,
+                retries = 0,
+                hasNextCap = true,
+                nextCapCached = true,
+                ladderSize = 2,
+                decoderInitialized = true,
+                renderTimeoutExpired = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `new attachment gets its own deadline`() {
+        // Old attachment would act at 4s; B attaches at 3s with the
+        // decoder already initialized, so B acts at 7s.
+        assertEquals(0L, watchdogWakeDelayMs(4_000L, 8_000L, 0L, 0L, null))
+        assertEquals(
+            3_000L,
+            watchdogWakeDelayMs(4_000L, 8_000L, 3_000L, 0L, null),
+        )
+    }
+
+    @Test
+    fun `first frame cancellation stops the watchdog wait`() = runTest {
+        var acted = false
+        val watchdog = async {
+            delay(watchdogWakeDelayMs(0L, 8_000L, 0L, 0L, null))
+            acted = true
+        }
+        advanceTimeBy(1_000L)
+        runCurrent()
+        watchdog.cancel()
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertFalse(acted)
+    }
+
+    @Test
+    fun `without decoder evidence polling preserves buffer extension policy`() = runTest {
+        var nowMs = 0L
+        var firstFrameDeadlineMs = 8_000L
+        var extensions = 0
+        val watchdog = async {
+            while (true) {
+                val wakeMs = watchdogWakeDelayMs(
+                    nowMs = nowMs,
+                    firstFrameDeadlineMs = firstFrameDeadlineMs,
+                    attachedAtMs = 0L,
+                    decoderInitializedAtMs = null,
+                    readyToRenderAtMs = null,
+                )
+                if (wakeMs > 0L) {
+                    delay(wakeMs)
+                    nowMs += wakeMs
+                    continue
+                }
+                val action = watchdogAction(
+                    bufferingProgressing = true,
+                    extensionsUsed = extensions,
+                    retries = 0,
+                    hasNextCap = true,
+                    nextCapCached = true,
+                    ladderSize = 2,
+                )
+                if (action != WatchdogAction.Wait) return@async action
+                extensions++
+                firstFrameDeadlineMs = nowMs + 8_000L
+            }
+        }
+        advanceTimeBy(8_000L)
+        runCurrent()
+        assertFalse(watchdog.isCompleted)
+        assertEquals(1, extensions)
+        advanceTimeBy(24_000L)
+        runCurrent()
+        assertEquals(WatchdogAction.StepDownCached, watchdog.await())
+        assertEquals(3, extensions)
+    }
+}

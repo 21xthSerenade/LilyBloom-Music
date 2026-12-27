@@ -304,11 +304,49 @@ internal const val WATCHDOG_PROGRESS_MS = 250L
 
 /**
  * How long decoder-initialized or ready-to-render may go without a
- * first frame on the current surface, measured from the later of
- * that state and the surface attachment. Buffer growth never
- * extends this deadline.
+ * first frame on the current surface. The clock starts at the later
+ * of the attachment and the first decoder/ready evidence; later
+ * ready evidence and buffer growth never extend this deadline.
  */
 internal const val RENDER_FRAME_TIMEOUT_MS = 4_000L
+
+/** How often a watchdog without decoder/ready evidence rechecks it. */
+internal const val WATCHDOG_POLL_MS = 250L
+
+internal fun renderFrameDeadlineMs(
+    attachedAtMs: Long,
+    decoderInitializedAtMs: Long?,
+    readyToRenderAtMs: Long?,
+): Long? {
+    val firstEvidenceMs = listOfNotNull(decoderInitializedAtMs, readyToRenderAtMs)
+        .minOrNull() ?: return null
+    return maxOf(attachedAtMs, firstEvidenceMs) + RENDER_FRAME_TIMEOUT_MS
+}
+
+/**
+ * Sleep until the next watchdog decision. Without decoder/ready
+ * evidence this polls briefly so evidence arriving during the
+ * first-frame wait starts its render deadline promptly; with
+ * evidence it sleeps exactly to that deadline. Zero means act now.
+ */
+internal fun watchdogWakeDelayMs(
+    nowMs: Long,
+    firstFrameDeadlineMs: Long,
+    attachedAtMs: Long,
+    decoderInitializedAtMs: Long?,
+    readyToRenderAtMs: Long?,
+): Long {
+    val renderDeadlineMs = renderFrameDeadlineMs(
+        attachedAtMs,
+        decoderInitializedAtMs,
+        readyToRenderAtMs,
+    )
+    return if (renderDeadlineMs != null) {
+        (renderDeadlineMs - nowMs).coerceAtLeast(0L)
+    } else {
+        minOf(WATCHDOG_POLL_MS, (firstFrameDeadlineMs - nowMs).coerceAtLeast(0L))
+    }
+}
 
 internal fun usableBufferProgress(
     previousBufferedMs: Long,
