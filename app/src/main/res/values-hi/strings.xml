@@ -208,6 +208,13 @@
     <string name="switch_to_grid_view">ग्रिड व्यू पर स्विच करें</string>
     <string name="switch_to_list_view">लिस्ट व्यू पर स्विच करें</string>
     <string name="audio_quality">ऑडियो क्वालिटी</string>
+    <string name="audio_video_quality">ऑडियो और वीडियो क्वालिटी</string>
+    <string name="video_quality">वीडियो क्वालिटी</string>
+    <string name="video_quality_data_saver">डेटा बचत</string>
+    <string name="video_quality_mobile_subtitle">वीडियो तैयारी इस विकल्प के अनुसार मोबाइल डेटा उपयोग करती है।</string>
+    <string name="video_quality_high_detail">वीडियो टैप करने से पहले पूरा बफ़र; सबसे तेज़ और सबसे कम धुंधला, सबसे अधिक डेटा उपयोग करता है</string>
+    <string name="video_quality_medium_detail">वीडियो टैप करने से पहले छोटा 480p बफ़र; गति और डेटा उपयोग में संतुलित</string>
+    <string name="video_quality_data_saver_detail">बफ़र वीडियो टैप करने के बाद शुरू होता है; डेटा के लिए सबसे सुरक्षित, लोड होने में अधिक समय लगता है</string>
     <string name="playback">प्लेबैक</string>
     <string name="appearance">दिखावट</string>
     <string name="storage">स्टोरेज</string>

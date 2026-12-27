@@ -45,6 +45,8 @@ interface AppSettingsActions {
 
     fun setAudioQualityCellular(value: AudioQuality) = AppSettings.setAudioQualityCellularImpl(value)
 
+    fun setVideoQualityCellular(value: VideoQualityMode) = AppSettings.setVideoQualityCellularImpl(value)
+
     fun setUpgradeLengthSlackSeconds(value: Int) = AppSettings.setUpgradeLengthSlackSecondsImpl(value)
 
     fun setDownloadQuality(value: DownloadQuality) = AppSettings.setDownloadQualityImpl(value)

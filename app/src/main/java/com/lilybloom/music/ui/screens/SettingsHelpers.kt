@@ -190,6 +190,7 @@ import com.lilybloom.music.playback.smart.AutomixModels
 import com.lilybloom.music.R
 import com.lilybloom.music.data.sources.DeviceCodecs
 import com.lilybloom.music.data.settings.AudioQuality
+import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.data.settings.DownloadQuality
 import com.lilybloom.music.data.settings.ThemeMode
 import com.lilybloom.music.data.settings.AppFont
@@ -264,6 +265,24 @@ internal fun AudioQuality.localizedLabel(): String = stringResource(
         AudioQuality.MEDIUM -> R.string.medium
         AudioQuality.HIGH -> R.string.high
         AudioQuality.LOSSLESS -> R.string.lossless
+    },
+)
+
+@Composable
+internal fun VideoQualityMode.localizedLabel(): String = stringResource(
+    when (this) {
+        VideoQualityMode.HIGH -> R.string.high
+        VideoQualityMode.MEDIUM -> R.string.medium
+        VideoQualityMode.DATA_SAVER -> R.string.video_quality_data_saver
+    },
+)
+
+@Composable
+internal fun VideoQualityMode.localizedDetail(): String = stringResource(
+    when (this) {
+        VideoQualityMode.HIGH -> R.string.video_quality_high_detail
+        VideoQualityMode.MEDIUM -> R.string.video_quality_medium_detail
+        VideoQualityMode.DATA_SAVER -> R.string.video_quality_data_saver_detail
     },
 )
 

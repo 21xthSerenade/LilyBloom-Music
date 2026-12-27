@@ -104,6 +104,8 @@ internal inline fun SearchableSettingsGroup(
     category: String? = null,
     /** One of the small titled groups a category page is split into. */
     subgroup: Boolean = false,
+    /** Larger section title above this subgroup, shown only with its rows. */
+    sectionHeader: String? = null,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
     val scope = SettingsGroupScope(search, header, category)
@@ -111,6 +113,7 @@ internal inline fun SearchableSettingsGroup(
     if (scope.entries.isEmpty()) return
     val inPageHeader = header != null && search.inPage && !subgroup
     SettingsGroup(
+        sectionHeader = sectionHeader,
         header = header.takeUnless { inPageHeader },
         footer = footer,
         topSpacing = if (inPageHeader) 0.dp else topSpacing,
@@ -128,10 +131,41 @@ internal inline fun SearchableSettingsGroup(
     }
 }
 
+@Composable
+internal fun SettingsSectionHeader(text: String, topSpacing: Dp) {
+    Row(
+        modifier = Modifier.padding(
+            start = GROUP_INSET + 4.dp,
+            end = GROUP_INSET,
+            top = topSpacing,
+            bottom = 8.dp,
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)),
+                    ),
+                ),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text.uppercase(Locale.ROOT),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** One inset card of rows, with an uppercase header above and an optional plain-language. */
 @Composable
 internal fun SettingsGroup(
     header: String? = null,
+    sectionHeader: String? = null,
     footer: String? = null,
     /** Room above the card, where there is no [header] to provide it. */
     topSpacing: Dp = 26.dp,
@@ -139,34 +173,15 @@ internal fun SettingsGroup(
     headerTopSpacing: Dp = 26.dp,
     content: @Composable () -> Unit,
 ) {
+    if (sectionHeader != null) {
+        SettingsSectionHeader(sectionHeader, topSpacing = 26.dp)
+    }
     if (header != null) {
-        Row(
-            modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET,
-                top = headerTopSpacing,
-                bottom = 8.dp,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF39C5BB), Color(0xFF7C4DFF)),
-                        ),
-                    ),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = header.uppercase(Locale.ROOT),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    } else {
+        SettingsSectionHeader(
+            header,
+            topSpacing = if (sectionHeader != null) 18.dp else headerTopSpacing,
+        )
+    } else if (sectionHeader == null) {
         Spacer(Modifier.height(topSpacing))
     }
     Column(

@@ -203,6 +203,13 @@
     <string name="switch_to_grid_view">グリッド表示に切り替え</string>
     <string name="switch_to_list_view">リスト表示に切り替え</string>
     <string name="audio_quality">音質</string>
+    <string name="audio_video_quality">音質と動画品質</string>
+    <string name="video_quality">動画品質</string>
+    <string name="video_quality_data_saver">データ節約</string>
+    <string name="video_quality_mobile_subtitle">動画の準備では、この選択に応じてモバイルデータを使用します。</string>
+    <string name="video_quality_high_detail">動画をタップする前にフルバッファ。最速でぼやけが少なく、データ使用量は最大です</string>
+    <string name="video_quality_medium_detail">動画をタップする前に小さな480pバッファ。速度とデータ使用量のバランス型です</string>
+    <string name="video_quality_data_saver_detail">動画をタップした後にバッファ開始。データを最も節約できますが、読み込みに時間がかかります</string>
     <string name="playback">再生</string>
     <string name="appearance">外観</string>
     <string name="storage">ストレージ</string>

@@ -267,6 +267,13 @@
     <string name="switch_to_grid_view">Overschakelen naar rasterweergave</string>
     <string name="switch_to_list_view">Overschakelen naar lijstweergave</string>
     <string name="audio_quality">Audiokwaliteit</string>
+    <string name="audio_video_quality">Audio- en videokwaliteit</string>
+    <string name="video_quality">Videokwaliteit</string>
+    <string name="video_quality_data_saver">Databesparing</string>
+    <string name="video_quality_mobile_subtitle">Videovoorbereiding gebruikt mobiele data volgens deze keuze.</string>
+    <string name="video_quality_high_detail">Volledige buffer voordat je op Video tikt; snelst en minst wazig, gebruikt de meeste data</string>
+    <string name="video_quality_medium_detail">Kleine 480p-buffer voordat je op Video tikt; balans tussen snelheid en datagebruik</string>
+    <string name="video_quality_data_saver_detail">Buffer start nadat je op Video tikt; veiligst voor data, ophalen duurt langer</string>
     <string name="playback">Afspelen</string>
     <string name="appearance">Weergave</string>
     <string name="storage">Opslag</string>

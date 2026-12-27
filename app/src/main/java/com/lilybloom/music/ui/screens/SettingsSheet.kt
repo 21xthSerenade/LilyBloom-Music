@@ -84,6 +84,7 @@ fun SettingsScreen(
 
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+    val videoQualityCellular by AppSettings.videoQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
     val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
@@ -337,6 +338,7 @@ fun SettingsScreen(
             metered = metered,
             wifiQuality = wifiQuality,
             cellularQuality = cellularQuality,
+            videoQualityCellular = videoQualityCellular,
             dolbyAtmos = dolbyAtmos,
             dolbyAtmosSupported = dolbyAtmosSupported,
             bitPerfectReady = bitPerfectReady,

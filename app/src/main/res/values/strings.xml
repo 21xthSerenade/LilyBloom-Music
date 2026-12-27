@@ -296,6 +296,13 @@
     <string name="switch_to_grid_view">Switch to grid view</string>
     <string name="switch_to_list_view">Switch to list view</string>
     <string name="audio_quality">Audio quality</string>
+    <string name="audio_video_quality">Audio &amp; video quality</string>
+    <string name="video_quality">Video quality</string>
+    <string name="video_quality_data_saver">Data saver</string>
+    <string name="video_quality_mobile_subtitle">Video preparation uses mobile data according to this choice.</string>
+    <string name="video_quality_high_detail">Full buffer before you tap Video; fastest with the least blur, uses the most data</string>
+    <string name="video_quality_medium_detail">Small 480p buffer before you tap Video; balanced speed and data use</string>
+    <string name="video_quality_data_saver_detail">Buffer starts after you tap Video; safest for data, fetching takes longer</string>
     <string name="playback">Playback</string>
     <string name="appearance">Appearance</string>
     <string name="storage">Storage</string>

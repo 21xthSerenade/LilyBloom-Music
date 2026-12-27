@@ -50,6 +50,7 @@ import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AudioQuality
+import com.lilybloom.music.data.settings.VideoQualityMode
 import java.util.Locale
 
 
@@ -71,6 +72,7 @@ internal fun SettingsSheetTopAndMain(
     metered: Boolean?,
     wifiQuality: AudioQuality,
     cellularQuality: AudioQuality,
+    videoQualityCellular: VideoQualityMode,
     dolbyAtmos: Boolean,
     dolbyAtmosSupported: Boolean,
     bitPerfectReady: Boolean,
@@ -162,7 +164,14 @@ internal fun SettingsSheetTopAndMain(
                 )
             }
 
-            SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
+            val audioVideoQualityTitle = stringResource(R.string.audio_video_quality)
+            SearchableSettingsGroup(
+                search,
+                header = stringResource(R.string.audio_quality),
+                category = audioVideoQualityTitle,
+                subgroup = true,
+                sectionHeader = audioVideoQualityTitle,
+            ) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = stringResource(R.string.sources_subtitle)
                 row(sourceTitle, sourceSubtitle, "addon", "lossless") {
@@ -227,6 +236,31 @@ internal fun SettingsSheetTopAndMain(
                             onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
                         )
                     }
+                }
+            }
+
+            SearchableSettingsGroup(
+                search,
+                header = stringResource(R.string.video_quality),
+                category = audioVideoQualityTitle,
+                subgroup = true,
+            ) {
+                val videoMobileTitle = stringResource(R.string.on_mobile_data)
+                val videoMobileSubtitle = stringResource(R.string.video_quality_mobile_subtitle)
+                row(
+                    videoMobileTitle,
+                    videoMobileSubtitle,
+                    stringResource(R.string.video_quality),
+                    "video", "buffer", "cellular", "mobile data", "data saver",
+                ) {
+                    SettingsRow(
+                        icon = SfIcons.SignalCellularAlt,
+                        title = videoMobileTitle,
+                        subtitle = videoMobileSubtitle,
+                        badge = stringResource(R.string.in_use).takeIf { metered == true },
+                        value = videoQualityCellular.localizedLabel(),
+                        onClick = { onOpenChoice(SettingsChoiceKind.VIDEO_QUALITY_CELLULAR) },
+                    )
                 }
             }
 

@@ -47,6 +47,11 @@ internal fun AppSettings.setAudioQualityCellularImpl(value: AudioQuality) {
     prefs.edit().putString(KEY_QUALITY_CELLULAR, value.name).apply()
 }
 
+internal fun AppSettings.setVideoQualityCellularImpl(value: VideoQualityMode) {
+    videoQualityCellular.value = value
+    prefs.edit().putString(KEY_VIDEO_QUALITY_CELLULAR, value.name).apply()
+}
+
 internal fun AppSettings.setUpgradeLengthSlackSecondsImpl(value: Int) {
     val normalized = value.coerceIn(
         MIN_UPGRADE_LENGTH_SLACK_SECONDS,

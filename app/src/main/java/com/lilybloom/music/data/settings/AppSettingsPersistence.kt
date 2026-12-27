@@ -100,6 +100,9 @@ internal fun AppSettings.readAll() {
     migrateSingleQuality()
     audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
     audioQualityCellular.value = readQuality(KEY_QUALITY_CELLULAR)
+    videoQualityCellular.value = VideoQualityMode.entries.firstOrNull {
+        it.name == prefs.getString(KEY_VIDEO_QUALITY_CELLULAR, null)
+    } ?: VideoQualityMode.DATA_SAVER
     upgradeLengthSlackSeconds.value = prefs.getInt(
         KEY_UPGRADE_LENGTH_SLACK_SECONDS,
         DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS,

@@ -31,6 +31,9 @@ object AppSettings : AppSettingsActions {
 
     val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
 
+    /** Metered picture preparation; Wi-Fi always uses the high policy. */
+    val videoQualityCellular = MutableStateFlow(VideoQualityMode.DATA_SAVER)
+
     /** The app-wide proxy. */
     val proxyEnabled = MutableStateFlow(false)
 

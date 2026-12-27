@@ -208,6 +208,13 @@
     <string name="switch_to_grid_view">Zur Rasteransicht wechseln</string>
     <string name="switch_to_list_view">Zur Listenansicht wechseln</string>
     <string name="audio_quality">Audioqualität</string>
+    <string name="audio_video_quality">Audio- und Videoqualität</string>
+    <string name="video_quality">Videoqualität</string>
+    <string name="video_quality_data_saver">Datensparen</string>
+    <string name="video_quality_mobile_subtitle">Die Videovorbereitung nutzt mobile Daten entsprechend dieser Auswahl.</string>
+    <string name="video_quality_high_detail">Voller Puffer vor dem Tippen auf Video; am schnellsten und am wenigsten unscharf, nutzt die meisten Daten</string>
+    <string name="video_quality_medium_detail">Kleiner 480p-Puffer vor dem Tippen auf Video; ausgewogene Geschwindigkeit und Datennutzung</string>
+    <string name="video_quality_data_saver_detail">Puffer startet erst nach dem Tippen auf Video; am datenschonendsten, Laden dauert länger</string>
     <string name="playback">Wiedergabe</string>
     <string name="appearance">Erscheinungsbild</string>
     <string name="storage">Speicher</string>

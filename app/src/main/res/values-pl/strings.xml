@@ -207,6 +207,13 @@
     <string name="korean">Koreański</string>
     <string name="show_all">Pokaż wszystkie</string>
     <string name="audio_quality">Jakość audio</string>
+    <string name="audio_video_quality">Jakość audio i wideo</string>
+    <string name="video_quality">Jakość wideo</string>
+    <string name="video_quality_data_saver">Oszczędzanie danych</string>
+    <string name="video_quality_mobile_subtitle">Przygotowanie wideo zużywa dane komórkowe zgodnie z tym wyborem.</string>
+    <string name="video_quality_high_detail">Pełny bufor przed dotknięciem Wideo; najszybciej i najmniej rozmycia, zużywa najwięcej danych</string>
+    <string name="video_quality_medium_detail">Mały bufor 480p przed dotknięciem Wideo; równowaga szybkości i zużycia danych</string>
+    <string name="video_quality_data_saver_detail">Bufor zaczyna się po dotknięciu Wideo; najbezpieczniej dla danych, pobieranie trwa dłużej</string>
     <string name="playback">Odtwarzanie</string>
     <string name="appearance">Wygląd</string>
     <string name="storage">Pamięć masowa</string>

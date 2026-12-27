@@ -203,6 +203,13 @@
     <string name="switch_to_grid_view">切換到網格檢視</string>
     <string name="switch_to_list_view">切換到列表檢視</string>
     <string name="audio_quality">音訊質量</string>
+    <string name="audio_video_quality">音訊和影片質素</string>
+    <string name="video_quality">影片質素</string>
+    <string name="video_quality_data_saver">慳流量</string>
+    <string name="video_quality_mobile_subtitle">影片準備會按此選項使用流動數據。</string>
+    <string name="video_quality_high_detail">撳「影片」前完整緩衝；最快兼最少模糊，流量用得最多</string>
+    <string name="video_quality_medium_detail">撳「影片」前小幅緩衝 480p；速度同流量平衡</string>
+    <string name="video_quality_data_saver_detail">撳「影片」後先開始緩衝；最慳流量，但載入較耐</string>
     <string name="playback">播放</string>
     <string name="appearance">外觀</string>
     <string name="storage">儲存空間</string>

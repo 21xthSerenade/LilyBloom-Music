@@ -215,6 +215,13 @@
     <string name="switch_to_grid_view">สลับเป็นมุมมองกริด</string>
     <string name="switch_to_list_view">สลับเป็นมุมมองรายการ</string>
     <string name="audio_quality">คุณภาพเสียง</string>
+    <string name="audio_video_quality">คุณภาพเสียงและวิดีโอ</string>
+    <string name="video_quality">คุณภาพวิดีโอ</string>
+    <string name="video_quality_data_saver">ประหยัดข้อมูล</string>
+    <string name="video_quality_mobile_subtitle">การเตรียมวิดีโอจะใช้เน็ตมือถือตามตัวเลือกนี้</string>
+    <string name="video_quality_high_detail">บัฟเฟอร์เต็มก่อนแตะวิดีโอ เร็วที่สุดและภาพเบลอน้อยที่สุด ใช้ข้อมูลมากที่สุด</string>
+    <string name="video_quality_medium_detail">บัฟเฟอร์เล็ก 480p ก่อนแตะวิดีโอ สมดุลระหว่างความเร็วและการใช้ข้อมูล</string>
+    <string name="video_quality_data_saver_detail">เริ่มบัฟเฟอร์หลังแตะวิดีโอ ประหยัดข้อมูลที่สุด แต่โหลดนานกว่า</string>
     <string name="playback">การเล่น</string>
     <string name="appearance">ลักษณะที่ปรากฏ</string>
     <string name="storage">พื้นที่จัดเก็บ</string>

@@ -58,6 +58,7 @@ import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.data.settings.AutomixPerformanceMode
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AudioQuality
+import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.data.settings.DownloadQuality
 import com.lilybloom.music.data.settings.DownloadLocation
 import com.lilybloom.music.download.DownloadStoreSaf
@@ -101,6 +102,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
+    VIDEO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
     DOWNLOAD_LOCATION(R.string.download_location),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
@@ -250,6 +252,23 @@ fun SettingsChoicePage(
                     ),
                 ) { quality ->
                     if (wifi) AppSettings.setAudioQualityWifi(quality) else AppSettings.setAudioQualityCellular(quality)
+                    onChosen()
+                }
+            }
+
+            SettingsChoiceKind.VIDEO_QUALITY_CELLULAR -> {
+                val selected by AppSettings.videoQualityCellular.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = VideoQualityMode.entries,
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    detail = { it.localizedDetail() },
+                    footer = stringResource(
+                        R.string.audio_quality_connection,
+                        stringResource(R.string.mobile_data).lowercase(Locale.getDefault()),
+                    ),
+                ) { mode ->
+                    AppSettings.setVideoQualityCellular(mode)
                     onChosen()
                 }
             }

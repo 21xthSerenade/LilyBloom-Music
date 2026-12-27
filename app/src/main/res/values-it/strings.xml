@@ -235,6 +235,13 @@
     <string name="switch_to_grid_view">Passa alla vista a griglia</string>
     <string name="switch_to_list_view">Passa alla vista a elenco</string>
     <string name="audio_quality">Qualità audio</string>
+    <string name="audio_video_quality">Qualità audio e video</string>
+    <string name="video_quality">Qualità video</string>
+    <string name="video_quality_data_saver">Risparmio dati</string>
+    <string name="video_quality_mobile_subtitle">La preparazione del video usa i dati mobili in base a questa scelta.</string>
+    <string name="video_quality_high_detail">Buffer completo prima di toccare Video; più veloce e meno sfocato, usa più dati</string>
+    <string name="video_quality_medium_detail">Buffer ridotto a 480p prima di toccare Video; equilibrio tra velocità e dati</string>
+    <string name="video_quality_data_saver_detail">Il buffer inizia dopo aver toccato Video; più sicuro per i dati, il caricamento richiede più tempo</string>
     <string name="playback">Riproduzione</string>
     <string name="appearance">Aspetto</string>
     <string name="storage">Archiviazione</string>

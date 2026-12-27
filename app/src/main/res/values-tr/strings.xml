@@ -221,6 +221,13 @@
     <string name="switch_to_grid_view">Izgara görünümüne geç</string>
     <string name="switch_to_list_view">Liste görünümüne geç</string>
     <string name="audio_quality">Ses kalitesi</string>
+    <string name="audio_video_quality">Ses ve video kalitesi</string>
+    <string name="video_quality">Video kalitesi</string>
+    <string name="video_quality_data_saver">Veri tasarrufu</string>
+    <string name="video_quality_mobile_subtitle">Video hazırlığı bu seçime göre mobil veri kullanır.</string>
+    <string name="video_quality_high_detail">Video’ya dokunmadan önce tam arabellek; en hızlı ve en az bulanık, en çok veriyi kullanır</string>
+    <string name="video_quality_medium_detail">Video’ya dokunmadan önce küçük 480p arabellek; hız ve veri kullanımı dengeli</string>
+    <string name="video_quality_data_saver_detail">Arabellek Video’ya dokunduktan sonra başlar; veri için en güvenli, yükleme daha uzun sürer</string>
     <string name="playback">Oynatma</string>
     <string name="appearance">Görünüm</string>
     <string name="storage">Depolama</string>

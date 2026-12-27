@@ -209,6 +209,13 @@
     <string name="switch_to_grid_view">Passer à l\'affichage en grille</string>
     <string name="switch_to_list_view">Passer à l\'affichage en liste</string>
     <string name="audio_quality">Qualité audio</string>
+    <string name="audio_video_quality">Qualité audio et vidéo</string>
+    <string name="video_quality">Qualité vidéo</string>
+    <string name="video_quality_data_saver">Économie de données</string>
+    <string name="video_quality_mobile_subtitle">La préparation vidéo utilise les données mobiles selon ce choix.</string>
+    <string name="video_quality_high_detail">Tampon complet avant de toucher Vidéo ; le plus rapide et le moins flou, consomme le plus de données</string>
+    <string name="video_quality_medium_detail">Petit tampon 480p avant de toucher Vidéo ; équilibre entre vitesse et données</string>
+    <string name="video_quality_data_saver_detail">Le tampon commence après avoir touché Vidéo ; le plus économe en données, le chargement prend plus de temps</string>
     <string name="playback">Lecture</string>
     <string name="appearance">Apparence</string>
     <string name="storage">Stockage</string>
