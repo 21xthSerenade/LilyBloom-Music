@@ -35,7 +35,8 @@ private fun MusicVideoEngine.newSurface(
  * Binds the player to [surface] as the top surface. The previous
  * surface's confirmed frame proves nothing about this attachment:
  * frameOn stays empty until this attachment's own first-frame
- * callback. repaint() only asks the decoder to draw again.
+ * callback. The one redraw seek only asks the decoder to draw
+ * again into the fresh epoch; it confirms nothing by itself.
  */
 private fun MusicVideoEngine.bindTopSurface(surface: MusicVideoEngine.Surface, exo: ExoPlayer) {
     _frameOn.value = null
@@ -49,8 +50,65 @@ private fun MusicVideoEngine.bindTopSurface(surface: MusicVideoEngine.Surface, e
         exo.setVideoSurface(it)
     }
     beginFrameEpoch(surface)
-    repaint()
+    redrawReattachedSurface(exo, "surface-reattach-redraw")
     markFrameWhenReady(surface.view, exo)
+}
+
+/**
+ * A reattached surface whose video already showed elsewhere owes
+ * one redraw: without it a paused decoder draws nothing, and a
+ * playing one may never re-fire the analytics first-frame event
+ * the new epoch's barrier waits for. A frame already confirmed on
+ * this surface, or a load that never showed, needs no redraw here.
+ */
+internal fun shouldRedrawReattachedSurface(
+    shownVideoId: String?,
+    loadedId: String?,
+    frameOnThisSurface: Boolean,
+    playbackState: Int,
+): Boolean = loadedId != null && shownVideoId == loadedId &&
+    !frameOnThisSurface &&
+    playbackState != Player.STATE_IDLE &&
+    playbackState != Player.STATE_ENDED
+
+/**
+ * The one redraw seek for this attachment and texture. Claim then
+ * activation, or promotion alone, therefore seek exactly once;
+ * a replacement texture on the same attachment earns its own.
+ * Confirmation still needs the epoch's analytics barrier plus a
+ * texture update, exactly as before.
+ */
+internal fun MusicVideoEngine.redrawReattachedSurface(
+    exo: ExoPlayer,
+    stage: String,
+): Boolean {
+    val surface = topSurface() ?: return false
+    if (!shouldRedrawReattachedSurface(
+            shownVideoId = _shownVideoId.value,
+            loadedId = loadedId,
+            frameOnThisSurface = _frameOn.value === surface.view,
+            playbackState = exo.playbackState,
+        )
+    ) {
+        return false
+    }
+    val texture = surface.view.surfaceTexture
+    if (attachmentRedrawAttachmentId == surface.attachmentId &&
+        attachmentRedrawTexture === texture
+    ) {
+        return false
+    }
+    attachmentRedrawAttachmentId = surface.attachmentId
+    attachmentRedrawTexture = texture
+    recordPreparation(
+        _preparation.value.readiness,
+        stage,
+        "attachment=${surface.attachmentId} positionMs=${exo.currentPosition} " +
+            "state=${exo.playbackState} playWhenReady=${exo.playWhenReady}",
+        officialVideoId = loadedId,
+    )
+    seek(exo, exo.currentPosition)
+    return true
 }
 
 /**
@@ -380,7 +438,10 @@ internal class TextureFrameListener(
                 engine.player?.setVideoSurface(output)
             }
             engine.beginFrameEpoch(top)
-            engine.player?.let { engine.markFrameWhenReady(view, it) }
+            engine.player?.let { exo ->
+                engine.redrawReattachedSurface(exo, "surface-texture-redraw")
+                engine.markFrameWhenReady(view, exo)
+            }
         } else {
             invalidateEpoch()
         }
@@ -483,6 +544,9 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
                     "frameConfirmed=false",
             )
             bindTopSurface(promoted, exo)
+            // Promotion is an activation, not just a bind: sync
+            // must be running for the surface that took over.
+            startSync()
         } else {
             exo.clearVideoSurface()
             videoOutput = null
@@ -538,7 +602,7 @@ internal fun MusicVideoEngine.noteReadyToRender() {
  * attachment, from the decoder callback only. A frame confirmed on
  * surface A never confirms surface B in the same generation, and a
  * callback carrying A's token cannot confirm B. Ready-state polling
- * and repaint() never confirm.
+ * and a redraw seek never confirm.
  */
 internal class FirstFrameGate {
     private var confirmedGeneration = -1
@@ -765,16 +829,3 @@ internal fun MusicVideoEngine.ensurePlayer(context: Context): ExoPlayer = player
         addAnalyticsListener(analyticsListener)
     }
     .also { player = it }
-
-/**
- * A paused decoder handed a new surface draws nothing until asked to.
- * This only requests a redraw; it is never proof a frame landed.
- */
-internal fun MusicVideoEngine.repaint() {
-    val exo = player ?: return
-    if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE &&
-        _shownVideoId.value == loadedId
-    ) {
-        exo.seekTo(exo.currentPosition)
-    }
-}

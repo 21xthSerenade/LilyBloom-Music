@@ -485,6 +485,11 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
         kotlin.math.abs(exo.currentPosition - start) > SEEK_DRIFT_MS
     ) {
         seek(exo, start + seekLeadMs)
+    } else {
+        // Already shown and aligned, but this attachment may hold
+        // no confirmed frame yet: one redraw seek arms its epoch.
+        // A claim that just bound this surface already spent it.
+        redrawReattachedSurface(exo, "prepared-video-activate-redraw")
     }
     exo.playWhenReady = audioIsPlaying()
     loadedStream?.let { warmPreparedRange(it, loadedCap, force = false) }

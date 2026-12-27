@@ -151,6 +151,10 @@ object MusicVideoEngine {
     /** Bounded pre-shown drift corrections, per load generation. */
     internal var preShownSeekGeneration = -1
     internal var preShownSeekCount = 0
+
+    /** Attachment and texture that already got their one redraw seek. */
+    internal var attachmentRedrawAttachmentId = -1L
+    internal var attachmentRedrawTexture: Any? = null
     internal var lastSeekAt = 0L
     internal var seekStartedAt = 0L
 

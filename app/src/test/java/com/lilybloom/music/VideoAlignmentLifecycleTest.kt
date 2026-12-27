@@ -1,7 +1,9 @@
 package com.lilybloom.music
 
+import androidx.media3.common.Player
 import com.lilybloom.music.ui.player.PRE_SHOWN_SEEK_MAX
 import com.lilybloom.music.ui.player.shouldCorrectPreShownDrift
+import com.lilybloom.music.ui.player.shouldRedrawReattachedSurface
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,5 +67,82 @@ class VideoAlignmentLifecycleTest {
         )
         // Nothing loaded: nothing to correct.
         assertFalse(shouldCorrectPreShownDrift(null, null, -42_000L, 10_000L, 0))
+    }
+
+    @Test
+    fun `reattached surface with an old shown frame gets one redraw`() {
+        // Shown on the previous surface, frameOn empty on this one:
+        // paused and playing attachments alike owe a redraw seek.
+        assertTrue(
+            shouldRedrawReattachedSurface(
+                shownVideoId = "official",
+                loadedId = "official",
+                frameOnThisSurface = false,
+                playbackState = Player.STATE_READY,
+            ),
+        )
+        assertTrue(
+            shouldRedrawReattachedSurface(
+                "official",
+                "official",
+                frameOnThisSurface = false,
+                playbackState = Player.STATE_BUFFERING,
+            ),
+        )
+    }
+
+    @Test
+    fun `redraw stays narrow to the reattachment case`() {
+        // This surface already confirmed its frame.
+        assertFalse(
+            shouldRedrawReattachedSurface(
+                "official",
+                "official",
+                frameOnThisSurface = true,
+                playbackState = Player.STATE_READY,
+            ),
+        )
+        // Never shown: the initial seek and pre-shown correction own it.
+        assertFalse(
+            shouldRedrawReattachedSurface(
+                null,
+                "official",
+                frameOnThisSurface = false,
+                playbackState = Player.STATE_READY,
+            ),
+        )
+        assertFalse(
+            shouldRedrawReattachedSurface(
+                "previous",
+                "official",
+                frameOnThisSurface = false,
+                playbackState = Player.STATE_READY,
+            ),
+        )
+        // Idle or ended decoders have no frame to redraw.
+        assertFalse(
+            shouldRedrawReattachedSurface(
+                "official",
+                "official",
+                frameOnThisSurface = false,
+                playbackState = Player.STATE_IDLE,
+            ),
+        )
+        assertFalse(
+            shouldRedrawReattachedSurface(
+                "official",
+                "official",
+                frameOnThisSurface = false,
+                playbackState = Player.STATE_ENDED,
+            ),
+        )
+        assertFalse(
+            shouldRedrawReattachedSurface(
+                null,
+                null,
+                frameOnThisSurface = false,
+                playbackState = Player.STATE_READY,
+            ),
+        )
     }
 }
