@@ -605,7 +605,6 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            resolveFailed = true
             if (isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
                 recordPreparation(
                     VideoReadiness.FAILED,
