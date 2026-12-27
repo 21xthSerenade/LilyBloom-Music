@@ -98,7 +98,6 @@ fun SettingsScreen(
     val dolbyAtmosSupported = DeviceCodecs.playsDolbyAtmos
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
-    val bestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
     val listenTogetherButton by AppSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
@@ -435,7 +434,6 @@ fun SettingsScreen(
             searching = searching,
             watchAvailable = watchAvailable,
             nerdStats = nerdStats,
-            bestPart = bestPart,
             listenTogetherButton = listenTogetherButton,
             keepScreenOn = keepScreenOn,
             proxyEnabled = proxyEnabled,

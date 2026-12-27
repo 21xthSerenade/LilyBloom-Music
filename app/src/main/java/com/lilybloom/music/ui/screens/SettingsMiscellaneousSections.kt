@@ -61,7 +61,6 @@ internal fun SettingsMiscellaneousSections(
     shows: (SettingsCategory) -> Boolean,
     watchAvailable: Boolean,
     nerdStats: Boolean,
-    bestPart: Boolean,
     listenTogetherButton: Boolean,
     keepScreenOn: Boolean,
     proxyEnabled: Boolean,
@@ -257,21 +256,6 @@ internal fun SettingsMiscellaneousSections(
                     )
                 },
                 onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
-            )
-        }
-        val bestPartTitle = stringResource(R.string.show_best_part)
-        row(bestPartTitle, "best part", "chorus", "skip", "replayed", "highlight") {
-            SettingsRow(
-                icon = SfIcons.MusicNote,
-                title = bestPartTitle,
-                subtitle = stringResource(R.string.show_best_part_subtitle),
-                trailing = {
-                    IosSwitch(
-                        checked = bestPart,
-                        onCheckedChange = AppSettings::setShowBestPart,
-                    )
-                },
-                onClick = { AppSettings.setShowBestPart(!bestPart) },
             )
         }
         val showNerdStatsTitle = stringResource(R.string.show_nerd_stats)
