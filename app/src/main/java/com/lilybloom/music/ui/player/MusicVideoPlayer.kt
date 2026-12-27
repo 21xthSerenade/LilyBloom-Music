@@ -85,7 +85,8 @@ object MusicVideoEngine {
     internal var lastWarmThroughputKbps: Long? = null
     internal var lastWarmThroughputAtMs: Long = 0L
     internal var qualityUpgradeJob: Job? = null
-    internal var qualityUpgradeAttempted: Pair<String, Int>? = null
+    internal var preparationUpgradeJob: Job? = null
+    internal val qualityUpgradeAttempts = HashSet<Pair<String, Int>>()
     internal var preparationDowngradeJob: Job? = null
     internal class Surface(val view: TextureView, val priority: Int)
 
@@ -434,9 +435,16 @@ object MusicVideoEngine {
         }?.apply()
         _quality.value = _quality.value.copy(held = height)
         val id = loadedId ?: return
-        removeStreams(id)
         stepDown.remove(id)
-        load(id)
+        qualityUpgradeAttempts.removeAll { it.first == id }
+        val desired = videoUpgradeTarget(
+            currentVideoQualityMode(), height, null, BASE_VIDEO_HEIGHT,
+        ) ?: BASE_VIDEO_HEIGHT
+        when {
+            loadedCap < BASE_VIDEO_HEIGHT && surfaces.any { it.priority > 0 } -> load(id)
+            loadedCap > desired -> load(id)
+            else -> scheduleAdaptiveQualityUpgrade(id, loadGeneration)
+        }
     }
 
     /** Narrower than this is a cover held still, not a picture worth showing. */
@@ -448,10 +456,11 @@ object MusicVideoEngine {
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480)
 
-    /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
+    /** Artwork/full base, first upgrade step, and the high-mode ceiling. */
+    internal const val BASE_VIDEO_HEIGHT = 480
     internal const val AUTO_HEIGHT = 720
+    internal const val HIGH_MAX_HEIGHT = 1080
     internal const val MINI_HEIGHT = 144
-    internal const val METERED_HEIGHT = 480
     internal const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */

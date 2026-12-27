@@ -9,7 +9,9 @@ import com.lilybloom.music.ui.player.WatchdogAction
 import com.lilybloom.music.ui.player.watchdogAction
 import com.lilybloom.music.ui.player.FirstFrameGate
 import com.lilybloom.music.ui.player.SingleFlight
-import com.lilybloom.music.ui.player.fullPlayerCap
+import com.lilybloom.music.data.settings.VideoQualityMode
+import com.lilybloom.music.ui.player.videoPreparationCap
+import com.lilybloom.music.ui.player.videoUpgradeTarget
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,24 +111,23 @@ class VideoFetchFrameIslandTest {
     }
 
     @Test
-    fun `prefetch cap is the full player cap, held and step-down honoured`() {
-        // Auto opens at 720: the prefetch the load will actually join.
-        assertEquals(720, fullPlayerCap(null, null, metered = false, 720, 480))
-        assertEquals(480, fullPlayerCap(null, null, metered = true, 720, 480))
-        assertEquals(1080, fullPlayerCap(1080, null, metered = false, 720, 480))
-        assertEquals(480, fullPlayerCap(1080, 480, metered = false, 720, 480))
-        assertEquals(480, fullPlayerCap(null, 480, metered = false, 720, 480))
-        // A ceiling above the ask never raises it.
-        assertEquals(720, fullPlayerCap(null, 1080, metered = false, 720, 480))
+    fun `artwork base is 480p and upgrades follow mode caps`() {
+        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, 1080, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, 1080, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, 1080, null, null))
+        assertEquals(null, videoUpgradeTarget(VideoQualityMode.DATA_SAVER, 1080, null, 480))
+        assertEquals(720, videoUpgradeTarget(VideoQualityMode.MEDIUM, 1080, null, 480))
+        assertEquals(720, videoUpgradeTarget(VideoQualityMode.HIGH, 1080, null, 480))
+        assertEquals(1080, videoUpgradeTarget(VideoQualityMode.HIGH, 1080, null, 720))
     }
 
     @Test
-    fun `load joins the in-flight prefetch for the same video and cap`() = runBlocking {
+    fun `load joins in-flight preparation for the same video and cap`() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val flight = SingleFlight<Pair<String, Int>, String>(scope)
         val fetches = AtomicInteger(0)
         val gate = CompletableDeferred<Unit>()
-        val prefetch = flight.join("song" to 720) {
+        val preparation = flight.join("song" to 720) {
             fetches.incrementAndGet()
             gate.await()
             "hd-stream"
@@ -135,7 +136,7 @@ class VideoFetchFrameIslandTest {
             fetches.incrementAndGet()
             "second-fetch"
         }
-        assertSame(prefetch, load)
+        assertSame(preparation, load)
         gate.complete(Unit)
         assertEquals("hd-stream", load.await())
         assertEquals(1, fetches.get())

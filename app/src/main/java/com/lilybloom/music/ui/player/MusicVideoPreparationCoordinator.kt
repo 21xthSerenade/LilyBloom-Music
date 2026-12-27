@@ -371,6 +371,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
     identity: VideoPreparationIdentity,
     candidate: Song,
     foreground: Boolean = preparationForeground && surfaces.isNotEmpty(),
+    upgradeCap: Int? = null,
 ) {
     if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) return
     val lowRam = appContext?.getSystemService(ActivityManager::class.java)
@@ -394,7 +395,8 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         )
         return
     }
-    val cap = preparationCapFor(candidate.videoId, mode)
+    val cap = upgradeCap?.coerceAtLeast(BASE_VIDEO_HEIGHT)
+        ?: preparationCapFor(candidate.videoId, mode)
     if (preparationStreamJob?.isActive == true &&
         preparationStreamVideoId == candidate.videoId
     ) {
@@ -459,7 +461,9 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
             return@launch
         }
-        if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
+        if (stream == null || stream.aspect < MIN_VIDEO_ASPECT ||
+            stream.height < BASE_VIDEO_HEIGHT
+        ) {
             recordPreparation(
                 VideoReadiness.FAILED,
                 "stream-resolved-unusable",
@@ -539,7 +543,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             }
         }
         if (loadedId == candidate.videoId && sourceGeneration == loadGeneration &&
-            loadedStream != null
+            loadedStream != null && loadedCap == cap
         ) {
             warmPreparedRange(stream, cap, force = false)
             return@launch
@@ -571,6 +575,11 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
             alignmentSource.videoId,
             alignmentCandidate.videoId,
         )
+    }
+    preparationUpgradeJob?.cancel()
+    preparationUpgradeJob = null
+    alignmentCandidate?.videoId?.let { candidateId ->
+        qualityUpgradeAttempts.removeAll { it.first == candidateId }
     }
     preparationJob?.cancel()
     preparationJob = null
@@ -732,7 +741,9 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
 internal fun MusicVideoEngine.onAudioReversal() {
     qualityUpgradeJob?.cancel()
     qualityUpgradeJob = null
-    qualityUpgradeAttempted = null
+    preparationCandidate?.videoId?.let { candidateId ->
+        qualityUpgradeAttempts.removeAll { it.first == candidateId }
+    }
     preparationForeground = false
     alignmentTappedVideoId = null
     recordPreparation(

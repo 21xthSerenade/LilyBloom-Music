@@ -21,14 +21,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal fun MusicVideoEngine.load(videoId: String, requireExactCap: Boolean = false) {
+internal fun MusicVideoEngine.load(
+    videoId: String,
+    requireExactCap: Boolean = false,
+    exactCap: Int? = null,
+) {
     if (!requireExactCap && activatePreparedVideo(videoId)) return
     oneTimeSongChanged(videoId)
     unload()
     val generation = loadGeneration
     if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
     loadedId = videoId
-    val cap = capFor(videoId)
+    val cap = exactCap?.coerceAtLeast(BASE_VIDEO_HEIGHT) ?: capFor(videoId)
     loadedCap = cap
     controller?.currentMediaItem?.toSong()?.let { current ->
         AudioCache.noteVideo(
@@ -46,8 +50,8 @@ internal fun MusicVideoEngine.load(videoId: String, requireExactCap: Boolean = f
     diag(videoId, "resolving", "asking InnerTubeX for a video stream")
     loadJob = scope.launch {
         val stream = try {
-            reusableCachedStream(videoId, cap, allowLowerForeground = !requireExactCap)
-                ?: resolveSingleFlight(videoId, cap, allowLowerForeground = !requireExactCap).await()
+            reusableCachedStream(videoId, cap)
+                ?: resolveSingleFlight(videoId, cap).await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: StreamResolveException) {
@@ -101,7 +105,9 @@ internal fun MusicVideoEngine.load(videoId: String, requireExactCap: Boolean = f
             return@launch
         }
         if (generation != loadGeneration) return@launch
-        if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
+        if (stream == null || stream.aspect < MIN_VIDEO_ASPECT ||
+            (cap >= BASE_VIDEO_HEIGHT && stream.height < BASE_VIDEO_HEIGHT)
+        ) {
             recordPreparation(
                 VideoReadiness.FAILED,
                 "stream-resolved-unusable",
@@ -325,6 +331,7 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     } else {
         warmPreparedRange(stream, cap, force = true)
         startPreparedRangeFollower(videoId, stream, cap, generation)
+        scheduleAdaptiveQualityUpgrade(videoId, generation, preparation = true)
     }
     return true
 }
@@ -340,10 +347,7 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     ) {
         return false
     }
-    val held = _quality.value.held
-    val exactCap = held?.let { minOf(it, stepDown[videoId] ?: it) }
-    if (exactCap != null && loadedCap < exactCap && surfaces.any { it.priority > 0 }) {
-        preparationForeground = true
+    if (loadedCap < BASE_VIDEO_HEIGHT && surfaces.any { it.priority > 0 }) {
         return false
     }
     preparationForeground = true
@@ -371,6 +375,7 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     exo.playWhenReady = audioIsPlaying()
     top()?.let { markFrameWhenReady(it, exo) }
     startWatchdog(videoId, loadGeneration)
+    scheduleAdaptiveQualityUpgrade(videoId, loadGeneration)
     startSync()
     return true
 }
@@ -528,18 +533,18 @@ internal fun MusicVideoEngine.cachedStream(videoId: String, cap: Int): InnerTube
 internal fun MusicVideoEngine.reusableCachedStream(
     videoId: String,
     cap: Int,
-    allowLowerForeground: Boolean = preparationForeground,
 ): InnerTubeXResolver.VideoStream? {
+    val fullPlayer = surfaces.isEmpty() || surfaces.any { it.priority > 0 }
     val freshCaps = streams.keys
         .filter { it.first == videoId }
         .map { it.second }
         .filter { cachedStream(videoId, it) != null }
-    val reuseCap = reusableStreamCap(
-        freshCaps,
-        cap,
-        _quality.value.held,
-        allowLowerForeground,
-    ) ?: return null
+    val reuseCap = reusableStreamCap(freshCaps, cap, fullPlayer) ?: return null
+    val stream = cachedStream(videoId, reuseCap) ?: return null
+    if (fullPlayer && stream.height < BASE_VIDEO_HEIGHT) {
+        streams.remove(videoId to reuseCap)
+        return null
+    }
     if (reuseCap != cap) {
         recordPreparation(
             VideoReadiness.STREAM_RESOLVED,
@@ -549,7 +554,7 @@ internal fun MusicVideoEngine.reusableCachedStream(
             cap = cap,
         )
     }
-    return cachedStream(videoId, reuseCap)
+    return stream
 }
 
 /** Every height cached for [videoId] goes: the next ask is a fresh stream. */
@@ -568,6 +573,8 @@ internal fun MusicVideoEngine.unload() {
     loadJob = null
     qualityUpgradeJob?.cancel()
     qualityUpgradeJob = null
+    preparationUpgradeJob?.cancel()
+    preparationUpgradeJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
     syncJob?.cancel()

@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import com.lilybloom.music.data.settings.VideoQualityMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -199,32 +200,77 @@ internal fun MusicVideoEngine.repaint() {
 }
 
 
-/** 480p adaptive start may rise only after stable buffer and throughput. */
-internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(id: String, generation: Int) {
-    val targetCap = capFor(id)
-    if (loadedCap != METERED_HEIGHT || targetCap <= loadedCap || qualityUpgradeAttempted == id to targetCap) return
-    qualityUpgradeJob?.cancel()
-    qualityUpgradeJob = scope.launch {
+/**
+ * Base artwork may rise one step only after stable buffer and measured
+ * throughput. Weak network holds the current resolution, at least 480p.
+ * Preparation upgrades only in high mode; foreground follows mode caps.
+ */
+internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(
+    id: String,
+    generation: Int,
+    preparation: Boolean = false,
+) {
+    val targetCap = upgradeTargetFor(id, loadedCap) ?: return
+    if (loadedCap < BASE_VIDEO_HEIGHT || id to targetCap in qualityUpgradeAttempts) return
+    if (preparation && currentVideoQualityMode() != VideoQualityMode.HIGH) return
+    if (preparation) preparationUpgradeJob?.cancel() else qualityUpgradeJob?.cancel()
+    val job = scope.launch {
         delay(15_000L)
+        while (true) {
+            val exo = player ?: return@launch
+            if (generation != loadGeneration || loadedId != id ||
+                upgradeTargetFor(id, loadedCap) != targetCap
+            ) {
+                return@launch
+            }
+            if (preparation) {
+                if (preparationForeground && surfaces.isNotEmpty()) return@launch
+                if (preparationCandidate?.videoId != id) return@launch
+            } else if (surfaces.none { it.priority > 0 }) {
+                return@launch
+            }
+            val throughput = freshWarmThroughputKbps(
+                lastWarmThroughputKbps,
+                lastWarmThroughputAtMs,
+                android.os.SystemClock.elapsedRealtime(),
+            )
+            if (shouldUpgradeVideo(
+                    targetCap,
+                    exo.totalBufferedDuration,
+                    throughput,
+                    audioIsPlaying(),
+                )
+            ) {
+                break
+            }
+            delay(5_000L)
+        }
         val exo = player ?: return@launch
-        if (generation != loadGeneration || loadedId != id || surfaces.isEmpty() || !preparationForeground) return@launch
-        val throughput = freshWarmThroughputKbps(
-            lastWarmThroughputKbps,
-            lastWarmThroughputAtMs,
-            android.os.SystemClock.elapsedRealtime(),
-        ) ?: return@launch
-        if (throughput < 5_000L || exo.totalBufferedDuration < 10_000L) return@launch
         recordPreparation(
             VideoReadiness.FIRST_FRAME_RENDERED,
             "quality-upgrade",
-            "from=${loadedCap}p to=${AUTO_HEIGHT}p throughputKbps=$throughput bufferedDurationMs=${exo.totalBufferedDuration}",
+            "from=${loadedCap}p to=${targetCap}p preparation=$preparation " +
+                "throughputKbps=$lastWarmThroughputKbps " +
+                "bufferedDurationMs=${exo.totalBufferedDuration}",
             officialVideoId = id,
-            cap = AUTO_HEIGHT,
+            cap = targetCap,
         )
-        stepDown.remove(id)
-        // Bypass prepared activation for this one deliberate quality reload.
-        loadedStream = null
-        qualityUpgradeAttempted = id to targetCap
-        load(id, requireExactCap = true)
+        qualityUpgradeAttempts += id to targetCap
+        if (preparation) {
+            val identity = preparationIdentity ?: return@launch
+            val candidate = preparationCandidate ?: return@launch
+            continuePreparationAfterCandidate(
+                preparationGeneration,
+                identity,
+                candidate,
+                foreground = false,
+                upgradeCap = targetCap,
+            )
+        } else {
+            // Bypass prepared activation for this deliberate quality reload.
+            loadedStream = null
+            load(id, requireExactCap = true, exactCap = targetCap)
+        }
     }
+    if (preparation) preparationUpgradeJob = job else qualityUpgradeJob = job
 }

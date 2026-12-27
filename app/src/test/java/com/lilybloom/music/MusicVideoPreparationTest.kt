@@ -4,10 +4,12 @@ import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
 import com.lilybloom.music.data.settings.VideoQualityMode
-import com.lilybloom.music.ui.player.adaptiveInitialVideoCap
 import com.lilybloom.music.ui.player.effectiveVideoQualityMode
 import com.lilybloom.music.ui.player.videoPreparationCap
 import com.lilybloom.music.ui.player.reusableStreamCap
+import com.lilybloom.music.ui.player.shouldUpgradeVideo
+import com.lilybloom.music.ui.player.videoModeCeiling
+import com.lilybloom.music.ui.player.videoUpgradeTarget
 import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
 import com.lilybloom.music.ui.player.shouldWarmVideoRange
 import com.lilybloom.music.ui.player.usableBufferProgress
@@ -134,13 +136,16 @@ class MusicVideoPreparationCoordinatorTest {
 
 class MusicVideoResolverReuseTest {
     @Test
-    fun `stream cap reuse keeps identity and held quality exact`() {
-        org.junit.Assert.assertEquals(720, reusableStreamCap(listOf(480, 720), 720, null, false))
-        org.junit.Assert.assertEquals(720, reusableStreamCap(listOf(720), 480, null, false))
-        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(480), 720, null, false))
-        org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(480), 720, null, true))
-        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(720), 480, 480, true))
-        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(144), 720, null, true))
+    fun `full player reuses exact cap only and never below 480p`() {
+        org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(144, 360, 480, 720), 480, true))
+        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(144, 360), 480, true))
+        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(720), 480, true))
+        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(480), 720, true))
+        org.junit.Assert.assertEquals(720, reusableStreamCap(listOf(480, 720), 720, true))
+        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(360), 360, true))
+        // A lone mini surface may reuse a higher cached rendition.
+        org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(480, 720), 144, false))
+        org.junit.Assert.assertEquals(144, reusableStreamCap(listOf(144, 480), 144, false))
     }
 }
 
@@ -182,12 +187,44 @@ class MusicVideoWatchdogQualityTest {
     }
 
     @Test
-    fun `adaptive quality uses measured throughput and held wins`() {
-        org.junit.Assert.assertEquals(720, adaptiveInitialVideoCap(null, null, false, null))
-        org.junit.Assert.assertEquals(480, adaptiveInitialVideoCap(null, null, false, 1_800L))
-        org.junit.Assert.assertEquals(720, adaptiveInitialVideoCap(null, null, false, 8_000L))
-        org.junit.Assert.assertEquals(1080, adaptiveInitialVideoCap(1080, null, false, 1_000L))
-        org.junit.Assert.assertEquals(480, adaptiveInitialVideoCap(null, null, true, 8_000L))
+    fun `upgrade targets respect mode ceilings and held quality`() {
+        val saver = VideoQualityMode.DATA_SAVER
+        val medium = VideoQualityMode.MEDIUM
+        val high = VideoQualityMode.HIGH
+        org.junit.Assert.assertEquals(480, videoModeCeiling(saver))
+        org.junit.Assert.assertEquals(720, videoModeCeiling(medium))
+        org.junit.Assert.assertEquals(1080, videoModeCeiling(high))
+        // Hemat holds 480p even when held quality is higher.
+        org.junit.Assert.assertEquals(null, videoUpgradeTarget(saver, 1080, null, 480))
+        org.junit.Assert.assertEquals(null, videoUpgradeTarget(saver, null, null, 480))
+        // Medium rises to at most 720p.
+        org.junit.Assert.assertEquals(720, videoUpgradeTarget(medium, null, null, 480))
+        org.junit.Assert.assertEquals(720, videoUpgradeTarget(medium, 1080, null, 480))
+        org.junit.Assert.assertEquals(null, videoUpgradeTarget(medium, 1080, null, 720))
+        // High rises in steps to at most 1080p.
+        org.junit.Assert.assertEquals(720, videoUpgradeTarget(high, null, null, 480))
+        org.junit.Assert.assertEquals(1080, videoUpgradeTarget(high, null, null, 720))
+        org.junit.Assert.assertEquals(1080, videoUpgradeTarget(high, 2160, null, 720))
+        org.junit.Assert.assertEquals(null, videoUpgradeTarget(high, 2160, null, 1080))
+        // Held quality below the ceiling is exact, never below the base.
+        org.junit.Assert.assertEquals(600, videoUpgradeTarget(high, 600, null, 480))
+        org.junit.Assert.assertEquals(null, videoUpgradeTarget(high, 360, null, 480))
+        org.junit.Assert.assertEquals(null, videoUpgradeTarget(high, 480, null, 480))
+        // A step-down ceiling is never crossed.
+        org.junit.Assert.assertEquals(null, videoUpgradeTarget(high, 1080, 480, 480))
+        org.junit.Assert.assertEquals(720, videoUpgradeTarget(high, 1080, 720, 480))
+        org.junit.Assert.assertEquals(null, videoUpgradeTarget(high, 1080, 720, 720))
+    }
+
+    @Test
+    fun `weak network holds current resolution instead of upgrading`() {
+        org.junit.Assert.assertFalse(shouldUpgradeVideo(720, 20_000L, 1_800L, true))
+        org.junit.Assert.assertFalse(shouldUpgradeVideo(720, 9_999L, 8_000L, true))
+        org.junit.Assert.assertFalse(shouldUpgradeVideo(720, 20_000L, null, true))
+        org.junit.Assert.assertFalse(shouldUpgradeVideo(720, 20_000L, 8_000L, false))
+        org.junit.Assert.assertTrue(shouldUpgradeVideo(720, 10_000L, 5_000L, true))
+        org.junit.Assert.assertFalse(shouldUpgradeVideo(1080, 20_000L, 8_000L, true))
+        org.junit.Assert.assertTrue(shouldUpgradeVideo(1080, 20_000L, 10_000L, true))
     }
 }
 
@@ -248,12 +285,13 @@ class VideoQualityPolicyTest {
     }
 
     @Test
-    fun `preparation caps match mode`() {
-        assertEquals(720, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
+    fun `preparation base is 480p in every mode`() {
+        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, 1080, null, 8_000L))
         assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, null, null, 1_800L))
         assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, 1080, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, 360, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, 1080, null, null))
-        assertEquals(360, videoPreparationCap(VideoQualityMode.MEDIUM, null, 360, null))
-        assertEquals(720, adaptiveInitialVideoCap(null, null, false, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, null, 360, null))
     }
 }

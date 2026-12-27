@@ -120,84 +120,90 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         return
     }
     if (song.videoId == loadedId) {
-        val cap = capFor(song.videoId)
-        val held = _quality.value.held
-        val exactCap = held?.let { minOf(it, stepDown[song.videoId] ?: it) }
-        when {
-            exactCap != null && loadedCap < exactCap &&
-                surfaces.any { it.priority > 0 } -> {
-                preparationForeground = true
-                load(song.videoId, requireExactCap = true)
-            }
-            cap == loadedCap -> startSync()
-            preparationForeground && _quality.value.held != null && cap > loadedCap -> load(song.videoId, requireExactCap = true)
-            preparationForeground && loadedCap in METERED_HEIGHT until cap &&
-                sourceIsCurrent() -> {
+        if (surfaces.any { it.priority > 0 } && loadedCap < BASE_VIDEO_HEIGHT) {
+            load(song.videoId)
+        } else {
+            if (sourceIsCurrent()) {
                 scheduleAdaptiveQualityUpgrade(song.videoId, loadGeneration)
-                startSync()
             }
-            else -> load(song.videoId)
+            startSync()
         }
         return
     }
     load(song.videoId)
 }
 
-/**
- * The full player's height: the held one, else Auto for this connection,
- * never above a step-down ceiling. Pure, so the prefetch ask and the load
- * ask can be proven to agree.
- */
-internal fun fullPlayerCap(
-    held: Int?,
-    stepDownCeiling: Int?,
-    metered: Boolean,
-    autoHeight: Int,
-    meteredHeight: Int,
-): Int {
-    val wanted = held ?: if (metered) meteredHeight else autoHeight
-    return if (stepDownCeiling != null) minOf(wanted, stepDownCeiling) else wanted
+/** Metered ceiling; it wins over automatic and held upgrades. */
+internal fun videoModeCeiling(mode: VideoQualityMode): Int = when (mode) {
+    VideoQualityMode.DATA_SAVER -> MusicVideoEngine.BASE_VIDEO_HEIGHT
+    VideoQualityMode.MEDIUM -> MusicVideoEngine.AUTO_HEIGHT
+    VideoQualityMode.HIGH -> MusicVideoEngine.HIGH_MAX_HEIGHT
 }
 
 /**
- * Cap reuse without changing the Official MV identity. Exact always wins.
- * A higher cached rendition satisfies a lower Auto ask; a lower cached
- * rendition is used for a higher ask only on explicit foreground tap, where
- * first frame outranks waiting for another extraction. Held quality is exact.
+ * Next stable upgrade step from [loadedCap], or null at the mode ceiling.
+ * Artwork always starts at 480p; held quality is capped by the mode, and
+ * a step-down ceiling is never crossed by an upgrade.
+ */
+internal fun videoUpgradeTarget(
+    mode: VideoQualityMode,
+    held: Int?,
+    stepDownCeiling: Int?,
+    loadedCap: Int,
+): Int? {
+    val ceiling = minOf(
+        videoModeCeiling(mode),
+        (stepDownCeiling ?: videoModeCeiling(mode))
+            .coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT),
+    )
+    val desired = if (held != null) {
+        held.coerceIn(MusicVideoEngine.BASE_VIDEO_HEIGHT, ceiling)
+    } else {
+        ceiling
+    }
+    if (desired <= loadedCap) return null
+    val next = when {
+        loadedCap < MusicVideoEngine.AUTO_HEIGHT ->
+            minOf(MusicVideoEngine.AUTO_HEIGHT, desired)
+        loadedCap < MusicVideoEngine.HIGH_MAX_HEIGHT ->
+            minOf(MusicVideoEngine.HIGH_MAX_HEIGHT, desired)
+        else -> return null
+    }
+    return next.takeIf { it > loadedCap }
+}
+
+/** Upgrade only on a stable buffer with measured headroom; else hold. */
+internal fun shouldUpgradeVideo(
+    targetCap: Int,
+    bufferedDurationMs: Long,
+    measuredThroughputKbps: Long?,
+    playing: Boolean,
+): Boolean {
+    if (!playing || bufferedDurationMs < 10_000L) return false
+    val requiredKbps = when {
+        targetCap >= MusicVideoEngine.HIGH_MAX_HEIGHT -> 10_000L
+        targetCap > MusicVideoEngine.AUTO_HEIGHT -> 8_000L
+        else -> 5_000L
+    }
+    return measuredThroughputKbps != null && measuredThroughputKbps >= requiredKbps
+}
+
+/**
+ * Full/artwork reuse is exact-cap only, so a below-480p cache or a higher
+ * rendition never replaces the 480p base. A lone mini surface may reuse
+ * a higher cached rendition instead of resolving again.
  */
 internal fun reusableStreamCap(
     cachedCaps: Collection<Int>,
     requestedCap: Int,
-    heldCap: Int?,
-    allowLowerForeground: Boolean,
+    fullPlayer: Boolean,
 ): Int? {
+    if (fullPlayer) {
+        if (requestedCap < MusicVideoEngine.BASE_VIDEO_HEIGHT) return null
+        return requestedCap.takeIf { it in cachedCaps }
+    }
     if (requestedCap in cachedCaps) return requestedCap
-    if (heldCap != null) return null
-    cachedCaps.filter { it > requestedCap }.minOrNull()?.let { return it }
-    if (allowLowerForeground) {
-        return cachedCaps.filter { it in 480 until requestedCap }.maxOrNull()
-    }
-    return null
-}
-
-/**
- * The height asked for. A lone mini surface asks small; [ignoreMiniSurface]
- * asks what the full player will ask, which is what a prefetch warms: a
- * 144p prefetch is discarded by the 720p load and the fetch runs twice.
- */
-internal fun adaptiveInitialVideoCap(
-    held: Int?,
-    stepDownCeiling: Int?,
-    metered: Boolean,
-    measuredThroughputKbps: Long?,
-): Int {
-    val base = fullPlayerCap(held, stepDownCeiling, metered, MusicVideoEngine.AUTO_HEIGHT, MusicVideoEngine.METERED_HEIGHT)
-    if (held != null || stepDownCeiling != null || metered) return base
-    return if (measuredThroughputKbps != null && measuredThroughputKbps in 1L until 2_500L) {
-        MusicVideoEngine.METERED_HEIGHT
-    } else {
-        base
-    }
+    return cachedCaps.filter { it > requestedCap }.minOrNull()
 }
 
 /** Metered choice, with Wi-Fi high and weak or low-RAM high reduced to medium. */
@@ -219,22 +225,13 @@ internal fun effectiveVideoQualityMode(
     }
 }
 
-/** Height prepared before a tap; medium and data saver never exceed 480p. */
+/** Every mode prepares the same 480p base; upgrades wait for stability. */
 internal fun videoPreparationCap(
     mode: VideoQualityMode,
     held: Int?,
     stepDownCeiling: Int?,
     measuredThroughputKbps: Long?,
-): Int = when (mode) {
-    VideoQualityMode.HIGH -> adaptiveInitialVideoCap(
-        held = held,
-        stepDownCeiling = stepDownCeiling,
-        metered = false,
-        measuredThroughputKbps = measuredThroughputKbps,
-    )
-    VideoQualityMode.MEDIUM, VideoQualityMode.DATA_SAVER ->
-        minOf(MusicVideoEngine.METERED_HEIGHT, stepDownCeiling ?: MusicVideoEngine.METERED_HEIGHT)
-}
+): Int = MusicVideoEngine.BASE_VIDEO_HEIGHT
 
 internal fun MusicVideoEngine.isLowRamDevice(): Boolean =
     appContext?.getSystemService(ActivityManager::class.java)?.isLowRamDevice ?: true
@@ -266,41 +263,21 @@ internal fun MusicVideoEngine.preparationCapFor(
     ),
 )
 
+/** Initial load cap: 480p for artwork/full, small only for a lone mini. */
 internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean = false): Int {
     if (!ignoreMiniSurface && surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) {
         return MINI_HEIGHT
     }
-    val mode = currentVideoQualityMode()
-    val foregroundCap = if (preparationForeground) {
-        adaptiveInitialVideoCap(
-            held = _quality.value.held,
-            stepDownCeiling = stepDown[videoId],
-            metered = false,
-            measuredThroughputKbps = freshWarmThroughputKbps(
-                lastWarmThroughputKbps,
-                lastWarmThroughputAtMs,
-                android.os.SystemClock.elapsedRealtime(),
-            ),
-        )
-    } else {
-        preparationCapFor(videoId, mode)
-    }
-    val cap = if (preparationForeground && _quality.value.held == null && isLowRamDevice()) {
-        minOf(foregroundCap, METERED_HEIGHT)
-    } else {
-        foregroundCap
-    }
-    if (cap != AUTO_HEIGHT && _quality.value.held == null) {
-        recordPreparation(
-            _preparation.value.readiness,
-            "quality-decision",
-            "cap=${cap}p mode=$mode throughputKbps=$lastWarmThroughputKbps metered=${AppSettings.meteredConnection.value}",
-            officialVideoId = videoId,
-            cap = cap,
-        )
-    }
-    return cap
+    return BASE_VIDEO_HEIGHT
 }
+
+internal fun MusicVideoEngine.upgradeTargetFor(videoId: String, loadedCap: Int): Int? =
+    videoUpgradeTarget(
+        mode = currentVideoQualityMode(),
+        held = _quality.value.held,
+        stepDownCeiling = stepDown[videoId],
+        loadedCap = loadedCap,
+    )
 
 /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
 internal fun MusicVideoEngine.isRefusal(error: PlaybackException): Boolean =

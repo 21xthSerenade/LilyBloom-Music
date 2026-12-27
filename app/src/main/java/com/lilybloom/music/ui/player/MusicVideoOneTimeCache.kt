@@ -258,6 +258,7 @@ internal fun MusicVideoEngine.oneTimeFirstFrame() {
     val fresh = oneTime.ready ?: return
     val stream = loadedStream ?: return
     if (!wasConsumed || fresh.videoId != stream.videoId) return
+    if (loadedCap > videoModeCeiling(currentVideoQualityMode())) return
     when (currentVideoQualityMode()) {
         VideoQualityMode.DATA_SAVER -> return
         VideoQualityMode.MEDIUM ->
@@ -463,6 +464,7 @@ internal fun MusicVideoEngine.warmStreamHead(
     small: Boolean = false,
 ) {
     if (!isProgressiveVideoStream(stream)) return
+    if (cap > videoModeCeiling(currentVideoQualityMode())) return
     if (currentVideoQualityMode() ==
         VideoQualityMode.DATA_SAVER
     ) return
@@ -489,6 +491,7 @@ internal fun MusicVideoEngine.warmPreparedRange(
 ) {
     if (!isProgressiveVideoStream(stream)) return
     val mode = currentVideoQualityMode()
+    if (cap > videoModeCeiling(mode)) return
     if (mode == VideoQualityMode.DATA_SAVER &&
         surfaces.isEmpty()
     ) return
