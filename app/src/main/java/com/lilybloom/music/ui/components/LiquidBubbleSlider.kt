@@ -20,6 +20,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,6 +44,8 @@ import kotlin.math.roundToInt
 import com.lilybloom.music.ui.player.LiquidGlassSliderStyle
 import com.lilybloom.music.ui.player.LiquidBubbleGlassSliderThumb
 import com.lilybloom.music.ui.player.SliderGeometry
+import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * The studios' one slider, on the shared geometry contract ([SliderGeometry]):
@@ -86,6 +89,7 @@ fun LiquidBubbleSlider(
     }
     val label = bubbleLabel ?: derivedLabel
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val trackBackdrop = rememberLayerBackdrop()
     val zeroFraction = SliderGeometry.zeroFraction(
         zeroValue,
         valueRange.start,
@@ -167,19 +171,22 @@ fun LiquidBubbleSlider(
                         )
                     }
                 }
-                LiquidBubbleGlassSliderThumb(
-                    modifier = Modifier.size(SliderGeometry.KNOB_DIAMETER_DP.dp),
-                    isPressed = held,
-                    enabled = enabled,
-                    lightTheme = lightTheme,
-                )
+                CompositionLocalProvider(LocalSliderTrackBackdrop provides trackBackdrop) {
+                    LiquidBubbleGlassSliderThumb(
+                        modifier = Modifier.size(SliderGeometry.KNOB_DIAMETER_DP.dp),
+                        isPressed = held,
+                        enabled = enabled,
+                        lightTheme = lightTheme,
+                    )
+                }
             }
         },
         track = { state ->
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(28.dp),
+                    .height(28.dp)
+                    .layerBackdrop(trackBackdrop),
             ) {
                 val range = state.valueRange
                 val fraction = SliderGeometry.fraction(state.value, range.start, range.endInclusive)

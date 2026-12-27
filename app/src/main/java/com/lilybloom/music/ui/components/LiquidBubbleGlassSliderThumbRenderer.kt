@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +25,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.backdrop.Backdrop
 import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
+import com.lilybloom.music.ui.components.backdrop.backdrops.emptyBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
 import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
@@ -33,6 +36,14 @@ import com.lilybloom.music.ui.player.LiquidBubbleGlassSliderInteraction
 import com.lilybloom.music.ui.player.LocalLiquidGlassSliderEnabled
 import com.lilybloom.music.ui.player.drawPlainSliderKnob
 import com.lilybloom.music.ui.rememberIsForeground
+
+/**
+ * The slider track's own backdrop, provided by LiquidBubbleSlider. The thumb
+ * must never sample LocalAppBackdrop: the page recording that backdrop is an
+ * ancestor of every slider, so sampling it closes a RenderNode cycle and
+ * force-closes on press. The track is a sibling, so it is safe to refract.
+ */
+internal val LocalSliderTrackBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /**
  * Android-only thumb renderer. The shared slider owns gesture/value geometry;
@@ -62,7 +73,7 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
     )
 
     val lightTheme = interaction.lightTheme
-    val backdrop = LocalAppBackdrop.current
+    val backdrop = LocalSliderTrackBackdrop.current ?: emptyBackdrop()
     val context = LocalContext.current
     val foreground = rememberIsForeground()
     val runtimeShaderAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -117,11 +128,11 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
         quality == 1 -> 32L
         else -> 16L
     }
-    val glassAlpha = if (lightTheme) 0.42f else 0.06f
+    val glassAlpha = if (lightTheme) 0.50f else 0.18f
     val rimColor = if (lightTheme) {
-        Color.Black.copy(alpha = 0.14f * press)
+        Color.Black.copy(alpha = 0.30f * press)
     } else {
-        Color.White.copy(alpha = 0.22f * press)
+        Color.White.copy(alpha = 0.45f * press)
     }
     val effects: BackdropEffectScope.() -> Unit = {
         if (runtimeShaderAvailable && !glassPerformance) {
@@ -162,8 +173,8 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
         }
     }
 
-    val pillWidth = 18.dp + 12.dp * press
-    val pillHeight = 18.dp + 2.dp * press
+    val pillWidth = 18.dp + 16.dp * press
+    val pillHeight = 18.dp + 4.dp * press
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
