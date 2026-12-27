@@ -2846,6 +2846,6 @@
     <string name="campur_sambung">Sambung</string>
     <string name="campur_sambung_subtitle">Sambung enchaîne en douceur vers le titre suivant</string>
     <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk joue les deux titres ensemble, puis l'ancien se termine</string>
+    <string name="campur_tumpuk_subtitle">Tumpuk joue les deux titres ensemble, puis l\'ancien se termine</string>
     <string name="campur_duration">Durée</string>
 </resources>
