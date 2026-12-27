@@ -19,15 +19,23 @@ import com.lilybloom.music.playback.smart.VersionAudioAligner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.TimeoutCancellationException
 
 internal fun MusicVideoEngine.load(
     videoId: String,
     requireExactCap: Boolean = false,
     exactCap: Int? = null,
+    recovery: VideoRecoveryRequest? = null,
 ) {
-    if (!requireExactCap && activatePreparedVideo(videoId)) return
+    // A recovery load replaces a failed source; it must never
+    // activate the prepared source that just errored.
+    if (!requireExactCap && recovery == null && activatePreparedVideo(videoId)) return
+    if (recovery?.retainVisual == true) captureRetainedVisual(videoId, recovery.cap)
     oneTimeSongChanged(videoId)
-    val cap = exactCap?.coerceAtLeast(BASE_VIDEO_HEIGHT) ?: capFor(videoId)
+    val cap = recovery?.cap
+        ?: exactCap?.coerceAtLeast(BASE_VIDEO_HEIGHT)
+        ?: capFor(videoId)
     // Foreground ownership is claimed before unload, so a preparation
     // continuation that runs first after the shared fetch yields
     // instead of unloading this generation or installing paused.
@@ -43,7 +51,7 @@ internal fun MusicVideoEngine.load(
         ),
     )
     loadSourceClaim = claim
-    unload(preserveOwnership = claim)
+    unload(preserveOwnership = claim, retainVisual = recovery?.retainVisual == true)
     val generation = loadGeneration
     if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
     loadedId = videoId
@@ -64,8 +72,27 @@ internal fun MusicVideoEngine.load(
     diag(videoId, "resolving", "asking InnerTubeX for a video stream")
     loadJob = scope.launch {
         val stream = try {
-            reusableCachedStream(videoId, cap)
-                ?: resolveSingleFlight(videoId, cap).await()
+            if (recovery != null) {
+                // Recovery holding a retained visual is bounded: a
+                // resolve that never lands settles on artwork below
+                // instead of freezing the last frame forever.
+                withTimeout(VIDEO_RECOVERY_RESOLVE_TIMEOUT_MS) {
+                    reusableCachedStream(videoId, cap)
+                        ?: resolveSingleFlight(videoId, cap).await()
+                }
+            } else {
+                reusableCachedStream(videoId, cap)
+                    ?: resolveSingleFlight(videoId, cap).await()
+            }
+        } catch (e: TimeoutCancellationException) {
+            if (generation != loadGeneration || !sourceOwnership.isCurrent(claim)) {
+                return@launch
+            }
+            TrackLog.w(TAG, "video: recovery resolve timed out; showing artwork", about = videoId)
+            diag(videoId, "recovery-timeout", "resolve exceeded ${VIDEO_RECOVERY_RESOLVE_TIMEOUT_MS}ms")
+            loadedId = null
+            giveUp(videoId)
+            return@launch
         } catch (e: CancellationException) {
             throw e
         } catch (e: StreamResolveException) {
@@ -93,6 +120,7 @@ internal fun MusicVideoEngine.load(
             loadedId = null
             if (e.reason != StreamResolveException.Reason.NETWORK) {
                 sourceOwnership.invalidatePending(videoId)
+                clearRetainedVisual(videoId)
                 rememberNoPicture(videoId)
             } else if (networkRetried.add(videoId)) {
                 TrackLog.w(TAG, "video: resolve hit the network; retrying once", about = videoId)
@@ -101,10 +129,11 @@ internal fun MusicVideoEngine.load(
                     loadedId == null && surfaces.isNotEmpty() &&
                     rawWanted()?.videoId == videoId
                 ) {
-                    load(videoId)
+                    load(videoId, recovery = recovery)
                 }
             } else {
                 sourceOwnership.invalidatePending(videoId)
+                clearRetainedVisual(videoId)
                 _unavailable.value = _unavailable.value + videoId
             }
             return@launch
@@ -123,6 +152,7 @@ internal fun MusicVideoEngine.load(
             diag(videoId, "resolve-error", "${e.javaClass.simpleName}: ${e.message}")
             loadedId = null
             sourceOwnership.invalidatePending(videoId)
+            clearRetainedVisual(videoId)
             _unavailable.value = _unavailable.value + videoId
             return@launch
         }
@@ -141,6 +171,7 @@ internal fun MusicVideoEngine.load(
             )
             diag(videoId, "no-format", "stream=${stream != null} aspect=${stream?.aspect} height=${stream?.height}")
             sourceOwnership.invalidatePending(videoId)
+            clearRetainedVisual(videoId)
             rememberNoPicture(videoId)
             loadedId = null
             return@launch
@@ -156,6 +187,9 @@ internal fun MusicVideoEngine.load(
             sourceOwnership.markInstalled(claim, generation)
         } else {
             sourceOwnership.release(claim)
+            // A recovery that cannot even prepare settles on stable
+            // artwork instead of holding the retained frame forever.
+            if (recovery != null) giveUp(videoId)
         }
     }
 }
@@ -568,8 +602,17 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                         about = videoId,
                     )
                     // Cached heights stay: the step-down load joins the
-                    // held stream instead of resolving again.
-                    load(videoId)
+                    // held stream instead of resolving again. A frame
+                    // that already rendered stays up as retained
+                    // visual until the replacement frame lands.
+                    load(
+                        videoId,
+                        recovery = VideoRecoveryRequest(
+                            cap = cap,
+                            retainVisual = _shownVideoId.value == videoId ||
+                                _retainedVisual.value?.videoId == videoId,
+                        ),
+                    )
                     return@launch
                 }
                 WatchdogAction.RetryFresh -> {
@@ -580,7 +623,14 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                         about = videoId,
                     )
                     streams.remove(videoId to loadedCap)
-                    load(videoId)
+                    load(
+                        videoId,
+                        recovery = VideoRecoveryRequest(
+                            cap = loadedCap.coerceAtLeast(1),
+                            retainVisual = _shownVideoId.value == videoId ||
+                                _retainedVisual.value?.videoId == videoId,
+                        ),
+                    )
                     return@launch
                 }
                 WatchdogAction.GiveUp -> {
@@ -638,10 +688,66 @@ internal fun MusicVideoEngine.removeStreams(videoId: String) {
     streams.keys.removeAll { it.first == videoId }
 }
 
+/**
+ * Holds the last rendered frame over the surface while recovery
+ * resolves and prepares its replacement. Capture happens before the
+ * recovery unload; an existing retained frame is never recaptured
+ * from a surface that may already be black. A null bitmap retains
+ * artwork as the visual instead.
+ */
+internal fun MusicVideoEngine.captureRetainedVisual(videoId: String, cap: Int) {
+    val existing = _retainedVisual.value
+    if (existing?.videoId == videoId &&
+        (existing.bitmap != null || _shownVideoId.value != videoId)
+    ) {
+        return
+    }
+    // Only the surface that confirmed a frame can supply the last
+    // frame; a fresh surface may still be black, and artwork is the
+    // retained visual then.
+    val view = _frameOn.value?.takeIf { _shownVideoId.value == videoId }
+    val bitmap = view?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }
+        ?.let { texture ->
+            val scale = minOf(1f, 720f / maxOf(texture.width, texture.height))
+            try {
+                texture.getBitmap(
+                    (texture.width * scale).toInt().coerceAtLeast(1),
+                    (texture.height * scale).toInt().coerceAtLeast(1),
+                )
+            } catch (failure: Exception) {
+                TrackLog.w(TAG, "video: retained frame capture failed", about = videoId)
+                null
+            }
+        }
+    _retainedVisual.value = RetainedVideoVisual(
+        videoId = videoId,
+        bitmap = bitmap,
+        aspect = _aspect.value,
+        cap = cap,
+    )
+    recordPreparation(
+        VideoReadiness.BUFFERING,
+        "recovery-visual-retained",
+        "bitmap=${bitmap != null} cap=${cap}p",
+        officialVideoId = videoId,
+        cap = cap,
+    )
+}
+
+/** Terminal verdict or replacement frame: the retained visual ends. */
+internal fun MusicVideoEngine.clearRetainedVisual(videoId: String? = null) {
+    val retained = _retainedVisual.value ?: return
+    if (videoId == null || retained.videoId == videoId) {
+        _retainedVisual.value = null
+    }
+}
+
 internal fun MusicVideoEngine.unload(
     preserveOwnership: VideoSourceClaim? = null,
     clearPendingOwnership: Boolean = false,
+    retainVisual: Boolean = false,
 ) {
+    if (!retainVisual) clearRetainedVisual()
     sourceOwnership.clearCurrent(
         preserve = preserveOwnership,
         clearPending = clearPendingOwnership,
@@ -671,8 +777,10 @@ internal fun MusicVideoEngine.unload(
     loadedCap = 0
     _shownVideoId.value = null
     _frameOn.value = null
-    _aspect.value = 16f / 9f
-    _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
+    if (!retainVisual) {
+        _aspect.value = 16f / 9f
+        _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
+    }
     player?.let {
         it.stop()
         it.clearMediaItems()

@@ -77,6 +77,9 @@ object MusicVideoEngine {
     internal var preparationSourceClaim: VideoSourceClaim? = null
     internal var loadSourceClaim: VideoSourceClaim? = null
 
+    /** Bounded non-refusal recovery attempts per video, reset on a frame. */
+    internal val recoveryAttempts = HashMap<String, Int>()
+
     /** Eager alignment for the prepared pair; see the preparation coordinator. */
     internal val alignmentDiagnostics = AlignmentDiagnostics()
     internal var alignmentPair: Pair<String, String>? = null
@@ -231,6 +234,14 @@ object MusicVideoEngine {
 
     /** The video given up on, so the player shows artwork instead of loading forever. */
     val unavailable: StateFlow<Set<String>> = _unavailable.asStateFlow()
+
+    /**
+     * Last rendered frame held over the surface during error
+     * recovery, until the replacement's first frame or a terminal
+     * verdict. A null bitmap means artwork is the retained visual.
+     */
+    internal val _retainedVisual = MutableStateFlow<RetainedVideoVisual?>(null)
+    val retainedVisual: StateFlow<RetainedVideoVisual?> = _retainedVisual.asStateFlow()
 
     internal val _diagnostics = MutableStateFlow<MusicVideoDiagnosticsUi?>(null)
 
@@ -429,26 +440,63 @@ object MusicVideoEngine {
                     generateSequence<Throwable>(error) { it.cause }.drop(1)
                         .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
             )
+            val hadRenderedFrame = _shownVideoId.value == id ||
+                _retainedVisual.value?.videoId == id
+            val refusal = isRefusal(error)
+            val profile = loadedProfile
+            var refusalProfilesRemaining = false
+            if (profile != null && refusal) {
+                val skip = refused.getOrPut(id) { HashSet() }
+                refusalProfilesRemaining = skip.add(profile) &&
+                    skip.size <= MAX_REFUSED_CLIENTS
+            }
+            val plan = videoRecoveryPlan(
+                errorClass = classifyVideoError(error.errorCode, refusal),
+                loadedCap = loadedCap,
+                ladder = LADDER,
+                recoveryAttempts = recoveryAttempts[id] ?: 0,
+                hadRenderedFrame = hadRenderedFrame,
+                refusalProfilesRemaining = refusalProfilesRemaining,
+            )
+            recordPreparation(
+                VideoReadiness.FAILED,
+                "player-error-recovery",
+                "class=${plan.errorClass} action=${plan.action} cap=${plan.cap}p " +
+                    "attempts=${recoveryAttempts[id] ?: 0} hadFrame=$hadRenderedFrame " +
+                    "retainVisual=${plan.retainVisual}",
+                officialVideoId = id,
+                cap = plan.cap,
+            )
             removeStreams(id)
             oneTimeFailed()
-            val profile = loadedProfile
-            if (profile != null && isRefusal(error)) {
-                val skip = refused.getOrPut(id) { HashSet() }
-                if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
-                    TrackLog.w(TAG, "video: $profile refused; asking the next client", about = id)
-                    InnerTubeXResolver.onVideoRefused()
-                    load(id)
-                    return
+            when (plan.action) {
+                VideoRecoveryAction.GIVE_UP -> giveUp(id)
+                VideoRecoveryAction.RETRY_SAME_CAP,
+                VideoRecoveryAction.STEP_DOWN,
+                -> {
+                    if (refusal && refusalProfilesRemaining) {
+                        TrackLog.w(
+                            TAG,
+                            "video: $profile refused; asking the next client",
+                            about = id,
+                        )
+                        InnerTubeXResolver.onVideoRefused()
+                    } else {
+                        recoveryAttempts[id] = (recoveryAttempts[id] ?: 0) + 1
+                    }
+                    if (plan.action == VideoRecoveryAction.STEP_DOWN) {
+                        stepDown[id] = plan.cap
+                        TrackLog.w(TAG, "video: stepping down to ${plan.cap}p", about = id)
+                    }
+                    // Same cap or controlled step-down only; the
+                    // retained visual stays until the replacement
+                    // frame lands or recovery settles on artwork.
+                    load(
+                        id,
+                        recovery = VideoRecoveryRequest(plan.cap, plan.retainVisual),
+                    )
                 }
             }
-            val nextCap = LADDER.firstOrNull { it < loadedCap }
-            if (nextCap != null && (stepDown[id] ?: Int.MAX_VALUE) > nextCap) {
-                stepDown[id] = nextCap
-                TrackLog.w(TAG, "video: stepping down to ${nextCap}p", about = id)
-                load(id)
-                return
-            }
-            giveUp(id)
         }
     }
 

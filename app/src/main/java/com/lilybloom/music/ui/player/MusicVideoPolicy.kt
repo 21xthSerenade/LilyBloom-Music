@@ -71,6 +71,8 @@ internal fun MusicVideoEngine.forgetVerdict(id: String) {
     noPicture -= id
     watchdogRetried.remove(id)
     networkRetried.remove(id)
+    recoveryAttempts.remove(id)
+    clearRetainedVisual(id)
     if (id in _unavailable.value) _unavailable.value = _unavailable.value - id
 }
 
@@ -79,6 +81,7 @@ internal fun MusicVideoEngine.giveUp(id: String) {
     val prior = _diagnostics.value?.takeIf { it.videoId == id }
     diag(id, "give-up", "artwork fallback after [${prior?.stage}] ${prior?.detail}")
     rememberNoPicture(id)
+    clearRetainedVisual(id)
     unload(clearPendingOwnership = true)
 }
 

@@ -215,6 +215,9 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     }
     _frameOn.value = surface.view
     _shownVideoId.value = id
+    // Replacement frame is real: retained visual and recovery budget end.
+    clearRetainedVisual(id)
+    recoveryAttempts.remove(id)
     recordPreparation(
         VideoReadiness.FIRST_FRAME_RENDERED,
         "first-frame-rendered",
@@ -255,6 +258,10 @@ internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlay
     val surface = topSurface()?.takeIf { it.view === view } ?: return
     if (firstFrameGate.isConfirmed(generation, surface.attachmentId)) {
         _frameOn.value = view
+        loadedId?.let {
+            clearRetainedVisual(it)
+            recoveryAttempts.remove(it)
+        }
         if (watchdogAttachmentId != surface.attachmentId) {
             watchdogJob?.cancel()
             watchdogJob = null
