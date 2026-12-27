@@ -109,14 +109,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -202,11 +200,7 @@ internal fun GlassStageQueueColumn(
     style: GlassStageStyle = GlassStageStyle.Liquid,
     modifier: Modifier = Modifier,
 ) {
-    val textShadow = if (style == GlassStageStyle.DarkLiquid) {
-        Shadow(Color.Black.copy(alpha = 0.74f), Offset(0f, 2f), 9f)
-    } else {
-        glassStageTextShadow
-    }
+    val ink = glassStageInk(style, brightFrost = true)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val listState = rememberLazyListState()
         LaunchedEffect(queueIndex) {
@@ -229,7 +223,7 @@ internal fun GlassStageQueueColumn(
                 val current = index == queueIndex
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .background(if (current) Color.White.copy(alpha = 0.20f) else Color.Transparent)
+                        .background(if (current) ink.copy(alpha = 0.14f) else Color.Transparent)
                         .clickable { onJumpTo(index) }
                         .padding(7.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -238,11 +232,11 @@ internal fun GlassStageQueueColumn(
                     AsyncImage(rememberGlassArtRequest(GlassStageArtworkPolicy.coverUrl(item, 192), 192), null, contentScale = ContentScale.Crop,
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)))
                     Column(Modifier.weight(1f)) {
-                        Text(item.title, color = Color.White, maxLines = 1,
+                        Text(item.title, color = ink, maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
-                        Text(item.artist, color = Color.White.copy(alpha = 0.72f), maxLines = 1,
+                        Text(item.artist, color = ink.copy(alpha = 0.72f), maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall)
                     }

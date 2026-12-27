@@ -432,9 +432,25 @@ internal fun GlassStageBase(
 }
 
 @Composable
-internal fun Modifier.glassStageSurface(style: GlassStageStyle, shape: RoundedCornerShape): Modifier {
+internal fun Modifier.glassStageSurface(
+    style: GlassStageStyle,
+    shape: RoundedCornerShape,
+    brightFrost: Boolean = false,
+): Modifier {
     val glassOn = LocalLiquidGlassEnabled.current
     return when {
+        // Bright photo: transparent white frost, blur at 10% strength.
+        style == GlassStageStyle.DarkLiquid && brightFrost && glassOn ->
+            liquidGlass(
+                shape,
+                surfaceTint = Color.White.copy(alpha = 0.48f),
+                material = GlassMaterial.FrostThin,
+                mode = LiquidGlassMaterialMode.BLURRED,
+                reach = LiquidGlassReach.BACKDROP_BLUR,
+            )
+        style == GlassStageStyle.DarkLiquid && brightFrost ->
+            background(Color.White.copy(alpha = 0.48f), shape)
+                .border(1.dp, Color.Black.copy(alpha = 0.10f), shape)
         style == GlassStageStyle.Liquid && glassOn ->
             liquidGlass(shape, surfaceTint = Color.Black.copy(alpha = 0.38f))
         style == GlassStageStyle.DarkLiquid && glassOn ->
@@ -456,8 +472,11 @@ internal fun Modifier.glassStageSurface(style: GlassStageStyle, shape: RoundedCo
 }
 
 @Composable
-internal fun glassStageInk(style: GlassStageStyle): Color =
-    if (style == GlassStageStyle.Default) MaterialTheme.colorScheme.onSurface else Color.White
+internal fun glassStageInk(style: GlassStageStyle, brightFrost: Boolean = false): Color = when {
+    style == GlassStageStyle.DarkLiquid && brightFrost -> Color(0xFF111111)
+    style == GlassStageStyle.Default -> MaterialTheme.colorScheme.onSurface
+    else -> Color.White
+}
 
 /** Sheet glass follows Appearance; off is flat surface. */
 @Composable

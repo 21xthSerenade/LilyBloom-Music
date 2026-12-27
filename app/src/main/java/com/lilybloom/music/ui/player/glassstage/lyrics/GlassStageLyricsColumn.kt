@@ -68,6 +68,7 @@ internal fun GlassStageCurrentLyricLine(
     positionState: State<ReadOnlyPlaybackPosition>,
     isPlaying: Boolean,
     textShadow: Shadow,
+    ink: Color,
     nextLineStartMs: Long?,
     mapping: LyricTimelineMapping = LyricTimelineMapping.Identity,
     speed: Float = 1f,
@@ -79,6 +80,7 @@ internal fun GlassStageCurrentLyricLine(
         style = glassCurrentLyricStyle(MaterialTheme.typography.titleLarge)
             .copy(shadow = textShadow),
         nextLineStartMs = nextLineStartMs,
+        color = ink,
         modifier = Modifier.fillMaxWidth(),
         mapping = mapping,
         speed = speed,
@@ -98,8 +100,9 @@ internal fun GlassStageLyricsColumn(
     modifier: Modifier = Modifier,
 ) {
     val policy = rememberVisualPerformancePolicy()
+    val ink = glassStageInk(style, brightFrost = true)
     val textShadow = if (style == GlassStageStyle.DarkLiquid) {
-        Shadow(Color.Black.copy(alpha = 0.74f), Offset(0f, 2f), 9f)
+        Shadow(Color.White.copy(alpha = 0.35f), Offset(0f, 1f), 5f)
     } else {
         glassStageTextShadow
     }
@@ -110,19 +113,19 @@ internal fun GlassStageLyricsColumn(
                 // Still looking: loading, not "no lyrics".
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(
-                        Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp,
+                        Modifier.size(22.dp), color = ink, strokeWidth = 2.dp,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         stringResource(R.string.floating_lyrics_loading),
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = ink.copy(alpha = 0.85f),
                         style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
                     )
                 }
             } else {
                 Text(
                     stringResource(R.string.glass_stage_no_lyrics),
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = ink.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.bodyLarge.copy(shadow = textShadow),
                 )
             }
@@ -326,6 +329,7 @@ internal fun GlassStageLyricsColumn(
                             positionState = positionState,
                             isPlaying = isPlaying,
                             textShadow = textShadow,
+                            ink = ink,
                             nextLineStartMs = pairs.getOrNull(index + 1)?.first?.timeMs,
                             mapping = lyricMapping,
                             speed = playbackSpeed,
@@ -333,7 +337,7 @@ internal fun GlassStageLyricsColumn(
                     } else {
                         Text(
                             line.text,
-                            color = Color.White,
+                            color = ink,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 shadow = textShadow,
                                 lineHeight = 23.sp,
@@ -347,7 +351,7 @@ internal fun GlassStageLyricsColumn(
                     if (sub != null) {
                         Text(
                             sub,
-                            color = Color.White.copy(alpha = if (current) 0.85f else 0.55f),
+                            color = ink.copy(alpha = if (current) 0.85f else 0.55f),
                             style = MaterialTheme.typography.bodySmall.copy(
                                 shadow = textShadow, lineHeight = 18.sp,
                             ),

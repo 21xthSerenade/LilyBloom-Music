@@ -96,7 +96,7 @@ internal fun GlassStagePanel(
             .then(
                 if (brightPanel) {
                     // Bright photo: blur like the song card, no flat box.
-                    Modifier.glassStageSurface(style, RoundedCornerShape(28.dp))
+                    Modifier.glassStageSurface(style, RoundedCornerShape(28.dp), brightFrost = true)
                 } else {
                     Modifier
                 },

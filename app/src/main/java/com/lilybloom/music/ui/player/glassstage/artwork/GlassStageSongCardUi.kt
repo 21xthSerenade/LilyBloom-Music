@@ -71,7 +71,7 @@ internal fun GlassStageSongCard(
     onModeMenu: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val ink = glassStageInk(style)
+    val ink = glassStageInk(style, brightFrost = true)
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     // Progress keeps its own duration while only the artwork swaps mode.
     var stableDurationMs by remember { mutableLongStateOf(durationMs) }
@@ -98,7 +98,7 @@ internal fun GlassStageSongCard(
         }
     }
     BoxWithConstraints(
-        modifier.glassStageSurface(style, RoundedCornerShape(26.dp)),
+        modifier.glassStageSurface(style, RoundedCornerShape(26.dp), brightFrost = true),
     ) {
         val density = LocalDensity.current
         val compactHeight = maxHeight < 400.dp || density.fontScale > 1.2f
@@ -135,7 +135,7 @@ internal fun GlassStageSongCard(
                 pendingIsVideo = pendingIsVideo,
                 videoBuffering = videoBuffering,
                 bufferedPercentage = bufferedPercentage,
-                ink = ink,
+                ink = glassStageInk(style),
                 style = style,
                 videoControls = videoControls,
                 onVideoControlsChange = { videoControls = it },

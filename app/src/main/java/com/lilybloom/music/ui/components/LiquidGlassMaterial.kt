@@ -44,6 +44,7 @@ enum class GlassMaterial(val blurScale: Float, val dimAmount: Float,
     Regular(1f, 0f, true, 1f),
     Clear(0.35f, 0.16f, false, 1.2f),
     StrongDark(1.7f, 0.18f, false, 1.1f),
+    FrostThin(0.10f, 0f, false, 1f),
 }
 
 /** The hairline along a bar's edge, and what stands in for the glass rim wherever the. */
