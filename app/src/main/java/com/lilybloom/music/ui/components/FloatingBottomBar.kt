@@ -49,7 +49,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -224,6 +223,7 @@ fun FloatingBottomBar(
                         mergeSize = Size(tabWidthPx, rowSize.height.toFloat()),
                         mode = LiquidGlassMaterialMode.FULL_LENS,
                         reach = LiquidGlassReach.PRESS_LENS,
+                        dispersionScale = 0f,
                     )
                 } else {
                     Modifier.optimizedHazeEffect(
@@ -268,10 +268,9 @@ fun FloatingBottomBar(
                         alpha = 1f - 0.45f * bubbleGrow.value))
                     .border(
                         width = (0.5f + 1.5f * bubbleGrow.value).dp,
-                        brush = Brush.sweepGradient(listOf(
-                            Color(0xFFFF5F6D), Color(0xFFFFC371),
-                            Color(0xFF7CFFB2), Color(0xFF5FD4FF),
-                            Color(0xFFB28DFF), Color(0xFFFF5F6D))),
+                        color = MaterialTheme.colorScheme.onSurface.copy(
+                            alpha = 0.14f + 0.18f * bubbleGrow.value,
+                        ),
                         shape = pillShape,
                     ),
             )

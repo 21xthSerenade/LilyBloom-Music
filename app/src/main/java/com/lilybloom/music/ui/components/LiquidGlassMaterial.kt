@@ -151,6 +151,7 @@ fun Modifier.liquidGlass(
     mode: LiquidGlassMaterialMode = LiquidGlassMaterialMode.FULL_LENS,
     reach: LiquidGlassReach = LiquidGlassReach.FULL_REFRACTION,
     paneParams: LiquidGlassPaneParams = LiquidGlassPaneParams(),
+    dispersionScale: Float = 1f,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -252,7 +253,7 @@ fun Modifier.liquidGlass(
         liveExport -> 0.12f
         staticCache -> GlassGovernor.dispersion() * 0.6f
         else -> GlassGovernor.dispersion()
-    }
+    } * dispersionScale.coerceIn(0f, 1f)
     val effects: BackdropEffectScope.() -> Unit =
         remember(lensHeightPx, lensAmountPx, hasLens, staticCache, material, press,
             touch, mergeCenter, mergeSize, resolutionScale, governorDispersion, weakTier, governorQuality, liveExport, effectiveMode, paneParams, edgeWidthPx) {

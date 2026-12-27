@@ -25,9 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -106,7 +104,7 @@ internal fun GlassSelectionPill(
                     qwea0Lens(
                         bevel = LENS_HEIGHT.toPx(),
                         refract = LENS_AMOUNT.toPx() * motion.material,
-                        dispersion = 0.45f * motion.material,
+                        dispersion = 0f,
                         lightDir = GlassLight.dir,
                         specStrength = 1.2f * motion.material,
                         adaptiveTint = false,
@@ -167,30 +165,9 @@ internal fun GlassSelectionPill(
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
                 style = Stroke(width = 1.dp.toPx()),
             )
-            // Same seven-arc language as the slider thumb, top-right only.
-            val corner = Offset(size.width - radius, radius)
-            PILL_DISPERSION_COLORS.forEachIndexed { index, color ->
-                val arcRadius = radius * (0.88f + index * 0.035f)
-                drawArc(
-                    color = color.copy(alpha = material * (0.92f - index * 0.075f)),
-                    startAngle = -82f + index * 2.2f,
-                    sweepAngle = 64f,
-                    useCenter = false,
-                    topLeft = corner - Offset(arcRadius, arcRadius),
-                    size = Size(arcRadius * 2f, arcRadius * 2f),
-                    style = Stroke(width = 1.35.dp.toPx(), cap = StrokeCap.Round),
-                    blendMode = BlendMode.Screen,
-                )
-            }
         }
     }
 }
-
-private val PILL_DISPERSION_COLORS = listOf(
-    Color(0xFFFF5F6D), Color(0xFFFFB35C), Color(0xFFFFE66D),
-    Color(0xFF7CFFB2), Color(0xFF5FD4FF), Color(0xFF7C8CFF),
-    Color(0xFFD28CFF),
-)
 
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
