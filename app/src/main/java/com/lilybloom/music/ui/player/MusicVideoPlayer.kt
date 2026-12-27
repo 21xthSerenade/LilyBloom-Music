@@ -175,6 +175,9 @@ object MusicVideoEngine {
     internal var watchdogGeneration = -1
     internal var watchdogAttachmentId: Long? = null
 
+    /** Last Audio master clock identity recorded in diagnostics. */
+    internal var lastAudioClockDiagnosticKey: String? = null
+
     init {
         scope.launch {
             InnerTubeXResolver.sessionGeneration.drop(1).collect {
@@ -454,7 +457,16 @@ object MusicVideoEngine {
         this.controller?.removeListener(controllerListener)
         this.controller = controller
         controller?.addListener(controllerListener)
-        _playing.value = controller?.isPlaying == true
+        val clock = audioMasterClock()
+        _playing.value = clock.isPlaying
+        recordAudioClockDiagnostic(
+            clock,
+            if (controller != null) {
+                "audio-controller-attached"
+            } else {
+                "audio-controller-detached"
+            },
+        )
         refresh()
     }
 

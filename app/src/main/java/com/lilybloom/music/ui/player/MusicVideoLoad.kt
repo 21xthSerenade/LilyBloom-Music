@@ -16,7 +16,6 @@ import com.lilybloom.music.data.model.VersionTimeMap
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.playback.alignmentHoldMs
 import com.lilybloom.music.playback.smart.VersionAudioAligner
-import com.lilybloom.music.playback.toSong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -34,7 +33,7 @@ internal fun MusicVideoEngine.load(
     loadedId = videoId
     val cap = exactCap?.coerceAtLeast(BASE_VIDEO_HEIGHT) ?: capFor(videoId)
     loadedCap = cap
-    controller?.currentMediaItem?.toSong()?.let { current ->
+    currentAudioSong()?.let { current ->
         AudioCache.noteVideo(
             current.copy(videoId = videoId, isVideo = true, isOfficialMusicVideo = true),
         )
@@ -159,37 +158,12 @@ internal fun MusicVideoEngine.buildVideoMediaSource(
 }
 
 /**
- * The Audio master clock. The controller is authoritative; the service
- * deck is only a fallback while no controller is attached, and never
- * when it disagrees with the controller about which track is current:
- * after a version swap it can still point at the stopped outgoing deck.
+ * The Audio master clock position, from the unified selection in
+ * MusicVideoSync: valid controller, else matching playback deck,
+ * else 0 with no clock. Audio stays master; no lyric refetch.
  */
-internal fun masterClockPositionMs(
-    controllerPositionMs: Long?,
-    playbackPositionMs: Long?,
-    playbackMatchesController: Boolean,
-): Long = when {
-    controllerPositionMs != null -> controllerPositionMs
-    playbackMatchesController -> playbackPositionMs ?: 0L
-    else -> 0L
-}.coerceAtLeast(0L)
-
-private fun MusicVideoEngine.playbackDeckMatchesController(): Boolean {
-    val deck = playbackPlayer ?: return false
-    if (deck.mediaItemCount == 0 ||
-        deck.playbackState == androidx.media3.common.Player.STATE_IDLE
-    ) {
-        return false
-    }
-    val controllerId = controller?.currentMediaItem?.mediaId ?: return true
-    return deck.currentMediaItem?.mediaId == controllerId
-}
-
-internal fun MusicVideoEngine.masterPositionMs(): Long = masterClockPositionMs(
-    controllerPositionMs = controller?.currentPosition,
-    playbackPositionMs = playbackPlayer?.currentPosition,
-    playbackMatchesController = playbackDeckMatchesController(),
-)
+internal fun MusicVideoEngine.masterPositionMs(): Long =
+    audioMasterClock().positionMs
 
 /** Musical position of the master clock in the candidate cut; may be negative. */
 internal fun musicalPositionMs(
@@ -207,17 +181,13 @@ internal fun musicalPositionMs(
  * official time map or the measured offset while the source cut is
  * still playing, raw once the target cut itself is the master.
  */
-internal fun MusicVideoEngine.musicalPositionMs(): Long {
-    val master = masterPositionMs()
+internal fun MusicVideoEngine.musicalPositionMs(clock: AudioMasterClock): Long {
+    val master = clock.positionMs
     val source = preparationSource ?: return master
     val candidate = preparationCandidate ?: return master
     if (source.videoId == candidate.videoId) return master
-    val current = (controller ?: playbackPlayer?.takeIf { playbackDeckMatchesController() })
-        ?.currentMediaItem?.toSong()
-    if (current != null && current.videoId == candidate.videoId && current.isVideo) {
-        return master
-    }
-    if (current != null && current.videoId != source.videoId) return master
+    if (clock.mediaId == candidate.videoId && clock.isVideo) return master
+    if (clock.mediaId != null && clock.mediaId != source.videoId) return master
     return musicalPositionMs(
         master,
         YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId),
@@ -225,16 +195,17 @@ internal fun MusicVideoEngine.musicalPositionMs(): Long {
     )
 }
 
+internal fun MusicVideoEngine.musicalPositionMs(): Long =
+    musicalPositionMs(audioMasterClock())
+
 /** How long the picture must hold its frame before the target content begins. */
-internal fun MusicVideoEngine.musicalHoldMs(): Long {
+internal fun MusicVideoEngine.musicalHoldMs(clock: AudioMasterClock): Long {
     val source = preparationSource ?: return 0L
     val candidate = preparationCandidate ?: return 0L
     if (source.videoId == candidate.videoId) return 0L
-    val current = (controller ?: playbackPlayer?.takeIf { playbackDeckMatchesController() })
-        ?.currentMediaItem?.toSong()
-    if (current != null && current.videoId == candidate.videoId && current.isVideo) return 0L
-    if (current != null && current.videoId != source.videoId) return 0L
-    val master = masterPositionMs()
+    if (clock.mediaId == candidate.videoId && clock.isVideo) return 0L
+    if (clock.mediaId != null && clock.mediaId != source.videoId) return 0L
+    val master = clock.positionMs
     val officialMap = YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
     if (officialMap != null) return officialMap.holdMsAt(master)
     val cached = VersionAudioAligner.getCachedOffsetMs(source.videoId, candidate.videoId)
@@ -242,8 +213,11 @@ internal fun MusicVideoEngine.musicalHoldMs(): Long {
     return alignmentHoldMs(master, cached)
 }
 
-internal fun MusicVideoEngine.audioPositionMs(): Long {
-    val musical = musicalPositionMs()
+internal fun MusicVideoEngine.musicalHoldMs(): Long =
+    musicalHoldMs(audioMasterClock())
+
+internal fun MusicVideoEngine.audioPositionMs(clock: AudioMasterClock): Long {
+    val musical = musicalPositionMs(clock)
     if (musical >= 0L) return musical
     // Before the target content begins, hold the segment's first frame
     // instead of locking the picture to a playing position 0.
@@ -251,24 +225,23 @@ internal fun MusicVideoEngine.audioPositionMs(): Long {
     val candidate = preparationCandidate
     if (source != null && candidate != null) {
         YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
-            ?.let { return it.holdPositionMsAt(masterPositionMs()) }
+            ?.let { return it.holdPositionMsAt(clock.positionMs) }
     }
     return 0L
 }
 
+internal fun MusicVideoEngine.audioPositionMs(): Long =
+    audioPositionMs(audioMasterClock())
+
 internal fun MusicVideoEngine.audioDurationMs(): Long =
-    (controller?.duration
-        ?: playbackPlayer?.takeIf { playbackDeckMatchesController() }?.duration
-        ?: 0L).takeIf { it > 0L } ?: 0L
+    audioMasterClock().durationMs
 
 internal fun MusicVideoEngine.audioIsPlaying(): Boolean =
-    controller?.isPlaying
-        ?: (playbackDeckMatchesController() && playbackPlayer?.isPlaying == true)
+    audioMasterClock().isPlaying
 
 internal fun MusicVideoEngine.audioBuffering(): Boolean =
-    controller?.playbackState == androidx.media3.common.Player.STATE_BUFFERING ||
-        (playbackDeckMatchesController() &&
-            playbackPlayer?.playbackState == androidx.media3.common.Player.STATE_BUFFERING)
+    audioMasterClock().playbackState ==
+        androidx.media3.common.Player.STATE_BUFFERING
 
 /** Sets the one ExoPlayer on [stream]; eager preparation stays paused. */
 internal fun MusicVideoEngine.prepareResolvedStream(

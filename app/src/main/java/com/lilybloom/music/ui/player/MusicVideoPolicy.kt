@@ -10,7 +10,6 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.playback.MusicOnlyPlayback
-import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.ui.player.MusicVideoDiagnosticsUi
 
 internal fun MusicVideoEngine.sourceIsCurrent(): Boolean =
@@ -24,7 +23,7 @@ internal fun MusicVideoEngine.diag(videoId: String, stage: String, detail: Strin
         triedFormats.clear()
     }
     val exo = player
-    val title = controller?.currentMediaItem?.mediaMetadata?.title
+    val title = currentAudioSong()?.title
     val text = buildString {
         append(detail)
         append("\napp=").append(BuildConfig.VERSION_NAME)
@@ -83,9 +82,9 @@ internal fun MusicVideoEngine.giveUp(id: String) {
     unload()
 }
 
-/** The track the picture should be of, before this play's verdict: the controller's. */
+/** The track the picture should be of, before this play's verdict. */
 internal fun MusicVideoEngine.rawWanted(): Song? {
-    val song = controller?.currentMediaItem?.toSong() ?: return null
+    val song = currentAudioSong() ?: return null
     if (!song.isVideo) return null
     if (!MusicOnlyPlayback.showsPicture(song.videoId)) {
         diag(song.videoId, "blocked-toggle", "Replace videos with tracks is holding this video as audio")

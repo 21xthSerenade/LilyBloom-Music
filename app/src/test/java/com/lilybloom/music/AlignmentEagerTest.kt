@@ -10,7 +10,10 @@ import com.lilybloom.music.ui.player.AlignmentDiagnostics
 import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
-import com.lilybloom.music.ui.player.masterClockPositionMs
+import androidx.media3.common.Player
+import com.lilybloom.music.ui.player.AudioClockSnapshot
+import com.lilybloom.music.ui.player.AudioMasterClockSource
+import com.lilybloom.music.ui.player.selectAudioMasterClock
 import com.lilybloom.music.ui.player.musicalPositionMs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,13 +102,73 @@ class AlignmentEagerTest {
     }
 
     @Test
-    fun `stale outgoing deck never wins over the controller clock`() {
-        // Controller at 42s, stale stopped deck at 0: master is 42s.
-        assertEquals(42_000L, masterClockPositionMs(42_000L, 0L, playbackMatchesController = false))
-        assertEquals(42_000L, masterClockPositionMs(42_000L, 0L, playbackMatchesController = true))
-        // No controller: only a validated deck is trusted.
-        assertEquals(42_000L, masterClockPositionMs(null, 42_000L, playbackMatchesController = true))
-        assertEquals(0L, masterClockPositionMs(null, 42_000L, playbackMatchesController = false))
+    fun `valid controller wins and matching deck is the fallback clock`() {
+        fun snapshot(
+            mediaId: String?,
+            positionMs: Long,
+            state: Int = Player.STATE_READY,
+            playing: Boolean = true,
+        ) = AudioClockSnapshot(
+            mediaId = mediaId,
+            positionMs = positionMs,
+            isPlaying = playing,
+            speed = 1.25f,
+            durationMs = 180_000L,
+            playbackState = state,
+        )
+        // Controller at 42s, stale outgoing deck at 0: controller wins.
+        val controllerClock = selectAudioMasterClock(
+            controller = snapshot("audio", 42_000L),
+            playbackDeck = snapshot("stale", 0L),
+            expectedMediaIds = setOf("audio", "official"),
+        )
+        assertEquals(AudioMasterClockSource.CONTROLLER, controllerClock.source)
+        assertEquals(42_000L, controllerClock.positionMs)
+        assertEquals("audio", controllerClock.controllerMediaId)
+        assertEquals("stale", controllerClock.playbackDeckMediaId)
+        // No controller: a deck matching the expected source is trusted,
+        // with its own playing state and speed for sync.
+        val deckClock = selectAudioMasterClock(
+            controller = null,
+            playbackDeck = snapshot("audio", 42_000L),
+            expectedMediaIds = setOf("audio", "official"),
+        )
+        assertEquals(AudioMasterClockSource.PLAYBACK_DECK, deckClock.source)
+        assertEquals(42_000L, deckClock.positionMs)
+        assertTrue(deckClock.isPlaying)
+        assertEquals(1.25f, deckClock.speed)
+        // An idle controller does not block a matching deck.
+        assertEquals(
+            AudioMasterClockSource.PLAYBACK_DECK,
+            selectAudioMasterClock(
+                controller = snapshot("audio", 0L, Player.STATE_IDLE, playing = false),
+                playbackDeck = snapshot("audio", 42_000L),
+                expectedMediaIds = setOf("audio"),
+            ).source,
+        )
+        // A mismatched deck is never trusted without a controller.
+        val noClock = selectAudioMasterClock(
+            controller = null,
+            playbackDeck = snapshot("stale", 42_000L),
+            expectedMediaIds = setOf("audio", "official"),
+        )
+        assertEquals(AudioMasterClockSource.NONE, noClock.source)
+        assertEquals(0L, noClock.positionMs)
+        assertFalse(noClock.isPlaying)
+        assertEquals("stale", noClock.playbackDeckMediaId)
+        // Neither player valid: no clock, so sync pauses explicitly.
+        assertEquals(
+            AudioMasterClockSource.NONE,
+            selectAudioMasterClock(
+                controller = snapshot(null, 0L, Player.STATE_IDLE, playing = false),
+                playbackDeck = snapshot("audio", 0L, Player.STATE_ENDED, playing = false),
+                expectedMediaIds = setOf("audio"),
+            ).source,
+        )
+        assertEquals(
+            AudioMasterClockSource.NONE,
+            selectAudioMasterClock(null, null, setOf("audio")).source,
+        )
     }
 
     @Test

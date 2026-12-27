@@ -4,6 +4,7 @@ package com.lilybloom.music.ui.player
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.lilybloom.music.playback.toSong
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -22,6 +23,160 @@ internal fun shouldSettleVideoSync(
 internal fun inVideoSyncSettling(firstFrameAtMs: Long, nowMs: Long): Boolean =
     firstFrameAtMs > 0L && nowMs - firstFrameAtMs < VIDEO_SYNC_SETTLING_MS
 
+/** Which Audio player, if any, is the master clock for Video sync. */
+internal enum class AudioMasterClockSource {
+    CONTROLLER,
+    PLAYBACK_DECK,
+    NONE,
+}
+
+/** One Audio player's clock identity at a moment in time. */
+internal data class AudioClockSnapshot(
+    val mediaId: String?,
+    val positionMs: Long,
+    val isPlaying: Boolean,
+    val speed: Float,
+    val durationMs: Long,
+    val playbackState: Int,
+    val isVideo: Boolean = false,
+)
+
+/** The selected Audio master clock, with both identities for diagnostics. */
+internal data class AudioMasterClock(
+    val source: AudioMasterClockSource,
+    val mediaId: String?,
+    val positionMs: Long,
+    val isPlaying: Boolean,
+    val speed: Float,
+    val durationMs: Long,
+    val playbackState: Int,
+    val isVideo: Boolean,
+    val controllerMediaId: String?,
+    val playbackDeckMediaId: String?,
+) {
+    val diagnosticKey: String
+        get() = "$source|$mediaId|$controllerMediaId|$playbackDeckMediaId"
+
+    val diagnosticDetail: String
+        get() = "source=$source mediaId=$mediaId controllerMediaId=$controllerMediaId " +
+            "playbackDeckMediaId=$playbackDeckMediaId positionMs=$positionMs " +
+            "isPlaying=$isPlaying speed=$speed state=$playbackState"
+}
+
+private fun AudioClockSnapshot?.isValidAudioClock(): Boolean =
+    this != null && mediaId != null &&
+        playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED
+
+private fun audioMasterClockFrom(
+    source: AudioMasterClockSource,
+    snapshot: AudioClockSnapshot,
+    controller: AudioClockSnapshot?,
+    playbackDeck: AudioClockSnapshot?,
+): AudioMasterClock = AudioMasterClock(
+    source = source,
+    mediaId = snapshot.mediaId,
+    positionMs = snapshot.positionMs.coerceAtLeast(0L),
+    isPlaying = snapshot.isPlaying,
+    speed = snapshot.speed.takeIf { it > 0f } ?: 1f,
+    durationMs = snapshot.durationMs.takeIf { it > 0L } ?: 0L,
+    playbackState = snapshot.playbackState,
+    isVideo = snapshot.isVideo,
+    controllerMediaId = controller?.mediaId,
+    playbackDeckMediaId = playbackDeck?.mediaId,
+)
+
+/**
+ * The one Audio master clock selection for every Video sync path:
+ * a valid controller wins, else a playback deck whose identity
+ * matches the controller or the expected source/candidate/loaded
+ * video, else no clock at all. A stale outgoing deck never wins.
+ */
+internal fun selectAudioMasterClock(
+    controller: AudioClockSnapshot?,
+    playbackDeck: AudioClockSnapshot?,
+    expectedMediaIds: Set<String>,
+): AudioMasterClock = when {
+    controller.isValidAudioClock() -> audioMasterClockFrom(
+        AudioMasterClockSource.CONTROLLER,
+        controller!!,
+        controller,
+        playbackDeck,
+    )
+    playbackDeck.isValidAudioClock() && (
+        expectedMediaIds.isEmpty() ||
+            playbackDeck!!.mediaId in expectedMediaIds ||
+            playbackDeck!!.mediaId == controller?.mediaId
+        ) -> audioMasterClockFrom(
+        AudioMasterClockSource.PLAYBACK_DECK,
+        playbackDeck!!,
+        controller,
+        playbackDeck,
+    )
+    else -> AudioMasterClock(
+        source = AudioMasterClockSource.NONE,
+        mediaId = null,
+        positionMs = 0L,
+        isPlaying = false,
+        speed = 1f,
+        durationMs = 0L,
+        playbackState = Player.STATE_IDLE,
+        isVideo = false,
+        controllerMediaId = controller?.mediaId,
+        playbackDeckMediaId = playbackDeck?.mediaId,
+    )
+}
+
+private fun Player?.toAudioClockSnapshot(): AudioClockSnapshot? = this?.let { player ->
+    val item = player.currentMediaItem
+    AudioClockSnapshot(
+        mediaId = item?.mediaId,
+        positionMs = player.currentPosition,
+        isPlaying = player.isPlaying,
+        speed = player.playbackParameters.speed,
+        durationMs = player.duration,
+        playbackState = player.playbackState,
+        isVideo = item?.toSong()?.isVideo == true,
+    )
+}
+
+/** Current Audio master clock; Audio stays master, lyrics untouched. */
+internal fun MusicVideoEngine.audioMasterClock(): AudioMasterClock =
+    selectAudioMasterClock(
+        controller = controller.toAudioClockSnapshot(),
+        playbackDeck = playbackPlayer.toAudioClockSnapshot(),
+        expectedMediaIds = setOfNotNull(
+            preparationSource?.videoId,
+            preparationCandidate?.videoId,
+            loadedId,
+        ),
+    )
+
+/** Song on the selected Audio master clock, if any. */
+internal fun MusicVideoEngine.currentAudioSong():
+    com.lilybloom.music.data.model.Song? = when (audioMasterClock().source) {
+    AudioMasterClockSource.CONTROLLER -> controller?.currentMediaItem?.toSong()
+    AudioMasterClockSource.PLAYBACK_DECK -> playbackPlayer?.currentMediaItem?.toSong()
+    AudioMasterClockSource.NONE -> null
+}
+
+/** Records clock identity changes without spamming every sync tick. */
+internal fun MusicVideoEngine.recordAudioClockDiagnostic(
+    clock: AudioMasterClock,
+    stage: String,
+) {
+    if ((stage == "audio-clock-source" || stage == "audio-clock-unavailable") &&
+        lastAudioClockDiagnosticKey == clock.diagnosticKey
+    ) {
+        return
+    }
+    lastAudioClockDiagnosticKey = clock.diagnosticKey
+    recordPreparation(
+        _preparation.value.readiness,
+        stage,
+        clock.diagnosticDetail,
+    )
+}
+
 internal fun MusicVideoEngine.startSync() {
     if (syncJob?.isActive == true) return
     syncJob = scope.launch {
@@ -34,15 +189,23 @@ internal fun MusicVideoEngine.startSync() {
 
 /** Holds the picture to the audio: same play state, same rate, the same moment. */
 internal fun MusicVideoEngine.sync() {
-    val audio = controller ?: return
     val exo = player ?: return
     if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
-    val speed = audio.playbackParameters.speed
+    val clock = audioMasterClock()
+    if (clock.source == AudioMasterClockSource.NONE) {
+        // No valid Audio clock: pause the picture explicitly instead
+        // of drifting on a stale controller or mismatched deck.
+        exo.playWhenReady = false
+        recordAudioClockDiagnostic(clock, "audio-clock-unavailable")
+        return
+    }
+    recordAudioClockDiagnostic(clock, "audio-clock-source")
+    val speed = clock.speed
     // Musical position in the picture's cut, not the raw source clock:
     // an instrumental intro must not start the picture early.
-    val audioPos = audioPositionMs()
+    val audioPos = audioPositionMs(clock)
     val now = System.currentTimeMillis()
-    if (!audio.isPlaying) {
+    if (!clock.isPlaying) {
         exo.playWhenReady = false
         setSpeed(exo, speed)
         if (_shownVideoId.value == loadedId &&
@@ -50,7 +213,7 @@ internal fun MusicVideoEngine.sync() {
         ) seek(exo, audioPos)
         return
     }
-    if (musicalHoldMs() > 0L) {
+    if (musicalHoldMs(clock) > 0L) {
         // Target content has not begun: hold its first frame paused
         // while the Audio master clock crosses the intro/gap.
         exo.playWhenReady = false
