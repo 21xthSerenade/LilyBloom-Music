@@ -387,4 +387,5 @@
         <item quantity="many">%1$s wyświetleń</item>
         <item quantity="other">%1$s wyświetlenia</item>
     </plurals>
+    <string name="speed_dial_tile_description">Szybkie wybieranie: %1$s</string>
 </resources>

@@ -378,4 +378,5 @@
     <plurals name="card_view_count">
         <item quantity="other">%1$s 次觀看</item>
     </plurals>
+    <string name="speed_dial_tile_description">快速撥號: %1$s</string>
 </resources>

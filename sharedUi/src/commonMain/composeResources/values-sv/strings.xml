@@ -381,4 +381,5 @@
         <item quantity="one">%1$s visning</item>
         <item quantity="other">%1$s visningar</item>
     </plurals>
+    <string name="speed_dial_tile_description">Snabbval: %1$s</string>
 </resources>

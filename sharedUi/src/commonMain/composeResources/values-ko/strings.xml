@@ -379,4 +379,5 @@
     <plurals name="card_view_count">
         <item quantity="other">조회 %1$s회</item>
     </plurals>
+    <string name="speed_dial_tile_description">스피드 다이얼: %1$s</string>
 </resources>

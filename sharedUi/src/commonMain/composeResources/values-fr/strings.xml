@@ -384,4 +384,5 @@
         <item quantity="many">%1$s vues</item>
         <item quantity="other">%1$s vues</item>
     </plurals>
+    <string name="speed_dial_tile_description">Numérotation rapide: %1$s</string>
 </resources>

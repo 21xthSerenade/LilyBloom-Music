@@ -381,4 +381,5 @@
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>
     </plurals>
+    <string name="speed_dial_tile_description">Speed dial: %1$s</string>
 </resources>

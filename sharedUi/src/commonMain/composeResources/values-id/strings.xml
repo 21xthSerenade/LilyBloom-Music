@@ -378,4 +378,5 @@
     <plurals name="card_view_count">
         <item quantity="other">%1$s tayangan</item>
     </plurals>
+    <string name="speed_dial_tile_description">Panggilan cepat: %1$s</string>
 </resources>

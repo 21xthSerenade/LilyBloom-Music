@@ -124,7 +124,7 @@ fun ExploreScreen(
                         sections.forEach { (section, categories) ->
                             item(key = "explore-section:${section.title}") {
                                 Text(
-                                    text = localizeRemoteLabel(section.title).uppercase(),
+                                    text = localizeRemoteLabel(section.title).uppercase(java.util.Locale.getDefault()),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

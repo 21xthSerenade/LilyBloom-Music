@@ -63,7 +63,7 @@ internal fun PosterRenderer.drawArtworkRect(
         val hue = (fallback.hashCode().toFloat() % 360f + 360f) % 360f
         paint.color = ColorUtils.HSLToColor(floatArrayOf(hue, 0.5f, 0.34f))
         canvas.drawRoundRect(bounds, radius, radius, paint)
-        val letter = fallback.trim().firstOrNull()?.uppercase() ?: "L"
+        val letter = fallback.trim().firstOrNull()?.uppercase(java.util.Locale.getDefault()) ?: "L"
         val letterPaint = textPaint(height * 0.42f, Color.WHITE, bold = true)
         canvas.drawText(
             letter,

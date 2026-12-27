@@ -381,4 +381,5 @@
         <item quantity="one">%1$s Aufruf</item>
         <item quantity="other">%1$s Aufrufe</item>
     </plurals>
+    <string name="speed_dial_tile_description">Kurzwahl: %1$s</string>
 </resources>

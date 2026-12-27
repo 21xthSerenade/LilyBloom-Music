@@ -403,7 +403,7 @@ internal fun MemberAvatarStack(
                     )
                 } else {
                     Text(
-                        text = name.take(1).uppercase(),
+                        text = name.take(1).uppercase(java.util.Locale.getDefault()),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

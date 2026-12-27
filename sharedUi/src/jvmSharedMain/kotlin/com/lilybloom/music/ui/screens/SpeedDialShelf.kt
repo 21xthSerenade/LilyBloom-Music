@@ -31,6 +31,9 @@ import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.lilybloom.music.sharedui.resources.Res
+import com.lilybloom.music.sharedui.resources.speed_dial_tile_description
+import org.jetbrains.compose.resources.stringResource
 import com.lilybloom.music.data.model.CARD_ART_PX
 import com.lilybloom.music.data.model.HomeShelf
 import com.lilybloom.music.data.model.ShelfItem
@@ -169,7 +172,7 @@ private fun SpeedDialTile(
     ) {
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-            contentDescription = item.title,
+            contentDescription = stringResource(Res.string.speed_dial_tile_description, item.title),
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )

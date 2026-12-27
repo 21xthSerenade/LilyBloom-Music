@@ -381,4 +381,5 @@
         <item quantity="one">%1$s weergave</item>
         <item quantity="other">%1$s weergaven</item>
     </plurals>
+    <string name="speed_dial_tile_description">Snelkeuze: %1$s</string>
 </resources>

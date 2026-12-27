@@ -378,4 +378,5 @@
     <plurals name="card_view_count">
         <item quantity="other">ดู %1$s ครั้ง</item>
     </plurals>
+    <string name="speed_dial_tile_description">สปีดไดอัล: %1$s</string>
 </resources>

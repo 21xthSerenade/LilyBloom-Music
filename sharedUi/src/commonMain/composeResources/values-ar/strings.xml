@@ -393,4 +393,5 @@
         <item quantity="many">‏%1$s مشاهدة</item>
         <item quantity="other">‏%1$s مشاهدة</item>
     </plurals>
+    <string name="speed_dial_tile_description">الاتصال السريع: %1$s</string>
 </resources>

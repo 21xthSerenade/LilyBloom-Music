@@ -381,4 +381,5 @@
         <item quantity="one">%1$s görüntüleme</item>
         <item quantity="other">%1$s görüntüleme</item>
     </plurals>
+    <string name="speed_dial_tile_description">Hızlı arama: %1$s</string>
 </resources>

@@ -384,4 +384,5 @@
         <item quantity="many">%1$s visualizzazioni</item>
         <item quantity="other">%1$s visualizzazioni</item>
     </plurals>
+    <string name="speed_dial_tile_description">Selezione rapida: %1$s</string>
 </resources>

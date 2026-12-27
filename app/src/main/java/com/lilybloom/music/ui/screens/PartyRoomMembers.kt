@@ -123,7 +123,7 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = member.displayName.take(1).uppercase(),
+                    text = member.displayName.take(1).uppercase(java.util.Locale.getDefault()),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

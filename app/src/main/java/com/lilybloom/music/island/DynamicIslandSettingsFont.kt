@@ -153,7 +153,7 @@ internal fun LyricFontPopup(
                 )
                 Text(
                     text = stringResource(R.string.dynamic_island_font_imported)
-                        .uppercase(),
+                        .uppercase(java.util.Locale.getDefault()),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
@@ -234,7 +234,7 @@ private fun FontSection(
     }
     if (visible.isEmpty()) return
     Text(
-        text = title.uppercase(),
+        text = title.uppercase(java.util.Locale.getDefault()),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),

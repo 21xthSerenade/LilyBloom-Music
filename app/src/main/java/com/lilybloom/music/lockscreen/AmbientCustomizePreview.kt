@@ -155,7 +155,7 @@ internal fun AmbientCustomizeView.renderPreview() {
         } else {
             sample[slot]
         }
-        val line = if (s.uppercaseLyrics) raw.uppercase() else raw
+        val line = if (s.uppercaseLyrics) raw.uppercase(java.util.Locale.getDefault()) else raw
         lyricPanel.addView(TextView(context).apply {
             textSize = when (distance) {
                 0 -> 16f

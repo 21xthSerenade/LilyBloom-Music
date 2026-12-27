@@ -381,4 +381,5 @@
         <item quantity="one">%1$s बार देखा गया</item>
         <item quantity="other">%1$s बार देखा गया</item>
     </plurals>
+    <string name="speed_dial_tile_description">स्पीड डायल: %1$s</string>
 </resources>

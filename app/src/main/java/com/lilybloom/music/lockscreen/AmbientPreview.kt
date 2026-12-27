@@ -253,7 +253,7 @@ internal fun AmbientPreview(style: AmbientStyle) {
                             .coerceIn(0, sampleLines.lastIndex)
                     ]
                     val line = if (style.uppercaseLyrics) {
-                        raw.uppercase()
+                        raw.uppercase(java.util.Locale.getDefault())
                     } else {
                         raw
                     }

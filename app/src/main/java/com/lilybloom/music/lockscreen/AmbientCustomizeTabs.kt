@@ -113,7 +113,7 @@ internal fun AmbientCustomizeView.templateCard(template: AmbientTemplate): Linea
         inner.addView(Space(context), LayoutParams(1, 0, 1f))
         inner.addView(TextView(context).apply {
             val raw = context.getString(R.string.dynamic_island_preview_lyric)
-            text = if (applied.uppercaseLyrics) raw.uppercase() else raw
+            text = if (applied.uppercaseLyrics) raw.uppercase(java.util.Locale.getDefault()) else raw
             textSize = 10f
             setTextColor(applied.accentColorArgb)
             gravity = AmbientStyleRender.textGravityOf(applied.lyricAlign)

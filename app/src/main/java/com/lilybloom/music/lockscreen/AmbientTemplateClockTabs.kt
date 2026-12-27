@@ -181,7 +181,7 @@ private fun AmbientTemplateCard(
                 Spacer(Modifier.weight(1f))
                 val raw = stringResource(R.string.dynamic_island_preview_lyric)
                 Text(
-                    text = if (applied.uppercaseLyrics) raw.uppercase() else raw,
+                    text = if (applied.uppercaseLyrics) raw.uppercase(java.util.Locale.getDefault()) else raw,
                     color = Color(applied.accentColorArgb),
                     fontSize = 10.sp,
                     maxLines = 1,

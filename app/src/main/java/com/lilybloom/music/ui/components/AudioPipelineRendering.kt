@@ -336,7 +336,7 @@ internal fun PipelineSection(
             modifier = Modifier.weight(1f),
         ) {
             Text(
-                text = title.uppercase(),
+                text = title.uppercase(Locale.getDefault()),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.W600,

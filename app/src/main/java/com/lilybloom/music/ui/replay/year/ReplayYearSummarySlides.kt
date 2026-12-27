@@ -130,7 +130,7 @@ internal fun ColumnScope.Months(year: ReplayYear, accent: Color) {
                         .graphicsLayer { rotationZ = if (index % 2 == 0) -2f else 2f },
                 ) {
                     Text(
-                        top.month.month.getDisplayName(DateTextStyle.SHORT, java.util.Locale.getDefault()).uppercase(),
+                        top.month.month.getDisplayName(DateTextStyle.SHORT, java.util.Locale.getDefault()).uppercase(java.util.Locale.getDefault()),
                         style = huge(28.sp).copy(letterSpacing = 0.sp),
                         color = accent,
                     )

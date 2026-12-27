@@ -266,7 +266,7 @@ fun ListenTogetherScreen(
                     code = codeInput,
                     onCodeChange = { typed ->
                         codeInput = typed.filter(Char::isLetterOrDigit)
-                            .uppercase()
+                            .uppercase(java.util.Locale.ROOT)
                             .take(ListenTogether.CODE_LENGTH)
                         failure = null
                     },

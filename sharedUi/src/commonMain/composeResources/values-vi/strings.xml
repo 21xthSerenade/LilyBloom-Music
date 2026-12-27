@@ -378,4 +378,5 @@
     <plurals name="card_view_count">
         <item quantity="other">%1$s lượt xem</item>
     </plurals>
+    <string name="speed_dial_tile_description">Quay số nhanh: %1$s</string>
 </resources>

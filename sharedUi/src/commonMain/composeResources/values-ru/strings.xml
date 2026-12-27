@@ -387,4 +387,5 @@
         <item quantity="many">%1$s просмотров</item>
         <item quantity="other">%1$s просмотра</item>
     </plurals>
+    <string name="speed_dial_tile_description">Быстрый набор: %1$s</string>
 </resources>
