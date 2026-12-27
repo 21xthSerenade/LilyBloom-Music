@@ -14,7 +14,6 @@ import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
 import com.lilybloom.music.ui.player.shouldWarmVideoRange
 import com.lilybloom.music.ui.player.usableBufferProgress
 import com.lilybloom.music.ui.player.videoBenchmarkStats
-import com.lilybloom.music.ui.player.videoPreparationLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -232,21 +231,6 @@ class MusicVideoWatchdogQualityTest {
         org.junit.Assert.assertTrue(shouldUpgradeVideo(1080, 20_000L, 10_000L, true))
     }
 }
-
-class MusicVideoResourcePolicyTest {
-    @Test
-    fun `resource level downgrades pause and low ram but foreground stays full`() {
-        val full = com.lilybloom.music.ui.player.VideoPreparationLevel.FULL
-        val warm = com.lilybloom.music.ui.player.VideoPreparationLevel.STREAM_AND_WARM
-        val cache = com.lilybloom.music.ui.player.VideoPreparationLevel.CACHE_ONLY
-        org.junit.Assert.assertEquals(full, videoPreparationLevel(false, true, 0L, false))
-        org.junit.Assert.assertEquals(warm, videoPreparationLevel(true, true, 0L, false))
-        org.junit.Assert.assertEquals(warm, videoPreparationLevel(false, false, 1_000L, false))
-        org.junit.Assert.assertEquals(cache, videoPreparationLevel(false, false, 60_000L, false))
-        org.junit.Assert.assertEquals(full, videoPreparationLevel(true, false, 60_000L, true))
-    }
-}
-
 
 class VideoQualityPolicyTest {
     @Test

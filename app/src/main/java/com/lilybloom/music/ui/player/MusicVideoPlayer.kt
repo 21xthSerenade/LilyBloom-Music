@@ -68,7 +68,6 @@ object MusicVideoEngine {
     internal var preparationStreamCap: Int = 0
     internal var preparationStreamMode: com.lilybloom.music.data.settings.VideoQualityMode? = null
     internal var preparationForeground = false
-    internal var preparationPausedAtMs = 0L
 
     /** Eager alignment for the prepared pair; see the preparation coordinator. */
     internal val alignmentDiagnostics = AlignmentDiagnostics()
@@ -87,7 +86,6 @@ object MusicVideoEngine {
     internal var qualityUpgradeJob: Job? = null
     internal var preparationUpgradeJob: Job? = null
     internal val qualityUpgradeAttempts = HashSet<Pair<String, Int>>()
-    internal var preparationDowngradeJob: Job? = null
     internal class Surface(val view: TextureView, val priority: Int)
 
     internal val surfaces = ArrayList<Surface>()

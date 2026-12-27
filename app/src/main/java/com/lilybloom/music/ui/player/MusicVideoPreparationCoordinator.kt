@@ -39,26 +39,6 @@ internal fun MusicVideoEngine.isOfficialCandidateUnavailable(
         !com.lilybloom.music.playback.queueEntriesProveMismatch(it.queueEntryId, queueEntryId)
 } == true
 
-internal enum class VideoPreparationLevel {
-    FULL,
-    STREAM_AND_WARM,
-    CACHE_ONLY,
-    STOPPED,
-}
-
-internal fun videoPreparationLevel(
-    lowRam: Boolean,
-    playing: Boolean,
-    pausedForMs: Long,
-    foreground: Boolean,
-): VideoPreparationLevel = when {
-    foreground -> VideoPreparationLevel.FULL
-    !playing && pausedForMs >= 60_000L -> VideoPreparationLevel.CACHE_ONLY
-    !playing -> VideoPreparationLevel.STREAM_AND_WARM
-    lowRam -> VideoPreparationLevel.STREAM_AND_WARM
-    else -> VideoPreparationLevel.FULL
-}
-
 internal fun isCurrentVideoPreparation(
     generation: Int,
     currentGeneration: Int,
@@ -196,16 +176,14 @@ internal fun MusicVideoEngine.onPlaybackPlayingChanged(
         onPlaybackTransition(context, player, song, reason = -1)
     }
     if (!isPlaying) {
-        preparationPausedAtMs = android.os.SystemClock.elapsedRealtime()
         recordPreparation(
             _preparation.value.readiness,
             "audio-paused",
-            "warm downloads reduced",
+            "speculative work stopped immediately",
         )
         onPreparationPaused()
         return
     }
-    preparationPausedAtMs = 0L
     recordPreparation(
         _preparation.value.readiness,
         "audio-track-start",
@@ -218,8 +196,17 @@ internal fun MusicVideoEngine.onPlaybackPlayingChanged(
             preparationGeneration,
             identity,
             candidate,
-            foreground = false,
+            foreground = preparationForeground && surfaces.isNotEmpty(),
         )
+    } else if (identity != null && preparationCandidateUnavailable != identity &&
+        !(currentVideoQualityMode() == VideoQualityMode.OFF &&
+            surfaces.none { it.priority > 0 })
+    ) {
+        // Pause stopped the candidate search before it landed; resume
+        // restarts it, while a known candidate above joins cached work.
+        preparationSource?.let { source ->
+            onPlaybackTransition(context, player, source, reason = -3)
+        }
     }
 }
 
@@ -737,20 +724,21 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
 }
 
 internal fun MusicVideoEngine.onPreparationPaused() {
+    val shown = preparationForeground && surfaces.isNotEmpty()
+    // Speculative bytes stop now, not after a grace period. Partial
+    // one-time bytes, resolved stream metadata, candidate identity, and
+    // alignment head cache stay put so resume joins instead of restarting.
     oneTimeWarmJob?.cancel()
     oneTimeWarmJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
-    if (!preparationForeground) player?.playWhenReady = false
-    preparationDowngradeJob?.cancel()
-    val generation = preparationGeneration
-    preparationDowngradeJob = scope.launch {
-        delay(60_000L)
-        if (generation != preparationGeneration || audioIsPlaying() ||
-            preparationForeground && surfaces.isNotEmpty()
-        ) {
-            return@launch
-        }
+    preparationUpgradeJob?.cancel()
+    preparationUpgradeJob = null
+    qualityUpgradeJob?.cancel()
+    qualityUpgradeJob = null
+    if (!shown) {
+        preparationJob?.cancel()
+        preparationJob = null
         preparationStreamJob?.cancel()
         preparationStreamJob = null
         preparationCandidate?.videoId?.let { cancelVideoResolve(it) }
@@ -761,13 +749,17 @@ internal fun MusicVideoEngine.onPreparationPaused() {
         }
         alignmentJob?.cancel()
         alignmentJob = null
-        recordPreparation(
-            VideoReadiness.CANCELLED,
-            "preparation-resource-level",
-            "level=CACHE_ONLY pausedMs=60000",
-        )
-        if (surfaces.isEmpty()) unload()
     }
+    player?.playWhenReady = false
+    recordPreparation(
+        VideoReadiness.CANCELLED,
+        "preparation-paused",
+        "speculative work stopped shown=$shown",
+        officialVideoId = preparationCandidate?.videoId,
+        sourceVideoId = preparationSource?.videoId,
+        trackGeneration = preparationGeneration,
+    )
+    if (surfaces.isEmpty()) unload()
 }
 
 internal fun MusicVideoEngine.onPreparationTrimMemory(level: Int) {
@@ -788,8 +780,6 @@ internal fun MusicVideoEngine.onPreparationTrimMemory(level: Int) {
 
 internal fun MusicVideoEngine.stopPreparation(reason: String) {
     supersedePreparation(reason)
-    preparationDowngradeJob?.cancel()
-    preparationDowngradeJob = null
     if (surfaces.isEmpty()) unload()
 }
 

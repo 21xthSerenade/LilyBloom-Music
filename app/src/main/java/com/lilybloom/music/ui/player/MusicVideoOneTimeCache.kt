@@ -29,6 +29,7 @@ internal data class OneTimeVideoEntry(
     val createdAtMs: Long,
     var ready: Boolean = false,
     var used: Boolean = false,
+    var warmToken: Int = 0,
 )
 
 internal data class OneTimeVideoDecision(
@@ -162,22 +163,51 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
         return created
     }
 
+    /** Claims one warm attempt; stale finalizers from a replaced job are ignored. */
+    fun claimWarm(key: String): Int {
+        val entry = listOfNotNull(active, ready).firstOrNull { it.key == key }
+            ?: return 0
+        entry.warmToken++
+        return entry.warmToken
+    }
+
+    private fun warmEntryFor(key: String, token: Int): OneTimeVideoEntry? =
+        listOfNotNull(active, ready).firstOrNull {
+            it.key == key && it.warmToken == token
+        }
+
     /** Warming may finish after the picture has moved on; only its generation is promoted. */
-    fun warmFinished(key: String, success: Boolean) {
-        val current = active
-        if (current != null && current.key == key) {
+    fun warmFinished(key: String, success: Boolean, token: Int = 0) {
+        val entry = if (token == 0) {
+            listOfNotNull(active, ready).firstOrNull { it.key == key }
+        } else {
+            warmEntryFor(key, token)
+        } ?: return
+        if (active === entry) {
             // Adopted by a load mid-warm: success proves its bytes; a
             // failed warm leaves playback to write the generation itself.
-            if (success && !current.used) current.ready = true
+            if (success && !entry.used) entry.ready = true
             return
         }
-        val held = ready ?: return
-        if (held.key != key) return
-        held.ready = success
+        if (ready !== entry) return
+        entry.ready = success
         if (!success) {
             ready = null
             staleKeys += key
         }
+    }
+
+    /**
+     * Pause suspends warming without discarding partial bytes: the same
+     * generation resumes on the next warm or load.
+     */
+    fun warmSuspended(key: String, token: Int = 0) {
+        val entry = if (token == 0) {
+            listOfNotNull(active, ready).firstOrNull { it.key == key }
+        } else {
+            warmEntryFor(key, token)
+        } ?: return
+        if (!entry.used) entry.ready = false
     }
 
     /** Playback failure falls back to the network on the next load, never to the failed bytes. */
@@ -189,10 +219,13 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
         return listOf(current.key)
     }
 
-    /** Engine unload keeps the fresh generation and prunes the consumed one. */
+    /**
+     * Engine unload keeps the fresh or partial unconsumed generation for
+     * resume and prunes only the consumed one.
+     */
     fun unload(): List<String> {
         val current = active
-        if (current != null && !current.used && current.ready) {
+        if (current != null && !current.used && ready == null) {
             ready = current
         } else if (current != null && ready !== current) {
             staleKeys += current.key
@@ -348,24 +381,30 @@ internal fun freshWarmThroughputKbps(
     measuredAtMs > 0L && nowMs >= measuredAtMs && nowMs - measuredAtMs <= ttlMs
 }
 
-/** Cancellation is warm failure; lifecycle cleanup still runs. */
+internal enum class WarmOutcome {
+    SUCCESS,
+    FAILED,
+    SUSPENDED,
+}
+
+/** Cancellation suspends warming for resume; failure discards the generation. */
 internal suspend fun runOneTimeWarm(
     finalizerDispatcher: CoroutineDispatcher = Dispatchers.Main,
     warm: suspend () -> Boolean,
-    finished: (Boolean) -> Unit,
+    finished: (WarmOutcome) -> Unit,
 ) {
-    var success = true
+    var outcome = WarmOutcome.SUCCESS
     try {
-        success = warm()
+        if (!warm()) outcome = WarmOutcome.FAILED
     } catch (e: CancellationException) {
-        success = false
+        outcome = WarmOutcome.SUSPENDED
         throw e
     } catch (e: Exception) {
-        success = false
+        outcome = WarmOutcome.FAILED
         throw e
     } finally {
         withContext(NonCancellable + finalizerDispatcher) {
-            finished(success)
+            finished(outcome)
         }
     }
 }
@@ -377,6 +416,7 @@ internal fun MusicVideoEngine.warmOneTime(
     small: Boolean = false,
 ) {
     oneTimeWarmJob?.cancel()
+    val warmToken = oneTime.claimWarm(entry.key)
     val contentLength = Uri.parse(stream.url).getQueryParameter("clen")?.toLongOrNull() ?: 0L
     val position = if (headOnly) 0L else audioPositionMs()
     val duration = if (headOnly) 0L else audioDurationMs()
@@ -429,7 +469,8 @@ internal fun MusicVideoEngine.warmOneTime(
                     }
                     true
                 },
-                finished = { success ->
+                finished = { outcome ->
+                    val success = outcome == WarmOutcome.SUCCESS
                     val elapsed = android.os.SystemClock.elapsedRealtime() - warmStartedAt
                     val throughput = if (success) {
                         warmThroughputKbps(networkBytes.total, elapsed)
@@ -447,8 +488,16 @@ internal fun MusicVideoEngine.warmOneTime(
                         )
                     }
                     val wasHeld = oneTime.ready?.key == entry.key
-                    oneTime.warmFinished(entry.key, success)
-                    if (!success && wasHeld) pruneOneTime(listOf(entry.key))
+                    if (outcome == WarmOutcome.SUSPENDED) {
+                        oneTime.warmSuspended(entry.key, warmToken)
+                    } else {
+                        oneTime.warmFinished(entry.key, success, warmToken)
+                        if (!success && wasHeld &&
+                            oneTime.ready?.key != entry.key
+                        ) {
+                            pruneOneTime(listOf(entry.key))
+                        }
+                    }
                 },
             )
         } catch (e: CancellationException) {

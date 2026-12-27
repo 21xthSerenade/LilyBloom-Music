@@ -4,6 +4,7 @@ import com.lilybloom.music.ui.player.OneTimeVideoLifecycle
 import com.lilybloom.music.ui.player.oneTimeWarmRanges
 import com.lilybloom.music.ui.player.WarmNetworkBytes
 import com.lilybloom.music.ui.player.freshWarmThroughputKbps
+import com.lilybloom.music.ui.player.WarmOutcome
 import com.lilybloom.music.ui.player.runOneTimeWarm
 import com.lilybloom.music.ui.player.warmThroughputKbps
 import kotlinx.coroutines.CancellationException
@@ -190,9 +191,10 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `cancelled warm coroutine finalizes as failure and frees held generation`() = runBlocking {
+    fun `cancelled warm suspends and resume reuses partial generation`() = runBlocking {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
         val warming = lifecycle.warmEntry("song", "720", 0L, ::key)!!
+        val token = lifecycle.claimWarm(warming.key)
         val job = async {
             runOneTimeWarm(
                 finalizerDispatcher = Dispatchers.Unconfined,
@@ -200,7 +202,10 @@ class OneTimeVideoCacheTest {
                     delay(10_000L)
                     true
                 },
-                finished = { success -> lifecycle.warmFinished(warming.key, success) },
+                finished = { outcome ->
+                    assertEquals(WarmOutcome.SUSPENDED, outcome)
+                    lifecycle.warmSuspended(warming.key, token)
+                },
             )
         }
         delay(20L)
@@ -211,9 +216,38 @@ class OneTimeVideoCacheTest {
         } catch (expected: CancellationException) {
             // Expected.
         }
-        assertEquals(null, lifecycle.ready)
+        assertEquals(warming.key, lifecycle.ready?.key)
+        assertFalse(lifecycle.ready!!.ready)
         val retry = lifecycle.warmEntry("song", "720", 1_000L, ::key)
-        assertNotEquals(warming.key, retry?.key)
+        assertEquals(warming.key, retry?.key)
+    }
+
+    @Test
+    fun `pause unload keeps partial active generation for resume`() {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val active = lifecycle.begin("song", "480", 0L, ::key).entry
+
+        assertEquals(emptyList<String>(), lifecycle.unload())
+        assertEquals(active.key, lifecycle.ready?.key)
+        assertEquals(active.key, lifecycle.warmEntry("song", "480", 1_000L, ::key)?.key)
+        val resumed = lifecycle.begin("song", "480", 2_000L, ::key)
+        assertFalse(resumed.consumed)
+        assertEquals(active.key, resumed.entry.key)
+    }
+
+    @Test
+    fun `stale warm finalizer cannot discard resumed generation`() {
+        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
+        val warming = lifecycle.warmEntry("song", "480", 0L, ::key)!!
+        val staleToken = lifecycle.claimWarm(warming.key)
+        val resumedToken = lifecycle.claimWarm(warming.key)
+
+        lifecycle.warmFinished(warming.key, success = false, token = staleToken)
+        assertEquals(warming.key, lifecycle.ready?.key)
+        lifecycle.warmSuspended(warming.key, token = staleToken)
+        assertEquals(warming.key, lifecycle.ready?.key)
+        lifecycle.warmFinished(warming.key, success = true, token = resumedToken)
+        assertTrue(lifecycle.ready!!.ready)
     }
 
     @Test
