@@ -209,14 +209,16 @@ internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(
     id: String,
     generation: Int,
     preparation: Boolean = false,
+    manual: Boolean = false,
 ) {
     val targetCap = upgradeTargetFor(id, loadedCap) ?: return
     if (loadedCap < BASE_VIDEO_HEIGHT || id to targetCap in qualityUpgradeAttempts) return
+    if (!preparation && !manual && id in automaticUpgradeAttempted) return
     if (preparation && currentVideoQualityMode() != VideoQualityMode.HIGH) return
     if (preparation) preparationUpgradeJob?.cancel() else qualityUpgradeJob?.cancel()
     val job = scope.launch {
-        delay(15_000L)
-        while (true) {
+        if (!manual) delay(15_000L)
+        while (!manual) {
             val exo = player ?: return@launch
             if (generation != loadGeneration || loadedId != id ||
                 upgradeTargetFor(id, loadedCap) != targetCap
@@ -256,6 +258,7 @@ internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(
             cap = targetCap,
         )
         qualityUpgradeAttempts += id to targetCap
+        if (!preparation && !manual) automaticUpgradeAttempted += id
         if (preparation) {
             val identity = preparationIdentity ?: return@launch
             val candidate = preparationCandidate ?: return@launch
@@ -267,9 +270,7 @@ internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(
                 upgradeCap = targetCap,
             )
         } else {
-            // Bypass prepared activation for this deliberate quality reload.
-            loadedStream = null
-            load(id, requireExactCap = true, exactCap = targetCap)
+            silentVideoSwap(id, targetCap, generation)
         }
     }
     if (preparation) preparationUpgradeJob = job else qualityUpgradeJob = job

@@ -134,11 +134,12 @@ internal fun MusicVideoEngine.load(
 internal fun MusicVideoEngine.buildVideoMediaSource(
     stream: InnerTubeXResolver.VideoStream,
     cap: Int,
+    useOneTimeCache: Boolean = true,
 ): MediaSource {
     val upstream = OkHttpDataSource.Factory(Http.client)
         .setDefaultRequestProperties(stream.headers)
     val progressive = isProgressiveVideoStream(stream)
-    val oneTimeDecision = if (progressive) beginOneTime(stream, cap) else null
+    val oneTimeDecision = if (progressive && useOneTimeCache) beginOneTime(stream, cap) else null
     val mediaItem = MediaItem.Builder().setUri(stream.url)
         .apply {
             if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType)
@@ -153,7 +154,11 @@ internal fun MusicVideoEngine.buildVideoMediaSource(
             stream.url.contains(".mpd") ->
             DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
         else -> ProgressiveMediaSource.Factory(
-            oneTimeDataSourceFactory(upstream),
+            if (useOneTimeCache) {
+                oneTimeDataSourceFactory(upstream)
+            } else {
+                com.lilybloom.music.playback.ChunkedDataSource.Factory(upstream, CHUNK_BYTES)
+            },
         ).createMediaSource(mediaItem)
     }
 }

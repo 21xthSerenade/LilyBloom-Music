@@ -86,6 +86,8 @@ object MusicVideoEngine {
     internal var qualityUpgradeJob: Job? = null
     internal var preparationUpgradeJob: Job? = null
     internal val qualityUpgradeAttempts = HashSet<Pair<String, Int>>()
+    internal val automaticUpgradeAttempted = HashSet<String>()
+    internal val silentRecoveryAttempted = HashSet<String>()
     internal class Surface(val view: TextureView, val priority: Int)
 
     internal val surfaces = ArrayList<Surface>()
@@ -379,6 +381,16 @@ object MusicVideoEngine {
         override fun onPlayerError(error: PlaybackException) {
             if (!sourceIsCurrent()) return
             val id = loadedId ?: return
+            if (_shownVideoId.value == id && firstFrameGate.isConfirmed(loadGeneration)) {
+                if (silentRecoveryAttempted.add(id)) {
+                    val generation = loadGeneration
+                    val cap = loadedCap.coerceAtLeast(BASE_VIDEO_HEIGHT)
+                    scope.launch {
+                        silentVideoSwap(id, cap, generation, recovery = true)
+                    }
+                }
+                return
+            }
             TrackLog.w(TAG, "video: playback failed at ${loadedCap}p (${error.errorCodeName})", about = id)
             diag(
                 id, "player-error",
@@ -435,13 +447,14 @@ object MusicVideoEngine {
         val id = loadedId ?: return
         stepDown.remove(id)
         qualityUpgradeAttempts.removeAll { it.first == id }
+        automaticUpgradeAttempted.remove(id)
         val desired = videoUpgradeTarget(
             currentVideoQualityMode(), height, null, BASE_VIDEO_HEIGHT,
         ) ?: BASE_VIDEO_HEIGHT
         when {
             loadedCap < BASE_VIDEO_HEIGHT && surfaces.any { it.priority > 0 } -> load(id)
             loadedCap > desired -> load(id)
-            else -> scheduleAdaptiveQualityUpgrade(id, loadGeneration)
+            else -> scheduleAdaptiveQualityUpgrade(id, loadGeneration, manual = true)
         }
     }
 
