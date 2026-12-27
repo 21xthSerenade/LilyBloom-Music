@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -23,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,9 +34,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.remoteconfig.RemoteConfig
+import com.lilybloom.music.data.remoteconfig.RemoteInboxNotice
 
 /** Remote announcement, banner or event notice, dismissible per id. */
 @Composable
@@ -102,7 +109,9 @@ fun RemoteBannerHost(modifier: Modifier = Modifier, enabled: Boolean = true) {
 @Composable
 fun NotificationBellButton(modifier: Modifier = Modifier) {
     val state by RemoteConfig.state.collectAsStateWithLifecycle()
-    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<RemoteInboxNotice?>(null) }
+    val context = LocalContext.current
     Box(modifier = modifier) {
         androidx.compose.material3.IconButton(onClick = {
             open = true
@@ -132,35 +141,47 @@ fun NotificationBellButton(modifier: Modifier = Modifier) {
         }
     }
     if (open) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { open = false },
-            title = {
-                Text(androidx.compose.ui.res.stringResource(
-                    com.lilybloom.music.R.string.notifications_title,
-                ))
-            },
-            text = {
+        IosAlertPopup(onDismiss = { open = false }, widthFraction = 0.86f) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 19.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = androidx.compose.ui.res.stringResource(
+                        com.lilybloom.music.R.string.notifications_title,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.W600,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
                 if (state.inbox.isEmpty()) {
-                    Text(androidx.compose.ui.res.stringResource(
-                        com.lilybloom.music.R.string.notifications_empty,
-                    ))
+                    Text(
+                        text = androidx.compose.ui.res.stringResource(
+                            com.lilybloom.music.R.string.notifications_empty,
+                        ),
+                        modifier = Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
                 } else {
                     Column(
-                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth().padding(top = 14.dp)
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
                     ) {
                         state.inbox.forEach { item ->
-                            val context = LocalContext.current
                             Column(
                                 Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                                    .clickable(enabled = item.notice.url.isNotBlank()) {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Intent.ACTION_VIEW, Uri.parse(item.notice.url)),
-                                            )
-                                        }
-                                    }
+                                    .background(
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                            .copy(alpha = 0.55f),
+                                    )
+                                    .clickable { selected = item }
                                     .padding(14.dp),
                             ) {
                                 if (item.notice.title.isNotBlank()) {
@@ -168,6 +189,8 @@ fun NotificationBellButton(modifier: Modifier = Modifier) {
                                         item.notice.title,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 if (item.notice.body.isNotBlank()) {
@@ -175,6 +198,8 @@ fun NotificationBellButton(modifier: Modifier = Modifier) {
                                         item.notice.body,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -182,12 +207,78 @@ fun NotificationBellButton(modifier: Modifier = Modifier) {
                         }
                     }
                 }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { open = false }) {
-                    Text(androidx.compose.ui.res.stringResource(com.lilybloom.music.R.string.close))
+            }
+            AlertRule()
+            AlertAction(
+                label = androidx.compose.ui.res.stringResource(
+                    com.lilybloom.music.R.string.close,
+                ),
+                emphasised = false,
+                onClick = { open = false },
+            )
+        }
+    }
+    selected?.let { item ->
+        IosAlertPopup(onDismiss = { selected = null }) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 19.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (item.notice.title.isNotBlank()) {
+                    Text(
+                        text = item.notice.title,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.W600,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-            },
-        )
+                if (item.notice.body.isNotBlank()) {
+                    Box(
+                        Modifier.padding(top = 8.dp).heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            text = item.notice.body,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            if (item.notice.url.startsWith("https://") ||
+                item.notice.url.startsWith("http://")
+            ) {
+                AlertRule()
+                AlertAction(
+                    label = androidx.compose.ui.res.stringResource(
+                        com.lilybloom.music.R.string.open,
+                    ),
+                    emphasised = true,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(item.notice.url)),
+                            )
+                        }
+                        selected = null
+                    },
+                )
+            }
+            AlertRule()
+            AlertAction(
+                label = androidx.compose.ui.res.stringResource(
+                    com.lilybloom.music.R.string.close,
+                ),
+                emphasised = false,
+                onClick = { selected = null },
+            )
+        }
     }
 }
