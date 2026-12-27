@@ -19,8 +19,12 @@ object LocaleTags {
     )
 
     /** Canonical tag when it is an app language, else null. */
-    fun supportedAppTag(raw: String?): String? =
-        canonicalAppTag(raw).takeIf { it in SUPPORTED_APP_TAGS }
+    fun supportedAppTag(raw: String?): String? {
+        val language = raw?.trim()?.replace('_', '-')
+            ?.substringBefore('-')?.lowercase(Locale.ROOT)
+        if (language.isNullOrBlank() || language == "he" || language == "iw") return null
+        return canonicalAppTag(raw).takeIf { it in SUPPORTED_APP_TAGS }
+    }
 
     /** First supported system language, else English. */
     fun resolveSystemTag(systemTags: List<String>): String =
