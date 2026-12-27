@@ -149,7 +149,9 @@ internal fun localizeCardSubtitle(subtitle: String): String {
     val playlistLabel = stringResource(Res.string.playlist)
     val localizedParts = parts.map { part ->
         val trimmed = part.trim()
-        val lower = trimmed.lowercase(Locale.ROOT)
+        val viewsCount = cardCount(trimmed, listOf(" views", " view", " lượt xem", " 回視聴", "回視聴"))
+        val playsCount = cardCount(trimmed, listOf(" plays", " play", " lượt phát", " 回再生", "回再生"))
+        val songsCount = cardCount(trimmed, listOf(" songs", " song", " bài hát", " 曲", "曲"))
         when {
             trimmed.equals("Song", ignoreCase = true) || trimmed.equals("Titre", ignoreCase = true) ||
                 trimmed.equals("Bài hát", ignoreCase = true) || trimmed.equals("曲", ignoreCase = true) -> songLabel
@@ -159,20 +161,15 @@ internal fun localizeCardSubtitle(subtitle: String): String {
                 trimmed.equals("チャート", ignoreCase = true) -> chartLabel
             trimmed.equals("Playlist", ignoreCase = true) || trimmed.equals("Danh sách phát", ignoreCase = true) ||
                 trimmed.equals("再生リスト", ignoreCase = true) -> playlistLabel
-            lower.endsWith(" views") || lower.endsWith(" view") || lower.endsWith(" lượt xem") ||
-                lower.endsWith(" 回視聴") || lower.endsWith("回視聴") -> {
-                val count = trimmed.substringBeforeLast(' ', "").trim()
-                if (count.any { it.isDigit() }) stringResource(Res.string.card_views_format, count) else part
-            }
-            lower.endsWith(" plays") || lower.endsWith(" play") || lower.endsWith(" lượt phát") ||
-                lower.endsWith(" 回再生") || lower.endsWith("回再生") -> {
-                val count = trimmed.substringBeforeLast(' ', "").trim()
-                if (count.any { it.isDigit() }) stringResource(Res.string.card_plays_format, count) else part
-            }
-            lower.endsWith(" songs") || lower.endsWith(" song") || lower.endsWith(" bài hát") ||
-                lower.endsWith(" 曲") || lower.endsWith("曲") -> {
-                val count = trimmed.substringBeforeLast(' ', "").trim()
-                if (count.any { it.isDigit() }) stringResource(Res.string.card_songs_format, count) else part
+            viewsCount != null -> stringResource(Res.string.card_views_format, viewsCount)
+            playsCount != null -> stringResource(Res.string.card_plays_format, playsCount)
+            songsCount != null -> {
+                val count = songsCount
+                val singular = count.replace(",", "").replace(" ", "") in setOf("1", "1.0")
+                stringResource(
+                    if (singular) Res.string.card_song_format else Res.string.card_songs_format,
+                    count,
+                )
             }
             else -> part
         }
@@ -198,7 +195,16 @@ fun localizeRemoteLabel(title: String): String {
         "reggae & caribbean", "reggae & caribe", "reggae & cariben", "reggae & karibia", "reggae & karibien", "reggae & karibik", "reggae e caraibi", "reggae e caribe", "reggae et caraïbes", "reggae i karaiby", "reggae ve karayipler", "reggae y caribe", "регги и карибы", "ريغي وكاريبي", "रेगे और कैरिबियन", "เร็กเก้และแคริบเบียน", "レゲエ＆カリビアン", "雷鬼与加勒比", "雷鬼與加勒比海", "레게 & 카리브해" -> stringResource(Res.string.category_reggae_caribbean)
         "nhạc thái", "tailandés", "tailandês", "tajskie", "tayland müziği", "thai", "thailand", "thailandese", "thailändisch", "thailändskt", "thais", "thaï", "тайская музыка", "موسيقى تايلاندية", "थाई", "เพลงไทย", "タイ", "泰国音乐", "泰國音樂", "태국 음악" -> stringResource(Res.string.category_thai)
         "country & americana", "country e americana", "country et americana", "country i americana", "country ve americana", "country y americana", "кантри и американа", "كانتري وأمريكانا", "कंट्री और अमेरिकाना", "คันทรีและอเมริกานา", "カントリー＆アメリカーナ", "乡村与 americana", "鄉村與 americana", "컨트리와 아메리카나" -> stringResource(Res.string.category_country_americana)
-        "favoris pour toujours", "favorit selamanya", "favoriter för alltid", "favoritos de siempre", "favoritos para sempre", "forever favorites", "forever favourites", "favorites forever", "favourites forever", "forever favorite", "forever favourite", "für immer favoriten", "preferiti per sempre", "sonsuza dek favoriler", "ulubione na zawsze", "voor altijd favoriet", "yêu thích mãi mãi", "любимое навсегда", "المفضلة إلى الأبد", "हमेशा के पसंदीदा", "รายการโปรดตลอดไป", "ずっとお気に入り！", "永远的最爱！", "永遠的最愛！", "영원한 즐겨찾기" -> stringResource(Res.string.shelf_forever_favorites)
+        "favoris pour toujours", "favorit selamanya", "favoriter för alltid", "favoritos de siempre", "favoritos para sempre", "forever favorites", "forever favourites", "favorites forever", "favourites forever", "forever favorite", "forever favourite", "für immer favoriten", "preferiti per sempre", "sonsuza dek favoriler", "ulubione na zawsze", "voor altijd favoriet", "yêu thích mãi mãi", "любимое навсегда", "المفضلة إلى الأبد", "हमेशा के पसंदीदा", "รายการโปรดตลอดไป", "ずっとお気に入り", "永远的最爱", "永遠的最愛", "영원한 즐겨찾기" -> stringResource(Res.string.shelf_forever_favorites)
         else -> title
+    }
+}
+
+private fun cardCount(value: String, suffixes: List<String>): String? {
+    val lower = value.lowercase(Locale.ROOT)
+    val suffix = suffixes.sortedByDescending { it.length }
+        .firstOrNull { lower.endsWith(it) } ?: return null
+    return value.dropLast(suffix.length).trim().takeIf { count ->
+        count.any { it.isDigit() }
     }
 }
