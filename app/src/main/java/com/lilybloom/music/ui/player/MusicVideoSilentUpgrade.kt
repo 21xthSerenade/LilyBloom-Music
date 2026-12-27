@@ -78,7 +78,7 @@ internal suspend fun MusicVideoEngine.silentVideoSwap(
         )
         candidate.playWhenReady = audioIsPlaying()
         candidate.prepare()
-        val ready: Boolean = withTimeoutOrNull(25_000L) {
+        val ready = withTimeoutOrNull(25_000L) {
             while (true) {
                 if (failed || generation != loadGeneration || loadedId != id ||
                     _shownVideoId.value != id || player !== shownPlayer
@@ -99,7 +99,7 @@ internal suspend fun MusicVideoEngine.silentVideoSwap(
         val targetPosition = audioPositionMs() + seekLeadMs
         if (abs(candidate.currentPosition - targetPosition) > 250L) {
             candidate.seekTo(targetPosition)
-            val settled: Boolean = withTimeoutOrNull(5_000L) {
+            val settled = withTimeoutOrNull(5_000L) {
                 while (true) {
                     if (failed || generation != loadGeneration || loadedId != id) {
                         return@withTimeoutOrNull false
