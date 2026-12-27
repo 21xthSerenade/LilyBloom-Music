@@ -85,8 +85,11 @@ internal fun GlassSelectionPill(
     barGlass: LayerBackdrop,
     tabRow: LayerBackdrop,
     modifier: Modifier,
+    // Consumers inside the recorded page must pass emptyBackdrop(): sampling
+    // LocalAppBackdrop from inside its own recording closes a RenderNode cycle.
+    pageBackdrop: Backdrop? = null,
 ) {
-    val page = LocalAppBackdrop.current
+    val page = pageBackdrop ?: LocalAppBackdrop.current
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val weakTier = rememberWeakGlassTier()
@@ -98,7 +101,7 @@ internal fun GlassSelectionPill(
     }
     val shapeLambda = remember(shape) { { shape } }
     val effects: BackdropEffectScope.() -> Unit =
-        remember(glassPerformance) {
+        remember(glassPerformance, weakTier) {
             {
                 if (!glassPerformance &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -154,17 +157,17 @@ internal fun GlassSelectionPill(
             // Light mode frosts the bubble; dark mode stays clear glass.
             drawRoundRect(
                 color = if (lightTheme) {
-                    Color.White.copy(alpha = 0.42f * material)
+                    Color.White.copy(alpha = 0.50f * material)
                 } else {
-                    Color.White.copy(alpha = 0.06f * material)
+                    Color.White.copy(alpha = 0.16f * material)
                 },
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
             )
             drawRoundRect(
                 color = if (lightTheme) {
-                    Color.Black.copy(alpha = 0.14f * material)
+                    Color.Black.copy(alpha = 0.30f * material)
                 } else {
-                    Color.White.copy(alpha = 0.22f * material)
+                    Color.White.copy(alpha = 0.45f * material)
                 },
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
                 style = Stroke(width = 1.dp.toPx()),

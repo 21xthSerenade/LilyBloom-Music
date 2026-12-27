@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.backdrop.backdrops.emptyBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.floatingtabbar.FlatSelectionPill
@@ -157,10 +159,10 @@ fun <T> StudioPillTabs(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(
+                    .lightweightLiquidGlass(
                         shape = pillShape,
-                        mode = LiquidGlassMaterialMode.BLURRED,
-                        reach = LiquidGlassReach.BACKDROP_BLUR,
+                        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        glassAlpha = 0.80f,
                     )
                     .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
             ) {
@@ -322,6 +324,7 @@ fun <T> StudioPillTabs(
                 fillColor = indicatorColor,
                 barGlass = barGlass,
                 tabRow = tabRow,
+                pageBackdrop = emptyBackdrop(),
                 modifier = Modifier
                     .matchParentSize()
                     .pillPlacement(
