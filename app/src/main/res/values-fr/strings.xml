@@ -437,9 +437,9 @@
         <item quantity="other">%1$d chansons seront lues ensuite</item>
     </plurals>
     <plurals name="songs_added_to_queue">
-        <item quantity="one">%1$d chanson ajoutée à la file d\\'attente</item>
-        <item quantity="many">%1$d chansons ajoutées à la file d\\'attente</item>
-        <item quantity="other">%1$d chansons ajoutées à la file d\\'attente</item>
+        <item quantity="one">%1$d chanson ajoutée à la file d\'attente</item>
+        <item quantity="many">%1$d chansons ajoutées à la file d\'attente</item>
+        <item quantity="other">%1$d chansons ajoutées à la file d\'attente</item>
     </plurals>
     <plurals name="log_copied_line_count">
         <item quantity="one">Journal copié · %1$d ligne</item>
@@ -757,9 +757,9 @@
     <string name="unknown_error">erreur inconnue</string>
     <string name="no_listening_history">aucun historique d\'écoute</string>
     <plurals name="listening_month_count">
-        <item quantity="one">%1$d mois d\\'écoute</item>
-        <item quantity="many">%1$d mois d\\'écoute</item>
-        <item quantity="other">%1$d mois d\\'écoute</item>
+        <item quantity="one">%1$d mois d\'écoute</item>
+        <item quantity="many">%1$d mois d\'écoute</item>
+        <item quantity="other">%1$d mois d\'écoute</item>
     </plurals>
     <string name="no_local_albums">Rien ici n\'appartient encore à un album ou à une playlist. Téléchargez un album complet ou une playlist et il apparaîtra ici.</string>
     <string name="play_your_replay">Lire votre Replay</string>
