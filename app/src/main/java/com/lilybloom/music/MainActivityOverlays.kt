@@ -273,8 +273,9 @@ internal fun RootOverlaysHost(
         }
     }
 
-    // One-time metered Video choice on first play; the song keeps playing
-    // behind the card and Settings can change the saved mode anytime.
+    // One-time metered Video choice on first play, in a dialog window
+    // over whichever screen is active; the song keeps playing behind
+    // the card and Settings can change the saved mode anytime.
     val videoQualityChosen by AppSettings.videoQualityPromptChosen
         .collectAsStateWithLifecycle()
     val meteredConnection by AppSettings.meteredConnection
@@ -296,9 +297,7 @@ internal fun RootOverlaysHost(
     if (videoQualityPromptShown && !videoQualityChosen &&
         onboardingComplete && !showUpdateDialog
     ) {
-        BackHandler { AppSettings.markVideoQualityPromptSeen() }
         VideoQualityPromptDialog(
-            hazeState = hazeState,
             current = videoQualityMode,
             onSetUpNow = {
                 AppSettings.markVideoQualityPromptSeen()

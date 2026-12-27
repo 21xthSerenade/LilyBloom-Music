@@ -3,7 +3,7 @@ package com.lilybloom.music.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,14 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.lilybloom.music.R
-import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.ui.screens.localizedLabel
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /** One-time prompt gate: first metered play, before any explicit choice. */
 internal fun shouldShowVideoQualityPrompt(
@@ -67,24 +63,30 @@ private fun VideoQualityMode.promptDetail(): String = stringResource(
 )
 
 /**
- * Updater-style dark liquid card for the one-time metered Video choice.
- * Playback is untouched: the options are explained here and set in
- * Settings, and either button dismisses the prompt permanently.
+ * Updater-style dark card for the one-time metered Video choice, in its
+ * own dialog window so it centres over whichever screen is active:
+ * Home, Search, Library, the mini player, or the full player sheet,
+ * which lives in a separate window above the root. Playback is
+ * untouched, and either button dismisses the prompt permanently.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun VideoQualityPromptDialog(
-    hazeState: HazeState,
     current: VideoQualityMode,
     onSetUpNow: () -> Unit,
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
     val cardColor = Color(0xFF1C1C1E)
 
-    Box(
+    Dialog(
+        onDismissRequest = onLater,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(SCRIM_COLOR)
@@ -107,20 +109,14 @@ fun VideoQualityPromptDialog(
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(horizontal = 24.dp)
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                        // Short landscape windows and large fonts scroll
+                        // the explanation instead of clipping the actions.
+                        .heightIn(max = (maxHeight - 32.dp).coerceAtLeast(0.dp))
                         .widthIn(max = 320.dp)
                         .fillMaxWidth()
                         .clip(shape)
-                        .then(
-                            if (reduceDynamicBlur) {
-                                Modifier.background(cardColor.copy(alpha = 0.96f))
-                            } else {
-                                Modifier.optimizedHazeEffect(
-                                    state = hazeState,
-                                    style = HazeMaterials.regular(cardColor),
-                                )
-                            },
-                        )
+                        .background(cardColor.copy(alpha = 0.96f))
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
@@ -129,6 +125,8 @@ fun VideoQualityPromptDialog(
                 ) {
                     Column(
                         modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 19.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -157,8 +155,6 @@ fun VideoQualityPromptDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 360.dp)
-                                .verticalScroll(rememberScrollState())
                                 .padding(top = 8.dp),
                         ) {
                             PROMPT_OPTIONS.forEach { option ->
@@ -213,5 +209,6 @@ fun VideoQualityPromptDialog(
                 }
             }
         }
+    }
     }
 }
