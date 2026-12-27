@@ -2,16 +2,12 @@ package com.lilybloom.music.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -39,7 +35,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,38 +44,6 @@ import android.widget.Toast
 import com.lilybloom.music.playback.MusicOnlyPlayback
 
 /** Glass Stage's own artwork cache namespace; never the player's key. */
-
-@Composable
-internal fun GlassStageArtworkOption(
-    label: String,
-    selected: Boolean,
-    ink: Color,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                this.selected = selected
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = ink),
-                onClick = onClick,
-            )
-            .padding(horizontal = 2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            color = ink, style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.clip(RoundedCornerShape(50))
-                .background(if (selected) ink.copy(alpha = 0.22f) else Color.Transparent)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-    }
-}
 
 @Composable
 internal fun GlassStageArtwork(
@@ -193,28 +156,27 @@ internal fun GlassStageArtwork(
                     Modifier.matchParentSize().padding(vertical = 8.dp)
                         .glassStageSurface(style, RoundedCornerShape(50)),
                 )
-                Row(
-                    Modifier.padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GlassStageArtworkOption(
-                        stringResource(R.string.glass_stage_audio),
-                        selected = !shownIsVideo, ink = ink,
-                    ) { onVideoControlsChange(true); onSelectAudio() }
-                    Text("|", color = ink.copy(alpha = 0.6f),
-                        style = MaterialTheme.typography.labelMedium)
-                    GlassStageArtworkOption(
-                        stringResource(R.string.glass_stage_video),
-                        selected = shownIsVideo, ink = ink,
-                    ) {
+                VersionPill(
+                    audioLabel = stringResource(R.string.glass_stage_audio),
+                    videoLabel = stringResource(R.string.glass_stage_video),
+                    selectedIsVideo = shownIsVideo,
+                    pending = versionPending,
+                    pendingIsVideo = pendingIsVideo,
+                    onSelectVersion = { toVideo ->
                         onVideoControlsChange(true)
-                        // Already-video tap retries a given-up picture.
-                        if (isVideo && videoId in videoUnavailable) {
-                            MusicVideoEngine.retryExplicit(videoId)
+                        if (toVideo) {
+                            // Already-video tap retries a given-up picture.
+                            if (isVideo && videoId in videoUnavailable) {
+                                MusicVideoEngine.retryExplicit(videoId)
+                            }
+                            onSelectVideo()
+                        } else {
+                            onSelectAudio()
                         }
-                        onSelectVideo()
-                    }
-                }
+                    },
+                    ink = ink,
+                    labelStyle = MaterialTheme.typography.labelMedium,
+                )
             }
         }
 }

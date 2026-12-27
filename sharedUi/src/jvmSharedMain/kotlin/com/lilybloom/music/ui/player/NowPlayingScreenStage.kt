@@ -59,7 +59,8 @@ internal class NowPlayingScreenStage(
 internal fun rememberNowPlayingScreenStage(
     song: Song, playedBy: String?, isPlaying: Boolean,
     isLoading: Boolean, position: ReadOnlyPlaybackPosition, durationMs: Long,
-    audioVersionSwitching: Boolean, showVersionAligning: Boolean, qualityUpgraded: Boolean,
+    audioVersionSwitching: Boolean, showVersionAligning: Boolean,
+    versionPending: Boolean, versionPendingIsVideo: Boolean?, qualityUpgraded: Boolean,
     queue: List<Song>, queueIndex: Int, hasPrevious: Boolean,
     hasNext: Boolean, repeatMode: Int, queueRepeatMode: Int,
     queuePresentationPending: Boolean, shuffleEnabled: Boolean, autoplayEnabled: Boolean,
@@ -428,6 +429,7 @@ internal fun rememberNowPlayingScreenStage(
         portraitState = NowPlayingPortraitState(
             song = song, playedBy = playedBy, isPlaying = isPlaying, isLoading = isLoading,
             position = position, durationMs = durationMs, audioVersionSwitching = audioVersionSwitching, showVersionAligning = showVersionAligning,
+            versionPending = versionPending, versionPendingIsVideo = versionPendingIsVideo,
             queue = queue, queueIndex = queueIndex, hasPrevious = hasPrevious, hasNext = hasNext,
             repeatMode = repeatMode, queueRepeatMode = queueRepeatMode, queuePresentationPending = queuePresentationPending, shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled, signedIn = signedIn, likeStatus = likeStatus, onToggleLike = onToggleLike,

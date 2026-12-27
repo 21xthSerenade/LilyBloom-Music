@@ -83,8 +83,11 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
         var dismissBandSpace by dismissBandSpaceState
         var videoControlsShown by remember(song.videoId, videoMode) { mutableStateOf(true) }
         var videoControlTouches by remember(song.videoId, videoMode) { mutableIntStateOf(0) }
-        LaunchedEffect(videoMode, videoControlsShown, videoControlTouches, audioVersionSwitching) {
-            if (videoMode && videoControlsShown && !audioVersionSwitching) {
+        LaunchedEffect(
+            videoMode, videoControlsShown, videoControlTouches,
+            audioVersionSwitching, versionPending,
+        ) {
+            if (videoMode && videoControlsShown && !audioVersionSwitching && !versionPending) {
                 delay(2_600)
                 videoControlsShown = false
             }
@@ -400,6 +403,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     if (!videoMode && !queueOpen && !lyricsOpen) {
                         PortraitVersionPill(
                             videoMode = false,
+                            pending = versionPending,
+                            pendingIsVideo = versionPendingIsVideo,
                             onSelectVersion = onSelectVersion,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -471,7 +476,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                     )
                                 },
                         )
-                        if (videoControlsShown) {
+                        if (versionPillVisible(videoMode, videoControlsShown, versionPending)) {
                             VideoCornerControls(
                                 fullscreen = false,
                                 onToggleFullscreen = {
@@ -488,6 +493,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             )
                             PortraitVersionPill(
                                 videoMode = true,
+                                pending = versionPending,
+                                pendingIsVideo = versionPendingIsVideo,
                                 onSelectVersion = { toVideo ->
                                     videoControlsShown = true
                                     videoControlTouches++

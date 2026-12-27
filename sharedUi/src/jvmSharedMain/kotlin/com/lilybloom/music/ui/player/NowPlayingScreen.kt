@@ -35,6 +35,9 @@ fun NowPlayingScreen(
     audioVersionSwitching: Boolean,
     /** False when Glass Stage owns the switch; its cue stays there. */
     showVersionAligning: Boolean = true,
+    /** A switch this surface started is still in flight, toward [versionPendingIsVideo]. */
+    versionPending: Boolean = false,
+    versionPendingIsVideo: Boolean? = null,
     /** The player has just swapped this item to a higher-quality source. */
     qualityUpgraded: Boolean,
     queue: List<Song>,
@@ -115,6 +118,7 @@ fun NowPlayingScreen(
     val stage = rememberNowPlayingScreenStage(
         song, playedBy, isPlaying, isLoading,
         position, durationMs, audioVersionSwitching, showVersionAligning,
+        versionPending, versionPendingIsVideo,
         qualityUpgraded, queue, queueIndex, hasPrevious,
         hasNext, repeatMode, queueRepeatMode, queuePresentationPending,
         shuffleEnabled, autoplayEnabled, signedIn, accountName,
@@ -156,7 +160,8 @@ fun NowPlayingScreen(
             NowPlayingLandscape(
                 song = stage.portraitState.song, playedBy = stage.portraitState.playedBy, isPlaying = stage.portraitState.isPlaying,
                 isLoading = stage.portraitState.isLoading, position = stage.portraitState.position, durationMs = stage.portraitState.durationMs,
-                audioVersionSwitching = stage.portraitState.audioVersionSwitching, showVersionAligning = stage.portraitState.showVersionAligning, queue = stage.portraitState.queue,
+                audioVersionSwitching = stage.portraitState.audioVersionSwitching, showVersionAligning = stage.portraitState.showVersionAligning,
+                queue = stage.portraitState.queue,
                 queueIndex = stage.portraitState.queueIndex, hasPrevious = stage.portraitState.hasPrevious, hasNext = stage.portraitState.hasNext,
                 queueRepeatMode = stage.portraitState.queueRepeatMode, queuePresentationPending = stage.portraitState.queuePresentationPending, autoplayEnabled = stage.portraitState.autoplayEnabled,
                 signedIn = stage.portraitState.signedIn, likeStatus = stage.portraitState.likeStatus, onToggleLike = stage.portraitState.onToggleLike,

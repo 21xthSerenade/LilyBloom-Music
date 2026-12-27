@@ -131,6 +131,21 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
     if (GlassStageLyricTimeline.mapping.value != lyricsTimelineMapping) {
         GlassStageLyricTimeline.mapping.value = lyricsTimelineMapping
     }
+    // Portrait and Classic read the same pending presentation Glass
+    // Stage does, scoped to their own surface as origin.
+    val portraitVersion = versionPresentationFor(
+        surface = PlayerSurface.Portrait,
+        origin = versionOrigin,
+        pendingIsVideo = pendingVersionIsVideo,
+        pendingTargetId = pendingVersionTargetId,
+        playingId = player.song?.videoId,
+        checking = versionChecking,
+        buffering = false,
+        bufferedPercentage = -1,
+        playingIsVideo = player.song?.isVideo,
+        pendingQueueEntryId = pendingVersionQueueEntryId,
+        playingQueueEntryId = player.song?.queueEntryId,
+    )
     val commands = PlaybackCommands(
         playPause = { togglePlayPause() },
         next = { controller?.seekToNextMediaItem() },
@@ -188,6 +203,8 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
         audioVersionSwitching = switchingAudioVersion &&
             versionOrigin == PlayerSurface.Portrait,
         showVersionAligning = versionOrigin != PlayerSurface.GlassStage,
+        versionPending = portraitVersion.pending,
+        versionPendingIsVideo = portraitVersion.pendingIsVideo,
         qualityUpgraded = player.isQualityUpgraded,
         onPlayPause = commands.playPause,
         onNext = commands.next,

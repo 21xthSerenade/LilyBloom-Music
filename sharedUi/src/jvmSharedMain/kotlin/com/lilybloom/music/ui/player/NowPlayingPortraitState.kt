@@ -36,6 +36,8 @@ internal class NowPlayingPortraitState(
     val durationMs: Long,
     val audioVersionSwitching: Boolean,
     val showVersionAligning: Boolean,
+    val versionPending: Boolean,
+    val versionPendingIsVideo: Boolean?,
     val queue: List<Song>,
     val queueIndex: Int,
     val hasPrevious: Boolean,
