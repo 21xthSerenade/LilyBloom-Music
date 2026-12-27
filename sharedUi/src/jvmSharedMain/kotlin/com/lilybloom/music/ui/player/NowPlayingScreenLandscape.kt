@@ -331,8 +331,10 @@ internal fun NowPlayingLandscape(
                                 )
                                 if (!panelOpen) {
                                     // Tap brings the pill back, as in Glass
-                                    // Stage; long-press keeps opening the
-                                    // mode sheet from the same artwork.
+                                    // Stage. The artwork's own detector owns
+                                    // long-press for the mode sheet; this
+                                    // no-op only stops a held tap from also
+                                    // toggling the pill on release.
                                     Box(
                                         Modifier
                                             .fillMaxSize()
@@ -342,7 +344,7 @@ internal fun NowPlayingLandscape(
                                                         versionPillShown = !versionPillShown
                                                         versionPillTouches++
                                                     },
-                                                    onLongPress = { onArtworkLongPress() },
+                                                    onLongPress = {},
                                                 )
                                             },
                                     )

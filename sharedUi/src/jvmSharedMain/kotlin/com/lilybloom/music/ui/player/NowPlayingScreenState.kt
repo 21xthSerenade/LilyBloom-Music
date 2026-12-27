@@ -414,8 +414,11 @@ internal fun rememberNowPlayingGestures(
         )
     }
 
-    val artworkLongPressGesture = Modifier.pointerInput(onArtworkLongPress) {
-        detectTapGestures(onLongPress = { onArtworkLongPress() })
+    // The callback is recreated on recomposition; keying the detector by
+    // it would restart a press already in flight and starve long-press.
+    val currentArtworkLongPress by rememberUpdatedState(onArtworkLongPress)
+    val artworkLongPressGesture = Modifier.pointerInput(Unit) {
+        detectTapGestures(onLongPress = { currentArtworkLongPress() })
     }
     return NowPlayingGestures(
         openPlaybackOrigin = openPlaybackOrigin, skipSwipeGesture = skipSwipeGesture, artworkLongPressGesture = artworkLongPressGesture,
