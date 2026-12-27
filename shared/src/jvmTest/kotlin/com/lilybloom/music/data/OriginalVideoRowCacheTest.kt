@@ -40,4 +40,35 @@ class OriginalVideoRowCacheTest {
         assertEquals(official, YtMusicRepository.originalVideoRow(audio.videoId))
         assertEquals(official, YtMusicRepository.cachedVideoVersion(audio.videoId))
     }
+
+    @Test
+    fun autoResolvedVerifiedVideoIsNotCachedAsOriginal() {
+        val audio = song("audio-resolved-row", isVideo = false)
+        val official = song("video-resolved-row", isVideo = true, official = true)
+
+        YtMusicRepository.rememberResolvedVideoVersion(audio.videoId, official)
+
+        // Verified OMV joins the official replacement cache and the
+        // pair record, but never the original row that outranks
+        // every later search.
+        assertNull(YtMusicRepository.originalVideoRow(audio.videoId))
+        assertEquals(official, YtMusicRepository.cachedVideoVersion(audio.videoId))
+        assertEquals(
+            official to audio.videoId,
+            YtMusicRepository.versionPairFor(audio.videoId),
+        )
+    }
+
+    @Test
+    fun autoResolvedUnverifiedVideoIsCachedNowhere() {
+        val audio = song("audio-unverified-row", isVideo = false)
+        val unverified = song("video-unverified-row", isVideo = true, official = false)
+
+        YtMusicRepository.rememberResolvedVideoVersion(audio.videoId, unverified)
+
+        assertNull(YtMusicRepository.originalVideoRow(audio.videoId))
+        assertNull(YtMusicRepository.cachedVideoVersion(audio.videoId))
+        assertNull(YtMusicRepository.versionPairFor(audio.videoId))
+        assertNull(YtMusicRepository.versionPairFor(unverified.videoId))
+    }
 }

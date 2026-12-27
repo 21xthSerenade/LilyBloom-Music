@@ -12,12 +12,16 @@ import com.lilybloom.music.data.model.ownVideoVersion
 import com.lilybloom.music.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
 
-internal fun YtMusicRepository.rememberPair(original: Song, counterpartId: String) {
+internal fun YtMusicRepository.rememberPair(
+    original: Song,
+    counterpartId: String,
+    recordOriginalRow: Boolean = true,
+) {
     if (original.videoId == counterpartId) return
     val pair = original to counterpartId
     versionPairs.put(original.videoId, pair, VERSION_CACHE_TTL_MS)
     versionPairs.put(counterpartId, pair, VERSION_CACHE_TTL_MS)
-    if (original.isVideo) {
+    if (original.isVideo && recordOriginalRow) {
         originalVideoRows.put(counterpartId, original, VERSION_CACHE_TTL_MS)
     }
 }
@@ -66,33 +70,51 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
     if (song.isOwnVideoItem()) return song.ownVideoVersion()
     originalVideoRow(song.videoId)?.let { return it }
     cachedVideoVersion(song.videoId)?.let { return it }
+    val target = videoTargetOf(song)
     var miss = VersionLookupMiss.NOT_FOUND
     when (val official = officialVersion(song, wantAudio = false)) {
         is OfficialVersion.Found -> {
-            rememberVideoVersion(song.videoId, official.song)
-            rememberPair(song, official.song.videoId)
-            return official.song
+            // YouTube's own pairing is verified OMV evidence, but a
+            // live/concert upload paired with a studio audio row is
+            // still the wrong take; fall through to search for the
+            // studio music video instead of caching the live row.
+            if (!hasLivePerformancePackaging(official.song, target)) {
+                rememberResolvedVideoVersion(song.videoId, official.song)
+                return official.song
+            }
+            Log.d(
+                TAG,
+                "video switch: paired video '${official.song.title}' " +
+                    "is a live performance, searching on",
+            )
         }
         is OfficialVersion.Unavailable -> miss = official.miss
         OfficialVersion.NotPaired -> Unit
     }
-    val target = videoTargetOf(song)
-    for (query in videoVersionQueries(target)) {
+    // Collect every relevant query before ranking: the first query
+    // can surface a live, choreography or otherwise weaker eligible
+    // row while a later phrasing holds the studio music video.
+    val queries = videoVersionQueries(target)
+    val candidateGroups = mutableListOf<List<Song>>()
+    for (query in queries) {
         val result = search(query, SearchFilter.VIDEOS)
         result.exceptionOrNull()?.let { failure ->
             if (failure is CancellationException) throw failure
             miss = versionLookupMissFor(failure)
         }
-        val candidates = result.getOrNull()
+        candidateGroups += result.getOrNull()
             ?.filterIsInstance<SearchResult.Track>()
             ?.map { it.song }
             .orEmpty()
-        bestOfficialVideo(candidates, target)?.let { match ->
-            Log.d(TAG, "video switch: '${song.title}' -> '${match.title}' ($query)")
-            rememberVideoVersion(song.videoId, match)
-            rememberPair(song, match.videoId)
-            return match
-        }
+    }
+    bestOfficialVideoAcrossQueries(candidateGroups, target)?.let { match ->
+        Log.d(
+            TAG,
+            "video switch: '${song.title}' -> '${match.title}' " +
+                "(${candidateGroups.sumOf { it.size }} candidates, ${queries.size} queries)",
+        )
+        rememberResolvedVideoVersion(song.videoId, match)
+        return match
     }
     Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
     if (song.durationText != null && song.artist.isNotBlank()) {
@@ -223,25 +245,40 @@ private fun matchable(candidate: Song): Song =
 /**
  * The eligible video counterpart among search [candidates], or null.
  *
- * Only official music videos qualify; uploads and official-source rows
- * never do, however exact their title and runtime. Choreography and
- * similar official uploads rank below the music video itself, and only
- * stand in when no plain official music video matches. The row
- * returned is the candidate as listed, artwork and all; unwrapping a
- * quoted title only steers the match.
+ * A verified official music video is the primary evidence. Sharing
+ * the audio row's artist channel is not enough on its own: the same
+ * channel also uploads live stages, teasers and official-source
+ * rows. A non-OMV row only stands in when it is on that same channel
+ * AND its title explicitly packages it as the music video, and it
+ * still ranks below every verified plain OMV. Live, concert, tour,
+ * festival and stage packaging is rejected outright, however
+ * official the row claims to be, unless the audio target itself is
+ * that live take. Choreography and similar official uploads rank
+ * below the music video itself, and only stand in when no plain
+ * music video matches. The row returned is the candidate as listed,
+ * artwork and all; unwrapping a quoted title only steers the match.
  */
 internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Target): Song? {
     val wantedTitle = unwrapQuotedTitle(target.title) ?: target.title
     val wanted = TrackMatcher.parseTitle(wantedTitle, target.artist)
-    val official = candidates.filter { candidate ->
-        candidate.isVideo &&
-            (candidate.isOfficialMusicVideo ||
-                (target.artistId != null && candidate.artistId == target.artistId)) &&
-            !hasNonMvPackaging(candidate, wanted)
-    }
-    val (plain, marked) = official.partition { candidate ->
+    // One upload listed by several queries is one candidate: merge
+    // its rows, and let a live listing taint the id so a duplicate
+    // row that omits the live packaging cannot launder it back in.
+    val liveIds = candidates
+        .filter { hasLivePerformancePackaging(it, target) }
+        .mapTo(HashSet()) { it.videoId }
+    val eligible = mergeVideoCandidates(candidates.filterNot { it.videoId in liveIds })
+        .filter { candidate ->
+            candidate.isVideo &&
+                !hasNonMvPackaging(candidate, wanted) &&
+                (candidate.isOfficialMusicVideo ||
+                    isSameChannelMusicVideo(candidate, target, wanted))
+        }
+    val (verified, unverified) = eligible.partition { it.isOfficialMusicVideo }
+    fun isPlain(candidate: Song): Boolean =
         NON_MV_MARKERS.none { marker -> candidate.title.contains(marker, ignoreCase = true) }
-    }
+    val (verifiedPlain, verifiedMarked) = verified.partition(::isPlain)
+    val unverifiedPlain = unverified.filter(::isPlain)
     fun strict(pool: List<Song>): Song? {
         // The unwrapped title first, the listed title as a fallback
         // for the rare quote that is not the song proper.
@@ -250,10 +287,209 @@ internal fun bestOfficialVideo(candidates: List<Song>, target: TrackMatcher.Targ
             ?: return null
         return pool.firstOrNull { it.videoId == match.videoId }
     }
-    return strict(plain)
-        ?: officialChannelMatch(plain, target, wanted)
-        ?: strict(marked)
-        ?: officialChannelMatch(marked, target, wanted)
+    return strict(verifiedPlain)
+        ?: officialChannelMatch(verifiedPlain, target, wanted)
+        ?: strict(unverifiedPlain)
+        ?: officialChannelMatch(unverifiedPlain, target, wanted)
+        ?: strict(verifiedMarked)
+        ?: officialChannelMatch(verifiedMarked, target, wanted)
+}
+
+/**
+ * The best counterpart across every query's candidates, ranked
+ * globally: a weaker eligible row from an early query never beats
+ * the studio music video a later query surfaces.
+ */
+internal fun bestOfficialVideoAcrossQueries(
+    candidateGroups: List<List<Song>>,
+    target: TrackMatcher.Target,
+): Song? = bestOfficialVideo(candidateGroups.flatten(), target)
+
+/**
+ * One row per video id across queries. The same upload can be listed
+ * with thinner metadata by one phrasing than another, so the row
+ * carrying the strongest evidence wins and missing fields are filled
+ * from its duplicates.
+ */
+internal fun mergeVideoCandidates(candidates: List<Song>): List<Song> {
+    val byId = LinkedHashMap<String, Song>()
+    for (candidate in candidates) {
+        val existing = byId[candidate.videoId]
+        byId[candidate.videoId] =
+            if (existing == null) candidate else mergeVideoCandidate(existing, candidate)
+    }
+    return byId.values.toList()
+}
+
+private fun mergeVideoCandidate(first: Song, second: Song): Song {
+    val preferred =
+        if (videoCandidateEvidence(second) > videoCandidateEvidence(first)) second else first
+    val other = if (preferred === first) second else first
+    return preferred.copy(
+        artistId = preferred.artistId ?: other.artistId,
+        artists = preferred.artists.ifEmpty { other.artists },
+        albumId = preferred.albumId ?: other.albumId,
+        albumName = preferred.albumName ?: other.albumName,
+        durationText = preferred.durationText ?: other.durationText,
+        thumbnailUrl = preferred.thumbnailUrl ?: other.thumbnailUrl,
+        isVideo = first.isVideo || second.isVideo,
+        isOfficialMusicVideo = first.isOfficialMusicVideo || second.isOfficialMusicVideo,
+    )
+}
+
+private fun videoCandidateEvidence(candidate: Song): Int =
+    (if (candidate.isOfficialMusicVideo) 4 else 0) +
+        (if (candidate.artistId != null) 2 else 0) +
+        (if (candidate.durationText != null) 1 else 0) +
+        (if (candidate.albumName != null) 1 else 0)
+
+/**
+ * The non-OMV fallback: same artist channel as the audio row, plus a
+ * title that explicitly calls itself the music video. Channel
+ * equality alone never qualifies a row.
+ */
+private fun isSameChannelMusicVideo(
+    candidate: Song,
+    target: TrackMatcher.Target,
+    wanted: TrackMatcher.TitleParts,
+): Boolean =
+    target.artistId != null &&
+        candidate.artistId == target.artistId &&
+        hasExplicitMusicVideoPackaging(candidate, wanted)
+
+/** Title packaging that explicitly claims the music video itself. */
+private val EXPLICIT_MV_SEQUENCES = listOf(
+    listOf("official", "music", "video"),
+    listOf("music", "video"),
+    listOf("official", "video"),
+    listOf("official", "mv"),
+    listOf("mv"),
+    listOf("m", "v"),
+)
+
+/** The same claim in Japanese, Korean and Chinese packaging. */
+private val EXPLICIT_MV_SUBSTRINGS = listOf(
+    "ミュージックビデオ", "公式mv", "뮤직비디오", "音乐视频", "官方mv",
+)
+
+private fun hasExplicitMusicVideoPackaging(
+    candidate: Song,
+    wanted: TrackMatcher.TitleParts,
+): Boolean {
+    val packaging = packagingWords(candidate, wanted)
+    if (EXPLICIT_MV_SEQUENCES.any { countOccurrences(packaging, it) > 0 }) return true
+    val title = TrackMatcher.normalize(candidate.title)
+    return EXPLICIT_MV_SUBSTRINGS.any { marker ->
+        marker in title && marker !in wanted.core
+    }
+}
+
+/** Words that package an upload as a live performance, not the studio MV. */
+private val LIVE_PERFORMANCE_TOKENS = setOf(
+    "live", "livestream", "concert", "concerts", "tour", "touring",
+    "festival", "festivals", "stage", "stages", "showcase", "showcases",
+    "fancam", "fancams", "rehearsal", "rehearsals", "soundcheck",
+    "backstage", "encore", "unplugged", "session", "sessions",
+    "fanmeeting", "fanmeet", "roadshow", "gig", "gigs",
+    "arena", "stadium", "dome", "inkigayo",
+    // The same packaging in the catalogue's other common languages.
+    "konser", "concierto", "conciertos", "concerto", "concerti",
+    "konzert", "konzerte", "tournee", "tournée", "gira", "vivo",
+    "palco", "escenario", "scène", "bühne",
+    "라이브", "콘서트", "공연", "무대", "투어", "페스티벌", "쇼케이스",
+    "팬미팅", "직캠", "리허설", "사운드체크", "앙코르", "스테이지",
+)
+
+/** Live-performance and broadcast-stage phrases, as token runs. */
+private val LIVE_PERFORMANCE_PHRASES = listOf(
+    listOf("fan", "meeting"),
+    listOf("fan", "cam"),
+    listOf("music", "bank"),
+    listOf("m", "countdown"),
+    listOf("music", "core"),
+    listOf("show", "champion"),
+    listOf("simply", "k", "pop"),
+    listOf("en", "vivo"),
+    listOf("ao", "vivo"),
+    listOf("en", "directo"),
+    listOf("em", "direto"),
+)
+
+/** The same packaging where it runs into the title with no spaces. */
+private val LIVE_PERFORMANCE_SUBSTRINGS = listOf(
+    "ライブ", "コンサート", "公演", "ステージ", "ツアー",
+    "フェスティバル", "フェス", "ショーケース", "ファンミーティング",
+    "ファンミ", "リハーサル", "サウンドチェック", "アンコール",
+    "라이브", "콘서트", "공연", "무대", "투어", "페스티벌", "쇼케이스",
+    "팬미팅", "직캠", "리허설", "사운드체크", "앙코르", "스테이지",
+    "现场", "演唱会", "音乐会", "音乐节", "舞台", "巡演", "巡回",
+    "粉丝见面会", "直拍", "彩排", "安可", "演出",
+)
+
+private fun titleTokens(text: String): List<String> =
+    TrackMatcher.normalize(text)
+        .split(Regex("""[^\p{L}\p{N}]+"""))
+        .filter { it.isNotEmpty() }
+
+/** How many times [phrase] occurs in [tokens] as a run of whole words. */
+private fun countOccurrences(tokens: List<String>, phrase: List<String>): Int {
+    if (phrase.isEmpty() || phrase.size > tokens.size) return 0
+    return (0..tokens.size - phrase.size).count { at ->
+        tokens.subList(at, at + phrase.size) == phrase
+    }
+}
+
+private fun countSubstringOccurrences(text: String, marker: String): Int {
+    var count = 0
+    var from = 0
+    while (true) {
+        val at = text.indexOf(marker, from)
+        if (at < 0) return count
+        count++
+        from = at + marker.length
+    }
+}
+
+/**
+ * Whether [candidate]'s title packages it as a live performance the
+ * audio [target] is not. Markers that are part of the song's own
+ * title ("Live Forever") or of the credited artist's name printed in
+ * the title are accounted for first; any marker beyond those is
+ * packaging. A live audio target therefore still pairs with its live
+ * video, while a studio target never pairs with a concert upload.
+ */
+internal fun hasLivePerformancePackaging(
+    candidate: Song,
+    target: TrackMatcher.Target,
+): Boolean {
+    val wantedTitle = unwrapQuotedTitle(target.title) ?: target.title
+    val candidateTokens = titleTokens(candidate.title)
+    val wantedTokens = titleTokens(wantedTitle)
+    val artistTokens = titleTokens(candidate.artist)
+    val artistInTitle = artistTokens.isNotEmpty() &&
+        countOccurrences(candidateTokens, artistTokens) > 0
+    val accountedTokens =
+        if (artistInTitle) wantedTokens + artistTokens else wantedTokens
+
+    val candidateMarkers = candidateTokens.count { it in LIVE_PERFORMANCE_TOKENS }
+    val accountedMarkers = accountedTokens.count { it in LIVE_PERFORMANCE_TOKENS }
+    if (candidateMarkers > accountedMarkers) return true
+
+    for (phrase in LIVE_PERFORMANCE_PHRASES) {
+        val accounted = countOccurrences(wantedTokens, phrase) +
+            if (artistInTitle) countOccurrences(artistTokens, phrase) else 0
+        if (countOccurrences(candidateTokens, phrase) > accounted) return true
+    }
+
+    val candidateTitle = TrackMatcher.normalize(candidate.title)
+    val wantedNormalized = TrackMatcher.normalize(wantedTitle)
+    val artistNormalized = TrackMatcher.normalize(candidate.artist)
+    val artistInTitleText = artistNormalized.isNotBlank() && artistNormalized in candidateTitle
+    return LIVE_PERFORMANCE_SUBSTRINGS.any { marker ->
+        val accounted = countSubstringOccurrences(wantedNormalized, marker) +
+            if (artistInTitleText) countSubstringOccurrences(artistNormalized, marker) else 0
+        countSubstringOccurrences(candidateTitle, marker) > accounted
+    }
 }
 
 /** Packaging that makes an upload a fan, lyric or cover video, not the MV. */
@@ -326,10 +562,12 @@ private const val VIDEO_DRIFT_LIMIT_SEC = 90
  * round; neither side's credit can be required to name the other.
  * Artist agreement is therefore waived only where a generated credit
  * or the MV title naming the artist explains the disagreement, and
- * only for an official music video whose title, take markers and
- * runtime line up. A title naming the artist is agreement enough to
- * allow visual-intro drift; without it the runtime must stay tight,
- * so another artist's same-titled MV is not substituted. Fan, lyric
+ * only for a candidate already proven an official music video, or a
+ * same-channel row explicitly packaged as one, whose title, take
+ * markers and runtime line up. A title naming the artist is
+ * agreement enough to allow visual-intro drift; without it the
+ * runtime must stay tight, so another artist's same-titled MV is
+ * not substituted. Fan, lyric
  * and cover packaging stays out however official the row claims to be.
  * Among eligible rows, one naming the artist wins, then an exact
  * title, then a matching release, then the closest runtime.

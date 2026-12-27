@@ -84,7 +84,11 @@ object YtMusicRepository {
         audioVersionCache.put(videoId, audio, VERSION_CACHE_TTL_MS)
     }
 
-    /** Switching [audioId] back to video returns to [video], the row it was converted from. */
+    /**
+     * Switching [audioId] back to video returns to [video], the row it
+     * was converted from. This is the explicit/original-source path:
+     * the row round-trips even when it is not an official music video.
+     */
     fun rememberVideoVersion(audioId: String, video: Song) {
         if (!video.isVideo || video.videoId == audioId) return
         missingVideoVersions.remove(missKey(audioId))
@@ -95,6 +99,23 @@ object YtMusicRepository {
             videoVersionCache.put(audioId, video, VERSION_CACHE_TTL_MS)
         }
         rememberPair(video, audioId)
+    }
+
+    /**
+     * Records a video counterpart found by automatic resolution.
+     *
+     * An auto-resolved row is never the original row: storing it as
+     * one would let a wrong pick outrank every later search. Only a
+     * verified official music video joins the official replacement
+     * cache; an unverified fallback match is returned to its caller
+     * but cached nowhere, so the next resolve ranks candidates again.
+     */
+    internal fun rememberResolvedVideoVersion(audioId: String, video: Song) {
+        if (!video.isVideo || video.videoId == audioId) return
+        missingVideoVersions.remove(missKey(audioId))
+        if (!video.isOfficialMusicVideo) return
+        videoVersionCache.put(audioId, video, VERSION_CACHE_TTL_MS)
+        rememberPair(video, audioId, recordOriginalRow = false)
     }
 
     /** How a position in [fromId] maps into [toId]. */

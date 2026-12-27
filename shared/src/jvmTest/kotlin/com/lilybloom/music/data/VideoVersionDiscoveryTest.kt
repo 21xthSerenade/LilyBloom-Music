@@ -611,17 +611,182 @@ class VideoVersionDiscoveryTest {
     }
 
     @Test
-    fun sameArtistChannelProvesVideoWhenOmvFlagIsMissing() {
+    fun sameArtistChannelAloneDoesNotProveMusicVideo() {
         val catalogue = audio.copy(artistId = "UCartist")
-        val mv = candidate("omv1", "What is Love?", official = false)
+        // Same channel, exact title and runtime, but nothing says this
+        // upload is the music video: channel equality alone is not
+        // OMV evidence, however official the channel is.
+        val sameChannelUpload = candidate("upload1", "What is Love?", official = false)
             .copy(artistId = "UCartist")
-        val fan = candidate("fan1", "What is Love?", official = false)
+        val fan = candidate("fan1", "What is Love? Official Music Video", official = false)
             .copy(artistId = "UCfan")
+
+        assertNull(
+            bestOfficialVideo(listOf(fan, sameChannelUpload), videoTargetOf(catalogue)),
+        )
+    }
+
+    @Test
+    fun sameArtistChannelExplicitMusicVideoStandsInBelowVerifiedOmv() {
+        val catalogue = audio.copy(artistId = "UCartist")
+        // Same channel and explicitly packaged as the music video,
+        // with a closer runtime than the verified OMV: it may stand
+        // in when nothing verified exists, but never outrank one.
+        val fallback = candidate(
+            "fallback1", "TWICE 'What is Love?' Official Music Video",
+            duration = "3:29", official = false,
+        ).copy(artistId = "UCartist")
+        val mv = candidate("omv1", "What is Love?")
+
+        assertEquals(
+            "fallback1",
+            bestOfficialVideo(listOf(fallback), videoTargetOf(catalogue))?.videoId,
+        )
+        assertEquals(
+            "omv1",
+            bestOfficialVideo(listOf(fallback, mv), videoTargetOf(catalogue))?.videoId,
+        )
+    }
+
+    @Test
+    fun livePerformanceBySameArtistNeverBeatsOfficialStudioMv() {
+        val catalogue = audio.copy(artistId = "UCartist")
+        val mv = candidate("omv1", "TWICE 'What is Love?' M/V")
+            .copy(artistId = "UCartist")
+        // Every live shape shares the artist channel, carries the OMV
+        // flag, and sits closer to the audio runtime than the studio
+        // MV; none of that may let it win, or stand in alone.
+        val liveTitles = listOf(
+            "TWICE - What is Love? (Live)",
+            "TWICE 'What is Love?' Live Performance",
+            "What is Love? Official Live Video",
+            "TWICE What is Love? Concert",
+            "TWICE - What is Love? TWICELIGHTS World Tour",
+            "What is Love? Summer Festival Stage",
+            "TWICE 'What is Love?' Comeback Stage",
+            "TWICE - What is Love? [Music Bank]",
+            "TWICE 'What is Love?' Showcase",
+            "TWICE - What is Love? Fanmeeting",
+            "TWICE 'What is Love?' 라이브 무대",
+            "TWICE「What is Love?」ライブ映像",
+        )
+        for ((index, title) in liveTitles.withIndex()) {
+            val live = candidate("live$index", title, duration = "3:29")
+                .copy(artistId = "UCartist")
+            assertEquals(
+                "omv1",
+                bestOfficialVideo(listOf(live, mv), videoTargetOf(catalogue))?.videoId,
+                title,
+            )
+            assertNull(
+                bestOfficialVideo(listOf(live), videoTargetOf(catalogue)),
+                title,
+            )
+        }
+    }
+
+    @Test
+    fun candidatesRankGloballyAcrossQueries() {
+        val catalogue = audio.copy(artistId = "UCartist")
+        // The first query surfaces only weaker eligible rows; the
+        // studio MV arrives in a later query and must still win.
+        val firstQuery = listOf(
+            candidate("live1", "TWICE - What is Love? (Live)", duration = "3:29")
+                .copy(artistId = "UCartist"),
+            candidate("choreo1", "What is Love? Choreography Video", duration = "3:29"),
+            candidate(
+                "fallback1", "TWICE 'What is Love?' Official Music Video",
+                duration = "3:29", official = false,
+            ).copy(artistId = "UCartist"),
+        )
+        val laterQuery = listOf(candidate("omv1", "TWICE 'What is Love?' M/V"))
 
         assertEquals(
             "omv1",
-            bestOfficialVideo(listOf(fan, mv), videoTargetOf(catalogue))?.videoId,
+            bestOfficialVideoAcrossQueries(
+                listOf(firstQuery, laterQuery),
+                videoTargetOf(catalogue),
+            )?.videoId,
         )
-        assertNull(bestOfficialVideo(listOf(fan), videoTargetOf(catalogue)))
+        // Without the later query the explicit same-channel MV stands
+        // in above the choreography upload, and the live row is out.
+        assertEquals(
+            "fallback1",
+            bestOfficialVideoAcrossQueries(
+                listOf(firstQuery),
+                videoTargetOf(catalogue),
+            )?.videoId,
+        )
+    }
+
+    @Test
+    fun duplicateCandidatesMergeStrongestEvidenceAcrossQueries() {
+        val thin = candidate("omv1", "What is Love?", duration = null, official = false)
+        val rich = candidate("omv1", "TWICE 'What is Love?' M/V")
+            .copy(artistId = "UCartist", albumName = "What is Love?")
+
+        val merged = mergeVideoCandidates(listOf(thin, rich))
+
+        assertEquals(1, merged.size)
+        assertEquals(true, merged.single().isOfficialMusicVideo)
+        assertEquals("UCartist", merged.single().artistId)
+        assertEquals("3:44", merged.single().durationText)
+        assertEquals(
+            "omv1",
+            bestOfficialVideoAcrossQueries(
+                listOf(listOf(thin), listOf(rich)),
+                TrackMatcher.targetOf(audio),
+            )?.videoId,
+        )
+
+        // The same id listed once as a live performance stays out,
+        // even when another query lists it without the packaging.
+        val liveListing = candidate("omv1", "TWICE - What is Love? (Live)", duration = "3:29")
+        assertNull(
+            bestOfficialVideoAcrossQueries(
+                listOf(listOf(rich), listOf(liveListing)),
+                TrackMatcher.targetOf(audio),
+            ),
+        )
+    }
+
+    @Test
+    fun liveAudioTargetStillPairsWithItsLiveVideo() {
+        val liveAudio = audio.copy(title = "What is Love? (Live)", durationText = "3:44")
+        val live = candidate("live1", "TWICE - What is Love? (Live)", duration = "3:44")
+        val mv = candidate("omv1", "TWICE 'What is Love?' M/V")
+
+        assertEquals(
+            "live1",
+            bestOfficialVideo(listOf(mv, live), videoTargetOf(liveAudio))?.videoId,
+        )
+    }
+
+    @Test
+    fun liveWordInSongTitleIsNotLivePackaging() {
+        val liveForeverAudio = Song(
+            videoId = "audioLiveForever",
+            title = "Live Forever",
+            artist = "Oasis",
+            thumbnailUrl = null,
+            durationText = "4:36",
+        )
+        val mv = candidate(
+            "omvLiveForever", "Oasis - Live Forever (Official Music Video)",
+            artist = "Oasis", duration = "4:37",
+        )
+        val live = candidate(
+            "liveForeverLive", "Oasis - Live Forever (Live)",
+            artist = "Oasis", duration = "4:36",
+        )
+
+        assertEquals(
+            "omvLiveForever",
+            bestOfficialVideo(
+                listOf(live, mv),
+                videoTargetOf(liveForeverAudio),
+            )?.videoId,
+        )
+        assertNull(bestOfficialVideo(listOf(live), videoTargetOf(liveForeverAudio)))
     }
 }
