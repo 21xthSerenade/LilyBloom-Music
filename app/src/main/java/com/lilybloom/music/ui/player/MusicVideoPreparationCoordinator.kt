@@ -31,6 +31,15 @@ internal fun shouldStartVideoPreparation(
     candidateUnavailable: Boolean = false,
 ): Boolean = current != next || (!jobActive && !candidateKnown && !candidateUnavailable)
 
+internal fun MusicVideoEngine.clearOfficialCandidateUnavailable(
+    sourceVideoId: String,
+    queueEntryId: String?,
+) {
+    if (isOfficialCandidateUnavailable(sourceVideoId, queueEntryId)) {
+        preparationCandidateUnavailable = null
+    }
+}
+
 internal fun MusicVideoEngine.isOfficialCandidateUnavailable(
     sourceVideoId: String,
     queueEntryId: String?,
@@ -113,11 +122,13 @@ internal fun MusicVideoEngine.onPlaybackTransition(
         trackGeneration = generation,
     )
     preparationJob = scope.launch {
+        var resolveFailed = false
         val candidate = try {
             if (song.isVideo) song else YtMusicRepository.resolveVideo(song)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
+            resolveFailed = true
             if (isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
                 recordPreparation(
                     VideoReadiness.FAILED,
@@ -136,7 +147,9 @@ internal fun MusicVideoEngine.onPlaybackTransition(
             return@launch
         }
         if (candidate == null) {
-            preparationCandidateUnavailable = identity
+            // Only a completed lookup may mark the candidate unavailable;
+            // a transient failure must not lock out the explicit tap.
+            if (!resolveFailed) preparationCandidateUnavailable = identity
             recordPreparation(
                 VideoReadiness.FAILED,
                 "video-candidate-not-found",
@@ -592,6 +605,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
+            resolveFailed = true
             if (isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
                 recordPreparation(
                     VideoReadiness.FAILED,

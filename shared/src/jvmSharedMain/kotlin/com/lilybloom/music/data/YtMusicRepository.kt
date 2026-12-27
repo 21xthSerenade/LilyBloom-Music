@@ -90,6 +90,11 @@ object YtMusicRepository {
     fun isVideoVersionMissing(videoId: String): Boolean =
         missingVideoVersions.get(videoMissKey(videoId)) != null
 
+    /** An explicit Video tap retries fresh; a stale negative verdict never blocks it. */
+    fun clearVideoVersionMissing(videoId: String) {
+        missingVideoVersions.remove(videoMissKey(videoId))
+    }
+
     /** The pair recorded for either side, as original row to counterpart id. */
     fun versionPairFor(videoId: String): Pair<Song, String>? = versionPairs.get(videoId)
 

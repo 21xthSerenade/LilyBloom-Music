@@ -231,18 +231,12 @@ internal suspend fun PlaybackActions.switchToVideo(
         )
     ) return
 
-    if (!song.isOwnVideoItem() &&
-        (YtMusicRepository.isVideoVersionMissing(song.videoId) ||
-            MusicVideoEngine.isOfficialCandidateUnavailable(song.videoId, song.queueEntryId))
-    ) {
-        if (song.videoId !in missingVersions) missingVersions += song.videoId
-        android.widget.Toast.makeText(
-            versionContext,
-            R.string.no_video_version,
-            android.widget.Toast.LENGTH_SHORT,
-        ).show()
-        versionResolveOwner.finish(token)
-        return
+    // Explicit tap: clear any negative verdict from eager preparation and
+    // resolve fresh once. The gate only applies to automatic paths.
+    if (!song.isOwnVideoItem()) {
+        YtMusicRepository.clearVideoVersionMissing(song.videoId)
+        MusicVideoEngine.clearOfficialCandidateUnavailable(song.videoId, song.queueEntryId)
+        missingVersions -= song.videoId
     }
     val resumeAfterResolution = pauseWhileResolving && c.playWhenReady
     switchingAudioVersion = true

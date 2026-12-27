@@ -121,7 +121,9 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
             "target=${song.videoId} pair=${pairCandidate?.videoId ?: "none"} " +
             "candidates=${candidateGroups.sumOf { it.size }} queries=${queries.size}",
     )
-    if (song.durationText != null && song.artist.isNotBlank()) {
+    // A null reached while search failed is transient, not a verdict:
+    // caching it would bounce explicit taps for the whole TTL.
+    if (!searchFailed && song.durationText != null && song.artist.isNotBlank()) {
         missingVideoVersions.put(videoMissKey(song.videoId), miss, miss.ttlMs)
     }
     return null
