@@ -230,6 +230,46 @@ internal fun MusicVideoEngine.sync() {
     }
     exo.playWhenReady = true
     if (_shownVideoId.value != loadedId) return
+    val shownId = loadedId ?: return
+    val elapsedNow = android.os.SystemClock.elapsedRealtime()
+    if (exo.currentPosition != lastVideoPositionMs) {
+        lastVideoPositionMs = exo.currentPosition
+        lastVideoPositionAtMs = elapsedNow
+    }
+    val heartbeatAgeMs = if (lastTextureAttachmentId == topSurface()?.attachmentId &&
+        lastTextureUpdateAtMs > 0L
+    ) {
+        elapsedNow - lastTextureUpdateAtMs
+    } else {
+        0L
+    }
+    val positionFrozen = elapsedNow - lastVideoPositionAtMs >= VIDEO_STALL_RECOVERY_MS
+    if (shouldRecoverStalledFrame(
+            shown = true,
+            audioPlaying = true,
+            heartbeatAgeMs = heartbeatAgeMs,
+            buffering = exo.playbackState == Player.STATE_BUFFERING,
+            positionFrozen = positionFrozen,
+            recoveriesUsed = stallRecoveries[shownId] ?: 0,
+        )
+    ) {
+        stallRecoveries[shownId] = (stallRecoveries[shownId] ?: 0) + 1
+        diag(
+            shownId, "frame-stalled",
+            "no texture update for ${heartbeatAgeMs}ms; recovering",
+        )
+        streams.remove(shownId to loadedCap)
+        oneTimeFailed()
+        load(
+            shownId,
+            recovery = VideoRecoveryRequest(
+                cap = loadedCap.coerceAtLeast(1),
+                retainVisual = true,
+            ),
+        )
+        return
+    }
+    if (heartbeatAgeMs >= VIDEO_STALL_SEEK_SUPPRESS_MS) return
     if (exo.playbackState == Player.STATE_BUFFERING) return
     val settlingNow = android.os.SystemClock.elapsedRealtime()
     if (shouldSettleVideoSync(firstFrameAtMs, settlingNow, syncSettledGeneration, loadGeneration)) {

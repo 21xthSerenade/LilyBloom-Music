@@ -94,6 +94,11 @@ object MusicVideoEngine {
     internal var alignmentRecordedState: Pair<VideoAlignmentKey, VideoAlignmentState>? = null
     internal var preparationWarmJob: Job? = null
     internal var firstFrameAtMs = 0L
+    internal var lastTextureUpdateAtMs = 0L
+    internal var lastTextureAttachmentId = -1L
+    internal var lastVideoPositionMs = Long.MIN_VALUE
+    internal var lastVideoPositionAtMs = 0L
+    internal val stallRecoveries = HashMap<String, Int>()
     internal var syncSettledGeneration = -1
     internal var lastWarmThroughputKbps: Long? = null
     internal var lastWarmThroughputAtMs: Long = 0L

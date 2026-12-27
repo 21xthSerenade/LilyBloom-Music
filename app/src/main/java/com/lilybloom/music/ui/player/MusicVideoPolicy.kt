@@ -72,6 +72,7 @@ internal fun MusicVideoEngine.forgetVerdict(id: String) {
     watchdogRetried.remove(id)
     networkRetried.remove(id)
     recoveryAttempts.remove(id)
+    stallRecoveries.remove(id)
     clearRetainedVisual(id)
     if (id in _unavailable.value) _unavailable.value = _unavailable.value - id
 }
@@ -391,3 +392,24 @@ internal fun watchdogAction(
     retries == 0 -> WatchdogAction.RetryFresh
     else -> WatchdogAction.GiveUp
 }
+
+
+/** No texture update for this long while Audio plays is a frozen picture. */
+internal const val VIDEO_STALL_RECOVERY_MS = 5_000L
+
+/** Suppress drift seeks once updates stop, before stall recovery fires. */
+internal const val VIDEO_STALL_SEEK_SUPPRESS_MS = 2_500L
+
+internal const val VIDEO_STALL_MAX_RECOVERIES = 2
+
+internal fun shouldRecoverStalledFrame(
+    shown: Boolean,
+    audioPlaying: Boolean,
+    heartbeatAgeMs: Long,
+    buffering: Boolean,
+    positionFrozen: Boolean,
+    recoveriesUsed: Int,
+): Boolean = shown && audioPlaying &&
+    heartbeatAgeMs >= VIDEO_STALL_RECOVERY_MS &&
+    (buffering || positionFrozen) &&
+    recoveriesUsed < VIDEO_STALL_MAX_RECOVERIES

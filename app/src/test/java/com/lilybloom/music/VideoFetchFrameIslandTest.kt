@@ -7,6 +7,7 @@ import com.lilybloom.music.playback.pendingSwapLanded
 import com.lilybloom.music.playback.versionAlignmentBlocksSwap
 import com.lilybloom.music.ui.player.WatchdogAction
 import com.lilybloom.music.ui.player.WatchdogRenderState
+import com.lilybloom.music.ui.player.shouldRecoverStalledFrame
 import com.lilybloom.music.ui.player.watchdogAction
 import com.lilybloom.music.ui.player.watchdogReadiness
 import com.lilybloom.music.ui.player.watchdogRenderState
@@ -179,15 +180,23 @@ class VideoFetchFrameIslandTest {
     /** Drives the production adapter with a manually drained barrier. */
     private class AdapterHarness(var currentTexture: Any?) {
         val barriers = ArrayDeque<Runnable>()
+        val redraws = ArrayDeque<Runnable>()
         val confirmed = mutableListOf<FrameEpochToken>()
+        val redrawRequested = mutableListOf<FrameEpochToken>()
         val adapter = TextureFrameAdapter(
             postBarrier = { barriers += it },
             currentTexture = { currentTexture },
             confirm = { confirmed += it },
+            scheduleRedraw = { redraws += it },
+            requestRedraw = { redrawRequested += it },
         )
 
         fun drainBarriers() {
             while (barriers.isNotEmpty()) barriers.removeFirst().run()
+        }
+
+        fun drainRedraws() {
+            while (redraws.isNotEmpty()) redraws.removeFirst().run()
         }
     }
 
@@ -217,6 +226,39 @@ class VideoFetchFrameIslandTest {
         harness.adapter.onTextureUpdated(texture)
         assertEquals(1, harness.confirmed.size)
         assertEquals(4, harness.confirmed.single().loadGeneration)
+    }
+
+    @Test
+    fun `single frame then buffering requests redraw into armed epoch`() {
+        val texture = Any()
+        val output = Any()
+        val harness = AdapterHarness(texture)
+        harness.adapter.beginEpoch(epochToken(texture = texture, output = output))
+        harness.adapter.onTextureUpdated(texture)
+        harness.adapter.onMedia3FirstFrame("song", 3, output)
+        harness.drainBarriers()
+        assertTrue(harness.confirmed.isEmpty())
+        harness.drainRedraws()
+        assertEquals(1, harness.redrawRequested.size)
+        harness.adapter.onTextureUpdated(texture)
+        assertEquals(1, harness.confirmed.size)
+        // A redraw scheduled for a superseded epoch requests nothing.
+        harness.adapter.beginEpoch(epochToken(generation = 4, texture = texture, output = output))
+        harness.adapter.onMedia3FirstFrame("song", 4, output)
+        harness.drainBarriers()
+        harness.adapter.invalidateEpoch()
+        harness.drainRedraws()
+        assertEquals(1, harness.redrawRequested.size)
+    }
+
+    @Test
+    fun `stalled shown frame recovers only while audio plays`() {
+        assertTrue(shouldRecoverStalledFrame(true, true, 5_000L, true, false, 0))
+        assertTrue(shouldRecoverStalledFrame(true, true, 6_000L, false, true, 1))
+        assertFalse(shouldRecoverStalledFrame(true, false, 6_000L, true, true, 0))
+        assertFalse(shouldRecoverStalledFrame(true, true, 4_999L, true, true, 0))
+        assertFalse(shouldRecoverStalledFrame(true, true, 6_000L, false, false, 0))
+        assertFalse(shouldRecoverStalledFrame(true, true, 6_000L, true, true, 2))
     }
 
     @Test

@@ -106,10 +106,13 @@ internal fun MusicVideoEngine.ensureFrameEpoch() {
     ) {
         return
     }
+    // A fresh output object asks Media3 for a fresh first-frame
+    // event for this epoch; re-setting the same Surface may not.
+    listener.bindOutput(surface.view.surfaceTexture) { output ->
+        videoOutput = output
+        player?.setVideoSurface(output)
+    }
     beginFrameEpoch(surface)
-    // Re-setting the same output asks Media3 for a fresh
-    // first-frame event for this epoch; the old event is not reused.
-    player?.setVideoSurface(listener.outputSurface)
 }
 
 internal fun MusicVideoEngine.invalidateFrameEpochs() {
@@ -189,6 +192,9 @@ internal class TextureFrameEpoch(val token: FrameEpochToken) {
     private var armed = false
     private var confirmed = false
 
+    val isConfirmed: Boolean get() = confirmed
+    val isArmed: Boolean get() = armed && !confirmed
+
     /** True when this analytics event should post the barrier. */
     fun onMedia3FirstFrame(
         videoId: String,
@@ -229,6 +235,8 @@ internal class TextureFrameAdapter(
     private val postBarrier: (Runnable) -> Unit,
     private val currentTexture: () -> Any?,
     private val confirm: (FrameEpochToken) -> Unit,
+    private val scheduleRedraw: (Runnable) -> Unit = {},
+    private val requestRedraw: (FrameEpochToken) -> Unit = {},
 ) {
     var boundTexture: Any? = null
         private set
@@ -250,7 +258,16 @@ internal class TextureFrameAdapter(
         if (!current.onMedia3FirstFrame(videoId, loadGeneration, output)) return
         postBarrier(Runnable {
             // A barrier for a superseded epoch opens nothing.
-            if (epoch === current) current.openBarrier()
+            if (epoch !== current) return@Runnable
+            current.openBarrier()
+            // One rendered frame then buffering leaves no second
+            // update to confirm with. Ask for a redraw into the
+            // already-armed epoch; identity proof is unchanged.
+            scheduleRedraw(Runnable {
+                if (epoch === current && current.isArmed) {
+                    requestRedraw(current.token)
+                }
+            })
         })
     }
 
@@ -274,6 +291,8 @@ internal class TextureFrameListener(
         postBarrier = { barrier -> view.post(barrier) },
         currentTexture = { view.surfaceTexture },
         confirm = { token -> confirm(token) },
+        scheduleRedraw = { redraw -> view.postDelayed(redraw, 600L) },
+        requestRedraw = { token -> requestRedraw(token) },
     )
 
     val boundTexture: SurfaceTexture?
@@ -307,6 +326,27 @@ internal class TextureFrameListener(
 
     fun onMedia3FirstFrame(videoId: String, loadGeneration: Int, output: Any?) =
         adapter.onMedia3FirstFrame(videoId, loadGeneration, output)
+
+    private fun requestRedraw(token: FrameEpochToken) {
+        val texture = token.texture as? SurfaceTexture ?: return
+        if (token.attachmentId != attachmentId) return
+        if (token.output !== outputSurface) return
+        if (texture !== boundTexture || texture !== view.surfaceTexture) return
+        val engine = MusicVideoEngine
+        if (engine.loadedId != token.videoId ||
+            engine.loadGeneration != token.loadGeneration ||
+            engine.topSurface()?.attachmentId != token.attachmentId
+        ) {
+            return
+        }
+        val exo = engine.player ?: return
+        if (exo.playbackState == Player.STATE_IDLE ||
+            exo.playbackState == Player.STATE_ENDED
+        ) {
+            return
+        }
+        exo.seekTo(exo.currentPosition)
+    }
 
     private fun confirm(token: FrameEpochToken) {
         val texture = token.texture as? SurfaceTexture ?: return
@@ -369,6 +409,13 @@ internal class TextureFrameListener(
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
         delegate?.onSurfaceTextureUpdated(surface)
+        val engine = MusicVideoEngine
+        if (surface === boundTexture && surface === view.surfaceTexture &&
+            engine.topSurface()?.attachmentId == attachmentId
+        ) {
+            engine.lastTextureUpdateAtMs = SystemClock.elapsedRealtime()
+            engine.lastTextureAttachmentId = attachmentId
+        }
         adapter.onTextureUpdated(surface)
     }
 }
@@ -602,6 +649,10 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     // initial seek and sync; only the generation label may follow a
     // recovery load, the mapping itself never moves here.
     val alignment = ensureAlignmentLockedForLoad()
+    lastTextureUpdateAtMs = SystemClock.elapsedRealtime()
+    lastTextureAttachmentId = surfaceAttachmentId
+    lastVideoPositionMs = player?.currentPosition ?: Long.MIN_VALUE
+    lastVideoPositionAtMs = lastTextureUpdateAtMs
     _frameOn.value = surface.view
     _shownVideoId.value = id
     // Replacement frame is real: retained visual and recovery budget end.
