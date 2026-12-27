@@ -66,9 +66,6 @@ internal fun MusicVideoEngine.forgetVerdict(id: String) {
     noPicture -= id
     watchdogRetried.remove(id)
     networkRetried.remove(id)
-    automaticUpgradeAttempted.remove(id)
-    silentRecoveryAttempted.remove(id)
-    qualityUpgradeAttempts.removeAll { it.first == id }
     if (id in _unavailable.value) _unavailable.value = _unavailable.value - id
 }
 
