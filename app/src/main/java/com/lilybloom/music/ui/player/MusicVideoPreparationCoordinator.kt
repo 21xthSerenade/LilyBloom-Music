@@ -108,6 +108,21 @@ internal fun MusicVideoEngine.onPlaybackTransition(
     preparationCandidate = null
     preparationCandidateUnavailable = null
     preparationForeground = false
+    if (currentVideoQualityMode() == VideoQualityMode.OFF &&
+        surfaces.none { it.priority > 0 }
+    ) {
+        preparationCandidate = song.takeIf { it.isVideo }
+        recordPreparation(
+            VideoReadiness.CANDIDATE_FOUND,
+            "video-preparation-off",
+            "no preparation before Video tap",
+            officialVideoId = preparationCandidate?.videoId,
+            sourceVideoId = song.videoId,
+            queueEntryId = song.queueEntryId,
+            trackGeneration = generation,
+        )
+        return
+    }
     recordPreparation(
         VideoReadiness.SEARCHING,
         "video-candidate-search-start",
@@ -377,11 +392,26 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
     val lowRam = appContext?.getSystemService(ActivityManager::class.java)
         ?.isLowRamDevice == true
     val mode = currentVideoQualityMode(lowRam = lowRam)
+    if (!foreground && mode == VideoQualityMode.OFF &&
+        surfaces.none { it.priority > 0 }
+    ) {
+        recordPreparation(
+            VideoReadiness.CANDIDATE_FOUND,
+            "video-preparation-off",
+            "no preparation before Video tap",
+            officialVideoId = candidate.videoId,
+            sourceVideoId = identity.sourceVideoId,
+            queueEntryId = identity.queueEntryId,
+            trackGeneration = generation,
+        )
+        return
+    }
     startEagerAlignment(
         generation,
         identity,
         candidate,
-        allowMeasurement = foreground || mode != VideoQualityMode.DATA_SAVER,
+        allowMeasurement = foreground ||
+            (mode != VideoQualityMode.DATA_SAVER && mode != VideoQualityMode.OFF),
     )
     if (!foreground && mode == VideoQualityMode.DATA_SAVER) {
         recordPreparation(
@@ -478,7 +508,9 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         }
         if (!foreground) {
             val modeNow = currentVideoQualityMode(lowRam = lowRam)
-            if (modeNow == VideoQualityMode.DATA_SAVER) {
+            if (modeNow == VideoQualityMode.DATA_SAVER ||
+                modeNow == VideoQualityMode.OFF
+            ) {
                 recordPreparation(
                     VideoReadiness.CANDIDATE_FOUND,
                     "video-preparation-data-saver",
@@ -511,7 +543,9 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
                 ) return@launch
             }
             val settledMode = currentVideoQualityMode(lowRam = lowRam)
-            if (settledMode == VideoQualityMode.DATA_SAVER) return@launch
+            if (settledMode == VideoQualityMode.DATA_SAVER ||
+                settledMode == VideoQualityMode.OFF
+            ) return@launch
             if (settledMode == VideoQualityMode.MEDIUM) {
                 if (cap > preparationCapFor(candidate.videoId, settledMode)) {
                     recordPreparation(
@@ -615,12 +649,23 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
 /** Applies a metered-mode or network change to the current candidate. */
 internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
     if (preparationForeground && surfaces.isNotEmpty()) return
-    val candidate = preparationCandidate ?: return
+    val candidate = preparationCandidate ?: run {
+        val context = appContext ?: return
+        val source = preparationSource ?: return
+        if (currentVideoQualityMode() != VideoQualityMode.OFF) {
+            onPlaybackTransition(context, playbackPlayer, source, reason = -2)
+        }
+        return
+    }
     val identity = preparationIdentity ?: return
     val lowRam = appContext?.getSystemService(ActivityManager::class.java)
         ?.isLowRamDevice == true
     val mode = currentVideoQualityMode(lowRam = lowRam)
-    if (mode == VideoQualityMode.DATA_SAVER) {
+    if (mode == VideoQualityMode.DATA_SAVER || mode == VideoQualityMode.OFF) {
+        if (mode == VideoQualityMode.OFF) {
+            preparationJob?.cancel()
+            preparationJob = null
+        }
         preparationStreamJob?.cancel()
         preparationStreamJob = null
         preparationWarmJob?.cancel()
@@ -636,7 +681,11 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
         if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
         recordPreparation(
             VideoReadiness.CANDIDATE_FOUND,
-            "video-preparation-data-saver",
+            if (mode == VideoQualityMode.OFF) {
+                "video-preparation-off"
+            } else {
+                "video-preparation-data-saver"
+            },
             "speculative picture work stopped",
             officialVideoId = candidate.videoId,
             sourceVideoId = identity.sourceVideoId,

@@ -135,7 +135,8 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
 
 /** Metered ceiling; it wins over automatic and held upgrades. */
 internal fun videoModeCeiling(mode: VideoQualityMode): Int = when (mode) {
-    VideoQualityMode.DATA_SAVER -> MusicVideoEngine.BASE_VIDEO_HEIGHT
+    VideoQualityMode.DATA_SAVER, VideoQualityMode.OFF ->
+        MusicVideoEngine.BASE_VIDEO_HEIGHT
     VideoQualityMode.MEDIUM -> MusicVideoEngine.AUTO_HEIGHT
     VideoQualityMode.HIGH -> MusicVideoEngine.HIGH_MAX_HEIGHT
 }
@@ -221,7 +222,11 @@ internal fun effectiveVideoQualityMode(
         } else {
             selected
         }
-        null -> VideoQualityMode.DATA_SAVER
+        null -> if (selected == VideoQualityMode.OFF) {
+            VideoQualityMode.OFF
+        } else {
+            VideoQualityMode.DATA_SAVER
+        }
     }
 }
 

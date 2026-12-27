@@ -207,9 +207,10 @@
     <string name="video_quality">影片品質</string>
     <string name="video_quality_data_saver">省流量</string>
     <string name="video_quality_mobile_subtitle">影片準備會依此選項使用行動數據。</string>
-    <string name="video_quality_high_detail">點按「影片」前完整緩衝；最快且最不模糊，流量使用最多</string>
+    <string name="video_quality_high_detail">點按「影片」前先緩衝 480p，穩定後再升級；最快，流量使用最多</string>
     <string name="video_quality_medium_detail">點按「影片」前小幅緩衝 480p；速度與流量均衡</string>
     <string name="video_quality_data_saver_detail">點按「影片」後才開始緩衝；最省流量，但載入較久</string>
+    <string name="video_quality_off_detail">點按「影片」前不做任何準備；之後以穩定 480p 播放，不升級</string>
     <string name="playback">播放</string>
     <string name="appearance">外觀</string>
     <string name="storage">儲存空間</string>

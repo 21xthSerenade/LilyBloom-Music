@@ -64,6 +64,7 @@ enum class VideoQualityMode {
     HIGH,
     MEDIUM,
     DATA_SAVER,
+    OFF,
 }
 
 /** What to keep when a track is saved to the device. */

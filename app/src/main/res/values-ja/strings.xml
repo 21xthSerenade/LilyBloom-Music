@@ -207,9 +207,10 @@
     <string name="video_quality">動画品質</string>
     <string name="video_quality_data_saver">データ節約</string>
     <string name="video_quality_mobile_subtitle">動画の準備では、この選択に応じてモバイルデータを使用します。</string>
-    <string name="video_quality_high_detail">動画をタップする前にフルバッファ。最速でぼやけが少なく、データ使用量は最大です</string>
+    <string name="video_quality_high_detail">動画をタップする前に480pでバッファし、安定したら上がります。最速で、データ使用量は最大です</string>
     <string name="video_quality_medium_detail">動画をタップする前に小さな480pバッファ。速度とデータ使用量のバランス型です</string>
     <string name="video_quality_data_saver_detail">動画をタップした後にバッファ開始。データを最も節約できますが、読み込みに時間がかかります</string>
+    <string name="video_quality_off_detail">動画をタップする前に準備しません。その後は安定した480pで、アップグレードしません</string>
     <string name="playback">再生</string>
     <string name="appearance">外観</string>
     <string name="storage">ストレージ</string>

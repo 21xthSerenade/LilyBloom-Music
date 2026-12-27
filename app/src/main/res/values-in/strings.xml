@@ -207,9 +207,10 @@
     <string name="video_quality">Kualitas video</string>
     <string name="video_quality_data_saver">Hemat</string>
     <string name="video_quality_mobile_subtitle">Persiapan Video memakai kuota sesuai pilihan ini.</string>
-    <string name="video_quality_high_detail">Buffer penuh sebelum tap Video; paling cepat dan minim burik, kuota paling banyak</string>
+    <string name="video_quality_high_detail">Buffer 480p sebelum tap Video, naik saat stabil; paling cepat, kuota paling banyak</string>
     <string name="video_quality_medium_detail">Buffer kecil 480p sebelum tap Video; seimbang antara kecepatan dan kuota</string>
     <string name="video_quality_data_saver_detail">Buffer mulai setelah tap Video; kuota paling aman, fetch lebih lama</string>
+    <string name="video_quality_off_detail">Tanpa persiapan Video sebelum tap Video; setelah itu 480p stabil tanpa upgrade</string>
     <string name="playback">Pemutaran</string>
     <string name="appearance">Tampilan</string>
     <string name="storage">Penyimpanan</string>

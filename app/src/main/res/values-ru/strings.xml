@@ -222,9 +222,10 @@
     <string name="video_quality">Качество видео</string>
     <string name="video_quality_data_saver">Экономия данных</string>
     <string name="video_quality_mobile_subtitle">Подготовка видео использует мобильные данные в соответствии с этим выбором.</string>
-    <string name="video_quality_high_detail">Полный буфер до нажатия «Видео»; быстрее всего и меньше размытия, расходует больше всего данных</string>
+    <string name="video_quality_high_detail">Буфер 480p до нажатия «Видео», повышается при стабильности; быстрее всего, расходует больше всего данных</string>
     <string name="video_quality_medium_detail">Небольшой буфер 480p до нажатия «Видео»; баланс скорости и расхода данных</string>
     <string name="video_quality_data_saver_detail">Буфер начинается после нажатия «Видео»; безопаснее всего для данных, загрузка занимает больше времени</string>
+    <string name="video_quality_off_detail">Без подготовки видео до нажатия «Видео»; затем стабильные 480p без повышения</string>
     <string name="playback">Воспроизведение</string>
     <string name="appearance">Внешний вид</string>
     <string name="storage">Хранилище</string>

@@ -213,9 +213,10 @@
     <string name="video_quality">Calidad de vídeo</string>
     <string name="video_quality_data_saver">Ahorro de datos</string>
     <string name="video_quality_mobile_subtitle">La preparación del vídeo usa datos móviles según esta opción.</string>
-    <string name="video_quality_high_detail">Búfer completo antes de tocar Vídeo; lo más rápido y con menos borrosidad, usa más datos</string>
+    <string name="video_quality_high_detail">Búfer de 480p antes de tocar Vídeo, sube cuando es estable; lo más rápido, usa más datos</string>
     <string name="video_quality_medium_detail">Búfer pequeño de 480p antes de tocar Vídeo; equilibrio entre velocidad y datos</string>
     <string name="video_quality_data_saver_detail">El búfer empieza después de tocar Vídeo; lo más seguro para los datos, la carga tarda más</string>
+    <string name="video_quality_off_detail">Sin preparación de vídeo antes de tocar Vídeo; después 480p estable sin mejora</string>
     <string name="playback">Reproducción</string>
     <string name="appearance">Apariencia</string>
     <string name="storage">Almacenamiento</string>

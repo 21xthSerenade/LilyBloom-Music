@@ -260,7 +260,7 @@ internal fun MusicVideoEngine.oneTimeFirstFrame() {
     if (!wasConsumed || fresh.videoId != stream.videoId) return
     if (loadedCap > videoModeCeiling(currentVideoQualityMode())) return
     when (currentVideoQualityMode()) {
-        VideoQualityMode.DATA_SAVER -> return
+        VideoQualityMode.DATA_SAVER, VideoQualityMode.OFF -> return
         VideoQualityMode.MEDIUM ->
             warmOneTime(fresh, stream, small = true)
         VideoQualityMode.HIGH ->
@@ -465,8 +465,8 @@ internal fun MusicVideoEngine.warmStreamHead(
 ) {
     if (!isProgressiveVideoStream(stream)) return
     if (cap > videoModeCeiling(currentVideoQualityMode())) return
-    if (currentVideoQualityMode() ==
-        VideoQualityMode.DATA_SAVER
+    if (currentVideoQualityMode() == VideoQualityMode.DATA_SAVER ||
+        currentVideoQualityMode() == VideoQualityMode.OFF
     ) return
     // A held generation from a previous song is stale; song change
     // prunes it through the same lifecycle a load would.
@@ -492,6 +492,7 @@ internal fun MusicVideoEngine.warmPreparedRange(
     if (!isProgressiveVideoStream(stream)) return
     val mode = currentVideoQualityMode()
     if (cap > videoModeCeiling(mode)) return
+    if (mode == VideoQualityMode.OFF) return
     if (mode == VideoQualityMode.DATA_SAVER &&
         surfaces.isEmpty()
     ) return

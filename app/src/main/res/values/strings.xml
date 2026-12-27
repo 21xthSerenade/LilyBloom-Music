@@ -300,9 +300,10 @@
     <string name="video_quality">Video quality</string>
     <string name="video_quality_data_saver">Data saver</string>
     <string name="video_quality_mobile_subtitle">Video preparation uses mobile data according to this choice.</string>
-    <string name="video_quality_high_detail">Full buffer before you tap Video; fastest with the least blur, uses the most data</string>
+    <string name="video_quality_high_detail">480p buffer before you tap Video, rising when stable; fastest, uses the most data</string>
     <string name="video_quality_medium_detail">Small 480p buffer before you tap Video; balanced speed and data use</string>
     <string name="video_quality_data_saver_detail">Buffer starts after you tap Video; safest for data, fetching takes longer</string>
+    <string name="video_quality_off_detail">No Video preparation before you tap Video; then stable 480p with no upgrade</string>
     <string name="playback">Playback</string>
     <string name="appearance">Appearance</string>
     <string name="storage">Storage</string>

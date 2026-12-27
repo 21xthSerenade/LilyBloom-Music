@@ -192,6 +192,11 @@ class MusicVideoWatchdogQualityTest {
         val medium = VideoQualityMode.MEDIUM
         val high = VideoQualityMode.HIGH
         org.junit.Assert.assertEquals(480, videoModeCeiling(saver))
+        org.junit.Assert.assertEquals(480, videoModeCeiling(VideoQualityMode.OFF))
+        org.junit.Assert.assertEquals(
+            null,
+            videoUpgradeTarget(VideoQualityMode.OFF, 1080, null, 480),
+        )
         org.junit.Assert.assertEquals(720, videoModeCeiling(medium))
         org.junit.Assert.assertEquals(1080, videoModeCeiling(high))
         // Hemat holds 480p even when held quality is higher.
@@ -266,6 +271,19 @@ class VideoQualityPolicyTest {
             VideoQualityMode.DATA_SAVER,
             effectiveVideoQualityMode(null, VideoQualityMode.HIGH),
         )
+        assertEquals(
+            VideoQualityMode.OFF,
+            effectiveVideoQualityMode(true, VideoQualityMode.OFF),
+        )
+        assertEquals(
+            VideoQualityMode.OFF,
+            effectiveVideoQualityMode(null, VideoQualityMode.OFF),
+        )
+        // Wi-Fi ignores the metered Off choice.
+        assertEquals(
+            VideoQualityMode.HIGH,
+            effectiveVideoQualityMode(false, VideoQualityMode.OFF),
+        )
     }
 
     @Test
@@ -292,6 +310,7 @@ class VideoQualityPolicyTest {
         assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, 1080, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, 360, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, 1080, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.OFF, 1080, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, null, 360, null))
     }
 }

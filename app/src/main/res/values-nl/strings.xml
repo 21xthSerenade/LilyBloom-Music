@@ -271,9 +271,10 @@
     <string name="video_quality">Videokwaliteit</string>
     <string name="video_quality_data_saver">Databesparing</string>
     <string name="video_quality_mobile_subtitle">Videovoorbereiding gebruikt mobiele data volgens deze keuze.</string>
-    <string name="video_quality_high_detail">Volledige buffer voordat je op Video tikt; snelst en minst wazig, gebruikt de meeste data</string>
+    <string name="video_quality_high_detail">480p-buffer voordat je op Video tikt, stijgt als het stabiel is; snelst, gebruikt de meeste data</string>
     <string name="video_quality_medium_detail">Kleine 480p-buffer voordat je op Video tikt; balans tussen snelheid en datagebruik</string>
     <string name="video_quality_data_saver_detail">Buffer start nadat je op Video tikt; veiligst voor data, ophalen duurt langer</string>
+    <string name="video_quality_off_detail">Geen videovoorbereiding voordat je op Video tikt; daarna stabiel 480p zonder upgrade</string>
     <string name="playback">Afspelen</string>
     <string name="appearance">Weergave</string>
     <string name="storage">Opslag</string>

@@ -212,9 +212,10 @@
     <string name="video_quality">Videoqualität</string>
     <string name="video_quality_data_saver">Datensparen</string>
     <string name="video_quality_mobile_subtitle">Die Videovorbereitung nutzt mobile Daten entsprechend dieser Auswahl.</string>
-    <string name="video_quality_high_detail">Voller Puffer vor dem Tippen auf Video; am schnellsten und am wenigsten unscharf, nutzt die meisten Daten</string>
+    <string name="video_quality_high_detail">480p-Puffer vor dem Tippen auf Video, steigt bei Stabilität; am schnellsten, nutzt die meisten Daten</string>
     <string name="video_quality_medium_detail">Kleiner 480p-Puffer vor dem Tippen auf Video; ausgewogene Geschwindigkeit und Datennutzung</string>
     <string name="video_quality_data_saver_detail">Puffer startet erst nach dem Tippen auf Video; am datenschonendsten, Laden dauert länger</string>
+    <string name="video_quality_off_detail">Keine Videovorbereitung vor dem Tippen auf Video; danach stabiles 480p ohne Upgrade</string>
     <string name="playback">Wiedergabe</string>
     <string name="appearance">Erscheinungsbild</string>
     <string name="storage">Speicher</string>

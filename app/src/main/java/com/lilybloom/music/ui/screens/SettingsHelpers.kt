@@ -274,6 +274,7 @@ internal fun VideoQualityMode.localizedLabel(): String = stringResource(
         VideoQualityMode.HIGH -> R.string.high
         VideoQualityMode.MEDIUM -> R.string.medium
         VideoQualityMode.DATA_SAVER -> R.string.video_quality_data_saver
+        VideoQualityMode.OFF -> R.string.off
     },
 )
 
@@ -283,6 +284,7 @@ internal fun VideoQualityMode.localizedDetail(): String = stringResource(
         VideoQualityMode.HIGH -> R.string.video_quality_high_detail
         VideoQualityMode.MEDIUM -> R.string.video_quality_medium_detail
         VideoQualityMode.DATA_SAVER -> R.string.video_quality_data_saver_detail
+        VideoQualityMode.OFF -> R.string.video_quality_off_detail
     },
 )
 
