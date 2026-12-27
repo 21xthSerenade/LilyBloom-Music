@@ -277,7 +277,16 @@ internal fun MusicVideoEngine.sync() {
     // loop is stopped and direct listener calls must not seek or
     // restart playback blind. Reattachment restarts sync.
     if (surfaces.isEmpty()) return
-    if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
+    if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE) return
+    if (exo.playbackState == Player.STATE_ENDED) {
+        // Initial seek past a shorter MV's end lands here before any
+        // frame: step back to its last frame so the gate can open.
+        if (_shownVideoId.value != loadedId && exo.duration > 500L) {
+            exo.playWhenReady = false
+            seek(exo, exo.duration)
+        }
+        return
+    }
     val clock = audioMasterClock()
     if (clock.source == AudioMasterClockSource.NONE) {
         // No valid Audio clock: pause the picture explicitly instead
@@ -394,7 +403,16 @@ internal fun MusicVideoEngine.sync() {
 internal fun MusicVideoEngine.seek(exo: ExoPlayer, positionMs: Long) {
     lastSeekAt = System.currentTimeMillis()
     seekStartedAt = lastSeekAt
-    exo.seekTo(positionMs.coerceAtLeast(0L))
+    // A shorter radio-edit MV ends before the audio does: hold near
+    // its last frame instead of seeking past the end into ENDED,
+    // which starves the first-frame gate and gives up to artwork.
+    val duration = exo.duration
+    val clamped = if (duration > 500L) {
+        positionMs.coerceIn(0L, duration - 250L)
+    } else {
+        positionMs.coerceAtLeast(0L)
+    }
+    exo.seekTo(clamped)
 }
 
 internal fun MusicVideoEngine.setSpeed(exo: ExoPlayer, speed: Float) {
