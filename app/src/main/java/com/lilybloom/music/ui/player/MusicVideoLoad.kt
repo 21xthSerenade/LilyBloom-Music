@@ -210,12 +210,14 @@ internal fun MusicVideoEngine.load(
 internal fun MusicVideoEngine.buildVideoMediaSource(
     stream: InnerTubeXResolver.VideoStream,
     cap: Int,
+    frameMediaId: String,
 ): MediaSource {
     val upstream = OkHttpDataSource.Factory(Http.client)
         .setDefaultRequestProperties(stream.headers)
     val progressive = isProgressiveVideoStream(stream)
     val oneTimeDecision = if (progressive) beginOneTime(stream, cap) else null
     val mediaItem = MediaItem.Builder().setUri(stream.url)
+        .setMediaId(frameMediaId)
         .apply {
             if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType)
             oneTimeDecision?.let { setCustomCacheKey(it.entry.key) }
@@ -327,7 +329,7 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     loadedStream = stream
     loadedCap = if (stream.height > 0) minOf(cap, stream.height) else cap
     val progressive = isProgressiveVideoStream(stream)
-    val source = buildVideoMediaSource(stream, cap)
+    val source = buildVideoMediaSource(stream, cap, frameMediaId(videoId, generation))
     if (stream.aspect > 0f) _aspect.value = stream.aspect
     _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
     loadedProfile = stream.profileId
@@ -357,6 +359,8 @@ internal fun MusicVideoEngine.prepareResolvedStream(
         cap = cap,
     )
     sourceGeneration = generation
+    media3FirstFrameLoad = null
+    beginFrameEpochForLoad(videoId, generation)
     exo.setMediaSource(source, start + if (foreground) seekLeadMs else 0L)
     exo.playWhenReady = foreground && audioIsPlaying()
     recordPreparation(
@@ -457,6 +461,7 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     // Activation locks the same mapping the initial seek, first
     // frame, and sync loop will all read for this load generation.
     lockAlignmentForActivation()
+    ensureFrameEpoch()
     val start = audioPositionMs()
     recordPreparation(
         VideoReadiness.BUFFERING,
@@ -832,7 +837,7 @@ internal fun MusicVideoEngine.unload(
     )
     loadGeneration++
     sourceGeneration = -1
-    topSurface()?.let { textureFrameListeners[it.view]?.resetEpoch() }
+    invalidateFrameEpochs()
     watchdogJob?.cancel()
     watchdogJob = null
     watchdogVideoId = null

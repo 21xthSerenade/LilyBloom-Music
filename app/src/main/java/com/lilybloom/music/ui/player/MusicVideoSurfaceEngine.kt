@@ -39,8 +39,71 @@ private fun MusicVideoEngine.bindTopSurface(surface: MusicVideoEngine.Surface, e
     _frameOn.value = null
     exo.setVideoTextureView(surface.view)
     installTextureFrameListener(surface)
+    beginFrameEpoch(surface)
     repaint()
     markFrameWhenReady(surface.view, exo)
+}
+
+/**
+ * Starts the frame epoch for the installed load on [surface]. The
+ * token is captured now, at bind/install time; callbacks never
+ * borrow the then-current global load identity. No installed load
+ * means no epoch, so stray texture updates confirm nothing.
+ */
+internal fun MusicVideoEngine.beginFrameEpoch(surface: MusicVideoEngine.Surface) {
+    val listener = textureFrameListeners[surface.view] ?: return
+    val id = loadedId
+    if (id == null || sourceGeneration != loadGeneration) {
+        listener.invalidateEpoch()
+        return
+    }
+    listener.beginEpoch(
+        FrameEpochToken(
+            videoId = id,
+            loadGeneration = loadGeneration,
+            attachmentId = surface.attachmentId,
+            texture = surface.view.surfaceTexture,
+        ),
+        media3FirstFrameSeen = media3FirstFrameLoad?.let {
+            it.first == id && it.second == loadGeneration
+        } == true,
+    )
+}
+
+/** Begins an epoch for a load about to be installed on the top surface. */
+internal fun MusicVideoEngine.beginFrameEpochForLoad(videoId: String, generation: Int) {
+    textureFrameListeners.values.forEach { it.invalidateEpoch() }
+    val surface = topSurface() ?: return
+    val listener = textureFrameListeners[surface.view] ?: return
+    listener.beginEpoch(
+        FrameEpochToken(
+            videoId = videoId,
+            loadGeneration = generation,
+            attachmentId = surface.attachmentId,
+            texture = surface.view.surfaceTexture,
+        ),
+        media3FirstFrameSeen = false,
+    )
+}
+
+/** Keeps a matching epoch; otherwise starts one for the top surface. */
+internal fun MusicVideoEngine.ensureFrameEpoch() {
+    val surface = topSurface() ?: return
+    val listener = textureFrameListeners[surface.view] ?: return
+    val token = listener.epochToken()
+    if (token != null && token.videoId == loadedId &&
+        token.loadGeneration == loadGeneration &&
+        token.attachmentId == surface.attachmentId &&
+        token.texture === surface.view.surfaceTexture
+    ) {
+        return
+    }
+    beginFrameEpoch(surface)
+}
+
+internal fun MusicVideoEngine.invalidateFrameEpochs() {
+    textureFrameListeners.values.forEach { it.invalidateEpoch() }
+    media3FirstFrameLoad = null
 }
 
 /**
@@ -56,7 +119,7 @@ private fun MusicVideoEngine.installTextureFrameListener(
     val existing = textureFrameListeners[view]
     if (existing != null && view.surfaceTextureListener === existing) {
         existing.attachmentId = surface.attachmentId
-        existing.resetEpoch()
+        existing.invalidateEpoch()
         return
     }
     val listener = TextureFrameListener(
@@ -69,33 +132,72 @@ private fun MusicVideoEngine.installTextureFrameListener(
 }
 
 /**
- * One bind/load epoch for a texture. An update whose timestamp is
- * the epoch baseline may be a queued frame from before the epoch;
- * it confirms only once Media3 also reports a first frame in this
- * epoch. A changed timestamp is a new frame in this texture.
+ * Identity captured when a frame epoch begins: the load, its
+ * generation, the surface attachment, and the exact texture.
+ * Events carrying any other token are stale and confirm nothing.
  */
-internal class TextureFrameEpoch(baselineTimestamp: Long) {
-    private var baselineTimestamp = baselineTimestamp
-    private var pendingBaselineUpdate = false
-    private var media3FirstFrameSeen = false
+internal data class FrameEpochToken(
+    val videoId: String,
+    val loadGeneration: Int,
+    val attachmentId: Long,
+    val texture: Any?,
+)
 
-    fun reset(baselineTimestamp: Long) {
-        this.baselineTimestamp = baselineTimestamp
-        pendingBaselineUpdate = false
-        media3FirstFrameSeen = false
+/** Unique MediaItem id binding a Media3 analytics event to one load. */
+internal fun frameMediaId(videoId: String, loadGeneration: Int): String =
+    "lilybloom-video-frame:$loadGeneration:$videoId"
+
+/** Parses [frameMediaId] back to video id and load generation. */
+internal fun parseFrameMediaId(mediaId: String?): Pair<String, Int>? {
+    val parts = mediaId?.split(":", limit = 3) ?: return null
+    if (parts.size != 3 || parts[0] != "lilybloom-video-frame") return null
+    val generation = parts[1].toIntOrNull() ?: return null
+    return parts[2] to generation
+}
+
+/**
+ * One bind/load epoch for a texture. Confirmation needs both
+ * signals for this exact token: a Media3 first-frame analytics
+ * event whose MediaItem id names this load, and a texture update
+ * on this attachment's texture past the epoch baseline. A changed
+ * timestamp alone proves only that some frame was queued; the
+ * baseline timestamp is the last frame consumed before the epoch,
+ * so an update still carrying it may be that queued frame.
+ */
+internal class TextureFrameEpoch(
+    val token: FrameEpochToken,
+    private val baselineTimestamp: Long,
+    media3FirstFrameSeen: Boolean = false,
+) {
+    private var pendingTextureUpdate = false
+    private var media3FirstFrameSeen = media3FirstFrameSeen
+    private var confirmed = false
+
+    /** True exactly once, when this update completes both signals. */
+    fun onTextureUpdated(
+        eventToken: FrameEpochToken,
+        eventTexture: Any?,
+        timestamp: Long,
+    ): Boolean {
+        if (confirmed || eventToken != token || eventTexture !== token.texture) {
+            return false
+        }
+        if (timestamp == baselineTimestamp) return false
+        pendingTextureUpdate = true
+        return completeIfReady()
     }
 
-    /** True when this texture update may confirm the frame. */
-    fun onTextureUpdated(timestamp: Long): Boolean {
-        if (timestamp != baselineTimestamp || media3FirstFrameSeen) return true
-        pendingBaselineUpdate = true
-        return false
-    }
-
-    /** True when a pending baseline update may now confirm. */
-    fun onMedia3FirstFrame(): Boolean {
+    /** True exactly once, when this Media3 event completes both signals. */
+    fun onMedia3FirstFrame(eventToken: FrameEpochToken): Boolean {
+        if (confirmed || eventToken != token) return false
         media3FirstFrameSeen = true
-        return pendingBaselineUpdate
+        return completeIfReady()
+    }
+
+    private fun completeIfReady(): Boolean {
+        if (!pendingTextureUpdate || !media3FirstFrameSeen) return false
+        confirmed = true
+        return true
     }
 }
 
@@ -105,29 +207,41 @@ internal class TextureFrameListener(
     private val delegate: TextureView.SurfaceTextureListener?,
 ) : TextureView.SurfaceTextureListener {
     var boundTexture: SurfaceTexture? = view.surfaceTexture
-    private val epoch = TextureFrameEpoch(boundTexture?.timestamp ?: Long.MIN_VALUE)
+    private var epoch: TextureFrameEpoch? = null
 
-    fun resetEpoch() {
-        boundTexture = view.surfaceTexture
-        epoch.reset(boundTexture?.timestamp ?: Long.MIN_VALUE)
+    fun epochToken(): FrameEpochToken? = epoch?.token
+
+    fun beginEpoch(token: FrameEpochToken, media3FirstFrameSeen: Boolean) {
+        boundTexture = token.texture as? SurfaceTexture
+        epoch = TextureFrameEpoch(
+            token = token,
+            baselineTimestamp = boundTexture?.timestamp ?: Long.MIN_VALUE,
+            media3FirstFrameSeen = media3FirstFrameSeen,
+        )
     }
 
-    fun onMedia3FirstFrame() {
-        if (!epoch.onMedia3FirstFrame()) return
-        val surface = boundTexture ?: return
-        confirm(surface)
+    fun invalidateEpoch() {
+        epoch = null
     }
 
-    private fun confirm(surface: SurfaceTexture) {
-        val engine = MusicVideoEngine
-        val id = engine.loadedId ?: return
-        if (surface !== boundTexture || surface !== view.surfaceTexture) return
-        engine.confirmRenderedFrame(
+    /** Routes a Media3 event only to the epoch it names. */
+    fun onMedia3FirstFrame(videoId: String, loadGeneration: Int) {
+        val current = epoch ?: return
+        val token = current.token
+        if (token.videoId != videoId || token.loadGeneration != loadGeneration) return
+        if (current.onMedia3FirstFrame(token)) confirm(token)
+    }
+
+    private fun confirm(token: FrameEpochToken) {
+        val texture = token.texture as? SurfaceTexture ?: return
+        if (token.attachmentId != attachmentId) return
+        if (texture !== boundTexture || texture !== view.surfaceTexture) return
+        MusicVideoEngine.confirmRenderedFrame(
             view = view,
-            id = id,
-            generation = engine.loadGeneration,
-            surfaceAttachmentId = attachmentId,
-            texture = surface,
+            id = token.videoId,
+            generation = token.loadGeneration,
+            surfaceAttachmentId = token.attachmentId,
+            texture = texture,
         )
     }
 
@@ -137,17 +251,18 @@ internal class TextureFrameListener(
         height: Int,
     ) {
         delegate?.onSurfaceTextureAvailable(surface, width, height)
-        if (boundTexture === surface) return
+        if (boundTexture === surface && epoch != null) return
         boundTexture = surface
-        epoch.reset(surface.timestamp)
         // A replacement texture has shown nothing yet, even on the
-        // same view and attachment.
-        val top = MusicVideoEngine.topSurface()
+        // same view and attachment: a fresh epoch for the same load.
+        val engine = MusicVideoEngine
+        val top = engine.topSurface()
         if (top?.view === view && top.attachmentId == attachmentId) {
-            MusicVideoEngine._frameOn.value = null
-            MusicVideoEngine.player?.let {
-                MusicVideoEngine.markFrameWhenReady(view, it)
-            }
+            engine._frameOn.value = null
+            engine.beginFrameEpoch(top)
+            engine.player?.let { engine.markFrameWhenReady(view, it) }
+        } else {
+            invalidateEpoch()
         }
     }
 
@@ -159,13 +274,21 @@ internal class TextureFrameListener(
         delegate?.onSurfaceTextureSizeChanged(surface, width, height)
     }
 
-    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean =
-        delegate?.onSurfaceTextureDestroyed(surface) ?: true
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+        if (surface === boundTexture) {
+            invalidateEpoch()
+            boundTexture = null
+        }
+        return delegate?.onSurfaceTextureDestroyed(surface) ?: true
+    }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
         delegate?.onSurfaceTextureUpdated(surface)
         if (surface !== boundTexture || surface !== view.surfaceTexture) return
-        if (epoch.onTextureUpdated(surface.timestamp)) confirm(surface)
+        val current = epoch ?: return
+        if (current.onTextureUpdated(current.token, surface, surface.timestamp)) {
+            confirm(current.token)
+        }
     }
 }
 
@@ -235,6 +358,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         } else {
             exo.clearVideoTextureView(view)
             val listener = textureFrameListeners.remove(view)
+            listener?.invalidateEpoch()
             if (view.surfaceTextureListener === listener) {
                 view.surfaceTextureListener = null
             }

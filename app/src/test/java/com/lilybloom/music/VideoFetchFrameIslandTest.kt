@@ -12,7 +12,10 @@ import com.lilybloom.music.ui.player.watchdogReadiness
 import com.lilybloom.music.ui.player.watchdogRenderState
 import com.lilybloom.music.ui.player.VideoReadiness
 import com.lilybloom.music.ui.player.FirstFrameGate
+import com.lilybloom.music.ui.player.FrameEpochToken
 import com.lilybloom.music.ui.player.TextureFrameEpoch
+import com.lilybloom.music.ui.player.frameMediaId
+import com.lilybloom.music.ui.player.parseFrameMediaId
 import com.lilybloom.music.ui.player.SingleFlight
 import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.ui.player.videoPreparationCap
@@ -164,18 +167,163 @@ class VideoFetchFrameIslandTest {
         )
     }
 
+    private fun epochToken(
+        videoId: String = "song",
+        generation: Int = 3,
+        attachmentId: Long = 10L,
+        texture: Any? = null,
+    ) = FrameEpochToken(videoId, generation, attachmentId, texture)
+
     @Test
-    fun `texture epoch ignores queued baseline frame until media3 pairs it`() {
-        val epoch = TextureFrameEpoch(baselineTimestamp = 100L)
-        assertFalse(epoch.onTextureUpdated(100L))
-        assertTrue(epoch.onMedia3FirstFrame())
-        // A changed timestamp is a new frame in this texture.
-        val fresh = TextureFrameEpoch(baselineTimestamp = 100L)
-        assertTrue(fresh.onTextureUpdated(140L))
-        // Reset for a new load epoch re-baselines.
-        fresh.reset(baselineTimestamp = 140L)
-        assertFalse(fresh.onTextureUpdated(140L))
-        assertTrue(fresh.onTextureUpdated(180L))
+    fun `frame media id round trips load identity`() {
+        assertEquals("song" to 7, parseFrameMediaId(frameMediaId("song", 7)))
+        assertEquals(null, parseFrameMediaId("song"))
+        assertEquals(null, parseFrameMediaId(null))
+        assertEquals(null, parseFrameMediaId("lilybloom-video-frame:x:song"))
+    }
+
+    @Test
+    fun `timestamp or media3 alone never confirms an epoch`() {
+        val texture = Any()
+        val token = epochToken(texture = texture)
+        val epoch = TextureFrameEpoch(token, baselineTimestamp = 100L)
+        // Baseline update may be the queued pre-epoch frame.
+        assertFalse(epoch.onTextureUpdated(token, texture, 100L))
+        // Changed timestamp alone is only a queued-frame signal.
+        assertFalse(epoch.onTextureUpdated(token, texture, 140L))
+        assertTrue(epoch.onMedia3FirstFrame(token))
+        // Media3 alone, without a texture update, confirms nothing.
+        val mediaOnly = TextureFrameEpoch(token, baselineTimestamp = 100L)
+        assertFalse(mediaOnly.onMedia3FirstFrame(token))
+        assertFalse(mediaOnly.onTextureUpdated(token, texture, 100L))
+        assertTrue(mediaOnly.onTextureUpdated(token, texture, 140L))
+    }
+
+    @Test
+    fun `stale load event cannot confirm new generation on same attachment`() {
+        val texture = Any()
+        val tokenA = epochToken(generation = 3, texture = texture)
+        val tokenB = epochToken(videoId = "next", generation = 4, texture = texture)
+        val epochB = TextureFrameEpoch(tokenB, baselineTimestamp = 100L)
+        // Same view, texture, and attachment; only the load moved.
+        assertFalse(epochB.onTextureUpdated(tokenA, texture, 140L))
+        assertFalse(epochB.onMedia3FirstFrame(tokenA))
+        assertFalse(epochB.onTextureUpdated(tokenB, texture, 140L))
+        assertTrue(epochB.onMedia3FirstFrame(tokenB))
+    }
+
+    @Test
+    fun `stale attachment and texture events cannot confirm new epoch`() {
+        val textureA = Any()
+        val textureB = Any()
+        val oldAttachment = epochToken(attachmentId = 10L, texture = textureA)
+        val newAttachment = epochToken(attachmentId = 11L, texture = textureA)
+        val epoch = TextureFrameEpoch(newAttachment, baselineTimestamp = 100L)
+        assertFalse(epoch.onTextureUpdated(oldAttachment, textureA, 140L))
+        assertFalse(epoch.onMedia3FirstFrame(oldAttachment))
+        assertFalse(epoch.onTextureUpdated(newAttachment, textureA, 140L))
+        assertTrue(epoch.onMedia3FirstFrame(newAttachment))
+        // Replacement texture, same view and generation.
+        val replacement = epochToken(attachmentId = 11L, texture = textureB)
+        val replaced = TextureFrameEpoch(replacement, baselineTimestamp = 140L)
+        assertFalse(replaced.onTextureUpdated(newAttachment, textureA, 180L))
+        assertFalse(replaced.onTextureUpdated(replacement, textureA, 180L))
+        assertFalse(replaced.onTextureUpdated(replacement, textureB, 180L))
+        assertTrue(replaced.onMedia3FirstFrame(replacement))
+    }
+
+    @Test
+    fun `pending texture update is not completed by another load media3 event`() {
+        val texture = Any()
+        val tokenA = epochToken(generation = 3, texture = texture)
+        val tokenB = epochToken(videoId = "next", generation = 4, texture = texture)
+        val epochA = TextureFrameEpoch(tokenA, baselineTimestamp = 100L)
+        assertFalse(epochA.onTextureUpdated(tokenA, texture, 140L))
+        // Source switches before A's Media3 event; B gets a fresh epoch.
+        val epochB = TextureFrameEpoch(tokenB, baselineTimestamp = 140L)
+        assertFalse(epochB.onMedia3FirstFrame(tokenA))
+        assertFalse(epochB.onTextureUpdated(tokenA, texture, 180L))
+        assertFalse(epochB.onMedia3FirstFrame(tokenB))
+        assertTrue(epochB.onTextureUpdated(tokenB, texture, 180L))
+    }
+
+    @Test
+    fun `media3 first does not let queued texture update confirm new load`() {
+        val texture = Any()
+        val tokenA = epochToken(generation = 3, texture = texture)
+        val tokenB = epochToken(videoId = "next", generation = 4, texture = texture)
+        val epochB = TextureFrameEpoch(tokenB, baselineTimestamp = 100L)
+        assertFalse(epochB.onMedia3FirstFrame(tokenA))
+        assertFalse(epochB.onTextureUpdated(tokenA, texture, 140L))
+        assertFalse(epochB.onTextureUpdated(tokenB, texture, 100L))
+        assertFalse(epochB.onTextureUpdated(tokenB, texture, 140L))
+        assertTrue(epochB.onMedia3FirstFrame(tokenB))
+    }
+
+    @Test
+    fun `out of order stale events never combine into a confirmation`() {
+        val texture = Any()
+        val tokenA = epochToken(generation = 3, attachmentId = 10L, texture = texture)
+        val tokenB = epochToken(
+            videoId = "next", generation = 4, attachmentId = 11L, texture = texture,
+        )
+        val epochB = TextureFrameEpoch(tokenB, baselineTimestamp = 100L)
+        assertFalse(epochB.onMedia3FirstFrame(tokenA))
+        assertFalse(epochB.onTextureUpdated(tokenB, texture, 140L))
+        assertFalse(epochB.onTextureUpdated(tokenA, texture, 180L))
+        assertFalse(epochB.onMedia3FirstFrame(tokenA))
+        assertTrue(epochB.onMedia3FirstFrame(tokenB))
+    }
+
+    @Test
+    fun `reclaim and recovery generations wait for their own epoch`() {
+        val texture = Any()
+        val first = epochToken(generation = 3, attachmentId = 10L, texture = texture)
+        val epoch = TextureFrameEpoch(first, baselineTimestamp = 100L)
+        assertFalse(epoch.onTextureUpdated(first, texture, 140L))
+        assertTrue(epoch.onMedia3FirstFrame(first))
+        // Re-claimed view: new attachment, same load.
+        val reclaimed = epochToken(generation = 3, attachmentId = 11L, texture = texture)
+        val reclaimEpoch = TextureFrameEpoch(reclaimed, baselineTimestamp = 140L)
+        assertFalse(reclaimEpoch.onTextureUpdated(first, texture, 180L))
+        assertFalse(reclaimEpoch.onMedia3FirstFrame(first))
+        assertFalse(reclaimEpoch.onTextureUpdated(reclaimed, texture, 180L))
+        assertTrue(reclaimEpoch.onMedia3FirstFrame(reclaimed))
+        // Recovery/step-down: same video and attachment, new generation.
+        val recovery = epochToken(generation = 4, attachmentId = 11L, texture = texture)
+        val recoveryEpoch = TextureFrameEpoch(recovery, baselineTimestamp = 180L)
+        assertFalse(recoveryEpoch.onTextureUpdated(reclaimed, texture, 220L))
+        assertFalse(recoveryEpoch.onMedia3FirstFrame(reclaimed))
+        assertFalse(recoveryEpoch.onMedia3FirstFrame(recovery))
+        assertTrue(recoveryEpoch.onTextureUpdated(recovery, texture, 220L))
+    }
+
+    @Test
+    fun `duplicate epoch events confirm exactly once`() {
+        val texture = Any()
+        val token = epochToken(texture = texture)
+        val epoch = TextureFrameEpoch(token, baselineTimestamp = 100L)
+        assertFalse(epoch.onTextureUpdated(token, texture, 140L))
+        assertTrue(epoch.onMedia3FirstFrame(token))
+        assertFalse(epoch.onMedia3FirstFrame(token))
+        assertFalse(epoch.onTextureUpdated(token, texture, 180L))
+        val gate = FirstFrameGate()
+        assertTrue(
+            gate.tryConfirmTextureUpdate(
+                3, 3, "song", "song", 10L, 10L,
+                eventTexture = texture,
+                boundTexture = texture,
+                currentTexture = texture,
+            ),
+        )
+        assertFalse(
+            gate.tryConfirmTextureUpdate(
+                3, 3, "song", "song", 10L, 10L,
+                eventTexture = texture,
+                boundTexture = texture,
+                currentTexture = texture,
+            ),
+        )
     }
 
     @Test

@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -121,6 +122,14 @@ object MusicVideoEngine {
     /** Texture-update listeners wrapping Media3's own, by view. */
     internal val textureFrameListeners =
         java.util.WeakHashMap<TextureView, TextureFrameListener>()
+
+    /**
+     * Load whose first frame Media3 analytics already reported, as
+     * video id to load generation. An epoch begun after that event
+     * (new attachment, replacement texture) may reuse the signal;
+     * a stale load's event never matches a newer epoch.
+     */
+    internal var media3FirstFrameLoad: Pair<String, Int>? = null
 
     /** Which load attempt is current, bumped by every load and unload. */
     internal var loadGeneration = 0
@@ -383,16 +392,61 @@ object MusicVideoEngine {
                 diag(it, "decoder-init", "decoder=$decoderName initMs=$initializationDurationMs")
             }
         }
+
+        override fun onRenderedFirstFrame(
+            eventTime: AnalyticsListener.EventTime,
+            output: Any,
+            renderTimeMs: Long,
+        ) {
+            // The analytics event carries the timeline of the load
+            // that rendered, even when delivered late; its MediaItem
+            // id names that load exactly. Player.Listener's callback
+            // carries no identity and stays diagnostic only.
+            val mediaId = runCatching {
+                if (eventTime.timeline.isEmpty ||
+                    eventTime.windowIndex !in 0 until eventTime.timeline.windowCount
+                ) {
+                    null
+                } else {
+                    eventTime.timeline
+                        .getWindow(eventTime.windowIndex, Timeline.Window())
+                        .mediaItem.mediaId
+                }
+            }.getOrNull()
+            val load = parseFrameMediaId(mediaId) ?: return
+            if (load.first != loadedId || load.second != loadGeneration ||
+                sourceGeneration != loadGeneration
+            ) {
+                recordPreparation(
+                    _preparation.value.readiness,
+                    "media3-first-frame-stale",
+                    "eventVideo=${load.first} eventGeneration=${load.second} " +
+                        "loaded=$loadedId generation=$loadGeneration",
+                    officialVideoId = load.first,
+                )
+                return
+            }
+            media3FirstFrameLoad = load
+            textureFrameListeners.values.forEach {
+                it.onMedia3FirstFrame(load.first, load.second)
+            }
+            recordPreparation(
+                _preparation.value.readiness,
+                "media3-first-frame-analytics",
+                "generation=${load.second} renderTimeMs=$renderTimeMs " +
+                    "output=${output.javaClass.simpleName}",
+                officialVideoId = load.first,
+            )
+        }
     }
 
     internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             val id = loadedId ?: return
-            // Media3 1.11.1's callback carries no surface identity:
-            // a stale event for surface A could arrive after B binds.
-            // It is diagnostic only; the bound TextureView's own
-            // onSurfaceTextureUpdated confirms the frame.
-            topSurface()?.let { textureFrameListeners[it.view]?.onMedia3FirstFrame() }
+            // Media3 1.11.1's Player callback carries no surface or
+            // load identity, so it is diagnostic only and is never
+            // attributed to the top surface. The analytics event,
+            // whose MediaItem id names the load, is the signal.
             recordPreparation(
                 _preparation.value.readiness,
                 "media3-first-frame-callback",
