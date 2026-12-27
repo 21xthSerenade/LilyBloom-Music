@@ -37,7 +37,7 @@ class AuditPlaybackLyricsTest {
         assertEquals(state, decoded)
         assertTrue(decoded!!.involves("audio123456"))
         assertEquals("video123456", decoded.counterpartOf("audio123456"))
-        assertNull(decodeVersionPair(encodeVersionPair(state).replaceFirst("v=3", "v=2")))
+        assertNull(decodeVersionPair(encodeVersionPair(state).replaceFirst("v=4", "v=3")))
         assertNull(decodeVersionPair("not a pair"))
         assertNull(decodeVersionPair(null))
     }
