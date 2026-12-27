@@ -276,8 +276,13 @@ object TrackMatcher {
         val wantedLatin = hasFilingLatin(wanted.core)
         val gotLatin = hasFilingLatin(got.core)
         if ((wantedCJK && gotLatin) || (gotCJK && wantedLatin)) {
-            if (foldLatin(wanted.context.joinToString("")) == got.core) return true
-            if (foldLatin(got.context.joinToString("")) == wanted.core) return true
+            // Core and context canonicalise CJK differently (core drops the
+            // long-vowel mark but keeps CJK punctuation, context the reverse),
+            // so compare both sides through one transform.
+            fun canon(text: String) =
+                foldLatin(text.replace(Regex("""[^\p{L}\p{N}]|ー"""), ""))
+            if (canon(wanted.context.joinToString("")) == canon(got.core)) return true
+            if (canon(got.context.joinToString("")) == canon(wanted.core)) return true
         }
         return false
     }
