@@ -389,7 +389,7 @@ private val LIVE_PERFORMANCE_TOKENS = setOf(
     "live", "livestream", "concert", "concerts", "tour", "touring",
     "festival", "festivals", "stage", "stages", "showcase", "showcases",
     "fancam", "fancams", "rehearsal", "rehearsals", "soundcheck",
-    "backstage", "encore", "unplugged", "session", "sessions",
+    "backstage", "encore", "unplugged",
     "fanmeeting", "fanmeet", "roadshow", "gig", "gigs",
     "arena", "stadium", "dome", "inkigayo",
     // The same packaging in the catalogue's other common languages.
@@ -402,6 +402,13 @@ private val LIVE_PERFORMANCE_TOKENS = setOf(
 
 /** Live-performance and broadcast-stage phrases, as token runs. */
 private val LIVE_PERFORMANCE_PHRASES = listOf(
+    // "session" alone is a song title as often as packaging; only
+    // performance-shaped session phrases count.
+    listOf("live", "session"),
+    listOf("live", "sessions"),
+    listOf("session", "live"),
+    listOf("acoustic", "session"),
+    listOf("acoustic", "sessions"),
     listOf("fan", "meeting"),
     listOf("fan", "cam"),
     listOf("music", "bank"),

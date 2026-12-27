@@ -789,4 +789,51 @@ class VideoVersionDiscoveryTest {
         )
         assertNull(bestOfficialVideo(listOf(live), videoTargetOf(liveForeverAudio)))
     }
+
+    @Test
+    fun sessionWordAloneIsNotLivePackaging() {
+        val sessionAudio = Song(
+            videoId = "audioSession",
+            title = "Session",
+            artist = "Artist",
+            thumbnailUrl = null,
+            durationText = "3:30",
+        )
+        val sessionMv = candidate(
+            "omvSession", "Artist - Session (Official Music Video)",
+            artist = "Artist", duration = "3:31",
+        )
+        assertEquals(
+            "omvSession",
+            bestOfficialVideo(listOf(sessionMv), videoTargetOf(sessionAudio))?.videoId,
+        )
+
+        // A studio-session upload is not rejected for the word alone.
+        val studioSession = candidate(
+            "studioSession", "TWICE - What is Love? (Studio Session) Official Music Video",
+            duration = "3:44",
+        )
+        assertEquals(
+            "studioSession",
+            bestOfficialVideo(listOf(studioSession), videoTargetOf(audio))?.videoId,
+        )
+
+        // Performance-shaped session phrases still reject for a
+        // studio target, and still pair with a live audio target.
+        val liveSession = candidate(
+            "liveSession", "TWICE - What is Love? (Live Session)",
+            duration = "3:29",
+        )
+        val acousticSession = candidate(
+            "acousticSession", "TWICE - What is Love? (Acoustic Session)",
+            duration = "3:29",
+        )
+        assertNull(bestOfficialVideo(listOf(liveSession), videoTargetOf(audio)))
+        assertNull(bestOfficialVideo(listOf(acousticSession), videoTargetOf(audio)))
+        val liveAudio = audio.copy(title = "What is Love? (Live Session)")
+        assertEquals(
+            "liveSession",
+            bestOfficialVideo(listOf(liveSession), videoTargetOf(liveAudio))?.videoId,
+        )
+    }
 }
