@@ -4,6 +4,10 @@ import androidx.media3.common.Player
 import com.lilybloom.music.ui.player.PRE_SHOWN_SEEK_MAX
 import com.lilybloom.music.ui.player.shouldCorrectPreShownDrift
 import com.lilybloom.music.ui.player.shouldRedrawReattachedSurface
+import com.lilybloom.music.ui.player.AudioClockSnapshot
+import com.lilybloom.music.ui.player.AudioMasterClockSource
+import com.lilybloom.music.ui.player.selectAudioMasterClock
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -176,5 +180,64 @@ class VideoAlignmentLifecycleTest {
         val sync = source("MusicVideoSync.kt")
         assertTrue(sync.contains("if (surfaces.isEmpty()) return"))
         assertTrue(sync.contains("syncJob?.cancel()"))
+    }
+
+    @Test
+    fun `matching deck beats a stale controller clock`() {
+        fun snapshot(mediaId: String?, positionMs: Long) = AudioClockSnapshot(
+            mediaId = mediaId,
+            positionMs = positionMs,
+            isPlaying = true,
+            speed = 1f,
+            durationMs = 180_000L,
+            playbackState = Player.STATE_READY,
+        )
+        // Controller still names the previous track at 0; the deck
+        // already plays the expected source at 42s.
+        val deckClock = selectAudioMasterClock(
+            controller = snapshot("previous", 0L),
+            playbackDeck = snapshot("audio", 42_000L),
+            expectedMediaIds = setOf("audio", "official"),
+        )
+        assertEquals(AudioMasterClockSource.PLAYBACK_DECK, deckClock.source)
+        assertEquals(42_000L, deckClock.positionMs)
+        assertEquals("previous", deckClock.controllerMediaId)
+        assertEquals("audio", deckClock.playbackDeckMediaId)
+        // Matching controller still beats a stale outgoing deck.
+        val controllerClock = selectAudioMasterClock(
+            controller = snapshot("audio", 42_000L),
+            playbackDeck = snapshot("previous", 0L),
+            expectedMediaIds = setOf("audio", "official"),
+        )
+        assertEquals(AudioMasterClockSource.CONTROLLER, controllerClock.source)
+        assertEquals(42_000L, controllerClock.positionMs)
+        // Both matching, different identities: controller is master.
+        assertEquals(
+            AudioMasterClockSource.CONTROLLER,
+            selectAudioMasterClock(
+                controller = snapshot("audio", 42_000L),
+                playbackDeck = snapshot("official", 40_000L),
+                expectedMediaIds = setOf("audio", "official"),
+            ).source,
+        )
+        // Neither matching: the valid controller stays authoritative
+        // rather than pausing on a missing identity.
+        assertEquals(
+            AudioMasterClockSource.CONTROLLER,
+            selectAudioMasterClock(
+                controller = snapshot("audio", 42_000L),
+                playbackDeck = snapshot("audio", 42_000L),
+                expectedMediaIds = setOf("official"),
+            ).source,
+        )
+        // No expected identity: valid controller wins as before.
+        assertEquals(
+            AudioMasterClockSource.CONTROLLER,
+            selectAudioMasterClock(
+                controller = snapshot("audio", 42_000L),
+                playbackDeck = snapshot("other", 0L),
+                expectedMediaIds = emptySet(),
+            ).source,
+        )
     }
 }

@@ -238,8 +238,9 @@ internal fun MusicVideoEngine.buildVideoMediaSource(
 
 /**
  * The Audio master clock position, from the unified selection in
- * MusicVideoSync: valid controller, else matching playback deck,
- * else 0 with no clock. Audio stays master; no lyric refetch.
+ * MusicVideoSync: identity-matching controller or deck, with a
+ * matching deck beating a stale controller, else 0 with no clock.
+ * Audio stays master; no lyric refetch.
  */
 internal fun MusicVideoEngine.masterPositionMs(): Long =
     audioMasterClock().positionMs

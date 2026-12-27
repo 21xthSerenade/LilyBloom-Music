@@ -108,44 +108,60 @@ private fun audioMasterClockFrom(
 )
 
 /**
- * The one Audio master clock selection for every Video sync path:
- * a valid controller wins, else a playback deck whose identity
- * matches the controller or the expected source/candidate/loaded
- * video, else no clock at all. A stale outgoing deck never wins.
+ * The one Audio master clock selection for every Video sync path.
+ * Identity beats validity alone: a deck matching the expected
+ * source/candidate/loaded video wins over a controller still
+ * naming another track, and a controller matching the expected
+ * identity wins over a stale outgoing deck. With no identity to
+ * check against, or neither side matching, the valid controller
+ * stays authoritative; a mismatched deck alone is no clock.
  */
 internal fun selectAudioMasterClock(
     controller: AudioClockSnapshot?,
     playbackDeck: AudioClockSnapshot?,
     expectedMediaIds: Set<String>,
-): AudioMasterClock = when {
-    controller.isValidAudioClock() -> audioMasterClockFrom(
-        AudioMasterClockSource.CONTROLLER,
-        controller!!,
-        controller,
-        playbackDeck,
-    )
-    playbackDeck.isValidAudioClock() && (
-        expectedMediaIds.isEmpty() ||
-            playbackDeck!!.mediaId in expectedMediaIds ||
-            playbackDeck!!.mediaId == controller?.mediaId
-        ) -> audioMasterClockFrom(
-        AudioMasterClockSource.PLAYBACK_DECK,
-        playbackDeck!!,
-        controller,
-        playbackDeck,
-    )
-    else -> AudioMasterClock(
-        source = AudioMasterClockSource.NONE,
-        mediaId = null,
-        positionMs = 0L,
-        isPlaying = false,
-        speed = 1f,
-        durationMs = 0L,
-        playbackState = Player.STATE_IDLE,
-        isVideo = false,
-        controllerMediaId = controller?.mediaId,
-        playbackDeckMediaId = playbackDeck?.mediaId,
-    )
+): AudioMasterClock {
+    val controllerValid = controller.isValidAudioClock()
+    val deckValid = playbackDeck.isValidAudioClock()
+    val controllerMatches = controllerValid &&
+        (expectedMediaIds.isEmpty() || controller!!.mediaId in expectedMediaIds)
+    val deckMatches = deckValid &&
+        (expectedMediaIds.isEmpty() || playbackDeck!!.mediaId in expectedMediaIds)
+    return when {
+        // Stale controller, current deck: the deck is the clock.
+        deckMatches && !controllerMatches && expectedMediaIds.isNotEmpty() ->
+            audioMasterClockFrom(
+                AudioMasterClockSource.PLAYBACK_DECK,
+                playbackDeck!!,
+                controller,
+                playbackDeck,
+            )
+        controllerValid -> audioMasterClockFrom(
+            AudioMasterClockSource.CONTROLLER,
+            controller!!,
+            controller,
+            playbackDeck,
+        )
+        deckValid && (deckMatches || playbackDeck!!.mediaId == controller?.mediaId) ->
+            audioMasterClockFrom(
+                AudioMasterClockSource.PLAYBACK_DECK,
+                playbackDeck!!,
+                controller,
+                playbackDeck,
+            )
+        else -> AudioMasterClock(
+            source = AudioMasterClockSource.NONE,
+            mediaId = null,
+            positionMs = 0L,
+            isPlaying = false,
+            speed = 1f,
+            durationMs = 0L,
+            playbackState = Player.STATE_IDLE,
+            isVideo = false,
+            controllerMediaId = controller?.mediaId,
+            playbackDeckMediaId = playbackDeck?.mediaId,
+        )
+    }
 }
 
 private fun Player?.toAudioClockSnapshot(): AudioClockSnapshot? = this?.let { player ->
