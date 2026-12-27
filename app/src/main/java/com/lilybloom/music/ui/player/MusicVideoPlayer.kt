@@ -429,7 +429,7 @@ object MusicVideoEngine {
                             "buffer-ready",
                             "bufferedMs=${player?.bufferedPosition ?: -1L} " +
                                 "bufferedDurationMs=${player?.totalBufferedDuration ?: -1L} " +
-                                "fullFileCached=${oneTime.active?.fullFileCached == true}",
+                                "prefetchState=${videoPrefetch.session.state} fullFileCached=${videoPrefetch.session.isFullFileCached}",
                         )
                     }
                     recordPreparation(

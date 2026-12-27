@@ -88,6 +88,40 @@ internal fun fullFileVerified(
     writerCompleted: Boolean,
 ): Boolean = writerCompleted && contentLength > 0L && cachedBytes >= contentLength
 
+/**
+ * Verified full-file total from cache spans, or null. Spans must
+ * cover [0, total) contiguously with nothing beyond it. A cache hit
+ * from an earlier process must know its total from the stream or
+ * cache metadata; a contiguous span alone does not prove EOF.
+ */
+internal fun fullFileSpanVerifiedTotal(
+    spans: List<Pair<Long, Long>>,
+    contentLength: Long,
+    metadataLength: Long,
+    requireKnownTotal: Boolean = false,
+): Long? {
+    var contiguous = 0L
+    var maxEnd = 0L
+    for ((position, length) in spans.sortedBy { it.first }) {
+        if (position < 0L || length <= 0L) continue
+        maxEnd = maxOf(maxEnd, position + length)
+        if (position <= contiguous) {
+            contiguous = maxOf(contiguous, position + length)
+        }
+    }
+    val knownTotal = when {
+        contentLength > 0L -> contentLength
+        metadataLength > 0L -> metadataLength
+        else -> 0L
+    }
+    val total = if (knownTotal > 0L) knownTotal else contiguous
+    if (requireKnownTotal && knownTotal <= 0L) return null
+    return total.takeIf {
+        fullFileVerified(it, contiguous, writerCompleted = true) &&
+            contiguous >= it && maxEnd <= it
+    }
+}
+
 /** Orphaned picture generations in the shared pool, minus the keepers. */
 internal fun videoPrefetchPruneKeys(
     cacheKeys: Collection<String>,
@@ -208,7 +242,13 @@ internal class VideoPrefetchTracker {
 
     /** Only verified bytes may claim the full file. */
     fun completeFullFile(cacheKey: String, cachedBytes: Long, contentLength: Long): Boolean {
-        if (!matches(cacheKey)) return false
+        // Only the running progressive full-file writer may claim it:
+        // partial, segmented, cancelled, and superseded sessions cannot.
+        if (!matches(cacheKey) || session.kind != VideoPrefetchKind.FULL_FILE ||
+            session.state != VideoPrefetchState.FULL_FILE_PREFETCHING
+        ) {
+            return false
+        }
         if (!fullFileVerified(contentLength, cachedBytes, writerCompleted = true)) {
             session = session.copy(
                 state = VideoPrefetchState.FAILED,
@@ -228,7 +268,11 @@ internal class VideoPrefetchTracker {
     }
 
     fun completePartial(cacheKey: String, cachedBytes: Long, contentLength: Long) {
-        if (!matches(cacheKey)) return
+        if (!matches(cacheKey) || session.kind != VideoPrefetchKind.PARTIAL ||
+            session.state != VideoPrefetchState.PARTIAL_PREFETCHING
+        ) {
+            return
+        }
         session = session.copy(
             state = VideoPrefetchState.PARTIAL_CACHED,
             cachedBytes = cachedBytes.coerceAtLeast(0L),
@@ -237,7 +281,7 @@ internal class VideoPrefetchTracker {
     }
 
     fun boundExceeded(cacheKey: String, cachedBytes: Long, contentLength: Long) {
-        if (!matches(cacheKey)) return
+        if (!matches(cacheKey) || !session.isRunning) return
         session = session.copy(
             state = VideoPrefetchState.BOUND_EXCEEDED,
             cachedBytes = cachedBytes.coerceAtLeast(0L),
@@ -268,7 +312,13 @@ internal class VideoPrefetchTracker {
     }
 
     fun fail(cacheKey: String, detail: String) {
-        if (!matches(cacheKey)) return
+        if (!matches(cacheKey) ||
+            (session.state != VideoPrefetchState.FULL_FILE_PREFETCHING &&
+                session.state != VideoPrefetchState.PARTIAL_PREFETCHING &&
+                session.state != VideoPrefetchState.FULL_FILE_CACHED)
+        ) {
+            return
+        }
         session = session.copy(state = VideoPrefetchState.FAILED, detail = detail)
     }
 

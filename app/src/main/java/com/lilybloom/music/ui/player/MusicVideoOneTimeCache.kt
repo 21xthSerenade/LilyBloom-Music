@@ -513,6 +513,38 @@ internal suspend fun runOneTimeWarm(
 }
 
 /**
+ * Re-verifies a claimed full file against live cache spans and
+ * metadata. Eviction or a stale flag clears the claim; only a
+ * contiguous span covering the known total returns its byte count.
+ */
+internal fun MusicVideoEngine.verifiedFullFileCache(
+    entry: OneTimeVideoEntry,
+): Pair<Long, Long>? {
+    val shared = AudioCache.sharedCache()
+    val spans = shared?.getCachedSpans(entry.key)
+        ?.filter { it.isCached }
+        ?.map { it.position to it.length }
+        .orEmpty()
+    val metadataLength = shared?.let {
+        ContentMetadata.getContentLength(it.getContentMetadata(entry.key))
+    }?.coerceAtLeast(0L) ?: 0L
+    val total = fullFileSpanVerifiedTotal(
+        spans = spans,
+        contentLength = entry.contentLength,
+        metadataLength = metadataLength,
+        requireKnownTotal = true,
+    )
+    if (total == null) {
+        entry.fullFileCached = false
+        return null
+    }
+    entry.contentLength = total
+    entry.cachedBytes = total
+    entry.fullFileCached = true
+    return total to total
+}
+
+/**
  * Writes [entry] under the mode policy. FULL_FILE is one
  * whole-resource CacheWriter over the progressive stream (bounded
  * ranges underneath via ChunkedDataSource), verified byte-for-byte
@@ -551,14 +583,20 @@ internal fun MusicVideoEngine.warmOneTime(
         if (videoPrefetch.session.isFullFileCached &&
             videoPrefetch.session.cacheKey == entry.key
         ) {
-            recordPreparation(
-                VideoReadiness.FULL_FILE_CACHED,
-                "full-file-cache-hit",
-                "cap=${cap}p cachedBytes=${videoPrefetch.session.cachedBytes} " +
-                    "contentLength=${videoPrefetch.session.contentLength}",
-                officialVideoId = entry.videoId,
-                cap = cap,
-            )
+            val verified = verifiedFullFileCache(entry)
+            if (verified == null) {
+                videoPrefetch.fail(entry.key, "full-file cache verification failed")
+                publishVideoPrefetch()
+            } else {
+                recordPreparation(
+                    VideoReadiness.FULL_FILE_CACHED,
+                    "full-file-cache-hit",
+                    "cap=${cap}p cachedBytes=${verified.first} " +
+                        "contentLength=${verified.second} spansVerified=true",
+                    officialVideoId = entry.videoId,
+                    cap = cap,
+                )
+            }
         }
         return
     }
@@ -692,39 +730,27 @@ internal fun MusicVideoEngine.warmOneTime(
                     if (effectiveKind == VideoPrefetchKind.FULL_FILE) {
                         val spans = shared.getCachedSpans(entry.key)
                             .filter { it.isCached }
-                            .sortedBy { it.position }
-                        var contiguous = 0L
-                        var maxEnd = 0L
-                        for (span in spans) {
-                            maxEnd = maxOf(maxEnd, span.position + span.length)
-                            if (span.position <= contiguous) {
-                                contiguous = maxOf(contiguous, span.position + span.length)
-                            }
-                        }
+                            .map { it.position to it.length }
                         val metadataLength = ContentMetadata
                             .getContentLength(shared.getContentMetadata(entry.key))
                             .coerceAtLeast(0L)
-                        val total = when {
-                            contentLength > 0L -> contentLength
-                            metadataLength > 0L -> metadataLength
-                            else -> contiguous
-                        }
-                        val cached = if (contentLength > 0L) {
-                            shared.getCachedBytes(entry.key, 0L, contentLength)
-                        } else {
-                            contiguous
-                        }
-                        if (!fullFileVerified(total, cached, writerCompleted = true) ||
-                            contiguous < total || maxEnd > total
-                        ) {
+                        // Writer EOF is known here, so an unknown
+                        // clen may take the contiguous span as total.
+                        val total = fullFileSpanVerifiedTotal(
+                            spans = spans,
+                            contentLength = contentLength,
+                            metadataLength = metadataLength,
+                        )
+                        if (total == null) {
                             TrackLog.d(
                                 TAG,
-                                "full-file prefetch unverified cached=$cached total=$total " +
-                                    "contiguous=$contiguous maxEnd=$maxEnd",
+                                "full-file prefetch unverified spans=$spans " +
+                                    "contentLength=$contentLength metadataLength=$metadataLength",
                                 about = entry.videoId,
                             )
                             return@runOneTimeWarm false
                         }
+                        val cached = total
                         runCatching {
                             shared.applyContentMetadataMutations(
                                 entry.key,
@@ -959,19 +985,23 @@ internal fun MusicVideoEngine.warmStreamHead(
         // A ready generation already owns the cache; if it is the
         // verified full file, say so instead of warming again.
         oneTime.ready?.takeIf { it.fullFileCached && it.videoId == stream.videoId }?.let {
-            videoPrefetch.begin(
-                it.videoId, cap, VideoPrefetchKind.FULL_FILE, it.key, it.contentLength,
-                cachedBytes = it.cachedBytes, force = true,
-            )
-            videoPrefetch.completeFullFile(it.key, it.cachedBytes, it.contentLength)
-            publishVideoPrefetch()
-            recordPreparation(
-                VideoReadiness.FULL_FILE_CACHED,
-                "full-file-cache-hit",
-                "cap=${cap}p cachedBytes=${it.cachedBytes} contentLength=${it.contentLength}",
-                officialVideoId = stream.videoId,
-                cap = cap,
-            )
+            val verified = verifiedFullFileCache(it)
+            if (verified != null) {
+                videoPrefetch.begin(
+                    it.videoId, cap, VideoPrefetchKind.FULL_FILE, it.key, verified.second,
+                    cachedBytes = verified.first, force = true,
+                )
+                videoPrefetch.completeFullFile(it.key, verified.first, verified.second)
+                publishVideoPrefetch()
+                recordPreparation(
+                    VideoReadiness.FULL_FILE_CACHED,
+                    "full-file-cache-hit",
+                    "cap=${cap}p cachedBytes=${verified.first} " +
+                        "contentLength=${verified.second} spansVerified=true",
+                    officialVideoId = stream.videoId,
+                    cap = cap,
+                )
+            }
         }
         return
     }

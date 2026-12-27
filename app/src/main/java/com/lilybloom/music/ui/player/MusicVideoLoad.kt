@@ -372,7 +372,7 @@ internal fun MusicVideoEngine.prepareResolvedStream(
         "player-prepared",
         "startMs=$start surface=${top() != null} eager=${!foreground} " +
             "prefetchState=${videoPrefetch.session.state} " +
-            "fullFileCached=${oneTime.active?.fullFileCached == true} " +
+            "prefetchState=${videoPrefetch.session.state} fullFileCached=${videoPrefetch.session.isFullFileCached} " +
             "alignmentState=${videoAlignment.snapshot?.state} " +
             "alignmentLockedGeneration=" +
             "${videoAlignment.snapshot?.lockedLoadGeneration}",
@@ -412,12 +412,33 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     }
     preparationForeground = true
     val prefetchedEntry = oneTime.active?.takeIf { it.videoId == videoId }
-    if (prefetchedEntry?.fullFileCached == true) {
+    val verifiedCache = prefetchedEntry
+        ?.takeIf { it.fullFileCached }
+        ?.let { verifiedFullFileCache(it) }
+    if (verifiedCache != null) {
         recordPreparation(
             VideoReadiness.FULL_FILE_CACHED,
             "full-file-cache-hit",
-            "cap=${loadedCap}p cachedBytes=${prefetchedEntry.cachedBytes} " +
-                "contentLength=${prefetchedEntry.contentLength} playback from cache",
+            "cap=${loadedCap}p cachedBytes=${verifiedCache.first} " +
+                "contentLength=${verifiedCache.second} spansVerified=true playback from cache",
+            officialVideoId = videoId,
+            cap = loadedCap,
+        )
+    } else if (videoPrefetch.session.isRunning &&
+        videoPrefetch.session.videoId == videoId
+    ) {
+        // Tap during prefetch: playback proceeds, diagnostics keep
+        // saying the writer is still running, not full-file ready.
+        recordPreparation(
+            if (videoPrefetch.session.kind == VideoPrefetchKind.FULL_FILE) {
+                VideoReadiness.FULL_FILE_PREFETCHING
+            } else {
+                VideoReadiness.PARTIAL_PREFETCHING
+            },
+            "tap-while-prefetching",
+            "state=${videoPrefetch.session.state} kind=${videoPrefetch.session.kind} " +
+                "cachedBytes=${videoPrefetch.session.cachedBytes} " +
+                "contentLength=${videoPrefetch.session.contentLength}",
             officialVideoId = videoId,
             cap = loadedCap,
         )

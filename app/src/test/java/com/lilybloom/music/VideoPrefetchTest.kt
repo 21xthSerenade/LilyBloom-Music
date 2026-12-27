@@ -7,6 +7,7 @@ import com.lilybloom.music.ui.player.VideoPrefetchState
 import com.lilybloom.music.ui.player.VideoPrefetchTracker
 import com.lilybloom.music.ui.player.VideoReadiness
 import com.lilybloom.music.ui.player.VideoStreamKind
+import com.lilybloom.music.ui.player.fullFileSpanVerifiedTotal
 import com.lilybloom.music.ui.player.fullFileVerified
 import com.lilybloom.music.ui.player.shouldCancelVideoPrefetch
 import com.lilybloom.music.ui.player.videoPrefetchBoundBytes
@@ -223,6 +224,81 @@ class VideoPrefetchTrackerTest {
                 keepKeys = listOf("music-video:mv:once:3:480"),
             ),
         )
+    }
+
+    @Test
+    fun `span verification requires contiguous known total for cache hits`() {
+        assertEquals(
+            100L,
+            fullFileSpanVerifiedTotal(
+                listOf(50L to 50L, 0L to 50L), 100L, 0L,
+                requireKnownTotal = true,
+            ),
+        )
+        // A hole, bytes beyond the total, and an unknown total on a
+        // cache hit all fail; writer EOF may use the contiguous span.
+        assertEquals(
+            null,
+            fullFileSpanVerifiedTotal(
+                listOf(0L to 40L, 60L to 40L), 100L, 0L,
+                requireKnownTotal = true,
+            ),
+        )
+        assertEquals(
+            null,
+            fullFileSpanVerifiedTotal(
+                listOf(0L to 120L), 100L, 0L,
+                requireKnownTotal = true,
+            ),
+        )
+        assertEquals(
+            null,
+            fullFileSpanVerifiedTotal(
+                listOf(0L to 100L), 0L, 0L,
+                requireKnownTotal = true,
+            ),
+        )
+        assertEquals(
+            100L,
+            fullFileSpanVerifiedTotal(listOf(0L to 100L), 0L, 0L),
+        )
+        assertEquals(
+            100L,
+            fullFileSpanVerifiedTotal(
+                listOf(0L to 100L), 0L, 100L,
+                requireKnownTotal = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `only running full file writer can claim completion`() {
+        val tracker = VideoPrefetchTracker()
+        tracker.begin("mv", 480, VideoPrefetchKind.PARTIAL, "k1", 100L)
+        assertFalse(tracker.completeFullFile("k1", 100L, 100L))
+        assertEquals(VideoPrefetchState.PARTIAL_PREFETCHING, tracker.session.state)
+        tracker.boundExceeded("k1", 40L, 100L)
+        assertEquals(VideoPrefetchState.BOUND_EXCEEDED, tracker.session.state)
+        assertFalse(tracker.session.isFullFileCached)
+        assertFalse(tracker.completeFullFile("k1", 100L, 100L))
+
+        tracker.segmented("mv", 720, VideoStreamKind.DASH)
+        assertFalse(tracker.completeFullFile("k1", 100L, 100L))
+        assertEquals(VideoPrefetchState.SEGMENTED_NOT_FULL_FILE, tracker.session.state)
+
+        // Superseded writer: its key no longer owns the session.
+        tracker.begin("mv", 480, VideoPrefetchKind.FULL_FILE, "old", 100L)
+        tracker.begin("next", 480, VideoPrefetchKind.FULL_FILE, "new", 100L)
+        assertFalse(tracker.completeFullFile("old", 100L, 100L))
+        assertEquals(VideoPrefetchState.FULL_FILE_PREFETCHING, tracker.session.state)
+        assertEquals("new", tracker.session.cacheKey)
+        // Tap while the writer runs: still running, never cached.
+        tracker.progress("new", 60L, 100L)
+        assertTrue(tracker.session.isRunning)
+        assertFalse(tracker.session.isFullFileCached)
+        tracker.cancel("superseded")
+        assertFalse(tracker.completeFullFile("new", 100L, 100L))
+        assertEquals(VideoPrefetchState.CANCELLED, tracker.session.state)
     }
 
     @Test
