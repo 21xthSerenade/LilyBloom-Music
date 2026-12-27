@@ -384,22 +384,6 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                 contentAlignment = Alignment.Center,
             ) {
                 WhileShown({ !collapsePastHalf && !spotifyCanvasFullscreen }) {
-                    SleeveNerdStats(
-                        song = song,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = if (videoMode) 8.dp else 60.dp)
-                            .graphicsLayer {
-                                alpha = (1f - p() * 2f) * spotifyChromeAlpha
-                                translationY = BEST_PART_DROP.toPx() * (1f - p()) +
-                                    BANNER_FOOT_DROP.toPx() * if (spotifyCanvasPresentation) {
-                                        1f - p()
-                                    } else {
-                                        bannerShown()
-                                    }
-                            },
-                        bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
-                    )
                     if (!videoMode && !queueOpen && !lyricsOpen) {
                         PortraitVersionPill(
                             videoMode = false,

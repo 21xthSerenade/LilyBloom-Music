@@ -379,15 +379,6 @@ internal fun NowPlayingLandscape(
                                 .graphicsLayer { alpha = dockFade() },
                         )
                     }
-                    SleeveNerdStats(
-                        song = song,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .offset(y = BEST_PART_DROP)
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                            .graphicsLayer { alpha = if (panelOpen) 0f else dockFade() },
-                        bestPart = { BestPartPill(song, position, playerHaze, onSeek, overlayOpen = { overlayOpen.value }) },
-                    )
                 }
             },
             actions = playerActions,

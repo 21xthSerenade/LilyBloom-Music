@@ -59,7 +59,6 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
     titleStart: () -> Dp,
 ) {
     with(state) {
-        var spotifyCanvasControlsOpen by spotifyCanvasControlsOpenState
         var queueOpen by queueOpenState
         var queueVisit by queueVisitState
         var lyricsScrolling by lyricsScrollingState
@@ -156,29 +155,6 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                             CompactStreamStatsLine(song)
                         }
                     }
-                }
-            }
-        }
-
-        if (spotifyCanvasFullscreen) {
-            WhileShown({ !collapsePastHalf }) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(bottom = headerHeight + 6.dp)
-                        .graphicsLayer {
-                            alpha = (1f - p() * 2f).coerceIn(0f, 1f) *
-                                spotifyChromeAlpha
-                        },
-                ) {
-                    BestPartPill(
-                        song = song,
-                        position = position,
-                        hazeState = playerHaze,
-                        onSeek = onSeek,
-                        overlayOpen = { overlayOpen.value },
-                        enabled = spotifyCanvasControlsOpen,
-                    )
                 }
             }
         }
