@@ -347,7 +347,10 @@ internal fun NowPlayingLandscape(
                                             },
                                     )
                                 }
-                                if (!panelOpen) {
+                                // Fullscreen rests and returns with the pill.
+                                if (!panelOpen &&
+                                    versionPillVisible(videoMode, versionPillShown, versionPending)
+                                ) {
                                     VideoCornerControls(
                                         fullscreen = false,
                                         onToggleFullscreen = enterFullscreen,
