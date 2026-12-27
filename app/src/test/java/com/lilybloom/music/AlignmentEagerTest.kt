@@ -5,6 +5,7 @@ import com.lilybloom.music.playback.AlignmentCorrectionState
 import com.lilybloom.music.playback.alignmentCorrectionTargetMs
 import com.lilybloom.music.playback.alignmentHoldMs
 import com.lilybloom.music.playback.shouldApplyAlignmentCorrection
+import com.lilybloom.music.playback.smart.MeasurementSingleFlight
 import com.lilybloom.music.ui.player.AlignmentDiagnostics
 import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
@@ -13,11 +14,49 @@ import com.lilybloom.music.ui.player.masterClockPositionMs
 import com.lilybloom.music.ui.player.musicalPositionMs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlignmentEagerTest {
+
+    @Test
+    fun `cancelled measurement cannot remove its replacement`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val flight = MeasurementSingleFlight<String, Long?>()
+        val oldGate = CompletableDeferred<Unit>()
+        val old = flight.join("pair", scope) {
+            oldGate.await()
+            1L
+        }
+        flight.cancel("pair")
+        val newGate = CompletableDeferred<Unit>()
+        val replacement = flight.join("pair", scope) {
+            newGate.await()
+            2L
+        }
+        oldGate.complete(Unit)
+        try {
+            old.await()
+        } catch (expected: CancellationException) {
+            // Expected.
+        }
+        delay(50L)
+        assertSame(replacement, flight.get("pair"))
+        assertSame(replacement, flight.join("pair", scope) { 3L })
+        newGate.complete(Unit)
+        assertEquals(2L, replacement.await())
+        delay(50L)
+        assertNull(flight.get("pair"))
+    }
 
     @Test
     fun `late measurement corrects the active swap by the offset delta`() {

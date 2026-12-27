@@ -28,6 +28,40 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.system.measureTimeMillis
 
+/** One shared job per key; a stale job can only remove itself. */
+internal class MeasurementSingleFlight<K, V> {
+    private val lock = Any()
+    private val entries = HashMap<K, Deferred<V>>()
+
+    fun join(key: K, scope: CoroutineScope, fetch: suspend () -> V): Deferred<V> =
+        synchronized(lock) {
+            entries[key]?.let { return@synchronized it }
+            lateinit var deferred: Deferred<V>
+            deferred = scope.async {
+                try {
+                    fetch()
+                } finally {
+                    remove(key, deferred)
+                }
+            }
+            entries[key] = deferred
+            deferred
+        }
+
+    fun get(key: K): Deferred<V>? = synchronized(lock) { entries[key] }
+
+    fun cancel(key: K) {
+        val deferred = synchronized(lock) { entries.remove(key) }
+        deferred?.cancel()
+    }
+
+    private fun remove(key: K, expected: Deferred<V>) {
+        synchronized(lock) {
+            if (entries[key] === expected) entries.remove(key)
+        }
+    }
+}
+
 /** Analyzes audio waveforms/energy envelopes to find the exact time alignment offset. */
 @UnstableApi
 object VersionAudioAligner {
@@ -95,20 +129,15 @@ object VersionAudioAligner {
     private const val MEASURE_TIMEOUT_MS = 30_000L
 
     private val measureScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val measurements =
-        java.util.concurrent.ConcurrentHashMap<Pair<String, String>, Deferred<Long?>>()
-    private val measurementsLock = Any()
+    private val measurements = MeasurementSingleFlight<Pair<String, String>, Long?>()
 
     /** True while one shared measurement for the pair is already running. */
     fun isMeasuring(sourceVideoId: String, targetVideoId: String): Boolean =
-        measurements[sourceVideoId to targetVideoId]?.isActive == true
+        measurements.get(sourceVideoId to targetVideoId)?.isActive == true
 
     /** Stops a speculative measurement when policy or track changes. */
     fun cancelMeasurement(sourceVideoId: String, targetVideoId: String) {
-        val deferred = synchronized(measurementsLock) {
-            measurements.remove(sourceVideoId to targetVideoId)
-        }
-        deferred?.cancel()
+        measurements.cancel(sourceVideoId to targetVideoId)
     }
 
     /**
@@ -122,56 +151,49 @@ object VersionAudioAligner {
         val targetId = targetSong.videoId
         getCachedOffsetMs(sourceId, targetId)?.let { return CompletableDeferred(it) }
         val key = sourceId to targetId
-        synchronized(measurementsLock) {
-            measurements[key]?.let { return it }
-            val appContext = context.applicationContext
-            val deferred = measureScope.async {
-                try {
-                    val sourceUri = Uri.parse(
-                        sourceSong.localUri ?: AutomixAnalysisSource.opusUri(sourceId),
-                    )
-                    val targetUri = Uri.parse(
-                        targetSong.localUri ?: AutomixAnalysisSource.opusUri(targetId),
-                    )
-                    withContext(Dispatchers.IO) {
-                        val sourceHead = async {
-                            sourceSong.localUri != null ||
-                                AudioCache.awaitAnalysisHead(sourceUri, HEAD_TIMEOUT_MS)
-                        }
-                        val targetHead = async {
-                            targetSong.localUri != null ||
-                                AudioCache.awaitAnalysisHead(targetUri, HEAD_TIMEOUT_MS)
-                        }
-                        val sourceReady = sourceHead.await()
-                        val targetReady = targetHead.await()
-                        if (!sourceReady || !targetReady) {
-                            TrackLog.w(
-                                TAG,
-                                "version alignment head short on disk " +
-                                    "(source=$sourceReady, target=$targetReady) " +
-                                    "for '${sourceSong.title}'",
-                                sourceId,
-                            )
-                        }
+        val appContext = context.applicationContext
+        return measurements.join(key, measureScope) {
+            try {
+                val sourceUri = Uri.parse(
+                    sourceSong.localUri ?: AutomixAnalysisSource.opusUri(sourceId),
+                )
+                val targetUri = Uri.parse(
+                    targetSong.localUri ?: AutomixAnalysisSource.opusUri(targetId),
+                )
+                withContext(Dispatchers.IO) {
+                    val sourceHead = async {
+                        sourceSong.localUri != null ||
+                            AudioCache.awaitAnalysisHead(sourceUri, HEAD_TIMEOUT_MS)
                     }
-                    withTimeoutOrNull(MEASURE_TIMEOUT_MS) {
-                        findOffsetMs(appContext, sourceSong, targetSong)
+                    val targetHead = async {
+                        targetSong.localUri != null ||
+                            AudioCache.awaitAnalysisHead(targetUri, HEAD_TIMEOUT_MS)
                     }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: Exception) {
-                    TrackLog.w(
-                        TAG,
-                        "version alignment measurement failed: ${failure.message}",
-                        sourceId,
-                    )
-                    null
-                } finally {
-                    synchronized(measurementsLock) { measurements.remove(key) }
+                    val sourceReady = sourceHead.await()
+                    val targetReady = targetHead.await()
+                    if (!sourceReady || !targetReady) {
+                        TrackLog.w(
+                            TAG,
+                            "version alignment head short on disk " +
+                                "(source=$sourceReady, target=$targetReady) " +
+                                "for '${sourceSong.title}'",
+                            sourceId,
+                        )
+                    }
                 }
+                withTimeoutOrNull(MEASURE_TIMEOUT_MS) {
+                    findOffsetMs(appContext, sourceSong, targetSong)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                TrackLog.w(
+                    TAG,
+                    "version alignment measurement failed: ${failure.message}",
+                    sourceId,
+                )
+                null
             }
-            measurements[key] = deferred
-            return deferred
         }
     }
 
