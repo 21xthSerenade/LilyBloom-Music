@@ -11,7 +11,7 @@ import com.lilybloom.music.ui.player.FirstFrameGate
 import com.lilybloom.music.ui.player.SingleFlight
 import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.ui.player.videoPreparationCap
-import com.lilybloom.music.ui.player.videoUpgradeTarget
+import com.lilybloom.music.ui.player.videoModeCeiling
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -111,14 +111,12 @@ class VideoFetchFrameIslandTest {
     }
 
     @Test
-    fun `artwork base is 480p and upgrades follow mode caps`() {
-        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, 1080, null, null))
-        assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, 1080, null, null))
-        assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, 1080, null, null))
-        assertEquals(null, videoUpgradeTarget(VideoQualityMode.DATA_SAVER, 1080, null, 480))
-        assertEquals(720, videoUpgradeTarget(VideoQualityMode.MEDIUM, 1080, null, 480))
-        assertEquals(720, videoUpgradeTarget(VideoQualityMode.HIGH, 1080, null, 480))
-        assertEquals(1080, videoUpgradeTarget(VideoQualityMode.HIGH, 1080, null, 720))
+    fun `fixed preparation targets follow mode`() {
+        assertEquals(480, videoPreparationCap(VideoQualityMode.OFF, null, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, null, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, null, null, null))
+        assertEquals(720, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
+        assertEquals(720, videoModeCeiling(VideoQualityMode.HIGH))
     }
 
     @Test

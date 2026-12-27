@@ -31,7 +31,8 @@ object AppSettings : AppSettingsActions {
 
     val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
 
-    /** Metered picture preparation; Wi-Fi always uses the high policy. */
+    /** Fixed picture preparation mode for each connection. */
+    val videoQualityWifi = MutableStateFlow(VideoQualityMode.HIGH)
     val videoQualityCellular = MutableStateFlow(VideoQualityMode.DATA_SAVER)
 
     /** True once the metered Video quality choice has been made explicitly. */

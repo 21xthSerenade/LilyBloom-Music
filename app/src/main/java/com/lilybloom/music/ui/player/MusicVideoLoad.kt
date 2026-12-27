@@ -331,7 +331,6 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     } else {
         warmPreparedRange(stream, cap, force = true)
         startPreparedRangeFollower(videoId, stream, cap, generation)
-        scheduleAdaptiveQualityUpgrade(videoId, generation, preparation = true)
     }
     return true
 }
@@ -375,7 +374,6 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     exo.playWhenReady = audioIsPlaying()
     top()?.let { markFrameWhenReady(it, exo) }
     startWatchdog(videoId, loadGeneration)
-    scheduleAdaptiveQualityUpgrade(videoId, loadGeneration)
     startSync()
     return true
 }
@@ -402,8 +400,9 @@ internal fun MusicVideoEngine.startPreparedRangeFollower(
             ) {
                 return@launch
             }
-            if (currentVideoQualityMode() !=
-                com.lilybloom.music.data.settings.VideoQualityMode.HIGH
+            val mode = currentVideoQualityMode()
+            if (mode != com.lilybloom.music.data.settings.VideoQualityMode.HIGH &&
+                mode != com.lilybloom.music.data.settings.VideoQualityMode.MEDIUM
             ) return@launch
             if (!audioIsPlaying() || audioBuffering() || preparationForeground) continue
             val position = audioPositionMs()
@@ -571,10 +570,6 @@ internal fun MusicVideoEngine.unload() {
     frameConfirmationJob = null
     loadJob?.cancel()
     loadJob = null
-    qualityUpgradeJob?.cancel()
-    qualityUpgradeJob = null
-    preparationUpgradeJob?.cancel()
-    preparationUpgradeJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
     syncJob?.cancel()

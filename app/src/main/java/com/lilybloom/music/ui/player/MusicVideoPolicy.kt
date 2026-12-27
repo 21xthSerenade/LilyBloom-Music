@@ -123,9 +123,6 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         if (surfaces.any { it.priority > 0 } && loadedCap < BASE_VIDEO_HEIGHT) {
             load(song.videoId)
         } else {
-            if (sourceIsCurrent()) {
-                scheduleAdaptiveQualityUpgrade(song.videoId, loadGeneration)
-            }
             startSync()
         }
         return
@@ -133,60 +130,12 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     load(song.videoId)
 }
 
-/** Metered ceiling; it wins over automatic and held upgrades. */
+/** Fixed automatic target for each mode; manual quality is separate. */
 internal fun videoModeCeiling(mode: VideoQualityMode): Int = when (mode) {
-    VideoQualityMode.DATA_SAVER, VideoQualityMode.OFF ->
-        MusicVideoEngine.BASE_VIDEO_HEIGHT
-    VideoQualityMode.MEDIUM -> MusicVideoEngine.AUTO_HEIGHT
-    VideoQualityMode.HIGH -> MusicVideoEngine.HIGH_MAX_HEIGHT
-}
-
-/**
- * Next stable upgrade step from [loadedCap], or null at the mode ceiling.
- * Artwork always starts at 480p; held quality is capped by the mode, and
- * a step-down ceiling is never crossed by an upgrade.
- */
-internal fun videoUpgradeTarget(
-    mode: VideoQualityMode,
-    held: Int?,
-    stepDownCeiling: Int?,
-    loadedCap: Int,
-): Int? {
-    val ceiling = minOf(
-        videoModeCeiling(mode),
-        (stepDownCeiling ?: videoModeCeiling(mode))
-            .coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT),
-    )
-    val desired = if (held != null) {
-        held.coerceIn(MusicVideoEngine.BASE_VIDEO_HEIGHT, ceiling)
-    } else {
-        ceiling
-    }
-    if (desired <= loadedCap) return null
-    val next = when {
-        loadedCap < MusicVideoEngine.AUTO_HEIGHT ->
-            minOf(MusicVideoEngine.AUTO_HEIGHT, desired)
-        loadedCap < MusicVideoEngine.HIGH_MAX_HEIGHT ->
-            minOf(MusicVideoEngine.HIGH_MAX_HEIGHT, desired)
-        else -> return null
-    }
-    return next.takeIf { it > loadedCap }
-}
-
-/** Upgrade only on a stable buffer with measured headroom; else hold. */
-internal fun shouldUpgradeVideo(
-    targetCap: Int,
-    bufferedDurationMs: Long,
-    measuredThroughputKbps: Long?,
-    playing: Boolean,
-): Boolean {
-    if (!playing || bufferedDurationMs < 10_000L) return false
-    val requiredKbps = when {
-        targetCap >= MusicVideoEngine.HIGH_MAX_HEIGHT -> 10_000L
-        targetCap > MusicVideoEngine.AUTO_HEIGHT -> 8_000L
-        else -> 5_000L
-    }
-    return measuredThroughputKbps != null && measuredThroughputKbps >= requiredKbps
+    VideoQualityMode.OFF,
+    VideoQualityMode.DATA_SAVER,
+    VideoQualityMode.MEDIUM -> MusicVideoEngine.BASE_VIDEO_HEIGHT
+    VideoQualityMode.HIGH -> MusicVideoEngine.AUTO_HEIGHT
 }
 
 /**
@@ -207,36 +156,35 @@ internal fun reusableStreamCap(
     return cachedCaps.filter { it > requestedCap }.minOrNull()
 }
 
-/** Metered choice, with Wi-Fi high and weak or low-RAM high reduced to medium. */
+/** Selected fixed mode for the connection; network metrics never change it. */
 internal fun effectiveVideoQualityMode(
     metered: Boolean?,
     selected: VideoQualityMode,
+    wifiSelected: VideoQualityMode = VideoQualityMode.HIGH,
     lowRam: Boolean = false,
     measuredThroughputKbps: Long? = null,
-): VideoQualityMode {
-    val weak = measuredThroughputKbps != null && measuredThroughputKbps in 1L until 2_500L
-    return when (metered) {
-        false -> if (lowRam || weak) VideoQualityMode.MEDIUM else VideoQualityMode.HIGH
-        true -> if (selected == VideoQualityMode.HIGH && (lowRam || weak)) {
-            VideoQualityMode.MEDIUM
-        } else {
-            selected
-        }
-        null -> if (selected == VideoQualityMode.OFF) {
-            VideoQualityMode.OFF
-        } else {
-            VideoQualityMode.DATA_SAVER
-        }
+): VideoQualityMode = when (metered) {
+    false -> wifiSelected
+    true -> selected
+    null -> if (selected == VideoQualityMode.OFF) {
+        VideoQualityMode.OFF
+    } else {
+        VideoQualityMode.DATA_SAVER
     }
 }
 
-/** Every mode prepares the same 480p base; upgrades wait for stability. */
+/** Preparation uses the fixed target, or an explicit manual height. */
 internal fun videoPreparationCap(
     mode: VideoQualityMode,
     held: Int?,
     stepDownCeiling: Int?,
     measuredThroughputKbps: Long?,
-): Int = MusicVideoEngine.BASE_VIDEO_HEIGHT
+): Int {
+    val fixed = videoModeCeiling(mode)
+    val desired = held?.coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT) ?: fixed
+    val ceiling = stepDownCeiling?.coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT)
+    return if (ceiling == null) desired else minOf(desired, ceiling)
+}
 
 internal fun MusicVideoEngine.isLowRamDevice(): Boolean =
     appContext?.getSystemService(ActivityManager::class.java)?.isLowRamDevice ?: true
@@ -246,6 +194,7 @@ internal fun MusicVideoEngine.currentVideoQualityMode(
 ): VideoQualityMode = effectiveVideoQualityMode(
     metered = AppSettings.meteredConnection.value,
     selected = AppSettings.videoQualityCellular.value,
+    wifiSelected = AppSettings.videoQualityWifi.value,
     lowRam = lowRam ?: isLowRamDevice(),
     measuredThroughputKbps = freshWarmThroughputKbps(
         lastWarmThroughputKbps,
@@ -268,21 +217,13 @@ internal fun MusicVideoEngine.preparationCapFor(
     ),
 )
 
-/** Initial load cap: 480p for artwork/full, small only for a lone mini. */
+/** Initial load cap: fixed mode target, explicit manual height, or lone mini. */
 internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean = false): Int {
     if (!ignoreMiniSurface && surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) {
         return MINI_HEIGHT
     }
-    return BASE_VIDEO_HEIGHT
+    return preparationCapFor(videoId, currentVideoQualityMode())
 }
-
-internal fun MusicVideoEngine.upgradeTargetFor(videoId: String, loadedCap: Int): Int? =
-    videoUpgradeTarget(
-        mode = currentVideoQualityMode(),
-        held = _quality.value.held,
-        stepDownCeiling = stepDown[videoId],
-        loadedCap = loadedCap,
-    )
 
 /** A refusal from googlevideo itself, as opposed to a decoder or network failure. */
 internal fun MusicVideoEngine.isRefusal(error: PlaybackException): Boolean =

@@ -83,9 +83,6 @@ object MusicVideoEngine {
     internal var syncSettledGeneration = -1
     internal var lastWarmThroughputKbps: Long? = null
     internal var lastWarmThroughputAtMs: Long = 0L
-    internal var qualityUpgradeJob: Job? = null
-    internal var preparationUpgradeJob: Job? = null
-    internal val qualityUpgradeAttempts = HashSet<Pair<String, Int>>()
     internal class Surface(val view: TextureView, val priority: Int)
 
     internal val surfaces = ArrayList<Surface>()
@@ -182,7 +179,8 @@ object MusicVideoEngine {
             combine(
                 AppSettings.meteredConnection,
                 AppSettings.videoQualityCellular,
-            ) { metered, mode -> metered to mode }
+                AppSettings.videoQualityWifi,
+            ) { metered, cellular, wifi -> Triple(metered, cellular, wifi) }
                 .drop(1)
                 .collect { reapplyVideoPreparationPolicy() }
         }
@@ -426,7 +424,7 @@ object MusicVideoEngine {
         refresh()
     }
 
-    /** Holds the picture at [height] from now on, or lets it choose with null. */
+    /** Explicit manual height, or the fixed mode target with null. */
     fun setQuality(height: Int?) {
         prefs?.edit()?.apply {
             if (height == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, height)
@@ -434,14 +432,11 @@ object MusicVideoEngine {
         _quality.value = _quality.value.copy(held = height)
         val id = loadedId ?: return
         stepDown.remove(id)
-        qualityUpgradeAttempts.removeAll { it.first == id }
-        val desired = videoUpgradeTarget(
-            currentVideoQualityMode(), height, null, BASE_VIDEO_HEIGHT,
-        ) ?: BASE_VIDEO_HEIGHT
-        when {
-            loadedCap < BASE_VIDEO_HEIGHT && surfaces.any { it.priority > 0 } -> load(id)
-            loadedCap > desired -> load(id)
-            else -> scheduleAdaptiveQualityUpgrade(id, loadGeneration)
+        val desired = height?.coerceAtLeast(BASE_VIDEO_HEIGHT)
+            ?: videoModeCeiling(currentVideoQualityMode())
+        if (loadedCap != desired) {
+            loadedStream = null
+            load(id, requireExactCap = true, exactCap = desired)
         }
     }
 
@@ -454,10 +449,9 @@ object MusicVideoEngine {
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480)
 
-    /** Artwork/full base, first upgrade step, and the high-mode ceiling. */
+    /** Fixed artwork/full base and the fixed high-mode target. */
     internal const val BASE_VIDEO_HEIGHT = 480
     internal const val AUTO_HEIGHT = 720
-    internal const val HIGH_MAX_HEIGHT = 1080
     internal const val MINI_HEIGHT = 144
     internal const val KEY_QUALITY = "quality"
 

@@ -399,7 +399,6 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
     identity: VideoPreparationIdentity,
     candidate: Song,
     foreground: Boolean = preparationForeground && surfaces.isNotEmpty(),
-    upgradeCap: Int? = null,
 ) {
     if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) return
     val lowRam = appContext?.getSystemService(ActivityManager::class.java)
@@ -426,20 +425,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         allowMeasurement = foreground ||
             (mode != VideoQualityMode.DATA_SAVER && mode != VideoQualityMode.OFF),
     )
-    if (!foreground && mode == VideoQualityMode.DATA_SAVER) {
-        recordPreparation(
-            VideoReadiness.CANDIDATE_FOUND,
-            "video-preparation-data-saver",
-            "candidate metadata only until Video tap",
-            officialVideoId = candidate.videoId,
-            sourceVideoId = identity.sourceVideoId,
-            queueEntryId = identity.queueEntryId,
-            trackGeneration = generation,
-        )
-        return
-    }
-    val cap = upgradeCap?.coerceAtLeast(BASE_VIDEO_HEIGHT)
-        ?: preparationCapFor(candidate.videoId, mode)
+    val cap = preparationCapFor(candidate.videoId, mode)
     if (!foreground) stopStalePreparation(candidate, mode, cap)
     if (preparationStreamJob?.isActive == true &&
         preparationStreamVideoId == candidate.videoId
@@ -522,13 +508,15 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         }
         if (!foreground) {
             val modeNow = currentVideoQualityMode(lowRam = lowRam)
-            if (modeNow == VideoQualityMode.DATA_SAVER ||
-                modeNow == VideoQualityMode.OFF
-            ) {
+            if (modeNow == VideoQualityMode.OFF) return@launch
+            if (modeNow == VideoQualityMode.DATA_SAVER) {
+                if (audioIsPlaying() && !audioBuffering()) {
+                    warmStreamHead(stream, cap, small = true)
+                }
                 recordPreparation(
-                    VideoReadiness.CANDIDATE_FOUND,
+                    VideoReadiness.STREAM_RESOLVED,
                     "video-preparation-data-saver",
-                    "stream cached only; no picture bytes warmed",
+                    "partial 480p prefetch; remainder continues on Video tap",
                     officialVideoId = candidate.videoId,
                     cap = cap,
                     trackGeneration = generation,
@@ -560,35 +548,6 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             if (settledMode == VideoQualityMode.DATA_SAVER ||
                 settledMode == VideoQualityMode.OFF
             ) return@launch
-            if (settledMode == VideoQualityMode.MEDIUM) {
-                if (cap > preparationCapFor(candidate.videoId, settledMode)) {
-                    recordPreparation(
-                        VideoReadiness.STREAM_RESOLVED,
-                        "preparation-resource-level",
-                        "level=CACHE_ONLY mode=$settledMode cap=${cap}p",
-                        officialVideoId = candidate.videoId,
-                        cap = cap,
-                        trackGeneration = generation,
-                    )
-                    return@launch
-                }
-                recordPreparation(
-                    VideoReadiness.STREAM_RESOLVED,
-                    "preparation-resource-level",
-                    "level=STREAM_AND_SMALL_WARM mode=$settledMode lowRam=$lowRam",
-                    officialVideoId = candidate.videoId,
-                    cap = cap,
-                    trackGeneration = generation,
-                )
-                if (loadedId == candidate.videoId && sourceGeneration == loadGeneration &&
-                    loadedStream != null
-                ) {
-                    warmPreparedRange(stream, cap, force = false)
-                } else {
-                    warmStreamHead(stream, cap, small = true)
-                }
-                return@launch
-            }
         }
         if (loadedId == candidate.videoId && sourceGeneration == loadGeneration &&
             loadedStream != null && loadedCap == cap
@@ -623,11 +582,6 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
             alignmentSource.videoId,
             alignmentCandidate.videoId,
         )
-    }
-    preparationUpgradeJob?.cancel()
-    preparationUpgradeJob = null
-    alignmentCandidate?.videoId?.let { candidateId ->
-        qualityUpgradeAttempts.removeAll { it.first == candidateId }
     }
     preparationJob?.cancel()
     preparationJob = null
@@ -680,11 +634,9 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
     val lowRam = appContext?.getSystemService(ActivityManager::class.java)
         ?.isLowRamDevice == true
     val mode = currentVideoQualityMode(lowRam = lowRam)
-    if (mode == VideoQualityMode.DATA_SAVER || mode == VideoQualityMode.OFF) {
-        if (mode == VideoQualityMode.OFF) {
-            preparationJob?.cancel()
-            preparationJob = null
-        }
+    if (mode == VideoQualityMode.OFF) {
+        preparationJob?.cancel()
+        preparationJob = null
         preparationStreamJob?.cancel()
         preparationStreamJob = null
         preparationWarmJob?.cancel()
@@ -700,11 +652,7 @@ internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
         if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
         recordPreparation(
             VideoReadiness.CANDIDATE_FOUND,
-            if (mode == VideoQualityMode.OFF) {
-                "video-preparation-off"
-            } else {
-                "video-preparation-data-saver"
-            },
+            "video-preparation-off",
             "speculative picture work stopped",
             officialVideoId = candidate.videoId,
             sourceVideoId = identity.sourceVideoId,
@@ -737,10 +685,6 @@ internal fun MusicVideoEngine.onPreparationPaused() {
     oneTimeWarmJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
-    preparationUpgradeJob?.cancel()
-    preparationUpgradeJob = null
-    qualityUpgradeJob?.cancel()
-    qualityUpgradeJob = null
     if (!shown) {
         preparationJob?.cancel()
         preparationJob = null
@@ -815,11 +759,6 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
 
 /** Audio reversal returns the session to speculative policy for its mode. */
 internal fun MusicVideoEngine.onAudioReversal() {
-    qualityUpgradeJob?.cancel()
-    qualityUpgradeJob = null
-    preparationCandidate?.videoId?.let { candidateId ->
-        qualityUpgradeAttempts.removeAll { it.first == candidateId }
-    }
     preparationForeground = false
     alignmentTappedVideoId = null
     recordPreparation(

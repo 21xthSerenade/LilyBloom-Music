@@ -8,7 +8,6 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import com.lilybloom.music.data.settings.VideoQualityMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -126,7 +125,6 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     oneTimeFirstFrame()
     diag(id, "first-frame", "rendered ${player?.videoSize?.width}x${player?.videoSize?.height}")
     watchdogRetried.remove(id)
-    scheduleAdaptiveQualityUpgrade(id, generation)
     watchdogJob?.cancel()
     watchdogJob = null
     frameConfirmationJob?.cancel()
@@ -197,80 +195,4 @@ internal fun MusicVideoEngine.repaint() {
     ) {
         exo.seekTo(exo.currentPosition)
     }
-}
-
-
-/**
- * Base artwork may rise one step only after stable buffer and measured
- * throughput. Weak network holds the current resolution, at least 480p.
- * Preparation upgrades only in high mode; foreground follows mode caps.
- */
-internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(
-    id: String,
-    generation: Int,
-    preparation: Boolean = false,
-) {
-    val targetCap = upgradeTargetFor(id, loadedCap) ?: return
-    if (loadedCap < BASE_VIDEO_HEIGHT || id to targetCap in qualityUpgradeAttempts) return
-    if (preparation && currentVideoQualityMode() != VideoQualityMode.HIGH) return
-    if (preparation) preparationUpgradeJob?.cancel() else qualityUpgradeJob?.cancel()
-    val job = scope.launch {
-        delay(15_000L)
-        while (true) {
-            val exo = player ?: return@launch
-            if (generation != loadGeneration || loadedId != id ||
-                upgradeTargetFor(id, loadedCap) != targetCap
-            ) {
-                return@launch
-            }
-            if (preparation) {
-                if (preparationForeground && surfaces.isNotEmpty()) return@launch
-                if (preparationCandidate?.videoId != id) return@launch
-            } else if (surfaces.none { it.priority > 0 }) {
-                return@launch
-            }
-            val throughput = freshWarmThroughputKbps(
-                lastWarmThroughputKbps,
-                lastWarmThroughputAtMs,
-                android.os.SystemClock.elapsedRealtime(),
-            )
-            if (shouldUpgradeVideo(
-                    targetCap,
-                    exo.totalBufferedDuration,
-                    throughput,
-                    audioIsPlaying(),
-                )
-            ) {
-                break
-            }
-            delay(5_000L)
-        }
-        val exo = player ?: return@launch
-        recordPreparation(
-            VideoReadiness.FIRST_FRAME_RENDERED,
-            "quality-upgrade",
-            "from=${loadedCap}p to=${targetCap}p preparation=$preparation " +
-                "throughputKbps=$lastWarmThroughputKbps " +
-                "bufferedDurationMs=${exo.totalBufferedDuration}",
-            officialVideoId = id,
-            cap = targetCap,
-        )
-        qualityUpgradeAttempts += id to targetCap
-        if (preparation) {
-            val identity = preparationIdentity ?: return@launch
-            val candidate = preparationCandidate ?: return@launch
-            continuePreparationAfterCandidate(
-                preparationGeneration,
-                identity,
-                candidate,
-                foreground = false,
-                upgradeCap = targetCap,
-            )
-        } else {
-            // Bypass prepared activation for this deliberate quality reload.
-            loadedStream = null
-            load(id, requireExactCap = true, exactCap = targetCap)
-        }
-    }
-    if (preparation) preparationUpgradeJob = job else qualityUpgradeJob = job
 }
