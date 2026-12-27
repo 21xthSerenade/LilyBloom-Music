@@ -45,6 +45,8 @@ interface AppSettingsActions {
 
     fun setAudioQualityCellular(value: AudioQuality) = AppSettings.setAudioQualityCellularImpl(value)
 
+    fun setVideoQualityWifi(value: VideoQualityMode) = AppSettings.setVideoQualityWifiImpl(value)
+
     fun setVideoQualityCellular(value: VideoQualityMode) = AppSettings.setVideoQualityCellularImpl(value)
 
     fun markVideoQualityPromptSeen() = AppSettings.markVideoQualityPromptSeenImpl()

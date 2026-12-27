@@ -53,6 +53,11 @@ internal fun AppSettings.markVideoQualityPromptSeenImpl() {
     prefs.edit().putBoolean(KEY_VIDEO_QUALITY_PROMPT_CHOSEN, true).apply()
 }
 
+internal fun AppSettings.setVideoQualityWifiImpl(value: VideoQualityMode) {
+    videoQualityWifi.value = value
+    prefs.edit().putString(KEY_VIDEO_QUALITY_WIFI, value.name).apply()
+}
+
 internal fun AppSettings.setVideoQualityCellularImpl(value: VideoQualityMode) {
     videoQualityCellular.value = value
     videoQualityPromptChosen.value = true

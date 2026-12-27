@@ -72,6 +72,7 @@ internal fun SettingsSheetTopAndMain(
     metered: Boolean?,
     wifiQuality: AudioQuality,
     cellularQuality: AudioQuality,
+    videoQualityWifi: VideoQualityMode,
     videoQualityCellular: VideoQualityMode,
     dolbyAtmos: Boolean,
     dolbyAtmosSupported: Boolean,
@@ -245,8 +246,7 @@ internal fun SettingsSheetTopAndMain(
                 category = audioVideoQualityTitle,
                 subgroup = true,
             ) {
-                // Wi-Fi has no choice to make: High applies there, so the
-                // row only states it, mirroring the audio rows above.
+                // Wi-Fi and mobile data offer the same fixed modes.
                 val videoWifiTitle = stringResource(R.string.on_wifi)
                 val videoWifiSubtitle = stringResource(R.string.video_quality_wifi_subtitle)
                 row(
@@ -260,8 +260,9 @@ internal fun SettingsSheetTopAndMain(
                         title = videoWifiTitle,
                         subtitle = videoWifiSubtitle,
                         badge = stringResource(R.string.in_use).takeIf { metered == false },
-                        value = "${VideoQualityMode.HIGH.localizedLabel()} · " +
-                            VideoQualityMode.HIGH.capLabel(),
+                        value = "${videoQualityWifi.localizedLabel()} · " +
+                            videoQualityWifi.capLabel(),
+                        onClick = { onOpenChoice(SettingsChoiceKind.VIDEO_QUALITY_WIFI) },
                     )
                 }
                 val videoMobileTitle = stringResource(R.string.on_mobile_data)
