@@ -417,7 +417,7 @@ internal fun GlassStageBase(
         }
         val luminance = remember(bitmap) { photoLuminance(bitmap) }
         val brightShare = ((luminance - 0.72f) / 0.23f).coerceIn(0f, 1f)
-        val scrimAlpha = 0.18f + brightShare * 0.28f
+        val scrimAlpha = 0.16f - brightShare * 0.10f
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(
@@ -454,21 +454,21 @@ internal fun Modifier.glassStageSurface(
     }
     if (!glassOn || reduceDynamicBlur) {
         val fallback = if (light) {
-            Color.White.copy(alpha = if (nested) 0.94f else 0.88f)
+            Color(0xFFF5F5F7).copy(alpha = if (nested) 0.96f else 0.92f)
         } else {
             Color.Black.copy(alpha = if (nested) 0.86f else 0.78f)
         }
         return background(fallback, shape).border(1.dp, rim, shape)
     }
     val tint = if (light) {
-        Color.White.copy(alpha = if (nested) 0.78f else 0.62f)
+        Color(0xFFF4F4F6).copy(alpha = if (nested) 0.82f else 0.70f)
     } else {
         Color.Black.copy(alpha = if (nested) 0.62f else 0.46f)
     }
     return liquidGlass(
         shape,
         surfaceTint = tint,
-        material = GlassMaterial.Frost,
+        material = if (light) GlassMaterial.FrostThin else GlassMaterial.Frost,
         mode = LiquidGlassMaterialMode.BLURRED,
         reach = LiquidGlassReach.BACKDROP_BLUR,
         dispersionScale = 0f,

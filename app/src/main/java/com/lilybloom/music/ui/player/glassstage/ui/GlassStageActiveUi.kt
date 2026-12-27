@@ -164,6 +164,7 @@ internal fun GlassStageActive(
                         onPanelTab,
                         shownSubMode, shownSubLoading, onToggleLyricSub,
                         onSettings = onSettings,
+                        onExit = onExit,
                         modifier = Modifier.width(panelWidth).fillMaxHeight().graphicsLayer {
                             rotationY = -11f + tilt.value.x * 4.68f
                             rotationX = -tilt.value.y * 3.9f
@@ -172,23 +173,6 @@ internal fun GlassStageActive(
                             cameraDistance = 12f * density
                         },
                     )
-                }
-            }
-            // 48 dp touch target around the same visual pill.
-            Box(
-                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
-                    .heightIn(min = 48.dp).clip(RoundedCornerShape(50))
-                    .semantics(mergeDescendants = true) { role = Role.Button }
-                    .clickable { onExit() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.ExitToApp,
-                        stringResource(R.string.glass_stage_exit),
-                        tint = glassStageInk(style), modifier = Modifier.size(20.dp))
                 }
             }
             if (showModeMenu) {

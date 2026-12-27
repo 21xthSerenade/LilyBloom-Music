@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Settings
@@ -74,6 +77,7 @@ internal fun GlassStagePanel(
     lyricSubLoading: Boolean,
     onToggleLyricSub: (String) -> Unit,
     onSettings: () -> Unit,
+    onExit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ink = glassStageInk(style)
@@ -95,8 +99,7 @@ internal fun GlassStagePanel(
             .glassStageSurface(style, RoundedCornerShape(28.dp))
             .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 8.dp),
     ) {
-        val endPad = if (maxWidth < 300.dp) 36.dp else 52.dp
-        val segmentWidth = ((maxWidth - endPad - 12.dp) / 2).coerceIn(48.dp, 104.dp)
+        val segmentWidth = ((maxWidth - 48.dp - 28.dp) / 2).coerceIn(48.dp, 104.dp)
         val buttonSize = if (maxWidth < 210.dp) 34.dp else 40.dp
         // 48 dp touch around the same disc when the panel is wide enough.
         val buttonTouch = if (maxWidth >= 240.dp) 48.dp else buttonSize
@@ -106,20 +109,43 @@ internal fun GlassStagePanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Row(
-            Modifier.offset(x = (-8).dp).padding(end = endPad).glassStageSurface(style, RoundedCornerShape(50), nested = true).padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassStageSegment(
-                stringResource(R.string.glass_stage_lyrics),
-                tab == GlassStagePanelTab.Lyrics, ink, Modifier.width(segmentWidth),
-            ) { onTab(GlassStagePanelTab.Lyrics) }
-            GlassStageSegment(
-                stringResource(R.string.glass_stage_queue),
-                tab == GlassStagePanelTab.UpNext, ink, Modifier.width(segmentWidth),
-            ) { onTab(GlassStagePanelTab.UpNext) }
-        }
+            Row(
+                Modifier.offset(x = (-8).dp).glassStageSurface(style, RoundedCornerShape(50), nested = true).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                GlassStageSegment(
+                    stringResource(R.string.glass_stage_lyrics),
+                    tab == GlassStagePanelTab.Lyrics, ink, Modifier.width(segmentWidth),
+                ) { onTab(GlassStagePanelTab.Lyrics) }
+                GlassStageSegment(
+                    stringResource(R.string.glass_stage_queue),
+                    tab == GlassStagePanelTab.UpNext, ink, Modifier.width(segmentWidth),
+                ) { onTab(GlassStagePanelTab.UpNext) }
+            }
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(48.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .semantics(mergeDescendants = true) { role = Role.Button }
+                    .clickable { onExit() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.glassStageSurface(style, RoundedCornerShape(50), nested = true)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ExitToApp,
+                        stringResource(R.string.glass_stage_exit),
+                        tint = ink,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
         AnimatedContent(
             targetState = tab,
