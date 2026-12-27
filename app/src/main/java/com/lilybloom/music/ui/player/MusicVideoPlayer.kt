@@ -130,7 +130,7 @@ object MusicVideoEngine {
     internal val streams =
         LinkedHashMap<Pair<String, Int>, Pair<InnerTubeXResolver.VideoStream, Long>>()
 
-    /** Resolves in flight, joined by prefetch and load alike: one fetch per ask. */
+    /** Resolves in flight, joined by preparation and load alike: one fetch per ask. */
     internal val resolveInFlight =
         SingleFlight<Pair<String, Int>, InnerTubeXResolver.VideoStream?>(scope)
 

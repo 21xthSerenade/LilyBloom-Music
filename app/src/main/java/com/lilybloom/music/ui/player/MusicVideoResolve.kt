@@ -12,7 +12,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,11 +60,10 @@ private val videoResolverGate = Semaphore(2)
 
 /**
  * [videoId]'s picture at [cap], fetched once however many askers arrive
- * while it is in flight: a prefetch started before the Video tap and the
- * load the tap triggers are the same fetch, not two in series. The answer
- * is cached under its exact height, so the load that joins late, or the
- * next play, reuses the HD stream the prefetch warmed. A fetch from
- * before a resolver-session turnover neither joins nor re-caches.
+ * while it is in flight: preparation before the Video tap and the load
+ * the tap triggers are the same fetch, not two in series. The answer is
+ * cached under its exact cap. A fetch from before a resolver-session
+ * turnover neither joins nor re-caches.
  */
 internal fun MusicVideoEngine.resolveSingleFlight(
     videoId: String,
@@ -263,51 +261,4 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
     return withContext(Dispatchers.IO) {
         InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
     }?.also { ageGated += videoId }
-}
-
-/**
- * Warm the paired picture stream before the listener asks for Video, at
- * the height the full player will ask for (held, step-down ceiling, or
- * Auto), never the mini surface's: a 144p warm-up is discarded by the
- * full player's load. Nobody awaits it here; a load arriving while it is
- * in flight joins the same fetch and takes its answer or its failure,
- * and a failure nobody joined is simply not cached, so the explicit
- * Video tap asks again and reports honestly.
- */
-fun MusicVideoEngine.prefetch(videoId: String): kotlinx.coroutines.Job {
-    val mode = currentVideoQualityMode()
-    if (mode == com.lilybloom.music.data.settings.VideoQualityMode.DATA_SAVER) {
-        return scope.launch { }
-    }
-    val cap = preparationCapFor(videoId, mode)
-    recordPreparation(
-        VideoReadiness.CANDIDATE_FOUND,
-        "video-candidate-found",
-        "cap=${cap}p",
-        officialVideoId = videoId,
-        cap = cap,
-    )
-    cachedStream(videoId, cap)?.let { stream ->
-        if (stream.aspect >= MIN_VIDEO_ASPECT) prefetchWarmHead(stream, cap, small = mode == com.lilybloom.music.data.settings.VideoQualityMode.MEDIUM)
-        return scope.launch { }
-    }
-    val flight = resolveSingleFlight(videoId, cap)
-    return scope.launch {
-        val stream = try {
-            flight.await()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            // Unjoined failure is not cached; the explicit tap retries.
-            TrackLog.d(TAG, "video prefetch failed: ${failure.message}", about = videoId)
-            null
-        }
-        if (stream != null && stream.aspect >= MIN_VIDEO_ASPECT) {
-            prefetchWarmHead(
-                stream,
-                cap,
-                small = mode == com.lilybloom.music.data.settings.VideoQualityMode.MEDIUM,
-            )
-        }
-    }
 }

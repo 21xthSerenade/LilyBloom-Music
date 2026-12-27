@@ -62,7 +62,7 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
         if (held != null && held.videoId == videoId && held.identity == identity &&
             !held.ready && !held.used && nowMs - held.createdAtMs <= ttlMs
         ) {
-            // Prefetch warming is still in flight: adopt its generation
+            // Preparation warming is still in flight: adopt its generation
             // so the warmed head bytes serve this load, not the bin.
             active = held
             ready = null
@@ -102,11 +102,11 @@ internal class OneTimeVideoLifecycle(private val ttlMs: Long) {
     }
 
     /**
-     * Allocates the held generation a prefetch warms head bytes into.
+     * Allocates the held generation preparation warms head bytes into.
      * Null when a generation already owns the cache: warming never
      * evicts or duplicates the existing one-time lifecycle.
      */
-    fun prefetchEntry(
+    fun warmEntry(
         videoId: String,
         identity: String,
         nowMs: Long,
@@ -457,7 +457,7 @@ internal fun isProgressiveVideoStream(stream: InnerTubeXResolver.VideoStream): B
  * the same lifecycle a load consumes. No generation is allocated when
  * one already owns the cache.
  */
-internal fun MusicVideoEngine.prefetchWarmHead(
+internal fun MusicVideoEngine.warmStreamHead(
     stream: InnerTubeXResolver.VideoStream,
     cap: Int,
     small: Boolean = false,
@@ -471,12 +471,12 @@ internal fun MusicVideoEngine.prefetchWarmHead(
     if (oneTime.active == null && oneTime.heldVideoId() != stream.videoId) {
         oneTimeSongChanged(stream.videoId)
     }
-    val entry = oneTime.prefetchEntry(
+    val entry = oneTime.warmEntry(
         videoId = stream.videoId,
         identity = oneTimeIdentity(stream, cap),
         nowMs = System.currentTimeMillis(),
     ) { nextOneTimeKey(stream.videoId, cap) } ?: return
-    TrackLog.d(TAG, "one-time video cache prefetch warming head", about = stream.videoId)
+    TrackLog.d(TAG, "one-time video cache warming head", about = stream.videoId)
     warmOneTime(entry, stream, headOnly = !small, small = small)
 }
 

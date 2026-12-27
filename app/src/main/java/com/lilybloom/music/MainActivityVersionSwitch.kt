@@ -23,7 +23,6 @@ import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.MusicVideoEngine
 import com.lilybloom.music.ui.player.onAudioReversal
 import com.lilybloom.music.ui.player.onVideoTap
-import com.lilybloom.music.ui.player.prefetch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.lilybloom.music.ui.player.isOfficialCandidateUnavailable

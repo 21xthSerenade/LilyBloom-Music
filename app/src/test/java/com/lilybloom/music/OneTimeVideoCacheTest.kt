@@ -102,12 +102,12 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `prefetch generation is consumed once warmed, lifecycle unchanged`() {
+    fun `warm generation is consumed once warmed, lifecycle unchanged`() {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warmed = lifecycle.prefetchEntry("song", "720", 0L, ::key)
+        val warmed = lifecycle.warmEntry("song", "720", 0L, ::key)
         assertEquals(warmed?.key, lifecycle.ready?.key)
-        // A second prefetch never allocates over the held generation.
-        assertEquals(null, lifecycle.prefetchEntry("song", "720", 1L, ::key))
+        // A second warm never allocates over the held generation.
+        assertEquals(null, lifecycle.warmEntry("song", "720", 1L, ::key))
         lifecycle.warmFinished(warmed!!.key, success = true)
         val load = lifecycle.begin("song", "720", 2_000L, ::key)
         assertTrue(load.consumed)
@@ -119,9 +119,9 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `load adopts a prefetch generation still warming`() {
+    fun `load adopts a warm generation still warming`() {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
+        val warming = lifecycle.warmEntry("song", "720", 0L, ::key)!!
         val load = lifecycle.begin("song", "720", 1_000L, ::key)
         assertFalse(load.consumed)
         assertEquals(warming.key, load.entry.key)
@@ -133,9 +133,9 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `failed prefetch warm frees the generation`() {
+    fun `failed warm frees the generation`() {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
+        val warming = lifecycle.warmEntry("song", "720", 0L, ::key)!!
         lifecycle.warmFinished(warming.key, success = false)
         assertEquals(null, lifecycle.ready)
         val load = lifecycle.begin("song", "720", 1_000L, ::key)
@@ -146,7 +146,7 @@ class OneTimeVideoCacheTest {
     @Test
     fun `cancelled warm coroutine finalizes as failure and frees held generation`() = runBlocking {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
+        val warming = lifecycle.warmEntry("song", "720", 0L, ::key)!!
         val job = async {
             runOneTimeWarm(
                 finalizerDispatcher = Dispatchers.Unconfined,
@@ -166,7 +166,7 @@ class OneTimeVideoCacheTest {
             // Expected.
         }
         assertEquals(null, lifecycle.ready)
-        val retry = lifecycle.prefetchEntry("song", "720", 1_000L, ::key)
+        val retry = lifecycle.warmEntry("song", "720", 1_000L, ::key)
         assertNotEquals(warming.key, retry?.key)
     }
 

@@ -533,7 +533,7 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
                 ) {
                     warmPreparedRange(stream, cap, force = false)
                 } else {
-                    prefetchWarmHead(stream, cap, small = true)
+                    warmStreamHead(stream, cap, small = true)
                 }
                 return@launch
             }
