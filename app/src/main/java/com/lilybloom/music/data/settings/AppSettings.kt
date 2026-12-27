@@ -33,7 +33,7 @@ object AppSettings : AppSettingsActions {
 
     /** Fixed picture preparation mode for each connection. */
     val videoQualityWifi = MutableStateFlow(VideoQualityMode.HIGH)
-    val videoQualityCellular = MutableStateFlow(VideoQualityMode.DATA_SAVER)
+    val videoQualityCellular = MutableStateFlow(VideoQualityMode.OFF)
 
     /** True once the metered Video quality choice has been made explicitly. */
     val videoQualityPromptChosen = MutableStateFlow(false)

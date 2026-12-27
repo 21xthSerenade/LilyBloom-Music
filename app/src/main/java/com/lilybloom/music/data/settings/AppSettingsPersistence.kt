@@ -105,7 +105,7 @@ internal fun AppSettings.readAll() {
     } ?: VideoQualityMode.HIGH
     videoQualityCellular.value = VideoQualityMode.entries.firstOrNull {
         it.name == prefs.getString(KEY_VIDEO_QUALITY_CELLULAR, null)
-    } ?: VideoQualityMode.DATA_SAVER
+    } ?: VideoQualityMode.OFF
     // Existing installs already have a stored choice; only a fresh
     // install with no stored mode gets the one-time prompt.
     videoQualityPromptChosen.value = prefs.getBoolean(
