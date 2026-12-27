@@ -121,7 +121,14 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     }
     if (song.videoId == loadedId) {
         val cap = capFor(song.videoId)
+        val held = _quality.value.held
+        val exactCap = held?.let { minOf(it, stepDown[song.videoId] ?: it) }
         when {
+            exactCap != null && loadedCap < exactCap &&
+                surfaces.any { it.priority > 0 } -> {
+                preparationForeground = true
+                load(song.videoId, requireExactCap = true)
+            }
             cap == loadedCap -> startSync()
             preparationForeground && _quality.value.held != null && cap > loadedCap -> load(song.videoId, requireExactCap = true)
             preparationForeground && loadedCap in METERED_HEIGHT until cap &&

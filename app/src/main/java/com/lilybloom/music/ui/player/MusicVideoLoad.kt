@@ -342,7 +342,7 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     }
     val held = _quality.value.held
     val exactCap = held?.let { minOf(it, stepDown[videoId] ?: it) }
-    if (exactCap != null && loadedCap < exactCap) {
+    if (exactCap != null && loadedCap < exactCap && surfaces.any { it.priority > 0 }) {
         preparationForeground = true
         return false
     }
