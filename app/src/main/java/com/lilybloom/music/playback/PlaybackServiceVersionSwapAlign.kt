@@ -1,69 +1,29 @@
 package com.lilybloom.music.playback
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import kotlinx.coroutines.guava.await
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.PlaybackTracker
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.versionSwapTarget
-import com.lilybloom.music.playback.smart.AutomixAnalysisSource
 import com.lilybloom.music.playback.smart.VersionAudioAligner
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.lilybloom.music.ui.player.MusicVideoEngine
 
-internal fun PlaybackService.measureVersionAlignmentAsync(sourceSong: Song, targetSong: Song): Deferred<Long?> {
-    val sourceId = sourceSong.videoId
-    val targetId = targetSong.videoId
-    val key = sourceId to targetId
-    VersionAudioAligner.getCachedOffsetMs(sourceId, targetId)?.let { return CompletableDeferred(it) }
-    versionAlignmentMeasurements[key]?.let { return it }
-    val deferred = scope.async(Dispatchers.Main) {
-        try {
-            val sourceUri = Uri.parse(sourceSong.localUri ?: AutomixAnalysisSource.opusUri(sourceId))
-            val targetUri = Uri.parse(targetSong.localUri ?: AutomixAnalysisSource.opusUri(targetId))
-            withContext(Dispatchers.IO) {
-                val sourceHead = async {
-                    sourceSong.localUri != null ||
-                        AudioCache.awaitAnalysisHead(sourceUri, ALIGNMENT_HEAD_TIMEOUT_MS)
-                }
-                val targetHead = async {
-                    targetSong.localUri != null ||
-                        AudioCache.awaitAnalysisHead(targetUri, ALIGNMENT_HEAD_TIMEOUT_MS)
-                }
-                val sourceReady = sourceHead.await()
-                val targetReady = targetHead.await()
-                if (!sourceReady || !targetReady) {
-                    TrackLog.w(
-                        "LilyBloom Music",
-                        "version alignment head short on disk (source=$sourceReady, " +
-                            "target=$targetReady) for '${sourceSong.title}'",
-                        sourceId,
-                    )
-                }
-            }
-            withTimeoutOrNull(ALIGNMENT_MEASURE_TIMEOUT_MS) {
-                VersionAudioAligner.findOffsetMs(
-                    context = this@measureVersionAlignmentAsync,
-                    sourceSong = sourceSong,
-                    targetSong = targetSong,
-                )
-            }
-        } finally {
-            versionAlignmentMeasurements.remove(key)
-        }
-    }
-    versionAlignmentMeasurements[key] = deferred
-    return deferred
-}
+/**
+ * Joins the shared single-flight measurement: eager preparation may
+ * already be running it, and a tap promotes that same work instead of
+ * decoding the heads a second time.
+ */
+internal fun PlaybackService.measureVersionAlignmentAsync(
+    sourceSong: Song,
+    targetSong: Song,
+): Deferred<Long?> = VersionAudioAligner.measureAsync(this, sourceSong, targetSong)
 
 internal suspend fun PlaybackService.prepareVersionAlignment(
     sourceSong: Song,
@@ -107,6 +67,131 @@ internal suspend fun PlaybackService.prepareVersionAlignment(
     }
 }
 
+/**
+ * Applies a background measurement to the swap that joined it. Before
+ * commit the pending swap reads the offset through [state]; after
+ * commit the active deck is seeked by the correction, or held paused
+ * when the musical target has not begun yet. Failure keeps the best
+ * estimate silently: diagnostics only, never a toast.
+ */
+internal fun PlaybackService.watchAlignmentCorrection(
+    deferred: Deferred<Long?>,
+    state: AlignmentCorrectionState,
+    generation: Int,
+    sourceSong: Song,
+    targetSong: Song,
+    targetQueueEntryId: String?,
+    countOutcome: Boolean,
+) {
+    scope.launch {
+        val measured = try {
+            deferred.await()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            null
+        }
+        fun record(stage: String, detail: String) {
+            MusicVideoEngine.recordPreparation(
+                MusicVideoEngine.preparation.value.readiness,
+                stage,
+                detail,
+                officialVideoId = targetSong.videoId,
+                sourceVideoId = sourceSong.videoId,
+                queueEntryId = targetQueueEntryId,
+            )
+        }
+        if (measured == null) {
+            // Eager preparation counts its own outcome; count here only
+            // when no eager watcher is running for the pair.
+            if (countOutcome) {
+                MusicVideoEngine.alignmentDiagnostics.onFailed()
+                MusicVideoEngine.alignmentDiagnostics.onFallback()
+            }
+            record(
+                "alignment-failed-fallback",
+                "active swap keeps best estimate offsetMs=${state.effectiveOffsetMs}",
+            )
+            return@launch
+        }
+        state.measuredOffsetMs = measured
+        if (countOutcome) {
+            MusicVideoEngine.alignmentDiagnostics.onReady(beforeTap = false)
+        }
+        val applied = state.appliedOffsetMs
+        if (applied == null) {
+            record(
+                "alignment-ready",
+                "source=measured offsetMs=$measured beforeTap=false " +
+                    "appliedTo=${if (state.aborted) "cache-only" else "pending-swap"}",
+            )
+            return@launch
+        }
+        val active = player ?: return@launch
+        val current = active.currentMediaItem
+        if (!shouldApplyAlignmentCorrection(
+                generation = generation,
+                currentGeneration = versionSwapGeneration,
+                activeMediaId = current?.mediaId,
+                targetMediaId = targetSong.videoId,
+                activeQueueEntryId = current?.queueEntryId,
+                targetQueueEntryId = targetQueueEntryId,
+            )
+        ) {
+            record(
+                "alignment-ready",
+                "source=measured offsetMs=$measured beforeTap=false appliedTo=cache-only-stale",
+            )
+            return@launch
+        }
+        val target = alignmentCorrectionTargetMs(
+            currentPositionMs = active.currentPosition,
+            appliedOffsetMs = applied,
+            measuredOffsetMs = measured,
+        )
+        state.appliedOffsetMs = measured
+        if (target == null) {
+            record(
+                "alignment-applied-active",
+                "offsetMs=$measured correction within ${ALIGNMENT_CORRECTION_MIN_MS}ms; no seek",
+            )
+            return@launch
+        }
+        MusicVideoEngine.alignmentDiagnostics.onAppliedToActiveSwap()
+        if (target < -1_000L) {
+            // The swap landed before the target content begins: hold it
+            // at its first frame until the musical boundary, instead of
+            // playing the shared stretch early.
+            val holdMs = -target
+            val wasPlaying = active.playWhenReady
+            active.seekTo(active.currentMediaItemIndex, 0L)
+            if (wasPlaying) active.pause()
+            record(
+                "alignment-applied-active",
+                "offsetMs=$measured holdMs=$holdMs held at target start",
+            )
+            if (wasPlaying) {
+                delay(holdMs)
+                val resumed = player
+                if (resumed === active &&
+                    generation == versionSwapGeneration &&
+                    resumed.currentMediaItem?.mediaId == targetSong.videoId &&
+                    !resumed.playWhenReady &&
+                    resumed.currentPosition <= 500L
+                ) {
+                    resumed.play()
+                }
+            }
+        } else {
+            active.seekTo(active.currentMediaItemIndex, target.coerceAtLeast(0L))
+            record(
+                "alignment-applied-active",
+                "offsetMs=$measured seekToMs=${target.coerceAtLeast(0L)}",
+            )
+        }
+    }
+}
+
 /** Credits [incoming]'s configured audio format to its own current track. */
 internal fun PlaybackService.adoptFormatOf(incoming: ExoPlayer) {
     if (incoming.audioFormat == null) return
@@ -122,6 +207,9 @@ internal fun PlaybackService.adoptPlayerForVersionSwap(outgoing: ExoPlayer, inco
 
     player = incoming
     spare = outgoing
+    // The picture engine must never keep reading the outgoing deck,
+    // which is stopped and cleared below.
+    MusicVideoEngine.playbackPlayer = incoming
 
     val heldFilter = activeFilter
     activeFilter = spareFilter

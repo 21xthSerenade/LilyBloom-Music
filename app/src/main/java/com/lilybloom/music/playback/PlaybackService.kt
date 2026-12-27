@@ -41,7 +41,6 @@ import com.lilybloom.music.ui.player.onPreparationTrimMemory
 import com.lilybloom.music.ui.player.stopPreparation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -407,10 +406,6 @@ class PlaybackService : MediaLibraryService() {
 
     /** Generation whose cancellation was the listener reversing, not a refusal. */
     internal var versionSwapSuppressedRejectionGeneration: Int? = null
-
-    /** Fetches the other cut's opening and measures its offset against the playing one. */
-    /** One measurement per pair, shared by every caller that asks for it. */
-    internal val versionAlignmentMeasurements = ConcurrentHashMap<Pair<String, String>, Deferred<Long?>>()
 
     /** One party top-up at a time; see [topUpPartyAutoplay]. */
     internal val partyAutoplayLock = Mutex()

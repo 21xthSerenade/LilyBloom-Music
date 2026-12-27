@@ -306,12 +306,6 @@ const val ACTION_QUEUE_REPLAY_HISTORY = "com.lilybloom.music.action.QUEUE_REPLAY
 /** A full first page for an explicitly requested station. */
 internal const val INITIAL_STATION_TRACKS = 24
 
-/** How long a version switch will sit on a not-yet-downloaded opening before it gives up. */
-internal const val ALIGNMENT_HEAD_TIMEOUT_MS = 20_000L
-
-/** How long the cross-correlation itself may take once both heads are on disk. */
-internal const val ALIGNMENT_MEASURE_TIMEOUT_MS = 30_000L
-
 internal fun Song.canStartStation(): Boolean =
     videoId.isNotBlank() &&
         !videoId.startsWith("content://") &&

@@ -111,6 +111,57 @@ internal class VideoPreparationTimeline(
         appendLine("decoder-to-first-frame-ms=${durationMs("decoder-init", "first-frame-rendered")}")
         appendLine("tap-to-first-frame-ms=${durationMs("video-tap", "first-frame-rendered")}")
         appendLine("audio-start-to-first-frame-ms=${durationMs("audio-track-start", "first-frame-rendered")}")
+        appendLine("alignment-start-to-ready-ms=${durationMs("alignment-eager-start", "alignment-ready")}")
+        appendLine("tap-to-alignment-ready-ms=${durationMs("video-tap", "alignment-ready")}")
+        appendLine("alignment-events=" + recorded
+            .filter { it.stage.startsWith("alignment-") }
+            .joinToString(",") { it.stage })
+    }
+}
+
+/**
+ * Session counters for eager alignment: how often the offset was ready
+ * before a tap, only after it, fell back to the best estimate, failed,
+ * or had to correct an already-active swap. Rates are over eager starts.
+ */
+internal class AlignmentDiagnostics {
+    var eagerStarted = 0
+        private set
+    var readyBeforeTap = 0
+        private set
+    var readyAfterTap = 0
+        private set
+    var fallback = 0
+        private set
+    var failed = 0
+        private set
+    var appliedToActiveSwap = 0
+        private set
+    var joinedOnTap = 0
+        private set
+
+    fun onEagerStarted() { eagerStarted++ }
+    fun onReady(beforeTap: Boolean) {
+        if (beforeTap) readyBeforeTap++ else readyAfterTap++
+    }
+    fun onFallback() { fallback++ }
+    fun onFailed() { failed++ }
+    fun onAppliedToActiveSwap() { appliedToActiveSwap++ }
+    fun onJoinedOnTap() { joinedOnTap++ }
+
+    private fun rate(count: Int): String =
+        if (eagerStarted == 0) "n/a"
+        else "%.3f".format(java.util.Locale.ROOT, count.toDouble() / eagerStarted)
+
+    fun exportText(): String = buildString {
+        appendLine("alignment-eager-started=$eagerStarted")
+        appendLine("alignment-ready-before-tap=$readyBeforeTap rate=${rate(readyBeforeTap)}")
+        appendLine("alignment-ready-after-tap=$readyAfterTap rate=${rate(readyAfterTap)}")
+        appendLine("alignment-joined-on-tap=$joinedOnTap rate=${rate(joinedOnTap)}")
+        appendLine("alignment-fallback=$fallback rate=${rate(fallback)}")
+        appendLine("alignment-failed=$failed rate=${rate(failed)}")
+        append("alignment-applied-to-active-swap=$appliedToActiveSwap")
+        appendLine(" rate=${rate(appliedToActiveSwap)}")
     }
 }
 

@@ -124,6 +124,46 @@ class VersionPairTest {
     }
 
     @Test
+    fun musicalMap_extrapolatesInstrumentalIntroInsteadOfLockingToZero() {
+        // Audio intro 20s, video segment starts at 0: tap at 2s is
+        // musically 18s before the target content, not a playing 0.
+        val map = VersionTimeMap(
+            listOf(VersionTimeMap.Segment(fromStartMs = 20_000, toStartMs = 0, durationMs = 60_000)),
+        )
+        assertEquals(-18_000L, map.mapMusical(2_000L))
+        assertEquals(18_000L, map.holdMsAt(2_000L))
+        assertEquals(0L, map.holdPositionMsAt(2_000L))
+        assertEquals(0L, map.mapMusical(20_000L))
+        assertEquals(0L, map.holdMsAt(20_000L))
+        assertEquals(1_000L, map.mapMusical(21_000L))
+        // Outro keeps advancing instead of locking to the segment end.
+        assertEquals(65_000L, map.mapMusical(85_000L))
+    }
+
+    @Test
+    fun musicalMap_walksTargetIntroAndHoldsExhaustedGap() {
+        val map = VersionTimeMap(
+            listOf(
+                VersionTimeMap.Segment(fromStartMs = 20_000, toStartMs = 5_000, durationMs = 60_000),
+                VersionTimeMap.Segment(fromStartMs = 90_000, toStartMs = 65_000, durationMs = 60_000),
+            ),
+        )
+        // Target intro exists from source 15s; before that, hold.
+        assertEquals(-15_000L, map.mapMusical(0L))
+        assertEquals(15_000L, map.holdMsAt(0L))
+        assertEquals(5_000L, map.holdPositionMsAt(0L))
+        assertEquals(0L, map.mapMusical(15_000L))
+        assertEquals(0L, map.holdMsAt(15_000L))
+        assertEquals(2_500L, map.mapMusical(17_500L))
+        // Source-only gap 80s..90s, target gap already exhausted at 65s:
+        // hold the junction frame until the next shared stretch.
+        assertEquals(65_000L, map.mapMusical(85_000L))
+        assertEquals(5_000L, map.holdMsAt(85_000L))
+        assertEquals(65_000L, map.mapMusical(90_000L))
+        assertEquals(0L, map.holdMsAt(90_000L))
+    }
+
+    @Test
     fun watchOmvWithoutViewsBylineIsStillVideo() {
         val omv = panel("omv2", "Song", "MUSIC_VIDEO_TYPE_OMV", "Artist • Album • 2024")
         val pair = InnertubeParser.parseVersionPair(wrapper(omv, audio), "atv1", wantAudio = false)!!

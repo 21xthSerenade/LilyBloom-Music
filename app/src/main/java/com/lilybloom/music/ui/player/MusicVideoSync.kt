@@ -38,7 +38,9 @@ internal fun MusicVideoEngine.sync() {
     val exo = player ?: return
     if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
     val speed = audio.playbackParameters.speed
-    val audioPos = audio.currentPosition
+    // Musical position in the picture's cut, not the raw source clock:
+    // an instrumental intro must not start the picture early.
+    val audioPos = audioPositionMs()
     val now = System.currentTimeMillis()
     if (!audio.isPlaying) {
         exo.playWhenReady = false
@@ -46,6 +48,16 @@ internal fun MusicVideoEngine.sync() {
         if (_shownVideoId.value == loadedId &&
             abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L
         ) seek(exo, audioPos)
+        return
+    }
+    if (musicalHoldMs() > 0L) {
+        // Target content has not begun: hold its first frame paused
+        // while the Audio master clock crosses the intro/gap.
+        exo.playWhenReady = false
+        setSpeed(exo, speed)
+        if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) {
+            seek(exo, audioPos)
+        }
         return
     }
     exo.playWhenReady = true

@@ -6,6 +6,8 @@ import androidx.media3.common.Player
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.playback.smart.VersionAudioAligner
 import kotlinx.coroutines.CancellationException
 import android.app.ActivityManager
 import kotlinx.coroutines.delay
@@ -200,12 +202,155 @@ internal fun MusicVideoEngine.onPlaybackPlayingChanged(
     }
 }
 
+/**
+ * Alignment runs beside stream preparation from the moment the
+ * candidate is known and the track is playing, so a Video tap usually
+ * lands on a measured offset instead of starting the measurement. The
+ * measurement itself is the shared single flight a tap joins; failure
+ * keeps the best estimate silently, with diagnostics only.
+ */
+internal fun MusicVideoEngine.startEagerAlignment(
+    generation: Int,
+    identity: VideoPreparationIdentity,
+    candidate: Song,
+) {
+    if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) return
+    val source = preparationSource ?: return
+    if (source.isVideo || source.videoId == candidate.videoId) return
+    val pair = source.videoId to candidate.videoId
+    if (alignmentReadyPair == pair) return
+    if (alignmentPair == pair && alignmentJob?.isActive == true) {
+        if (preparationForeground && alignmentJoinRecordedPair != pair) {
+            alignmentJoinRecordedPair = pair
+            alignmentDiagnostics.onJoinedOnTap()
+            recordPreparation(
+                _preparation.value.readiness,
+                "alignment-join-promote",
+                "tap joins eager measurement",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = source.videoId,
+                queueEntryId = identity.queueEntryId,
+                trackGeneration = generation,
+            )
+        }
+        return
+    }
+    if (alignmentFailedPair == pair) {
+        // One promoted retry on tap: heads may be on disk by then.
+        if (!preparationForeground || alignmentRetriedAfterFailure) return
+        alignmentRetriedAfterFailure = true
+    }
+    fun readyNow(detail: String) {
+        alignmentPair = pair
+        alignmentReadyPair = pair
+        alignmentDiagnostics.onEagerStarted()
+        val beforeTap = !preparationForeground &&
+            alignmentTappedVideoId != candidate.videoId &&
+            alignmentTappedVideoId != source.videoId
+        alignmentDiagnostics.onReady(beforeTap)
+        recordPreparation(
+            _preparation.value.readiness,
+            "alignment-ready",
+            "$detail beforeTap=$beforeTap",
+            officialVideoId = candidate.videoId,
+            sourceVideoId = source.videoId,
+            queueEntryId = identity.queueEntryId,
+            trackGeneration = generation,
+        )
+    }
+    val officialMap = YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
+    if (officialMap != null) {
+        val first = officialMap.segments.first()
+        readyNow(
+            "source=official-map segments=${officialMap.segments.size} " +
+                "firstFromMs=${first.fromStartMs} firstToMs=${first.toStartMs}",
+        )
+        return
+    }
+    VersionAudioAligner.getCachedOffsetMs(source.videoId, candidate.videoId)?.let { cached ->
+        readyNow("source=cache offsetMs=$cached")
+        return
+    }
+    if (!AppSettings.smartVersionAlignment.value) {
+        if (alignmentPair != pair) {
+            alignmentPair = pair
+            alignmentDiagnostics.onEagerStarted()
+            alignmentDiagnostics.onFallback()
+            recordPreparation(
+                _preparation.value.readiness,
+                "alignment-fallback",
+                "smart alignment off; best estimate",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = source.videoId,
+                queueEntryId = identity.queueEntryId,
+                trackGeneration = generation,
+            )
+        }
+        return
+    }
+    val context = appContext ?: return
+    alignmentPair = pair
+    alignmentDiagnostics.onEagerStarted()
+    recordPreparation(
+        _preparation.value.readiness,
+        "alignment-eager-start",
+        "parallel with stream preparation",
+        officialVideoId = candidate.videoId,
+        sourceVideoId = source.videoId,
+        queueEntryId = identity.queueEntryId,
+        trackGeneration = generation,
+    )
+    val deferred = VersionAudioAligner.measureAsync(context, source, candidate)
+    alignmentJob = scope.launch {
+        val measured = try {
+            deferred.await()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            null
+        }
+        if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
+            return@launch
+        }
+        if (measured == null) {
+            alignmentFailedPair = pair
+            alignmentDiagnostics.onFailed()
+            alignmentDiagnostics.onFallback()
+            recordPreparation(
+                _preparation.value.readiness,
+                "alignment-failed-fallback",
+                "no measured offset; best estimate kept",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = source.videoId,
+                queueEntryId = identity.queueEntryId,
+                trackGeneration = generation,
+            )
+        } else {
+            alignmentReadyPair = pair
+            val beforeTap = !preparationForeground &&
+                alignmentTappedVideoId != candidate.videoId &&
+                alignmentTappedVideoId != source.videoId
+            alignmentDiagnostics.onReady(beforeTap)
+            recordPreparation(
+                _preparation.value.readiness,
+                "alignment-ready",
+                "source=measured offsetMs=$measured beforeTap=$beforeTap",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = source.videoId,
+                queueEntryId = identity.queueEntryId,
+                trackGeneration = generation,
+            )
+        }
+    }
+}
+
 internal fun MusicVideoEngine.continuePreparationAfterCandidate(
     generation: Int,
     identity: VideoPreparationIdentity,
     candidate: Song,
 ) {
     if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) return
+    startEagerAlignment(generation, identity, candidate)
     if (preparationStreamJob?.isActive == true &&
         preparationStreamVideoId == candidate.videoId
     ) {
@@ -330,6 +475,16 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
     preparationSource = null
     preparationCandidate = null
     preparationCandidateUnavailable = null
+    // The shared measurement may still finish into the offset cache;
+    // only this session's watcher and bookkeeping are dropped.
+    alignmentJob?.cancel()
+    alignmentJob = null
+    alignmentPair = null
+    alignmentReadyPair = null
+    alignmentFailedPair = null
+    alignmentRetriedAfterFailure = false
+    alignmentTappedVideoId = null
+    alignmentJoinRecordedPair = null
     if (surfaces.isEmpty() && loadedId != null && !preparationForeground) unload()
 }
 
@@ -381,6 +536,7 @@ internal fun MusicVideoEngine.stopPreparation(reason: String) {
 /** Video tap joins the running session and raises its priority. */
 internal fun MusicVideoEngine.onVideoTap(videoId: String) {
     preparationForeground = true
+    alignmentTappedVideoId = videoId
     recordPreparation(
         _preparation.value.readiness,
         "video-tap",

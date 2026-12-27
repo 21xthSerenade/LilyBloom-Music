@@ -11,6 +11,8 @@ import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.sources.SourceStream
 import com.lilybloom.music.playback.smart.VersionAudioAligner
+import com.lilybloom.music.ui.player.MusicVideoEngine
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -199,6 +201,36 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
         var standbyVolumeBeforeFade = 1f
         var standbyTouched = false
         var fadeStarted = false
+        val alignmentCorrection = AlignmentCorrectionState()
+        var landedOffsetMs = 0L
+
+        fun recordAlignment(stage: String, detail: String) {
+            MusicVideoEngine.recordPreparation(
+                MusicVideoEngine.preparation.value.readiness,
+                stage,
+                detail,
+                officialVideoId = targetSong.videoId,
+                sourceVideoId = sourceSong.videoId,
+                queueEntryId = stampedTarget.queueEntryId,
+            )
+        }
+
+        // A measurement that landed during the fade was seen by the
+        // watcher before commit; correct from the landed offset now.
+        fun correctIfMeasuredAfterCommit() {
+            val measured = alignmentCorrection.measuredOffsetMs ?: return
+            val applied = alignmentCorrection.appliedOffsetMs ?: return
+            if (measured == applied) return
+            watchAlignmentCorrection(
+                deferred = CompletableDeferred(measured),
+                state = alignmentCorrection,
+                generation = generation,
+                sourceSong = sourceSong,
+                targetSong = targetSong,
+                targetQueueEntryId = stampedTarget.queueEntryId,
+                countOutcome = false,
+            )
+        }
 
         fun queueStillMatches(): Boolean =
             player === activePlayer &&
@@ -228,22 +260,78 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
 
         try {
             val startPosition = activePlayer.currentPosition
-            val alignmentOffsetMs = when {
+            when {
                 backgroundAlignment -> {
-                    measureVersionAlignmentAsync(sourceSong, targetSong)
-                    0L
+                    // Join the eager measurement if it is already
+                    // running; land on the best estimate now and let
+                    // the watcher correct this same swap when it lands.
+                    val eagerRunning = MusicVideoEngine.alignmentPair ==
+                        (sourceSong.videoId to targetSong.videoId) &&
+                        MusicVideoEngine.alignmentJob?.isActive == true
+                    val deferred = measureVersionAlignmentAsync(sourceSong, targetSong)
+                    MusicVideoEngine.alignmentDiagnostics.onFallback()
+                    recordAlignment(
+                        "alignment-fallback-pending",
+                        "joinedEager=$eagerRunning bestEstimateOffsetMs=0",
+                    )
+                    watchAlignmentCorrection(
+                        deferred = deferred,
+                        state = alignmentCorrection,
+                        generation = generation,
+                        sourceSong = sourceSong,
+                        targetSong = targetSong,
+                        targetQueueEntryId = stampedTarget.queueEntryId,
+                        countOutcome = !eagerRunning,
+                    )
                 }
-                measureAlignment ->
+                measureAlignment -> alignmentCorrection.measuredOffsetMs =
                     prepareVersionAlignment(sourceSong, targetSong, startPosition)
-                else -> 0L
+                else -> Unit
             }
-            val alignedPosition: (Long) -> Long = if (officialMap != null) {
-                { pos -> officialMap.map(pos).coerceAtLeast(0L) }
-            } else {
-                { pos -> (pos + alignmentOffsetMs).coerceAtLeast(0L) }
+            // Musical position in the target cut, extrapolated outside
+            // shared stretches; negative while the target has no
+            // content for the source position yet.
+            fun musicalPosition(pos: Long): Long =
+                officialMap?.mapMusical(pos)
+                    ?: pos + alignmentCorrection.effectiveOffsetMs
+            // Seek target: the held first frame while waiting, else the
+            // musical position itself. Never a locked playing 0.
+            fun alignedPosition(pos: Long): Long =
+                officialMap?.holdPositionMsAt(pos)
+                    ?: (pos + alignmentCorrection.effectiveOffsetMs).coerceAtLeast(0L)
+            fun alignmentHoldMs(): Long =
+                officialMap?.holdMsAt(activePlayer.currentPosition)
+                    ?: alignmentHoldMs(
+                        activePlayer.currentPosition,
+                        alignmentCorrection.effectiveOffsetMs,
+                    )
+
+            /**
+             * Holds the swap on the Audio master clock until the target
+             * content begins (instrumental intro or exhausted gap), so
+             * the shared stretch never starts early. False when the
+             * queue moved on while holding.
+             */
+            suspend fun awaitMusicalBoundary(): Boolean {
+                var recorded = false
+                while (isActive) {
+                    if (!queueAnchorMatches()) return false
+                    val hold = alignmentHoldMs()
+                    if (hold <= 0L) return true
+                    if (!recorded) {
+                        recorded = true
+                        recordAlignment(
+                            "alignment-hold",
+                            "holdMs=$hold sourceMs=${activePlayer.currentPosition} " +
+                                "musicalMs=${musicalPosition(activePlayer.currentPosition)}",
+                        )
+                    }
+                    delay(hold.coerceIn(50L, 250L))
+                }
+                return false
             }
             if (officialMap != null) {
-                val mapped = alignedPosition(startPosition)
+                val mapped = musicalPosition(startPosition)
                 VersionAudioAligner.publishPhase(
                     VersionAudioAligner.beginAttempt(sourceSong.videoId, targetSong.videoId),
                     VersionAudioAligner.CutPhase.ALIGNED,
@@ -266,13 +354,20 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 (activePlayer.isPlaying || activePlayer.playbackState == Player.STATE_READY)
 
             if (!canCrossfade || standbyPlayer == null) {
+                if (!awaitMusicalBoundary()) {
+                    abortReason = "queue changed during alignment hold"
+                    return@launch
+                }
                 val pos = alignedPosition(activePlayer.currentPosition)
                 val wasPlaying = activePlayer.playWhenReady
+                alignmentCorrection.appliedOffsetMs =
+                    alignmentCorrection.effectiveOffsetMs
                 activePlayer.replaceMediaItem(currentIndex, stampedTarget)
                 activePlayer.seekTo(currentIndex, pos)
                 if (wasPlaying) activePlayer.play()
                 transferServiceLyrics(sourceSong.videoId, targetSong.videoId)
                 committed = true
+                correctIfMeasuredAfterCommit()
                 onSwapCommitted?.invoke()
                 onTrackBecameCurrent(
                     stampedTarget,
@@ -289,7 +384,6 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
             val newItems = (0 until activePlayer.mediaItemCount).map { i ->
                 if (i == currentIndex) stampedTarget else activePlayer.getMediaItemAt(i)
             }
-            val wasPlaying = activePlayer.playWhenReady
             val alignedStartPos = alignedPosition(activePlayer.currentPosition)
 
             standbyVolumeBeforeFade = standby.volume
@@ -332,12 +426,19 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 standby.stop()
                 standby.clearMediaItems()
                 standby.volume = standbyVolumeBeforeFade
+                if (!awaitMusicalBoundary()) {
+                    abortReason = "queue changed during alignment hold"
+                    return@launch
+                }
                 val pos = alignedPosition(activePlayer.currentPosition)
+                alignmentCorrection.appliedOffsetMs =
+                    alignmentCorrection.effectiveOffsetMs
                 activePlayer.replaceMediaItem(currentIndex, stampedTarget)
                 activePlayer.seekTo(currentIndex, pos)
-                if (wasPlaying) activePlayer.play()
+                if (activePlayer.playWhenReady) activePlayer.play()
                 transferServiceLyrics(sourceSong.videoId, targetSong.videoId)
                 committed = true
+                correctIfMeasuredAfterCommit()
                 onSwapCommitted?.invoke()
                 onTrackBecameCurrent(
                     stampedTarget,
@@ -349,9 +450,14 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 return@launch
             }
 
+            if (!awaitMusicalBoundary()) {
+                abortReason = "queue changed during alignment hold"
+                return@launch
+            }
             standby.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
+            landedOffsetMs = alignmentCorrection.effectiveOffsetMs
 
-            val willPlay = wasPlaying && activePlayer.playWhenReady
+            val willPlay = activePlayer.playWhenReady
             if (willPlay) {
                 standby.play()
                 val runningTimeout = SystemClock.elapsedRealtime() + 600L
@@ -360,6 +466,7 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 }
                 if (standby.isPlaying) {
                     standby.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
+                    landedOffsetMs = alignmentCorrection.effectiveOffsetMs
                     val resyncTimeout = SystemClock.elapsedRealtime() + 300L
                     while (isActive && standby.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < resyncTimeout) {
                         delay(10)
@@ -413,10 +520,14 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 return@launch
             }
             transferServiceLyrics(sourceSong.videoId, targetSong.videoId)
+            // The offset this deck actually landed with; a measurement
+            // finishing after adopt corrects from exactly this figure.
+            alignmentCorrection.appliedOffsetMs = landedOffsetMs
             // Adopt incoming player cleanly
             adopted = true
             adoptPlayerForVersionSwap(outgoing = activePlayer, incoming = standby)
             committed = true
+            correctIfMeasuredAfterCommit()
             onSwapCommitted?.invoke()
         } catch (cancelled: CancellationException) {
             if (!committed) abortReason = "cancelled"
@@ -429,6 +540,7 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 about = sourceSong.videoId,
             )
         } finally {
+            if (!committed) alignmentCorrection.aborted = true
             if (shouldRestoreSwapVolume(generation, versionSwapGeneration, adopted)) {
                 // Every non-adopt exit restores the audible deck; a newer
                 // swap owns both decks and is never touched from here.

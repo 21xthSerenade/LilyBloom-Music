@@ -66,6 +66,16 @@ object MusicVideoEngine {
     internal var preparationStreamVideoId: String? = null
     internal var preparationForeground = false
     internal var preparationPausedAtMs = 0L
+
+    /** Eager alignment for the prepared pair; see the preparation coordinator. */
+    internal val alignmentDiagnostics = AlignmentDiagnostics()
+    internal var alignmentPair: Pair<String, String>? = null
+    internal var alignmentJob: Job? = null
+    internal var alignmentReadyPair: Pair<String, String>? = null
+    internal var alignmentFailedPair: Pair<String, String>? = null
+    internal var alignmentRetriedAfterFailure = false
+    internal var alignmentTappedVideoId: String? = null
+    internal var alignmentJoinRecordedPair: Pair<String, String>? = null
     internal var preparationWarmJob: Job? = null
     internal var firstFrameAtMs = 0L
     internal var syncSettledGeneration = -1
@@ -219,7 +229,7 @@ object MusicVideoEngine {
     /** Local benchmark export; timeline details are sanitized before recording. */
     fun exportPreparationBenchmark(context: Context): File =
         File(context.filesDir, "lilybloom-video-benchmark.txt").apply {
-            writeText(preparationTimeline.exportText())
+            writeText(preparationTimeline.exportText() + alignmentDiagnostics.exportText())
         }
 
     /** Last load stage/failure, drawn in the player for a screenshot verdict. */

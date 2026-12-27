@@ -127,6 +127,9 @@ internal fun PlaybackService.createPlaybackListener(): Player.Listener = object 
             mediaItem.mediaId == swappingMediaId
         ) {
             swappingMediaId = null
+            // Still point the picture engine at the deck that is
+            // actually playing; preparation itself is not restarted.
+            MusicVideoEngine.playbackPlayer = exoPlayer
             return
         }
 

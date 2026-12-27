@@ -72,6 +72,61 @@ fun versionAlignmentBlocksSwap(
 ): Boolean =
     smartAlignment && !hasOfficialMap && !(toVideo && !hasCachedOffset)
 
+/**
+ * One swap's alignment bookkeeping, confined to the main thread: the
+ * offset the swap landed with, and the measured offset whenever the
+ * eager/background measurement finishes. A measurement that lands
+ * before commit is read through [effectiveOffsetMs] by the pending
+ * swap; one that lands after commit corrects the active deck.
+ */
+class AlignmentCorrectionState {
+    var measuredOffsetMs: Long? = null
+    var appliedOffsetMs: Long? = null
+    var aborted: Boolean = false
+
+    val effectiveOffsetMs: Long get() = measuredOffsetMs ?: appliedOffsetMs ?: 0L
+    val committed: Boolean get() = appliedOffsetMs != null
+}
+
+/** Below this, a late measurement is not worth an audible seek. */
+const val ALIGNMENT_CORRECTION_MIN_MS = 120L
+
+/**
+ * Where the active deck must seek when a measurement lands after the
+ * swap committed at [appliedOffsetMs], or null when the correction is
+ * too small to seek for. A negative result means the target content
+ * for the musical position has not begun yet and must be held.
+ */
+fun alignmentCorrectionTargetMs(
+    currentPositionMs: Long,
+    appliedOffsetMs: Long,
+    measuredOffsetMs: Long,
+): Long? {
+    val delta = measuredOffsetMs - appliedOffsetMs
+    if (kotlin.math.abs(delta) <= ALIGNMENT_CORRECTION_MIN_MS) return null
+    return currentPositionMs + delta
+}
+
+/** A late measurement may only move the deck its own swap landed on. */
+fun shouldApplyAlignmentCorrection(
+    generation: Int,
+    currentGeneration: Int,
+    activeMediaId: String?,
+    targetMediaId: String,
+    activeQueueEntryId: String?,
+    targetQueueEntryId: String?,
+): Boolean =
+    generation == currentGeneration &&
+        activeMediaId == targetMediaId &&
+        !queueEntriesProveMismatch(activeQueueEntryId, targetQueueEntryId)
+
+/**
+ * How far the source must advance before a target shifted by
+ * [offsetMs] has content for [positionMs]; zero when it can play now.
+ */
+fun alignmentHoldMs(positionMs: Long, offsetMs: Long): Long =
+    (-(positionMs + offsetMs)).coerceAtLeast(0L)
+
 /** Queue entries prove a mismatch only when both identities are known. */
 fun queueEntriesProveMismatch(first: String?, second: String?): Boolean =
     first != null && second != null && first != second
