@@ -83,9 +83,18 @@ object MusicVideoEngine {
     internal var syncSettledGeneration = -1
     internal var lastWarmThroughputKbps: Long? = null
     internal var lastWarmThroughputAtMs: Long = 0L
-    internal class Surface(val view: TextureView, val priority: Int)
+    internal class Surface(
+        val view: TextureView,
+        val priority: Int,
+        /** Identity of this player-to-view attachment, never reused. */
+        val attachmentId: Long,
+        val attachedAtElapsedMs: Long,
+    )
 
     internal val surfaces = ArrayList<Surface>()
+
+    /** Monotonic source of surface attachment identities. */
+    internal var nextSurfaceAttachmentId = 0L
 
     /** The video loaded (or loading) into [player]. */
     internal var loadedId: String? = null
@@ -93,7 +102,7 @@ object MusicVideoEngine {
     internal var watchdogJob: Job? = null
     internal var frameConfirmationJob: Job? = null
 
-    /** First frame already confirmed for a load generation, exactly once. */
+    /** First frame confirmed per load generation and surface attachment. */
     internal val firstFrameGate = FirstFrameGate()
 
     /** Which load attempt is current, bumped by every load and unload. */
@@ -330,7 +339,11 @@ object MusicVideoEngine {
     internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             val id = loadedId ?: return
-            confirmRenderedFrame(top(), id, loadGeneration)
+            // The callback carries no surface identity of its own, so it
+            // may only confirm the attachment currently bound to the
+            // player; the gate rejects any other attachment token.
+            val surface = topSurface() ?: return
+            confirmRenderedFrame(surface.view, id, loadGeneration, surface.attachmentId)
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {

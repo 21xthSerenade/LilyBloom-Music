@@ -43,33 +43,54 @@ class VideoFetchFrameIslandTest {
     }
 
     @Test
-    fun `first frame confirms once per generation`() {
+    fun `first frame confirms once per generation and surface attachment`() {
         val gate = FirstFrameGate()
-        // Only the rendered-frame callback confirms.
-        assertTrue(gate.tryConfirm(3, 3, "song", "song"))
-        assertFalse(gate.tryConfirm(3, 3, "song", "song"))
-        assertTrue(gate.isConfirmed(3))
+        // Only the rendered-frame callback for the bound attachment confirms.
+        assertTrue(gate.tryConfirm(3, 3, "song", "song", 10L, 10L))
+        assertFalse(gate.tryConfirm(3, 3, "song", "song", 10L, 10L))
+        assertTrue(gate.isConfirmed(3, 10L))
+        assertTrue(gate.isGenerationConfirmed(3))
         // The next load is a new generation and confirms again.
-        assertTrue(gate.tryConfirm(4, 4, "next", "next"))
+        assertTrue(gate.tryConfirm(4, 4, "next", "next", 10L, 10L))
+    }
+
+    @Test
+    fun `new surface waits for its own first frame in the same generation`() {
+        val gate = FirstFrameGate()
+        // Surface A renders in generation 3, then is replaced by B.
+        assertTrue(gate.tryConfirm(3, 3, "song", "song", 10L, 10L))
+        // A's confirmation and repainting B prove nothing about B.
+        assertFalse(gate.isConfirmed(3, 11L))
+        // A stale callback carrying A's token cannot confirm B.
+        assertFalse(gate.tryConfirm(3, 3, "song", "song", 10L, 11L))
+        assertFalse(gate.isConfirmed(3, 11L))
+        // B confirms only on its own callback, exactly once.
+        assertTrue(gate.tryConfirm(3, 3, "song", "song", 11L, 11L))
+        assertTrue(gate.isConfirmed(3, 11L))
+        assertFalse(gate.tryConfirm(3, 3, "song", "song", 11L, 11L))
+        // Re-attaching even the same view mints a new token that waits again.
+        assertFalse(gate.isConfirmed(3, 12L))
+        assertTrue(gate.tryConfirm(3, 3, "song", "song", 12L, 12L))
     }
 
     @Test
     fun `ready poll does not lock rendered gate`() {
         val gate = FirstFrameGate()
         // markFrameWhenReady records READY_TO_RENDER without tryConfirm.
-        assertFalse(gate.isConfirmed(3))
-        assertTrue(gate.tryConfirm(3, 3, "song", "song"))
-        assertFalse(gate.tryConfirm(3, 3, "song", "song"))
+        assertFalse(gate.isConfirmed(3, 10L))
+        assertTrue(gate.tryConfirm(3, 3, "song", "song", 10L, 10L))
+        assertFalse(gate.tryConfirm(3, 3, "song", "song", 10L, 10L))
     }
 
     @Test
     fun `stale or foreign first frame never confirms`() {
         val gate = FirstFrameGate()
-        assertFalse(gate.tryConfirm(2, 3, "song", "song"))
-        assertFalse(gate.tryConfirm(3, 3, "other", "song"))
-        assertFalse(gate.tryConfirm(3, 3, null, "song"))
-        // None of those spent the generation.
-        assertTrue(gate.tryConfirm(3, 3, "song", "song"))
+        assertFalse(gate.tryConfirm(2, 3, "song", "song", 10L, 10L))
+        assertFalse(gate.tryConfirm(3, 3, "other", "song", 10L, 10L))
+        assertFalse(gate.tryConfirm(3, 3, null, "song", 10L, 10L))
+        assertFalse(gate.tryConfirm(3, 3, "song", "song", 10L, null))
+        // None of those spent the generation or the attachment.
+        assertTrue(gate.tryConfirm(3, 3, "song", "song", 10L, 10L))
     }
 
     @Test
