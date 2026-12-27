@@ -72,11 +72,10 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
     cachedVideoVersion(song.videoId)?.let { return it }
     val target = videoTargetOf(song)
     var miss = VersionLookupMiss.NOT_FOUND
-    // YouTube's pairing is one candidate, never a short-circuit: a
-    // plain paired title can hide a concert, art or studio take, and
-    // OMV type alone does not say which. The pair competes with the
-    // search pool under the same rules; it only stands as a fallback
-    // when search ranks nothing.
+    // YouTube's pairing is the primary evidence: it only loses to a
+    // search row that dominates it on views, never to a closer
+    // runtime. A plain paired title can still hide a concert, art
+    // or studio take, so the search pool is ranked as a challenger.
     var pairCandidate: Song? = null
     when (val official = officialVersion(song, wantAudio = false)) {
         is OfficialVersion.Found -> pairCandidate = official.song
@@ -154,10 +153,14 @@ internal data class VideoSelection(
 }
 
 /**
- * The video counterpart with [pairCandidate] competing in the same
- * pool as the [searchCandidates], or the pair alone as an uncached
- * fallback when search ranks nothing and the pair is not packaged
- * as a live, fan, lyric or official-source row.
+ * The video counterpart, with [pairCandidate] holding priority over
+ * the [searchCandidates]: YouTube's own pairing is the strongest
+ * evidence available, and a search row only replaces it by
+ * dominating it on views. A closer runtime never demotes the pair,
+ * because a plain-titled concert or art row sits closer to the
+ * audio than the music video with its visual intro. When search
+ * ranks nothing, the pair stands alone as an uncached fallback if
+ * it is not packaged as a live, fan, lyric or official-source row.
  */
 internal fun selectVideoVersion(
     pairCandidate: Song?,
@@ -165,15 +168,36 @@ internal fun selectVideoVersion(
     target: TrackMatcher.Target,
 ): VideoSelection? {
     val pool = listOfNotNull(pairCandidate) + searchCandidates
+    val wantedTitle = unwrapQuotedTitle(target.title) ?: target.title
+    val wanted = TrackMatcher.parseTitle(wantedTitle, target.artist)
+    val merged = mergeVideoCandidates(pool)
+    val pair = pairCandidate?.let { candidate ->
+        merged.firstOrNull { it.videoId == candidate.videoId } ?: candidate
+    }
+    val pairEligible = pair != null && pair.isVideo && pair.isOfficialMusicVideo &&
+        !pair.isOfficialSource && !hasLivePerformancePackaging(pair, target) &&
+        !hasNonMvPackaging(pair, wanted) &&
+        NON_MV_MARKERS.none { marker -> pair.title.contains(marker, ignoreCase = true) }
     bestOfficialVideoSelection(pool, target)?.let { selection ->
+        if (pairEligible && selection.song.videoId != pair!!.videoId &&
+            !dominatesPair(selection, pair)
+        ) {
+            return VideoSelection(
+                song = pair,
+                source = "pair",
+                reason = "pair-priority",
+                driftSec = driftSecOf(pair, target),
+                competitorMaxViewCount = competitorMaxViewCount(merged, pair, target, wanted),
+                candidateCount = pool.size,
+                pairCandidateId = pair.videoId,
+            )
+        }
         return selection.copy(
             source = if (selection.song.videoId == pairCandidate?.videoId) "pair" else "search",
             pairCandidateId = pairCandidate?.videoId,
         )
     }
-    val pair = pairCandidate ?: return null
-    val wantedTitle = unwrapQuotedTitle(target.title) ?: target.title
-    val wanted = TrackMatcher.parseTitle(wantedTitle, target.artist)
+    val pair = pair ?: return null
     if (!pair.isVideo || !pair.isOfficialMusicVideo || pair.isOfficialSource ||
         hasLivePerformancePackaging(pair, target) || hasNonMvPackaging(pair, wanted)
     ) {
@@ -191,6 +215,19 @@ internal fun selectVideoVersion(
         pairCandidateId = pair.videoId,
         cacheable = false,
     )
+}
+
+/**
+ * Whether a search [selection] earns the pair's place: dominance
+ * evidence with at least twice the pair's known views. Unknown
+ * pair views cannot be dominated, and a strict pick chosen on
+ * runtime alone never qualifies.
+ */
+private fun dominatesPair(selection: VideoSelection, pair: Song): Boolean {
+    if (selection.reason != "dominance") return false
+    val views = selection.song.viewCount ?: return false
+    val pairViews = pair.viewCount ?: return false
+    return views >= pairViews * 2
 }
 
 private fun driftSecOf(candidate: Song, target: TrackMatcher.Target): Int? {
