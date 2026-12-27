@@ -334,6 +334,11 @@ private fun mergeVideoCandidate(first: Song, second: Song): Song {
         thumbnailUrl = preferred.thumbnailUrl ?: other.thumbnailUrl,
         isVideo = first.isVideo || second.isVideo,
         isOfficialMusicVideo = first.isOfficialMusicVideo || second.isOfficialMusicVideo,
+        // Tallies only grow; the largest stated count is the
+        // freshest evidence, and an official-source listing taints
+        // the id like a live listing does.
+        viewCount = listOfNotNull(first.viewCount, second.viewCount).maxOrNull(),
+        isOfficialSource = first.isOfficialSource || second.isOfficialSource,
     )
 }
 
@@ -341,7 +346,8 @@ private fun videoCandidateEvidence(candidate: Song): Int =
     (if (candidate.isOfficialMusicVideo) 4 else 0) +
         (if (candidate.artistId != null) 2 else 0) +
         (if (candidate.durationText != null) 1 else 0) +
-        (if (candidate.albumName != null) 1 else 0)
+        (if (candidate.albumName != null) 1 else 0) +
+        (if (candidate.viewCount != null) 1 else 0)
 
 /**
  * The non-OMV fallback: same artist channel as the audio row, plus a

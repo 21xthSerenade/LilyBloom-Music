@@ -486,6 +486,8 @@ internal class BrowseMenuActions(
                 isVideoOrigin = item.isVideoOrigin,
                 isOfficialMusicVideo = item.isOfficialMusicVideo,
                 thumbnailFromOriginalVideo = item.thumbnailFromOriginalVideo,
+                viewCount = item.viewCount,
+                isOfficialSource = item.isOfficialSource,
             )
         }
     }

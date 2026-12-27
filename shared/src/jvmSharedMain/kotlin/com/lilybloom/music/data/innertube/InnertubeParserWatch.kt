@@ -54,6 +54,11 @@ internal const val MUSIC_VIDEO_TYPE_ATV = "MUSIC_VIDEO_TYPE_ATV"
 internal const val MUSIC_VIDEO_TYPE_OMV = "MUSIC_VIDEO_TYPE_OMV"
 internal const val MUSIC_VIDEO_TYPE_UGC = "MUSIC_VIDEO_TYPE_UGC"
 internal const val MUSIC_VIDEO_TYPE_PODCAST_EPISODE = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"
+internal const val MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE = "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC"
+
+/** Whether the stated type is label audio with static art, not the MV. */
+internal fun String?.isOfficialSourceType(): Boolean =
+    this != null && "OFFICIAL_SOURCE" in this
 
 /** One row of a watch queue as a [Song], or null for a row with no id or title. */
 internal fun panelSong(renderer: JsonObject): Song? {
@@ -79,6 +84,8 @@ internal fun panelSong(renderer: JsonObject): Song? {
             ?: byline.any { it.contains("views", ignoreCase = true) },
         isOfficialMusicVideo = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_OMV,
         isPodcast = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_PODCAST_EPISODE,
+        viewCount = parseViewCount(byline.joinToString(" ")),
+        isOfficialSource = renderer.musicVideoType().isOfficialSourceType(),
         isExplicit = renderer.hasExplicitBadge(),
     )
 }

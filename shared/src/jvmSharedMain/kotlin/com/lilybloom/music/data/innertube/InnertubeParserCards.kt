@@ -42,6 +42,8 @@ internal fun parseTwoRowItem(renderer: JsonObject?): ShelfItem? {
         isVideo = isVideo,
         durationText = subtitle.split(" • ").firstNotNullOfOrNull { normalizedDuration(it) },
         isOfficialMusicVideo = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_OMV,
+        viewCount = parseViewCount(subtitle),
+        isOfficialSource = renderer.musicVideoType().isOfficialSourceType(),
     )
 }
 
@@ -70,7 +72,8 @@ internal val RUNTIME_PART = Regex("""(\d+)\s*(hours?|hr|min|sec)""", RegexOption
 internal val YEAR = Regex("""\d{4}""")
 /** A counted quantity rather than a name — "12.4M plays", "13 songs", "1 hour, 4 minutes". */
 internal val TALLY = Regex(
-    """[\d.,]+\s*[KMB]?\s+(plays|views|likes|songs|tracks|subscribers|""" +
+    """[\d.,]+\s*(?:[KMB]|rb|jt)?\s*(?:x\s*)?""" +
+        """(plays|views|likes|songs|tracks|subscribers|ditonton|penayangan|""" +
         """hours?|minutes?|seconds?)\b.*""",
     RegexOption.IGNORE_CASE,
 )

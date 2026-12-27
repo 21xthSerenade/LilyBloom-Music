@@ -86,6 +86,13 @@ data class Song(
      * unproven video still never earns this.
      */
     val thumbnailFromOriginalVideo: Boolean = false,
+    /** Stated view tally, when the row carried one; null is unknown, never zero. */
+    val viewCount: Long? = null,
+    /**
+     * YouTube stated an official-source row: label audio with static
+     * art, not the music video, however plain its title reads.
+     */
+    val isOfficialSource: Boolean = false,
 ) {
     /** Legacy derived property: true if and only if [queueTier] is [QueueTier.AUTOPLAY]. */
     val fromAutoplay: Boolean get() = queueTier == QueueTier.AUTOPLAY

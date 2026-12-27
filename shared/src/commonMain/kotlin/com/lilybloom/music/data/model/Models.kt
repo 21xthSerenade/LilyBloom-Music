@@ -62,6 +62,10 @@ data class ShelfItem(
     val isVideoOrigin: Boolean = isVideo,
     val isOfficialMusicVideo: Boolean = false,
     val thumbnailFromOriginalVideo: Boolean = false,
+    /** Stated view tally, when the card carried one; null is unknown. */
+    val viewCount: Long? = null,
+    /** YouTube stated an official-source row, not the music video. */
+    val isOfficialSource: Boolean = false,
 )
 
 /** A "Mixed for you" card and its English title. */

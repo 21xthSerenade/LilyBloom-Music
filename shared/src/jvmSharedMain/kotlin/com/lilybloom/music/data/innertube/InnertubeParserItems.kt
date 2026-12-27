@@ -80,6 +80,8 @@ internal fun parseResponsiveListItem(
         isVideo = !episode && (rowType == "video" || (videoType ?: thumbnails.isNotSquare())),
         isOfficialMusicVideo = renderer.musicVideoType() == MUSIC_VIDEO_TYPE_OMV,
         isPodcast = episode,
+        viewCount = parseViewCount(subtitle),
+        isOfficialSource = renderer.musicVideoType().isOfficialSourceType(),
         isExplicit = renderer.hasExplicitBadge(),
         feedbackToken = extractFeedbackToken(renderer),
     )
@@ -184,6 +186,9 @@ internal fun parseCardShelfSong(renderer: JsonObject): Song? {
         isOfficialMusicVideo =
             renderer.o("onTap").o("watchEndpoint").watchMusicVideoType() ==
                 MUSIC_VIDEO_TYPE_OMV,
+        viewCount = parseViewCount(subtitle),
+        isOfficialSource = renderer.o("onTap").o("watchEndpoint")
+            .watchMusicVideoType().isOfficialSourceType(),
         isExplicit = renderer["subtitleBadges"].hasExplicitBadge(),
     )
 }
