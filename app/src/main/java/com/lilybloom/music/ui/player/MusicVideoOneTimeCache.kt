@@ -315,10 +315,32 @@ internal const val ONE_TIME_ALIGN_BYTES = 1024L * 1024
 internal const val MEDIUM_HEAD_BYTES = 512L * 1024
 internal const val MEDIUM_RANGE_BYTES = 1024L * 1024
 
+internal fun oneTimeStreamIdentity(
+    cap: Int,
+    height: Int,
+    profileId: String,
+    mimeType: String,
+    url: String,
+): String {
+    val query = url.substringAfter('?', "").substringBefore('#')
+    val params = query.split('&').mapNotNull { part ->
+        val split = part.indexOf('=')
+        if (split <= 0) null else part.substring(0, split) to part.substring(split + 1)
+    }.toMap()
+    return "$cap:$height:$profileId:$mimeType:" +
+        "${params["itag"].orEmpty()}:${params["clen"].orEmpty()}"
+}
+
 internal fun MusicVideoEngine.oneTimeIdentity(
     stream: InnerTubeXResolver.VideoStream,
     cap: Int,
-): String = "$cap:${stream.height}:${stream.profileId}:${stream.mimeType}"
+): String = oneTimeStreamIdentity(
+    cap = cap,
+    height = stream.height,
+    profileId = stream.profileId,
+    mimeType = stream.mimeType,
+    url = stream.url,
+)
 
 internal fun MusicVideoEngine.nextOneTimeKey(videoId: String, cap: Int): String {
     oneTimeGeneration++

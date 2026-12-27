@@ -1,6 +1,7 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.OneTimeVideoLifecycle
+import com.lilybloom.music.ui.player.oneTimeStreamIdentity
 import com.lilybloom.music.ui.player.oneTimeWarmRanges
 import com.lilybloom.music.ui.player.WarmNetworkBytes
 import com.lilybloom.music.ui.player.freshWarmThroughputKbps
@@ -75,6 +76,19 @@ class OneTimeVideoCacheTest {
         val retry = lifecycle.begin("song", "720", 1_000L, ::key)
         assertFalse(retry.consumed)
         assertNotEquals(first.entry.key, retry.entry.key)
+    }
+
+    @Test
+    fun `cache identity separates encodes at the same height`() {
+        val first = oneTimeStreamIdentity(
+            480, 480, "profile", "video/mp4",
+            "https://example.test/videoplayback?itag=135&clen=1000",
+        )
+        val second = oneTimeStreamIdentity(
+            480, 480, "profile", "video/mp4",
+            "https://example.test/videoplayback?itag=136&clen=2000",
+        )
+        assertNotEquals(first, second)
     }
 
     @Test

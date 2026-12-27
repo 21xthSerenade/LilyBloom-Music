@@ -686,6 +686,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                             },
                         about = videoId,
                     )
+                    oneTimeFailed()
                     // Cached heights stay: the step-down load joins the
                     // held stream instead of resolving again. A frame
                     // that already rendered stays up as retained
@@ -708,6 +709,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                         about = videoId,
                     )
                     streams.remove(videoId to loadedCap)
+                    oneTimeFailed()
                     load(
                         videoId,
                         recovery = VideoRecoveryRequest(
@@ -724,6 +726,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                         "video: no first frame after retry; showing artwork",
                         about = videoId,
                     )
+                    oneTimeFailed()
                     giveUp(videoId)
                     return@launch
                 }
