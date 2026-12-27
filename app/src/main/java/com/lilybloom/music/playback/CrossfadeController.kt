@@ -256,6 +256,18 @@ class CrossfadeController(
     /** Gain the outgoing track was at when the fade was interrupted. */
     internal var bailFromGain = 0f
 
+    /** Gain the session player was at when the bail began, ramped back to full. */
+    internal var bailSessionFromGain = 1f
+
+    /** Last fade progress actually applied, held while either side buffers. */
+    internal var lastFadeProgress = 0f
+
+    /** When the last fade tick ran, for capping how fast progress advances. */
+    internal var lastFadeTickAt = 0L
+
+    /** Since when fade progress has been frozen on a buffering side; 0 when moving. */
+    internal var fadeFrozenSinceMs = 0L
+
     /** Dedupes the per-tick plan log down to one line per distinct verdict. */
     internal var lastPlanVerdict = ""
 
@@ -403,7 +415,7 @@ class CrossfadeController(
         const val DEFAULT_SMART_FALLBACK_SECONDS = 6.0
 
         /** Ramp used when a fade is interrupted. */
-        const val BAIL_MS = 120L
+        const val BAIL_MS = 300L
 
         /** Head start the standby gets to open the incoming track and buffer to its cue point. */
         const val ARM_LEAD_MS = 4_000L

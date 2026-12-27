@@ -466,14 +466,14 @@ internal class SessionPlayer(
     override fun seekToNextMediaItem() {
         if (refused()) return
         onUserIntent()
-        crossfade.onSkipRequested()
+        if (crossfade.onSkipToNextRequested()) return
         wrappedPlayer.seekToNextMediaItem()
     }
 
     override fun seekToNext() {
         if (refused()) return
         onUserIntent()
-        crossfade.onSkipRequested()
+        if (crossfade.onSkipToNextRequested()) return
         wrappedPlayer.seekToNext()
     }
 }

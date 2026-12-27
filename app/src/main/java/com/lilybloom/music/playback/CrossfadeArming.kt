@@ -179,8 +179,17 @@ internal fun CrossfadeController.driveArming() {
     if (rampSteps > 0) rampOutgoing(out)
 
     val atFadePoint = fadeEndMs <= 0L || fadeEndMs - out.currentPosition <= fadeMs
-    if (!atFadePoint) return
-    if (ready) startFade()
+    if (!atFadePoint || !ready) return
+    // Ready late: run the fade that still fits before the planned end,
+    // from zero, or bail when too little is left. Starting the planned
+    // length here jumped progress to the end-driven value in one tick.
+    val remainingMs = if (fadeEndMs > 0L) fadeEndMs - out.currentPosition else fadeMs
+    val rebased = rebasedFadeMs(fadeMs, remainingMs) ?: return bail()
+    if (rebased != fadeMs) {
+        Log.d(TAG, "fade rebased ${fadeMs}ms to ${rebased}ms: incoming ready late")
+        fadeMs = rebased
+    }
+    startFade()
 }
 
 /** Starts the incoming track under the outgoing one. */
@@ -190,7 +199,10 @@ internal fun CrossfadeController.startFade() {
 
     into.volume = 0f
     into.playWhenReady = true
-    fadeStartedAt = SystemClock.elapsedRealtime()
+    lastFadeProgress = 0f
+    fadeFrozenSinceMs = 0L
+    lastFadeTickAt = SystemClock.elapsedRealtime()
+    fadeStartedAt = lastFadeTickAt
     nudgeUntil = 0L
     lockCount = 0
     outClock.reset()
@@ -288,17 +300,39 @@ internal fun CrossfadeController.driveFade() {
     val endDrivenProgress = outRemaining?.let {
         ((span - it).toFloat() / span).coerceIn(0f, 1f)
     } ?: 0f
-    val progress = maxOf(incomingProgress, endDrivenProgress)
-
     if (!handedOff && player.playbackState == Player.STATE_IDLE) return bail()
+
+    // While either side buffers, progress holds: the end-driven term used
+    // to keep advancing over a stalled incoming track, so it resumed at
+    // full gain with the outgoing track already gone, mid-word. When the
+    // outgoing track has actually ended there is nothing left to hold for.
+    val buffering = player.playbackState == Player.STATE_BUFFERING ||
+        out.playbackState == Player.STATE_BUFFERING
+    val frozen = fadeProgressFrozen(buffering, outRemaining != null && outRemaining <= 0L)
+    val nowMs = SystemClock.elapsedRealtime()
+    if (frozen) {
+        if (fadeFrozenSinceMs == 0L) fadeFrozenSinceMs = nowMs
+        if (nowMs - fadeFrozenSinceMs > MAX_FROZEN_FADE_MS) return bail()
+    } else {
+        fadeFrozenSinceMs = 0L
+    }
+    val tickMs = if (lastFadeTickAt == 0L) FADE_STEP_MS else (nowMs - lastFadeTickAt).coerceAtLeast(1L)
+    lastFadeTickAt = nowMs
+    val computed = maxOf(incomingProgress, endDrivenProgress)
+    val progress = if (frozen) {
+        lastFadeProgress
+    } else {
+        cappedFadeProgress(lastFadeProgress, computed, tickMs, span)
+    }
+    lastFadeProgress = progress
 
     val incomingAt = ((elapsed + tracks.incomingLeadMs()) / wallSpan).coerceIn(0f, 1f)
     val outgoingAt = (progress + tracks.outgoingLeadMs() / span.toFloat()).coerceIn(0f, 1f)
 
     val rise = mixRise(progress)
     val fall = mixFall(progress)
-    player.volume = rise
-    out.volume = if (ranOn(out)) 0f else fall
+    player.volume = slewGain(player.volume, rise, GAIN_SLEW_PER_TICK)
+    out.volume = if (ranOn(out)) 0f else slewGain(out.volume, fall, GAIN_SLEW_PER_TICK)
     onBlendHeadroom(
         headroomFor(mixRise(outgoingAt), outgoingLevel(elapsed / wallSpan + tracks.outgoingLeadMs() / span.toFloat(), wallSpan)),
     )
@@ -306,7 +340,7 @@ internal fun CrossfadeController.driveFade() {
 
     val visualEnd = wallSpan / 1000.0
     val visualTime = progress * wallSpan / 1000.0
-    if (!handedOff && (progress >= render.handoffAt || (outRemaining != null && outRemaining <= HANDOFF_GUARD_MS))) {
+    if (!frozen && !handedOff && (progress >= render.handoffAt || (outRemaining != null && outRemaining <= HANDOFF_GUARD_MS))) {
         handOff(out, player, visualTime, visualEnd)
     }
     AutoMixVisualFeed.advance(visualGeneration, visualTime, visualEnd)
@@ -320,9 +354,12 @@ internal fun CrossfadeController.driveFade() {
     } else {
         configuredFadeMs() <= 0L
     }
+    // Switching the setting off mid-fade bails like any other interrupt:
+    // both gains ramp instead of the session snapping to full and the
+    // other track cutting out in the same tick.
+    if (settingSwitchedOff) return bail()
     val tailDone = !render.echo || elapsed / wallSpan >= render.echoAt + render.echoTailMs / wallSpan
-    val done = (progress >= 1f && tailDone) || settingSwitchedOff
-    if (done) {
+    if (!frozen && progress >= 1f && tailDone) {
         handOff(out, player)
         finish()
     }

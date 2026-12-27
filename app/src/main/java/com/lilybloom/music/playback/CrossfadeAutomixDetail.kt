@@ -100,7 +100,9 @@ internal fun CrossfadeController.bail() {
         return
     }
     filters.open()
-    if (handedOff) incoming?.volume = 1f else outgoing?.volume = 1f
+    // No snap: the session player ramps back to full over the bail while
+    // the leaving track falls, instead of jumping to full in one tick.
+    bailSessionFromGain = (if (handedOff) incoming else outgoing)?.volume ?: 1f
     bailFromGain = leavingOnBail()?.volume ?: 0f
     bailStartedAt = SystemClock.elapsedRealtime()
     phase = Phase.BAILING

@@ -108,8 +108,12 @@ internal fun CrossfadeController.driveBail() {
     val progress = (SystemClock.elapsedRealtime() - bailStartedAt).toFloat() / BAIL_MS
     if (progress < 1f) {
         val fall = if (leaving === outgoing && ranOn(leaving)) 0f else bailFromGain * fallGain(progress)
-        leaving.volume = fall
-        onBlendHeadroom(headroomFor(1f, fall))
+        leaving.volume = slewGain(leaving.volume, fall, GAIN_SLEW_PER_TICK)
+        val session = if (handedOff) incoming else outgoing
+        session?.let {
+            it.volume = slewGain(it.volume, bailSessionGain(bailSessionFromGain, progress), GAIN_SLEW_PER_TICK)
+        }
+        onBlendHeadroom(headroomFor(session?.volume ?: 1f, leaving.volume))
         return
     }
     finish()

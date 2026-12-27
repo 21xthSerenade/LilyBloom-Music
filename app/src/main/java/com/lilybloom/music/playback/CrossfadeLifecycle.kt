@@ -195,6 +195,40 @@ internal fun CrossfadeController.onSkipRequested() {
     if (phase != Phase.IDLE) bail()
 }
 
+/**
+ * A skip to the next track. Mid-fade before handoff the incoming track is
+ * already playing that next track, so the transition completes (handoff,
+ * then the outgoing side ramps away) and the caller must not also seek
+ * the outgoing player onto it: that played the same track twice at once,
+ * once from each player, until the bail retired one of them. Returns
+ * whether the skip was handled here.
+ */
+internal fun CrossfadeController.onSkipToNextRequested(): Boolean {
+    val out = outgoing
+    val into = incoming
+    if (shouldCompleteSkipToNext(
+            phase == Phase.FADING || phase == Phase.BAILING,
+            handedOff,
+        ) && out != null && into != null
+    ) {
+        cancelAutoMixVisual()
+        val wasBailing = phase == Phase.BAILING
+        handOff(out, into)
+        if (wasBailing) {
+            // The bail in flight was ramping the other way; restart its
+            // gains for the sides as they now stand.
+            bailFromGain = out.volume
+            bailSessionFromGain = into.volume
+            bailStartedAt = SystemClock.elapsedRealtime()
+        } else {
+            bail()
+        }
+        return true
+    }
+    onSkipRequested()
+    return false
+}
+
 internal fun CrossfadeController.tick() {
     if (visualGeneration != null && !AppSettings.smartFadeEnabled.value) cancelAutoMixVisual()
     if (phase == Phase.FADING || phase == Phase.BAILING) {
@@ -346,6 +380,9 @@ internal fun CrossfadeController.finish() {
     outgoing = null
     incoming = null
     handedOff = false
+    lastFadeProgress = 0f
+    lastFadeTickAt = 0L
+    fadeFrozenSinceMs = 0L
     outgoingItemIndex = C.INDEX_UNSET
     queuedItemCount = 0
     incomingCueTimeMs = 0L

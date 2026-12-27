@@ -79,3 +79,64 @@ internal fun closeLoopRendererLater(scope: CoroutineScope, delayMs: Long, render
         renderer.close()
     }
 }
+
+/** Shortest fade worth starting late; below it the outgoing track just plays out. */
+internal const val MIN_LATE_FADE_MS = 800L
+
+/** Most a player's gain moves in one fade or bail tick, so no tick can jerk. */
+internal const val GAIN_SLEW_PER_TICK = 0.08f
+
+/** A fade frozen on a stall longer than this bails instead of holding forever. */
+internal const val MAX_FROZEN_FADE_MS = 4_000L
+
+/**
+ * The fade length to actually run when the incoming track became ready
+ * [remainingMs] before the fade was meant to end, or null when it is too
+ * late to fade at all. Starting the planned fade late used to jump the
+ * progress straight to where the outgoing track's end said it should be,
+ * snapping both gains mid-word; rebasing runs a shorter fade from zero,
+ * and a remainder too short to fade over bails instead.
+ */
+internal fun rebasedFadeMs(plannedMs: Long, remainingMs: Long): Long? = when {
+    plannedMs <= 0L -> null
+    remainingMs >= plannedMs -> plannedMs
+    remainingMs < maxOf(MIN_LATE_FADE_MS, plannedMs / 8) -> null
+    else -> remainingMs
+}
+
+/** [current] moved toward [target] by at most [maxDelta]. */
+internal fun slewGain(current: Float, target: Float, maxDelta: Float): Float {
+    val delta = (target - current).coerceIn(-maxDelta, maxDelta)
+    return (current + delta).coerceIn(0f, 1f)
+}
+
+/**
+ * Fade progress that only ever advances, and only so fast: at most three
+ * ticks' worth per tick, so a clock correction or a stall ending cannot
+ * teleport the blend forward in one step.
+ */
+internal fun cappedFadeProgress(
+    last: Float,
+    target: Float,
+    elapsedMs: Long,
+    spanMs: Long,
+): Float {
+    if (spanMs <= 0L) return target.coerceIn(last, 1f)
+    val maxAdvance = elapsedMs.toFloat() / spanMs * 3f + 0.01f
+    return target.coerceIn(last, minOf(1f, last + maxAdvance))
+}
+
+/** Progress holds while either side buffers, unless the outgoing track has ended. */
+internal fun fadeProgressFrozen(buffering: Boolean, outgoingEnded: Boolean): Boolean =
+    buffering && !outgoingEnded
+
+/** The session player's gain partway through a bail, easing from [from] to full. */
+internal fun bailSessionGain(from: Float, progress: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    val eased = (1.0 - cos(PI * p)) / 2.0
+    return (from + (1f - from) * eased.toFloat()).coerceIn(0f, 1f)
+}
+
+/** A skip to next mid-fade, before handoff, completes the transition instead of seeking. */
+internal fun shouldCompleteSkipToNext(fading: Boolean, handedOff: Boolean): Boolean =
+    fading && !handedOff
