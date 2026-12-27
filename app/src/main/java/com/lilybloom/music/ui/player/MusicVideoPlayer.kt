@@ -118,6 +118,10 @@ object MusicVideoEngine {
     /** First frame confirmed per load generation and surface attachment. */
     internal val firstFrameGate = FirstFrameGate()
 
+    /** Texture-update listeners wrapping Media3's own, by view. */
+    internal val textureFrameListeners =
+        java.util.WeakHashMap<TextureView, TextureFrameListener>()
+
     /** Which load attempt is current, bumped by every load and unload. */
     internal var loadGeneration = 0
 
@@ -384,11 +388,18 @@ object MusicVideoEngine {
     internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             val id = loadedId ?: return
-            // The callback carries no surface identity of its own, so it
-            // may only confirm the attachment currently bound to the
-            // player; the gate rejects any other attachment token.
-            val surface = topSurface() ?: return
-            confirmRenderedFrame(surface.view, id, loadGeneration, surface.attachmentId)
+            // Media3 1.11.1's callback carries no surface identity:
+            // a stale event for surface A could arrive after B binds.
+            // It is diagnostic only; the bound TextureView's own
+            // onSurfaceTextureUpdated confirms the frame.
+            topSurface()?.let { textureFrameListeners[it.view]?.onMedia3FirstFrame() }
+            recordPreparation(
+                _preparation.value.readiness,
+                "media3-first-frame-callback",
+                "generation=$loadGeneration attachment=${topSurface()?.attachmentId} " +
+                    "surfaceIdentity=none",
+                officialVideoId = id,
+            )
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {

@@ -541,7 +541,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
             if (attachmentId != null && surface.attachmentId != attachmentId) {
                 return@launch
             }
-            if (firstFrameGate.isConfirmed(generation, surface.attachmentId)) {
+            if (firstFrameGate.isConfirmed(generation, surface.attachmentId, surface.view.surfaceTexture)) {
                 return@launch
             }
             // Poll only until decoder/ready evidence exists, then wake
@@ -811,6 +811,7 @@ internal fun MusicVideoEngine.unload(
     )
     loadGeneration++
     sourceGeneration = -1
+    topSurface()?.let { textureFrameListeners[it.view]?.resetEpoch() }
     watchdogJob?.cancel()
     watchdogJob = null
     watchdogVideoId = null

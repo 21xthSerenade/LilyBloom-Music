@@ -38,7 +38,7 @@ internal fun MusicVideoEngine.diag(videoId: String, stage: String, detail: Strin
         append(" frameOnSurface=").append(_frameOn.value != null)
         append(" attachment=").append(topSurface()?.attachmentId)
         append(" firstFrameOnAttachment=").append(
-            topSurface()?.let { firstFrameGate.isConfirmed(loadGeneration, it.attachmentId) },
+            topSurface()?.let { firstFrameGate.isConfirmed(loadGeneration, it.attachmentId, it.view.surfaceTexture) },
         )
         append("\nprofile=").append(loadedProfile)
         append(" mime=").append(loadedMime)

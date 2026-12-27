@@ -12,6 +12,7 @@ import com.lilybloom.music.ui.player.watchdogReadiness
 import com.lilybloom.music.ui.player.watchdogRenderState
 import com.lilybloom.music.ui.player.VideoReadiness
 import com.lilybloom.music.ui.player.FirstFrameGate
+import com.lilybloom.music.ui.player.TextureFrameEpoch
 import com.lilybloom.music.ui.player.SingleFlight
 import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.ui.player.videoPreparationCap
@@ -95,6 +96,86 @@ class VideoFetchFrameIslandTest {
         assertFalse(gate.tryConfirm(3, 3, "song", "song", 10L, null))
         // None of those spent the generation or the attachment.
         assertTrue(gate.tryConfirm(3, 3, "song", "song", 10L, 10L))
+    }
+
+    @Test
+    fun `late texture event from surface A cannot confirm surface B`() {
+        val gate = FirstFrameGate()
+        val textureA = Any()
+        val textureB = Any()
+        // A renders, then B takes over before A's late event is read.
+        assertTrue(
+            gate.tryConfirmTextureUpdate(
+                3, 3, "song", "song", 10L, 10L,
+                eventTexture = textureA,
+                boundTexture = textureA,
+                currentTexture = textureA,
+            ),
+        )
+        assertFalse(gate.isConfirmed(3, 11L, textureB))
+        assertFalse(
+            gate.tryConfirmTextureUpdate(
+                3, 3, "song", "song", 10L, 11L,
+                eventTexture = textureA,
+                boundTexture = textureB,
+                currentTexture = textureB,
+            ),
+        )
+        assertFalse(gate.isConfirmed(3, 11L, textureB))
+        // B confirms only on B's own texture update.
+        assertTrue(
+            gate.tryConfirmTextureUpdate(
+                3, 3, "song", "song", 11L, 11L,
+                eventTexture = textureB,
+                boundTexture = textureB,
+                currentTexture = textureB,
+            ),
+        )
+        assertTrue(gate.isConfirmed(3, 11L, textureB))
+        // Same view re-claimed: new attachment waits again.
+        assertFalse(gate.isConfirmed(3, 12L, textureB))
+        assertTrue(
+            gate.tryConfirmTextureUpdate(
+                3, 3, "song", "song", 12L, 12L,
+                eventTexture = textureB,
+                boundTexture = textureB,
+                currentTexture = textureB,
+            ),
+        )
+        // A replacement texture on that attachment is unconfirmed.
+        val replacement = Any()
+        assertFalse(gate.isConfirmed(3, 12L, replacement))
+        // An old-generation event cannot confirm the new generation.
+        assertFalse(
+            gate.tryConfirmTextureUpdate(
+                3, 4, "next", "next", 12L, 12L,
+                eventTexture = replacement,
+                boundTexture = replacement,
+                currentTexture = replacement,
+            ),
+        )
+        assertTrue(
+            gate.tryConfirmTextureUpdate(
+                4, 4, "next", "next", 12L, 12L,
+                eventTexture = replacement,
+                boundTexture = replacement,
+                currentTexture = replacement,
+            ),
+        )
+    }
+
+    @Test
+    fun `texture epoch ignores queued baseline frame until media3 pairs it`() {
+        val epoch = TextureFrameEpoch(baselineTimestamp = 100L)
+        assertFalse(epoch.onTextureUpdated(100L))
+        assertTrue(epoch.onMedia3FirstFrame())
+        // A changed timestamp is a new frame in this texture.
+        val fresh = TextureFrameEpoch(baselineTimestamp = 100L)
+        assertTrue(fresh.onTextureUpdated(140L))
+        // Reset for a new load epoch re-baselines.
+        fresh.reset(baselineTimestamp = 140L)
+        assertFalse(fresh.onTextureUpdated(140L))
+        assertTrue(fresh.onTextureUpdated(180L))
     }
 
     @Test

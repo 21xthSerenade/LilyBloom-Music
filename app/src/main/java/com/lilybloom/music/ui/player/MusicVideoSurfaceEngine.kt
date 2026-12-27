@@ -2,6 +2,7 @@
 package com.lilybloom.music.ui.player
 
 import android.content.Context
+import android.graphics.SurfaceTexture
 import android.os.SystemClock
 import android.view.TextureView
 import androidx.media3.common.C
@@ -37,8 +38,135 @@ private fun MusicVideoEngine.newSurface(
 private fun MusicVideoEngine.bindTopSurface(surface: MusicVideoEngine.Surface, exo: ExoPlayer) {
     _frameOn.value = null
     exo.setVideoTextureView(surface.view)
+    installTextureFrameListener(surface)
     repaint()
     markFrameWhenReady(surface.view, exo)
+}
+
+/**
+ * Wraps the listener Media3 installed on [surface]'s view. Only an
+ * update event carrying that view's own SurfaceTexture, while this
+ * attachment is top, confirms a frame; every other callback is
+ * forwarded to Media3's listener unchanged.
+ */
+private fun MusicVideoEngine.installTextureFrameListener(
+    surface: MusicVideoEngine.Surface,
+) {
+    val view = surface.view
+    val existing = textureFrameListeners[view]
+    if (existing != null && view.surfaceTextureListener === existing) {
+        existing.attachmentId = surface.attachmentId
+        existing.resetEpoch()
+        return
+    }
+    val listener = TextureFrameListener(
+        view = view,
+        attachmentId = surface.attachmentId,
+        delegate = view.surfaceTextureListener,
+    )
+    textureFrameListeners[view] = listener
+    view.surfaceTextureListener = listener
+}
+
+/**
+ * One bind/load epoch for a texture. An update whose timestamp is
+ * the epoch baseline may be a queued frame from before the epoch;
+ * it confirms only once Media3 also reports a first frame in this
+ * epoch. A changed timestamp is a new frame in this texture.
+ */
+internal class TextureFrameEpoch(baselineTimestamp: Long) {
+    private var baselineTimestamp = baselineTimestamp
+    private var pendingBaselineUpdate = false
+    private var media3FirstFrameSeen = false
+
+    fun reset(baselineTimestamp: Long) {
+        this.baselineTimestamp = baselineTimestamp
+        pendingBaselineUpdate = false
+        media3FirstFrameSeen = false
+    }
+
+    /** True when this texture update may confirm the frame. */
+    fun onTextureUpdated(timestamp: Long): Boolean {
+        if (timestamp != baselineTimestamp || media3FirstFrameSeen) return true
+        pendingBaselineUpdate = true
+        return false
+    }
+
+    /** True when a pending baseline update may now confirm. */
+    fun onMedia3FirstFrame(): Boolean {
+        media3FirstFrameSeen = true
+        return pendingBaselineUpdate
+    }
+}
+
+internal class TextureFrameListener(
+    private val view: TextureView,
+    var attachmentId: Long,
+    private val delegate: TextureView.SurfaceTextureListener?,
+) : TextureView.SurfaceTextureListener {
+    var boundTexture: SurfaceTexture? = view.surfaceTexture
+    private val epoch = TextureFrameEpoch(boundTexture?.timestamp ?: Long.MIN_VALUE)
+
+    fun resetEpoch() {
+        boundTexture = view.surfaceTexture
+        epoch.reset(boundTexture?.timestamp ?: Long.MIN_VALUE)
+    }
+
+    fun onMedia3FirstFrame() {
+        if (!epoch.onMedia3FirstFrame()) return
+        val surface = boundTexture ?: return
+        confirm(surface)
+    }
+
+    private fun confirm(surface: SurfaceTexture) {
+        val engine = MusicVideoEngine
+        val id = engine.loadedId ?: return
+        if (surface !== boundTexture || surface !== view.surfaceTexture) return
+        engine.confirmRenderedFrame(
+            view = view,
+            id = id,
+            generation = engine.loadGeneration,
+            surfaceAttachmentId = attachmentId,
+            texture = surface,
+        )
+    }
+
+    override fun onSurfaceTextureAvailable(
+        surface: SurfaceTexture,
+        width: Int,
+        height: Int,
+    ) {
+        delegate?.onSurfaceTextureAvailable(surface, width, height)
+        if (boundTexture === surface) return
+        boundTexture = surface
+        epoch.reset(surface.timestamp)
+        // A replacement texture has shown nothing yet, even on the
+        // same view and attachment.
+        val top = MusicVideoEngine.topSurface()
+        if (top?.view === view && top.attachmentId == attachmentId) {
+            MusicVideoEngine._frameOn.value = null
+            MusicVideoEngine.player?.let {
+                MusicVideoEngine.markFrameWhenReady(view, it)
+            }
+        }
+    }
+
+    override fun onSurfaceTextureSizeChanged(
+        surface: SurfaceTexture,
+        width: Int,
+        height: Int,
+    ) {
+        delegate?.onSurfaceTextureSizeChanged(surface, width, height)
+    }
+
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean =
+        delegate?.onSurfaceTextureDestroyed(surface) ?: true
+
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        delegate?.onSurfaceTextureUpdated(surface)
+        if (surface !== boundTexture || surface !== view.surfaceTexture) return
+        if (epoch.onTextureUpdated(surface.timestamp)) confirm(surface)
+    }
 }
 
 /** Puts the picture on [view] until the returned release is called. */
@@ -68,7 +196,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         },
         "surface-attached",
         "priority=$priority attachment=${surface.attachmentId} state=${exo.playbackState} " +
-            "frameConfirmed=${firstFrameGate.isConfirmed(loadGeneration, surface.attachmentId)}",
+            "frameConfirmed=${firstFrameGate.isConfirmed(loadGeneration, surface.attachmentId, surface.view.surfaceTexture)}",
     )
     if (topSurface() === surface) {
         bindTopSurface(surface, exo)
@@ -106,6 +234,10 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
             bindTopSurface(promoted, exo)
         } else {
             exo.clearVideoTextureView(view)
+            val listener = textureFrameListeners.remove(view)
+            if (view.surfaceTextureListener === listener) {
+                view.surfaceTextureListener = null
+            }
             releaseJob = scope.launch {
                 delay(RELEASE_GRACE_MS)
                 if (surfaces.isEmpty()) {
@@ -157,6 +289,7 @@ internal fun MusicVideoEngine.noteReadyToRender() {
 internal class FirstFrameGate {
     private var confirmedGeneration = -1
     private var confirmedAttachmentId = -1L
+    private var confirmedTexture: Any? = null
 
     fun tryConfirm(
         generation: Int,
@@ -165,6 +298,7 @@ internal class FirstFrameGate {
         id: String,
         surfaceAttachmentId: Long,
         currentSurfaceAttachmentId: Long?,
+        texture: Any? = null,
     ): Boolean {
         if (generation != currentGeneration || loadedId != id) return false
         if (currentSurfaceAttachmentId == null ||
@@ -172,14 +306,53 @@ internal class FirstFrameGate {
         ) {
             return false
         }
-        if (isConfirmed(generation, surfaceAttachmentId)) return false
+        if (isConfirmed(generation, surfaceAttachmentId, texture)) return false
         confirmedGeneration = generation
         confirmedAttachmentId = surfaceAttachmentId
+        confirmedTexture = texture
         return true
     }
 
-    fun isConfirmed(generation: Int, surfaceAttachmentId: Long): Boolean =
-        confirmedGeneration == generation && confirmedAttachmentId == surfaceAttachmentId
+    /**
+     * A texture-update event confirms only when the event texture is
+     * the bound texture and still the view's current texture. A late
+     * event for surface A therefore cannot confirm surface B.
+     */
+    fun tryConfirmTextureUpdate(
+        generation: Int,
+        currentGeneration: Int,
+        loadedId: String?,
+        id: String,
+        surfaceAttachmentId: Long,
+        currentSurfaceAttachmentId: Long?,
+        eventTexture: Any?,
+        boundTexture: Any?,
+        currentTexture: Any?,
+    ): Boolean {
+        if (eventTexture == null || eventTexture !== boundTexture ||
+            eventTexture !== currentTexture
+        ) {
+            return false
+        }
+        return tryConfirm(
+            generation,
+            currentGeneration,
+            loadedId,
+            id,
+            surfaceAttachmentId,
+            currentSurfaceAttachmentId,
+            texture = eventTexture,
+        )
+    }
+
+    fun isConfirmed(
+        generation: Int,
+        surfaceAttachmentId: Long,
+        texture: Any? = null,
+    ): Boolean =
+        confirmedGeneration == generation &&
+            confirmedAttachmentId == surfaceAttachmentId &&
+            (texture == null || confirmedTexture === texture)
 
     /** Whether any surface has confirmed a frame for [generation]. */
     fun isGenerationConfirmed(generation: Int): Boolean =
@@ -197,18 +370,23 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     id: String,
     generation: Int,
     surfaceAttachmentId: Long,
+    texture: SurfaceTexture?,
 ): Boolean {
     if (!sourceIsCurrent()) return false
     val surface = topSurface() ?: return false
     if (view !== surface.view) return false
+    val boundTexture = textureFrameListeners[surface.view]?.boundTexture
     val firstForGeneration = !firstFrameGate.isGenerationConfirmed(generation)
-    if (!firstFrameGate.tryConfirm(
+    if (!firstFrameGate.tryConfirmTextureUpdate(
             generation = generation,
             currentGeneration = loadGeneration,
             loadedId = loadedId,
             id = id,
             surfaceAttachmentId = surfaceAttachmentId,
             currentSurfaceAttachmentId = surface.attachmentId,
+            eventTexture = texture,
+            boundTexture = boundTexture,
+            currentTexture = surface.view.surfaceTexture,
         )
     ) {
         return false
@@ -257,14 +435,14 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
  * Poll readiness after a surface claim. STATE_READY and a video size
  * prove READY_TO_RENDER only: frameOn, fallback, watchdog, one-time
  * cache, and the rendered gate all stay untouched until this
- * attachment's onRenderedFirstFrame, even if another surface already
+ * attachment's texture update, even if another surface already
  * confirmed a frame for the same load generation.
  */
 internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
     val id = loadedId ?: return
     val generation = loadGeneration
     val surface = topSurface()?.takeIf { it.view === view } ?: return
-    if (firstFrameGate.isConfirmed(generation, surface.attachmentId)) {
+    if (firstFrameGate.isConfirmed(generation, surface.attachmentId, surface.view.surfaceTexture)) {
         _frameOn.value = view
         loadedId?.let {
             clearRetainedVisual(it)
@@ -290,7 +468,7 @@ internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlay
             if (loadedId != id || generation != loadGeneration || !sourceIsCurrent()) {
                 return@launch
             }
-            if (firstFrameGate.isConfirmed(generation, surface.attachmentId)) {
+            if (firstFrameGate.isConfirmed(generation, surface.attachmentId, surface.view.surfaceTexture)) {
                 return@launch
             }
             if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
