@@ -23,6 +23,28 @@ internal fun shouldSettleVideoSync(
 internal fun inVideoSyncSettling(firstFrameAtMs: Long, nowMs: Long): Boolean =
     firstFrameAtMs > 0L && nowMs - firstFrameAtMs < VIDEO_SYNC_SETTLING_MS
 
+/** Pre-shown drift corrections allowed per load generation. */
+internal const val PRE_SHOWN_SEEK_MAX = 3
+
+/**
+ * A picture that has not shown yet still owes the Audio clock its
+ * position: an initial seek that landed at 0 while the song is far
+ * in must be corrected before the first frame, not after it. The
+ * correction is bounded by the usual seek cooldown and a small
+ * per-generation budget, so it can never become a seek loop that
+ * starves the first-frame epoch.
+ */
+internal fun shouldCorrectPreShownDrift(
+    shownVideoId: String?,
+    loadedId: String?,
+    driftMs: Long,
+    sinceLastSeekMs: Long,
+    correctionsUsed: Int,
+): Boolean = loadedId != null && shownVideoId != loadedId &&
+    abs(driftMs) > MusicVideoEngine.SEEK_DRIFT_MS &&
+    sinceLastSeekMs > MusicVideoEngine.SEEK_COOLDOWN_MS &&
+    correctionsUsed < PRE_SHOWN_SEEK_MAX
+
 /** Which Audio player, if any, is the master clock for Video sync. */
 internal enum class AudioMasterClockSource {
     CONTROLLER,
@@ -187,6 +209,45 @@ internal fun MusicVideoEngine.startSync() {
     }
 }
 
+/**
+ * One bounded drift correction before the first frame shows. The
+ * seek stays inside the installed load and output, so the frame
+ * epoch still confirms only through its analytics barrier.
+ */
+private fun MusicVideoEngine.correctPreShownDrift(
+    exo: ExoPlayer,
+    audioPos: Long,
+    nowMs: Long,
+    leadMs: Long,
+): Boolean {
+    if (preShownSeekGeneration != loadGeneration) {
+        preShownSeekGeneration = loadGeneration
+        preShownSeekCount = 0
+    }
+    val drift = exo.currentPosition - audioPos
+    if (!shouldCorrectPreShownDrift(
+            shownVideoId = _shownVideoId.value,
+            loadedId = loadedId,
+            driftMs = drift,
+            sinceLastSeekMs = nowMs - lastSeekAt,
+            correctionsUsed = preShownSeekCount,
+        )
+    ) {
+        return false
+    }
+    preShownSeekCount++
+    recordPreparation(
+        _preparation.value.readiness,
+        "pre-shown-drift-seek",
+        "driftMs=$drift targetMs=${audioPos + leadMs} " +
+            "correction=$preShownSeekCount/$PRE_SHOWN_SEEK_MAX " +
+            "generation=$loadGeneration",
+        officialVideoId = loadedId,
+    )
+    seek(exo, audioPos + leadMs)
+    return true
+}
+
 /** Holds the picture to the audio: same play state, same rate, the same moment. */
 internal fun MusicVideoEngine.sync() {
     val exo = player ?: return
@@ -215,7 +276,11 @@ internal fun MusicVideoEngine.sync() {
         setSpeed(exo, speed)
         if (_shownVideoId.value == loadedId &&
             abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L
-        ) seek(exo, audioPos)
+        ) {
+            seek(exo, audioPos)
+        } else {
+            correctPreShownDrift(exo, audioPos, now, leadMs = 0L)
+        }
         return
     }
     if (musicalHoldMs(clock) > 0L) {
@@ -229,7 +294,13 @@ internal fun MusicVideoEngine.sync() {
         return
     }
     exo.playWhenReady = true
-    if (_shownVideoId.value != loadedId) return
+    if (_shownVideoId.value != loadedId) {
+        // Not shown yet is no reason to leave the picture at 0
+        // while the Audio clock is far into the song.
+        setSpeed(exo, speed)
+        correctPreShownDrift(exo, audioPos, now, leadMs = seekLeadMs)
+        return
+    }
     val shownId = loadedId ?: return
     val elapsedNow = android.os.SystemClock.elapsedRealtime()
     if (exo.currentPosition != lastVideoPositionMs) {

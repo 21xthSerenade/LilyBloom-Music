@@ -147,6 +147,10 @@ object MusicVideoEngine {
     internal val networkRetried = HashSet<String>()
     internal var syncJob: Job? = null
     internal var releaseJob: Job? = null
+
+    /** Bounded pre-shown drift corrections, per load generation. */
+    internal var preShownSeekGeneration = -1
+    internal var preShownSeekCount = 0
     internal var lastSeekAt = 0L
     internal var seekStartedAt = 0L
 
