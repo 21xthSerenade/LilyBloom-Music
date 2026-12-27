@@ -47,6 +47,16 @@ class ModelsArtworkCoverTest {
             "https://i.ytimg.com/vi/videoId1234/mqdefault.jpg",
             "https://i.ytimg.com/vi/videoId1234/mqdefault.jpg".artworkAt(160),
         )
+        // Cropped height is what stays sharp: 480 needs sddefault (480 tall),
+        // a wide video card needs maxresdefault (720 tall), never sd for a row.
+        assertEquals(
+            "https://i.ytimg.com/vi/videoId1234/sddefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg".artworkAt(480),
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/videoId1234/maxresdefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(768),
+        )
     }
 
     @Test
@@ -84,7 +94,7 @@ class ModelsArtworkCoverTest {
             video.artworkAt(1200),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/videoId1234/sddefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg",
             video.artworkAt(320),
         )
         // A stated still is upgraded in place, signature dropped.

@@ -63,7 +63,7 @@ class ModelsTest {
             "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(1200),
         )
         assertEquals(
-            "https://i.ytimg.com/vi/videoId1234/sddefault.jpg",
+            "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg",
             "https://i.ytimg.com/vi/videoId1234/hqdefault.jpg".artworkAt(320),
         )
         assertEquals(

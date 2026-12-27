@@ -224,7 +224,7 @@ private fun LibraryLinkTile(
     ) {
         if (image != null) {
             AsyncImage(
-                model = image,
+                model = if (image.startsWith("http")) image.artworkAt(512) else image,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),

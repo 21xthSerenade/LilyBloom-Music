@@ -136,9 +136,14 @@ private val YT_UPGRADED_RENDITIONS = setOf("sddefault", "hq720", "maxresdefault"
 internal fun upgradeYouTubeThumbnail(url: String, px: Int): String {
     val match = YT_THUMB_NAME_REGEX.find(url) ?: return url
     val current = match.groupValues[1]
+    // A still is drawn cropped, so its height is the sharpness that counts:
+    // hqdefault is 480x360, sddefault 640x480, maxresdefault 1280x720. A row
+    // asking for 320px is sharp at hqdefault; sddefault only doubles the
+    // bytes on a weak signal, and a 480px card needs sddefault, not maxres.
     val target = when {
-        px >= 480 -> "maxresdefault"
-        px >= 240 -> "sddefault"
+        px > 480 -> "maxresdefault"
+        px > 360 -> "sddefault"
+        px > 180 -> "hqdefault"
         current in YT_UPGRADED_RENDITIONS -> "hqdefault"
         else -> return url
     }

@@ -47,6 +47,7 @@ object ArtworkPrefetch {
                     .size(px)
                     .apply {
                         extras.set(PREFETCH_KEY, true)
+                        extras.set(ArtworkPriority.KEY, ArtworkPriority.PREFETCH)
                         if (px == PLAYER_ART_PX) {
                             memoryCacheKeyExtra(
                                 PLAYER_ART_MEMORY_CACHE_KEY_EXTRA,

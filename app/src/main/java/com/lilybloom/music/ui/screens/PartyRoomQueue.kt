@@ -89,7 +89,7 @@ internal fun RoomQueue(state: ListenTogether.State) {
     LaunchedEffect(state.queue.items.map { it.thumbnailUrl }) {
         state.queue.items.mapNotNull { it.thumbnailUrl }.distinct().take(30).forEach { url ->
             context.imageLoader.enqueue(
-                ImageRequest.Builder(context).data(url.artworkAt(128)).build(),
+                ImageRequest.Builder(context).data(url.artworkAt(160)).build(),
             )
         }
     }

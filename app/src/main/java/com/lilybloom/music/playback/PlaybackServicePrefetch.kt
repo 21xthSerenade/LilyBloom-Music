@@ -287,7 +287,11 @@ internal fun PlaybackService.prefetchNeighbourArtwork(player: ExoPlayer) {
         .filter { it in 0 until player.mediaItemCount }
         .distinct()
         .map { player.getMediaItemAt(it).toSong() }
-    val key = neighbours.joinToString("|") { it.videoId }
+    // On a metered link the previous cover is a luxury: warm only the
+    // next track's, at prefetch class, so it never competes with rows.
+    val metered = AppSettings.meteredConnection.value == true
+    val warmed = if (metered) neighbours.take(1) else neighbours
+    val key = neighbours.joinToString("|") { it.videoId } + if (metered) "|metered" else ""
     if (key == artworkPrefetchKey) return
     artworkPrefetchKey = key
     artworkPrefetchJob?.cancel()
@@ -295,7 +299,7 @@ internal fun PlaybackService.prefetchNeighbourArtwork(player: ExoPlayer) {
     if (neighbours.isEmpty()) return
     artworkPrefetchJob = ArtworkPrefetch.enqueue(
         this,
-        neighbours.map { it.artworkAt(PLAYER_ART_PX) },
+        warmed.map { it.artworkAt(PLAYER_ART_PX) },
         PLAYER_ART_PX,
     )
     if (AppSettings.syncedLyrics.value) {

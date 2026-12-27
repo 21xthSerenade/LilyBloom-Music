@@ -22,6 +22,7 @@ import com.lilybloom.music.auth.AuthStore
 import com.lilybloom.music.data.DebugLog
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.ArtworkGateInterceptor
+import com.lilybloom.music.data.ArtworkSizingInterceptor
 import com.lilybloom.music.data.ThumbnailRetry
 import com.lilybloom.music.data.YouTubeThumbnailFallback
 import com.lilybloom.music.data.lyrics.LyricsTranslation
@@ -151,6 +152,10 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
     /** Coil's own transport, separate from [Http][com.lilybloom.music.data.Http]'s. */
     private val coilHttpClient: OkHttpClient by lazy {
         Http.transportClient.newBuilder()
+            // A cover that cannot land in 15s on a weak signal is not
+            // coming; fail it so the retry budget and the slot move on
+            // instead of one stalled thumbnail holding the gate.
+            .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .dispatcher(
                 okhttp3.Dispatcher().apply {
                     maxRequests = 24
@@ -179,6 +184,7 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
                 // failing covers stall every other thumbnail behind them.
                 add(YouTubeThumbnailFallback())
                 add(ThumbnailRetry())
+                add(ArtworkSizingInterceptor())
                 add(ArtworkGateInterceptor())
                 add(WebDavCoilAuth())
                 add(SmbCoverFetcher.Factory())

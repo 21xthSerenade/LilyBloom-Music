@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.PlaylistCoverStore
+import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.poster.loadPosterPhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -268,7 +269,11 @@ fun PlaylistCoverFlow(
                             )
                             if (currentModel != null) {
                                 AsyncImage(
-                                    model = currentModel,
+                                    model = if (currentModel.startsWith("http")) {
+                                        currentModel.artworkAt(512)
+                                    } else {
+                                        currentModel
+                                    },
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),

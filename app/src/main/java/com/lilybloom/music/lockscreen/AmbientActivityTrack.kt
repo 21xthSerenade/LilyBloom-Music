@@ -11,6 +11,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.lilybloom.music.R
+import com.lilybloom.music.data.ArtworkPriority
 import com.lilybloom.music.data.ArtworkSharpen
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
@@ -154,6 +155,7 @@ internal fun AmbientActivity.loadPendingArtwork(incoming: MediaWidgetSnapshot, s
                 PLAYER_ART_PX.toString(),
             )
             .allowHardware(false)
+            .apply { extras.set(ArtworkPriority.KEY, ArtworkPriority.AMBIENT) }
             .build()
         val bitmap = withContext(Dispatchers.IO) {
             val result = runCatching { loader.execute(request) }.getOrNull()

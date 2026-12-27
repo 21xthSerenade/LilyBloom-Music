@@ -70,7 +70,7 @@ internal fun QueueTrackRow(
     ) {
         if (thumbnailUrl != null) {
             AsyncImage(
-                model = thumbnailUrl.artworkAt(128),
+                model = thumbnailUrl.artworkAt(160),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),

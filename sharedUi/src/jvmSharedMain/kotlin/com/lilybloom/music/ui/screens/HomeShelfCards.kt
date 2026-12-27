@@ -162,7 +162,9 @@ fun VideoShelfCard(
                 .background(placeholderColor),
         ) {
             AsyncImage(
-                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                // 248dp wide is about 744px drawn at 3x; the 480px card
+                // rung drew this blurred. 768 covers it 1:1.
+                model = item.thumbnailUrl.artworkAt(768),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
