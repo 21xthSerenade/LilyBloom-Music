@@ -141,7 +141,7 @@ private fun RecentTrackRow(
     isPlaying: Boolean,
 ) {
     CompactTrackRow(
-        title = item.title,
+        title = localizeRemoteLabel(item.title),
         subtitle = item.subtitle,
         thumbnailUrl = item.thumbnailUrl,
         onClick = onClick,

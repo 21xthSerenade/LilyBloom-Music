@@ -357,4 +357,18 @@
     <string name="lyric_motion_save">儲存</string>
     <string name="version_audio">Audio</string>
     <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">印尼流行</string>
+    <string name="category_recap">回顧</string>
+    <string name="category_gaming">遊戲</string>
+    <string name="category_party">派對</string>
+    <string name="category_blues">藍調</string>
+    <string name="category_dangdut">Dangdut</string>
+    <string name="category_decades">年代</string>
+    <string name="category_indonesian_rock">印尼搖滾</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">流行</string>
+    <string name="category_reggae_caribbean">雷鬼與加勒比海</string>
+    <string name="category_thai">泰國音樂</string>
+    <string name="category_country_americana">鄉村與 Americana</string>
+    <string name="shelf_forever_favorites">永遠的最愛！</string>
 </resources>

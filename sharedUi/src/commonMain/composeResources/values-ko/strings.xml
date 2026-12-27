@@ -358,4 +358,18 @@
     <string name="lyric_motion_save">저장</string>
     <string name="version_audio">Audio</string>
     <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">인도네시아 팝</string>
+    <string name="category_recap">리캡</string>
+    <string name="category_gaming">게임</string>
+    <string name="category_party">파티</string>
+    <string name="category_blues">블루스</string>
+    <string name="category_dangdut">당둣</string>
+    <string name="category_decades">시대별</string>
+    <string name="category_indonesian_rock">인도네시아 록</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">팝</string>
+    <string name="category_reggae_caribbean">레게 &amp; 카리브해</string>
+    <string name="category_thai">태국 음악</string>
+    <string name="category_country_americana">컨트리와 아메리카나</string>
+    <string name="shelf_forever_favorites">영원한 즐겨찾기!</string>
 </resources>

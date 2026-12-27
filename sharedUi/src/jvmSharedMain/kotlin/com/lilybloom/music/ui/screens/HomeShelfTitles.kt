@@ -10,6 +10,8 @@ import java.util.Locale
 
 @Composable
 internal fun localizeShelfTitle(title: String): String {
+    val remote = localizeRemoteLabel(title)
+    if (remote != title) return remote
     val trimmed = title.trim()
     return when {
         trimmed.equals("Recents", ignoreCase = true) ||
@@ -176,4 +178,27 @@ internal fun localizeCardSubtitle(subtitle: String): String {
         }
     }
     return localizedParts.joinToString(delimiter)
+}
+
+/** Known server category and editorial labels, localized at the display boundary. */
+@Composable
+internal fun localizeRemoteLabel(title: String): String {
+    val normalized = title.trim().trim('!', '¡').trim().lowercase(Locale.ROOT)
+    return when (normalized) {
+        "indonesian pop", "pop indonesia" -> stringResource(Res.string.category_indonesian_pop)
+        "recap", "rekap" -> stringResource(Res.string.category_recap)
+        "gaming" -> stringResource(Res.string.category_gaming)
+        "party", "pesta" -> stringResource(Res.string.category_party)
+        "blues" -> stringResource(Res.string.category_blues)
+        "dangdut" -> stringResource(Res.string.category_dangdut)
+        "decades", "dekade" -> stringResource(Res.string.category_decades)
+        "indonesian rock", "rock indonesia" -> stringResource(Res.string.category_indonesian_rock)
+        "k-pop", "kpop" -> stringResource(Res.string.category_k_pop)
+        "pop" -> stringResource(Res.string.category_pop)
+        "reggae & caribbean", "reggae & karibia" -> stringResource(Res.string.category_reggae_caribbean)
+        "thai", "thailand" -> stringResource(Res.string.category_thai)
+        "country & americana" -> stringResource(Res.string.category_country_americana)
+        "favorit selamanya", "forever favorites" -> stringResource(Res.string.shelf_forever_favorites)
+        else -> title
+    }
 }

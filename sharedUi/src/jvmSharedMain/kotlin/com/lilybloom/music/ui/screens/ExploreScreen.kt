@@ -124,7 +124,7 @@ fun ExploreScreen(
                         sections.forEach { (section, categories) ->
                             item(key = "explore-section:${section.title}") {
                                 Text(
-                                    text = section.title.uppercase(),
+                                    text = localizeRemoteLabel(section.title).uppercase(),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -168,7 +168,7 @@ private fun MoodGenreEditorialRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = item.title,
+                text = localizeRemoteLabel(item.title),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontSize = 30.sp,
                     lineHeight = 34.sp,
@@ -237,7 +237,7 @@ fun MoodGenreSleeve(
                 .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .24f), .62f to Color.Transparent)),
         )
         Text(
-            text = item.title,
+            text = localizeRemoteLabel(item.title),
             style = titleStyle.copy(
                 shadow = Shadow(Color.Black.copy(alpha = .35f), offset = Offset(0f, 1f), blurRadius = 6f),
             ),

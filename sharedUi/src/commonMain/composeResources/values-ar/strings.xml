@@ -357,4 +357,18 @@
     <string name="lyric_motion_save">حفظ</string>
     <string name="version_audio">صوت</string>
     <string name="version_video">فيديو</string>
+    <string name="category_indonesian_pop">بوب إندونيسي</string>
+    <string name="category_recap">ملخص</string>
+    <string name="category_gaming">ألعاب</string>
+    <string name="category_party">حفلات</string>
+    <string name="category_blues">بلوز</string>
+    <string name="category_dangdut">دانغدوت</string>
+    <string name="category_decades">عقود</string>
+    <string name="category_indonesian_rock">روك إندونيسي</string>
+    <string name="category_k_pop">كي-بوب</string>
+    <string name="category_pop">بوب</string>
+    <string name="category_reggae_caribbean">ريغي وكاريبي</string>
+    <string name="category_thai">موسيقى تايلاندية</string>
+    <string name="category_country_americana">كانتري وأمريكانا</string>
+    <string name="shelf_forever_favorites">المفضلة إلى الأبد!</string>
 </resources>

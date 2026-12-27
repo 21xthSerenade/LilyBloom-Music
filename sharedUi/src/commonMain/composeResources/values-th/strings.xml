@@ -357,4 +357,18 @@
     <string name="lyric_motion_save">บันทึก</string>
     <string name="version_audio">Audio</string>
     <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">ป๊อปอินโดนีเซีย</string>
+    <string name="category_recap">สรุป</string>
+    <string name="category_gaming">เกม</string>
+    <string name="category_party">ปาร์ตี้</string>
+    <string name="category_blues">บลูส์</string>
+    <string name="category_dangdut">ดันดุต</string>
+    <string name="category_decades">ทศวรรษ</string>
+    <string name="category_indonesian_rock">ร็อกอินโดนีเซีย</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">ป๊อป</string>
+    <string name="category_reggae_caribbean">เร็กเก้และแคริบเบียน</string>
+    <string name="category_thai">เพลงไทย</string>
+    <string name="category_country_americana">คันทรีและอเมริกานา</string>
+    <string name="shelf_forever_favorites">รายการโปรดตลอดไป!</string>
 </resources>

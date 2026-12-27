@@ -264,7 +264,7 @@ private fun HomeChipRow(
     ) {
         itemsIndexed(chips, key = { index, chip -> "${chip.title}#$index" }) { _, chip ->
             HomeChipItem(
-                title = chip.title,
+                title = localizeRemoteLabel(chip.title),
                 selected = chip == selected,
                 onClick = {
                     if (HapticsSettings.enabled) {

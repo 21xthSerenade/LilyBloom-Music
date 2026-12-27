@@ -357,4 +357,18 @@
     <string name="lyric_motion_save">Enregistrer</string>
     <string name="version_audio">Audio</string>
     <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">Pop indonésienne</string>
+    <string name="category_recap">Récap</string>
+    <string name="category_gaming">Jeux vidéo</string>
+    <string name="category_party">Fête</string>
+    <string name="category_blues">Blues</string>
+    <string name="category_dangdut">Dangdut</string>
+    <string name="category_decades">Décennies</string>
+    <string name="category_indonesian_rock">Rock indonésien</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">Pop</string>
+    <string name="category_reggae_caribbean">Reggae et Caraïbes</string>
+    <string name="category_thai">Thaï</string>
+    <string name="category_country_americana">Country et Americana</string>
+    <string name="shelf_forever_favorites">Favoris pour toujours !</string>
 </resources>

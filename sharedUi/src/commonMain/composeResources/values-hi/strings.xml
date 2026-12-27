@@ -357,4 +357,18 @@
     <string name="lyric_motion_save">सहेजें</string>
     <string name="version_audio">Audio</string>
     <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">इंडोनेशियाई पॉप</string>
+    <string name="category_recap">रिकैप</string>
+    <string name="category_gaming">गेमिंग</string>
+    <string name="category_party">पार्टी</string>
+    <string name="category_blues">ब्लूज़</string>
+    <string name="category_dangdut">डांगडुट</string>
+    <string name="category_decades">दशक</string>
+    <string name="category_indonesian_rock">इंडोनेशियाई रॉक</string>
+    <string name="category_k_pop">के-पॉप</string>
+    <string name="category_pop">पॉप</string>
+    <string name="category_reggae_caribbean">रेगे और कैरिबियन</string>
+    <string name="category_thai">थाई</string>
+    <string name="category_country_americana">कंट्री और अमेरिकाना</string>
+    <string name="shelf_forever_favorites">हमेशा के पसंदीदा!</string>
 </resources>

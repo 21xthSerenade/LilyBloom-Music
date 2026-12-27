@@ -357,4 +357,18 @@
     <string name="lyric_motion_save">Сохранить</string>
     <string name="version_audio">Audio</string>
     <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">Индонезийский поп</string>
+    <string name="category_recap">Итоги</string>
+    <string name="category_gaming">Игры</string>
+    <string name="category_party">Вечеринка</string>
+    <string name="category_blues">Блюз</string>
+    <string name="category_dangdut">Дангдут</string>
+    <string name="category_decades">Десятилетия</string>
+    <string name="category_indonesian_rock">Индонезийский рок</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">Поп</string>
+    <string name="category_reggae_caribbean">Регги и Карибы</string>
+    <string name="category_thai">Тайская музыка</string>
+    <string name="category_country_americana">Кантри и американа</string>
+    <string name="shelf_forever_favorites">Любимое навсегда!</string>
 </resources>

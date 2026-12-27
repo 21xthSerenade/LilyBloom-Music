@@ -357,4 +357,18 @@
     <string name="lyric_motion_save">Opslaan</string>
     <string name="version_audio">Audio</string>
     <string name="version_video">Video</string>
+    <string name="category_indonesian_pop">Indonesische pop</string>
+    <string name="category_recap">Terugblik</string>
+    <string name="category_gaming">Gamen</string>
+    <string name="category_party">Feest</string>
+    <string name="category_blues">Blues</string>
+    <string name="category_dangdut">Dangdut</string>
+    <string name="category_decades">Decennia</string>
+    <string name="category_indonesian_rock">Indonesische rock</string>
+    <string name="category_k_pop">K-pop</string>
+    <string name="category_pop">Pop</string>
+    <string name="category_reggae_caribbean">Reggae &amp; Cariben</string>
+    <string name="category_thai">Thais</string>
+    <string name="category_country_americana">Country &amp; Americana</string>
+    <string name="shelf_forever_favorites">Voor altijd favoriet!</string>
 </resources>
