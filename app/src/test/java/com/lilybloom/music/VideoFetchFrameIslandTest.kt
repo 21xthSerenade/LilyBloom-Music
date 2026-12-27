@@ -547,7 +547,7 @@ class VideoFetchFrameIslandTest {
     }
 
     @Test
-    fun `buffer growth does not extend watchdog after decoder or ready`() {
+    fun `buffer growth extends decoder-only watchdog but not ready watchdog`() {
         // Decoder initialized, render deadline still running: wait for
         // the frame, not for more buffer.
         assertEquals(
@@ -557,9 +557,10 @@ class VideoFetchFrameIslandTest {
                 decoderInitialized = true, renderTimeoutExpired = false,
             ),
         )
-        // Render deadline expired: progressing buffer cannot extend it.
+        // Decoder-only deadline expired: progressing buffer earns a
+        // bounded extension while the seek range is still arriving.
         assertEquals(
-            WatchdogAction.StepDownCached,
+            WatchdogAction.Wait,
             watchdogAction(
                 true, 0, 0, hasNextCap = true, nextCapCached = true, ladderSize = 2,
                 decoderInitialized = true, renderTimeoutExpired = true,
