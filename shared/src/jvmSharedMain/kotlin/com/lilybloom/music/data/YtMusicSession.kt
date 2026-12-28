@@ -12,6 +12,9 @@ internal fun sessionKey(): String {
 
 internal fun missKey(videoId: String): String = "${sessionKey()}|$videoId"
 
+/** Positive video picks belong to the acting session that ranked them. */
+internal fun positiveVideoKey(videoId: String): String = missKey(videoId)
+
 /** Video misses are matcher-versioned: a matcher change revalidates them. */
 internal fun videoMissKey(videoId: String): String =
     "${missKey(videoId)}|video-matcher-$VIDEO_MATCHER_VERSION"

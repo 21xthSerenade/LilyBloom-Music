@@ -12,6 +12,10 @@ import com.lilybloom.music.data.model.ownVideoVersion
 import com.lilybloom.music.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
 
+/** Only views-backed evidence may cache or persist a video pick. */
+internal fun isCacheableVideoEvidence(evidence: String): Boolean =
+    evidence.substringAfterLast(':') in setOf("dominance", "views")
+
 internal fun YtMusicRepository.rememberPair(
     original: Song,
     counterpartId: String,
@@ -19,10 +23,10 @@ internal fun YtMusicRepository.rememberPair(
 ) {
     if (original.videoId == counterpartId) return
     val pair = original to counterpartId
-    versionPairs.put(original.videoId, pair, VERSION_CACHE_TTL_MS)
-    versionPairs.put(counterpartId, pair, VERSION_CACHE_TTL_MS)
+    versionPairs.put(positiveVideoKey(original.videoId), pair, VERSION_CACHE_TTL_MS)
+    versionPairs.put(positiveVideoKey(counterpartId), pair, VERSION_CACHE_TTL_MS)
     if (original.isVideo && recordOriginalRow) {
-        originalVideoRows.put(counterpartId, original, VERSION_CACHE_TTL_MS)
+        originalVideoRows.put(positiveVideoKey(counterpartId), original, VERSION_CACHE_TTL_MS)
     }
 }
 
@@ -197,6 +201,7 @@ internal fun selectVideoVersion(
         return selection.copy(
             source = if (selection.song.videoId == pairCandidate?.videoId) "pair" else "search",
             pairCandidateId = pairCandidate?.videoId,
+            cacheable = selection.reason in setOf("dominance", "views"),
         )
     }
     val fallbackPair = pair ?: return null

@@ -1,5 +1,6 @@
 package com.lilybloom.music.data
 
+import com.lilybloom.music.data.innertube.Innertube
 import com.lilybloom.music.data.model.Song
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -31,14 +32,14 @@ class OriginalVideoRowCacheTest {
     }
 
     @Test
-    fun officialVideoJoinsBothCaches() {
+    fun officialOriginalDoesNotJoinEvidenceCache() {
         val audio = song("audio-official-row", isVideo = false)
         val official = song("video-official-row", isVideo = true, official = true)
 
         YtMusicRepository.rememberVideoVersion(audio.videoId, official)
 
         assertEquals(official, YtMusicRepository.originalVideoRow(audio.videoId))
-        assertEquals(official, YtMusicRepository.cachedVideoVersion(audio.videoId))
+        assertNull(YtMusicRepository.cachedVideoVersion(audio.videoId))
     }
 
     @Test
@@ -109,5 +110,47 @@ class OfficialSourceCacheTest {
         YtMusicRepository.rememberResolvedVideoVersion(audio.videoId, officialSource)
         assertNull(YtMusicRepository.cachedVideoVersion(audio.videoId))
         assertNull(YtMusicRepository.cachedVideoEvidence(audio.videoId))
+    }
+}
+
+class VideoEvidenceCacheTest {
+    private fun song(id: String, isVideo: Boolean) = Song(
+        videoId = id,
+        title = "Song",
+        artist = "Artist",
+        thumbnailUrl = null,
+        isVideo = isVideo,
+        isOfficialMusicVideo = isVideo,
+    )
+
+    @Test
+    fun weakEvidenceIsCachedNowhere() {
+        val audio = song("audio-strict-row", isVideo = false)
+        val concert = song("video-strict-row", isVideo = true)
+        YtMusicRepository.rememberResolvedVideoVersion(
+            audio.videoId, concert, evidence = "search:strict",
+        )
+        assertNull(YtMusicRepository.cachedVideoVersion(audio.videoId))
+        assertNull(YtMusicRepository.versionPairFor(audio.videoId))
+        assertNull(YtMusicRepository.versionPairFor(concert.videoId))
+    }
+
+    @Test
+    fun positiveCacheIsSessionScoped() {
+        val audio = song("audio-session-row", isVideo = false)
+        val official = song("video-session-row", isVideo = true)
+        val previous = Innertube.cookie
+        try {
+            Innertube.cookie = "session-a"
+            YtMusicRepository.rememberResolvedVideoVersion(
+                audio.videoId, official, evidence = "search:dominance",
+            )
+            assertEquals(official, YtMusicRepository.cachedVideoVersion(audio.videoId))
+            Innertube.cookie = "session-b"
+            assertNull(YtMusicRepository.cachedVideoVersion(audio.videoId))
+            assertNull(YtMusicRepository.versionPairFor(audio.videoId))
+        } finally {
+            Innertube.cookie = previous
+        }
     }
 }

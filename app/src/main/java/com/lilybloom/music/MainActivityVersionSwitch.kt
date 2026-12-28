@@ -292,7 +292,10 @@ internal suspend fun PlaybackActions.switchToVideo(
 
         convertedFromAudio = song
         convertedVideoId = video.videoId
-        viewModel.rememberVersionPair(song, video.videoId)
+        val evidence = YtMusicRepository.cachedVideoEvidence(song.videoId)
+        if (evidence?.substringAfterLast(':') in setOf("dominance", "views")) {
+            viewModel.rememberVersionPair(song, video.videoId)
+        }
         TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
         // Declared Audio artwork rides onto the video row; the paired
         // MV thumbnail never overwrites it in Audio.
