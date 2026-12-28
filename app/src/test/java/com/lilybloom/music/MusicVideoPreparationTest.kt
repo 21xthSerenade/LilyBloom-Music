@@ -181,8 +181,8 @@ class MusicVideoSyncSettlingTest {
 class MusicVideoWatchdogQualityTest {
     @Test
     fun `watchdog extension needs usable buffered duration`() {
-        org.junit.Assert.assertFalse(usableBufferProgress(0L, 300L, 300L))
-        org.junit.Assert.assertFalse(usableBufferProgress(0L, 1_500L, 1_500L))
+        org.junit.Assert.assertFalse(usableBufferProgress(0L, 100L, 300L))
+        org.junit.Assert.assertTrue(usableBufferProgress(0L, 300L, 600L))
         org.junit.Assert.assertTrue(usableBufferProgress(0L, 2_500L, 2_500L))
     }
 

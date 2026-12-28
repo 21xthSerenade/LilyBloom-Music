@@ -60,7 +60,7 @@ class VideoWatchdogScheduleTest {
     @Test
     fun `progressing buffer extends decoder-only deadline but not ready deadline`() {
         assertEquals(
-            0L,
+            8_000L,
             watchdogWakeDelayMs(4_000L, 12_000L, 0L, 0L, null),
         )
         assertEquals(
