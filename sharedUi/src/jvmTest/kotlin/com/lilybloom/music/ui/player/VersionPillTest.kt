@@ -88,6 +88,14 @@ class VersionPillTest {
     }
 
     @Test
+    fun `artwork tap toggles unless pending or panel holds the pill`() {
+        assertFalse(versionPillTapShown(controlsShown = true, pending = false, panelOpen = false))
+        assertTrue(versionPillTapShown(controlsShown = false, pending = false, panelOpen = false))
+        assertTrue(versionPillTapShown(controlsShown = true, pending = true, panelOpen = false))
+        assertTrue(versionPillTapShown(controlsShown = true, pending = false, panelOpen = true))
+    }
+
+    @Test
     fun `auto-hide runs for settled audio and video without a panel`() {
         assertTrue(
             versionPillAutoHides(
