@@ -264,7 +264,11 @@ fun MusicVideoEngine.prefetch(videoId: String): kotlinx.coroutines.Job {
     if (currentPreparationAllowance() == MeteredPreparationAllowance.STOPPED) {
         return scope.launch { }
     }
-    val cap = capFor(videoId, ignoreMiniSurface = true)
+    val cap = if (preparationForeground) {
+        capFor(videoId, ignoreMiniSurface = true)
+    } else {
+        minOf(capFor(videoId, ignoreMiniSurface = true), BASE_VIDEO_HEIGHT)
+    }
     recordPreparation(
         VideoReadiness.CANDIDATE_FOUND,
         "video-candidate-found",
