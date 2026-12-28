@@ -153,6 +153,26 @@ class VideoWatchdogScheduleTest {
         assertTrue(explicitVideoReload(false, "mv", "mv", frameOn = false, ready = false))
         assertFalse(explicitVideoReload(false, "mv", "mv", frameOn = true, ready = true))
         assertFalse(explicitVideoReload(false, null, "mv", frameOn = false, ready = false))
+        assertFalse(
+            explicitVideoReload(
+                false, "mv", "mv", frameOn = false, ready = true,
+                attachmentAgeMs = 1_000L, watchdogActive = true,
+            ),
+        )
+        assertTrue(
+            explicitVideoReload(
+                false, "mv", "mv", frameOn = false, ready = true,
+                attachmentAgeMs = 4_000L, watchdogActive = true,
+            ),
+        )
+        assertEquals(
+            1_000L,
+            watchdogWakeDelayMs(
+                nowMs = 3_000L, firstFrameDeadlineMs = 4_000L, attachedAtMs = 0L,
+                decoderInitializedAtMs = 0L, readyToRenderAtMs = 3_000L,
+                reattachDeadlineMs = 4_000L,
+            ),
+        )
     }
 
     @Test

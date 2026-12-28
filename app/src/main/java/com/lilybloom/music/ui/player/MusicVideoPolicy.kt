@@ -147,6 +147,11 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
                 songVideoId = song.videoId,
                 frameOn = _frameOn.value != null,
                 ready = state == androidx.media3.common.Player.STATE_READY,
+                attachmentAgeMs = topSurface()?.let {
+                    android.os.SystemClock.elapsedRealtime() - it.attachedAtElapsedMs
+                } ?: Long.MAX_VALUE,
+                watchdogActive = watchdogJob?.isActive == true &&
+                    watchdogAttachmentId == topSurface()?.attachmentId,
             )
         ) {
             // Explicit tap on a dead source reloads at the Audio
@@ -370,7 +375,9 @@ internal fun watchdogWakeDelayMs(
     decoderInitializedAtMs: Long?,
     readyToRenderAtMs: Long?,
     extensionsUsed: Int = 0,
+    reattachDeadlineMs: Long? = null,
 ): Long {
+    if (reattachDeadlineMs != null) return (reattachDeadlineMs - nowMs).coerceAtLeast(0L)
     val renderDeadlineMs = renderFrameDeadlineMs(
         attachedAtMs,
         decoderInitializedAtMs,
@@ -403,8 +410,11 @@ internal fun explicitVideoReload(
     songVideoId: String,
     frameOn: Boolean,
     ready: Boolean,
+    attachmentAgeMs: Long = Long.MAX_VALUE,
+    watchdogActive: Boolean = false,
 ): Boolean = dead ||
-    (shownVideoId == songVideoId && !frameOn) ||
+    (shownVideoId == songVideoId && !frameOn &&
+        (!watchdogActive || attachmentAgeMs >= RENDER_FRAME_TIMEOUT_MS)) ||
     (shownVideoId != songVideoId && ready)
 
 internal fun watchdogAction(

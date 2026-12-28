@@ -593,6 +593,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                     readyToRenderGeneration == generation
                 },
                 extensionsUsed = extensions,
+                reattachDeadlineMs = firstFrameDeadlineMs.takeIf { reattachment },
             )
             if (wakeDelayMs > 0L) {
                 delay(wakeDelayMs)
