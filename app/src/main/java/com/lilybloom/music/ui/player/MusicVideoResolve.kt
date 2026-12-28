@@ -51,6 +51,22 @@ internal class SingleFlight<K, V>(private val scope: CoroutineScope) {
 
 private val videoResolverGate = Semaphore(2)
 
+/** A usable picture settles the ask; fallback runs only when none was found. */
+internal suspend fun <T> firstUsablePicture(
+    found: T?,
+    fallback: suspend () -> T?,
+): T? = found ?: fallback()
+
+/** A settled stream is reused for its ask instead of resolving again. */
+internal suspend fun <T> resolveSettledStream(
+    cached: T?,
+    store: (T) -> Unit,
+    fetch: suspend () -> T?,
+): T? {
+    if (cached != null) return cached
+    return fetch()?.also(store)
+}
+
 /**
  * [videoId]'s picture at [cap], fetched once however many askers arrive
  * while it is in flight: a prefetch started before the Video tap and the
@@ -75,12 +91,16 @@ internal fun MusicVideoEngine.resolveSingleFlight(
     }?.let { return it }
     val epoch = resolveEpoch
     return resolveInFlight.join(videoId to cap) {
-        videoResolverGate.withPermit {
-            resolve(videoId, cap)
-        }?.also { stream ->
-            if (epoch == resolveEpoch) {
-                val cacheCap = cacheCapForStream(stream.height, stream.heights, cap)
-                streams[videoId to cacheCap] = stream to System.currentTimeMillis()
+        resolveSettledStream(
+            cached = reusableCachedStream(videoId, cap),
+            store = { stream ->
+                if (epoch == resolveEpoch) {
+                    streams[videoId to cap] = stream to System.currentTimeMillis()
+                }
+            },
+        ) {
+            videoResolverGate.withPermit {
+                resolve(videoId, cap)
             }
         }
     }
@@ -113,47 +133,28 @@ internal suspend fun MusicVideoEngine.resolve(videoId: String, cap: Int): InnerT
                 officialVideoId = videoId,
                 cap = cap,
             )
-            if (streamHeightFitsCap(found.height, found.heights, cap)) return found
-            // A stream far below the cap while its rendition list
-            // offers a fitting height is not the format asked for:
-            // ask NewPipe before settling for the low stream.
-            if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) return found
-            TrackLog.w(
-                TAG,
-                "video: InnerTubeX height ${found.height}p below ${cap}p ask; asking NewPipe",
-                about = videoId,
-            )
-            val fallback = try {
-                StreamResolver.newPipeVideo(videoId, cap)
-            } catch (c: CancellationException) {
-                throw c
-            } catch (n: Exception) {
-                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
-                null
-            }
-            return when {
-                fallback == null -> found
-                streamHeightFitsCap(fallback.height, fallback.heights, cap) -> fallback
-                fallback.height > found.height -> fallback
-                else -> found
-            }
         }
-        if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) return null
-        recordPreparation(
-            VideoReadiness.RESOLVING_STREAM,
-            "resolver-attempt-start",
-            "path=newpipe cap=${cap}p",
-            officialVideoId = videoId,
-            cap = cap,
-        )
-        TrackLog.w(TAG, "video: InnerTubeX returned no picture; asking NewPipe", about = videoId)
-        try {
-            StreamResolver.newPipeVideo(videoId, cap)
-        } catch (c: CancellationException) {
-            throw c
-        } catch (n: Exception) {
-            TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
-            null
+        return firstUsablePicture(found) {
+            if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) {
+                null
+            } else {
+                recordPreparation(
+                    VideoReadiness.RESOLVING_STREAM,
+                    "resolver-attempt-start",
+                    "path=newpipe cap=${cap}p",
+                    officialVideoId = videoId,
+                    cap = cap,
+                )
+                TrackLog.w(TAG, "video: InnerTubeX returned no picture; asking NewPipe", about = videoId)
+                try {
+                    StreamResolver.newPipeVideo(videoId, cap)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (n: Exception) {
+                    TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+                    null
+                }
+            }
         }
     } catch (e: StreamResolveException) {
         // Every client InnerTubeX may take a picture from was turned away.

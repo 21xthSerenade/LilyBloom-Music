@@ -4,10 +4,10 @@ import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.fullPlayerCap
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
-import com.lilybloom.music.ui.player.cacheCapForStream
 import com.lilybloom.music.ui.player.canActivatePrepared
 import com.lilybloom.music.ui.player.reusableStreamCap
-import com.lilybloom.music.ui.player.streamHeightFitsCap
+import com.lilybloom.music.ui.player.firstUsablePicture
+import com.lilybloom.music.ui.player.resolveSettledStream
 import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
 import com.lilybloom.music.ui.player.shouldWarmVideoRange
 import com.lilybloom.music.ui.player.usableBufferProgress
@@ -161,15 +161,41 @@ class MusicVideoPreparedCapTest {
     }
 
     @Test
-    fun `low stream does not fill a higher cap`() {
-        val heights = listOf(144, 240, 360, 480, 720, 1080)
-        assertFalse(streamHeightFitsCap(144, heights, 480))
-        assertEquals(144, cacheCapForStream(144, heights, 480))
-        assertTrue(streamHeightFitsCap(480, heights, 480))
-        assertEquals(480, cacheCapForStream(480, heights, 480))
-        // A list topping out at 360 honestly fills the ask at 360.
-        assertTrue(streamHeightFitsCap(360, listOf(144, 240, 360), 480))
-        assertEquals(480, cacheCapForStream(360, listOf(144, 240, 360), 480))
+    fun `usable low stream settles without fallback and second ask reuses it`() = kotlinx.coroutines.test.runTest {
+        var fallbackCalls = 0
+        val found = firstUsablePicture(144) {
+            fallbackCalls++
+            480
+        }
+        assertEquals(144, found)
+        assertEquals(0, fallbackCalls)
+
+        val cache = mutableMapOf<Int, Int>()
+        var resolveCalls = 0
+        suspend fun ask(cap: Int): Int? = resolveSettledStream(
+            cached = cache[cap],
+            store = { stream -> cache[cap] = stream },
+        ) {
+            resolveCalls++
+            found
+        }
+
+        assertEquals(144, ask(480))
+        assertEquals(144, ask(480))
+        assertEquals(1, resolveCalls)
+        assertEquals(mapOf(480 to 144), cache)
+    }
+
+    @Test
+    fun `held and mini caps keep exact prepared ownership`() {
+        // A warm 480p source does not silently satisfy a held 1080p ask.
+        assertFalse(canActivatePrepared(480, 1080))
+        assertEquals(null, reusableStreamCap(listOf(480), 1080, true))
+        // A mini 144p source does not rise to the full 480p surface.
+        assertFalse(canActivatePrepared(144, 480))
+        assertEquals(480, reusableStreamCap(listOf(480), 480, true))
+        // The lone mini ask may reuse the settled 480p cache entry.
+        assertEquals(480, reusableStreamCap(listOf(480), 144, false))
     }
 }
 

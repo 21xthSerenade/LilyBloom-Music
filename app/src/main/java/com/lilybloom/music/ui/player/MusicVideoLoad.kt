@@ -518,11 +518,7 @@ internal fun MusicVideoEngine.reusableCachedStream(
     val freshCaps = streams.keys
         .filter { it.first == videoId }
         .map { it.second }
-        .filter { cachedCap ->
-            cachedStream(videoId, cachedCap)?.let { stream ->
-                streamHeightFitsCap(stream.height, stream.heights, cachedCap)
-            } == true
-        }
+        .filter { cachedStream(videoId, it) != null }
     val reuseCap = reusableStreamCap(
         freshCaps,
         cap,
