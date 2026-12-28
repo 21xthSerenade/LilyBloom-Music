@@ -32,6 +32,17 @@ class ViewCountParserTest {
     }
 
     @Test
+    fun nonBreakingSpaceTalliesParse() {
+        // Real Indonesian subtitles join the tally with U+00A0.
+        assertEquals(248_000_000L, parseViewCount("248\u00A0jt x ditonton"))
+        assertEquals(223_000_000L, parseViewCount("223\u00A0jt x ditonton"))
+        assertEquals(966_000_000L, parseViewCount("966\u00A0jt x ditonton"))
+        assertEquals(39_000_000L, parseViewCount("39\u202Fjt\u00A0x\u202Fditonton"))
+        assertEquals(14_000_000L, parseViewCount("14\u00A0jt x ditonton"))
+        assertEquals(78_000L, parseViewCount("78\u00A0rb x ditonton"))
+    }
+
+    @Test
     fun unknownTalliesStayUnknown() {
         assertNull(parseViewCount(null))
         assertNull(parseViewCount(""))
