@@ -261,6 +261,9 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
  * Video tap asks again and reports honestly.
  */
 fun MusicVideoEngine.prefetch(videoId: String): kotlinx.coroutines.Job {
+    if (currentPreparationAllowance() == MeteredPreparationAllowance.STOPPED) {
+        return scope.launch { }
+    }
     val cap = capFor(videoId, ignoreMiniSurface = true)
     recordPreparation(
         VideoReadiness.CANDIDATE_FOUND,
