@@ -1,6 +1,7 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.VideoPreparationSession
+import com.lilybloom.music.ui.player.fullPlayerCap
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
 import com.lilybloom.music.ui.player.reusableStreamCap
@@ -183,10 +184,9 @@ class MusicVideoWatchdogQualityTest {
 
     @Test
     fun `no automatic upgrade raises the locked cap`() {
-        val cap = com.lilybloom.music.ui.player::fullPlayerCap
-        org.junit.Assert.assertEquals(480, cap(null, null))
-        org.junit.Assert.assertEquals(1080, cap(1080, null))
-        org.junit.Assert.assertEquals(480, cap(null, 1080))
+        org.junit.Assert.assertEquals(480, fullPlayerCap(null, null))
+        org.junit.Assert.assertEquals(1080, fullPlayerCap(1080, null))
+        org.junit.Assert.assertEquals(480, fullPlayerCap(null, 1080))
     }
 }
 
