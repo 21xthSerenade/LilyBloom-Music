@@ -15,7 +15,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 internal data class VideoPreparationIdentity(
@@ -104,6 +103,8 @@ internal fun MusicVideoEngine.currentPreparationAllowance(): MeteredPreparationA
     )
 
 private var preparationAllowanceJob: Job? = null
+private var lastBackgroundAllowance: MeteredPreparationAllowance? = null
+private var preparationSuppressedAfterReversal = false
 
 internal fun isCurrentVideoPreparation(
     generation: Int,
@@ -167,6 +168,7 @@ internal fun MusicVideoEngine.onPlaybackTransition(
     preparationCandidate = null
     preparationCandidateUnavailable = null
     preparationForeground = false
+    preparationSuppressedAfterReversal = false
     if (currentPreparationAllowance() == MeteredPreparationAllowance.STOPPED) {
         recordPreparation(
             VideoReadiness.CANCELLED,
@@ -460,6 +462,11 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         )
         return
     }
+    if (allowance == MeteredPreparationAllowance.HEAD_ONLY &&
+        preparationSuppressedAfterReversal
+    ) {
+        return
+    }
     startEagerAlignment(
         generation,
         identity,
@@ -481,7 +488,11 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         return
     }
     preparationStreamVideoId = candidate.videoId
-    val cap = capFor(candidate.videoId, ignoreMiniSurface = true)
+    val cap = if (preparationForeground) {
+        capFor(candidate.videoId, ignoreMiniSurface = true)
+    } else {
+        minOf(capFor(candidate.videoId, ignoreMiniSurface = true), BASE_VIDEO_HEIGHT)
+    }
     preparationStreamJob = scope.launch {
         recordPreparation(
             VideoReadiness.RESOLVING_STREAM,
@@ -652,6 +663,11 @@ private fun MusicVideoEngine.resumeBackgroundPreparation() {
 /** Network or cellular-mode changes re-gate background work mid-song. */
 private fun MusicVideoEngine.ensurePreparationAllowanceWatcher() {
     if (preparationAllowanceJob?.isActive == true) return
+    lastBackgroundAllowance = meteredPreparationAllowance(
+        AppSettings.meteredConnection.value,
+        AppSettings.videoQualityCellular.value,
+        foreground = false,
+    )
     preparationAllowanceJob = scope.launch {
         combine(
             AppSettings.meteredConnection,
@@ -659,8 +675,9 @@ private fun MusicVideoEngine.ensurePreparationAllowanceWatcher() {
         ) { metered, mode ->
             meteredPreparationAllowance(metered, mode, foreground = false)
         }.distinctUntilChanged()
-            .drop(1)
             .collect { allowance ->
+                if (allowance == lastBackgroundAllowance) return@collect
+                lastBackgroundAllowance = allowance
                 if (preparationForeground) return@collect
                 cancelBackgroundPreparation(allowance, "allowance changed")
                 if (allowance != MeteredPreparationAllowance.STOPPED) {
@@ -748,7 +765,15 @@ internal fun MusicVideoEngine.stopPreparation(reason: String) {
 
 /** Video tap joins the running session and raises its priority. */
 internal fun MusicVideoEngine.onVideoTap(videoId: String) {
+    val candidate = preparationCandidate
+    val identity = preparationIdentity
+    if (identity == null ||
+        (identity.sourceVideoId != videoId && candidate?.videoId != videoId)
+    ) {
+        return
+    }
     preparationForeground = true
+    preparationSuppressedAfterReversal = false
     alignmentTappedVideoId = videoId
     recordPreparation(
         _preparation.value.readiness,
@@ -756,8 +781,6 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
         "join preparation session",
         officialVideoId = videoId,
     )
-    val candidate = preparationCandidate
-    val identity = preparationIdentity
     if (candidate != null && identity != null &&
         (candidate.videoId == videoId || identity.sourceVideoId == videoId)
     ) {
@@ -779,6 +802,7 @@ internal fun MusicVideoEngine.onAudioReversal() {
     alignmentTappedVideoId = null
     val allowance = currentPreparationAllowance()
     if (allowance != MeteredPreparationAllowance.FULL) {
+        preparationSuppressedAfterReversal = true
         preparationWarmJob?.cancel()
         preparationWarmJob = null
         oneTimeWarmJob?.cancel()
