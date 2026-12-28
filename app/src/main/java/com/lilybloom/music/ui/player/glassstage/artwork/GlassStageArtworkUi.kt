@@ -60,6 +60,7 @@ internal fun GlassStageArtwork(
     ink: Color,
     style: GlassStageStyle,
     videoControls: Boolean,
+    controlsHeld: Boolean = false,
     onVideoControlsChange: (Boolean) -> Unit,
     onSelectAudio: () -> Unit,
     onSelectVideo: () -> Unit,
@@ -108,7 +109,11 @@ internal fun GlassStageArtwork(
                     priority = 2,
                 )
             }
-            Box(Modifier.fillMaxSize().clickable { onVideoControlsChange(true) })
+            Box(Modifier.fillMaxSize().clickable {
+                onVideoControlsChange(
+                    if (versionPending || controlsHeld) true else !videoControls,
+                )
+            })
             val videoLoading = isVideo && pictureAllowed && !shownVideo &&
                 videoId !in videoUnavailable
             if (versionPending || videoLoading) {

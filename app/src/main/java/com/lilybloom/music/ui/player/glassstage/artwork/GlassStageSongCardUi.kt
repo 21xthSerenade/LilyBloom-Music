@@ -91,8 +91,8 @@ internal fun GlassStageSongCard(
     LaunchedEffect(versionPending, isVideo) {
         if (versionPending) videoControls = true
     }
-    // Pill and dots rest hidden in Audio and Video; one artwork tap
-    // brings them back for a few seconds.
+    // Pill and dots rest hidden in Audio and Video; artwork tap
+    // toggles them, auto-hide rests them again after a few seconds.
     var videoControlTouches by remember(song.videoId, song.queueEntryId) { mutableIntStateOf(0) }
     LaunchedEffect(isVideo, versionPending, videoControls, videoControlTouches, controlsHeld) {
         if (!versionPending && !controlsHeld && videoControls) {
@@ -141,6 +141,7 @@ internal fun GlassStageSongCard(
                 ink = ink,
                 style = style,
                 videoControls = videoControls,
+                controlsHeld = controlsHeld,
                 onVideoControlsChange = {
                     videoControls = it
                     videoControlTouches++
