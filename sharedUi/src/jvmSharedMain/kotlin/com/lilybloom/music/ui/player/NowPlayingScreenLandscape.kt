@@ -294,9 +294,8 @@ internal fun NowPlayingLandscape(
                         // Panel-close tap only exists while a panel is open,
                         // as in Portrait: a disabled clickable still consumes
                         // the down event, which starves the long-press
-                        // detector (it requires an unconsumed down) and made
-                        // the mode sheet unreachable from Classic. Long-press
-                        // stays innermost so it sees the down first.
+                        // detector (it requires an unconsumed down). The
+                        // overlay below is the one tap/long-press owner.
                         .then(
                             if (panelOpen) {
                                 Modifier.clickable(
@@ -309,8 +308,7 @@ internal fun NowPlayingLandscape(
                             } else {
                                 Modifier
                             },
-                        )
-                        .then(artworkLongPressGesture),
+                        ),
                 ) {
                     if (videoMode) {
                         WhileShown({ !docking() }) {
@@ -331,21 +329,22 @@ internal fun NowPlayingLandscape(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 if (!panelOpen) {
-                                    // Tap brings the pill back, as in Glass
-                                    // Stage. The artwork's own detector owns
-                                    // long-press for the mode sheet; this
-                                    // no-op only stops a held tap from also
-                                    // toggling the pill on release.
+                                    // One detector owns tap and long-press:
+                                    // tap toggles the pill, long-press opens
+                                    // the mode sheet.
                                     Box(
                                         Modifier
                                             .fillMaxSize()
-                                            .pointerInput(song.videoId, song.queueEntryId) {
+                                            .pointerInput(song.videoId, song.queueEntryId, versionPending, showVideoQuality) {
                                                 detectTapGestures(
                                                     onTap = {
-                                                        versionPillShown = true
+                                                        versionPillShown = versionPillTapShown(
+                                                            versionPillShown, versionPending,
+                                                            showVideoQuality,
+                                                        )
                                                         versionPillTouches++
                                                     },
-                                                    onLongPress = {},
+                                                    onLongPress = { onArtworkLongPress() },
                                                 )
                                             },
                                     )
@@ -376,13 +375,16 @@ internal fun NowPlayingLandscape(
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .pointerInput(song.videoId, song.queueEntryId) {
+                                .pointerInput(song.videoId, song.queueEntryId, versionPending, showVideoQuality) {
                                     detectTapGestures(
                                         onTap = {
-                                            versionPillShown = true
+                                            versionPillShown = versionPillTapShown(
+                                                versionPillShown, versionPending,
+                                                showVideoQuality,
+                                            )
                                             versionPillTouches++
                                         },
-                                        onLongPress = {},
+                                        onLongPress = { onArtworkLongPress() },
                                     )
                                 },
                         )

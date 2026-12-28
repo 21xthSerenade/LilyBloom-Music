@@ -64,6 +64,13 @@ internal fun versionPillVisible(
     pending: Boolean,
 ): Boolean = controlsShown || pending
 
+/** Artwork tap toggles the pill; pending or an open panel holds it up. */
+internal fun versionPillTapShown(
+    controlsShown: Boolean,
+    pending: Boolean,
+    panelOpen: Boolean,
+): Boolean = if (pending || panelOpen) true else !controlsShown
+
 /** Auto-hide runs for a settled picture with no panel up, in either mode. */
 internal fun versionPillAutoHides(
     videoMode: Boolean,
