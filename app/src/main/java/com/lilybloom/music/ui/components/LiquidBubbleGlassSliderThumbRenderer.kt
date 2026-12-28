@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -112,8 +113,8 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
     val quality = GlassGovernor.quality
     val dispersion = when {
         quality <= 0 -> 0f
-        weakTier -> GlassGovernor.dispersion() * 0.5f
-        else -> GlassGovernor.dispersion()
+        weakTier -> GlassGovernor.dispersion() * 1.5f
+        else -> GlassGovernor.dispersion() * 3f
     }
     val backdropScale = when {
         glassPerformance -> 0.65f
@@ -128,12 +129,7 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
         quality == 1 -> 32L
         else -> 16L
     }
-    val glassAlpha = if (lightTheme) 0.50f else 0.18f
-    val rimColor = if (lightTheme) {
-        Color.Black.copy(alpha = 0.30f * press)
-    } else {
-        Color.White.copy(alpha = 0.45f * press)
-    }
+    val glassAlpha = if (lightTheme) 0.38f else 0.10f
     val effects: BackdropEffectScope.() -> Unit = {
         if (runtimeShaderAvailable && !glassPerformance) {
             qwea0Lens(
@@ -173,8 +169,8 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
         }
     }
 
-    val pillWidth = 18.dp + 16.dp * press
-    val pillHeight = 18.dp + 4.dp * press
+    val pillWidth = 18.dp + 10.dp * press
+    val pillHeight = 18.dp + 5.dp * press
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
@@ -198,9 +194,16 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
                     cornerRadius = radius,
                 )
                 drawRoundRect(
-                    color = rimColor,
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFF7CFF6B),
+                            Color(0xFF4DD8FF), Color(0xFF7B61FF), Color(0xFFFF5F6D),
+                        ),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                    ),
+                    alpha = 0.85f * press,
                     cornerRadius = radius,
-                    style = Stroke(width = 0.85.dp.toPx()),
+                    style = Stroke(width = 1.25.dp.toPx()),
                 )
             }
         }

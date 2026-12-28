@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -96,7 +97,7 @@ internal fun GlassSelectionPill(
     val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
             if (glassPerformance) fillColor
-            else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
+            else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material) * 0.55f)
         }
     }
     val shapeLambda = remember(shape) { { shape } }
@@ -111,7 +112,7 @@ internal fun GlassSelectionPill(
                         refract = LENS_AMOUNT.toPx() * motion.material,
                         // Use the same governor-controlled dispersion as the app's
                         // other QWEA0 glass surfaces; zero here removed the spectral rim.
-                        dispersion = if (weakTier) GlassGovernor.dispersion() * 0.5f else GlassGovernor.dispersion(),
+                        dispersion = (if (weakTier) GlassGovernor.dispersion() * 1.5f else GlassGovernor.dispersion() * 3f) * motion.material,
                         lightDir = GlassLight.dir,
                         specStrength = 1.2f * motion.material,
                         adaptiveTint = false,
@@ -163,14 +164,19 @@ internal fun GlassSelectionPill(
                 },
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
             )
+            // Spectral rim: dispersion over a near-uniform bar is
+            // invisible on its own, so the edge carries the spectrum.
             drawRoundRect(
-                color = if (lightTheme) {
-                    Color.Black.copy(alpha = 0.30f * material)
-                } else {
-                    Color.White.copy(alpha = 0.45f * material)
-                },
+                brush = Brush.sweepGradient(
+                    colors = listOf(
+                        Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFF7CFF6B),
+                        Color(0xFF4DD8FF), Color(0xFF7B61FF), Color(0xFFFF5F6D),
+                    ),
+                    center = Offset(size.width / 2f, size.height / 2f),
+                ),
+                alpha = 0.85f * material,
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-                style = Stroke(width = 1.dp.toPx()),
+                style = Stroke(width = 1.5.dp.toPx()),
             )
         }
     }
