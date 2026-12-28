@@ -270,7 +270,7 @@ internal fun QueuePlaybackControls(
 @Composable
 fun QueueCampurPill(checked: Boolean, enabled: Boolean, onToggle: () -> Unit, modifier: Modifier) {
     QueuePlaybackPill(
-        icon = LilyBloomIcons.QueueAutoMix,
+        icon = LilyBloomIcons.QueueCampur,
         label = stringResource(Res.string.queue_campur),
         state = stringResource(if (checked) Res.string.queue_campur_on else Res.string.queue_campur_off),
         active = checked,

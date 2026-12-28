@@ -186,6 +186,25 @@ internal object LilyBloomPlaybackIcons {
         }.build()
     }
 
+    /** Crossfade envelope: bars fall then rise, for the queue's Campur control. */
+    internal val QueueCampur: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "bc_queue_campur",
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            path(stroke = stroke, strokeLineWidth = STROKE, strokeLineCap = StrokeCap.Round) {
+                for ((x, half) in listOf(
+                    4f to 6f, 7f to 4f, 10f to 2f,
+                    14f to 2f, 17f to 4f, 20f to 6f,
+                )) {
+                    moveTo(x, 12f - half)
+                    lineTo(x, 12f + half)
+                }
+            }
+        }.build()
+    }
+
     /** AirPlay: three open rings over a solid triangle. */
     val AirPlay: ImageVector by lazy {
         ImageVector.Builder(

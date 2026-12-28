@@ -52,6 +52,9 @@ object LilyBloomIcons {
     /** Outlined disc behind a solid disc with a center hole, for the queue's AutoMix control. */
     internal val QueueAutoMix: ImageVector get() = LilyBloomPlaybackIcons.QueueAutoMix
 
+    /** Crossfade envelope, for the queue's Campur control. */
+    internal val QueueCampur: ImageVector get() = LilyBloomPlaybackIcons.QueueCampur
+
     /** Beamed pair of notes, for instrumental stretches in the lyrics. */
     val MusicNote: ImageVector get() = LilyBloomMusicIcons.MusicNote
 
