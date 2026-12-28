@@ -52,8 +52,7 @@ private val INDONESIAN_VIEW_WORDS = listOf("ditonton", "penayangan", "pemutaran"
 
 /** The number and unit directly before the tally word. */
 private val VIEW_TALLY = Regex(
-    """([\d][\d.,]*)[\s\u00A0\u202F]*(rb|jt|ribu|juta|miliar|triliun|[kmbt])?""" +
-        """[\s\u00A0\u202F]*(?:x[\s\u00A0\u202F]*)?""" +
+    """([\d][\d.,]*)\s*(rb|jt|ribu|juta|miliar|triliun|[kmbt])?\s*(?:x\s*)?""" +
         """(?:views?|plays?|ditonton|penayangan|pemutaran)\b""",
 )
 

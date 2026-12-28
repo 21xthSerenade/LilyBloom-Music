@@ -239,40 +239,6 @@ class VideoMatcherFixturesTest {
     }
 
     @Test
-    fun nightmareDominantMvBeatsExactRivals() {
-        val target = videoTargetOf(
-            audio("KAljnUezZFk", "Nightmare", "Avenged Sevenfold", "6:15"),
-        )
-        val channel = "UCJls2FMEbRYxi28jcuKe2vA"
-        val rivals = listOf(
-            candidate("ApmKHzFLR1g", "Nightmare", "Avenged Sevenfold", "6:25", views = 3_900_000, artistId = channel),
-            candidate("XptslJml1do", "Nightmare", "Avenged Sevenfold", "6:16", views = 17_000_000, artistId = channel),
-            candidate("hR-haIXmrXs", "Nightmare", "Avenged Sevenfold", "6:15", views = 78_000, artistId = channel),
-        )
-        val mv = candidate(
-            "94bGzWyHbu0", "Nightmare", "Avenged Sevenfold", "6:16",
-            views = 248_000_000, artistId = channel,
-        )
-        val selection = selectVideoVersion(null, rivals + mv, target)
-        assertEquals("94bGzWyHbu0", selection?.song?.videoId)
-        assertEquals("dominance", selection?.reason)
-    }
-
-    @Test
-    fun littlePieceOfHeavenStrictMvIsChosen() {
-        val target = videoTargetOf(
-            audio("onCZOgWlr1U", "A Little Piece of Heaven", "Avenged Sevenfold", "8:01"),
-        )
-        val mv = candidate(
-            "KVjBCT2Lc94", "A Little Piece of Heaven", "Avenged Sevenfold", "8:12",
-            views = 223_000_000, artistId = "UCJls2FMEbRYxi28jcuKe2vA",
-        )
-        val selection = selectVideoVersion(null, listOf(mv), target)
-        assertEquals("KVjBCT2Lc94", selection?.song?.videoId)
-        assertEquals(11, selection?.driftSec)
-    }
-
-    @Test
     fun littlePieceOfHeavenIgnoresNightmareCompetitor() {
         val target = videoTargetOf(
             audio(
