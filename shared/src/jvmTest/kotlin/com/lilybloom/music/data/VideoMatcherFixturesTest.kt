@@ -182,6 +182,22 @@ class VideoMatcherFixturesTest {
     }
 
     @Test
+    fun eillPairWithUnknownTallyDoesNotVetoStrictMv() {
+        val target = videoTargetOf(audio("audioEill", "フィナーレ。", "eill", "4:03"))
+        val channel = "UC4iNFY-sJX359rLWBIZkUbw"
+        val pianoPair = candidate(
+            "xBqkJOTz6C0", "フィナーレ。", "eill", "4:45",
+            views = null, artistId = channel,
+        )
+        val mv = candidate(
+            "1lYb9nLO_FY", "フィナーレ。 - Finale.", "eill", "4:03",
+            views = 39_000_000, artistId = channel,
+        )
+        val selection = selectVideoVersion(pianoPair, listOf(mv), target)
+        assertEquals("1lYb9nLO_FY", selection?.song?.videoId)
+    }
+
+    @Test
     fun seizeFanLyricVideoNeverWinsOnViews() {
         val target = videoTargetOf(
             audio("audioSeize", "Seize the Day", "Avenged Sevenfold", "5:32"),

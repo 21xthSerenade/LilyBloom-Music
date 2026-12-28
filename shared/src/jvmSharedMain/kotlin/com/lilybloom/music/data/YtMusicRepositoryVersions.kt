@@ -234,9 +234,17 @@ private fun dominatesPair(selection: VideoSelection, pair: Song): Boolean {
     if (selection.reason !in setOf("dominance", "strict", "views")) return false
     val views = selection.song.viewCount ?: return false
     val pairViews = pair.viewCount
-        ?: return selection.reason in setOf("dominance", "views") &&
-            views >= 1_000_000L
-    return views >= pairViews * 2
+    if (pairViews != null) return views >= pairViews * 2
+    // Pair tally unknown and the pair absent from search (else the
+    // merge would have filled it): unknown is not unbeatable. The
+    // selection must dominate every known exact rival, or be a
+    // tight-drift strict pick with no known exact rival at all.
+    val competitorMax = selection.competitorMaxViewCount
+    return if (competitorMax != null) {
+        views >= competitorMax * 2
+    } else {
+        selection.reason == "strict" && (selection.driftSec ?: Int.MAX_VALUE) <= 3
+    }
 }
 
 private fun driftSecOf(candidate: Song, target: TrackMatcher.Target): Int? {
