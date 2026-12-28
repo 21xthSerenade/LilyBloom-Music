@@ -161,7 +161,7 @@ class MusicVideoPreparedCapTest {
     }
 
     @Test
-    fun `usable low stream settles without fallback and second ask reuses it`() = kotlinx.coroutines.test.runTest {
+    fun `usable low stream settles without fallback and second ask reuses it`() = kotlinx.coroutines.runBlocking {
         var fallbackCalls = 0
         val found = firstUsablePicture(144) {
             fallbackCalls++
