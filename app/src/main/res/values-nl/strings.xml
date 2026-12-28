@@ -272,7 +272,7 @@
     <string name="video_quality_data_saver">Databesparing</string>
     <string name="video_quality_mobile_subtitle">Kies een vaste videomodus voor mobiele data.</string>
     <string name="video_quality_wifi_subtitle">Kies een vaste videomodus voor Wi-Fi.</string>
-    <string name="video_quality_high_detail">Volledige 720p-voorbereiding voordat je op Video tikt; vast op 720p, gebruikt de meeste data</string>
+    <string name="video_quality_high_detail">Volledige 480p-voorbereiding voordat je op Video tikt; vast op 480p, gebruikt de meeste data</string>
     <string name="video_quality_medium_detail">Volledige 480p-voorbereiding voordat je op Video tikt; vast op 480p</string>
     <string name="video_quality_data_saver_detail">Gedeeltelijke 480p-voorbereiding voordat je op Video tikt; de rest gaat verder bij het openen</string>
     <string name="video_quality_off_detail">Geen voorbereiding voordat je op Video tikt; daarna vast op 480p</string>
@@ -283,7 +283,7 @@
     <string name="video_quality_prompt_off_detail">Geen voorbereiding voor tikken · vast 480p</string>
     <string name="video_quality_prompt_data_saver_detail">Gedeeltelijke voorbereiding · vast 480p</string>
     <string name="video_quality_prompt_medium_detail">Volledige voorbereiding · vast 480p</string>
-    <string name="video_quality_prompt_high_detail">Volledige voorbereiding · vast 720p, meeste data</string>
+    <string name="video_quality_prompt_high_detail">Volledige voorbereiding · vast 480p, meeste data</string>
     <string name="playback">Afspelen</string>
     <string name="appearance">Weergave</string>
     <string name="storage">Opslag</string>

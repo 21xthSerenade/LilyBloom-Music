@@ -234,7 +234,7 @@
     <string name="video_quality_data_saver">Tiết kiệm dữ liệu</string>
     <string name="video_quality_mobile_subtitle">Chọn chế độ video cố định cho dữ liệu di động.</string>
     <string name="video_quality_wifi_subtitle">Chọn chế độ video cố định cho Wi-Fi.</string>
-    <string name="video_quality_high_detail">Chuẩn bị đầy đủ 720p trước khi chạm Video; cố định ở 720p, dùng nhiều dữ liệu nhất</string>
+    <string name="video_quality_high_detail">Chuẩn bị đầy đủ 480p trước khi chạm Video; cố định ở 480p, dùng nhiều dữ liệu nhất</string>
     <string name="video_quality_medium_detail">Chuẩn bị đầy đủ 480p trước khi chạm Video; cố định ở 480p</string>
     <string name="video_quality_data_saver_detail">Chuẩn bị một phần 480p trước khi chạm Video; phần còn lại tiếp tục khi mở video</string>
     <string name="video_quality_off_detail">Không chuẩn bị trước khi chạm Video; sau đó cố định ở 480p</string>
@@ -245,7 +245,7 @@
     <string name="video_quality_prompt_off_detail">Không chuẩn bị trước khi chạm · cố định 480p</string>
     <string name="video_quality_prompt_data_saver_detail">Chuẩn bị một phần · cố định 480p</string>
     <string name="video_quality_prompt_medium_detail">Chuẩn bị đầy đủ · cố định 480p</string>
-    <string name="video_quality_prompt_high_detail">Chuẩn bị đầy đủ · cố định 720p, nhiều dữ liệu nhất</string>
+    <string name="video_quality_prompt_high_detail">Chuẩn bị đầy đủ · cố định 480p, nhiều dữ liệu nhất</string>
     <string name="playback">Phát nhạc</string>
     <string name="appearance">Giao diện</string>
     <string name="storage">Bộ nhớ</string>

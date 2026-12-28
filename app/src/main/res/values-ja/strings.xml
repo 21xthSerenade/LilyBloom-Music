@@ -208,7 +208,7 @@
     <string name="video_quality_data_saver">データ節約</string>
     <string name="video_quality_mobile_subtitle">モバイルデータ用の固定動画モードを選択してください。</string>
     <string name="video_quality_wifi_subtitle">Wi-Fi用の固定動画モードを選択してください。</string>
-    <string name="video_quality_high_detail">動画をタップする前に720pを完全に準備します。720p固定で、データ使用量は最大です</string>
+    <string name="video_quality_high_detail">動画をタップする前に480pを完全に準備します。480p固定で、データ使用量は最大です</string>
     <string name="video_quality_medium_detail">動画をタップする前に480pを完全に準備します。480p固定です</string>
     <string name="video_quality_data_saver_detail">動画をタップする前に480pを一部準備します。残りは動画を開いたときに続きます</string>
     <string name="video_quality_off_detail">動画をタップする前は準備しません。その後は480p固定です</string>
@@ -219,7 +219,7 @@
     <string name="video_quality_prompt_off_detail">タップ前の準備なし · 480p固定</string>
     <string name="video_quality_prompt_data_saver_detail">一部準備 · 480p固定</string>
     <string name="video_quality_prompt_medium_detail">完全準備 · 480p固定</string>
-    <string name="video_quality_prompt_high_detail">完全準備 · 720p固定、データ使用量最大</string>
+    <string name="video_quality_prompt_high_detail">完全準備 · 480p固定、データ使用量最大</string>
     <string name="playback">再生</string>
     <string name="appearance">外観</string>
     <string name="storage">ストレージ</string>

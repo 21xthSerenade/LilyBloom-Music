@@ -208,7 +208,7 @@
     <string name="video_quality_data_saver">Hemat</string>
     <string name="video_quality_mobile_subtitle">Pilih mode Video tetap untuk data seluler.</string>
     <string name="video_quality_wifi_subtitle">Pilih mode Video tetap untuk Wi-Fi.</string>
-    <string name="video_quality_high_detail">Penyangga penuh 720p sebelum Video dipilih; tetap pada 720p, penggunaan kuota tertinggi</string>
+    <string name="video_quality_high_detail">Penyangga penuh 480p sebelum Video dipilih; tetap pada 480p, penggunaan kuota tertinggi</string>
     <string name="video_quality_medium_detail">Penyangga penuh 480p sebelum Video dipilih; tetap pada 480p</string>
     <string name="video_quality_data_saver_detail">Penyangga sebagian 480p sebelum Video dipilih; sisanya dilanjutkan saat Video dibuka</string>
     <string name="video_quality_off_detail">Tidak ada penyangga sebelum Video dipilih; kemudian tetap pada 480p</string>
@@ -219,7 +219,7 @@
     <string name="video_quality_prompt_off_detail">Tanpa penyangga sebelum dipilih · tetap 480p</string>
     <string name="video_quality_prompt_data_saver_detail">Penyangga sebagian · tetap 480p</string>
     <string name="video_quality_prompt_medium_detail">Penyangga penuh · tetap 480p</string>
-    <string name="video_quality_prompt_high_detail">Penyangga penuh · tetap 720p, kuota tertinggi</string>
+    <string name="video_quality_prompt_high_detail">Penyangga penuh · tetap 480p, kuota tertinggi</string>
     <string name="playback">Pemutaran</string>
     <string name="appearance">Tampilan</string>
     <string name="storage">Penyimpanan</string>

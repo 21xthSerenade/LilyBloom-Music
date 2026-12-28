@@ -223,7 +223,7 @@
     <string name="video_quality_data_saver">Экономия данных</string>
     <string name="video_quality_mobile_subtitle">Выберите фиксированный режим видео для мобильных данных.</string>
     <string name="video_quality_wifi_subtitle">Выберите фиксированный режим видео для Wi-Fi.</string>
-    <string name="video_quality_high_detail">Полная подготовка 720p до нажатия «Видео»; фиксировано на 720p, расходует больше всего данных</string>
+    <string name="video_quality_high_detail">Полная подготовка 480p до нажатия «Видео»; фиксировано на 480p, расходует больше всего данных</string>
     <string name="video_quality_medium_detail">Полная подготовка 480p до нажатия «Видео»; фиксировано на 480p</string>
     <string name="video_quality_data_saver_detail">Частичная подготовка 480p до нажатия «Видео»; остальное продолжается при открытии</string>
     <string name="video_quality_off_detail">Без подготовки до нажатия «Видео»; затем фиксировано на 480p</string>
@@ -234,7 +234,7 @@
     <string name="video_quality_prompt_off_detail">Без подготовки до нажатия · фиксировано 480p</string>
     <string name="video_quality_prompt_data_saver_detail">Частичная подготовка · фиксировано 480p</string>
     <string name="video_quality_prompt_medium_detail">Полная подготовка · фиксировано 480p</string>
-    <string name="video_quality_prompt_high_detail">Полная подготовка · фиксировано 720p, больше всего данных</string>
+    <string name="video_quality_prompt_high_detail">Полная подготовка · фиксировано 480p, больше всего данных</string>
     <string name="playback">Воспроизведение</string>
     <string name="appearance">Внешний вид</string>
     <string name="storage">Хранилище</string>

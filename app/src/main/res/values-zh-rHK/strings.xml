@@ -208,7 +208,7 @@
     <string name="video_quality_data_saver">節省數據</string>
     <string name="video_quality_mobile_subtitle">為流動數據選擇固定的影片模式。</string>
     <string name="video_quality_wifi_subtitle">為 Wi-Fi 選擇固定的影片模式。</string>
-    <string name="video_quality_high_detail">點按「影片」前完整準備 720p；固定為 720p，數據使用量最高</string>
+    <string name="video_quality_high_detail">點按「影片」前完整準備 480p；固定為 480p，數據使用量最高</string>
     <string name="video_quality_medium_detail">點按「影片」前完整準備 480p；固定為 480p</string>
     <string name="video_quality_data_saver_detail">點按「影片」前部分準備 480p；其餘內容在開啟影片時繼續</string>
     <string name="video_quality_off_detail">點按「影片」前不準備；之後固定為 480p</string>
@@ -219,7 +219,7 @@
     <string name="video_quality_prompt_off_detail">點按前不準備 · 固定 480p</string>
     <string name="video_quality_prompt_data_saver_detail">部分準備 · 固定 480p</string>
     <string name="video_quality_prompt_medium_detail">完整準備 · 固定 480p</string>
-    <string name="video_quality_prompt_high_detail">完整準備 · 固定 720p，數據使用量最高</string>
+    <string name="video_quality_prompt_high_detail">完整準備 · 固定 480p，數據使用量最高</string>
     <string name="playback">播放</string>
     <string name="appearance">外觀</string>
     <string name="storage">儲存空間</string>

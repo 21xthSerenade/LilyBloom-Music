@@ -218,7 +218,7 @@
     <string name="video_quality_data_saver">Économie de données</string>
     <string name="video_quality_mobile_subtitle">Choisissez un mode vidéo fixe pour les données mobiles.</string>
     <string name="video_quality_wifi_subtitle">Choisissez un mode vidéo fixe pour le Wi-Fi.</string>
-    <string name="video_quality_high_detail">Préparation complète en 720p avant de toucher Vidéo ; fixe à 720p, consomme le plus de données</string>
+    <string name="video_quality_high_detail">Préparation complète en 480p avant de toucher Vidéo ; fixe à 480p, consomme le plus de données</string>
     <string name="video_quality_medium_detail">Préparation complète en 480p avant de toucher Vidéo ; fixe à 480p</string>
     <string name="video_quality_data_saver_detail">Préparation partielle en 480p avant de toucher Vidéo ; le reste continue à l’ouverture</string>
     <string name="video_quality_off_detail">Aucune préparation avant de toucher Vidéo ; ensuite fixe à 480p</string>
@@ -229,7 +229,7 @@
     <string name="video_quality_prompt_off_detail">Aucune préparation avant l’appui · fixe 480p</string>
     <string name="video_quality_prompt_data_saver_detail">Préparation partielle · fixe 480p</string>
     <string name="video_quality_prompt_medium_detail">Préparation complète · fixe 480p</string>
-    <string name="video_quality_prompt_high_detail">Préparation complète · fixe 720p, plus de données</string>
+    <string name="video_quality_prompt_high_detail">Préparation complète · fixe 480p, plus de données</string>
     <string name="playback">Lecture</string>
     <string name="appearance">Apparence</string>
     <string name="storage">Stockage</string>

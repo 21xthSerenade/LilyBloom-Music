@@ -266,7 +266,7 @@
     <string name="video_quality_data_saver">Datasparande</string>
     <string name="video_quality_mobile_subtitle">Välj ett fast videoläge för mobildata.</string>
     <string name="video_quality_wifi_subtitle">Välj ett fast videoläge för Wi-Fi.</string>
-    <string name="video_quality_high_detail">Fullständig 720p-förberedelse innan du trycker på Video; fast på 720p, använder mest data</string>
+    <string name="video_quality_high_detail">Fullständig 480p-förberedelse innan du trycker på Video; fast på 480p, använder mest data</string>
     <string name="video_quality_medium_detail">Fullständig 480p-förberedelse innan du trycker på Video; fast på 480p</string>
     <string name="video_quality_data_saver_detail">Delvis 480p-förberedelse innan du trycker på Video; resten fortsätter när videon öppnas</string>
     <string name="video_quality_off_detail">Ingen förberedelse innan du trycker på Video; sedan fast på 480p</string>
@@ -277,7 +277,7 @@
     <string name="video_quality_prompt_off_detail">Ingen förberedelse före tryck · fast 480p</string>
     <string name="video_quality_prompt_data_saver_detail">Delvis förberedelse · fast 480p</string>
     <string name="video_quality_prompt_medium_detail">Fullständig förberedelse · fast 480p</string>
-    <string name="video_quality_prompt_high_detail">Fullständig förberedelse · fast 720p, mest data</string>
+    <string name="video_quality_prompt_high_detail">Fullständig förberedelse · fast 480p, mest data</string>
     <string name="playback">Uppspelning</string>
     <string name="appearance">Utseende</string>
     <string name="storage">Lagring</string>

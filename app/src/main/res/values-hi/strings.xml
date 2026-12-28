@@ -213,7 +213,7 @@
     <string name="video_quality_data_saver">डेटा बचत</string>
     <string name="video_quality_mobile_subtitle">मोबाइल डेटा के लिए निश्चित वीडियो मोड चुनें।</string>
     <string name="video_quality_wifi_subtitle">Wi-Fi के लिए निश्चित वीडियो मोड चुनें।</string>
-    <string name="video_quality_high_detail">वीडियो टैप करने से पहले पूर्ण 720p तैयारी; 720p पर निश्चित, सबसे अधिक डेटा उपयोग</string>
+    <string name="video_quality_high_detail">वीडियो टैप करने से पहले पूर्ण 480p तैयारी; 480p पर निश्चित, सबसे अधिक डेटा उपयोग</string>
     <string name="video_quality_medium_detail">वीडियो टैप करने से पहले पूर्ण 480p तैयारी; 480p पर निश्चित</string>
     <string name="video_quality_data_saver_detail">वीडियो टैप करने से पहले आंशिक 480p तैयारी; शेष वीडियो खुलने पर जारी रहता है</string>
     <string name="video_quality_off_detail">वीडियो टैप करने से पहले कोई तैयारी नहीं; फिर 480p पर निश्चित</string>
@@ -224,7 +224,7 @@
     <string name="video_quality_prompt_off_detail">टैप से पहले कोई तैयारी नहीं · निश्चित 480p</string>
     <string name="video_quality_prompt_data_saver_detail">आंशिक तैयारी · निश्चित 480p</string>
     <string name="video_quality_prompt_medium_detail">पूर्ण तैयारी · निश्चित 480p</string>
-    <string name="video_quality_prompt_high_detail">पूर्ण तैयारी · निश्चित 720p, सबसे अधिक डेटा</string>
+    <string name="video_quality_prompt_high_detail">पूर्ण तैयारी · निश्चित 480p, सबसे अधिक डेटा</string>
     <string name="playback">प्लेबैक</string>
     <string name="appearance">दिखावट</string>
     <string name="storage">स्टोरेज</string>

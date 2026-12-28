@@ -226,7 +226,7 @@
     <string name="video_quality_data_saver">Veri tasarrufu</string>
     <string name="video_quality_mobile_subtitle">Mobil veri için sabit bir video modu seçin.</string>
     <string name="video_quality_wifi_subtitle">Wi-Fi için sabit bir video modu seçin.</string>
-    <string name="video_quality_high_detail">Video’ya dokunmadan önce tam 720p hazırlığı; 720p’de sabit, en çok veriyi kullanır</string>
+    <string name="video_quality_high_detail">Video’ya dokunmadan önce tam 480p hazırlığı; 480p’de sabit, en çok veriyi kullanır</string>
     <string name="video_quality_medium_detail">Video’ya dokunmadan önce tam 480p hazırlığı; 480p’de sabit</string>
     <string name="video_quality_data_saver_detail">Video’ya dokunmadan önce kısmi 480p hazırlığı; kalanı video açıldığında devam eder</string>
     <string name="video_quality_off_detail">Video’ya dokunmadan önce hazırlık yok; sonra 480p’de sabit</string>
@@ -237,7 +237,7 @@
     <string name="video_quality_prompt_off_detail">Dokunmadan önce hazırlık yok · sabit 480p</string>
     <string name="video_quality_prompt_data_saver_detail">Kısmi hazırlık · sabit 480p</string>
     <string name="video_quality_prompt_medium_detail">Tam hazırlık · sabit 480p</string>
-    <string name="video_quality_prompt_high_detail">Tam hazırlık · sabit 720p, en çok veri</string>
+    <string name="video_quality_prompt_high_detail">Tam hazırlık · sabit 480p, en çok veri</string>
     <string name="playback">Oynatma</string>
     <string name="appearance">Görünüm</string>
     <string name="storage">Depolama</string>

@@ -301,7 +301,7 @@
     <string name="video_quality_data_saver">Data saver</string>
     <string name="video_quality_mobile_subtitle">Choose a fixed Video mode for mobile data.</string>
     <string name="video_quality_wifi_subtitle">Choose a fixed Video mode for Wi-Fi.</string>
-    <string name="video_quality_high_detail">Full 720p preparation before you tap Video; fixed at 720p, uses the most data</string>
+    <string name="video_quality_high_detail">Full 480p preparation before you tap Video; fixed at 480p, uses the most data</string>
     <string name="video_quality_medium_detail">Full 480p preparation before you tap Video; fixed at 480p</string>
     <string name="video_quality_data_saver_detail">Partial 480p preparation before you tap Video; the remainder continues when Video opens</string>
     <string name="video_quality_off_detail">No preparation before you tap Video; then fixed at 480p</string>
@@ -312,7 +312,7 @@
     <string name="video_quality_prompt_off_detail">No preparation before tap · fixed 480p</string>
     <string name="video_quality_prompt_data_saver_detail">Partial preparation · fixed 480p</string>
     <string name="video_quality_prompt_medium_detail">Full preparation · fixed 480p</string>
-    <string name="video_quality_prompt_high_detail">Full preparation · fixed 720p, most data</string>
+    <string name="video_quality_prompt_high_detail">Full preparation · fixed 480p, most data</string>
     <string name="playback">Playback</string>
     <string name="appearance">Appearance</string>
     <string name="storage">Storage</string>

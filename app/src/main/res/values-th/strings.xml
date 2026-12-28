@@ -220,7 +220,7 @@
     <string name="video_quality_data_saver">ประหยัดข้อมูล</string>
     <string name="video_quality_mobile_subtitle">เลือกโหมดวิดีโอคงที่สำหรับข้อมูลมือถือ</string>
     <string name="video_quality_wifi_subtitle">เลือกโหมดวิดีโอคงที่สำหรับ Wi-Fi</string>
-    <string name="video_quality_high_detail">เตรียม 720p แบบเต็มก่อนแตะวิดีโอ คงที่ที่ 720p และใช้ข้อมูลมากที่สุด</string>
+    <string name="video_quality_high_detail">เตรียม 480p แบบเต็มก่อนแตะวิดีโอ คงที่ที่ 480p และใช้ข้อมูลมากที่สุด</string>
     <string name="video_quality_medium_detail">เตรียม 480p แบบเต็มก่อนแตะวิดีโอ คงที่ที่ 480p</string>
     <string name="video_quality_data_saver_detail">เตรียม 480p บางส่วนก่อนแตะวิดีโอ ส่วนที่เหลือจะดำเนินต่อเมื่อเปิดวิดีโอ</string>
     <string name="video_quality_off_detail">ไม่เตรียมก่อนแตะวิดีโอ จากนั้นคงที่ที่ 480p</string>
@@ -231,7 +231,7 @@
     <string name="video_quality_prompt_off_detail">ไม่เตรียมก่อนแตะ · คงที่ 480p</string>
     <string name="video_quality_prompt_data_saver_detail">เตรียมบางส่วน · คงที่ 480p</string>
     <string name="video_quality_prompt_medium_detail">เตรียมแบบเต็ม · คงที่ 480p</string>
-    <string name="video_quality_prompt_high_detail">เตรียมแบบเต็ม · คงที่ 720p ใช้ข้อมูลมากที่สุด</string>
+    <string name="video_quality_prompt_high_detail">เตรียมแบบเต็ม · คงที่ 480p ใช้ข้อมูลมากที่สุด</string>
     <string name="playback">การเล่น</string>
     <string name="appearance">ลักษณะที่ปรากฏ</string>
     <string name="storage">พื้นที่จัดเก็บ</string>

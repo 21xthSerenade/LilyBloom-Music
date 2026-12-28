@@ -296,7 +296,7 @@
     <string name="video_quality_data_saver">توفير البيانات</string>
     <string name="video_quality_mobile_subtitle">اختر وضع فيديو ثابتًا لبيانات الجوال.</string>
     <string name="video_quality_wifi_subtitle">اختر وضع فيديو ثابتًا لشبكة Wi-Fi.</string>
-    <string name="video_quality_high_detail">تحضير كامل بدقة 720p قبل الضغط على الفيديو؛ ثابت عند 720p ويستخدم أكبر قدر من البيانات</string>
+    <string name="video_quality_high_detail">تحضير كامل بدقة 480p قبل الضغط على الفيديو؛ ثابت عند 480p ويستخدم أكبر قدر من البيانات</string>
     <string name="video_quality_medium_detail">تحضير كامل بدقة 480p قبل الضغط على الفيديو؛ ثابت عند 480p</string>
     <string name="video_quality_data_saver_detail">تحضير جزئي بدقة 480p قبل الضغط على الفيديو؛ ويستمر الباقي عند فتح الفيديو</string>
     <string name="video_quality_off_detail">لا تحضير قبل الضغط على الفيديو؛ ثم يثبت عند 480p</string>
@@ -307,7 +307,7 @@
     <string name="video_quality_prompt_off_detail">لا تحضير قبل الضغط · ثابت 480p</string>
     <string name="video_quality_prompt_data_saver_detail">تحضير جزئي · ثابت 480p</string>
     <string name="video_quality_prompt_medium_detail">تحضير كامل · ثابت 480p</string>
-    <string name="video_quality_prompt_high_detail">تحضير كامل · ثابت 720p، أكبر استخدام للبيانات</string>
+    <string name="video_quality_prompt_high_detail">تحضير كامل · ثابت 480p، أكبر استخدام للبيانات</string>
     <string name="playback">التشغيل</string>
     <string name="appearance">المظهر</string>
     <string name="storage">التخزين</string>
