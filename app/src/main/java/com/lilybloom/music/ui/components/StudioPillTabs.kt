@@ -159,6 +159,13 @@ fun <T> StudioPillTabs(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(
+                        if (glassPill && showPill && !pill.isFlat) {
+                            Modifier.layerBackdrop(barGlass)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .lightweightLiquidGlass(
                         shape = pillShape,
                         fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),

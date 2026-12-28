@@ -114,7 +114,7 @@ internal fun GlassSelectionPill(
                         // other QWEA0 glass surfaces; zero here removed the spectral rim.
                         dispersion = (if (weakTier) GlassGovernor.dispersion() * 1.5f else GlassGovernor.dispersion() * 3f) * motion.material,
                         lightDir = GlassLight.dir,
-                        specStrength = 1.2f * motion.material,
+                        specStrength = 0.75f * motion.material,
                         adaptiveTint = false,
                         dimAmount = 0f,
                         press = motion.material,
@@ -158,9 +158,9 @@ internal fun GlassSelectionPill(
             // Light mode frosts the bubble; dark mode stays clear glass.
             drawRoundRect(
                 color = if (lightTheme) {
-                    Color.White.copy(alpha = 0.50f * material)
+                    Color.White.copy(alpha = 0.24f * material)
                 } else {
-                    Color.White.copy(alpha = 0.16f * material)
+                    Color.White.copy(alpha = 0.08f * material)
                 },
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
             )
@@ -185,8 +185,8 @@ internal fun GlassSelectionPill(
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
-private val LENS_HEIGHT = 12.dp
-private val LENS_AMOUNT = 22.dp
+private val LENS_HEIGHT = 18.dp
+private val LENS_AMOUNT = 12.dp
 
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,

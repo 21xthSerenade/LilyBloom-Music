@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -136,7 +137,7 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
                 // Lens dimensions follow the thumb's live size, keeping the
                 // bevel proportional on different display densities.
                 bevel = size.minDimension * 0.32f * press,
-                refract = size.minDimension * 0.48f * press,
+                refract = 4.5.dp.toPx() * press,
                 dispersion = dispersion,
                 lightDir = GlassLight.dir,
                 specStrength = (if (weakTier) 0.8f else 1.05f) * press,
@@ -171,7 +172,22 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
 
     val pillWidth = 18.dp + 10.dp * press
     val pillHeight = 18.dp + 5.dp * press
-    Box(modifier, contentAlignment = Alignment.Center) {
+    // Overflow layout: the capsule grows past the measured 18dp
+    // slot without changing Material3 touch mapping.
+    Box(
+        modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(
+                constraints.copy(minWidth = 0, maxWidth = Int.MAX_VALUE, minHeight = 0, maxHeight = Int.MAX_VALUE),
+            )
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                placeable.place(
+                    (constraints.maxWidth - placeable.width) / 2,
+                    (constraints.maxHeight - placeable.height) / 2,
+                )
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
             modifier = Modifier
                 .width(pillWidth)
