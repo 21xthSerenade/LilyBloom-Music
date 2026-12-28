@@ -135,7 +135,16 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         val dead = state == androidx.media3.common.Player.STATE_ENDED ||
             state == androidx.media3.common.Player.STATE_IDLE ||
             player?.playerError != null
-        if (explicitIntent && dead) {
+        if (explicitIntent && _shownVideoId.value != song.videoId &&
+            state == androidx.media3.common.Player.STATE_BUFFERING &&
+            watchdogJob?.isActive != true
+        ) {
+            startWatchdog(song.videoId, loadGeneration)
+            startSync()
+        } else if (explicitIntent && (dead ||
+                (_shownVideoId.value != song.videoId &&
+                    state == androidx.media3.common.Player.STATE_READY))
+        ) {
             // Explicit tap on a dead source reloads at the Audio
             // position; startSync alone would bounce to artwork.
             load(
