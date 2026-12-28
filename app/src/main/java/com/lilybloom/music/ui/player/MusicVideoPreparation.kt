@@ -3,30 +3,17 @@ package com.lilybloom.music.ui.player
 import android.os.SystemClock
 import kotlin.math.ceil
 
-/**
- * Readiness is deliberately finer than "found": candidate, stream,
- * prepared player, buffer, rendered frame, and a verified full file
- * in cache are different states and none implies another.
- */
+/** Readiness is deliberately finer than "found": only a rendered frame is ready. */
 internal enum class VideoReadiness {
     SEARCHING,
     CANDIDATE_FOUND,
     RESOLVING_STREAM,
     STREAM_RESOLVED,
     PREPARING_MEDIA,
-    PLAYER_PREPARED,
     BUFFERING,
-    BUFFER_PROGRESSING,
-    BUFFER_READY,
-    DECODER_INITIALIZED,
     PLAYER_READY,
     READY_TO_RENDER,
     FIRST_FRAME_RENDERED,
-    PARTIAL_PREFETCHING,
-    PARTIAL_PREFETCH_CACHED,
-    FULL_FILE_PREFETCHING,
-    FULL_FILE_CACHED,
-    SEGMENTED_STREAM,
     FAILED,
     CANCELLED,
     SUPERSEDED,

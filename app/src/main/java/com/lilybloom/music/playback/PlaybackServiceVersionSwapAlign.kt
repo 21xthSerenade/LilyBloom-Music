@@ -149,24 +149,6 @@ internal fun PlaybackService.watchAlignmentCorrection(
             appliedOffsetMs = applied,
             measuredOffsetMs = measured,
         )
-        if (target == null && !isPlausibleAlignmentDeltaMs(measured - applied)) {
-            // Keep the landed mapping: an implausible delta must not
-            // rewind the deck or the lyric timeline with it.
-            state.measuredOffsetMs = applied
-            record(
-                "alignment-applied-active",
-                "offsetMs=$measured implausible delta ${measured - applied}ms; ignored",
-            )
-            return@launch
-        }
-        if (target != null && target < -1_000L && active.currentPosition > 20_000L) {
-            state.measuredOffsetMs = applied
-            record(
-                "alignment-applied-active",
-                "offsetMs=$measured implausible hold at ${active.currentPosition}ms; ignored",
-            )
-            return@launch
-        }
         state.appliedOffsetMs = measured
         if (target == null) {
             record(
@@ -194,20 +176,14 @@ internal fun PlaybackService.watchAlignmentCorrection(
                 if (resumed === active &&
                     generation == versionSwapGeneration &&
                     resumed.currentMediaItem?.mediaId == targetSong.videoId &&
-                    !resumed.playWhenReady && !manuallyPaused &&
+                    !resumed.playWhenReady &&
                     resumed.currentPosition <= 500L
                 ) {
                     resumed.play()
                 }
             }
         } else {
-            val duration = active.duration
-            val clamped = if (duration > 500L) {
-                target.coerceIn(0L, duration - 250L)
-            } else {
-                target.coerceAtLeast(0L)
-            }
-            active.seekTo(active.currentMediaItemIndex, clamped)
+            active.seekTo(active.currentMediaItemIndex, target.coerceAtLeast(0L))
             record(
                 "alignment-applied-active",
                 "offsetMs=$measured seekToMs=${target.coerceAtLeast(0L)}",

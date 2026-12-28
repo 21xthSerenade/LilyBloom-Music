@@ -91,16 +91,6 @@ class AlignmentCorrectionState {
 /** Below this, a late measurement is not worth an audible seek. */
 const val ALIGNMENT_CORRECTION_MIN_MS = 120L
 
-/** Positive delta: the target opening runs long; 40s is a real intro. */
-const val ALIGNMENT_CORRECTION_MAX_POSITIVE_MS = 40_000L
-
-/** Negative delta magnitude: a rewind past 20s is a bad measurement. */
-const val ALIGNMENT_CORRECTION_MAX_NEGATIVE_MS = 20_000L
-
-/** Whether a late alignment delta is plausible for its direction. */
-fun isPlausibleAlignmentDeltaMs(deltaMs: Long): Boolean =
-    deltaMs in -ALIGNMENT_CORRECTION_MAX_NEGATIVE_MS..ALIGNMENT_CORRECTION_MAX_POSITIVE_MS
-
 /**
  * Where the active deck must seek when a measurement lands after the
  * swap committed at [appliedOffsetMs], or null when the correction is
@@ -114,7 +104,6 @@ fun alignmentCorrectionTargetMs(
 ): Long? {
     val delta = measuredOffsetMs - appliedOffsetMs
     if (kotlin.math.abs(delta) <= ALIGNMENT_CORRECTION_MIN_MS) return null
-    if (!isPlausibleAlignmentDeltaMs(delta)) return null
     return currentPositionMs + delta
 }
 

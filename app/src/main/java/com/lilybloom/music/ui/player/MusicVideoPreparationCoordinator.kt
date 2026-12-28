@@ -7,7 +7,6 @@ import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.playback.smart.VersionAudioAligner
 import kotlinx.coroutines.CancellationException
 import android.app.ActivityManager
@@ -31,6 +30,15 @@ internal fun shouldStartVideoPreparation(
     candidateUnavailable: Boolean = false,
 ): Boolean = current != next || (!jobActive && !candidateKnown && !candidateUnavailable)
 
+internal fun MusicVideoEngine.isOfficialCandidateUnavailable(
+    sourceVideoId: String,
+    queueEntryId: String?,
+): Boolean = preparationCandidateUnavailable?.let {
+    it.sourceVideoId == sourceVideoId &&
+        !com.lilybloom.music.playback.queueEntriesProveMismatch(it.queueEntryId, queueEntryId)
+} == true
+
+/** Explicit switch back to Video clears a stale unavailable verdict. */
 internal fun MusicVideoEngine.clearOfficialCandidateUnavailable(
     sourceVideoId: String,
     queueEntryId: String?,
@@ -40,13 +48,25 @@ internal fun MusicVideoEngine.clearOfficialCandidateUnavailable(
     }
 }
 
-internal fun MusicVideoEngine.isOfficialCandidateUnavailable(
-    sourceVideoId: String,
-    queueEntryId: String?,
-): Boolean = preparationCandidateUnavailable?.let {
-    it.sourceVideoId == sourceVideoId &&
-        !com.lilybloom.music.playback.queueEntriesProveMismatch(it.queueEntryId, queueEntryId)
-} == true
+internal enum class VideoPreparationLevel {
+    FULL,
+    STREAM_AND_WARM,
+    CACHE_ONLY,
+    STOPPED,
+}
+
+internal fun videoPreparationLevel(
+    lowRam: Boolean,
+    playing: Boolean,
+    pausedForMs: Long,
+    foreground: Boolean,
+): VideoPreparationLevel = when {
+    foreground -> VideoPreparationLevel.FULL
+    !playing && pausedForMs >= 60_000L -> VideoPreparationLevel.CACHE_ONLY
+    !playing -> VideoPreparationLevel.STREAM_AND_WARM
+    lowRam -> VideoPreparationLevel.STREAM_AND_WARM
+    else -> VideoPreparationLevel.FULL
+}
 
 internal fun isCurrentVideoPreparation(
     generation: Int,
@@ -97,21 +117,6 @@ internal fun MusicVideoEngine.onPlaybackTransition(
     preparationCandidate = null
     preparationCandidateUnavailable = null
     preparationForeground = false
-    if (currentVideoQualityMode() == VideoQualityMode.OFF &&
-        surfaces.none { it.priority > 0 }
-    ) {
-        preparationCandidate = song.takeIf { it.isVideo }
-        recordPreparation(
-            VideoReadiness.CANDIDATE_FOUND,
-            "video-preparation-off",
-            "no preparation before Video tap",
-            officialVideoId = preparationCandidate?.videoId,
-            sourceVideoId = song.videoId,
-            queueEntryId = song.queueEntryId,
-            trackGeneration = generation,
-        )
-        return
-    }
     recordPreparation(
         VideoReadiness.SEARCHING,
         "video-candidate-search-start",
@@ -122,13 +127,11 @@ internal fun MusicVideoEngine.onPlaybackTransition(
         trackGeneration = generation,
     )
     preparationJob = scope.launch {
-        var resolveFailed = false
         val candidate = try {
             if (song.isVideo) song else YtMusicRepository.resolveVideo(song)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            resolveFailed = true
             if (isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
                 recordPreparation(
                     VideoReadiness.FAILED,
@@ -147,9 +150,7 @@ internal fun MusicVideoEngine.onPlaybackTransition(
             return@launch
         }
         if (candidate == null) {
-            // Only a completed lookup may mark the candidate unavailable;
-            // a transient failure must not lock out the explicit tap.
-            if (!resolveFailed) preparationCandidateUnavailable = identity
+            preparationCandidateUnavailable = identity
             recordPreparation(
                 VideoReadiness.FAILED,
                 "video-candidate-not-found",
@@ -189,14 +190,16 @@ internal fun MusicVideoEngine.onPlaybackPlayingChanged(
         onPlaybackTransition(context, player, song, reason = -1)
     }
     if (!isPlaying) {
+        preparationPausedAtMs = android.os.SystemClock.elapsedRealtime()
         recordPreparation(
             _preparation.value.readiness,
             "audio-paused",
-            "speculative work stopped immediately",
+            "warm downloads reduced",
         )
         onPreparationPaused()
         return
     }
+    preparationPausedAtMs = 0L
     recordPreparation(
         _preparation.value.readiness,
         "audio-track-start",
@@ -205,21 +208,7 @@ internal fun MusicVideoEngine.onPlaybackPlayingChanged(
     val candidate = preparationCandidate
     val identity = preparationIdentity
     if (candidate != null && identity != null) {
-        continuePreparationAfterCandidate(
-            preparationGeneration,
-            identity,
-            candidate,
-            foreground = preparationForeground && surfaces.isNotEmpty(),
-        )
-    } else if (identity != null && preparationCandidateUnavailable != identity &&
-        !(currentVideoQualityMode() == VideoQualityMode.OFF &&
-            surfaces.none { it.priority > 0 })
-    ) {
-        // Pause stopped the candidate search before it landed; resume
-        // restarts it, while a known candidate above joins cached work.
-        preparationSource?.let { source ->
-            onPlaybackTransition(context, player, source, reason = -3)
-        }
+        continuePreparationAfterCandidate(preparationGeneration, identity, candidate)
     }
 }
 
@@ -227,44 +216,27 @@ internal fun MusicVideoEngine.onPlaybackPlayingChanged(
  * Alignment runs beside stream preparation from the moment the
  * candidate is known and the track is playing, so a Video tap usually
  * lands on a measured offset instead of starting the measurement. The
- * measurement itself is the shared single flight a tap joins. A tap
- * never waits for it: activation locks the best mapping known then
- * (map, cached offset, or raw fallback) for that load generation,
- * and a late result replaces a locked fallback with exactly one
- * controlled correction. Audio stays master; no lyric refetch.
+ * measurement itself is the shared single flight a tap joins; failure
+ * keeps the best estimate silently, with diagnostics only.
  */
 internal fun MusicVideoEngine.startEagerAlignment(
     generation: Int,
     identity: VideoPreparationIdentity,
     candidate: Song,
-    allowMeasurement: Boolean = true,
 ) {
     if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) return
     val source = preparationSource ?: return
+    if (source.isVideo || source.videoId == candidate.videoId) return
     val pair = source.videoId to candidate.videoId
-    val key = VideoAlignmentKey(
-        preparationGeneration = generation,
-        sourceVideoId = source.videoId,
-        candidateVideoId = candidate.videoId,
-        queueEntryId = identity.queueEntryId,
-    )
-    val existing = videoAlignment.snapshot?.takeIf { it.key == key }
-    val officialMap = YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
-    // A late official map outranks an in-flight measurement; joining
-    // that measurement must not hide it from controlled correction.
-    if (officialMap == null &&
-        existing?.measurementInFlight == true && alignmentJob?.isActive == true
-    ) {
+    if (alignmentReadyPair == pair) return
+    if (alignmentPair == pair && alignmentJob?.isActive == true) {
         if (preparationForeground && alignmentJoinRecordedPair != pair) {
             alignmentJoinRecordedPair = pair
             alignmentDiagnostics.onJoinedOnTap()
-            videoAlignment.markTapped(key)
-            publishVideoAlignment()
             recordPreparation(
                 _preparation.value.readiness,
                 "alignment-join-promote",
-                "tap joins eager measurement state=${existing.state} " +
-                    "strategy=locked-fallback-one-correction",
+                "tap joins eager measurement",
                 officialVideoId = candidate.videoId,
                 sourceVideoId = source.videoId,
                 queueEntryId = identity.queueEntryId,
@@ -273,117 +245,66 @@ internal fun MusicVideoEngine.startEagerAlignment(
         }
         return
     }
-    if (existing?.measurementInFlight == true) {
-        // The watcher died with a pause or downgrade; the snapshot
-        // falls back honestly so this call can restart measurement.
-        videoAlignment.onMeasurementCancelled(key)
-        publishVideoAlignment()
+    if (alignmentFailedPair == pair) {
+        // One promoted retry on tap: heads may be on disk by then.
+        if (!preparationForeground || alignmentRetriedAfterFailure) return
+        alignmentRetriedAfterFailure = true
     }
-    val cachedOffset = VersionAudioAligner.getCachedOffsetMs(source.videoId, candidate.videoId)
-    var begin = videoAlignment.begin(
-        key = key,
-        officialMap = officialMap,
-        cachedOffsetMs = cachedOffset,
-        measurementAllowed = allowMeasurement,
-        smartAlignmentEnabled = AppSettings.smartVersionAlignment.value,
-        masterPositionMs = masterPositionMs(),
-    )
-    publishVideoAlignment()
-    if (begin.correction.kind != VideoAlignmentCorrectionKind.NONE) {
-        val beforeTap = !begin.snapshot.isLocked && !begin.snapshot.tapped &&
-            !preparationForeground
+    fun readyNow(detail: String) {
+        alignmentPair = pair
+        alignmentReadyPair = pair
+        alignmentDiagnostics.onEagerStarted()
+        val beforeTap = !preparationForeground &&
+            alignmentTappedVideoId != candidate.videoId &&
+            alignmentTappedVideoId != source.videoId
         alignmentDiagnostics.onReady(beforeTap)
         recordPreparation(
             _preparation.value.readiness,
             "alignment-ready",
-            "state=${begin.snapshot.state} offsetMs=${begin.snapshot.offsetMs} " +
-                "beforeTap=$beforeTap correction=${begin.correction.kind}",
-            officialVideoId = candidate.videoId,
-            sourceVideoId = source.videoId,
-            queueEntryId = identity.queueEntryId,
-            trackGeneration = generation,
-        )
-        if (begin.snapshot.state == VideoAlignmentState.MAP_READY) {
-            alignmentJob?.cancel()
-            alignmentJob = null
-        }
-        applyAlignmentCorrection(begin.correction)
-        return
-    }
-    if (begin.snapshot.state == VideoAlignmentState.FAILED) {
-        // One promoted retry on tap: heads may be on disk by then.
-        if (!preparationForeground || alignmentRetriedAfterFailure) return
-        if (!videoAlignment.beginRetry(key)) return
-        alignmentRetriedAfterFailure = true
-        publishVideoAlignment()
-        begin = VideoAlignmentBegin(
-            snapshot = videoAlignment.snapshot!!,
-            shouldMeasure = true,
-            correction = VideoAlignmentCorrection(
-                VideoAlignmentCorrectionKind.NONE,
-                videoAlignment.snapshot,
-            ),
-            isNewSession = false,
-        )
-    }
-    val snapshot = begin.snapshot
-    val recordedKey = key to snapshot.state
-    fun recordStateOnce(stage: String, detail: String) {
-        if (alignmentRecordedState == recordedKey) return
-        alignmentRecordedState = recordedKey
-        recordPreparation(
-            _preparation.value.readiness,
-            stage,
-            detail,
+            "$detail beforeTap=$beforeTap",
             officialVideoId = candidate.videoId,
             sourceVideoId = source.videoId,
             queueEntryId = identity.queueEntryId,
             trackGeneration = generation,
         )
     }
-    when {
-        snapshot.isReady -> {
-            if (begin.isNewSession) {
-                alignmentDiagnostics.onEagerStarted()
-                val beforeTap = !preparationForeground &&
-                    alignmentTappedVideoId != candidate.videoId &&
-                    alignmentTappedVideoId != source.videoId
-                alignmentDiagnostics.onReady(beforeTap)
-            }
-            recordStateOnce(
-                "alignment-ready",
-                "state=${snapshot.state} offsetMs=${snapshot.offsetMs} " +
-                    "detail=${snapshot.detail}",
-            )
-            return
-        }
-        !begin.shouldMeasure -> {
-            if (begin.isNewSession) {
-                alignmentDiagnostics.onEagerStarted()
-                alignmentDiagnostics.onFallback()
-            }
-            recordStateOnce(
-                if (allowMeasurement) {
-                    "alignment-fallback"
-                } else {
-                    "alignment-deferred-data-saver"
-                },
-                "state=${snapshot.state} detail=${snapshot.detail}; " +
-                    "locked fallback on tap, one controlled correction",
-            )
-            return
-        }
-    }
-    val context = appContext ?: run {
-        videoAlignment.onMeasurementCancelled(key)
-        publishVideoAlignment()
+    val officialMap = YtMusicRepository.versionTimeMap(source.videoId, candidate.videoId)
+    if (officialMap != null) {
+        val first = officialMap.segments.first()
+        readyNow(
+            "source=official-map segments=${officialMap.segments.size} " +
+                "firstFromMs=${first.fromStartMs} firstToMs=${first.toStartMs}",
+        )
         return
     }
-    if (begin.isNewSession) alignmentDiagnostics.onEagerStarted()
+    VersionAudioAligner.getCachedOffsetMs(source.videoId, candidate.videoId)?.let { cached ->
+        readyNow("source=cache offsetMs=$cached")
+        return
+    }
+    if (!AppSettings.smartVersionAlignment.value) {
+        if (alignmentPair != pair) {
+            alignmentPair = pair
+            alignmentDiagnostics.onEagerStarted()
+            alignmentDiagnostics.onFallback()
+            recordPreparation(
+                _preparation.value.readiness,
+                "alignment-fallback",
+                "smart alignment off; best estimate",
+                officialVideoId = candidate.videoId,
+                sourceVideoId = source.videoId,
+                queueEntryId = identity.queueEntryId,
+                trackGeneration = generation,
+            )
+        }
+        return
+    }
+    val context = appContext ?: return
+    alignmentPair = pair
+    alignmentDiagnostics.onEagerStarted()
     recordPreparation(
         _preparation.value.readiness,
         "alignment-eager-start",
-        "state=${snapshot.state} parallel with stream preparation",
+        "parallel with stream preparation",
         officialVideoId = candidate.videoId,
         sourceVideoId = source.videoId,
         queueEntryId = identity.queueEntryId,
@@ -399,114 +320,54 @@ internal fun MusicVideoEngine.startEagerAlignment(
             null
         }
         if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
-            // Song changed while measuring: the stale result is
-            // ignored by key, and the new pair owns its own snapshot.
-            recordPreparation(
-                _preparation.value.readiness,
-                "alignment-result-stale-ignored",
-                "source=${source.videoId} candidate=${candidate.videoId} " +
-                    "measuredOffsetMs=$measured",
-                officialVideoId = candidate.videoId,
-                sourceVideoId = source.videoId,
-                queueEntryId = identity.queueEntryId,
-                trackGeneration = generation,
-            )
             return@launch
         }
-        val correction = videoAlignment.onMeasured(key, measured)
-        publishVideoAlignment()
-        val settled = videoAlignment.snapshot
         if (measured == null) {
+            alignmentFailedPair = pair
             alignmentDiagnostics.onFailed()
             alignmentDiagnostics.onFallback()
             recordPreparation(
                 _preparation.value.readiness,
                 "alignment-failed-fallback",
-                "state=${settled?.state} lockedGeneration=" +
-                    "${settled?.lockedLoadGeneration}; locked fallback kept, " +
-                    "no correction",
+                "no measured offset; best estimate kept",
                 officialVideoId = candidate.videoId,
                 sourceVideoId = source.videoId,
                 queueEntryId = identity.queueEntryId,
                 trackGeneration = generation,
             )
         } else {
-            val beforeTap = settled?.isLocked != true && settled?.tapped != true &&
-                !preparationForeground &&
+            alignmentReadyPair = pair
+            val beforeTap = !preparationForeground &&
                 alignmentTappedVideoId != candidate.videoId &&
                 alignmentTappedVideoId != source.videoId
             alignmentDiagnostics.onReady(beforeTap)
             recordPreparation(
                 _preparation.value.readiness,
                 "alignment-ready",
-                "state=${settled?.state} source=measured offsetMs=$measured " +
-                    "beforeTap=$beforeTap correction=${correction.kind} " +
-                    "lockedGeneration=${settled?.lockedLoadGeneration}",
+                "source=measured offsetMs=$measured beforeTap=$beforeTap",
                 officialVideoId = candidate.videoId,
                 sourceVideoId = source.videoId,
                 queueEntryId = identity.queueEntryId,
                 trackGeneration = generation,
             )
-            applyAlignmentCorrection(correction)
         }
     }
-}
-
-/**
- * Stops speculative work prepared under another mode/cap, including a
- * prepared player whose stream job already finished. Shown picture is
- * left alone; only an empty-surface preparation is unloaded.
- */
-internal fun MusicVideoEngine.stopStalePreparation(
-    candidate: Song,
-    mode: VideoQualityMode,
-    cap: Int,
-): Boolean {
-    val staleMode = preparationStreamMode != null &&
-        (preparationStreamMode != mode || preparationStreamCap != cap)
-    val staleLoaded = surfaces.isEmpty() && loadedId == candidate.videoId &&
-        loadedCap != cap
-    if (!staleMode && !staleLoaded) return false
-    preparationSourceClaim?.takeIf { !it.installed }?.let {
-        sourceOwnership.invalidate(it)
-        preparationSourceClaim = null
-    }
-    preparationStreamJob?.cancel()
-    preparationStreamJob = null
-    preparationWarmJob?.cancel()
-    preparationWarmJob = null
-    // Downgrade stops the writer now; a stale cap's bytes are pruned,
-    // a same-cap partial/full generation survives for the new mode.
-    cancelVideoPrefetch(
-        "mode or cap changed",
-        pruneSpeculative = videoPrefetch.session.cap != cap ||
-            mode == VideoQualityMode.OFF,
-    )
-    cancelVideoResolve(candidate.videoId)
-    if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
-    return true
 }
 
 internal fun MusicVideoEngine.continuePreparationAfterCandidate(
     generation: Int,
     identity: VideoPreparationIdentity,
     candidate: Song,
-    foreground: Boolean = preparationForeground && surfaces.isNotEmpty(),
 ) {
     if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) return
-    val lowRam = appContext?.getSystemService(ActivityManager::class.java)
-        ?.isLowRamDevice == true
-    val mode = currentVideoQualityMode(lowRam = lowRam)
-    if (!foreground && mode == VideoQualityMode.OFF &&
-        surfaces.none { it.priority > 0 }
+    startEagerAlignment(generation, identity, candidate)
+    if (preparationStreamJob?.isActive == true &&
+        preparationStreamVideoId == candidate.videoId
     ) {
-        if (videoPrefetch.session.videoId == candidate.videoId) {
-            cancelVideoPrefetch("mode off", pruneSpeculative = true)
-        }
         recordPreparation(
-            VideoReadiness.CANDIDATE_FOUND,
-            "video-preparation-off",
-            "no preparation before Video tap; no prefetch",
+            VideoReadiness.RESOLVING_STREAM,
+            "preparation-join",
+            "stream job already active",
             officialVideoId = candidate.videoId,
             sourceVideoId = identity.sourceVideoId,
             queueEntryId = identity.queueEntryId,
@@ -514,85 +375,13 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
         )
         return
     }
-    startEagerAlignment(
-        generation,
-        identity,
-        candidate,
-        allowMeasurement = foreground ||
-            (mode != VideoQualityMode.DATA_SAVER && mode != VideoQualityMode.OFF),
-    )
-    val cap = preparationCapFor(candidate.videoId, mode)
-    if (!foreground) stopStalePreparation(candidate, mode, cap)
-    if (preparationStreamJob?.isActive == true &&
-        preparationStreamVideoId == candidate.videoId
-    ) {
-        if (preparationStreamMode == mode && preparationStreamCap == cap) {
-            // Joining promotes (or demotes) the running session itself;
-            // its completion reads this, not the captured launch value.
-            preparationSourceClaim?.let {
-                sourceOwnership.setPreparationForeground(it, foreground, desiredCap = cap)
-            }
-            recordPreparation(
-                VideoReadiness.RESOLVING_STREAM,
-                "preparation-join",
-                "stream job already active mode=$mode cap=${cap}p foreground=$foreground",
-                officialVideoId = candidate.videoId,
-                sourceVideoId = identity.sourceVideoId,
-                queueEntryId = identity.queueEntryId,
-                cap = cap,
-                trackGeneration = generation,
-            )
-            return
-        }
-        if (!foreground) {
-            preparationSourceClaim?.takeIf { !it.installed }?.let {
-                sourceOwnership.invalidate(it)
-                preparationSourceClaim = null
-            }
-            preparationStreamJob?.cancel()
-            preparationWarmJob?.cancel()
-            cancelVideoPrefetch(
-                "stale preparation cap",
-                pruneSpeculative = videoPrefetch.session.cap != cap,
-            )
-            cancelVideoResolve(candidate.videoId)
-            if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
-        } else {
-            // Tap joins the running fetch at a different cap: the
-            // stale-cap preparation is invalidated so it cannot
-            // install first; the foreground load owns the desired cap.
-            preparationSourceClaim?.let {
-                sourceOwnership.setPreparationForeground(it, true, desiredCap = cap)
-            }
-            if (videoPrefetch.session.cap != cap) {
-                cancelVideoPrefetch("tap at a different cap", pruneSpeculative = true)
-            }
-            recordPreparation(
-                VideoReadiness.RESOLVING_STREAM,
-                "preparation-join",
-                "tap joins fetch; foreground load owns cap=${cap}p",
-                officialVideoId = candidate.videoId,
-                sourceVideoId = identity.sourceVideoId,
-                queueEntryId = identity.queueEntryId,
-                cap = cap,
-                trackGeneration = generation,
-            )
-            return
-        }
-    }
     preparationStreamVideoId = candidate.videoId
-    preparationStreamCap = cap
-    preparationStreamMode = mode
-    val claim = sourceOwnership.beginPreparation(
-        VideoSourceClaimKey(generation, identity.sourceVideoId, candidate.videoId, cap),
-        foreground = foreground,
-    )
-    preparationSourceClaim = claim
+    val cap = capFor(candidate.videoId, ignoreMiniSurface = true)
     preparationStreamJob = scope.launch {
         recordPreparation(
             VideoReadiness.RESOLVING_STREAM,
             "stream-resolve-start",
-            "eager=${!claim.foreground} mode=$mode cap=${cap}p",
+            "eager=true cap=${cap}p",
             officialVideoId = candidate.videoId,
             sourceVideoId = identity.sourceVideoId,
             queueEntryId = identity.queueEntryId,
@@ -620,12 +409,9 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
             null
         }
         if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
-            if (!claim.installed) sourceOwnership.release(claim)
             return@launch
         }
-        if (stream == null || stream.aspect < MIN_VIDEO_ASPECT ||
-            stream.height < BASE_VIDEO_HEIGHT
-        ) {
+        if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
             recordPreparation(
                 VideoReadiness.FAILED,
                 "stream-resolved-unusable",
@@ -636,182 +422,60 @@ internal fun MusicVideoEngine.continuePreparationAfterCandidate(
                 cap = cap,
                 trackGeneration = generation,
             )
-            if (!claim.installed) sourceOwnership.release(claim)
-            return@launch
-        }
-        // Installation ownership is decided at completion, after the
-        // shared fetch: a foreground load that claimed the player
-        // while this job resolved makes this continuation yield
-        // without unload/install, whichever continuation runs first.
-        var decision = sourceOwnership.preparationDecision(claim, surfaces.isNotEmpty())
-        if (decision == VideoSourceInstallDecision.YIELD) {
-            recordPreparation(
-                VideoReadiness.RESOLVING_STREAM,
-                "preparation-yield",
-                "foreground owner installs; background does not unload",
-                officialVideoId = candidate.videoId,
-                sourceVideoId = identity.sourceVideoId,
-                queueEntryId = identity.queueEntryId,
-                cap = cap,
-                trackGeneration = generation,
-            )
-            return@launch
-        }
-        if (decision == VideoSourceInstallDecision.WARM_INSTALLED) {
-            warmPreparedRange(stream, cap, force = claim.foreground)
-            return@launch
-        }
-        if (decision == VideoSourceInstallDecision.INSTALL_BACKGROUND) {
-            val modeNow = currentVideoQualityMode(lowRam = lowRam)
-            if (modeNow == VideoQualityMode.OFF) {
-                sourceOwnership.release(claim)
-                return@launch
-            }
-            if (modeNow == VideoQualityMode.DATA_SAVER) {
-                if (audioIsPlaying() && !audioBuffering()) {
-                    warmStreamHead(stream, cap, small = true)
-                }
-                recordPreparation(
-                    VideoReadiness.STREAM_RESOLVED,
-                    "video-preparation-data-saver",
-                    if (isProgressiveVideoStream(stream)) {
-                        "partial ${cap}p prefetch; remainder continues on Video tap"
-                    } else {
-                        "segmented ${cap}p stream; no partial cache, buffer on Video tap"
-                    },
-                    officialVideoId = candidate.videoId,
-                    cap = cap,
-                    trackGeneration = generation,
-                )
-                sourceOwnership.release(claim)
-                return@launch
-            }
-            if (!audioIsPlaying()) {
-                recordPreparation(
-                    VideoReadiness.STREAM_RESOLVED,
-                    "preparation-resource-level",
-                    "level=CACHE_ONLY paused=true mode=$modeNow",
-                    officialVideoId = candidate.videoId,
-                    cap = cap,
-                    trackGeneration = generation,
-                )
-                sourceOwnership.release(claim)
-                return@launch
-            }
-            while (audioBuffering()) {
-                delay(1_000L)
-                if (!isCurrentVideoPreparation(
-                        generation,
-                        preparationGeneration,
-                        identity,
-                        preparationIdentity,
-                    )) {
-                    sourceOwnership.release(claim)
-                    return@launch
-                }
-                // Promotion or a foreground claim during the wait is
-                // honoured by re-deciding below, not by abandoning
-                // the session to a paused background install.
-                if (claim.foreground && surfaces.isNotEmpty()) break
-                if (!sourceOwnership.isCurrent(claim)) break
-                if (!audioIsPlaying()) {
-                    sourceOwnership.release(claim)
-                    return@launch
-                }
-            }
-            val settledMode = currentVideoQualityMode(lowRam = lowRam)
-            if (!(claim.foreground && surfaces.isNotEmpty()) &&
-                sourceOwnership.isCurrent(claim) &&
-                (settledMode == VideoQualityMode.DATA_SAVER ||
-                    settledMode == VideoQualityMode.OFF)
-            ) {
-                sourceOwnership.release(claim)
-                return@launch
-            }
-        }
-        // Re-decide after any wait: ownership may have moved.
-        decision = sourceOwnership.preparationDecision(claim, surfaces.isNotEmpty())
-        if (decision == VideoSourceInstallDecision.YIELD) {
-            recordPreparation(
-                VideoReadiness.RESOLVING_STREAM,
-                "preparation-yield",
-                "foreground owner installs; background does not unload",
-                officialVideoId = candidate.videoId,
-                sourceVideoId = identity.sourceVideoId,
-                queueEntryId = identity.queueEntryId,
-                cap = cap,
-                trackGeneration = generation,
-            )
-            return@launch
-        }
-        if (decision == VideoSourceInstallDecision.WARM_INSTALLED) {
-            warmPreparedRange(stream, cap, force = claim.foreground)
             return@launch
         }
         if (loadedId == candidate.videoId && sourceGeneration == loadGeneration &&
-            loadedStream != null && loadedCap == cap
+            loadedStream != null
         ) {
-            sourceOwnership.markInstalled(claim, loadGeneration)
-            warmPreparedRange(stream, cap, force = claim.foreground)
+            warmPreparedRange(stream, cap, force = false)
+            return@launch
+        }
+        val lowRam = appContext?.getSystemService(ActivityManager::class.java)
+            ?.isLowRamDevice == true
+        if (videoPreparationLevel(
+                lowRam = lowRam,
+                playing = audioIsPlaying(),
+                pausedForMs = 0L,
+                foreground = preparationForeground,
+            ) == VideoPreparationLevel.STREAM_AND_WARM && !preparationForeground
+        ) {
+            recordPreparation(
+                VideoReadiness.STREAM_RESOLVED,
+                "preparation-resource-level",
+                "level=STREAM_AND_WARM lowRam=$lowRam",
+                officialVideoId = candidate.videoId,
+                cap = cap,
+                trackGeneration = generation,
+            )
+            prefetchWarmHead(stream, cap)
             return@launch
         }
         // A foreground picture for another video owns the one player.
         if (surfaces.isNotEmpty() && loadedId != null && loadedId != candidate.videoId) {
-            sourceOwnership.release(claim)
             return@launch
         }
-        unload(preserveOwnership = claim)
+        unload()
         loadedId = candidate.videoId
         loadedCap = cap
-        val installed = prepareResolvedStream(
+        prepareResolvedStream(
             videoId = candidate.videoId,
             stream = stream,
             cap = cap,
             generation = loadGeneration,
-            foreground = decision == VideoSourceInstallDecision.INSTALL_FOREGROUND,
+            foreground = preparationForeground && surfaces.isNotEmpty(),
         )
-        if (installed) {
-            sourceOwnership.markInstalled(claim, loadGeneration)
-        } else {
-            sourceOwnership.release(claim)
-        }
     }
 }
 
 internal fun MusicVideoEngine.supersedePreparation(reason: String) {
-    if (preparationIdentity == null && preparationJob == null) {
-        // A successor prefetch can outlive its preparation session;
-        // a skip still stops and prunes it.
-        if (oneTimeWarmJob?.isActive == true) {
-            cancelVideoPrefetch(reason, pruneSpeculative = true)
-        }
-        return
-    }
-    preparationCandidate?.videoId?.let { cancelVideoResolve(it) }
-    val alignmentSource = preparationSource
-    val alignmentCandidate = preparationCandidate
-    if (alignmentSource != null && alignmentCandidate != null) {
-        VersionAudioAligner.cancelMeasurement(
-            alignmentSource.videoId,
-            alignmentCandidate.videoId,
-        )
-    }
+    if (preparationIdentity == null && preparationJob == null) return
     preparationJob?.cancel()
     preparationJob = null
     preparationStreamJob?.cancel()
     preparationStreamJob = null
-    // The superseded session's preparation token dies with it; a
-    // foreground owner for the shown picture is not preparation's.
-    sourceOwnership.invalidatePreparationSession(preparationGeneration)
-    preparationSourceClaim = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
-    // Skip/supersede: the old song's writer stops and its speculative
-    // bytes are pruned before the new song prepares its own.
-    cancelVideoPrefetch(reason, pruneSpeculative = true)
     preparationStreamVideoId = null
-    preparationStreamCap = 0
-    preparationStreamMode = null
     recordPreparation(
         VideoReadiness.SUPERSEDED,
         "preparation-superseded",
@@ -825,138 +489,35 @@ internal fun MusicVideoEngine.supersedePreparation(reason: String) {
     // only this session's watcher and bookkeeping are dropped.
     alignmentJob?.cancel()
     alignmentJob = null
-    // Song change: the old pair's mapping, lock, and correction die
-    // with it; a stale measurement result is ignored by key.
-    videoAlignment.clear()
-    publishVideoAlignment()
-    alignmentRecordedState = null
+    alignmentPair = null
+    alignmentReadyPair = null
+    alignmentFailedPair = null
     alignmentRetriedAfterFailure = false
     alignmentTappedVideoId = null
     alignmentJoinRecordedPair = null
     if (surfaces.isEmpty() && loadedId != null && !preparationForeground) unload()
 }
 
-/** Applies a metered-mode or network change to the current candidate. */
-internal fun MusicVideoEngine.reapplyVideoPreparationPolicy() {
-    if (preparationForeground && surfaces.isNotEmpty()) {
-        // The shown picture is left alone, but a downgrade still
-        // stops a speculative successor/full-file writer it no
-        // longer allows, and prunes that generation.
-        val candidate = preparationCandidate
-        val mode = currentVideoQualityMode()
-        val desiredCap = candidate?.let { preparationCapFor(it.videoId, mode) } ?: 0
-        val session = videoPrefetch.session
-        if (session.isRunning &&
-            (mode == VideoQualityMode.OFF ||
-                (mode == VideoQualityMode.DATA_SAVER &&
-                    session.kind == VideoPrefetchKind.FULL_FILE) ||
-                (desiredCap > 0 && session.cap != desiredCap))
-        ) {
-            cancelVideoPrefetch("mode downgrade", pruneSpeculative = true)
-        }
-        return
-    }
-    val candidate = preparationCandidate ?: run {
-        val context = appContext ?: return
-        val source = preparationSource ?: return
-        if (currentVideoQualityMode() == VideoQualityMode.OFF) {
-            // Downgrading before the candidate lands still stops the
-            // search; Off prepares nothing before a Video tap.
-            preparationJob?.cancel()
-            preparationJob = null
-            cancelVideoPrefetch("mode off", pruneSpeculative = true)
-        } else {
-            onPlaybackTransition(context, playbackPlayer, source, reason = -2)
-        }
-        return
-    }
-    val identity = preparationIdentity ?: return
-    val lowRam = appContext?.getSystemService(ActivityManager::class.java)
-        ?.isLowRamDevice == true
-    val mode = currentVideoQualityMode(lowRam = lowRam)
-    if (mode == VideoQualityMode.OFF) {
-        preparationJob?.cancel()
-        preparationJob = null
-        preparationSourceClaim?.takeIf { !it.installed }?.let {
-            sourceOwnership.invalidate(it)
-            preparationSourceClaim = null
-        }
-        preparationStreamJob?.cancel()
-        preparationStreamJob = null
-        preparationWarmJob?.cancel()
-        preparationWarmJob = null
-        cancelVideoPrefetch("mode off", pruneSpeculative = true)
-        cancelVideoResolve(candidate.videoId)
-        preparationSource?.let { source ->
-            VersionAudioAligner.cancelMeasurement(source.videoId, candidate.videoId)
-        }
-        cancelAlignmentMeasurement("mode off")
-        alignmentJob?.cancel()
-        alignmentJob = null
-        if (surfaces.isEmpty() && loadedId == candidate.videoId) unload()
-        recordPreparation(
-            VideoReadiness.CANDIDATE_FOUND,
-            "video-preparation-off",
-            "speculative picture work stopped",
-            officialVideoId = candidate.videoId,
-            sourceVideoId = identity.sourceVideoId,
-            queueEntryId = identity.queueEntryId,
-            trackGeneration = preparationGeneration,
-        )
-        return
-    }
-    stopStalePreparation(
-        candidate,
-        mode,
-        preparationCapFor(candidate.videoId, mode),
-    )
-    if (audioIsPlaying()) {
-        continuePreparationAfterCandidate(
-            preparationGeneration,
-            identity,
-            candidate,
-            foreground = false,
-        )
-    }
-}
-
 internal fun MusicVideoEngine.onPreparationPaused() {
-    val shown = preparationForeground && surfaces.isNotEmpty()
-    // Speculative bytes stop now, not after a grace period. Partial
-    // one-time bytes, resolved stream metadata, candidate identity, and
-    // alignment head cache stay put so resume joins instead of restarting.
-    cancelVideoPrefetch("audio paused", suspend = true)
+    oneTimeWarmJob?.cancel()
+    oneTimeWarmJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
-    if (!shown) {
-        preparationJob?.cancel()
-        preparationJob = null
-        preparationSourceClaim?.takeIf { !it.installed }?.let {
-            sourceOwnership.invalidate(it)
-            preparationSourceClaim = null
+    if (!preparationForeground) player?.playWhenReady = false
+    preparationDowngradeJob?.cancel()
+    val generation = preparationGeneration
+    preparationDowngradeJob = scope.launch {
+        delay(60_000L)
+        if (generation != preparationGeneration || audioIsPlaying() || preparationForeground) {
+            return@launch
         }
-        preparationStreamJob?.cancel()
-        preparationStreamJob = null
-        preparationCandidate?.videoId?.let { cancelVideoResolve(it) }
-        val source = preparationSource
-        val candidate = preparationCandidate
-        if (source != null && candidate != null) {
-            VersionAudioAligner.cancelMeasurement(source.videoId, candidate.videoId)
-        }
-        cancelAlignmentMeasurement("audio paused")
-        alignmentJob?.cancel()
-        alignmentJob = null
+        recordPreparation(
+            VideoReadiness.CANCELLED,
+            "preparation-resource-level",
+            "level=CACHE_ONLY pausedMs=60000",
+        )
+        if (surfaces.isEmpty()) unload()
     }
-    player?.playWhenReady = false
-    recordPreparation(
-        VideoReadiness.CANCELLED,
-        "preparation-paused",
-        "speculative work stopped shown=$shown",
-        officialVideoId = preparationCandidate?.videoId,
-        sourceVideoId = preparationSource?.videoId,
-        trackGeneration = preparationGeneration,
-    )
-    if (surfaces.isEmpty()) unload()
 }
 
 internal fun MusicVideoEngine.onPreparationTrimMemory(level: Int) {
@@ -965,34 +526,31 @@ internal fun MusicVideoEngine.onPreparationTrimMemory(level: Int) {
         "preparation-trim-memory",
         "level=$level foreground=$preparationForeground",
     )
-    cancelVideoPrefetch("trim memory", suspend = true)
+    oneTimeWarmJob?.cancel()
+    oneTimeWarmJob = null
     preparationWarmJob?.cancel()
     preparationWarmJob = null
     if (!preparationForeground && surfaces.isEmpty()) {
         player?.playWhenReady = false
-        unload(clearPendingOwnership = true)
+        unload()
     }
 }
 
 internal fun MusicVideoEngine.stopPreparation(reason: String) {
     supersedePreparation(reason)
-    if (surfaces.isEmpty()) unload(clearPendingOwnership = true)
+    preparationDowngradeJob?.cancel()
+    preparationDowngradeJob = null
+    if (surfaces.isEmpty()) unload()
 }
 
 /** Video tap joins the running session and raises its priority. */
 internal fun MusicVideoEngine.onVideoTap(videoId: String) {
     preparationForeground = true
     alignmentTappedVideoId = videoId
-    alignmentKey()?.let { key ->
-        videoAlignment.markTapped(key)
-        publishVideoAlignment()
-    }
     recordPreparation(
         _preparation.value.readiness,
         "video-tap",
-        "join preparation session alignmentState=" +
-            "${videoAlignment.snapshot?.state} " +
-            "strategy=locked-fallback-one-correction no tap wait",
+        "join preparation session",
         officialVideoId = videoId,
     )
     val candidate = preparationCandidate
@@ -1000,23 +558,13 @@ internal fun MusicVideoEngine.onVideoTap(videoId: String) {
     if (candidate != null && identity != null &&
         (candidate.videoId == videoId || identity.sourceVideoId == videoId)
     ) {
-        // Promote the active session itself; its completion reads
-        // foreground from the claim, not from its launch capture.
-        sourceOwnership.promotePreparation(preparationGeneration, videoId)
-        continuePreparationAfterCandidate(
-            preparationGeneration,
-            identity,
-            candidate,
-            foreground = true,
-        )
+        continuePreparationAfterCandidate(preparationGeneration, identity, candidate)
     }
 }
 
-
-/** Audio reversal returns the session to speculative policy for its mode. */
+/** Audio reversal drops foreground priority; bounded warm work continues. */
 internal fun MusicVideoEngine.onAudioReversal() {
     preparationForeground = false
-    sourceOwnership.demoteCurrent()
     alignmentTappedVideoId = null
     recordPreparation(
         _preparation.value.readiness,
@@ -1024,5 +572,4 @@ internal fun MusicVideoEngine.onAudioReversal() {
         "foreground preparation reset",
         officialVideoId = preparationCandidate?.videoId,
     )
-    reapplyVideoPreparationPolicy()
 }

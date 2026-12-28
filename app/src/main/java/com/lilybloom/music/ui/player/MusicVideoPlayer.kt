@@ -8,7 +8,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -25,7 +24,6 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -66,54 +64,28 @@ object MusicVideoEngine {
     internal var preparationJob: Job? = null
     internal var preparationStreamJob: Job? = null
     internal var preparationStreamVideoId: String? = null
-    internal var preparationStreamCap: Int = 0
-    internal var preparationStreamMode: com.lilybloom.music.data.settings.VideoQualityMode? = null
     internal var preparationForeground = false
-
-    /**
-     * Single MediaSource/generation owner. Fetch joining stays with
-     * [resolveInFlight]; this decides who may unload and install.
-     */
-    internal val sourceOwnership = VideoSourceOwnership()
-    internal var preparationSourceClaim: VideoSourceClaim? = null
-    internal var loadSourceClaim: VideoSourceClaim? = null
-
-    /** Bounded non-refusal recovery attempts per video, reset on a frame. */
-    internal val recoveryAttempts = HashMap<String, Int>()
+    internal var preparationPausedAtMs = 0L
 
     /** Eager alignment for the prepared pair; see the preparation coordinator. */
     internal val alignmentDiagnostics = AlignmentDiagnostics()
-    internal val videoAlignment = VideoAlignmentOwnership()
-    internal val _videoAlignment = MutableStateFlow<VideoAlignmentSnapshot?>(null)
-    internal val videoAlignmentSession: StateFlow<VideoAlignmentSnapshot?> =
-        _videoAlignment.asStateFlow()
+    internal var alignmentPair: Pair<String, String>? = null
     internal var alignmentJob: Job? = null
+    internal var alignmentReadyPair: Pair<String, String>? = null
+    internal var alignmentFailedPair: Pair<String, String>? = null
     internal var alignmentRetriedAfterFailure = false
     internal var alignmentTappedVideoId: String? = null
     internal var alignmentJoinRecordedPair: Pair<String, String>? = null
-    internal var alignmentRecordedState: Pair<VideoAlignmentKey, VideoAlignmentState>? = null
     internal var preparationWarmJob: Job? = null
     internal var firstFrameAtMs = 0L
-    internal var lastTextureUpdateAtMs = 0L
-    internal var lastTextureAttachmentId = -1L
-    internal var lastVideoPositionMs = Long.MIN_VALUE
-    internal var lastVideoPositionAtMs = 0L
-    internal val stallRecoveries = HashMap<String, Int>()
     internal var syncSettledGeneration = -1
     internal var lastWarmThroughputKbps: Long? = null
     internal var lastWarmThroughputAtMs: Long = 0L
-    internal class Surface(
-        val view: TextureView,
-        val priority: Int,
-        /** Identity of this player-to-view attachment, never reused. */
-        val attachmentId: Long,
-        val attachedAtElapsedMs: Long,
-    )
+    internal var qualityUpgradeJob: Job? = null
+    internal var preparationDowngradeJob: Job? = null
+    internal class Surface(val view: TextureView, val priority: Int)
 
     internal val surfaces = ArrayList<Surface>()
-
-    /** Monotonic source of surface attachment identities. */
-    internal var nextSurfaceAttachmentId = 0L
 
     /** The video loaded (or loading) into [player]. */
     internal var loadedId: String? = null
@@ -121,15 +93,8 @@ object MusicVideoEngine {
     internal var watchdogJob: Job? = null
     internal var frameConfirmationJob: Job? = null
 
-    /** First frame confirmed per load generation and surface attachment. */
+    /** First frame already confirmed for a load generation, exactly once. */
     internal val firstFrameGate = FirstFrameGate()
-
-    /** Texture-update listeners wrapping Media3's own, by view. */
-    internal val textureFrameListeners =
-        java.util.WeakHashMap<TextureView, TextureFrameListener>()
-
-    /** Output Surface currently handed to the player, if any. */
-    internal var videoOutput: android.view.Surface? = null
 
     /** Which load attempt is current, bumped by every load and unload. */
     internal var loadGeneration = 0
@@ -147,14 +112,6 @@ object MusicVideoEngine {
     internal val networkRetried = HashSet<String>()
     internal var syncJob: Job? = null
     internal var releaseJob: Job? = null
-
-    /** Bounded pre-shown drift corrections, per load generation. */
-    internal var preShownSeekGeneration = -1
-    internal var preShownSeekCount = 0
-
-    /** Attachment and texture that already got their one redraw seek. */
-    internal var attachmentRedrawAttachmentId = -1L
-    internal var attachmentRedrawTexture: Any? = null
     internal var lastSeekAt = 0L
     internal var seekStartedAt = 0L
 
@@ -169,7 +126,7 @@ object MusicVideoEngine {
     internal val streams =
         LinkedHashMap<Pair<String, Int>, Pair<InnerTubeXResolver.VideoStream, Long>>()
 
-    /** Resolves in flight, joined by preparation and load alike: one fetch per ask. */
+    /** Resolves in flight, joined by prefetch and load alike: one fetch per ask. */
     internal val resolveInFlight =
         SingleFlight<Pair<String, Int>, InnerTubeXResolver.VideoStream?>(scope)
 
@@ -180,12 +137,6 @@ object MusicVideoEngine {
     internal val oneTime = OneTimeVideoLifecycle(STREAM_TTL_MS)
     internal var oneTimeGeneration = 0
     internal var oneTimeWarmJob: Job? = null
-
-    /** Prefetch ownership: full file, partial, segmented, or none. */
-    internal val videoPrefetch = VideoPrefetchTracker()
-    internal val _videoPrefetch = MutableStateFlow(VideoPrefetchSession())
-    internal val videoPrefetchSession: StateFlow<VideoPrefetchSession> =
-        _videoPrefetch.asStateFlow()
     internal val oneTimePendingPrune = LinkedHashSet<String>()
     internal var loadedStream: InnerTubeXResolver.VideoStream? = null
 
@@ -204,20 +155,6 @@ object MusicVideoEngine {
     internal var loadedHeight = 0
     internal var decoderName: String? = null
 
-    /** Decoder/ready progress for the current load, for the watchdog. */
-    internal var decoderInitializedGeneration = -1
-    internal var decoderInitializedAtMs = 0L
-    internal var readyToRenderGeneration = -1
-    internal var readyToRenderAtMs = 0L
-
-    /** Identity of the running first-frame watchdog, if any. */
-    internal var watchdogVideoId: String? = null
-    internal var watchdogGeneration = -1
-    internal var watchdogAttachmentId: Long? = null
-
-    /** Last Audio master clock identity recorded in diagnostics. */
-    internal var lastAudioClockDiagnosticKey: String? = null
-
     init {
         scope.launch {
             InnerTubeXResolver.sessionGeneration.drop(1).collect {
@@ -229,7 +166,6 @@ object MusicVideoEngine {
                 resolveEpoch++
                 resolveInFlight.clear()
                 refused.clear()
-                cancelVideoPrefetch("resolver session changed", pruneSpeculative = true)
                 refresh()
             }
         }
@@ -238,15 +174,6 @@ object MusicVideoEngine {
         }
         scope.launch {
             MusicOnlyPlayback.pictureChanges.drop(1).collect { refresh() }
-        }
-        scope.launch {
-            combine(
-                AppSettings.meteredConnection,
-                AppSettings.videoQualityCellular,
-                AppSettings.videoQualityWifi,
-            ) { metered, cellular, wifi -> Triple(metered, cellular, wifi) }
-                .drop(1)
-                .collect { reapplyVideoPreparationPolicy() }
         }
     }
 
@@ -264,14 +191,6 @@ object MusicVideoEngine {
 
     /** The video given up on, so the player shows artwork instead of loading forever. */
     val unavailable: StateFlow<Set<String>> = _unavailable.asStateFlow()
-
-    /**
-     * Last rendered frame held over the surface during error
-     * recovery, until the replacement's first frame or a terminal
-     * verdict. A null bitmap means artwork is the retained visual.
-     */
-    internal val _retainedVisual = MutableStateFlow<RetainedVideoVisual?>(null)
-    internal val retainedVisual: StateFlow<RetainedVideoVisual?> = _retainedVisual.asStateFlow()
 
     internal val _diagnostics = MutableStateFlow<MusicVideoDiagnosticsUi?>(null)
 
@@ -386,81 +305,23 @@ object MusicVideoEngine {
             initializedTimestampMs: Long,
             initializationDurationMs: Long,
         ) {
-            if (!sourceIsCurrent()) return
             this@MusicVideoEngine.decoderName = decoderName
-            noteDecoderInitialized()
             loadedId?.let {
                 recordPreparation(
-                    VideoReadiness.DECODER_INITIALIZED,
+                    VideoReadiness.BUFFERING,
                     "decoder-init",
-                    "decoder=$decoderName initMs=$initializationDurationMs " +
-                        "generation=$loadGeneration attachment=${topSurface()?.attachmentId}",
+                    "decoder=$decoderName initMs=$initializationDurationMs",
                     officialVideoId = it,
                 )
                 diag(it, "decoder-init", "decoder=$decoderName initMs=$initializationDurationMs")
             }
-        }
-
-        override fun onRenderedFirstFrame(
-            eventTime: AnalyticsListener.EventTime,
-            output: Any,
-            renderTimeMs: Long,
-        ) {
-            // The analytics event carries the timeline of the load
-            // that rendered, even when delivered late; its MediaItem
-            // id names that load exactly. Player.Listener's callback
-            // carries no identity and stays diagnostic only.
-            val mediaId = runCatching {
-                if (eventTime.timeline.isEmpty ||
-                    eventTime.windowIndex !in 0 until eventTime.timeline.windowCount
-                ) {
-                    null
-                } else {
-                    eventTime.timeline
-                        .getWindow(eventTime.windowIndex, Timeline.Window())
-                        .mediaItem.mediaId
-                }
-            }.getOrNull()
-            val load = parseFrameMediaId(mediaId) ?: return
-            if (load.first != loadedId || load.second != loadGeneration ||
-                sourceGeneration != loadGeneration
-            ) {
-                recordPreparation(
-                    _preparation.value.readiness,
-                    "media3-first-frame-stale",
-                    "eventVideo=${load.first} eventGeneration=${load.second} " +
-                        "loaded=$loadedId generation=$loadGeneration",
-                    officialVideoId = load.first,
-                )
-                return
-            }
-            textureFrameListeners.values.forEach {
-                it.onMedia3FirstFrame(load.first, load.second, output)
-            }
-            recordPreparation(
-                _preparation.value.readiness,
-                "media3-first-frame-analytics",
-                "generation=${load.second} renderTimeMs=$renderTimeMs " +
-                    "output=${output.javaClass.simpleName}",
-                officialVideoId = load.first,
-            )
         }
     }
 
     internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             val id = loadedId ?: return
-            // Media3 1.11.1's Player callback carries no surface or
-            // load identity, so it is diagnostic only and is never
-            // attributed to the top surface. The analytics event,
-            // whose MediaItem id names the load, is the signal.
-            recordPreparation(
-                _preparation.value.readiness,
-                "media3-first-frame-callback",
-                "generation=$loadGeneration attachment=${topSurface()?.attachmentId} " +
-                    "surfaceIdentity=none",
-                officialVideoId = id,
-            )
+            confirmRenderedFrame(top(), id, loadGeneration)
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -480,31 +341,15 @@ object MusicVideoEngine {
                     "buffering-start",
                     "bufferedMs=${player?.bufferedPosition ?: -1L} bufferedDurationMs=${player?.totalBufferedDuration ?: -1L}",
                 )
-                Player.STATE_READY -> {
-                    val readyToRender = top() != null &&
-                        (player?.videoSize?.width ?: 0) > 0
-                    if (readyToRender) noteReadyToRender()
-                    if ((player?.totalBufferedDuration ?: 0L) > 0L) {
-                        recordPreparation(
-                            VideoReadiness.BUFFER_READY,
-                            "buffer-ready",
-                            "bufferedMs=${player?.bufferedPosition ?: -1L} " +
-                                "bufferedDurationMs=${player?.totalBufferedDuration ?: -1L} " +
-                                "prefetchState=${videoPrefetch.session.state} fullFileCached=${videoPrefetch.session.isFullFileCached}",
-                        )
-                    }
-                    recordPreparation(
-                        if (readyToRender) {
-                            VideoReadiness.READY_TO_RENDER
-                        } else {
-                            VideoReadiness.PLAYER_READY
-                        },
-                        "player-state-ready",
-                        "surface=${top() != null} attachment=${topSurface()?.attachmentId} " +
-                            "decoderInitialized=${decoderInitializedGeneration == loadGeneration} " +
-                            "videoSize=${player?.videoSize?.width}x${player?.videoSize?.height}",
-                    )
-                }
+                Player.STATE_READY -> recordPreparation(
+                    if (top() != null && (player?.videoSize?.width ?: 0) > 0) {
+                        VideoReadiness.READY_TO_RENDER
+                    } else {
+                        VideoReadiness.PLAYER_READY
+                    },
+                    "player-state-ready",
+                    "surface=${top() != null} videoSize=${player?.videoSize?.width}x${player?.videoSize?.height}",
+                )
             }
             if (playbackState == Player.STATE_ENDED) {
                 recordPreparation(
@@ -530,63 +375,26 @@ object MusicVideoEngine {
                     generateSequence<Throwable>(error) { it.cause }.drop(1)
                         .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
             )
-            val hadRenderedFrame = _shownVideoId.value == id ||
-                _retainedVisual.value?.videoId == id
-            val refusal = isRefusal(error)
-            val profile = loadedProfile
-            var refusalProfilesRemaining = false
-            if (profile != null && refusal) {
-                val skip = refused.getOrPut(id) { HashSet() }
-                refusalProfilesRemaining = skip.add(profile) &&
-                    skip.size <= MAX_REFUSED_CLIENTS
-            }
-            val plan = videoRecoveryPlan(
-                errorClass = classifyVideoError(error.errorCode, refusal),
-                loadedCap = loadedCap,
-                ladder = LADDER,
-                recoveryAttempts = recoveryAttempts[id] ?: 0,
-                hadRenderedFrame = hadRenderedFrame,
-                refusalProfilesRemaining = refusalProfilesRemaining,
-            )
-            recordPreparation(
-                VideoReadiness.FAILED,
-                "player-error-recovery",
-                "class=${plan.errorClass} action=${plan.action} cap=${plan.cap}p " +
-                    "attempts=${recoveryAttempts[id] ?: 0} hadFrame=$hadRenderedFrame " +
-                    "retainVisual=${plan.retainVisual}",
-                officialVideoId = id,
-                cap = plan.cap,
-            )
             removeStreams(id)
             oneTimeFailed()
-            when (plan.action) {
-                VideoRecoveryAction.GIVE_UP -> giveUp(id)
-                VideoRecoveryAction.RETRY_SAME_CAP,
-                VideoRecoveryAction.STEP_DOWN,
-                -> {
-                    if (refusal && refusalProfilesRemaining) {
-                        TrackLog.w(
-                            TAG,
-                            "video: $profile refused; asking the next client",
-                            about = id,
-                        )
-                        InnerTubeXResolver.onVideoRefused()
-                    } else {
-                        recoveryAttempts[id] = (recoveryAttempts[id] ?: 0) + 1
-                    }
-                    if (plan.action == VideoRecoveryAction.STEP_DOWN) {
-                        stepDown[id] = plan.cap
-                        TrackLog.w(TAG, "video: stepping down to ${plan.cap}p", about = id)
-                    }
-                    // Same cap or controlled step-down only; the
-                    // retained visual stays until the replacement
-                    // frame lands or recovery settles on artwork.
-                    load(
-                        id,
-                        recovery = VideoRecoveryRequest(plan.cap, plan.retainVisual),
-                    )
+            val profile = loadedProfile
+            if (profile != null && isRefusal(error)) {
+                val skip = refused.getOrPut(id) { HashSet() }
+                if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
+                    TrackLog.w(TAG, "video: $profile refused; asking the next client", about = id)
+                    InnerTubeXResolver.onVideoRefused()
+                    load(id)
+                    return
                 }
             }
+            val nextCap = LADDER.firstOrNull { it < loadedCap }
+            if (nextCap != null && (stepDown[id] ?: Int.MAX_VALUE) > nextCap) {
+                stepDown[id] = nextCap
+                TrackLog.w(TAG, "video: stepping down to ${nextCap}p", about = id)
+                load(id)
+                return
+            }
+            giveUp(id)
         }
     }
 
@@ -603,39 +411,20 @@ object MusicVideoEngine {
         this.controller?.removeListener(controllerListener)
         this.controller = controller
         controller?.addListener(controllerListener)
-        val clock = audioMasterClock()
-        _playing.value = clock.isPlaying
-        recordAudioClockDiagnostic(
-            clock,
-            if (controller != null) {
-                "audio-controller-attached"
-            } else {
-                "audio-controller-detached"
-            },
-        )
+        _playing.value = controller?.isPlaying == true
         refresh()
     }
 
-    /** Explicit manual height, or the locked base height with null. */
+    /** Holds the picture at [height] from now on, or lets it choose with null. */
     fun setQuality(height: Int?) {
         prefs?.edit()?.apply {
             if (height == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, height)
         }?.apply()
         _quality.value = _quality.value.copy(held = height)
         val id = loadedId ?: return
+        removeStreams(id)
         stepDown.remove(id)
-        val desired = height?.coerceAtLeast(BASE_VIDEO_HEIGHT) ?: BASE_VIDEO_HEIGHT
-        if (loadedCap != desired) {
-            // Manual quality is explicit: the old cap's writer stops
-            // and its speculative bytes go; no silent upgrade either way.
-            if (videoPrefetch.session.isRunning &&
-                videoPrefetch.session.cap != desired
-            ) {
-                cancelVideoPrefetch("manual quality change", pruneSpeculative = true)
-            }
-            loadedStream = null
-            load(id, requireExactCap = true, exactCap = desired)
-        }
+        load(id)
     }
 
     /** Narrower than this is a cover held still, not a picture worth showing. */
@@ -647,9 +436,10 @@ object MusicVideoEngine {
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480)
 
-    /** Locked automatic artwork/full height; higher heights are manual only. */
-    internal const val BASE_VIDEO_HEIGHT = 480
+    /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
+    internal const val AUTO_HEIGHT = 720
     internal const val MINI_HEIGHT = 144
+    internal const val METERED_HEIGHT = 480
     internal const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */
