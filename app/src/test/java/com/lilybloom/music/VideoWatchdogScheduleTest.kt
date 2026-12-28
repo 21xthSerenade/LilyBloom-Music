@@ -177,9 +177,9 @@ class VideoWatchdogScheduleTest {
         assertEquals(1, extensions)
         advanceTimeBy(24_000L)
         runCurrent()
-        // Progressing buffer never earns a give-up, however many waits.
-        assertFalse(watchdog.isCompleted)
-        assertEquals(4, extensions)
-        watchdog.cancel()
+        // Bounded waits end in a step-down instead of loading forever.
+        assertTrue(watchdog.isCompleted)
+        assertEquals(2, extensions)
+        assertEquals(WatchdogAction.StepDownCached, watchdog.await())
     }
 }

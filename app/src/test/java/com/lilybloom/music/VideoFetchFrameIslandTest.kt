@@ -256,7 +256,7 @@ class VideoFetchFrameIslandTest {
         assertTrue(shouldRecoverStalledFrame(true, true, 12_000L, true, false, 0))
         assertTrue(shouldRecoverStalledFrame(true, true, 13_000L, false, true, 1))
         assertFalse(shouldRecoverStalledFrame(true, false, 13_000L, true, true, 0))
-        assertFalse(shouldRecoverStalledFrame(true, true, 11_999L, true, true, 0))
+        assertFalse(shouldRecoverStalledFrame(true, true, 5_999L, true, true, 0))
         assertFalse(shouldRecoverStalledFrame(true, true, 13_000L, false, false, 0))
         assertFalse(shouldRecoverStalledFrame(true, true, 13_000L, true, true, 2))
     }
@@ -527,9 +527,9 @@ class VideoFetchFrameIslandTest {
             WatchdogAction.Wait,
             watchdogAction(true, 0, 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
         )
-        // A progressing buffer waits however many extensions it earned.
+        // Progress earns bounded waits, then the ladder steps down.
         assertEquals(
-            WatchdogAction.Wait,
+            WatchdogAction.StepDownCached,
             watchdogAction(true, 3, 0, hasNextCap = true, nextCapCached = true, ladderSize = 2),
         )
         assertEquals(
