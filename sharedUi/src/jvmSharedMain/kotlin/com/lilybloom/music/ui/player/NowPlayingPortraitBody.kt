@@ -81,13 +81,17 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
         var dismissBandTop by dismissBandTopState
         var dismissBandBottom by dismissBandBottomState
         var dismissBandSpace by dismissBandSpaceState
-        var videoControlsShown by remember(song.videoId, videoMode) { mutableStateOf(true) }
-        var videoControlTouches by remember(song.videoId, videoMode) { mutableIntStateOf(0) }
+        var videoControlsShown by remember(song.videoId, song.queueEntryId, videoMode) { mutableStateOf(true) }
+        var videoControlTouches by remember(song.videoId, song.queueEntryId, videoMode) { mutableIntStateOf(0) }
         LaunchedEffect(
             videoMode, videoControlsShown, videoControlTouches,
-            audioVersionSwitching, versionPending,
+            audioVersionSwitching, versionPending, queueOpen, lyricsOpen, showVideoQuality,
         ) {
-            if (videoMode && videoControlsShown && !audioVersionSwitching && !versionPending) {
+            if (versionPillAutoHides(
+                    videoMode, videoControlsShown, versionPending,
+                    queueOpen || lyricsOpen || showVideoQuality,
+                ) && !audioVersionSwitching
+            ) {
                 delay(2_600)
                 videoControlsShown = false
             }
@@ -385,11 +389,32 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
             ) {
                 WhileShown({ !collapsePastHalf && !spotifyCanvasFullscreen }) {
                     if (!videoMode && !queueOpen && !lyricsOpen) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .pointerInput(song.videoId, song.queueEntryId) {
+                                    detectTapGestures(
+                                        onTap = {
+                                            videoControlsShown = true
+                                            videoControlTouches++
+                                        },
+                                        onLongPress = { onArtworkLongPress() },
+                                    )
+                                },
+                        )
+                    }
+                    if (!videoMode && !queueOpen && !lyricsOpen &&
+                        versionPillVisible(videoMode, videoControlsShown, versionPending)
+                    ) {
                         PortraitVersionPill(
                             videoMode = false,
                             pending = versionPending,
                             pendingIsVideo = versionPendingIsVideo,
-                            onSelectVersion = onSelectVersion,
+                            onSelectVersion = { toVideo ->
+                                videoControlsShown = true
+                                videoControlTouches++
+                                onSelectVersion(toVideo)
+                            },
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = 8.dp)
@@ -453,7 +478,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 .pointerInput(song.videoId) {
                                     detectTapGestures(
                                         onTap = {
-                                            videoControlsShown = !videoControlsShown
+                                            videoControlsShown = true
                                             videoControlTouches++
                                         },
                                         onLongPress = { onArtworkLongPress() },

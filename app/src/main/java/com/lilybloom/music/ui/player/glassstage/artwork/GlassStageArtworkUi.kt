@@ -107,8 +107,8 @@ internal fun GlassStageArtwork(
                     modifier = Modifier.fillMaxSize(),
                     priority = 2,
                 )
-                Box(Modifier.fillMaxSize().clickable { onVideoControlsChange(!videoControls) })
             }
+            Box(Modifier.fillMaxSize().clickable { onVideoControlsChange(true) })
             val videoLoading = isVideo && pictureAllowed && !shownVideo &&
                 videoId !in videoUnavailable
             if (versionPending || videoLoading) {
@@ -133,7 +133,7 @@ internal fun GlassStageArtwork(
                 }
             }
             // 48 dp touch target; the visual disc stays 30 dp.
-            if (!isVideo || videoControls) Box(
+            if (videoControls || versionPending) Box(
                 Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape)
                     .semantics(mergeDescendants = true) { role = Role.Button }
                     .clickable(onClick = onModeMenu),
@@ -148,7 +148,7 @@ internal fun GlassStageArtwork(
                         tint = ink, modifier = Modifier.size(17.dp))
                 }
             }
-            if (!isVideo || videoControls) Box(
+            if (videoControls || versionPending) Box(
                 Modifier.align(Alignment.BottomCenter),
             ) {
                 // Visual pill inset inside the 48 dp touch row.

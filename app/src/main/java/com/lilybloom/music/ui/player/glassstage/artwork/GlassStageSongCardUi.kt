@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,17 +83,18 @@ internal fun GlassStageSongCard(
     LaunchedEffect(song.videoId) {
         if (uiState.videoControlsFor != song.videoId) {
             uiState.videoControlsFor = song.videoId
-            videoControls = !isVideo
+            videoControls = true
         }
     }
     val shownIsVideo = if (versionPending) pendingIsVideo ?: isVideo else isVideo
     LaunchedEffect(versionPending, isVideo) {
-        if (versionPending || !isVideo) videoControls = true
+        if (versionPending) videoControls = true
     }
-    // Video rule: pill and dots hide once the picture is the show; a tap
-    // on the video brings them back for a few seconds.
-    LaunchedEffect(isVideo, versionPending, videoControls) {
-        if (isVideo && !versionPending && videoControls) {
+    // Pill and dots rest hidden in Audio and Video; one artwork tap
+    // brings them back for a few seconds.
+    var videoControlTouches by remember(song.videoId, song.queueEntryId) { mutableIntStateOf(0) }
+    LaunchedEffect(isVideo, versionPending, videoControls, videoControlTouches) {
+        if (!versionPending && videoControls) {
             delay(2_600)
             videoControls = false
         }
@@ -138,7 +140,10 @@ internal fun GlassStageSongCard(
                 ink = ink,
                 style = style,
                 videoControls = videoControls,
-                onVideoControlsChange = { videoControls = it },
+                onVideoControlsChange = {
+                    videoControls = it
+                    videoControlTouches++
+                },
                 onSelectAudio = onSelectAudio,
                 onSelectVideo = onSelectVideo,
                 onModeMenu = onModeMenu,

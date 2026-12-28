@@ -57,20 +57,20 @@ internal fun versionPillOptionState(
     else -> VersionPillOptionState.Unselected
 }
 
-/** In Video the pill rests hidden; a pending switch keeps it up for reversal. */
+/** The pill rests hidden in Audio and Video; pending keeps it up for reversal. */
 internal fun versionPillVisible(
     videoMode: Boolean,
     controlsShown: Boolean,
     pending: Boolean,
-): Boolean = !videoMode || controlsShown || pending
+): Boolean = controlsShown || pending
 
-/** Auto-hide runs only for a settled Video picture with no panel up. */
+/** Auto-hide runs for a settled picture with no panel up, in either mode. */
 internal fun versionPillAutoHides(
     videoMode: Boolean,
     controlsShown: Boolean,
     pending: Boolean,
     panelOpen: Boolean,
-): Boolean = videoMode && controlsShown && !pending && !panelOpen
+): Boolean = controlsShown && !pending && !panelOpen
 
 /**
  * The one Audio/Video pill every full-player surface draws. The caller

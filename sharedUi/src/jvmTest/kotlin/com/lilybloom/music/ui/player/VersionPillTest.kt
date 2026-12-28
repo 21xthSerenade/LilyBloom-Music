@@ -78,8 +78,9 @@ class VersionPillTest {
     }
 
     @Test
-    fun `pill rests hidden in settled video and returns on tap or pending`() {
-        assertTrue(versionPillVisible(videoMode = false, controlsShown = false, pending = false))
+    fun `pill rests hidden in settled audio and video and returns on tap or pending`() {
+        assertFalse(versionPillVisible(videoMode = false, controlsShown = false, pending = false))
+        assertTrue(versionPillVisible(videoMode = false, controlsShown = true, pending = false))
         assertTrue(versionPillVisible(videoMode = true, controlsShown = true, pending = false))
         assertFalse(versionPillVisible(videoMode = true, controlsShown = false, pending = false))
         // Pending holds it up even after the controls rested, for reversal.
@@ -87,13 +88,13 @@ class VersionPillTest {
     }
 
     @Test
-    fun `auto-hide runs only for settled video without a panel`() {
+    fun `auto-hide runs for settled audio and video without a panel`() {
         assertTrue(
             versionPillAutoHides(
                 videoMode = true, controlsShown = true, pending = false, panelOpen = false,
             ),
         )
-        assertFalse(
+        assertTrue(
             versionPillAutoHides(
                 videoMode = false, controlsShown = true, pending = false, panelOpen = false,
             ),

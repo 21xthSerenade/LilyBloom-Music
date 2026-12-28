@@ -196,17 +196,17 @@ internal fun NowPlayingLandscape(
     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
     val panelOpen = lyricsOpen || queueOpen
     val panelCloseInteraction = remember { MutableInteractionSource() }
-    // Classic carries the same bottom-center pill as Glass Stage: up in
-    // Audio, resting hidden in Video until the artwork is tapped, and
-    // held up while a switch is pending so reversal stays one tap.
+    // Classic carries the same bottom-center pill as Glass Stage:
+    // resting hidden in Audio and Video until the artwork is tapped,
+    // and held up while a switch is pending so reversal stays one tap.
     var versionPillShown by remember(song.videoId, song.queueEntryId, videoMode) {
         mutableStateOf(true)
     }
     var versionPillTouches by remember(song.videoId, song.queueEntryId, videoMode) {
         mutableIntStateOf(0)
     }
-    LaunchedEffect(videoMode, versionPillShown, versionPillTouches, versionPending, panelOpen) {
-        if (versionPillAutoHides(videoMode, versionPillShown, versionPending, panelOpen)) {
+    LaunchedEffect(videoMode, versionPillShown, versionPillTouches, versionPending, panelOpen, showVideoQuality) {
+        if (versionPillAutoHides(videoMode, versionPillShown, versionPending, panelOpen || showVideoQuality)) {
             delay(2_600)
             versionPillShown = false
         }
@@ -342,7 +342,7 @@ internal fun NowPlayingLandscape(
                                             .pointerInput(song.videoId, song.queueEntryId) {
                                                 detectTapGestures(
                                                     onTap = {
-                                                        versionPillShown = !versionPillShown
+                                                        versionPillShown = true
                                                         versionPillTouches++
                                                     },
                                                     onLongPress = {},
@@ -356,8 +356,14 @@ internal fun NowPlayingLandscape(
                                 ) {
                                     VideoCornerControls(
                                         fullscreen = false,
-                                        onToggleFullscreen = enterFullscreen,
-                                        onOpenQuality = { showVideoQuality = true },
+                                        onToggleFullscreen = {
+                                            versionPillTouches++
+                                            enterFullscreen()
+                                        },
+                                        onOpenQuality = {
+                                            versionPillTouches++
+                                            showVideoQuality = true
+                                        },
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(8.dp),
@@ -365,6 +371,21 @@ internal fun NowPlayingLandscape(
                                 }
                             }
                         }
+                    }
+                    if (!panelOpen && !videoMode) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .pointerInput(song.videoId, song.queueEntryId) {
+                                    detectTapGestures(
+                                        onTap = {
+                                            versionPillShown = true
+                                            versionPillTouches++
+                                        },
+                                        onLongPress = {},
+                                    )
+                                },
+                        )
                     }
                     if (!panelOpen &&
                         versionPillVisible(videoMode, versionPillShown, versionPending)
