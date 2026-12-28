@@ -158,6 +158,15 @@ internal fun PlaybackService.watchAlignmentCorrection(
             return@launch
         }
         MusicVideoEngine.alignmentDiagnostics.onAppliedToActiveSwap()
+        if (target < -1_000L && active.currentPosition > 20_000L) {
+            // A correction that would rewind a song already well
+            // underway to 0 is a bad measurement, not an intro hold.
+            record(
+                "alignment-applied-active",
+                "offsetMs=$measured implausible hold at ${active.currentPosition}ms; ignored",
+            )
+            return@launch
+        }
         if (target < -1_000L) {
             // The swap landed before the target content begins: hold it
             // at its first frame until the musical boundary, instead of
@@ -183,7 +192,13 @@ internal fun PlaybackService.watchAlignmentCorrection(
                 }
             }
         } else {
-            active.seekTo(active.currentMediaItemIndex, target.coerceAtLeast(0L))
+            val duration = active.duration
+            val clamped = if (duration > 500L) {
+                target.coerceIn(0L, duration - 250L)
+            } else {
+                target.coerceAtLeast(0L)
+            }
+            active.seekTo(active.currentMediaItemIndex, clamped)
             record(
                 "alignment-applied-active",
                 "offsetMs=$measured seekToMs=${target.coerceAtLeast(0L)}",

@@ -10,6 +10,7 @@ import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.sources.SourceStream
+import com.lilybloom.music.data.sources.TrackMatcher
 import com.lilybloom.music.playback.smart.VersionAudioAligner
 import com.lilybloom.music.ui.player.MusicVideoEngine
 import kotlinx.coroutines.CompletableDeferred
@@ -299,9 +300,20 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                     ?: pos + alignmentCorrection.effectiveOffsetMs
             // Seek target: the held first frame while waiting, else the
             // musical position itself. Never a locked playing 0.
-            fun alignedPosition(pos: Long): Long =
-                officialMap?.holdPositionMsAt(pos)
+            fun alignedPosition(pos: Long): Long {
+                val aligned = officialMap?.holdPositionMsAt(pos)
                     ?: (pos + alignmentCorrection.effectiveOffsetMs).coerceAtLeast(0L)
+                // A shorter MV must never be seeked past its end:
+                // ENDED pauses the deck, then play restarts at 0
+                // and the lyrics follow it back.
+                val targetMs = TrackMatcher.secondsOf(targetSong.durationText)
+                    ?.let { it * 1000L }
+                return if (targetMs != null && targetMs > 500L) {
+                    aligned.coerceIn(0L, targetMs - 250L)
+                } else {
+                    aligned
+                }
+            }
             fun alignmentHoldMs(): Long =
                 officialMap?.holdMsAt(activePlayer.currentPosition)
                     ?: alignmentHoldMs(
@@ -415,6 +427,9 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                     break
                 }
                 if (standby.playbackState == Player.STATE_IDLE && standby.playerError != null) {
+                    break
+                }
+                if (standby.playbackState == Player.STATE_ENDED) {
                     break
                 }
                 delay(20)
