@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** Load classes for [ArtworkGate]: what is on screen first, warming last. */
 internal object ArtworkPriority {
+    const val CHROME = -1
     const val VISIBLE = 0
 
     /** A full-screen cover nobody is looking at yet, such as the ambient page. */
@@ -59,6 +60,7 @@ internal fun downsizedArtworkUrl(url: String, drawnPx: Int): String? {
     val stated = statedArtworkPx(url)
     if (stated != null && stated <= quantized) return null
     val candidateStated = statedArtworkPx(candidate)
+    if (candidateStated != null && candidateStated < drawnPx) return null
     if (stated != null && candidateStated != null && candidateStated >= stated) return null
     return candidate
 }
@@ -129,7 +131,7 @@ class ArtworkGateInterceptor : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
         val url = request.data as? String
-        if (url != null && isInMemoryCache(request, url)) {
+        if (url != null && (isInMemoryCache(request, url) || isInDiskCache(request, url))) {
             return record(chain)
         }
         val priority = when {
@@ -143,6 +145,12 @@ class ArtworkGateInterceptor : Interceptor {
         runCatching {
             SingletonImageLoader.get(request.context).memoryCache
                 ?.get(MemoryCache.Key(url, request.memoryCacheKeyExtras)) != null
+        }.getOrDefault(false)
+
+    private fun isInDiskCache(request: ImageRequest, url: String): Boolean =
+        runCatching {
+            SingletonImageLoader.get(request.context).diskCache
+                ?.openSnapshot(url)?.also { it.close() } != null
         }.getOrDefault(false)
 
     private suspend fun record(chain: Interceptor.Chain): ImageResult {
@@ -183,7 +191,7 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
     private val runningByPriority = mutableMapOf<Int, Int>()
     private val waiters = ArrayDeque<Waiter>()
 
-    private fun limitFor(priority: Int): Int = if (priority == ArtworkPriority.VISIBLE) {
+    private fun limitFor(priority: Int): Int = if (priority <= ArtworkPriority.VISIBLE) {
         maxConcurrent
     } else {
         // Keep slots free for artwork entering the screen.

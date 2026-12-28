@@ -7,6 +7,7 @@ import com.lilybloom.music.data.ArtworkPriority
 import com.lilybloom.music.data.MAX_CONCURRENT_ARTWORK
 import com.lilybloom.music.data.downsizedArtworkUrl
 import com.lilybloom.music.data.quantizedArtworkPx
+import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.statedArtworkPx
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -164,6 +165,16 @@ class ArtworkLoadingTest {
         assertEquals(
             "https://lh3.googleusercontent.com/abc=w512-h512",
             downsizedArtworkUrl("https://lh3.googleusercontent.com/abc", 500),
+        )
+    }
+
+    @Test
+    fun `spotify sizing never drops below the drawn slot`() {
+        val url = "https://i.scdn.co/image/ab67616d00004851abcdef"
+        assertNull(downsizedArtworkUrl(url, 144))
+        assertEquals(
+            "https://i.scdn.co/image/ab67616d00004851abcdef",
+            url.artworkAt(192),
         )
     }
 

@@ -1,6 +1,10 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.platform.LocalContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.lilybloom.music.data.ArtworkPriority
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -388,8 +392,16 @@ fun TopBarAccountButton(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
+                val context = LocalContext.current
+                val avatarRequest = remember(photo) {
+                    ImageRequest.Builder(context)
+                        .data(photo.artworkAt(AVATAR_ART_PX))
+                        .crossfade(0)
+                        .apply { extras.set(ArtworkPriority.KEY, ArtworkPriority.CHROME) }
+                        .build()
+                }
                 AsyncImage(
-                    model = photo.artworkAt(AVATAR_ART_PX),
+                    model = avatarRequest,
                     contentDescription = stringResource(R.string.switch_account),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(AVATAR_SIZE),

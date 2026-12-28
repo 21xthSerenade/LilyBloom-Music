@@ -40,7 +40,7 @@ fun String?.artworkAt(px: Int): String? {
         if (match != null) {
             val code = when {
                 px >= 480 -> "0000b273"
-                px >= 200 -> "00004851"
+                px > 64 -> "00004851"
                 else -> "00001e02"
             }
             return replaceRange(match.range, "ab67616d$code")
