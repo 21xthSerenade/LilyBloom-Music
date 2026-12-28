@@ -131,7 +131,21 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         return
     }
     if (song.videoId == loadedId) {
-        if (surfaces.any { it.priority > 0 } && loadedCap < BASE_VIDEO_HEIGHT) {
+        val state = player?.playbackState
+        val dead = state == androidx.media3.common.Player.STATE_ENDED ||
+            state == androidx.media3.common.Player.STATE_IDLE ||
+            player?.playerError != null
+        if (explicitIntent && dead) {
+            // Explicit tap on a dead source reloads at the Audio
+            // position; startSync alone would bounce to artwork.
+            load(
+                song.videoId,
+                recovery = VideoRecoveryRequest(
+                    cap = loadedCap.coerceAtLeast(BASE_VIDEO_HEIGHT),
+                    retainVisual = _shownVideoId.value == song.videoId,
+                ),
+            )
+        } else if (surfaces.any { it.priority > 0 } && loadedCap < BASE_VIDEO_HEIGHT) {
             load(song.videoId)
         } else {
             startSync()
