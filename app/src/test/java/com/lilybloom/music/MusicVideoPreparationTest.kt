@@ -172,16 +172,23 @@ class MusicVideoPreparedCapTest {
 
         val cache = mutableMapOf<Int, Int>()
         var resolveCalls = 0
-        suspend fun ask(cap: Int): Int? = resolveSettledStream(
-            cached = cache[cap],
-            store = { stream -> cache[cap] = stream },
+        val first = resolveSettledStream(
+            cached = cache[480],
+            store = { stream -> cache[480] = stream },
+        ) {
+            resolveCalls++
+            found
+        }
+        val second = resolveSettledStream(
+            cached = cache[480],
+            store = { stream -> cache[480] = stream },
         ) {
             resolveCalls++
             found
         }
 
-        assertEquals(144, ask(480))
-        assertEquals(144, ask(480))
+        assertEquals(144, first)
+        assertEquals(144, second)
         assertEquals(1, resolveCalls)
         assertEquals(mapOf(480 to 144), cache)
     }
