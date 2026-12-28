@@ -20,6 +20,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.atomic.AtomicInteger
 
 class MusicVideoPreparationTest {
     @Test
@@ -161,35 +163,35 @@ class MusicVideoPreparedCapTest {
     }
 
     @Test
-    fun `usable low stream settles without fallback and second ask reuses it`() = kotlinx.coroutines.runBlocking {
-        var fallbackCalls = 0
+    fun `usable low stream settles without fallback and second ask reuses it`() = runBlocking {
+        val fallbackCalls = AtomicInteger(0)
         val found = firstUsablePicture(144) {
-            fallbackCalls++
+            fallbackCalls.incrementAndGet()
             480
         }
         assertEquals(144, found)
-        assertEquals(0, fallbackCalls)
+        assertEquals(0, fallbackCalls.get())
 
         val cache = mutableMapOf<Int, Int>()
-        var resolveCalls = 0
+        val resolveCalls = AtomicInteger(0)
         val first = resolveSettledStream(
             cached = cache[480],
             store = { stream -> cache[480] = stream },
         ) {
-            resolveCalls++
+            resolveCalls.incrementAndGet()
             found
         }
         val second = resolveSettledStream(
             cached = cache[480],
             store = { stream -> cache[480] = stream },
         ) {
-            resolveCalls++
+            resolveCalls.incrementAndGet()
             found
         }
 
         assertEquals(144, first)
         assertEquals(144, second)
-        assertEquals(1, resolveCalls)
+        assertEquals(1, resolveCalls.get())
         assertEquals(mapOf(480 to 144), cache)
     }
 
