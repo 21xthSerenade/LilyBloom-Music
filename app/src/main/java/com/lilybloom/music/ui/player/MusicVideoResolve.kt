@@ -52,13 +52,13 @@ internal class SingleFlight<K, V>(private val scope: CoroutineScope) {
 private val videoResolverGate = Semaphore(2)
 
 /** A usable picture settles the ask; fallback runs only when none was found. */
-internal suspend fun <T> firstUsablePicture(
+internal suspend inline fun <T> firstUsablePicture(
     found: T?,
     fallback: suspend () -> T?,
 ): T? = found ?: fallback()
 
 /** A settled stream is reused for its ask instead of resolving again. */
-internal suspend fun <T> resolveSettledStream(
+internal suspend inline fun <T> resolveSettledStream(
     cached: T?,
     store: (T) -> Unit,
     fetch: suspend () -> T?,
