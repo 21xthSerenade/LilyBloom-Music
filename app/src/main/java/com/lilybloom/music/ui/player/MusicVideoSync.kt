@@ -380,7 +380,11 @@ internal fun MusicVideoEngine.sync() {
         return
     }
     if (heartbeatAgeMs >= VIDEO_STALL_SEEK_SUPPRESS_MS) return
-    if (exo.playbackState == Player.STATE_BUFFERING) return
+    // Buffering must not freeze sync: a picture far behind the
+    // lyric clock seeks now instead of creeping back over seconds.
+    if (exo.playbackState == Player.STATE_BUFFERING &&
+        abs(exo.currentPosition - audioPos) <= SEEK_DRIFT_MS
+    ) return
     val settlingNow = android.os.SystemClock.elapsedRealtime()
     if (shouldSettleVideoSync(firstFrameAtMs, settlingNow, syncSettledGeneration, loadGeneration)) {
         syncSettledGeneration = loadGeneration
@@ -397,14 +401,8 @@ internal fun MusicVideoEngine.sync() {
         return
     }
     if (abs(drift) > SEEK_DRIFT_MS) {
-        // Seeking to an unbuffered target on a slow link throws
-        // away the buffer that just arrived and rebuffers forever.
-        if (drift < 0L && drift > -3_000L && exo.bufferedPosition < audioPos) {
-            setSpeed(exo, speed * 1.1f)
-            return
-        }
-        // Large drift seeks immediately, buffered or not: a 1.1x
-        // nudge would need minutes to close a 15 second gap.
+        // Drift seeks immediately: a 1.1x creep needs 15 seconds
+        // to close a 1.5 second lyric gap.
         if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
         return
     }
