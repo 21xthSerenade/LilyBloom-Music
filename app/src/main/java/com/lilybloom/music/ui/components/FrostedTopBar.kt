@@ -374,15 +374,27 @@ fun TopBarAccountButton(
     ) {
         val photo = account?.thumbnailUrl
         if (photo != null) {
-            AsyncImage(
-                model = photo.artworkAt(AVATAR_ART_PX),
-                contentDescription = stringResource(R.string.switch_account),
-                contentScale = ContentScale.Crop,
+            Box(
                 modifier = Modifier
                     .size(AVATAR_SIZE)
                     .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
                     .thumbnailBorder(CircleShape),
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+                AsyncImage(
+                    model = photo.artworkAt(AVATAR_ART_PX),
+                    contentDescription = stringResource(R.string.switch_account),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(AVATAR_SIZE),
+                )
+            }
         } else {
             Box(
                 modifier = Modifier

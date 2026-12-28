@@ -108,6 +108,23 @@ class ArtworkLoadingTest {
     }
 
     @Test
+    fun `prefetch cannot occupy every artwork slot`() = runBlocking {
+        val gate = ArtworkGate(maxConcurrent = 6)
+        val release = CompletableDeferred<Unit>()
+        val prefetches = (1..6).map {
+            async { gate.withPermit(ArtworkPriority.PREFETCH) { release.await() } }
+        }
+        delay(100)
+        assertEquals(4 to 2, gate.depth())
+        val visible = async {
+            gate.withPermit(ArtworkPriority.VISIBLE) { "visible" }
+        }
+        withTimeout(5_000) { assertEquals("visible", visible.await()) }
+        release.complete(Unit)
+        withTimeout(5_000) { prefetches.forEach { it.await() } }
+    }
+
+    @Test
     fun `quantization rounds up to 32 and never below drawn`() {
         assertEquals(0, quantizedArtworkPx(0))
         assertEquals(32, quantizedArtworkPx(1))

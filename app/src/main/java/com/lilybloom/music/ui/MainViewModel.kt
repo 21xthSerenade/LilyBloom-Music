@@ -243,7 +243,18 @@ class MainViewModel(
     /** What the loaded lyrics are for. */
     internal var lyricsFor: List<Any>? = null
 
-    internal val _account = MutableStateFlow<Account?>(null)
+    internal val _account = MutableStateFlow<Account?>(
+        authStore.activeSession?.let { session ->
+            val profile = session.profiles.firstOrNull {
+                it.profileId == authStore.activeProfileId
+            }
+            Account(
+                name = profile?.name?.takeIf { it.isNotBlank() } ?: session.name,
+                email = session.email,
+                thumbnailUrl = profile?.avatar,
+            )
+        },
+    )
     val account: StateFlow<Account?> = _account.asStateFlow()
 
     /** The channels this login can act as. */

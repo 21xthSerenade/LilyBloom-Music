@@ -180,7 +180,19 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
 
     private val mutex = Mutex()
     private var running = 0
+    private val runningByPriority = mutableMapOf<Int, Int>()
     private val waiters = ArrayDeque<Waiter>()
+
+    private fun limitFor(priority: Int): Int = if (priority == ArtworkPriority.VISIBLE) {
+        maxConcurrent
+    } else {
+        // Keep slots free for artwork entering the screen.
+        (maxConcurrent - 2).coerceAtLeast(1)
+    }
+
+    private fun canRunLocked(priority: Int): Boolean =
+        running < maxConcurrent &&
+            (runningByPriority[priority] ?: 0) < limitFor(priority)
 
     suspend fun <T> withPermit(prefetch: Boolean, block: suspend () -> T): T =
         withPermit(if (prefetch) ArtworkPriority.PREFETCH else ArtworkPriority.VISIBLE, block)
@@ -190,7 +202,7 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
         try {
             return block()
         } finally {
-            release()
+            release(priority)
         }
     }
 
@@ -199,8 +211,9 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
         mutex.withLock {
             // A free slot is taken at once unless an equal or higher class
             // is already queued; a lower class never blocks a higher one.
-            if (running < maxConcurrent && waiters.none { it.priority <= priority }) {
+            if (canRunLocked(priority) && waiters.none { it.priority <= priority }) {
                 running++
+                runningByPriority[priority] = (runningByPriority[priority] ?: 0) + 1
                 waiter.holdsSlot = true
                 return
             }
@@ -212,6 +225,8 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
             mutex.withLock {
                 if (waiter.holdsSlot) {
                     running--
+                    runningByPriority[priority] =
+                        ((runningByPriority[priority] ?: 1) - 1).coerceAtLeast(0)
                     grantNextLocked()
                 } else {
                     waiters.remove(waiter)
@@ -221,9 +236,11 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
         }
     }
 
-    private suspend fun release() {
+    private suspend fun release(priority: Int) {
         mutex.withLock {
             running--
+            runningByPriority[priority] =
+                ((runningByPriority[priority] ?: 1) - 1).coerceAtLeast(0)
             grantNextLocked()
         }
     }
@@ -231,10 +248,14 @@ internal class ArtworkGate(private val maxConcurrent: Int) {
     /** Hands free slots to waiters, highest class first, oldest first within it. */
     private fun grantNextLocked() {
         while (running < maxConcurrent && waiters.isNotEmpty()) {
-            val next = waiters.minByOrNull { it.priority } ?: break
+            val next = waiters
+                .filter { canRunLocked(it.priority) }
+                .minByOrNull { it.priority } ?: break
             waiters.remove(next)
             next.holdsSlot = true
             running++
+            runningByPriority[next.priority] =
+                (runningByPriority[next.priority] ?: 0) + 1
             next.granted.complete(Unit)
         }
     }
