@@ -336,7 +336,9 @@ fun Modifier.liquidGlass(
         onDrawSurface = onDrawSurface,
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,
-        sharedBlur = if (liveExport) null else sharedBlur,
+        // Live export still needs the spec: its fallback effects carry
+        // the bar blur while the selection pill is held above it.
+        sharedBlur = sharedBlur,
         recordEveryDraw = liveExport,
         // The bar is static while the pill moves; export at half rate.
         minRecordIntervalMs = if (liveExport) 32L else 0L,
