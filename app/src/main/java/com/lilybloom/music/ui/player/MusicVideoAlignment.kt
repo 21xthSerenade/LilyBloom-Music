@@ -386,6 +386,12 @@ internal class VideoAlignmentOwnership {
         }
         val delta = offsetMs - previousOffset
         val wasLocked = existing.isLocked
+        if (wasLocked && abs(delta) > 20_000L) {
+            return VideoAlignmentCorrection(
+                VideoAlignmentCorrectionKind.NONE,
+                existing.copy(measurementInFlight = false),
+            )
+        }
         val updated = existing.copy(
             state = VideoAlignmentState.CACHED_OFFSET_READY,
             offsetMs = offsetMs,

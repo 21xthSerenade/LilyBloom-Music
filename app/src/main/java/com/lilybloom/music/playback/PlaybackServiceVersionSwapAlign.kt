@@ -161,6 +161,14 @@ internal fun PlaybackService.watchAlignmentCorrection(
             )
             return@launch
         }
+        if (target != null && target < -1_000L && active.currentPosition > 20_000L) {
+            state.measuredOffsetMs = applied
+            record(
+                "alignment-applied-active",
+                "offsetMs=$measured implausible hold at ${active.currentPosition}ms; ignored",
+            )
+            return@launch
+        }
         state.appliedOffsetMs = measured
         if (target == null) {
             record(
@@ -170,15 +178,6 @@ internal fun PlaybackService.watchAlignmentCorrection(
             return@launch
         }
         MusicVideoEngine.alignmentDiagnostics.onAppliedToActiveSwap()
-        if (target < -1_000L && active.currentPosition > 20_000L) {
-            // A correction that would rewind a song already well
-            // underway to 0 is a bad measurement, not an intro hold.
-            record(
-                "alignment-applied-active",
-                "offsetMs=$measured implausible hold at ${active.currentPosition}ms; ignored",
-            )
-            return@launch
-        }
         if (target < -1_000L) {
             // The swap landed before the target content begins: hold it
             // at its first frame until the musical boundary, instead of
