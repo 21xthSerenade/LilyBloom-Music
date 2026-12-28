@@ -91,6 +91,9 @@ class AlignmentCorrectionState {
 /** Below this, a late measurement is not worth an audible seek. */
 const val ALIGNMENT_CORRECTION_MIN_MS = 120L
 
+/** Larger late deltas are bad measurements, not intro alignment. */
+const val ALIGNMENT_CORRECTION_MAX_MS = 20_000L
+
 /**
  * Where the active deck must seek when a measurement lands after the
  * swap committed at [appliedOffsetMs], or null when the correction is
@@ -104,6 +107,7 @@ fun alignmentCorrectionTargetMs(
 ): Long? {
     val delta = measuredOffsetMs - appliedOffsetMs
     if (kotlin.math.abs(delta) <= ALIGNMENT_CORRECTION_MIN_MS) return null
+    if (kotlin.math.abs(delta) > ALIGNMENT_CORRECTION_MAX_MS) return null
     return currentPositionMs + delta
 }
 

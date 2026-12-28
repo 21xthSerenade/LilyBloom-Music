@@ -70,6 +70,8 @@ class AlignmentEagerTest {
         // Small corrections are not worth an audible seek.
         assertNull(alignmentCorrectionTargetMs(20_000L, 0L, 100L))
         assertNull(alignmentCorrectionTargetMs(20_000L, 5_000L, 5_000L))
+        // A radio-edit measurement tens of seconds off never rewinds.
+        assertNull(alignmentCorrectionTargetMs(60_000L, 0L, -35_000L))
     }
 
     @Test
