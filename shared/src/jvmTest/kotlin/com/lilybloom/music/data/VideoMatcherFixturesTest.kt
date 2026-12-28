@@ -164,6 +164,24 @@ class VideoMatcherFixturesTest {
     }
 
     @Test
+    fun unknownRivalViewsDoNotVetoTheViewsWinner() {
+        val target = videoTargetOf(audio("audioWhatLove", "What is Love?", "TWICE", "3:29"))
+        val channel = "UCAq0pFGa2w9SjxOq0ZxKVIw"
+        val concert = candidate(
+            "M83nVWOlQ0k", "What is Love?", "TWICE", "3:33",
+            views = null, artistId = channel,
+        )
+        val mv = candidate(
+            "i0p1bmr0EmE", "What is Love?", "TWICE", "3:44",
+            views = 966_000_000, artistId = channel,
+        )
+        // Pair row with no stated tally cannot lock out the MV.
+        val pairNoViews = concert.copy(viewCount = null)
+        val selection = selectVideoVersion(pairNoViews, listOf(mv, concert), target)
+        assertEquals("i0p1bmr0EmE", selection?.song?.videoId)
+    }
+
+    @Test
     fun seizeFanLyricVideoNeverWinsOnViews() {
         val target = videoTargetOf(
             audio("audioSeize", "Seize the Day", "Avenged Sevenfold", "5:32"),

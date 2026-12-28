@@ -108,9 +108,12 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
         Log.d(TAG, selection.logLine(song.videoId, queries.size))
         if (selection.cacheable) {
             rememberResolvedVideoVersion(song.videoId, selection.song, selection.evidence)
-        } else {
+        } else if (selection.source == "pair") {
             // A pair fallback is returned, not cached as an official
             // pick: the next resolve ranks it against search again.
+            // A search pick made while search failed is never
+            // remembered as the pair: a concert chosen by runtime
+            // from a partial pool would lock out the real MV.
             rememberAutomaticVersionPair(song, selection.song.videoId)
         }
         return selection.song
@@ -230,7 +233,9 @@ private fun dominatesPair(selection: VideoSelection, pair: Song): Boolean {
     // with twice the pair's known tally earns the pair's place too.
     if (selection.reason !in setOf("dominance", "strict", "views")) return false
     val views = selection.song.viewCount ?: return false
-    val pairViews = pair.viewCount ?: return false
+    val pairViews = pair.viewCount
+        ?: return selection.reason in setOf("dominance", "views") &&
+            views >= 1_000_000L
     return views >= pairViews * 2
 }
 
@@ -512,8 +517,15 @@ private fun plainSameChannelViewsWinner(
         .filter { (driftSecOf(it, target) ?: Int.MAX_VALUE) <= DOMINANT_VIDEO_DRIFT_LIMIT_SEC }
     if (exact.size < 2) return null
     val channel = exact.first().artistId ?: return null
-    if (exact.any { it.artistId != channel || it.viewCount == null }) return null
-    return exact.maxByOrNull { it.viewCount ?: 0L }
+    if (exact.any { it.artistId != channel }) return null
+    val winner = exact.maxByOrNull { it.viewCount ?: 0L } ?: return null
+    val winnerViews = winner.viewCount ?: return null
+    // A rival with an unstated tally does not veto the winner;
+    // every stated rival tally must be at most half the winner's.
+    val knownRivals = exact.filter { it.videoId != winner.videoId }
+        .mapNotNull { it.viewCount }
+    if (knownRivals.any { winnerViews < it * 2 }) return null
+    return winner
 }
 
 /**
