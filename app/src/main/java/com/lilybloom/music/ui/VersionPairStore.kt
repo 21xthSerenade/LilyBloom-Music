@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui
 
+import com.lilybloom.music.data.VIDEO_MATCHER_VERSION
 import com.lilybloom.music.data.lyrics.LyricTimelineMapping
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
@@ -38,9 +39,10 @@ private fun decodeField(value: String): String? =
 fun encodeVersionPair(state: VersionPairState): String {
     val song = state.original
     val fields = linkedMapOf(
-        // v5 pairs are chosen under the counterpart-priority matcher;
-        // older persisted pairs revalidate instead of resurrecting.
-        "v" to "5",
+        // Pair identity is bound to the matcher version: older
+        // persisted pairs revalidate instead of resurrecting a pick
+        // made under stale rules.
+        "v" to VIDEO_MATCHER_VERSION.toString(),
         "generation" to state.generation.toString(),
         "counterpartId" to state.counterpartId,
         "videoId" to song.videoId,
@@ -76,7 +78,7 @@ fun decodeVersionPair(text: String?): VersionPairState? {
         val split = line.indexOf('=')
         if (split <= 0) null else line.substring(0, split) to decodeField(line.substring(split + 1))
     }.toMap()
-    if (fields["v"] != "5") return null
+    if (fields["v"] != VIDEO_MATCHER_VERSION.toString()) return null
     val videoId = fields["videoId"] ?: return null
     val counterpartId = fields["counterpartId"] ?: return null
     if (videoId == counterpartId) return null

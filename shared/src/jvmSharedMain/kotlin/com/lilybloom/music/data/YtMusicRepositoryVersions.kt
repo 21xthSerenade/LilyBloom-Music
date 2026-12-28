@@ -106,16 +106,12 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
         ?.let { if (searchFailed) it.copy(cacheable = false) else it }
     if (selection != null) {
         Log.d(TAG, selection.logLine(song.videoId, queries.size))
-        if (selection.cacheable) {
+        if (selection.cacheable && !searchFailed) {
             rememberResolvedVideoVersion(song.videoId, selection.song, selection.evidence)
-        } else if (selection.source == "pair") {
-            // A pair fallback is returned, not cached as an official
-            // pick: the next resolve ranks it against search again.
-            // A search pick made while search failed is never
-            // remembered as the pair: a concert chosen by runtime
-            // from a partial pool would lock out the real MV.
-            rememberAutomaticVersionPair(song, selection.song.videoId)
         }
+        // Non-cacheable picks are returned only. Remembering one as
+        // the pair would let a partial-pool concert or session row
+        // bypass ranking on every later tap.
         return selection.song
     }
     Log.w(
@@ -195,6 +191,7 @@ internal fun selectVideoVersion(
                 competitorMaxViewCount = competitorMaxViewCount(merged, pair, target, wanted),
                 candidateCount = pool.size,
                 pairCandidateId = pair.videoId,
+                cacheable = false,
             )
         }
         return selection.copy(
@@ -528,10 +525,15 @@ private fun plainSameChannelViewsWinner(
     if (exact.any { it.artistId != channel }) return null
     val winner = exact.maxByOrNull { it.viewCount ?: 0L } ?: return null
     val winnerViews = winner.viewCount ?: return null
-    // A rival with an unstated tally does not veto the winner;
-    // every stated rival tally must be at most half the winner's.
-    val knownRivals = exact.filter { it.videoId != winner.videoId }
-        .mapNotNull { it.viewCount }
+    // Every stated rival tally must be at most half the winner's.
+    // An unstated rival closer to the audio runtime also vetoes:
+    // it may be the music video whose tally failed to parse.
+    val winnerDrift = driftSecOf(winner, target) ?: Int.MAX_VALUE
+    val rivals = exact.filter { it.videoId != winner.videoId }
+    if (rivals.any { it.viewCount == null &&
+            (driftSecOf(it, target) ?: Int.MAX_VALUE) < winnerDrift
+        }) return null
+    val knownRivals = rivals.mapNotNull { it.viewCount }
     if (knownRivals.any { winnerViews < it * 2 }) return null
     return winner
 }
