@@ -10,6 +10,9 @@ import com.lilybloom.music.ui.player.shouldWarmVideoRange
 import com.lilybloom.music.ui.player.usableBufferProgress
 import com.lilybloom.music.ui.player.videoBenchmarkStats
 import com.lilybloom.music.ui.player.videoPreparationLevel
+import com.lilybloom.music.data.settings.VideoQualityMode
+import com.lilybloom.music.ui.player.MeteredPreparationAllowance
+import com.lilybloom.music.ui.player.meteredPreparationAllowance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -201,5 +204,55 @@ class MusicVideoResourcePolicyTest {
         org.junit.Assert.assertEquals(warm, videoPreparationLevel(false, false, 1_000L, false))
         org.junit.Assert.assertEquals(cache, videoPreparationLevel(false, false, 60_000L, false))
         org.junit.Assert.assertEquals(full, videoPreparationLevel(true, false, 60_000L, true))
+    }
+}
+
+class MusicVideoMeteredPreparationTest {
+    @Test
+    fun `metered allowance stops off and limits data saver to head`() {
+        assertEquals(
+            MeteredPreparationAllowance.STOPPED,
+            meteredPreparationAllowance(true, VideoQualityMode.OFF, foreground = false),
+        )
+        assertEquals(
+            MeteredPreparationAllowance.HEAD_ONLY,
+            meteredPreparationAllowance(true, VideoQualityMode.DATA_SAVER, foreground = false),
+        )
+        assertEquals(
+            MeteredPreparationAllowance.FULL,
+            meteredPreparationAllowance(true, VideoQualityMode.MEDIUM, foreground = false),
+        )
+        assertEquals(
+            MeteredPreparationAllowance.FULL,
+            meteredPreparationAllowance(true, VideoQualityMode.HIGH, foreground = false),
+        )
+    }
+
+    @Test
+    fun `unmetered and explicit tap always prepare fully`() {
+        assertEquals(
+            MeteredPreparationAllowance.FULL,
+            meteredPreparationAllowance(false, VideoQualityMode.OFF, foreground = false),
+        )
+        assertEquals(
+            MeteredPreparationAllowance.FULL,
+            meteredPreparationAllowance(true, VideoQualityMode.OFF, foreground = true),
+        )
+        assertEquals(
+            MeteredPreparationAllowance.FULL,
+            meteredPreparationAllowance(true, VideoQualityMode.DATA_SAVER, foreground = true),
+        )
+    }
+
+    @Test
+    fun `unknown metering fails closed to cellular mode`() {
+        assertEquals(
+            MeteredPreparationAllowance.STOPPED,
+            meteredPreparationAllowance(null, VideoQualityMode.OFF, foreground = false),
+        )
+        assertEquals(
+            MeteredPreparationAllowance.HEAD_ONLY,
+            meteredPreparationAllowance(null, VideoQualityMode.DATA_SAVER, foreground = false),
+        )
     }
 }
