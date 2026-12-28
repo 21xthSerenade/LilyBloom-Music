@@ -413,7 +413,7 @@ internal fun watchdogAction(
     // A growing buffer earns bounded waits, then the ladder steps
     // down instead of leaving loading stuck on a trickle.
     bufferingProgressing &&
-        extensionsUsed < if (hasNextCap) WATCHDOG_MAX_EXTENSIONS else 6 &&
+        extensionsUsed < (if (hasNextCap) WATCHDOG_MAX_EXTENSIONS else 6) &&
         (!readyToRender || currentlyBuffering) ->
         WatchdogAction.Wait
     retries < ladderSize && hasNextCap ->
