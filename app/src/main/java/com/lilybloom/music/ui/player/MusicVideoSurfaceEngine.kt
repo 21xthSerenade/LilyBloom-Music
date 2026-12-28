@@ -723,6 +723,7 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     // initial seek and sync; only the generation label may follow a
     // recovery load, the mapping itself never moves here.
     val alignment = ensureAlignmentLockedForLoad()
+    stallRecoveries.remove(id)
     lastTextureUpdateAtMs = SystemClock.elapsedRealtime()
     lastTextureAttachmentId = surfaceAttachmentId
     lastVideoPositionMs = player?.currentPosition ?: Long.MIN_VALUE

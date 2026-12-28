@@ -312,10 +312,10 @@ internal fun watchdogReadiness(state: WatchdogRenderState): VideoReadiness = whe
 }
 
 /** Extensions a progressing buffer may earn before the watchdog acts. */
-internal const val WATCHDOG_MAX_EXTENSIONS = 2
+internal const val WATCHDOG_MAX_EXTENSIONS = 3
 
 /** Buffered growth that counts as progress between watchdog checks. */
-internal const val WATCHDOG_PROGRESS_MS = 2_000L
+internal const val WATCHDOG_PROGRESS_MS = 250L
 
 /**
  * How long decoder-initialized or ready-to-render may go without a
@@ -380,7 +380,7 @@ internal fun usableBufferProgress(
     bufferedDurationMs: Long,
 ): Boolean {
     val growth = bufferedMs - previousBufferedMs
-    return growth >= WATCHDOG_PROGRESS_MS && bufferedDurationMs >= 2_000L
+    return growth >= WATCHDOG_PROGRESS_MS && bufferedDurationMs >= 500L
 }
 
 internal fun watchdogAction(
@@ -403,7 +403,8 @@ internal fun watchdogAction(
         WatchdogAction.WaitForRenderFrame
     // A growing buffer earns bounded waits, then the ladder steps
     // down instead of leaving loading stuck on a trickle.
-    bufferingProgressing && extensionsUsed < WATCHDOG_MAX_EXTENSIONS &&
+    bufferingProgressing &&
+        extensionsUsed < if (hasNextCap) WATCHDOG_MAX_EXTENSIONS else 6 &&
         (!readyToRender || currentlyBuffering) ->
         WatchdogAction.Wait
     retries < ladderSize && hasNextCap ->
@@ -431,5 +432,5 @@ internal fun shouldRecoverStalledFrame(
     recoveriesUsed: Int,
 ): Boolean = shown && audioPlaying &&
     heartbeatAgeMs >= VIDEO_STALL_RECOVERY_MS &&
-    (buffering || positionFrozen) &&
+    (positionFrozen && !buffering) &&
     recoveriesUsed < VIDEO_STALL_MAX_RECOVERIES

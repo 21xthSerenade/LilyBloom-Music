@@ -253,12 +253,12 @@ class VideoFetchFrameIslandTest {
 
     @Test
     fun `stalled shown frame recovers only while audio plays`() {
-        assertTrue(shouldRecoverStalledFrame(true, true, 12_000L, true, false, 0))
+        assertFalse(shouldRecoverStalledFrame(true, true, 12_000L, true, false, 0))
         assertTrue(shouldRecoverStalledFrame(true, true, 13_000L, false, true, 1))
         assertFalse(shouldRecoverStalledFrame(true, false, 13_000L, true, true, 0))
         assertFalse(shouldRecoverStalledFrame(true, true, 5_999L, true, true, 0))
         assertFalse(shouldRecoverStalledFrame(true, true, 13_000L, false, false, 0))
-        assertFalse(shouldRecoverStalledFrame(true, true, 13_000L, true, true, 2))
+        assertFalse(shouldRecoverStalledFrame(true, true, 13_000L, false, true, 2))
     }
 
     @Test
