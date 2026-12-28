@@ -1,13 +1,8 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.OneTimeVideoLifecycle
-import com.lilybloom.music.ui.player.oneTimeStreamIdentity
 import com.lilybloom.music.ui.player.oneTimeWarmRanges
-import com.lilybloom.music.ui.player.WarmNetworkBytes
-import com.lilybloom.music.ui.player.freshWarmThroughputKbps
-import com.lilybloom.music.ui.player.WarmOutcome
 import com.lilybloom.music.ui.player.runOneTimeWarm
-import com.lilybloom.music.ui.player.warmThroughputKbps
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -79,19 +74,6 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `cache identity separates encodes at the same height`() {
-        val first = oneTimeStreamIdentity(
-            480, 480, "profile", "video/mp4",
-            "https://example.test/videoplayback?itag=135&clen=1000",
-        )
-        val second = oneTimeStreamIdentity(
-            480, 480, "profile", "video/mp4",
-            "https://example.test/videoplayback?itag=136&clen=2000",
-        )
-        assertNotEquals(first, second)
-    }
-
-    @Test
     fun `warm ranges cover head and current neighbourhood`() {
         val ranges = oneTimeWarmRanges(
             contentLength = 100L * 1024 * 1024,
@@ -104,25 +86,12 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `medium warm ranges stay small`() {
-        val ranges = oneTimeWarmRanges(
-            contentLength = 100L * 1024 * 1024,
-            positionMs = 90_000L,
-            durationMs = 180_000L,
-            headBytes = 512L * 1024,
-            rangeBytes = 1024L * 1024,
-        )
-        assertEquals(512L * 1024, ranges.first().second)
-        assertTrue(ranges.drop(1).all { it.second <= 1024L * 1024 })
-    }
-
-    @Test
-    fun `warm generation is consumed once warmed, lifecycle unchanged`() {
+    fun `prefetch generation is consumed once warmed, lifecycle unchanged`() {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warmed = lifecycle.warmEntry("song", "720", 0L, ::key)
+        val warmed = lifecycle.prefetchEntry("song", "720", 0L, ::key)
         assertEquals(warmed?.key, lifecycle.ready?.key)
-        // A second warm resumes the same held generation, never a duplicate.
-        assertEquals(warmed?.key, lifecycle.warmEntry("song", "720", 1L, ::key)?.key)
+        // A second prefetch never allocates over the held generation.
+        assertEquals(null, lifecycle.prefetchEntry("song", "720", 1L, ::key))
         lifecycle.warmFinished(warmed!!.key, success = true)
         val load = lifecycle.begin("song", "720", 2_000L, ::key)
         assertTrue(load.consumed)
@@ -134,55 +103,9 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `downgrade invalidates old ready generation so medium can warm`() {
+    fun `load adopts a prefetch generation still warming`() {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val high = lifecycle.warmEntry("song", "1080", 0L, ::key)!!
-        lifecycle.warmFinished(high.key, success = true)
-
-        assertEquals(
-            listOf(high.key),
-            lifecycle.invalidateMismatched("song", "480", includeActive = true),
-        )
-        val medium = lifecycle.warmEntry("song", "480", 1_000L, ::key)
-        assertEquals("480", medium?.identity)
-        assertNotEquals(high.key, medium?.key)
-    }
-
-    @Test
-    fun `downgrade keeps consumed active and replaces stale successor`() {
-        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warmed = lifecycle.warmEntry("song", "720", 0L, ::key)!!
-        lifecycle.warmFinished(warmed.key, success = true)
-        val load = lifecycle.begin("song", "720", 1_000L, ::key)
-        assertTrue(load.consumed)
-
-        assertEquals(
-            listOf(load.fresh!!.key),
-            lifecycle.invalidateMismatched("song", "480", includeActive = true),
-        )
-        assertEquals(warmed.key, lifecycle.active?.key)
-        val successor = lifecycle.warmEntry("song", "480", 2_000L, ::key)
-        assertEquals("480", successor?.identity)
-        assertEquals(warmed.key, lifecycle.active?.key)
-    }
-
-    @Test
-    fun `shown active generation is not invalidated for a warm`() {
-        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val shown = lifecycle.begin("song", "1080", 0L, ::key).entry
-
-        assertEquals(
-            emptyList<String>(),
-            lifecycle.invalidateMismatched("song", "480", includeActive = false),
-        )
-        assertEquals(shown.key, lifecycle.active?.key)
-        assertEquals(null, lifecycle.warmEntry("song", "480", 1_000L, ::key))
-    }
-
-    @Test
-    fun `load adopts a warm generation still warming`() {
-        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warming = lifecycle.warmEntry("song", "720", 0L, ::key)!!
+        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
         val load = lifecycle.begin("song", "720", 1_000L, ::key)
         assertFalse(load.consumed)
         assertEquals(warming.key, load.entry.key)
@@ -194,9 +117,9 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `failed warm frees the generation`() {
+    fun `failed prefetch warm frees the generation`() {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warming = lifecycle.warmEntry("song", "720", 0L, ::key)!!
+        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
         lifecycle.warmFinished(warming.key, success = false)
         assertEquals(null, lifecycle.ready)
         val load = lifecycle.begin("song", "720", 1_000L, ::key)
@@ -205,10 +128,9 @@ class OneTimeVideoCacheTest {
     }
 
     @Test
-    fun `cancelled warm suspends and resume reuses partial generation`() = runBlocking {
+    fun `cancelled warm coroutine finalizes as failure and frees held generation`() = runBlocking {
         val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warming = lifecycle.warmEntry("song", "720", 0L, ::key)!!
-        val token = lifecycle.claimWarm(warming.key)
+        val warming = lifecycle.prefetchEntry("song", "720", 0L, ::key)!!
         val job = async {
             runOneTimeWarm(
                 finalizerDispatcher = Dispatchers.Unconfined,
@@ -216,10 +138,7 @@ class OneTimeVideoCacheTest {
                     delay(10_000L)
                     true
                 },
-                finished = { outcome ->
-                    assertEquals(WarmOutcome.SUSPENDED, outcome)
-                    lifecycle.warmSuspended(warming.key, token)
-                },
+                finished = { success -> lifecycle.warmFinished(warming.key, success) },
             )
         }
         delay(20L)
@@ -230,51 +149,26 @@ class OneTimeVideoCacheTest {
         } catch (expected: CancellationException) {
             // Expected.
         }
-        assertEquals(warming.key, lifecycle.ready?.key)
-        assertFalse(lifecycle.ready!!.ready)
-        val retry = lifecycle.warmEntry("song", "720", 1_000L, ::key)
-        assertEquals(warming.key, retry?.key)
+        assertEquals(null, lifecycle.ready)
+        val retry = lifecycle.prefetchEntry("song", "720", 1_000L, ::key)
+        assertNotEquals(warming.key, retry?.key)
     }
 
     @Test
-    fun `pause unload keeps partial active generation for resume`() {
-        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val active = lifecycle.begin("song", "480", 0L, ::key).entry
-
-        assertEquals(emptyList<String>(), lifecycle.unload())
-        assertEquals(active.key, lifecycle.ready?.key)
-        assertEquals(active.key, lifecycle.warmEntry("song", "480", 1_000L, ::key)?.key)
-        val resumed = lifecycle.begin("song", "480", 2_000L, ::key)
-        assertFalse(resumed.consumed)
-        assertEquals(active.key, resumed.entry.key)
-    }
-
-    @Test
-    fun `stale warm finalizer cannot discard resumed generation`() {
-        val lifecycle = OneTimeVideoLifecycle(ttlMs = 60_000L)
-        val warming = lifecycle.warmEntry("song", "480", 0L, ::key)!!
-        val staleToken = lifecycle.claimWarm(warming.key)
-        val resumedToken = lifecycle.claimWarm(warming.key)
-
-        lifecycle.warmFinished(warming.key, success = false, token = staleToken)
-        assertEquals(warming.key, lifecycle.ready?.key)
-        lifecycle.warmSuspended(warming.key, token = staleToken)
-        assertEquals(warming.key, lifecycle.ready?.key)
-        lifecycle.warmFinished(warming.key, success = true, token = resumedToken)
-        assertTrue(lifecycle.ready!!.ready)
-    }
-
-    @Test
-    fun `throughput counts only actual network bytes and fresh measurements`() {
-        val bytes = WarmNetworkBytes()
-        bytes.onProgress(250_000L)
-        bytes.onProgress(500_000L)
-        bytes.nextRange()
-        bytes.onProgress(125_000L)
-        assertEquals(625_000L, bytes.total)
-        assertEquals(5_000L, warmThroughputKbps(bytes.total, 1_000L))
-        assertEquals(null, warmThroughputKbps(0L, 1_000L))
-        assertEquals(5_000L, freshWarmThroughputKbps(5_000L, 1_000L, 2_000L, ttlMs = 2_000L))
-        assertEquals(null, freshWarmThroughputKbps(5_000L, 1_000L, 4_000L, ttlMs = 2_000L))
+    fun `warm stays bounded to head plus neighbourhood`() {
+        val ranges = oneTimeWarmRanges(
+            contentLength = 500L * 1024 * 1024,
+            positionMs = 90_000L,
+            durationMs = 180_000L,
+        )
+        // Head 2 MiB plus one 4 MiB neighbourhood range, never the file.
+        assertTrue(ranges.size <= 2)
+        assertTrue(ranges.sumOf { it.second } <= 6L * 1024 * 1024)
+        assertEquals(2L * 1024 * 1024, ranges.first().second)
+        // Unknown length warms only the bounded head.
+        assertEquals(
+            listOf(0L to 2L * 1024 * 1024),
+            oneTimeWarmRanges(contentLength = 0L, positionMs = 0L, durationMs = 0L),
+        )
     }
 }

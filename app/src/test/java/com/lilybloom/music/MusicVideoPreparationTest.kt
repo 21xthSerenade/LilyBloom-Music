@@ -3,15 +3,12 @@ package com.lilybloom.music
 import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
-import com.lilybloom.music.data.settings.VideoQualityMode
-import com.lilybloom.music.ui.player.effectiveVideoQualityMode
-import com.lilybloom.music.ui.player.videoPreparationCap
 import com.lilybloom.music.ui.player.reusableStreamCap
-import com.lilybloom.music.ui.player.videoModeCeiling
 import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
 import com.lilybloom.music.ui.player.shouldWarmVideoRange
 import com.lilybloom.music.ui.player.usableBufferProgress
 import com.lilybloom.music.ui.player.videoBenchmarkStats
+import com.lilybloom.music.ui.player.videoPreparationLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,9 +18,6 @@ class MusicVideoPreparationTest {
     @Test
     fun `readiness separates candidate stream ready and rendered frame`() {
         assertTrue(VideoReadiness.CANDIDATE_FOUND.ordinal < VideoReadiness.STREAM_RESOLVED.ordinal)
-        assertTrue(VideoReadiness.BUFFERING.ordinal < VideoReadiness.BUFFER_PROGRESSING.ordinal)
-        assertTrue(VideoReadiness.BUFFER_PROGRESSING.ordinal < VideoReadiness.DECODER_INITIALIZED.ordinal)
-        assertTrue(VideoReadiness.DECODER_INITIALIZED.ordinal < VideoReadiness.READY_TO_RENDER.ordinal)
         assertTrue(VideoReadiness.PLAYER_READY.ordinal < VideoReadiness.READY_TO_RENDER.ordinal)
         assertTrue(VideoReadiness.READY_TO_RENDER.ordinal < VideoReadiness.FIRST_FRAME_RENDERED.ordinal)
     }
@@ -53,7 +47,7 @@ class MusicVideoPreparationTest {
         now = 1_000L
         record(VideoReadiness.PREPARING_MEDIA, "prepare-start")
         now = 1_100L
-        record(VideoReadiness.DECODER_INITIALIZED, "decoder-init")
+        record(VideoReadiness.BUFFERING, "decoder-init")
         now = 1_400L
         record(VideoReadiness.FIRST_FRAME_RENDERED, "first-frame-rendered")
 
@@ -136,10 +130,11 @@ class MusicVideoPreparationCoordinatorTest {
 
 class MusicVideoResolverReuseTest {
     @Test
-    fun `full player reuses exact cap only and never below 480p`() {
-        org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(144, 360, 480, 720), 480, true))
-        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(144, 360), 480, true))
+    fun `full player reuse is exact cap only`() {
+        // A stale 720p cache never shows at the locked 480p ask.
         org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(720), 480, true))
+        org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(480, 720), 480, true))
+        // An explicit held height is exact too.
         org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(480), 720, true))
         org.junit.Assert.assertEquals(720, reusableStreamCap(listOf(480, 720), 720, true))
         org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(360), 360, true))
@@ -181,48 +176,30 @@ class MusicVideoSyncSettlingTest {
 class MusicVideoWatchdogQualityTest {
     @Test
     fun `watchdog extension needs usable buffered duration`() {
-        org.junit.Assert.assertFalse(usableBufferProgress(0L, 100L, 300L))
-        org.junit.Assert.assertTrue(usableBufferProgress(0L, 300L, 600L))
+        org.junit.Assert.assertFalse(usableBufferProgress(0L, 300L, 300L))
+        org.junit.Assert.assertFalse(usableBufferProgress(0L, 1_500L, 1_500L))
         org.junit.Assert.assertTrue(usableBufferProgress(0L, 2_500L, 2_500L))
     }
 
     @Test
-    fun `automatic height stays locked and manual quality is exact`() {
-        assertEquals(480, videoModeCeiling(VideoQualityMode.OFF))
-        assertEquals(480, videoModeCeiling(VideoQualityMode.DATA_SAVER))
-        assertEquals(480, videoModeCeiling(VideoQualityMode.MEDIUM))
-        assertEquals(480, videoModeCeiling(VideoQualityMode.HIGH))
-        assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, null, null, 10_000L))
-        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, null, null, 1_000L))
-        assertEquals(1080, videoPreparationCap(VideoQualityMode.MEDIUM, 1080, null, null))
-        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, 1080, 480, null))
+    fun `no automatic upgrade raises the locked cap`() {
+        val cap = com.lilybloom.music.ui.player::fullPlayerCap
+        org.junit.Assert.assertEquals(480, cap(null, null))
+        org.junit.Assert.assertEquals(1080, cap(1080, null))
+        org.junit.Assert.assertEquals(480, cap(null, 1080))
     }
 }
 
-class VideoQualityPolicyTest {
+class MusicVideoResourcePolicyTest {
     @Test
-    fun `wifi and metered keep their selected fixed modes`() {
-        assertEquals(VideoQualityMode.HIGH, effectiveVideoQualityMode(false, VideoQualityMode.DATA_SAVER))
-        assertEquals(VideoQualityMode.OFF, effectiveVideoQualityMode(false, VideoQualityMode.HIGH, VideoQualityMode.OFF))
-        assertEquals(VideoQualityMode.DATA_SAVER, effectiveVideoQualityMode(false, VideoQualityMode.HIGH, VideoQualityMode.DATA_SAVER))
-        assertEquals(VideoQualityMode.MEDIUM, effectiveVideoQualityMode(false, VideoQualityMode.HIGH, VideoQualityMode.MEDIUM))
-        assertEquals(VideoQualityMode.DATA_SAVER, effectiveVideoQualityMode(true, VideoQualityMode.DATA_SAVER, VideoQualityMode.HIGH))
-        assertEquals(VideoQualityMode.DATA_SAVER, effectiveVideoQualityMode(null, VideoQualityMode.HIGH))
-        assertEquals(VideoQualityMode.OFF, effectiveVideoQualityMode(null, VideoQualityMode.OFF))
+    fun `resource level downgrades pause and low ram but foreground stays full`() {
+        val full = com.lilybloom.music.ui.player.VideoPreparationLevel.FULL
+        val warm = com.lilybloom.music.ui.player.VideoPreparationLevel.STREAM_AND_WARM
+        val cache = com.lilybloom.music.ui.player.VideoPreparationLevel.CACHE_ONLY
+        org.junit.Assert.assertEquals(full, videoPreparationLevel(false, true, 0L, false))
+        org.junit.Assert.assertEquals(warm, videoPreparationLevel(true, true, 0L, false))
+        org.junit.Assert.assertEquals(warm, videoPreparationLevel(false, false, 1_000L, false))
+        org.junit.Assert.assertEquals(cache, videoPreparationLevel(false, false, 60_000L, false))
+        org.junit.Assert.assertEquals(full, videoPreparationLevel(true, false, 60_000L, true))
     }
-
-    @Test
-    fun `weak network and low ram never change fixed mode`() {
-        assertEquals(VideoQualityMode.HIGH, effectiveVideoQualityMode(false, VideoQualityMode.DATA_SAVER, VideoQualityMode.HIGH, lowRam = true, measuredThroughputKbps = 1_800L))
-        assertEquals(VideoQualityMode.HIGH, effectiveVideoQualityMode(true, VideoQualityMode.HIGH, lowRam = true, measuredThroughputKbps = 1_800L))
-    }
-
-    @Test
-    fun `preparation cap is locked in every mode`() {
-        assertEquals(480, videoPreparationCap(VideoQualityMode.OFF, null, null, null))
-        assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, null, null, null))
-        assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, null, null, null))
-        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
-    }
-
 }

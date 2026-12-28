@@ -45,6 +45,12 @@ class MusicVideoEngineParityTest {
     fun `feature only budget probe race and surface gate stay removed`() {
         val text = engine()
         listOf(
+            "adaptiveInitialVideoCap",
+            "scheduleAdaptiveQualityUpgrade",
+            "qualityUpgradeJob",
+            "VideoPrefetch",
+            "frameEpoch",
+            "retainedVisual",
             "PLAY_BUDGET_MS",
             "probeVideo",
             "streamFitsCap",
@@ -77,5 +83,14 @@ class MusicVideoEngineParityTest {
         )
         assertFalse(text.contains("allowWebmVideo"))
         assertFalse(text.contains("allowProgressive = true"))
+    }
+    @Test
+    fun `buffering returns before any drift seek`() {
+        val sync = source(
+            "src/main/java/com/lilybloom/music/ui/player/MusicVideoSync.kt",
+        )
+        val buffering = sync.indexOf("Player.STATE_BUFFERING) return")
+        val driftSeek = sync.indexOf("abs(drift) > SEEK_DRIFT_MS")
+        assertTrue(buffering in 0 until driftSeek)
     }
 }
