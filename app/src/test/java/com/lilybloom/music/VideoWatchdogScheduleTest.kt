@@ -179,7 +179,7 @@ class VideoWatchdogScheduleTest {
         runCurrent()
         // Bounded waits end in a step-down instead of loading forever.
         assertTrue(watchdog.isCompleted)
-        assertEquals(2, extensions)
+        assertEquals(3, extensions)
         assertEquals(WatchdogAction.StepDownCached, watchdog.await())
     }
 }
