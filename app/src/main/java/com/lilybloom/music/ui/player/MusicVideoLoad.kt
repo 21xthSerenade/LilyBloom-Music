@@ -558,11 +558,16 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
     watchdogVideoId = videoId
     watchdogGeneration = generation
     watchdogAttachmentId = attachmentId
+    val reattachment = _shownVideoId.value == videoId && _frameOn.value == null
     watchdogJob = scope.launch {
         var previousBuffered = player?.bufferedPosition ?: 0L
         var extensions = 0
-        var firstFrameDeadlineMs =
+        var firstFrameDeadlineMs = if (reattachment) {
+            (topSurface()?.attachedAtElapsedMs ?: android.os.SystemClock.elapsedRealtime()) +
+                RENDER_FRAME_TIMEOUT_MS
+        } else {
             android.os.SystemClock.elapsedRealtime() + FIRST_FRAME_TIMEOUT_MS
+        }
         while (true) {
             if (generation != loadGeneration || loadedId != videoId) return@launch
             val surface = topSurface() ?: return@launch
@@ -632,6 +637,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 renderTimeoutExpired = renderTimeoutExpired,
                 currentlyBuffering = player?.playbackState ==
                     androidx.media3.common.Player.STATE_BUFFERING,
+                reattachment = reattachment,
             )
             recordPreparation(
                 watchdogReadiness(state),

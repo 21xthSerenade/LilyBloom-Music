@@ -1,6 +1,7 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.WatchdogAction
+import com.lilybloom.music.ui.player.explicitVideoReload
 import com.lilybloom.music.ui.player.renderFrameDeadlineMs
 import com.lilybloom.music.ui.player.watchdogAction
 import com.lilybloom.music.ui.player.watchdogWakeDelayMs
@@ -122,6 +123,36 @@ class VideoWatchdogScheduleTest {
             4_000L,
             watchdogWakeDelayMs(4_000L, 8_000L, 3_000L, 0L, null),
         )
+    }
+
+    @Test
+    fun `reattachment acts at four seconds without buffer extensions`() {
+        assertEquals(
+            4_000L,
+            watchdogWakeDelayMs(0L, 4_000L, 0L, 0L, null),
+        )
+        assertEquals(
+            WatchdogAction.StepDownCached,
+            watchdogAction(
+                bufferingProgressing = true,
+                extensionsUsed = 0,
+                retries = 0,
+                hasNextCap = true,
+                nextCapCached = true,
+                ladderSize = 2,
+                decoderInitialized = true,
+                renderTimeoutExpired = true,
+                currentlyBuffering = true,
+                reattachment = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `explicit tap reloads shown video without a valid frame`() {
+        assertTrue(explicitVideoReload(false, "mv", "mv", frameOn = false, ready = false))
+        assertFalse(explicitVideoReload(false, "mv", "mv", frameOn = true, ready = true))
+        assertFalse(explicitVideoReload(false, null, "mv", frameOn = false, ready = false))
     }
 
     @Test

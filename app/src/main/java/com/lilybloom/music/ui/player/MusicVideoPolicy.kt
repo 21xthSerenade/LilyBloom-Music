@@ -141,9 +141,13 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         ) {
             startWatchdog(song.videoId, loadGeneration)
             startSync()
-        } else if (explicitIntent && (dead ||
-                (_shownVideoId.value != song.videoId &&
-                    state == androidx.media3.common.Player.STATE_READY))
+        } else if (explicitIntent && explicitVideoReload(
+                dead = dead,
+                shownVideoId = _shownVideoId.value,
+                songVideoId = song.videoId,
+                frameOn = _frameOn.value != null,
+                ready = state == androidx.media3.common.Player.STATE_READY,
+            )
         ) {
             // Explicit tap on a dead source reloads at the Audio
             // position; startSync alone would bounce to artwork.
@@ -392,6 +396,17 @@ internal fun usableBufferProgress(
     return growth >= WATCHDOG_PROGRESS_MS && bufferedDurationMs >= 500L
 }
 
+/** Explicit tap reloads a dead source or an attachment without a valid frame. */
+internal fun explicitVideoReload(
+    dead: Boolean,
+    shownVideoId: String?,
+    songVideoId: String,
+    frameOn: Boolean,
+    ready: Boolean,
+): Boolean = dead ||
+    (shownVideoId == songVideoId && !frameOn) ||
+    (shownVideoId != songVideoId && ready)
+
 internal fun watchdogAction(
     bufferingProgressing: Boolean,
     extensionsUsed: Int,
@@ -403,6 +418,7 @@ internal fun watchdogAction(
     readyToRender: Boolean = false,
     renderTimeoutExpired: Boolean = true,
     currentlyBuffering: Boolean = false,
+    reattachment: Boolean = false,
 ): WatchdogAction = when {
     // Ready-to-render is no longer waiting on the network. Decoder
     // initialization alone can happen from the container head while
@@ -412,7 +428,7 @@ internal fun watchdogAction(
         WatchdogAction.WaitForRenderFrame
     // A growing buffer earns bounded waits, then the ladder steps
     // down instead of leaving loading stuck on a trickle.
-    bufferingProgressing &&
+    !reattachment && bufferingProgressing &&
         extensionsUsed < (if (hasNextCap) WATCHDOG_MAX_EXTENSIONS else 6) &&
         (!readyToRender || currentlyBuffering) ->
         WatchdogAction.Wait
