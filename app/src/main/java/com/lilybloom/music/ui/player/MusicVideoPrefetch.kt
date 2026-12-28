@@ -38,10 +38,10 @@ internal data class VideoPrefetchDecision(
 )
 
 /**
- * Fixed mode targets: Off fetches nothing before the tap (480p then),
- * Low/Data Saver warms a partial 480p head, Medium prefetches the
- * whole 480p file, High the whole 720p file. An explicit manual cap
- * replaces the fixed target exactly; nothing upgrades past it, and a
+ * Modes choose preparation only: Off fetches nothing before the tap,
+ * Low/Data Saver warms a partial head, Medium and High prefetch the
+ * whole file. Automatic height stays locked at 480p. An explicit
+ * manual cap replaces that height exactly; nothing upgrades past it, and a
  * step-down ceiling still wins over both.
  */
 internal fun videoPrefetchDecision(

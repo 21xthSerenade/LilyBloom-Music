@@ -173,13 +173,9 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     load(song.videoId)
 }
 
-/** Fixed automatic target for each mode; manual quality is separate. */
-internal fun videoModeCeiling(mode: VideoQualityMode): Int = when (mode) {
-    VideoQualityMode.OFF,
-    VideoQualityMode.DATA_SAVER,
-    VideoQualityMode.MEDIUM -> MusicVideoEngine.BASE_VIDEO_HEIGHT
-    VideoQualityMode.HIGH -> MusicVideoEngine.AUTO_HEIGHT
-}
+/** Automatic playback is locked to the base height in every mode. */
+internal fun videoModeCeiling(mode: VideoQualityMode): Int =
+    MusicVideoEngine.BASE_VIDEO_HEIGHT
 
 /**
  * Full/artwork reuse is exact-cap only, so a below-480p cache or a higher
@@ -216,15 +212,15 @@ internal fun effectiveVideoQualityMode(
     }
 }
 
-/** Preparation uses the fixed target, or an explicit manual height. */
+/** Preparation uses the locked base height, or an explicit manual height. */
 internal fun videoPreparationCap(
     mode: VideoQualityMode,
     held: Int?,
     stepDownCeiling: Int?,
     measuredThroughputKbps: Long?,
 ): Int {
-    val fixed = videoModeCeiling(mode)
-    val desired = held?.coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT) ?: fixed
+    val desired = held?.coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT)
+        ?: MusicVideoEngine.BASE_VIDEO_HEIGHT
     val ceiling = stepDownCeiling?.coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT)
     return if (ceiling == null) desired else minOf(desired, ceiling)
 }
@@ -260,7 +256,7 @@ internal fun MusicVideoEngine.preparationCapFor(
     ),
 )
 
-/** Initial load cap: fixed mode target, explicit manual height, or lone mini. */
+/** Initial load cap: locked base height, explicit manual height, or lone mini. */
 internal fun MusicVideoEngine.capFor(videoId: String, ignoreMiniSurface: Boolean = false): Int {
     if (!ignoreMiniSurface && surfaces.isNotEmpty() && surfaces.all { it.priority == 0 }) {
         return MINI_HEIGHT

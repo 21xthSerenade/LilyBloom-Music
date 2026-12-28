@@ -616,7 +616,7 @@ object MusicVideoEngine {
         refresh()
     }
 
-    /** Explicit manual height, or the fixed mode target with null. */
+    /** Explicit manual height, or the locked base height with null. */
     fun setQuality(height: Int?) {
         prefs?.edit()?.apply {
             if (height == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, height)
@@ -624,8 +624,7 @@ object MusicVideoEngine {
         _quality.value = _quality.value.copy(held = height)
         val id = loadedId ?: return
         stepDown.remove(id)
-        val desired = height?.coerceAtLeast(BASE_VIDEO_HEIGHT)
-            ?: videoModeCeiling(currentVideoQualityMode())
+        val desired = height?.coerceAtLeast(BASE_VIDEO_HEIGHT) ?: BASE_VIDEO_HEIGHT
         if (loadedCap != desired) {
             // Manual quality is explicit: the old cap's writer stops
             // and its speculative bytes go; no silent upgrade either way.
@@ -648,9 +647,8 @@ object MusicVideoEngine {
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480)
 
-    /** Fixed artwork/full base and the fixed high-mode target. */
+    /** Locked automatic artwork/full height; higher heights are manual only. */
     internal const val BASE_VIDEO_HEIGHT = 480
-    internal const val AUTO_HEIGHT = 720
     internal const val MINI_HEIGHT = 144
     internal const val KEY_QUALITY = "quality"
 

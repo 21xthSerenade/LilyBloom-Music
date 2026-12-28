@@ -35,7 +35,7 @@ class VideoPrefetchPolicyTest {
     }
 
     @Test
-    fun `low is partial 480 medium full 480 high full 720`() {
+    fun `low is partial and medium and high fully prepare locked 480`() {
         val low = decision(VideoQualityMode.DATA_SAVER)
         assertEquals(VideoPrefetchKind.PARTIAL, low.kind)
         assertEquals(480, low.cap)
@@ -44,7 +44,7 @@ class VideoPrefetchPolicyTest {
         assertEquals(480, medium.cap)
         val high = decision(VideoQualityMode.HIGH)
         assertEquals(VideoPrefetchKind.FULL_FILE, high.kind)
-        assertEquals(720, high.cap)
+        assertEquals(480, high.cap)
     }
 
     @Test
@@ -78,7 +78,7 @@ class VideoPrefetchPolicyTest {
             VideoPrefetchKind.NONE,
             decision(VideoQualityMode.OFF, kind = VideoStreamKind.HLS).kind,
         )
-        assertEquals(720, decision(VideoQualityMode.HIGH, kind = VideoStreamKind.HLS).cap)
+        assertEquals(480, decision(VideoQualityMode.HIGH, kind = VideoStreamKind.HLS).cap)
     }
 
     @Test

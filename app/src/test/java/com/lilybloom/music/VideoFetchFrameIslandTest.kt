@@ -410,12 +410,12 @@ class VideoFetchFrameIslandTest {
     }
 
     @Test
-    fun `fixed preparation targets follow mode`() {
+    fun `preparation height stays locked in every mode`() {
         assertEquals(480, videoPreparationCap(VideoQualityMode.OFF, null, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, null, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, null, null, null))
-        assertEquals(720, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
-        assertEquals(720, videoModeCeiling(VideoQualityMode.HIGH))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
+        assertEquals(480, videoModeCeiling(VideoQualityMode.HIGH))
     }
 
     @Test

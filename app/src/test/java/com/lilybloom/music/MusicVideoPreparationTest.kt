@@ -187,13 +187,13 @@ class MusicVideoWatchdogQualityTest {
     }
 
     @Test
-    fun `fixed targets respect mode and manual quality`() {
+    fun `automatic height stays locked and manual quality is exact`() {
         assertEquals(480, videoModeCeiling(VideoQualityMode.OFF))
         assertEquals(480, videoModeCeiling(VideoQualityMode.DATA_SAVER))
         assertEquals(480, videoModeCeiling(VideoQualityMode.MEDIUM))
-        assertEquals(720, videoModeCeiling(VideoQualityMode.HIGH))
+        assertEquals(480, videoModeCeiling(VideoQualityMode.HIGH))
         assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, null, null, 10_000L))
-        assertEquals(720, videoPreparationCap(VideoQualityMode.HIGH, null, null, 1_000L))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, null, null, 1_000L))
         assertEquals(1080, videoPreparationCap(VideoQualityMode.MEDIUM, 1080, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, 1080, 480, null))
     }
@@ -218,11 +218,11 @@ class VideoQualityPolicyTest {
     }
 
     @Test
-    fun `preparation cap is fixed per mode`() {
+    fun `preparation cap is locked in every mode`() {
         assertEquals(480, videoPreparationCap(VideoQualityMode.OFF, null, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.DATA_SAVER, null, null, null))
         assertEquals(480, videoPreparationCap(VideoQualityMode.MEDIUM, null, null, null))
-        assertEquals(720, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
+        assertEquals(480, videoPreparationCap(VideoQualityMode.HIGH, null, null, null))
     }
 
 }
