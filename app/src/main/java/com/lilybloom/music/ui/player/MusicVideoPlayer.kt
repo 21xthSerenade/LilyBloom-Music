@@ -79,9 +79,6 @@ object MusicVideoEngine {
     internal var preparationWarmJob: Job? = null
     internal var firstFrameAtMs = 0L
     internal var syncSettledGeneration = -1
-    internal var lastWarmThroughputKbps: Long? = null
-    internal var lastWarmThroughputAtMs: Long = 0L
-    internal var qualityUpgradeJob: Job? = null
     internal var preparationDowngradeJob: Job? = null
     internal class Surface(val view: TextureView, val priority: Int)
 
@@ -415,7 +412,7 @@ object MusicVideoEngine {
         refresh()
     }
 
-    /** Holds the picture at [height] from now on, or lets it choose with null. */
+    /** Holds the picture at exact [height], or returns to locked 480p with null. */
     fun setQuality(height: Int?) {
         prefs?.edit()?.apply {
             if (height == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, height)
@@ -436,10 +433,9 @@ object MusicVideoEngine {
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480)
 
-    /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    internal const val AUTO_HEIGHT = 720
+    /** Locked automatic height in every mode; higher heights are manual only. */
+    internal const val BASE_VIDEO_HEIGHT = 480
     internal const val MINI_HEIGHT = 144
-    internal const val METERED_HEIGHT = 480
     internal const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */

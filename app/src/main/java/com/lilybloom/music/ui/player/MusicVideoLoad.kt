@@ -521,8 +521,7 @@ internal fun MusicVideoEngine.reusableCachedStream(
     val reuseCap = reusableStreamCap(
         freshCaps,
         cap,
-        _quality.value.held,
-        preparationForeground,
+        fullPlayer = cap >= BASE_VIDEO_HEIGHT,
     ) ?: return null
     if (reuseCap != cap) {
         recordPreparation(

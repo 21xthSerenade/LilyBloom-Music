@@ -70,8 +70,7 @@ internal fun MusicVideoEngine.resolveSingleFlight(
         id == videoId && reusableStreamCap(
             listOf(inFlightCap),
             cap,
-            _quality.value.held,
-            preparationForeground,
+            fullPlayer = cap >= BASE_VIDEO_HEIGHT,
         ) != null
     }?.let { return it }
     val epoch = resolveEpoch
@@ -254,8 +253,8 @@ internal suspend fun MusicVideoEngine.innerTubeXPicture(
 
 /**
  * Warm the paired picture stream before the listener asks for Video, at
- * the height the full player will ask for (held, step-down ceiling, or
- * Auto), never the mini surface's: a 144p warm-up is discarded by the
+ * the height the full player will ask for (exact held height, else
+ * locked 480p), never the mini surface's: a 144p warm-up is discarded by the
  * full player's load. Nobody awaits it here; a load arriving while it is
  * in flight joins the same fetch and takes its answer or its failure,
  * and a failure nobody joined is simply not cached, so the explicit

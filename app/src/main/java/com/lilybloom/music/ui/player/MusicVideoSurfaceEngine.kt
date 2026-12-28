@@ -125,7 +125,6 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     oneTimeFirstFrame()
     diag(id, "first-frame", "rendered ${player?.videoSize?.width}x${player?.videoSize?.height}")
     watchdogRetried.remove(id)
-    scheduleAdaptiveQualityUpgrade(id, generation)
     watchdogJob?.cancel()
     watchdogJob = null
     frameConfirmationJob?.cancel()
@@ -198,31 +197,3 @@ internal fun MusicVideoEngine.repaint() {
     }
 }
 
-
-/** 480p adaptive start may rise only after stable buffer and throughput. */
-internal fun MusicVideoEngine.scheduleAdaptiveQualityUpgrade(id: String, generation: Int) {
-    if (loadedCap != METERED_HEIGHT || _quality.value.held != null) return
-    qualityUpgradeJob?.cancel()
-    qualityUpgradeJob = scope.launch {
-        delay(15_000L)
-        val exo = player ?: return@launch
-        if (generation != loadGeneration || loadedId != id || surfaces.isEmpty()) return@launch
-        val throughput = freshWarmThroughputKbps(
-            lastWarmThroughputKbps,
-            lastWarmThroughputAtMs,
-            android.os.SystemClock.elapsedRealtime(),
-        ) ?: return@launch
-        if (throughput < 5_000L || exo.totalBufferedDuration < 10_000L) return@launch
-        recordPreparation(
-            VideoReadiness.FIRST_FRAME_RENDERED,
-            "quality-upgrade",
-            "from=${loadedCap}p to=${AUTO_HEIGHT}p throughputKbps=$throughput bufferedDurationMs=${exo.totalBufferedDuration}",
-            officialVideoId = id,
-            cap = AUTO_HEIGHT,
-        )
-        stepDown.remove(id)
-        // Bypass prepared activation for this one deliberate quality reload.
-        loadedStream = null
-        load(id)
-    }
-}

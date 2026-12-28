@@ -256,42 +256,6 @@ internal fun MusicVideoEngine.oneTimeFirstFrame() {
     warmOneTime(fresh, stream)
 }
 
-/** Actual upstream bytes reported by CacheWriter, never requested length. */
-internal class WarmNetworkBytes {
-    var total: Long = 0L
-        private set
-    private var lastNewBytesCached: Long = 0L
-
-    fun onProgress(newBytesCached: Long) {
-        if (newBytesCached > lastNewBytesCached) {
-            total += newBytesCached - lastNewBytesCached
-            lastNewBytesCached = newBytesCached
-        }
-    }
-
-    fun nextRange() {
-        lastNewBytesCached = 0L
-    }
-}
-
-internal fun warmThroughputKbps(actualNetworkBytes: Long, elapsedMs: Long): Long? =
-    if (actualNetworkBytes > 0L && elapsedMs > 0L) {
-        actualNetworkBytes * 8L / elapsedMs
-    } else {
-        null
-    }
-
-internal const val WARM_THROUGHPUT_TTL_MS = 10L * 60L * 1_000L
-
-internal fun freshWarmThroughputKbps(
-    throughputKbps: Long?,
-    measuredAtMs: Long,
-    nowMs: Long,
-    ttlMs: Long = WARM_THROUGHPUT_TTL_MS,
-): Long? = throughputKbps?.takeIf {
-    measuredAtMs > 0L && nowMs >= measuredAtMs && nowMs - measuredAtMs <= ttlMs
-}
-
 /** Cancellation is warm failure; lifecycle cleanup still runs. */
 internal suspend fun runOneTimeWarm(
     finalizerDispatcher: CoroutineDispatcher = Dispatchers.Main,
@@ -325,8 +289,6 @@ internal fun MusicVideoEngine.warmOneTime(
     val duration = if (headOnly) 0L else audioDurationMs()
     val ranges = oneTimeWarmRanges(contentLength, position, duration)
     oneTimeWarmJob = scope.launch(Dispatchers.IO) {
-        val warmStartedAt = android.os.SystemClock.elapsedRealtime()
-        val networkBytes = WarmNetworkBytes()
         try {
             runOneTimeWarm(
                 warm = {
@@ -348,15 +310,7 @@ internal fun MusicVideoEngine.warmOneTime(
                             .setLength(length)
                             .setKey(entry.key)
                             .build()
-                        networkBytes.nextRange()
-                        val writer = CacheWriter(
-                            factory.createDataSource(),
-                            spec,
-                            null,
-                            CacheWriter.ProgressListener { _, _, newBytesCached ->
-                                networkBytes.onProgress(newBytesCached)
-                            },
-                        )
+                        val writer = CacheWriter(factory.createDataSource(), spec, null, null)
                         val handle = coroutineContext[Job]?.invokeOnCompletion { writer.cancel() }
                         try {
                             writer.cache()
@@ -367,22 +321,6 @@ internal fun MusicVideoEngine.warmOneTime(
                     true
                 },
                 finished = { success ->
-                    val elapsed = android.os.SystemClock.elapsedRealtime() - warmStartedAt
-                    val throughput = if (success) {
-                        warmThroughputKbps(networkBytes.total, elapsed)
-                    } else {
-                        null
-                    }
-                    if (throughput != null) {
-                        lastWarmThroughputKbps = throughput
-                        lastWarmThroughputAtMs = android.os.SystemClock.elapsedRealtime()
-                        recordPreparation(
-                            _preparation.value.readiness,
-                            "warm-throughput",
-                            "kbps=$lastWarmThroughputKbps networkBytes=${networkBytes.total} elapsedMs=$elapsed",
-                            officialVideoId = entry.videoId,
-                        )
-                    }
                     val wasHeld = oneTime.ready?.key == entry.key
                     oneTime.warmFinished(entry.key, success)
                     if (!success && wasHeld) pruneOneTime(listOf(entry.key))
