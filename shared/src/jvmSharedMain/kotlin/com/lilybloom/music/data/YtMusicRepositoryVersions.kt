@@ -240,7 +240,8 @@ private fun dominatesPair(selection: VideoSelection, pair: Song): Boolean {
     return if (competitorMax != null) {
         views >= competitorMax * 2
     } else {
-        selection.reason == "strict" && (selection.driftSec ?: Int.MAX_VALUE) <= 3
+        (selection.reason in setOf("dominance", "views") && views >= 1_000_000L) ||
+            (selection.reason == "strict" && (selection.driftSec ?: Int.MAX_VALUE) <= 3)
     }
 }
 
@@ -526,13 +527,8 @@ private fun plainSameChannelViewsWinner(
     val winner = exact.maxByOrNull { it.viewCount ?: 0L } ?: return null
     val winnerViews = winner.viewCount ?: return null
     // Every stated rival tally must be at most half the winner's.
-    // An unstated rival closer to the audio runtime also vetoes:
-    // it may be the music video whose tally failed to parse.
-    val winnerDrift = driftSecOf(winner, target) ?: Int.MAX_VALUE
+    // An unstated rival does not veto: unknown is not unbeatable.
     val rivals = exact.filter { it.videoId != winner.videoId }
-    if (rivals.any { it.viewCount == null &&
-            (driftSecOf(it, target) ?: Int.MAX_VALUE) < winnerDrift
-        }) return null
     val knownRivals = rivals.mapNotNull { it.viewCount }
     if (knownRivals.any { winnerViews < it * 2 }) return null
     return winner
