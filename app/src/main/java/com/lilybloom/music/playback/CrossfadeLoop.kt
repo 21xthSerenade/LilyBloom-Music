@@ -158,7 +158,7 @@ internal fun CrossfadeController.beginLoop(
     endEase(clickless = false)
     phase = Phase.LOOP_ARMING
     smartFadeActive = true
-    campurModeActive = null
+    mixModeActive = null
     handedOff = false
     outgoing = out
     incoming = into

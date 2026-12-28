@@ -30,7 +30,7 @@ internal fun CrossfadeController.begin(
     beatMs: Long = 0L,
     renderStyle: Render = Render(),
     plan: TransitionPlan? = null,
-    campurMode: com.lilybloom.music.data.settings.CampurMode? = null,
+    mixMode: com.lilybloom.music.data.settings.MixMode? = null,
 ): Boolean {
     val out = active()
     val into = standby()
@@ -42,7 +42,7 @@ internal fun CrossfadeController.begin(
     fadeMs = fade
     fadeEndMs = endMs
     smartFadeActive = smart
-    campurModeActive = campurMode
+    mixModeActive = mixMode
     incomingCueTimeMs = cueTimeMs.coerceAtLeast(0L)
     incomingPlaybackRate = playbackRate
     outgoingPlaybackRate = outgoingRate
@@ -352,7 +352,7 @@ internal fun CrossfadeController.driveFade() {
     rideFilters(incomingAt, outgoingAt)
 
     val settingSwitchedOff = when {
-        campurModeActive != null -> !AppSettings.campurEnabled.value || mixingHeld()
+        mixModeActive != null -> !AppSettings.mixEnabled.value || mixingHeld()
         smartFadeActive -> !AppSettings.smartFadeEnabled.value
         else -> configuredFadeMs() <= 0L
     }

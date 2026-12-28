@@ -2695,12 +2695,12 @@
     <string name="video_quality_wifi_choice_footer">This choice applies on Wi-Fi. Resolution stays fixed during playback; change it manually in the Video quality menu.</string>
     <string name="notifications_title">Notifications</string>
     <string name="notifications_empty">No notifications yet.</string>
-    <string name="campur">Campur mix</string>
-    <string name="campur_subtitle">Blend or overlap one track into the next</string>
-    <string name="campur_mode">Mode</string>
-    <string name="campur_sambung">Sambung</string>
-    <string name="campur_sambung_subtitle">Sambung blends smoothly into the next track</string>
-    <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk plays both tracks together, then the old one ends</string>
-    <string name="campur_duration">Duration</string>
+    <string name="mix">Mix</string>
+    <string name="mix_subtitle">Blend or overlap one track into the next</string>
+    <string name="mix_mode">Mode</string>
+    <string name="mix_sambung">Sambung</string>
+    <string name="mix_sambung_subtitle">Sambung blends smoothly into the next track</string>
+    <string name="mix_tumpuk">Tumpuk</string>
+    <string name="mix_tumpuk_subtitle">Tumpuk plays both tracks together, then the old one ends</string>
+    <string name="mix_duration">Duration</string>
 </resources>

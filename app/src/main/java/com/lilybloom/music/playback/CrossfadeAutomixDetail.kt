@@ -113,7 +113,7 @@ internal fun CrossfadeController.leavingOnBail(): ExoPlayer? = if (handedOff) ou
 /** Still a next track, still playing, still switched on. */
 internal fun CrossfadeController.stillWorthFading(): Boolean {
     val stillOn = when {
-        campurModeActive != null -> AppSettings.campurEnabled.value && !mixingHeld()
+        mixModeActive != null -> AppSettings.mixEnabled.value && !mixingHeld()
         smartFadeActive -> AppSettings.smartFadeEnabled.value
         else -> configuredFadeMs() > 0L
     }
@@ -121,7 +121,7 @@ internal fun CrossfadeController.stillWorthFading(): Boolean {
 }
 
 internal fun CrossfadeController.configuredFadeMs(): Long =
-    if (AppSettings.campurEnabled.value) AppSettings.campurDurationSeconds.value * 1000L
+    if (AppSettings.mixEnabled.value) AppSettings.mixDurationSeconds.value * 1000L
     else AppSettings.crossfadeSeconds.value * 1000L
 
 /** The configured length, kept off tracks too short to spend it on. */

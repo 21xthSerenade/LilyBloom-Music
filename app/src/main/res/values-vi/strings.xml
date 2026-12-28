@@ -2721,12 +2721,12 @@
     <string name="video_quality_wifi_choice_footer">Lựa chọn này áp dụng cho Wi-Fi. Độ phân giải cố định khi phát; thay đổi thủ công trong menu chất lượng video.</string>
     <string name="notifications_title">Thông báo</string>
     <string name="notifications_empty">Chưa có thông báo.</string>
-    <string name="campur">Campur mix</string>
-    <string name="campur_subtitle">Trộn hoặc chồng một bài hát vào bài tiếp theo</string>
-    <string name="campur_mode">Chế độ</string>
-    <string name="campur_sambung">Sambung</string>
-    <string name="campur_sambung_subtitle">Sambung trộn mượt mà vào bài tiếp theo</string>
-    <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk phát cả hai bài cùng lúc, rồi bài cũ kết thúc</string>
-    <string name="campur_duration">Thời lượng</string>
+    <string name="mix">Mix</string>
+    <string name="mix_subtitle">Trộn hoặc chồng một bài hát vào bài tiếp theo</string>
+    <string name="mix_mode">Chế độ</string>
+    <string name="mix_sambung">Sambung</string>
+    <string name="mix_sambung_subtitle">Sambung trộn mượt mà vào bài tiếp theo</string>
+    <string name="mix_tumpuk">Tumpuk</string>
+    <string name="mix_tumpuk_subtitle">Tumpuk phát cả hai bài cùng lúc, rồi bài cũ kết thúc</string>
+    <string name="mix_duration">Thời lượng</string>
 </resources>

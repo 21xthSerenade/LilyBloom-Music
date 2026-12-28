@@ -186,10 +186,10 @@ internal object LilyBloomPlaybackIcons {
         }.build()
     }
 
-    /** Crossfade envelope: bars fall then rise, for the queue's Campur control. */
-    internal val QueueCampur: ImageVector by lazy {
+    /** Crossfade envelope: bars fall then rise, for the queue's Mix control. */
+    internal val QueueMix: ImageVector by lazy {
         ImageVector.Builder(
-            name = "bc_queue_campur",
+            name = "bc_queue_mix",
             defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {

@@ -29,7 +29,7 @@ import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.playback.AudioOutputStatus
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
 import com.lilybloom.music.data.settings.AutomixPerformanceMode
-import com.lilybloom.music.data.settings.CampurMode
+import com.lilybloom.music.data.settings.MixMode
 import com.lilybloom.music.playback.smart.AutomixModels
 import com.lilybloom.music.R
 import kotlin.math.roundToInt
@@ -71,8 +71,8 @@ internal fun SettingsPlaybackBehaviorSections(
         search, header = stringResource(R.string.settings_group_transitions),
         category = stringResource(R.string.playback), subgroup = true,
     ) {
-        val campurEnabled by AppSettings.campurEnabled.collectAsStateWithLifecycle()
-        if (!smartFade && !campurEnabled) {
+        val mixEnabled by AppSettings.mixEnabled.collectAsStateWithLifecycle()
+        if (!smartFade && !mixEnabled) {
             val crossfadeTitle = stringResource(R.string.crossfade)
             row(crossfadeTitle, "fade", "gapless") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -89,49 +89,49 @@ internal fun SettingsPlaybackBehaviorSections(
                 }
             }
         }
-        val campurTitle = stringResource(R.string.campur)
-        row(campurTitle, "campur", "mix", "overlap", "sambung", "tumpuk", "crossfade") {
+        val mixTitle = stringResource(R.string.mix)
+        row(mixTitle, "mix", "overlap", "sambung", "tumpuk", "crossfade") {
             BypassedByBitPerfect(bitPerfectReady) {
-                val campurMode by AppSettings.campurMode.collectAsStateWithLifecycle()
-                val campurDuration by AppSettings.campurDurationSeconds.collectAsStateWithLifecycle()
+                val mixMode by AppSettings.mixMode.collectAsStateWithLifecycle()
+                val mixDuration by AppSettings.mixDurationSeconds.collectAsStateWithLifecycle()
                 SettingsRow(
                     icon = SfIcons.Waves,
-                    title = campurTitle,
-                    subtitle = stringResource(R.string.campur_subtitle),
+                    title = mixTitle,
+                    subtitle = stringResource(R.string.mix_subtitle),
                     trailing = {
                         IosSwitch(
-                            checked = campurEnabled,
-                            onCheckedChange = AppSettings::setCampurEnabled,
+                            checked = mixEnabled,
+                            onCheckedChange = AppSettings::setMixEnabled,
                         )
                     },
-                    onClick = { AppSettings.setCampurEnabled(!campurEnabled) },
+                    onClick = { AppSettings.setMixEnabled(!mixEnabled) },
                 )
-                if (campurEnabled) {
+                if (mixEnabled) {
                     SettingsRow(
-                        title = stringResource(R.string.campur_mode),
+                        title = stringResource(R.string.mix_mode),
                         subtitle = stringResource(
-                            if (campurMode == CampurMode.SAMBUNG) {
-                                R.string.campur_sambung_subtitle
+                            if (mixMode == MixMode.SAMBUNG) {
+                                R.string.mix_sambung_subtitle
                             } else {
-                                R.string.campur_tumpuk_subtitle
+                                R.string.mix_tumpuk_subtitle
                             },
                         ),
                     )
                     SegmentedControl(
                         options = listOf(
-                            stringResource(R.string.campur_sambung),
-                            stringResource(R.string.campur_tumpuk),
+                            stringResource(R.string.mix_sambung),
+                            stringResource(R.string.mix_tumpuk),
                         ),
-                        selectedIndex = CampurMode.entries.indexOf(campurMode),
-                        onSelect = { AppSettings.setCampurMode(CampurMode.entries[it]) },
+                        selectedIndex = MixMode.entries.indexOf(mixMode),
+                        onSelect = { AppSettings.setMixMode(MixMode.entries[it]) },
                         modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
                     )
-                    SettingsRow(title = stringResource(R.string.campur_duration))
+                    SettingsRow(title = stringResource(R.string.mix_duration))
                     SegmentedControl(
                         options = listOf("3s", "5s", "8s", "12s"),
-                        selectedIndex = listOf(3, 5, 8, 12).indexOf(campurDuration).coerceAtLeast(0),
+                        selectedIndex = listOf(3, 5, 8, 12).indexOf(mixDuration).coerceAtLeast(0),
                         onSelect = {
-                            AppSettings.setCampurDurationSeconds(listOf(3, 5, 8, 12)[it])
+                            AppSettings.setMixDurationSeconds(listOf(3, 5, 8, 12)[it])
                         },
                         modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
                     )

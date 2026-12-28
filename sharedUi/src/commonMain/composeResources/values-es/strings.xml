@@ -385,8 +385,8 @@
         <item quantity="other">%1$s vistas</item>
     </plurals>
     <string name="speed_dial_tile_description">Marcación rápida: %1$s</string>
-    <string name="queue_campur">Campur mix</string>
-    <string name="queue_campur_on">Campur mix</string>
-    <string name="queue_campur_off">Campur mix</string>
-    <string name="queue_campur_unavailable">Mezcla o superpone una canción con la siguiente</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">Mezcla o superpone una canción con la siguiente</string>
 </resources>

@@ -2787,12 +2787,12 @@
     <string name="video_quality_wifi_choice_footer">ตัวเลือกนี้ใช้กับ Wi-Fi ความละเอียดจะคงที่ระหว่างเล่น เปลี่ยนเองได้ในเมนูคุณภาพวิดีโอ</string>
     <string name="notifications_title">การแจ้งเตือน</string>
     <string name="notifications_empty">ยังไม่มีการแจ้งเตือน</string>
-    <string name="campur">Campur mix</string>
-    <string name="campur_subtitle">เชื่อมหรือซ้อนเพลงเข้ากับเพลงถัดไป</string>
-    <string name="campur_mode">โหมด</string>
-    <string name="campur_sambung">Sambung</string>
-    <string name="campur_sambung_subtitle">Sambung เชื่อมไปยังเพลงถัดไปอย่างนุ่มนวล</string>
-    <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk เล่นทั้งสองเพลงพร้อมกัน แล้วเพลงเก่าจะจบลง</string>
-    <string name="campur_duration">ระยะเวลา</string>
+    <string name="mix">Mix</string>
+    <string name="mix_subtitle">เชื่อมหรือซ้อนเพลงเข้ากับเพลงถัดไป</string>
+    <string name="mix_mode">โหมด</string>
+    <string name="mix_sambung">Sambung</string>
+    <string name="mix_sambung_subtitle">Sambung เชื่อมไปยังเพลงถัดไปอย่างนุ่มนวล</string>
+    <string name="mix_tumpuk">Tumpuk</string>
+    <string name="mix_tumpuk_subtitle">Tumpuk เล่นทั้งสองเพลงพร้อมกัน แล้วเพลงเก่าจะจบลง</string>
+    <string name="mix_duration">ระยะเวลา</string>
 </resources>

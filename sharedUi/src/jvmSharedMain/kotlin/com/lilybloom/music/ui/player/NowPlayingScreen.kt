@@ -82,7 +82,7 @@ fun NowPlayingScreen(
     onQueueAddAllToPlaylist: (List<Song>) -> Unit = {},
     /** The platform's Settings-backed AutoMix control, sized by the queue row. */
     queueAutoMixControl: (@Composable (Modifier) -> Unit)? = null,
-    queueCampurControl: (@Composable (Modifier) -> Unit)? = null,
+    queueMixControl: (@Composable (Modifier) -> Unit)? = null,
     onOpenMenu: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     /** Opens an artist's page. */
@@ -129,7 +129,7 @@ fun NowPlayingScreen(
         onToggleAutoplay, onJumpTo, onRemoveFromQueue, onMoveInQueue,
         onQueueDragActiveChange, onClearQueue, onQueueSongMenu, onQueueSwipeToQueue,
         queueUndoNotice, onQueueBulkAction, onQueueRemoveEntries, onQueueAddAllToPlaylist,
-        queueAutoMixControl, queueCampurControl, onOpenMenu, onOpenAlbum, onOpenArtist,
+        queueAutoMixControl, queueMixControl, onOpenMenu, onOpenAlbum, onOpenArtist,
         onOpenPlaybackSource, onListenTogether, lyrics, lyricsIdentity,
         lyricsTimelineMapping, lyricsTranslationState, lyricsSource, lyricsProviderStates,
         onSelectLyricsProvider, lyricsUnavailable, lyricsOffsetOpen, onDismissLyricsOffset,

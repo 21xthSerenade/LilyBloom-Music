@@ -181,7 +181,7 @@
     <string name="shelf_hits_today">Hits hari ini</string>
     <string name="shelf_listen_again">Dengarkan lagi</string>
     <string name="speed_dial">Panggilan cepat</string>
-    <string name="shelf_mixed_for_you">Campuran untuk Anda</string>
+    <string name="shelf_mixed_for_you">Mixan untuk Anda</string>
     <string name="shelf_new_releases">Rilisan baru</string>
     <string name="shelf_quick_picks">Pilihan cepat</string>
     <string name="shelf_recents">Terbaru</string>
@@ -379,8 +379,8 @@
         <item quantity="other">%1$s tayangan</item>
     </plurals>
     <string name="speed_dial_tile_description">Panggilan cepat: %1$s</string>
-    <string name="queue_campur">Campur mix</string>
-    <string name="queue_campur_on">Campur mix</string>
-    <string name="queue_campur_off">Campur mix</string>
-    <string name="queue_campur_unavailable">Sambung atau tumpuk lagu ke lagu berikutnya</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">Sambung atau tumpuk lagu ke lagu berikutnya</string>
 </resources>

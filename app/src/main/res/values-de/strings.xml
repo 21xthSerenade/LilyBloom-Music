@@ -2810,12 +2810,12 @@
     <string name="video_quality_wifi_choice_footer">Diese Auswahl gilt für WLAN. Die Auflösung bleibt während der Wiedergabe fest; ändern Sie sie manuell im Videoqualitätsmenü.</string>
     <string name="notifications_title">Benachrichtigungen</string>
     <string name="notifications_empty">Noch keine Benachrichtigungen.</string>
-    <string name="campur">Campur mix</string>
-    <string name="campur_subtitle">Einen Titel in den nächsten blenden oder überlagern</string>
-    <string name="campur_mode">Modus</string>
-    <string name="campur_sambung">Sambung</string>
-    <string name="campur_sambung_subtitle">Sambung blendet sanft in den nächsten Titel</string>
-    <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk spielt beide Titel zusammen, dann endet der alte</string>
-    <string name="campur_duration">Dauer</string>
+    <string name="mix">Mix</string>
+    <string name="mix_subtitle">Einen Titel in den nächsten blenden oder überlagern</string>
+    <string name="mix_mode">Modus</string>
+    <string name="mix_sambung">Sambung</string>
+    <string name="mix_sambung_subtitle">Sambung blendet sanft in den nächsten Titel</string>
+    <string name="mix_tumpuk">Tumpuk</string>
+    <string name="mix_tumpuk_subtitle">Tumpuk spielt beide Titel zusammen, dann endet der alte</string>
+    <string name="mix_duration">Dauer</string>
 </resources>

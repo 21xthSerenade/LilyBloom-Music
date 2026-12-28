@@ -379,8 +379,8 @@
         <item quantity="other">%1$s 次观看</item>
     </plurals>
     <string name="speed_dial_tile_description">快速拨号: %1$s</string>
-    <string name="queue_campur">Campur mix</string>
-    <string name="queue_campur_on">Campur mix</string>
-    <string name="queue_campur_off">Campur mix</string>
-    <string name="queue_campur_unavailable">将一首歌曲混入或叠加到下一首</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">将一首歌曲混入或叠加到下一首</string>
 </resources>

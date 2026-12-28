@@ -2810,12 +2810,12 @@
     <string name="video_quality_wifi_choice_footer">यह विकल्प Wi-Fi पर लागू होता है। प्लेबैक के दौरान रिज़ॉल्यूशन निश्चित रहता है; वीडियो गुणवत्ता मेनू से इसे मैन्युअल रूप से बदलें।</string>
     <string name="notifications_title">सूचनाएँ</string>
     <string name="notifications_empty">अभी कोई सूचना नहीं है।</string>
-    <string name="campur">Campur mix</string>
-    <string name="campur_subtitle">एक गाने को अगले में मिलाएँ या ओवरलैप करें</string>
-    <string name="campur_mode">मोड</string>
-    <string name="campur_sambung">Sambung</string>
-    <string name="campur_sambung_subtitle">Sambung अगले गाने में सहजता से मिलता है</string>
-    <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk दोनों गाने साथ बजाता है, फिर पुराना समाप्त होता है</string>
-    <string name="campur_duration">अवधि</string>
+    <string name="mix">Mix</string>
+    <string name="mix_subtitle">एक गाने को अगले में मिलाएँ या ओवरलैप करें</string>
+    <string name="mix_mode">मोड</string>
+    <string name="mix_sambung">Sambung</string>
+    <string name="mix_sambung_subtitle">Sambung अगले गाने में सहजता से मिलता है</string>
+    <string name="mix_tumpuk">Tumpuk</string>
+    <string name="mix_tumpuk_subtitle">Tumpuk दोनों गाने साथ बजाता है, फिर पुराना समाप्त होता है</string>
+    <string name="mix_duration">अवधि</string>
 </resources>

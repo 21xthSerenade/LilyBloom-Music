@@ -2767,12 +2767,12 @@
     <string name="video_quality_wifi_choice_footer">Bu seçim Wi-Fi için geçerlidir. Çözünürlük oynatma sırasında sabit kalır; video kalitesi menüsünden elle değiştirin.</string>
     <string name="notifications_title">Bildirimler</string>
     <string name="notifications_empty">Henüz bildirim yok.</string>
-    <string name="campur">Campur mix</string>
-    <string name="campur_subtitle">Bir parçayı sonrakine karıştır veya üst üste bindir</string>
-    <string name="campur_mode">Mod</string>
-    <string name="campur_sambung">Sambung</string>
-    <string name="campur_sambung_subtitle">Sambung sonraki parçaya yumuşakça karışır</string>
-    <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk iki parçayı birlikte çalar, sonra eski parça biter</string>
-    <string name="campur_duration">Süre</string>
+    <string name="mix">Mix</string>
+    <string name="mix_subtitle">Bir parçayı sonrakine karıştır veya üst üste bindir</string>
+    <string name="mix_mode">Mod</string>
+    <string name="mix_sambung">Sambung</string>
+    <string name="mix_sambung_subtitle">Sambung sonraki parçaya yumuşakça karışır</string>
+    <string name="mix_tumpuk">Tumpuk</string>
+    <string name="mix_tumpuk_subtitle">Tumpuk iki parçayı birlikte çalar, sonra eski parça biter</string>
+    <string name="mix_duration">Süre</string>
 </resources>

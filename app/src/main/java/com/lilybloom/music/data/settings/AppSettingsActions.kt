@@ -61,11 +61,11 @@ interface AppSettingsActions {
 
     fun setSmartFadeEnabled(value: Boolean) = AppSettings.setSmartFadeEnabledImpl(value)
 
-    fun setCampurEnabled(value: Boolean) = AppSettings.setCampurEnabledImpl(value)
+    fun setMixEnabled(value: Boolean) = AppSettings.setMixEnabledImpl(value)
 
-    fun setCampurMode(value: CampurMode) = AppSettings.setCampurModeImpl(value)
+    fun setMixMode(value: MixMode) = AppSettings.setMixModeImpl(value)
 
-    fun setCampurDurationSeconds(value: Int) = AppSettings.setCampurDurationSecondsImpl(value)
+    fun setMixDurationSeconds(value: Int) = AppSettings.setMixDurationSecondsImpl(value)
 
     fun setHapticFeedbackEnabled(value: Boolean) = AppSettings.setHapticFeedbackEnabledImpl(value)
 

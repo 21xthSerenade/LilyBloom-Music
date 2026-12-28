@@ -379,8 +379,8 @@
         <item quantity="other">%1$s lượt xem</item>
     </plurals>
     <string name="speed_dial_tile_description">Quay số nhanh: %1$s</string>
-    <string name="queue_campur">Campur mix</string>
-    <string name="queue_campur_on">Campur mix</string>
-    <string name="queue_campur_off">Campur mix</string>
-    <string name="queue_campur_unavailable">Trộn hoặc chồng một bài hát vào bài tiếp theo</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">Trộn hoặc chồng một bài hát vào bài tiếp theo</string>
 </resources>

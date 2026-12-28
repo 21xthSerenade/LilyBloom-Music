@@ -2884,12 +2884,12 @@
     <string name="video_quality_wifi_choice_footer">Этот выбор применяется к Wi-Fi. Разрешение остаётся фиксированным во время воспроизведения; измените его вручную в меню качества видео.</string>
     <string name="notifications_title">Уведомления</string>
     <string name="notifications_empty">Уведомлений пока нет.</string>
-    <string name="campur">Campur mix</string>
-    <string name="campur_subtitle">Смешать или наложить трек на следующий</string>
-    <string name="campur_mode">Режим</string>
-    <string name="campur_sambung">Sambung</string>
-    <string name="campur_sambung_subtitle">Sambung плавно переходит к следующему треку</string>
-    <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk играет оба трека вместе, затем старый заканчивается</string>
-    <string name="campur_duration">Длительность</string>
+    <string name="mix">Mix</string>
+    <string name="mix_subtitle">Смешать или наложить трек на следующий</string>
+    <string name="mix_mode">Режим</string>
+    <string name="mix_sambung">Sambung</string>
+    <string name="mix_sambung_subtitle">Sambung плавно переходит к следующему треку</string>
+    <string name="mix_tumpuk">Tumpuk</string>
+    <string name="mix_tumpuk_subtitle">Tumpuk играет оба трека вместе, затем старый заканчивается</string>
+    <string name="mix_duration">Длительность</string>
 </resources>

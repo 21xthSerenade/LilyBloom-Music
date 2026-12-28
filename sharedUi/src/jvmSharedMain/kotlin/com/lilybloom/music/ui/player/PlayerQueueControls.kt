@@ -216,7 +216,7 @@ internal fun QueuePlaybackControls(
     onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
     autoMixControl: (@Composable (Modifier) -> Unit)?,
-    campurControl: (@Composable (Modifier) -> Unit)? = null,
+    mixControl: (@Composable (Modifier) -> Unit)? = null,
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
@@ -261,18 +261,18 @@ internal fun QueuePlaybackControls(
                 tapWindowMs = AUTOPLAY_TAP_WINDOW_MS,
             )
             autoMixControl?.invoke(Modifier.weight(1f))
-            campurControl?.invoke(Modifier.weight(1f))
+            mixControl?.invoke(Modifier.weight(1f))
         }
     }
 }
 
-/** Campur mix toggle in the queue panel, beside AutoMix. */
+/** Mix toggle in the queue panel, beside AutoMix. */
 @Composable
-fun QueueCampurPill(checked: Boolean, enabled: Boolean, onToggle: () -> Unit, modifier: Modifier) {
+fun QueueMixPill(checked: Boolean, enabled: Boolean, onToggle: () -> Unit, modifier: Modifier) {
     QueuePlaybackPill(
-        icon = LilyBloomIcons.QueueCampur,
-        label = stringResource(Res.string.queue_campur),
-        state = stringResource(if (checked) Res.string.queue_campur_on else Res.string.queue_campur_off),
+        icon = LilyBloomIcons.QueueMix,
+        label = stringResource(Res.string.queue_mix),
+        state = stringResource(if (checked) Res.string.queue_mix_on else Res.string.queue_mix_off),
         active = checked,
         haptic = if (checked) Haptic.ToggleOff else Haptic.ToggleOn,
         onClick = onToggle,

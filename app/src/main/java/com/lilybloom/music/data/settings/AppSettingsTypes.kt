@@ -39,8 +39,8 @@ fun AudioQuality.permits(kind: SourceKind): Boolean = when (this) {
     AudioQuality.MEDIUM, AudioQuality.LOW -> kind == SourceKind.YOUTUBE
 }
 
-/** Campur mix transition style: blend into the next track, or overlap both. */
-enum class CampurMode { SAMBUNG, TUMPUK }
+/** Mix transition style: blend into the next track, or overlap both. */
+enum class MixMode { SAMBUNG, TUMPUK }
 
 /** PCM format requested from Media3's AudioTrack sink. */
 enum class OutputPcmMode(val label: String) {

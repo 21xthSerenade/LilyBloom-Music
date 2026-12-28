@@ -380,8 +380,8 @@
         <item quantity="other">조회 %1$s회</item>
     </plurals>
     <string name="speed_dial_tile_description">스피드 다이얼: %1$s</string>
-    <string name="queue_campur">Campur mix</string>
-    <string name="queue_campur_on">Campur mix</string>
-    <string name="queue_campur_off">Campur mix</string>
-    <string name="queue_campur_unavailable">곡을 다음 곡으로 잇거나 겹치기</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">곡을 다음 곡으로 잇거나 겹치기</string>
 </resources>

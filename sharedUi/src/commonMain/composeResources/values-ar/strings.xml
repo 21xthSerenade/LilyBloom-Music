@@ -394,8 +394,8 @@
         <item quantity="other">‏%1$s مشاهدة</item>
     </plurals>
     <string name="speed_dial_tile_description">الاتصال السريع: %1$s</string>
-    <string name="queue_campur">Campur mix</string>
-    <string name="queue_campur_on">Campur mix</string>
-    <string name="queue_campur_off">Campur mix</string>
-    <string name="queue_campur_unavailable">امزج أو راكب أغنية مع التالية</string>
+    <string name="queue_mix">Mix</string>
+    <string name="queue_mix_on">Mix</string>
+    <string name="queue_mix_off">Mix</string>
+    <string name="queue_mix_unavailable">امزج أو راكب أغنية مع التالية</string>
 </resources>

@@ -287,7 +287,7 @@ internal fun rememberNowPlayingActionsSetup(
     onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
     queueAutoMixControl: (@Composable (Modifier) -> Unit)?,
-    queueCampurControl: (@Composable (Modifier) -> Unit)? = null,
+    queueMixControl: (@Composable (Modifier) -> Unit)? = null,
     queueOpen: Boolean,
     lyricsOpen: Boolean,
     toggleLyrics: () -> Unit,
@@ -327,7 +327,7 @@ internal fun rememberNowPlayingActionsSetup(
         NowPlayingQueuePlaybackControls(
             shuffleEnabled = shuffleEnabled, repeatMode = repeatMode, autoplayEnabled = autoplayEnabled,
             onToggleShuffle = onToggleShuffle, onCycleRepeat = onCycleRepeat, onToggleAutoplay = onToggleAutoplay,
-            queueAutoMixControl = queueAutoMixControl, queueCampurControl = queueCampurControl,
+            queueAutoMixControl = queueAutoMixControl, queueMixControl = queueMixControl,
         )
     }
 

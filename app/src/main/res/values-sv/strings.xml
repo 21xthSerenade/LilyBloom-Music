@@ -2672,12 +2672,12 @@
     <string name="video_quality_wifi_choice_footer">Detta val gäller Wi-Fi. Upplösningen förblir fast under uppspelning; ändra den manuellt i videokvalitetsmenyn.</string>
     <string name="notifications_title">Aviseringar</string>
     <string name="notifications_empty">Inga aviseringar ännu.</string>
-    <string name="campur">Campur mix</string>
-    <string name="campur_subtitle">Blanda eller överlappa en låt med nästa</string>
-    <string name="campur_mode">Läge</string>
-    <string name="campur_sambung">Sambung</string>
-    <string name="campur_sambung_subtitle">Sambung blandar mjukt in i nästa låt</string>
-    <string name="campur_tumpuk">Tumpuk</string>
-    <string name="campur_tumpuk_subtitle">Tumpuk spelar båda låtarna tillsammans, sedan slutar den gamla</string>
-    <string name="campur_duration">Längd</string>
+    <string name="mix">Mix</string>
+    <string name="mix_subtitle">Blanda eller överlappa en låt med nästa</string>
+    <string name="mix_mode">Läge</string>
+    <string name="mix_sambung">Sambung</string>
+    <string name="mix_sambung_subtitle">Sambung blandar mjukt in i nästa låt</string>
+    <string name="mix_tumpuk">Tumpuk</string>
+    <string name="mix_tumpuk_subtitle">Tumpuk spelar båda låtarna tillsammans, sedan slutar den gamla</string>
+    <string name="mix_duration">Längd</string>
 </resources>
