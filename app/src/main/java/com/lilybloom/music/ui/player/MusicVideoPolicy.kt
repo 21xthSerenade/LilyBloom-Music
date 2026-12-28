@@ -7,6 +7,7 @@ import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.ui.player.MusicVideoDiagnosticsUi
@@ -120,6 +121,13 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
     }
     load(song.videoId)
 }
+
+/**
+ * Settings label ceiling: locked 480p in every mode. The mode no
+ * longer gates preparation or height; the settings UI stays as is.
+ */
+internal fun videoModeCeiling(mode: VideoQualityMode): Int =
+    MusicVideoEngine.BASE_VIDEO_HEIGHT
 
 /**
  * The full player's height: the explicit held height, else locked 480p
