@@ -70,6 +70,7 @@ internal fun GlassStageSongCard(
     bufferedPercentage: Int = 0,
     uiState: GlassStageUiState,
     onModeMenu: () -> Unit = {},
+    controlsHeld: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val ink = glassStageInk(style)
@@ -93,8 +94,8 @@ internal fun GlassStageSongCard(
     // Pill and dots rest hidden in Audio and Video; one artwork tap
     // brings them back for a few seconds.
     var videoControlTouches by remember(song.videoId, song.queueEntryId) { mutableIntStateOf(0) }
-    LaunchedEffect(isVideo, versionPending, videoControls, videoControlTouches) {
-        if (!versionPending && videoControls) {
+    LaunchedEffect(isVideo, versionPending, videoControls, videoControlTouches, controlsHeld) {
+        if (!versionPending && !controlsHeld && videoControls) {
             delay(2_600)
             videoControls = false
         }

@@ -148,6 +148,7 @@ internal fun GlassStageActive(
                         videoBuffering, bufferedPercentage,
                         uiState = uiState,
                         onModeMenu = onModeMenu,
+                        controlsHeld = showModeMenu,
                         modifier = Modifier.width(cardWidth).fillMaxHeight().graphicsLayer {
                             rotationY = 11f + tilt.value.x * 4.16f
                             rotationX = -tilt.value.y * 3.64f
