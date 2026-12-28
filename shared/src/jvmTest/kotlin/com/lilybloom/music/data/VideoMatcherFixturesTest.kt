@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 /**
  * Named regressions for plain YTM titles: the row that reads exact
@@ -297,5 +298,101 @@ class VideoMatcherFixturesTest {
 
         val livePair = pair.copy(title = "TWICE - What is Love? (Live)")
         assertNull(selectVideoVersion(livePair, emptyList(), target))
+    }
+
+    @Test
+    fun anonymousRetryFindsNightmareDominanceWhenSessionPoolMissesIt() = runBlocking {
+        val target = videoTargetOf(
+            audio("KAljnUezZFk", "Nightmare", "Avenged Sevenfold", "6:15"),
+        )
+        val channel = "UCJls2FMEbRYxi28jcuKe2vA"
+        val mv = candidate(
+            "94bGzWyHbu0", "Nightmare", "Avenged Sevenfold", "6:16",
+            views = 248_000_000, artistId = channel,
+        )
+        val rivals = listOf(
+            candidate(
+                "ApmKHzFLR1g", "Nightmare", "Avenged Sevenfold", "6:25",
+                views = 3_900_000, artistId = channel,
+            ),
+            candidate(
+                "XptslJml1do", "Nightmare", "Avenged Sevenfold", "6:16",
+                views = 17_000_000, artistId = channel,
+            ),
+            candidate(
+                "hR-haIXmrXs", "Nightmare", "Avenged Sevenfold", "6:15",
+                views = 78_000, artistId = channel,
+            ),
+        )
+        var retries = 0
+        val attempt = selectVideoVersionWithAnonymousRetry(
+            pairCandidate = null,
+            sessionCandidates = emptyList(),
+            target = target,
+            sessionSearchFailed = false,
+        ) {
+            retries++
+            AnonymousVideoSearch(rivals + mv)
+        }
+        assertEquals(1, retries)
+        assertTrue(attempt.anonymousRetried)
+        assertEquals("94bGzWyHbu0", attempt.selection?.song?.videoId)
+        assertEquals("dominance", attempt.selection?.reason)
+    }
+
+    @Test
+    fun anonymousRetryDoesNotRunWhenSessionPoolSelects() = runBlocking {
+        val target = videoTargetOf(
+            audio("audioWhatLove", "What is Love?", "TWICE", "3:29"),
+        )
+        val mv = candidate(
+            "i0p1bmr0EmE", "What is Love?", "TWICE", "3:44",
+            views = 966_000_000,
+        )
+        var retries = 0
+        val attempt = selectVideoVersionWithAnonymousRetry(
+            pairCandidate = null,
+            sessionCandidates = listOf(mv),
+            target = target,
+            sessionSearchFailed = false,
+        ) {
+            retries++
+            AnonymousVideoSearch(emptyList())
+        }
+        assertEquals(0, retries)
+        assertFalse(attempt.anonymousRetried)
+        assertEquals("i0p1bmr0EmE", attempt.selection?.song?.videoId)
+    }
+
+    @Test
+    fun anonymousGunslingerUgcStaysIneligibleAndFailureStaysTransient() = runBlocking {
+        val target = videoTargetOf(
+            audio("audioGunslinger", "Gunslinger", "Avenged Sevenfold", "4:11"),
+        )
+        val geraldUgc = candidate(
+            "gunGerald01", "Gunslinger (Official Music Video)", "Gerald", "4:11",
+            views = 500_000_000, official = false, artistId = "UCgerald",
+        )
+        val ugcAttempt = selectVideoVersionWithAnonymousRetry(
+            pairCandidate = null,
+            sessionCandidates = emptyList(),
+            target = target,
+            sessionSearchFailed = false,
+        ) {
+            AnonymousVideoSearch(listOf(geraldUgc))
+        }
+        assertNull(ugcAttempt.selection)
+        assertFalse(ugcAttempt.searchFailed)
+
+        val failedAttempt = selectVideoVersionWithAnonymousRetry(
+            pairCandidate = null,
+            sessionCandidates = emptyList(),
+            target = target,
+            sessionSearchFailed = false,
+        ) {
+            throw IllegalStateException("search unavailable")
+        }
+        assertNull(failedAttempt.selection)
+        assertTrue(failedAttempt.searchFailed)
     }
 }

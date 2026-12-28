@@ -3,6 +3,7 @@ package com.lilybloom.music.data
 import com.lilybloom.music.data.DebugLog as Log
 import com.lilybloom.music.data.innertube.Innertube
 import com.lilybloom.music.data.innertube.InnertubeParser
+import com.lilybloom.music.data.innertube.postMusicAnonymous
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
@@ -11,6 +12,7 @@ import com.lilybloom.music.data.model.ownAudioVersion
 import com.lilybloom.music.data.model.ownVideoVersion
 import com.lilybloom.music.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.put
 
 /** Only views-backed evidence may cache or persist a video pick. */
 internal fun isCacheableVideoEvidence(evidence: String): Boolean =
@@ -106,8 +108,29 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
     }
     // A pick made while search was unavailable never faced the
     // full pool, so it is returned but not cached as official.
-    val selection = selectVideoVersion(pairCandidate, candidateGroups.flatten(), target)
-        ?.let { if (searchFailed) it.copy(cacheable = false) else it }
+    // A null pool gets one truly anonymous retry: the session
+    // visitor identity can hide the official MV from search.
+    val attempt = selectVideoVersionWithAnonymousRetry(
+        pairCandidate = pairCandidate,
+        sessionCandidates = candidateGroups.flatten(),
+        target = target,
+        sessionSearchFailed = searchFailed,
+    ) {
+        anonymousVideoSearch(queries)
+    }
+    val selection = attempt.selection
+    searchFailed = attempt.searchFailed
+    if (attempt.anonymousRetried) {
+        Log.w(
+            TAG,
+            "video selection v=$VIDEO_MATCHER_VERSION source=anonymous " +
+                "reason=${selection?.reason ?: "no-match"} target=${song.videoId} " +
+                "chosen=${selection?.song?.videoId ?: "none"} " +
+                "pair=${pairCandidate?.videoId ?: "none"} " +
+                "candidates=${attempt.anonymousCandidateCount} queries=${queries.size} " +
+                "searchFailed=$searchFailed",
+        )
+    }
     if (selection != null) {
         Log.d(TAG, selection.logLine(song.videoId, queries.size))
         if (selection.cacheable && !searchFailed) {
@@ -130,6 +153,84 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
         missingVideoVersions.put(videoMissKey(song.videoId), miss, miss.ttlMs)
     }
     return null
+}
+
+/** One anonymous Videos search pass and whether any query failed. */
+internal data class AnonymousVideoSearch(
+    val candidates: List<Song>,
+    val failed: Boolean = false,
+)
+
+/** A selection attempt, including whether the anonymous retry ran. */
+internal data class VideoSelectionAttempt(
+    val selection: VideoSelection?,
+    val searchFailed: Boolean,
+    val anonymousRetried: Boolean,
+    val anonymousCandidateCount: Int = 0,
+)
+
+/**
+ * Rank the session pool first. Only a null selection earns one
+ * anonymous retry, ranked by the same [selectVideoVersion] rules;
+ * a failed search in either pass stays transient and uncached.
+ */
+internal suspend fun selectVideoVersionWithAnonymousRetry(
+    pairCandidate: Song?,
+    sessionCandidates: List<Song>,
+    target: TrackMatcher.Target,
+    sessionSearchFailed: Boolean,
+    anonymousSearch: suspend () -> AnonymousVideoSearch,
+): VideoSelectionAttempt {
+    selectVideoVersion(pairCandidate, sessionCandidates, target)?.let { selection ->
+        return VideoSelectionAttempt(
+            selection = if (sessionSearchFailed) selection.copy(cacheable = false) else selection,
+            searchFailed = sessionSearchFailed,
+            anonymousRetried = false,
+        )
+    }
+    val anonymous = try {
+        anonymousSearch()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AnonymousVideoSearch(emptyList(), failed = true)
+    }
+    val failed = sessionSearchFailed || anonymous.failed
+    val selection = selectVideoVersion(pairCandidate, anonymous.candidates, target)
+        ?.let { if (failed) it.copy(cacheable = false) else it }
+    return VideoSelectionAttempt(
+        selection = selection,
+        searchFailed = failed,
+        anonymousRetried = true,
+        anonymousCandidateCount = anonymous.candidates.size,
+    )
+}
+
+/** Videos search with no cookie and no session visitor identity. */
+private suspend fun anonymousVideoSearch(queries: List<String>): AnonymousVideoSearch {
+    var failed = false
+    val candidates = mutableListOf<Song>()
+    for (query in queries) {
+        try {
+            val response = Innertube.postMusicAnonymous(
+                endpoint = "search",
+                region = Innertube.searchRegion,
+                includeVisitorData = false,
+            ) {
+                put("query", query)
+                SearchFilter.VIDEOS.params?.let { put("params", it) }
+            }
+            candidates += InnertubeParser.parseSearchPage(response, includeVideos = true)
+                .rows
+                .filterIsInstance<SearchResult.Track>()
+                .map { it.song }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+        }
+    }
+    return AnonymousVideoSearch(candidates, failed)
 }
 
 /** One ranked video pick with the evidence that chose it. */
