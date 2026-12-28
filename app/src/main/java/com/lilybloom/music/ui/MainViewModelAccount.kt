@@ -16,6 +16,7 @@ import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.auth.CapturedSession
 import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.auth.BrowserSession
+import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.model.AccountChannel
 import com.lilybloom.music.data.model.UiState
 import kotlinx.coroutines.delay
@@ -338,7 +339,15 @@ internal fun MainViewModel.forgetListenerCache(accountId: String) {
 }
 
 internal fun MainViewModel.clearListenerState(restoreCached: Boolean = false) {
-    _account.value = null
+    clearVersionPair()
+    _account.value = authStore.activeSession?.let { session ->
+        val profile = session.profiles.firstOrNull { it.profileId == authStore.activeProfileId }
+        Account(
+            name = profile?.name?.takeIf { it.isNotBlank() } ?: session.name,
+            email = session.email,
+            thumbnailUrl = profile?.avatar,
+        )
+    }
     likedSyncJob?.cancel()
     LikeState.clear()
     _playlistsLoading.value = false
@@ -376,6 +385,7 @@ internal fun MainViewModel.signOutImpl() {
     }
     viewModelScope.launch { runCatching { com.lilybloom.music.data.listentogether.ListenTogether.leaveParty() } }
     authStore.signOut()
+    clearVersionPair()
     listenerCache.clear()
     Innertube.cookie = null
     StreamResolver.onSessionChanged()

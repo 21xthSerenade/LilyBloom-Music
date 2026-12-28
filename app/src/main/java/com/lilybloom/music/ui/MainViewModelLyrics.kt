@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Records [original] paired with [counterpartId] and persists the identity. */
-internal fun MainViewModel.rememberVersionPairImpl(original: Song, counterpartId: String) {
+internal fun MainViewModel.rememberVersionPairImpl(original: Song, counterpartId: String, persist: Boolean) {
     if (original.videoId == counterpartId) return
     val state = VersionPairState(
         original = original,
@@ -24,13 +24,13 @@ internal fun MainViewModel.rememberVersionPairImpl(original: Song, counterpartId
         generation = (_versionPair.value?.generation ?: 0L) + 1L,
     )
     _versionPair.value = state
-    versionPairPrefs.edit().putString("pair", encodeVersionPair(state)).apply()
+    if (persist) versionPairPrefs.edit().putString("pair", encodeVersionPair(state)).apply()
 }
 
 /** Drops the pair, optionally only when it still names [counterpartId]. */
 internal fun MainViewModel.clearVersionPairImpl(counterpartId: String? = null) {
-    val current = _versionPair.value ?: return
-    if (counterpartId != null && current.counterpartId != counterpartId) return
+    val current = _versionPair.value
+    if (counterpartId != null && current?.counterpartId != counterpartId) return
     _versionPair.value = null
     versionPairPrefs.edit().remove("pair").apply()
 }

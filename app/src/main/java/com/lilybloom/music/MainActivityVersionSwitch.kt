@@ -171,7 +171,10 @@ internal suspend fun PlaybackActions.switchToMusicOnly(
 
         convertedFromVideo = song
         convertedAudioId = audio.videoId
-        viewModel.rememberVersionPair(song, audio.videoId)
+        viewModel.rememberVersionPair(
+            song, audio.videoId,
+            persist = YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId == audio.videoId,
+        )
         TrackLog.d("Player", "audio switch applying '${audio.title}' (${audio.videoId})", song.videoId)
         // Labels stay; artwork follows the hierarchy: declared Audio
         // artwork wins, else the original item's thumbnail is the cover.
@@ -293,9 +296,10 @@ internal suspend fun PlaybackActions.switchToVideo(
         convertedFromAudio = song
         convertedVideoId = video.videoId
         val evidence = YtMusicRepository.cachedVideoEvidence(song.videoId)
-        if (evidence?.substringAfterLast(':') in setOf("dominance", "views")) {
-            viewModel.rememberVersionPair(song, video.videoId)
-        }
+        viewModel.rememberVersionPair(
+            song, video.videoId,
+            persist = evidence?.substringAfterLast(':') in setOf("dominance", "views"),
+        )
         TrackLog.d("Player", "video switch applying '${video.title}' (${video.videoId})", song.videoId)
         // Declared Audio artwork rides onto the video row; the paired
         // MV thumbnail never overwrites it in Audio.

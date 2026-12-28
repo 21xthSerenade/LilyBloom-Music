@@ -41,8 +41,8 @@ interface MainViewModelActions {
 
     fun clearAddonSearchHistory() = SearchHistory.clearAddonQueries()
 
-    fun rememberVersionPair(original: Song, counterpartId: String) =
-        (this as MainViewModel).rememberVersionPairImpl(original, counterpartId)
+    fun rememberVersionPair(original: Song, counterpartId: String, persist: Boolean) =
+        (this as MainViewModel).rememberVersionPairImpl(original, counterpartId, persist)
 
     fun clearVersionPair(counterpartId: String? = null) =
         (this as MainViewModel).clearVersionPairImpl(counterpartId)

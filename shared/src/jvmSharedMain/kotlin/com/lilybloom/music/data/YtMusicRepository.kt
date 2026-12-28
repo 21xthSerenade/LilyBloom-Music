@@ -62,7 +62,7 @@ object YtMusicRepository {
     internal const val MOOD_CACHE_TTL_MS = 60 * 60_000L
 
 
-    fun cachedAudioVersion(videoId: String): Song? = audioVersionCache.get(videoId)
+    fun cachedAudioVersion(videoId: String): Song? = audioVersionCache.get(positiveVideoKey(videoId))
     /**
      * The cached official video, only while the matcher that chose
      * it is current: a matcher change revalidates instead of
@@ -102,7 +102,7 @@ object YtMusicRepository {
     /** Records the audio row chosen for [videoId] by a caller that did not find it through. */
     fun rememberAudioVersion(videoId: String, audio: Song) {
         missingAudioVersions.remove(missKey(videoId))
-        audioVersionCache.put(videoId, audio, VERSION_CACHE_TTL_MS)
+        audioVersionCache.put(positiveVideoKey(videoId), audio, VERSION_CACHE_TTL_MS)
     }
 
     /**
