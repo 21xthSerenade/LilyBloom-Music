@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.GlassSpring
+import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalGlassExport
 import com.lilybloom.music.ui.components.LocalGlassLiveExport
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
@@ -317,6 +318,9 @@ internal fun SharedTransitionScope.ExpandedTabs(
                 fillColor = colors.indicatorColor,
                 barGlass = barGlass,
                 tabRow = tabRow,
+                // Safe: the navbar is a sibling outside the page
+                // recording that produces the app backdrop.
+                pageBackdrop = LocalAppBackdrop.current,
                 modifier = Modifier
                     .matchParentSize()
                     .pillPlacement(

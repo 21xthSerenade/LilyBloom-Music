@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -42,7 +41,6 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.GlassGovernor
 import com.lilybloom.music.ui.components.GlassLight
 import com.lilybloom.music.ui.components.rememberWeakGlassTier
-import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.backdrop.Backdrop
 import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
@@ -86,18 +84,20 @@ internal fun GlassSelectionPill(
     barGlass: LayerBackdrop,
     tabRow: LayerBackdrop,
     modifier: Modifier,
-    // Consumers inside the recorded page must pass emptyBackdrop(): sampling
-    // LocalAppBackdrop from inside its own recording closes a RenderNode cycle.
-    pageBackdrop: Backdrop? = null,
+    // Required: consumers inside the recorded page pass emptyBackdrop();
+    // the navbar passes the app backdrop explicitly because it is a
+    // sibling outside that recording. Sampling an ancestor recording
+    // from inside itself closes a RenderNode cycle.
+    pageBackdrop: Backdrop,
 ) {
-    val page = pageBackdrop ?: LocalAppBackdrop.current
+    val page = pageBackdrop
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val weakTier = rememberWeakGlassTier()
     val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
             if (glassPerformance) fillColor
-            else fillColor.copy(alpha = fillColor.alpha * (1f - motion.material) * 0.55f)
+            else fillColor.copy(alpha = fillColor.alpha * (1f - 0.45f * motion.material))
         }
     }
     val shapeLambda = remember(shape) { { shape } }
@@ -112,9 +112,9 @@ internal fun GlassSelectionPill(
                         refract = LENS_AMOUNT.toPx() * motion.material,
                         // Use the same governor-controlled dispersion as the app's
                         // other QWEA0 glass surfaces; zero here removed the spectral rim.
-                        dispersion = (if (weakTier) GlassGovernor.dispersion() * 1.5f else GlassGovernor.dispersion() * 3f) * motion.material,
+                        dispersion = GlassGovernor.dispersion() * (if (weakTier) 0.5f else 1f) * motion.material,
                         lightDir = GlassLight.dir,
-                        specStrength = 0.75f * motion.material,
+                        specStrength = 1.2f * motion.material,
                         adaptiveTint = false,
                         dimAmount = 0f,
                         press = motion.material,
@@ -158,25 +158,22 @@ internal fun GlassSelectionPill(
             // Light mode frosts the bubble; dark mode stays clear glass.
             drawRoundRect(
                 color = if (lightTheme) {
-                    Color.White.copy(alpha = 0.24f * material)
+                    Color.White.copy(alpha = 0.34f * material)
                 } else {
-                    Color.White.copy(alpha = 0.08f * material)
+                    Color.White.copy(alpha = 0.12f * material)
                 },
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
             )
-            // Spectral rim: dispersion over a near-uniform bar is
-            // invisible on its own, so the edge carries the spectrum.
+            // Neutral hairline only: spectrum belongs to the lens
+            // refraction above, never to a decorative rainbow stroke.
             drawRoundRect(
-                brush = Brush.sweepGradient(
-                    colors = listOf(
-                        Color(0xFFFF5F6D), Color(0xFFFFC371), Color(0xFF7CFF6B),
-                        Color(0xFF4DD8FF), Color(0xFF7B61FF), Color(0xFFFF5F6D),
-                    ),
-                    center = Offset(size.width / 2f, size.height / 2f),
-                ),
-                alpha = 0.85f * material,
+                color = if (lightTheme) {
+                    Color.Black.copy(alpha = 0.14f * material)
+                } else {
+                    Color.White.copy(alpha = 0.22f * material)
+                },
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-                style = Stroke(width = 1.5.dp.toPx()),
+                style = Stroke(width = 1.dp.toPx()),
             )
         }
     }
@@ -185,8 +182,8 @@ internal fun GlassSelectionPill(
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
-private val LENS_HEIGHT = 18.dp
-private val LENS_AMOUNT = 12.dp
+private val LENS_HEIGHT = 12.dp
+private val LENS_AMOUNT = 18.dp
 
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,
