@@ -4,7 +4,10 @@ import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.fullPlayerCap
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
+import com.lilybloom.music.ui.player.cacheCapForStream
+import com.lilybloom.music.ui.player.canActivatePrepared
 import com.lilybloom.music.ui.player.reusableStreamCap
+import com.lilybloom.music.ui.player.streamHeightFitsCap
 import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
 import com.lilybloom.music.ui.player.shouldWarmVideoRange
 import com.lilybloom.music.ui.player.usableBufferProgress
@@ -145,6 +148,28 @@ class MusicVideoResolverReuseTest {
         // A lone mini surface may reuse a higher cached rendition.
         org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(480, 720), 144, false))
         org.junit.Assert.assertEquals(144, reusableStreamCap(listOf(144, 480), 144, false))
+    }
+}
+
+class MusicVideoPreparedCapTest {
+    @Test
+    fun `prepared reuse requires exact cap`() {
+        assertFalse(canActivatePrepared(144, 480))
+        assertFalse(canActivatePrepared(480, 1080))
+        assertTrue(canActivatePrepared(480, 480))
+        assertFalse(canActivatePrepared(1080, 480))
+    }
+
+    @Test
+    fun `low stream does not fill a higher cap`() {
+        val heights = listOf(144, 240, 360, 480, 720, 1080)
+        assertFalse(streamHeightFitsCap(144, heights, 480))
+        assertEquals(144, cacheCapForStream(144, heights, 480))
+        assertTrue(streamHeightFitsCap(480, heights, 480))
+        assertEquals(480, cacheCapForStream(480, heights, 480))
+        // A list topping out at 360 honestly fills the ask at 360.
+        assertTrue(streamHeightFitsCap(360, listOf(144, 240, 360), 480))
+        assertEquals(480, cacheCapForStream(360, listOf(144, 240, 360), 480))
     }
 }
 

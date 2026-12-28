@@ -164,6 +164,26 @@ internal fun reusableStreamCap(
     return cachedCaps.filter { it > requestedCap }.minOrNull()
 }
 
+/** A prepared source is reusable only at the exact cap it was loaded for. */
+internal fun canActivatePrepared(loadedCap: Int, requestedCap: Int): Boolean =
+    loadedCap == requestedCap
+
+/**
+ * A stream honestly fills [cap] when its actual height reaches the
+ * highest rendition height at or below the cap. A 144p stream whose
+ * rendition list offers 480p does not fill a 480p ask; a 360p stream
+ * whose list tops out at 360p does.
+ */
+internal fun streamHeightFitsCap(height: Int, heights: Collection<Int>, cap: Int): Boolean {
+    if (height <= 0 || height > cap) return false
+    val highestFitting = heights.filter { it in 1..cap }.maxOrNull() ?: return true
+    return height >= highestFitting
+}
+
+/** Cache key for a resolved stream: its cap when it fills it, else its actual height. */
+internal fun cacheCapForStream(height: Int, heights: Collection<Int>, cap: Int): Int =
+    if (streamHeightFitsCap(height, heights, cap)) cap else height
+
 /**
  * The height asked for. A lone mini surface asks 144p; [ignoreMiniSurface]
  * asks what the full player will ask, which is what preparation warms:

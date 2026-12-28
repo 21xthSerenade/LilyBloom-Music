@@ -223,9 +223,9 @@ internal fun VideoCornerControls(
     }
 }
 
-/** What the quality box and drawer say is playing: the held height, else the one on screen. */
+/** What the quality box and drawer say is playing: the height actually on screen. */
 private fun MusicVideoQualityUi.selected(): Int? =
-    if (held == null || held !in heights) activeHeight else held
+    activeHeight ?: held?.takeIf { it in heights }
 
 /** The playing video's quality: 360p, 480p, HD, FullHD, 2K, 4K. */
 @Composable

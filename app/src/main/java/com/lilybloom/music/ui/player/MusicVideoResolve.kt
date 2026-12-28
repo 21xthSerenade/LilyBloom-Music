@@ -79,7 +79,8 @@ internal fun MusicVideoEngine.resolveSingleFlight(
             resolve(videoId, cap)
         }?.also { stream ->
             if (epoch == resolveEpoch) {
-                streams[videoId to cap] = stream to System.currentTimeMillis()
+                val cacheCap = cacheCapForStream(stream.height, stream.heights, cap)
+                streams[videoId to cacheCap] = stream to System.currentTimeMillis()
             }
         }
     }
@@ -112,7 +113,30 @@ internal suspend fun MusicVideoEngine.resolve(videoId: String, cap: Int): InnerT
                 officialVideoId = videoId,
                 cap = cap,
             )
-            return found
+            if (streamHeightFitsCap(found.height, found.heights, cap)) return found
+            // A stream far below the cap while its rendition list
+            // offers a fitting height is not the format asked for:
+            // ask NewPipe before settling for the low stream.
+            if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) return found
+            TrackLog.w(
+                TAG,
+                "video: InnerTubeX height ${found.height}p below ${cap}p ask; asking NewPipe",
+                about = videoId,
+            )
+            val fallback = try {
+                StreamResolver.newPipeVideo(videoId, cap)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (n: Exception) {
+                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+                null
+            }
+            return when {
+                fallback == null -> found
+                streamHeightFitsCap(fallback.height, fallback.heights, cap) -> fallback
+                fallback.height > found.height -> fallback
+                else -> found
+            }
         }
         if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) return null
         recordPreparation(

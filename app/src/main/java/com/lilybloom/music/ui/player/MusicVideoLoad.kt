@@ -329,6 +329,7 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     if (loadedId != videoId || loadedStream == null || sourceGeneration != loadGeneration) {
         return false
     }
+    if (!canActivatePrepared(loadedCap, capFor(videoId))) return false
     if (exo.playbackState == androidx.media3.common.Player.STATE_IDLE ||
         exo.playbackState == androidx.media3.common.Player.STATE_ENDED
     ) {
@@ -517,7 +518,11 @@ internal fun MusicVideoEngine.reusableCachedStream(
     val freshCaps = streams.keys
         .filter { it.first == videoId }
         .map { it.second }
-        .filter { cachedStream(videoId, it) != null }
+        .filter { cachedCap ->
+            cachedStream(videoId, cachedCap)?.let { stream ->
+                streamHeightFitsCap(stream.height, stream.heights, cachedCap)
+            } == true
+        }
     val reuseCap = reusableStreamCap(
         freshCaps,
         cap,
