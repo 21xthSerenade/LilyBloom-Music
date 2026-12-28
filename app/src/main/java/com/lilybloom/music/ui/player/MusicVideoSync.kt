@@ -368,7 +368,8 @@ internal fun MusicVideoEngine.sync() {
             shownId, "frame-stalled",
             "no texture update for ${heartbeatAgeMs}ms; recovering",
         )
-        streams.remove(shownId to loadedCap)
+        // Keep the resolved stream and its cache: recovery reloads
+        // the picture without discarding the buffer that arrived.
         load(
             shownId,
             recovery = VideoRecoveryRequest(
@@ -398,10 +399,12 @@ internal fun MusicVideoEngine.sync() {
     if (abs(drift) > SEEK_DRIFT_MS) {
         // Seeking to an unbuffered target on a slow link throws
         // away the buffer that just arrived and rebuffers forever.
-        if (drift < 0L && exo.bufferedPosition < audioPos) {
+        if (drift < 0L && drift > -3_000L && exo.bufferedPosition < audioPos) {
             setSpeed(exo, speed * 1.1f)
             return
         }
+        // Large drift seeks immediately, buffered or not: a 1.1x
+        // nudge would need minutes to close a 15 second gap.
         if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
         return
     }

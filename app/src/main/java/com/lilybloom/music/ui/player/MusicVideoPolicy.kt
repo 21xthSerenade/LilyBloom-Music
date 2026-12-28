@@ -415,10 +415,10 @@ internal fun watchdogAction(
 
 
 /** No texture update for this long while Audio plays is a frozen picture. */
-internal const val VIDEO_STALL_RECOVERY_MS = 12_000L
+internal const val VIDEO_STALL_RECOVERY_MS = 6_000L
 
 /** Suppress drift seeks once updates stop, before stall recovery fires. */
-internal const val VIDEO_STALL_SEEK_SUPPRESS_MS = 6_000L
+internal const val VIDEO_STALL_SEEK_SUPPRESS_MS = 3_000L
 
 internal const val VIDEO_STALL_MAX_RECOVERIES = 2
 
