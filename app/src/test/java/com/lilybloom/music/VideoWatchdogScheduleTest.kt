@@ -82,7 +82,7 @@ class VideoWatchdogScheduleTest {
             watchdogWakeDelayMs(4_000L, 12_000L, 0L, 0L, null, extensionsUsed = 1),
         )
         assertEquals(
-            WatchdogAction.Wait,
+            WatchdogAction.GiveUp,
             watchdogAction(
                 bufferingProgressing = true,
                 extensionsUsed = 99,

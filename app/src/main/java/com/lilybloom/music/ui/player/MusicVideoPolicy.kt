@@ -312,10 +312,10 @@ internal fun watchdogReadiness(state: WatchdogRenderState): VideoReadiness = whe
 }
 
 /** Extensions a progressing buffer may earn before the watchdog acts. */
-internal const val WATCHDOG_MAX_EXTENSIONS = 3
+internal const val WATCHDOG_MAX_EXTENSIONS = 2
 
 /** Buffered growth that counts as progress between watchdog checks. */
-internal const val WATCHDOG_PROGRESS_MS = 250L
+internal const val WATCHDOG_PROGRESS_MS = 2_000L
 
 /**
  * How long decoder-initialized or ready-to-render may go without a
@@ -380,7 +380,7 @@ internal fun usableBufferProgress(
     bufferedDurationMs: Long,
 ): Boolean {
     val growth = bufferedMs - previousBufferedMs
-    return growth >= 250L && bufferedDurationMs >= 500L
+    return growth >= WATCHDOG_PROGRESS_MS && bufferedDurationMs >= 2_000L
 }
 
 internal fun watchdogAction(
@@ -401,10 +401,10 @@ internal fun watchdogAction(
     // bounded extensions until ready evidence exists.
     (decoderInitialized || readyToRender) && !renderTimeoutExpired ->
         WatchdogAction.WaitForRenderFrame
-    // A buffer that is still growing on a slow link is not a
-    // failure, however many waits it has earned and even after a
-    // sticky ready flag: artwork only for a stalled buffer.
-    bufferingProgressing && (!readyToRender || currentlyBuffering) ->
+    // A growing buffer earns bounded waits, then the ladder steps
+    // down instead of leaving loading stuck on a trickle.
+    bufferingProgressing && extensionsUsed < WATCHDOG_MAX_EXTENSIONS &&
+        (!readyToRender || currentlyBuffering) ->
         WatchdogAction.Wait
     retries < ladderSize && hasNextCap ->
         if (nextCapCached) WatchdogAction.StepDownCached
