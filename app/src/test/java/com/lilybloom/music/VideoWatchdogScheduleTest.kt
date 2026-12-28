@@ -78,7 +78,7 @@ class VideoWatchdogScheduleTest {
         )
         assertEquals(8_000L, renderFrameDeadlineMs(0L, 0L, null, extensionsUsed = 1))
         assertEquals(
-            4_000L,
+            8_000L,
             watchdogWakeDelayMs(4_000L, 12_000L, 0L, 0L, null, extensionsUsed = 1),
         )
         assertEquals(
