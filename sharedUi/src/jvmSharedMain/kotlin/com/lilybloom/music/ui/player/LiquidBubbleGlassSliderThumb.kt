@@ -16,6 +16,9 @@ data class LiquidBubbleGlassSliderInteraction(
     val isPressed: Boolean,
     val enabled: Boolean,
     val lightTheme: Boolean,
+    val fraction: Float = 0f,
+    val dragDirection: Float = 0f,
+    val style: LiquidGlassSliderStyle = LiquidGlassSliderStyle.HANDLE,
 )
 
 typealias LiquidBubbleGlassSliderRenderer =
@@ -34,6 +37,9 @@ fun LiquidBubbleGlassSliderThumb(
     isPressed: Boolean,
     enabled: Boolean,
     lightTheme: Boolean,
+    fraction: Float = 0f,
+    dragDirection: Float = 0f,
+    style: LiquidGlassSliderStyle = LiquidGlassSliderStyle.HANDLE,
 ) {
     val renderer = LocalLiquidBubbleGlassSliderRenderer.current
     if (LocalLiquidGlassSliderEnabled.current && renderer != null) {
@@ -43,6 +49,9 @@ fun LiquidBubbleGlassSliderThumb(
                 isPressed = isPressed,
                 enabled = enabled,
                 lightTheme = lightTheme,
+                fraction = fraction,
+                dragDirection = dragDirection,
+                style = style,
             ),
         )
     } else {

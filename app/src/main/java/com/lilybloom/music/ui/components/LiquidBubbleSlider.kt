@@ -24,7 +24,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +35,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -45,6 +48,8 @@ import com.lilybloom.music.ui.player.LiquidGlassSliderStyle
 import com.lilybloom.music.ui.player.LiquidBubbleGlassSliderThumb
 import com.lilybloom.music.ui.player.SliderGeometry
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberCanvasBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberCombinedBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 
 /**
@@ -90,6 +95,17 @@ fun LiquidBubbleSlider(
     val label = bubbleLabel ?: derivedLabel
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val trackBackdrop = rememberLayerBackdrop()
+    // Sibling-safe context floor under the recorded track: the lens
+    // refracts a surface, not transparent void, without sampling the
+    // ancestor page recording.
+    val surfaceFloor = MaterialTheme.colorScheme.surface
+    val floorDraw: DrawScope.() -> Unit = remember(surfaceFloor) {
+        { drawRect(surfaceFloor) }
+    }
+    val floorBackdrop = rememberCanvasBackdrop(floorDraw)
+    val thumbBackdrop = rememberCombinedBackdrop(floorBackdrop, trackBackdrop)
+    var dragDirection by remember { mutableFloatStateOf(0f) }
+    var lastFraction by remember { mutableFloatStateOf(0f) }
     val zeroFraction = SliderGeometry.zeroFraction(
         zeroValue,
         valueRange.start,
@@ -97,8 +113,24 @@ fun LiquidBubbleSlider(
     )
     Slider(
         value = value,
-        onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
+        onValueChange = { next ->
+            val fraction = SliderGeometry.fraction(
+                next,
+                valueRange.start,
+                valueRange.endInclusive,
+            )
+            val delta = fraction - lastFraction
+            if (delta != 0f) {
+                dragDirection = (dragDirection * 0.55f +
+                    (delta * 24f).coerceIn(-1f, 1f) * 0.45f).coerceIn(-1f, 1f)
+            }
+            lastFraction = fraction
+            onValueChange(next)
+        },
+        onValueChangeFinished = {
+            dragDirection = 0f
+            onValueChangeFinished?.invoke()
+        },
         valueRange = valueRange,
         steps = steps,
         enabled = enabled,
@@ -171,12 +203,19 @@ fun LiquidBubbleSlider(
                         )
                     }
                 }
-                CompositionLocalProvider(LocalSliderTrackBackdrop provides trackBackdrop) {
+                CompositionLocalProvider(LocalSliderTrackBackdrop provides thumbBackdrop) {
                     LiquidBubbleGlassSliderThumb(
                         modifier = Modifier.size(SliderGeometry.KNOB_DIAMETER_DP.dp),
                         isPressed = held,
                         enabled = enabled,
                         lightTheme = lightTheme,
+                        fraction = SliderGeometry.fraction(
+                            value,
+                            valueRange.start,
+                            valueRange.endInclusive,
+                        ),
+                        dragDirection = if (held) dragDirection else 0f,
+                        style = style,
                     )
                 }
             }
