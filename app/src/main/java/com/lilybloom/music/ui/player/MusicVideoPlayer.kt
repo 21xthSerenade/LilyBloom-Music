@@ -643,7 +643,7 @@ object MusicVideoEngine {
     internal const val MIN_VIDEO_ASPECT = 1.2f
 
     /** How long a picture gets to land its first frame before the watchdog acts. */
-    internal const val FIRST_FRAME_TIMEOUT_MS = 8_000L
+    internal const val FIRST_FRAME_TIMEOUT_MS = 20_000L
 
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480)

@@ -17,7 +17,7 @@ import org.junit.Test
 class VideoWatchdogScheduleTest {
 
     @Test
-    fun `decoder at zero wakes at render deadline not first frame timeout`() = runTest {
+    fun `decoder at zero does not cut first frame wait short`() = runTest {
         var actedAtMs = -1L
         val watchdog = async {
             var nowMs = 0L
@@ -37,20 +37,20 @@ class VideoWatchdogScheduleTest {
                 nowMs += wakeMs
             }
         }
-        advanceTimeBy(3_999L)
+        advanceTimeBy(7_999L)
         runCurrent()
         assertFalse(watchdog.isCompleted)
         advanceTimeBy(1L)
         runCurrent()
         assertTrue(watchdog.isCompleted)
-        assertEquals(4_000L, actedAtMs)
+        assertEquals(8_000L, actedAtMs)
     }
 
     @Test
     fun `ready evidence starts its own render deadline`() {
         assertEquals(5_000L, renderFrameDeadlineMs(0L, 0L, 1_000L))
         assertEquals(
-            4_000L,
+            7_000L,
             watchdogWakeDelayMs(1_000L, 8_000L, 0L, 0L, 1_000L),
         )
         // Evidence before a new attachment starts at that attachment.
@@ -82,6 +82,21 @@ class VideoWatchdogScheduleTest {
             watchdogWakeDelayMs(4_000L, 12_000L, 0L, 0L, null, extensionsUsed = 1),
         )
         assertEquals(
+            WatchdogAction.Wait,
+            watchdogAction(
+                bufferingProgressing = true,
+                extensionsUsed = 99,
+                retries = 1,
+                hasNextCap = false,
+                nextCapCached = false,
+                ladderSize = 2,
+                decoderInitialized = true,
+                readyToRender = true,
+                renderTimeoutExpired = true,
+                currentlyBuffering = true,
+            ),
+        )
+        assertEquals(
             WatchdogAction.StepDownCached,
             watchdogAction(
                 bufferingProgressing = true,
@@ -102,9 +117,9 @@ class VideoWatchdogScheduleTest {
     fun `new attachment gets its own deadline`() {
         // Old attachment would act at 4s; B attaches at 3s with the
         // decoder already initialized, so B acts at 7s.
-        assertEquals(0L, watchdogWakeDelayMs(4_000L, 8_000L, 0L, 0L, null))
+        assertEquals(4_000L, watchdogWakeDelayMs(4_000L, 8_000L, 0L, 0L, null))
         assertEquals(
-            3_000L,
+            4_000L,
             watchdogWakeDelayMs(4_000L, 8_000L, 3_000L, 0L, null),
         )
     }
@@ -162,7 +177,9 @@ class VideoWatchdogScheduleTest {
         assertEquals(1, extensions)
         advanceTimeBy(24_000L)
         runCurrent()
-        assertEquals(WatchdogAction.StepDownCached, watchdog.await())
-        assertEquals(3, extensions)
+        // Progressing buffer never earns a give-up, however many waits.
+        assertFalse(watchdog.isCompleted)
+        assertEquals(4, extensions)
+        watchdog.cancel()
     }
 }

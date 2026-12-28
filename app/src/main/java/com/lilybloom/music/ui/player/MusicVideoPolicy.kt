@@ -351,7 +351,10 @@ internal fun watchdogWakeDelayMs(
         extensionsUsed,
     )
     return if (renderDeadlineMs != null) {
-        (renderDeadlineMs - nowMs).coerceAtLeast(0L)
+        // Decoder init from the container head must not cut the
+        // first-frame wait short on a slow link: act at the later
+        // of the two deadlines.
+        (maxOf(renderDeadlineMs, firstFrameDeadlineMs) - nowMs).coerceAtLeast(0L)
     } else {
         minOf(WATCHDOG_POLL_MS, (firstFrameDeadlineMs - nowMs).coerceAtLeast(0L))
     }
@@ -363,7 +366,7 @@ internal fun usableBufferProgress(
     bufferedDurationMs: Long,
 ): Boolean {
     val growth = bufferedMs - previousBufferedMs
-    return growth >= 1_000L && bufferedDurationMs >= 2_000L
+    return growth >= 250L && bufferedDurationMs >= 500L
 }
 
 internal fun watchdogAction(
@@ -376,6 +379,7 @@ internal fun watchdogAction(
     decoderInitialized: Boolean = false,
     readyToRender: Boolean = false,
     renderTimeoutExpired: Boolean = true,
+    currentlyBuffering: Boolean = false,
 ): WatchdogAction = when {
     // Ready-to-render is no longer waiting on the network. Decoder
     // initialization alone can happen from the container head while
@@ -383,8 +387,10 @@ internal fun watchdogAction(
     // bounded extensions until ready evidence exists.
     (decoderInitialized || readyToRender) && !renderTimeoutExpired ->
         WatchdogAction.WaitForRenderFrame
-    bufferingProgressing && !readyToRender &&
-        extensionsUsed < WATCHDOG_MAX_EXTENSIONS ->
+    // A buffer that is still growing on a slow link is not a
+    // failure, however many waits it has earned and even after a
+    // sticky ready flag: artwork only for a stalled buffer.
+    bufferingProgressing && (!readyToRender || currentlyBuffering) ->
         WatchdogAction.Wait
     retries < ladderSize && hasNextCap ->
         if (nextCapCached) WatchdogAction.StepDownCached

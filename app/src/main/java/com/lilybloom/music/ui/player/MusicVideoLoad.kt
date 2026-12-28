@@ -630,6 +630,8 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 decoderInitialized = decoderInitialized,
                 readyToRender = readyToRender,
                 renderTimeoutExpired = renderTimeoutExpired,
+                currentlyBuffering = player?.playbackState ==
+                    androidx.media3.common.Player.STATE_BUFFERING,
             )
             recordPreparation(
                 watchdogReadiness(state),
@@ -714,7 +716,6 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                         about = videoId,
                     )
                     streams.remove(videoId to loadedCap)
-                    oneTimeFailed()
                     load(
                         videoId,
                         recovery = VideoRecoveryRequest(
@@ -731,7 +732,6 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                         "video: no first frame after retry; showing artwork",
                         about = videoId,
                     )
-                    oneTimeFailed()
                     giveUp(videoId)
                     return@launch
                 }
