@@ -88,6 +88,35 @@ class VideoAlignmentOwnershipTest {
     }
 
     @Test
+    fun `long opening after tap seeks once to lyric position`() {
+        val ownership = VideoAlignmentOwnership()
+        ownership.begin(key(), null, null, measurementAllowed = true, smartAlignmentEnabled = true)
+        ownership.lockForActivation(key(), loadGeneration = 5)
+        val correction = ownership.onMeasured(key(), 32_000L)
+        assertEquals(VideoAlignmentCorrectionKind.SEEK_ONCE, correction.kind)
+        assertEquals(32_000L, correction.deltaMs)
+        assertEquals(62_000L, ownership.snapshot?.musicalPositionMs(30_000L))
+        assertEquals(
+            VideoAlignmentCorrectionKind.NONE,
+            ownership.onMeasured(key(), 32_000L).kind,
+        )
+    }
+
+    @Test
+    fun `implausible rewind after tap keeps locked fallback`() {
+        val ownership = VideoAlignmentOwnership()
+        ownership.begin(key(), null, null, measurementAllowed = true, smartAlignmentEnabled = true)
+        ownership.lockForActivation(key(), loadGeneration = 5)
+        val correction = ownership.onMeasured(key(), -35_000L)
+        assertEquals(VideoAlignmentCorrectionKind.NONE, correction.kind)
+        assertEquals(VideoAlignmentState.FALLBACK, ownership.snapshot?.state)
+        assertEquals(null, ownership.snapshot?.offsetMs)
+        assertEquals(30_000L, ownership.snapshot?.musicalPositionMs(30_000L))
+        assertFalse(ownership.snapshot!!.measurementInFlight)
+        assertFalse(ownership.snapshot!!.correctionApplied)
+    }
+
+    @Test
     fun `small late offset nudges once instead of seeking`() {
         val ownership = VideoAlignmentOwnership()
         ownership.begin(key(), null, null, measurementAllowed = true, smartAlignmentEnabled = true)

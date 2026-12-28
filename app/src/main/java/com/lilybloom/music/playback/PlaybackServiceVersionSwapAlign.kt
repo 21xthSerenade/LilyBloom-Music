@@ -149,9 +149,7 @@ internal fun PlaybackService.watchAlignmentCorrection(
             appliedOffsetMs = applied,
             measuredOffsetMs = measured,
         )
-        if (target == null &&
-            kotlin.math.abs(measured - applied) > ALIGNMENT_CORRECTION_MAX_MS
-        ) {
+        if (target == null && !isPlausibleAlignmentDeltaMs(measured - applied)) {
             // Keep the landed mapping: an implausible delta must not
             // rewind the deck or the lyric timeline with it.
             state.measuredOffsetMs = applied

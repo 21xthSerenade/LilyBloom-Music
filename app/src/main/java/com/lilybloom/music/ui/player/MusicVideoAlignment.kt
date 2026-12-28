@@ -3,6 +3,7 @@ package com.lilybloom.music.ui.player
 import com.lilybloom.music.data.model.VersionTimeMap
 import com.lilybloom.music.playback.ALIGNMENT_CORRECTION_MIN_MS
 import com.lilybloom.music.playback.alignmentHoldMs
+import com.lilybloom.music.playback.isPlausibleAlignmentDeltaMs
 import kotlin.math.abs
 
 /**
@@ -386,10 +387,12 @@ internal class VideoAlignmentOwnership {
         }
         val delta = offsetMs - previousOffset
         val wasLocked = existing.isLocked
-        if (wasLocked && abs(delta) > 20_000L) {
+        if (wasLocked && !isPlausibleAlignmentDeltaMs(delta)) {
+            val rejected = existing.copy(measurementInFlight = false)
+            snapshot = rejected
             return VideoAlignmentCorrection(
                 VideoAlignmentCorrectionKind.NONE,
-                existing.copy(measurementInFlight = false),
+                rejected,
             )
         }
         val updated = existing.copy(

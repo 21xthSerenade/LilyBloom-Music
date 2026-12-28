@@ -70,8 +70,13 @@ class AlignmentEagerTest {
         // Small corrections are not worth an audible seek.
         assertNull(alignmentCorrectionTargetMs(20_000L, 0L, 100L))
         assertNull(alignmentCorrectionTargetMs(20_000L, 5_000L, 5_000L))
+        // A long target opening seeks straight to the lyric position.
+        assertEquals(62_000L, alignmentCorrectionTargetMs(30_000L, 0L, 32_000L))
+        assertEquals(70_000L, alignmentCorrectionTargetMs(30_000L, 0L, 40_000L))
+        assertNull(alignmentCorrectionTargetMs(30_000L, 0L, 40_001L))
         // A radio-edit measurement tens of seconds off never rewinds.
         assertNull(alignmentCorrectionTargetMs(60_000L, 0L, -35_000L))
+        assertNull(alignmentCorrectionTargetMs(60_000L, 0L, -20_001L))
     }
 
     @Test
