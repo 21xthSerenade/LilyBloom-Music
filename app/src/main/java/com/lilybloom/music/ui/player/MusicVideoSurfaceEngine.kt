@@ -732,6 +732,7 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     // Replacement frame is real: retained visual and recovery budget end.
     clearRetainedVisual(id)
     recoveryAttempts.remove(id)
+    stallRecoveries.remove(id)
     recordPreparation(
         VideoReadiness.FIRST_FRAME_RENDERED,
         "first-frame-rendered",

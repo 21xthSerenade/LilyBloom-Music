@@ -284,6 +284,10 @@ internal fun MusicVideoEngine.sync() {
         if (_shownVideoId.value != loadedId && exo.duration > 500L) {
             exo.playWhenReady = false
             seek(exo, exo.duration)
+        } else {
+            // Shorter MV already shown: hold its last frame paused.
+            // Never let ENDED restart the picture or the deck.
+            exo.playWhenReady = false
         }
         return
     }
@@ -365,7 +369,6 @@ internal fun MusicVideoEngine.sync() {
             "no texture update for ${heartbeatAgeMs}ms; recovering",
         )
         streams.remove(shownId to loadedCap)
-        oneTimeFailed()
         load(
             shownId,
             recovery = VideoRecoveryRequest(
@@ -393,6 +396,12 @@ internal fun MusicVideoEngine.sync() {
         return
     }
     if (abs(drift) > SEEK_DRIFT_MS) {
+        // Seeking to an unbuffered target on a slow link throws
+        // away the buffer that just arrived and rebuffers forever.
+        if (drift < 0L && exo.bufferedPosition < audioPos) {
+            setSpeed(exo, speed * 1.1f)
+            return
+        }
         if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
         return
     }
