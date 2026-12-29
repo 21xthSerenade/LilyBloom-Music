@@ -62,11 +62,13 @@ private val DOCK_PRESS_CIRCLE_DIAMETER = 60.dp
 
 /** The top-right pill's surface: the app's base liquid-glass material. */
 @Composable
-internal fun Modifier.playerGlassSurface(): Modifier =
+internal fun Modifier.playerGlassSurface(
+    fallbackColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+): Modifier =
     with(PlayerPlatform.host) {
         liquidGlassSurface(
             shape = RoundedCornerShape(percent = 50),
-            fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            fallbackColor = fallbackColor,
             glassAlpha = 0.40f,
         )
     }

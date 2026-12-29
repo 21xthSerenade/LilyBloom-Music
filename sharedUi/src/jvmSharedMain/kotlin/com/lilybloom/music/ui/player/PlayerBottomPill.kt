@@ -101,7 +101,7 @@ private fun Pill(
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
-            .playerGlassSurface()
+            .playerGlassSurface(fallbackColor = Color.White.copy(alpha = 0.12f))
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.82f,
