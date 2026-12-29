@@ -1,0 +1,32 @@
+{
+  "compatibility_date": "2026-12-23",
+  "durable_objects": {
+    "bindings": [
+      {
+        "class_name": "GuessRoom",
+        "name": "GUESS_ROOM"
+      },
+      {
+        "class_name": "GuessRegistry",
+        "name": "GUESS_REGISTRY"
+      }
+    ]
+  },
+  "main": "worker.js",
+  "migrations": [
+    {
+      "new_sqlite_classes": [
+        "GuessRoom",
+        "GuessRegistry"
+      ],
+      "tag": "v1"
+    }
+  ],
+  "name": "lilybloom-guess-selfhost",
+  "vars": {
+    "GUESS_MAX_CONTRIBUTIONS": "5",
+    "GUESS_MAX_PLAYERS": "0",
+    "GUESS_PUBLIC_ORIGIN": "https://lilybloom-guess-selfhost.YOUR-SUBDOMAIN.workers.dev"
+  },
+  "workers_dev": true
+}
