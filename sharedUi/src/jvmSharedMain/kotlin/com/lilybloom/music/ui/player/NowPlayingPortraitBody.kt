@@ -261,7 +261,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                 if (!videoMode || squareVideo) return@with square
                 val videoInset = 8.dp.roundToPx()
                 val videoWidth = (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInset * 2
-                val height = videoWidth / videoAspectState.value.coerceIn(1f, 2.4f)
+                val height = videoWidth.toFloat()
                 val video = Rect(
                     offset = Offset(
                         -((playerBounds.width - boxWidthPx) / 2f) + videoInset,
@@ -437,9 +437,6 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
 
             if (videoMode) {
                 WhileShown({ !collapsePastHalf && !docking() }) {
-                    val videoAspect by PlayerPlatform.host.musicVideoAspect
-                        .collectAsStateWithLifecycle()
-                    val aspect = videoAspect.coerceIn(1f, 2.4f)
                     val videoInsetPx = with(density) { 8.dp.roundToPx() }
                     val videoWidthPx = (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInsetPx * 2
                     Box(
@@ -452,13 +449,13 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                         artTop().roundToPx(),
                                     )
                                 }
-                                val height = (videoWidthPx / aspect).roundToInt()
+                                val height = videoWidthPx
                                 val centre = (artTop() + artSize() / 2).roundToPx()
                                 IntOffset(-boxLeftPx + videoInsetPx, centre - height / 2)
                             }
                             .layout { measurable, _ ->
                                 val width = if (squareVideo) artSize().roundToPx() else videoWidthPx
-                                val height = if (squareVideo) width else (videoWidthPx / aspect).roundToInt()
+                                val height = width
                                 val placeable = measurable.measure(Constraints.fixed(width, height))
                                 layout(width, height) { placeable.placeRelative(0, 0) }
                             }
@@ -476,7 +473,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                         }
                         MusicVideoSurface(
                             videoId = song.videoId,
-                            fit = !squareVideo,
+                            fit = false,
                             onRenderedChanged = { videoRendered = it },
                             modifier = Modifier
                                 .fillMaxSize()
