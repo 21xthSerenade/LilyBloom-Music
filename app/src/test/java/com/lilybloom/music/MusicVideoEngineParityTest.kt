@@ -30,10 +30,10 @@ class MusicVideoEngineParityTest {
     }
 
     @Test
-    fun `auto stays locked at 480`() {
+    fun `auto follows upstream heights`() {
         val text = engine()
-        assertTrue(text.contains("AUTO_HEIGHT = 480"))
-        assertFalse(text.contains("AUTO_HEIGHT = 1080"))
+        assertTrue(text.contains("AUTO_HEIGHT = 1080"))
+        assertTrue(text.contains("METERED_HEIGHT = 480"))
     }
 
     @Test

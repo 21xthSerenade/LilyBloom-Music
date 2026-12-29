@@ -255,8 +255,8 @@ object MusicVideoEngine {
                     return
                 }
             }
-            // Above Auto YouTube may serve VP9 and AV1, which not every phone
-            // decodes: one more try on Auto before giving up.
+            // Above 1080p YouTube serves VP9 and AV1, which not every phone
+            // decodes: one more try on the H.264 ladder before giving up.
             if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
                 load(id)
                 return
@@ -386,9 +386,11 @@ object MusicVideoEngine {
         if (wanted()?.videoId == videoId) load(videoId) else refresh()
     }
 
-    /** The height asked for: the held one, else LilyBloom Auto. */
+    /** The height asked for: the held one, else what Auto opens at for this connection. */
     private fun capFor(videoId: String): Int {
-        val held = _quality.value.held ?: return AUTO_HEIGHT
+        val metered = AppSettings.meteredConnection.value == true
+        val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
+        val held = _quality.value.held ?: return auto
         return if (videoId in stepDown) minOf(held, AUTO_HEIGHT) else held
     }
 
@@ -661,8 +663,9 @@ object MusicVideoEngine {
     /** Narrower than this is a cover held still, not a picture worth showing. */
     private const val MIN_VIDEO_ASPECT = 1.2f
 
-    /** LilyBloom Auto stays at 480p; higher heights are manual only. */
-    private const val AUTO_HEIGHT = 480
+    /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
+    private const val AUTO_HEIGHT = 1080
+    private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */
