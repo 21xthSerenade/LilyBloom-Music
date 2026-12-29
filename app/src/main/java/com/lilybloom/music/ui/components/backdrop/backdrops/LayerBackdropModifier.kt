@@ -28,16 +28,18 @@ fun Modifier.layerBackdrop(
     backdrop: LayerBackdrop,
     recordKey: Any? = null,
     recordCadenceMs: Long = 0L,
-): Modifier = this then LayerBackdropElement(backdrop, recordKey, recordCadenceMs)
+    frozen: Boolean = false,
+): Modifier = this then LayerBackdropElement(backdrop, recordKey, recordCadenceMs, frozen)
 
 private class LayerBackdropElement(
     val backdrop: LayerBackdrop,
     val recordKey: Any?,
     val recordCadenceMs: Long,
+    val frozen: Boolean,
 ) : ModifierNodeElement<LayerBackdropNode>() {
 
     override fun create(): LayerBackdropNode {
-        return LayerBackdropNode(backdrop, recordKey, recordCadenceMs)
+        return LayerBackdropNode(backdrop, recordKey, recordCadenceMs, frozen)
     }
 
     override fun update(node: LayerBackdropNode) {
@@ -55,6 +57,11 @@ private class LayerBackdropElement(
             node.invalidateDraw()
         }
         node.recordCadenceMs = recordCadenceMs
+        if (node.frozen != frozen) {
+            node.frozen = frozen
+            node.cancelTrailing()
+            if (!frozen) node.invalidateDraw()
+        }
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -69,12 +76,17 @@ private class LayerBackdropElement(
         if (backdrop != other.backdrop) return false
         if (recordKey != other.recordKey) return false
         if (recordCadenceMs != other.recordCadenceMs) return false
+        if (frozen != other.frozen) return false
 
         return true
     }
 
     override fun hashCode(): Int {
-        return 31 * backdrop.hashCode() + (recordKey?.hashCode() ?: 0)
+        var result = backdrop.hashCode()
+        result = 31 * result + (recordKey?.hashCode() ?: 0)
+        result = 31 * result + recordCadenceMs.hashCode()
+        result = 31 * result + frozen.hashCode()
+        return result
     }
 }
 
@@ -82,6 +94,7 @@ private class LayerBackdropNode(
     var backdrop: LayerBackdrop,
     var recordKey: Any?,
     var recordCadenceMs: Long,
+    var frozen: Boolean,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
     private var ownCoordinates: LayoutCoordinates? = null
@@ -105,7 +118,7 @@ private class LayerBackdropNode(
     private var trailingRecord: Job? = null
 
     override fun ContentDrawScope.draw() {
-        if (size.width < 1f || size.height < 1f) {
+        if (size.width < 1f || size.height < 1f || frozen) {
             drawContent()
             return
         }
