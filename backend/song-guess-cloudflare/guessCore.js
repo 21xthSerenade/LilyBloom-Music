@@ -1,6 +1,8 @@
 export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const CODE_LENGTH = 6;
 export const QUESTION_TYPES = ["intro", "lyrics", "artwork"];
+export const AVATAR_MAX_BYTES = 32_768;
+export const AVATAR_MAX_DIMENSION = 256;
 
 export function normaliseCode(value) {
   const code = String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -33,15 +35,90 @@ export function validateSong(value) {
     throw new GuessError(400, "invalid_song", "Only catalogue songs can be contributed.");
   }
   const thumbnailUrl = cleanText(value?.thumbnailUrl, 600);
+  const albumId = cleanText(value?.albumId, 80);
+  const albumName = cleanText(value?.albumName, 200);
   return {
     videoId,
     title,
     artist,
     thumbnailUrl: /^https:\/\//i.test(thumbnailUrl) ? thumbnailUrl : null,
+    albumId: /^[A-Za-z0-9_-]{1,80}$/.test(albumId) ? albumId : null,
+    albumName: albumName || null,
     durationMs: Number.isFinite(value?.durationMs)
       ? Math.max(0, Math.min(3_600_000, Math.round(value.durationMs)))
       : 0,
   };
+}
+
+function jpegDimensions(bytes) {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  let offset = 2;
+  while (offset + 9 < bytes.length) {
+    if (bytes[offset] !== 0xff) return null;
+    let marker = bytes[offset + 1];
+    while (marker === 0xff && offset + 2 < bytes.length) {
+      offset += 1;
+      marker = bytes[offset + 1];
+    }
+    if (marker === 0xd9 || marker === 0xda) break;
+    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    if (length < 2 || offset + 2 + length > bytes.length) return null;
+    if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]
+      .includes(marker)) {
+      return {
+        height: (bytes[offset + 5] << 8) | bytes[offset + 6],
+        width: (bytes[offset + 7] << 8) | bytes[offset + 8],
+      };
+    }
+    offset += 2 + length;
+  }
+  return null;
+}
+
+/** Accepts only the small JPEG data URL produced by the app avatar compressor. */
+export function validateAvatarDataUrl(value) {
+  if (value == null || value === "") return null;
+  const text = String(value);
+  const match = text.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match || match[1].length % 4 !== 0) {
+    throw new GuessError(400, "invalid_avatar", "Avatar must be a small JPEG image.");
+  }
+  let binary;
+  try {
+    binary = atob(match[1]);
+  } catch {
+    throw new GuessError(400, "invalid_avatar", "Avatar must be a small JPEG image.");
+  }
+  if (!binary.length || binary.length > AVATAR_MAX_BYTES) {
+    throw new GuessError(413, "avatar_too_large", "Avatar image is too large.");
+  }
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const dimensions = jpegDimensions(bytes);
+  if (!dimensions || dimensions.width < 1 || dimensions.height < 1 ||
+      dimensions.width > AVATAR_MAX_DIMENSION || dimensions.height > AVATAR_MAX_DIMENSION ||
+      bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) {
+    throw new GuessError(400, "invalid_avatar", "Avatar must be a small JPEG image.");
+  }
+  return { bytes, contentType: "image/jpeg", width: dimensions.width, height: dimensions.height };
+}
+
+/** YouTube/Google profile fallback only; arbitrary remote avatar URLs are rejected. */
+export function validateExternalAvatarUrl(value) {
+  if (value == null || value === "") return null;
+  const text = cleanText(value, 600);
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    throw new GuessError(400, "invalid_avatar_url", "Avatar URL is not supported.");
+  }
+  const host = url.hostname.toLowerCase();
+  const allowed = host === "yt3.googleusercontent.com" ||
+    host.endsWith(".googleusercontent.com") || host === "yt3.ggpht.com";
+  if (url.protocol !== "https:" || !allowed || url.username || url.password) {
+    throw new GuessError(400, "invalid_avatar_url", "Avatar URL is not supported.");
+  }
+  return url.toString();
 }
 
 export class GuessError extends Error {
@@ -70,12 +147,30 @@ function scriptOf(text) {
   return "latin";
 }
 
-export function buildChoices(correct, pool, random = Math.random) {
-  const candidates = pool.filter((song) => song.videoId !== correct.videoId);
+function albumKey(song) {
+  const name = cleanText(song?.albumName, 200).toLowerCase();
+  return name || null;
+}
+
+export function buildChoices(correct, pool, random = Math.random, type = "intro") {
+  let candidates = pool.filter((song) => song.videoId !== correct.videoId);
+  if (type === "artwork") {
+    const correctAlbum = albumKey(correct);
+    if (!correctAlbum) return null;
+    const seenAlbums = new Set([correctAlbum]);
+    candidates = shuffle(candidates, random).filter((song) => {
+      const key = albumKey(song);
+      if (!key || seenAlbums.has(key)) return false;
+      seenAlbums.add(key);
+      return true;
+    });
+    if (candidates.length < 4) return null;
+  }
   const ranked = shuffle(candidates, random).sort((a, b) => {
     const score = (song) =>
       (song.artist.toLowerCase() === correct.artist.toLowerCase() ? 4 : 0) +
-      (scriptOf(song.title) === scriptOf(correct.title) ? 2 : 0) +
+      (scriptOf(type === "artwork" ? song.albumName : song.title) ===
+        scriptOf(type === "artwork" ? correct.albumName : correct.title) ? 2 : 0) +
       (scriptOf(song.artist) === scriptOf(correct.artist) ? 1 : 0);
     return score(b) - score(a);
   });
@@ -118,13 +213,22 @@ export function assignQuestions({ players, pool, questionCount, random = Math.ra
       random,
     );
     assignments[player.id] = chosen.map((song, index) => {
-      const choices = buildChoices(song, pool, random);
+      let type = types[index];
+      let choices = buildChoices(song, pool, random, type);
+      if (!choices) {
+        // Artwork is an album question only when five distinct albums exist;
+        // otherwise it becomes a listening stage rather than guessing a song
+        // from shared album art.
+        type = "intro";
+        choices = buildChoices(song, pool, random, type);
+      }
       return {
         index,
-        type: types[index],
+        type,
         videoId: song.videoId,
         choiceIds: choices.map((choice) => choice.videoId),
         correctChoiceId: song.videoId,
+        availableAtMs: null,
         startedAtMs: null,
         hintLevel: 0,
         answered: false,
@@ -136,6 +240,15 @@ export function assignQuestions({ players, pool, questionCount, random = Math.ra
   return { total, assignments };
 }
 
+export const QUESTION_PREPARATION_CAP_MS = 15_000;
+
+/** Local romanization/snippet preparation does not eat the speed bonus. */
+export function questionStartedAt(availableAtMs, nowMs) {
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  if (!Number.isFinite(availableAtMs) || availableAtMs <= 0) return now;
+  return Math.min(now, availableAtMs + QUESTION_PREPARATION_CAP_MS);
+}
+
 export function scoreAnswer({ correct, hintLevel, elapsedMs, streak }) {
   if (!correct) return 0;
   const base = [1000, 700, 450, 250][Math.max(0, Math.min(3, hintLevel))];
@@ -144,10 +257,13 @@ export function scoreAnswer({ correct, hintLevel, elapsedMs, streak }) {
   return base + speed + streakBonus;
 }
 
-export function publicPlayer(player) {
+export function publicPlayer(player, roomCode = "") {
   return {
     id: player.id,
     nickname: player.nickname,
+    avatarUrl: player.avatarKind === "room" && player.avatarToken
+      ? `/api/rooms/${roomCode}/avatar/${player.id}?v=${player.avatarToken}`
+      : player.avatarKind === "external" ? player.avatarUrl || null : null,
     isHost: player.isHost,
     ready: player.ready,
     contributionCount: player.contributions.length,
@@ -177,7 +293,8 @@ export function publicState(room) {
     uniquePoolSize: pool.length,
     players: Object.values(room.players)
       .sort((a, b) => a.joinedAtMs - b.joinedAtMs)
-      .map(publicPlayer),
+      .map((player) => publicPlayer(player, room.code)),
+    finishedAtMs: room.finishedAtMs || 0,
     serverMs: Date.now(),
   };
 }

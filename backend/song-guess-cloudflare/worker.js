@@ -7,13 +7,19 @@ import {
   newCode,
   normaliseCode,
   publicState,
+  questionStartedAt,
   scoreAnswer,
+  validateAvatarDataUrl,
+  validateExternalAvatarUrl,
   validateNickname,
   validateSong,
 } from "./guessCore.js";
 
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 const CREATE_LIMIT_PER_MINUTE = 6;
+const AVATAR_JOIN_LIMIT_PER_MINUTE = 20;
+const AVATAR_UPLOADS_PER_PLAYER = 3;
+const AVATAR_UPLOAD_INTERVAL_MS = 10_000;
 
 function limit(env, name, fallback) {
   const parsed = Number.parseInt(env[name] || "", 10);
@@ -70,19 +76,26 @@ export class GuessRegistry {
   async fetch(request) {
     await this.loaded;
     const url = new URL(request.url);
-    if (url.pathname !== "/internal/allow-create" || request.method !== "POST") {
+    const limits = {
+      "/internal/allow-create": ["createHits", CREATE_LIMIT_PER_MINUTE],
+      "/internal/allow-avatar-join": ["avatarJoinHits", AVATAR_JOIN_LIMIT_PER_MINUTE],
+    };
+    const selected = limits[url.pathname];
+    if (!selected || request.method !== "POST") {
       return json({ error: "not_found", message: "Not found." }, 404);
     }
+    const [bucket, limitPerMinute] = selected;
+    this.state[bucket] ||= {};
     const { ip } = await readJson(request);
     const now = Date.now();
-    for (const [key, entry] of Object.entries(this.state.createHits)) {
-      if (now - entry.startedAtMs >= 60_000) delete this.state.createHits[key];
+    for (const [key, entry] of Object.entries(this.state[bucket])) {
+      if (now - entry.startedAtMs >= 60_000) delete this.state[bucket][key];
     }
-    const entry = this.state.createHits[ip || "unknown"] || { startedAtMs: now, count: 0 };
+    const entry = this.state[bucket][ip || "unknown"] || { startedAtMs: now, count: 0 };
     entry.count += 1;
-    this.state.createHits[ip || "unknown"] = entry;
+    this.state[bucket][ip || "unknown"] = entry;
     await this.ctx.storage.put("state", this.state);
-    return json({ allowed: entry.count <= CREATE_LIMIT_PER_MINUTE });
+    return json({ allowed: entry.count <= limitPerMinute });
   }
 }
 
@@ -141,11 +154,33 @@ export class GuessRoom {
     }
   }
 
+  avatarFromBody(body) {
+    const uploaded = validateAvatarDataUrl(body.avatarDataUrl);
+    if (uploaded) return { kind: "room", uploaded, url: null };
+    const url = validateExternalAvatarUrl(body.avatarUrl);
+    return url ? { kind: "external", uploaded: null, url } : { kind: null, uploaded: null, url: null };
+  }
+
+  async storeAvatar(player, avatar) {
+    player.avatarKind = avatar.kind;
+    player.avatarUrl = avatar.url;
+    player.avatarToken = avatar.kind === "room" ? randomToken() : null;
+    if (avatar.kind === "room") {
+      await this.ctx.storage.put(`avatar:${player.id}`, {
+        bytes: avatar.uploaded.bytes.buffer,
+        contentType: avatar.uploaded.contentType,
+      });
+    } else {
+      await this.ctx.storage.delete(`avatar:${player.id}`);
+    }
+  }
+
   async create(body) {
     if (this.room) throw new GuessError(409, "room_exists", "Room code already exists.");
     const code = normaliseCode(body.code);
     if (!code) throw new GuessError(400, "invalid_code", "Room code is invalid.");
     const nickname = validateNickname(body.nickname);
+    const avatar = this.avatarFromBody(body);
     const questionCount = body.questionCount === 20 ? 20 : 10;
     const maxContributions = Math.max(
       1,
@@ -181,13 +216,20 @@ export class GuessRoom {
           connected: false,
           left: false,
           joinedAtMs: now,
+          avatarKind: null,
+          avatarUrl: null,
+          avatarToken: null,
+          avatarUploads: avatar.kind === "room" ? 1 : 0,
+          avatarUpdatedAtMs: avatar.kind === "room" ? now : 0,
         },
       },
       pool: {},
       assignments: {},
+      finishedAtMs: 0,
       createdAtMs: now,
       updatedAtMs: now,
     };
+    await this.storeAvatar(this.room.players[playerId], avatar);
     await this.save();
     return { code, playerId, token, state: publicState(this.room) };
   }
@@ -202,6 +244,7 @@ export class GuessRoom {
       throw new GuessError(409, "room_full", "This room is full.");
     }
     const nickname = validateNickname(body.nickname);
+    const avatar = this.avatarFromBody(body);
     const playerId = crypto.randomUUID();
     const token = randomToken();
     room.players[playerId] = {
@@ -219,7 +262,13 @@ export class GuessRoom {
       connected: false,
       left: false,
       joinedAtMs: Date.now(),
+      avatarKind: null,
+      avatarUrl: null,
+      avatarToken: null,
+      avatarUploads: avatar.kind === "room" ? 1 : 0,
+      avatarUpdatedAtMs: avatar.kind === "room" ? Date.now() : 0,
     };
+    await this.storeAvatar(room.players[playerId], avatar);
     await this.save();
     this.broadcast();
     return { code: room.code, playerId, token, state: publicState(room) };
@@ -246,7 +295,7 @@ export class GuessRoom {
     const assignment = room.assignments[player.id] || [];
     const question = assignment.find((candidate) => !candidate.answered);
     if (!question) return null;
-    if (!question.startedAtMs) question.startedAtMs = Date.now();
+    if (!question.availableAtMs) question.availableAtMs = Date.now();
     const song = room.pool[question.videoId];
     const publicSong = (value) => value ? { ...value, contributorIds: [] } : value;
     return {
@@ -256,7 +305,7 @@ export class GuessRoom {
       song: publicSong(song),
       choices: question.choiceIds.map((id) => publicSong(room.pool[id])).filter(Boolean),
       hintLevel: question.hintLevel,
-      startedAtMs: question.startedAtMs,
+      startedAtMs: question.startedAtMs || 0,
       serverMs: Date.now(),
     };
   }
@@ -282,6 +331,25 @@ export class GuessRoom {
         });
       }
 
+      const avatarMatch = path.match(/^\/internal\/avatar\/([^/]+)$/);
+      if (avatarMatch && request.method === "GET") {
+        const room = this.requireRoom();
+        const owner = room.players[decodeURIComponent(avatarMatch[1])];
+        if (!owner || owner.avatarKind !== "room" || !owner.avatarToken ||
+            url.searchParams.get("v") !== owner.avatarToken) {
+          throw new GuessError(404, "avatar_not_found", "Avatar not found.");
+        }
+        const stored = await this.ctx.storage.get(`avatar:${owner.id}`);
+        if (!stored?.bytes) throw new GuessError(404, "avatar_not_found", "Avatar not found.");
+        return new Response(stored.bytes, {
+          headers: {
+            "content-type": stored.contentType || "image/jpeg",
+            "cache-control": "private, max-age=300",
+            "x-content-type-options": "nosniff",
+          },
+        });
+      }
+
       const player = await this.requirePlayer(request, url);
       const room = this.requireRoom();
 
@@ -301,6 +369,25 @@ export class GuessRoom {
         const question = this.questionPayload(player);
         await this.save();
         return json({ state: publicState(room), question });
+      }
+      if (path === "/internal/avatar" && request.method === "POST") {
+        if (room.phase !== "lobby") {
+          throw new GuessError(409, "game_started", "Avatars are locked after the race starts.");
+        }
+        const avatar = this.avatarFromBody(await readJson(request));
+        if (avatar.kind === "room") {
+          const now = Date.now();
+          if ((player.avatarUploads || 0) >= AVATAR_UPLOADS_PER_PLAYER ||
+              now - (player.avatarUpdatedAtMs || 0) < AVATAR_UPLOAD_INTERVAL_MS) {
+            throw new GuessError(429, "avatar_rate_limited", "Avatar uploads are rate limited.");
+          }
+          player.avatarUploads = (player.avatarUploads || 0) + 1;
+          player.avatarUpdatedAtMs = now;
+        }
+        await this.storeAvatar(player, avatar);
+        await this.save();
+        this.broadcast();
+        return json({ state: publicState(room) });
       }
       if (path === "/internal/contribute" && request.method === "POST") {
         if (room.phase !== "lobby") throw new GuessError(409, "game_started", "Contributions are locked.");
@@ -345,6 +432,7 @@ export class GuessRoom {
         room.assignments = result.assignments;
         room.effectiveQuestionCount = result.total;
         room.phase = "playing";
+        room.finishedAtMs = 0;
         for (const candidate of Object.values(room.players)) {
           candidate.score = 0;
           candidate.correct = 0;
@@ -357,10 +445,30 @@ export class GuessRoom {
         this.broadcast();
         return json({ state: publicState(room), question });
       }
+      if (path === "/internal/question-ready" && request.method === "POST") {
+        if (room.phase !== "playing") {
+          throw new GuessError(409, "not_playing", "The game is not playing.");
+        }
+        const body = await readJson(request);
+        const assignment = room.assignments[player.id] || [];
+        const question = assignment.find((candidate) => !candidate.answered);
+        if (!question || question.index !== body.questionIndex) {
+          throw new GuessError(409, "stale_question", "This question is no longer active.");
+        }
+        if (!question.availableAtMs) question.availableAtMs = Date.now();
+        if (!question.startedAtMs) {
+          question.startedAtMs = questionStartedAt(question.availableAtMs, Date.now());
+        }
+        await this.save();
+        return json({ state: publicState(room), question: this.questionPayload(player) });
+      }
       if (path === "/internal/hint" && request.method === "POST") {
         const assignment = room.assignments[player.id] || [];
         const question = assignment.find((candidate) => !candidate.answered);
         if (!question) throw new GuessError(409, "no_question", "No active question.");
+        if (!question.startedAtMs) {
+          question.startedAtMs = questionStartedAt(question.availableAtMs, Date.now());
+        }
         question.hintLevel = Math.min(3, question.hintLevel + 1);
         await this.save();
         return json({ hintLevel: question.hintLevel, state: publicState(room) });
@@ -378,7 +486,10 @@ export class GuessRoom {
           throw new GuessError(400, "invalid_choice", "Choice is not part of this question.");
         }
         const correct = choiceId === question.correctChoiceId;
-        const elapsedMs = Date.now() - (question.startedAtMs || Date.now());
+        if (!question.startedAtMs) {
+          question.startedAtMs = questionStartedAt(question.availableAtMs, Date.now());
+        }
+        const elapsedMs = Math.max(0, Date.now() - question.startedAtMs);
         const points = scoreAnswer({
           correct,
           hintLevel: question.hintLevel,
@@ -400,7 +511,10 @@ export class GuessRoom {
         const active = Object.values(room.players).filter(
           (candidate) => candidate.ready && !candidate.left,
         );
-        if (active.every((candidate) => candidate.finished)) room.phase = "finished";
+        if (active.every((candidate) => candidate.finished)) {
+          room.phase = "finished";
+          room.finishedAtMs = Date.now();
+        }
         const nextQuestion = this.questionPayload(player);
         await this.save();
         this.broadcast();
@@ -421,6 +535,7 @@ export class GuessRoom {
           throw new GuessError(404, "player_not_found", "Player not found.");
         }
         delete room.players[target.id];
+        await this.ctx.storage.delete(`avatar:${target.id}`);
         this.rebuildPool();
         await this.save();
         this.broadcast();
@@ -433,6 +548,7 @@ export class GuessRoom {
         const wasHost = player.isHost;
         if (room.phase === "lobby") {
           delete room.players[player.id];
+          await this.ctx.storage.delete(`avatar:${player.id}`);
           this.rebuildPool();
         } else {
           player.left = true;
@@ -458,6 +574,7 @@ export class GuessRoom {
           );
           if (active.length === 0 || active.every((candidate) => candidate.finished)) {
             room.phase = "finished";
+            room.finishedAtMs = Date.now();
           }
         }
         await this.save();
@@ -536,17 +653,31 @@ export default {
           headers: { "content-type": "text/html; charset=utf-8" },
         });
       }
-      const match = path.match(/^\/api\/rooms\/([^/]+)(\/join|\/state|\/contribute|\/ready|\/start|\/hint|\/answer|\/kick|\/leave|\/socket)?$/);
+      const match = path.match(/^\/api\/rooms\/([^/]+)(\/join|\/state|\/avatar(?:\/[^/]+)?|\/contribute|\/ready|\/start|\/question-ready|\/hint|\/answer|\/kick|\/leave|\/socket)?$/);
       if (match) {
         const code = normaliseCode(decodeURIComponent(match[1]));
         if (!code) throw new GuessError(404, "room_not_found", "Room not found.");
         const suffix = match[2] || "/state";
         const internal = suffix === "/join" ? "/internal/join" : `/internal${suffix}`;
         const headers = new Headers(request.headers);
+        const body = request.method === "GET" ? undefined : await request.text();
+        if (suffix === "/join" && body?.includes('"avatarDataUrl"')) {
+          const registry = env.GUESS_REGISTRY.getByName("registry");
+          const allowed = await registry.fetch(
+            "https://registry.internal/internal/allow-avatar-join",
+            {
+              method: "POST",
+              body: JSON.stringify({ ip: request.headers.get("CF-Connecting-IP") || "unknown" }),
+            },
+          );
+          if (!(await allowed.json()).allowed) {
+            throw new GuessError(429, "avatar_rate_limited", "Avatar uploads are rate limited.");
+          }
+        }
         return roomStub(code).fetch(`https://room.internal${internal}${url.search}`, {
           method: request.method,
           headers,
-          body: request.method === "GET" ? undefined : await request.text(),
+          body,
         });
       }
       return json({ error: "not_found", message: "Not found." }, 404);
