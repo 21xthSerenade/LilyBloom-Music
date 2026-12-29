@@ -17,11 +17,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,47 +58,72 @@ import com.lilybloom.music.data.settings.TrackAnalysisState
 import com.lilybloom.music.data.settings.AudioQuality
 import com.lilybloom.music.data.model.Song
 
-/** "Playing from …", "Played by …" or the radio station. */
-@Composable
-internal fun playbackOriginText(song: Song, playedBy: String?): String =
-    playedBy?.let {
-        stringResource(Res.string.played_by, it)
-    } ?: song.radioName?.let {
-        stringResource(Res.string.playing_radio, it)
-    } ?: stringResource(
-        Res.string.playing_from,
-        song.playbackSource ?: song.albumName ?: stringResource(Res.string.queue),
-    )
+/** The two lines naming what the player is playing out of. */
+internal data class PlaybackOriginParts(val label: String, val source: String)
 
-/** The small caption naming what the player is playing out of — see [playbackOriginText]. */
+/** "Playing from …", "Played by …" or the radio station, split into label and source. */
+@Composable
+internal fun playbackOriginParts(song: Song, playedBy: String?): PlaybackOriginParts {
+    val source = playedBy ?: song.radioName ?: song.playbackSource ?: song.albumName
+        ?: stringResource(Res.string.queue)
+    val formatted = when {
+        playedBy != null -> stringResource(Res.string.played_by, source)
+        song.radioName != null -> stringResource(Res.string.playing_radio, source)
+        else -> stringResource(Res.string.playing_from, source)
+    }
+    val label = formatted
+        .replace(source, "")
+        .trim()
+        .trim(':', '：', '-', '–', '—')
+        .trim()
+        .ifBlank { formatted }
+    return PlaybackOriginParts(label = label, source = source)
+}
+
+/** The two-line caption naming what the player is playing out of. */
 @Composable
 internal fun PlaybackOriginCaption(
-    text: String,
+    parts: PlaybackOriginParts,
     onClick: () -> Unit,
-    textAlign: TextAlign,
-    /** Inside the touch target, so it widens what a finger can hit. */
-    contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
     val chrome = LocalPlayerChrome.current
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall.copy(
-            shadow = Shadow(
-                color = Color.Black.copy(alpha = 0.55f),
-                offset = Offset(0f, 1f),
-                blurRadius = 4f,
-            ),
-        ),
-        color = Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = textAlign,
-        modifier = modifier
-            .additiveChrome(chrome)
-            .clickable(onClick = onClick)
-            .padding(contentPadding),
+    val shadow = Shadow(
+        color = Color.Black.copy(alpha = 0.55f),
+        offset = Offset(0f, 1f),
+        blurRadius = 4f,
     )
+    Column(
+        modifier = modifier
+            .widthIn(max = 190.dp)
+            .additiveChrome(chrome)
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = parts.label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Bold,
+                shadow = shadow,
+            ),
+            color = Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = parts.source,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.Normal,
+                shadow = shadow,
+            ),
+            color = Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA * 0.78f else 0.78f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** The quality badge between the timestamps — "Lossless", "Hi-Res". */

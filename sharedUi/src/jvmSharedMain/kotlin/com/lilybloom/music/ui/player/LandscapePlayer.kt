@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -45,7 +44,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.ui.theme.stableStatusBarInsets
@@ -304,7 +302,7 @@ internal fun LandscapeArtwork(
 internal fun LandscapeMainPane(
     compact: Boolean,
     /** "Playing from …", or null where Settings hides it. */
-    caption: String?,
+    caption: PlaybackOriginParts?,
     onOpenCaption: () -> Unit,
     credits: @Composable () -> Unit,
     /** The one-line lyric under the credits; null where synced lyrics are off. */
@@ -322,10 +320,9 @@ internal fun LandscapeMainPane(
     ) {
         if (caption != null) {
             PlaybackOriginCaption(
-                text = caption,
+                parts = caption,
                 onClick = onOpenCaption,
-                textAlign = TextAlign.Start,
-                contentPadding = PaddingValues(vertical = 2.dp),
+                modifier = Modifier.padding(vertical = 2.dp),
             )
             Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
         }

@@ -5,7 +5,6 @@ import com.lilybloom.music.sharedui.resources.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +35,6 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -91,12 +89,12 @@ internal fun NowPlayingPortraitTopStrip(state: NowPlayingPortraitState, topScrim
             if (!hideSongStatus) {
                 WhileShown({ !collapseAlmostDone }) {
                     PlaybackOriginCaption(
-                        text = playbackOriginText(song, playedBy),
+                        parts = playbackOriginParts(song, playedBy),
                         onClick = openPlaybackOrigin,
-                        textAlign = TextAlign.Center,
-                        contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = 1.dp),
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
+                            .align(Alignment.TopStart)
+                            .padding(start = PLAYER_GUTTER - 8.dp)
+                            .offset(y = (-1).dp)
                             .graphicsLayer { alpha = (1f - p()) * spotifyChromeAlpha },
                     )
                 }

@@ -415,7 +415,7 @@ internal fun NowPlayingLandscape(
             mainPane = { compact ->
                 LandscapeMainPane(
                     compact = compact,
-                    caption = if (hideSongStatus) null else playbackOriginText(song, playedBy),
+                    caption = if (hideSongStatus) null else playbackOriginParts(song, playedBy),
                     onOpenCaption = openPlaybackOrigin,
                     credits = {
                         LandscapeCredits(
