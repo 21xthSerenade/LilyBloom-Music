@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.IosDropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -166,7 +167,7 @@ internal fun RoomQueueList(state: ListenTogether.State, locked: Boolean) {
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
+                            IosDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.listen_together_play_now)) },
                                     onClick = {

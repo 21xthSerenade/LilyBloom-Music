@@ -6,6 +6,9 @@ import com.lilybloom.music.ui.components.backdrop.effects.blur
 import com.lilybloom.music.ui.components.backdrop.effects.colorControls
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -13,13 +16,17 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import dev.chrisbanes.haze.HazeState
@@ -147,3 +154,30 @@ private const val MENU_BACKDROP_SCALE = 0.16f
 
 /** The longest a menu waits for its frost's still before growing without it. */
 internal const val STILL_WAIT_MS = 150L
+
+/** Anchored menu with the shared iOS popup spring instead of Material's menu motion. */
+@Composable
+fun IosDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (!expanded) return
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(0, 8),
+        onDismissRequest = onDismissRequest,
+        properties = PopupProperties(focusable = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .iosPopupEntrance(reduceAnimation, originX = 1f, originY = 0f)
+                .widthIn(min = 200.dp, max = 320.dp)
+                .iosMenuPanel()
+                .padding(vertical = 6.dp),
+        ) {
+            content()
+        }
+    }
+}

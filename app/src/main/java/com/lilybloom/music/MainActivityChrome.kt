@@ -1,5 +1,6 @@
 package com.lilybloom.music
 
+import com.lilybloom.music.ui.components.IosDropdownMenu
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -317,7 +318,7 @@ internal fun BoxScope.TopChromeHost(
                                 tint = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        DropdownMenu(
+                        IosDropdownMenu(
                             expanded = librarySortMenuOpen,
                             onDismissRequest = { onLibrarySortMenuOpenChange(false) },
                         ) {

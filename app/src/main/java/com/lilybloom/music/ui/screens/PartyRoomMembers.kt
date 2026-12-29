@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.IosDropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -186,7 +187,7 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
+                IosDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     if (you?.isHost == true) {
                         DropdownMenuItem(
                             text = {

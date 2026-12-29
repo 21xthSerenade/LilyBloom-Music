@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.IosDropdownMenu
 import android.text.format.DateFormat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -246,10 +247,10 @@ internal fun PartyChatBubble(
                         },
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = {
+                IosDropdownMenu(expanded = menuOpen, onDismissRequest = {
                     menuOpen = false
                     onPopupAction()
-                }, modifier = Modifier.iosMenuPanel(), containerColor = Color.Transparent, tonalElevation = 0.dp, shadowElevation = 0.dp) {
+                }) {
                     DropdownMenuItem(
                         text = {
                             Row(

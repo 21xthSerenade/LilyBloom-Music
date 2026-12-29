@@ -45,7 +45,11 @@ fun Modifier.iosPressScale(
 }
 
 @Composable
-fun Modifier.iosPopupEntrance(reduceMotion: Boolean = false): Modifier {
+fun Modifier.iosPopupEntrance(
+    reduceMotion: Boolean = false,
+    originX: Float = 0.5f,
+    originY: Float = 0.5f,
+): Modifier {
     val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) progress.snapTo(1f)
@@ -53,6 +57,7 @@ fun Modifier.iosPopupEntrance(reduceMotion: Boolean = false): Modifier {
     }
     val value = progress.value.coerceIn(0f, 1f)
     return graphicsLayer {
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(originX, originY)
         alpha = value
         scaleX = 0.92f + 0.08f * value
         scaleY = 0.92f + 0.08f * value
