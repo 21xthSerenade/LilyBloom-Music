@@ -68,7 +68,6 @@ import com.lilybloom.music.ui.components.BottomFadeScrim
 import com.lilybloom.music.ui.components.TopFadeBlur
 import com.lilybloom.music.ui.components.BottomTab
 import com.lilybloom.music.ui.components.FrostedTopBar
-import com.lilybloom.music.ui.components.NotificationBellButton
 import com.lilybloom.music.ui.components.TopBarAccountButton
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.components.SearchField
@@ -430,7 +429,6 @@ internal fun BoxScope.TopChromeHost(
                             onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
                         )
                     }
-                    NotificationBellButton()
                     if (route == null && detail == null && selectedTab == TAB_HOME && partyState.inParty) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

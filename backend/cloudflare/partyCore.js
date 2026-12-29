@@ -30,8 +30,6 @@ export {
   CREATE_RATE_PER_MINUTE,
   PRESENCE_WINDOW_MS,
   PRESENCE_MAX_ENTRIES,
-  INSTALL_MAX_ENTRIES,
-  CONFIG_RATE_PER_MINUTE,
   UUID_RE,
   PLATFORMS,
   REQUEST_MAX_BYTES,
@@ -122,43 +120,6 @@ export function corsHeaders(env, request) {
     };
   }
   return {};
-}
-
-export function envText(env, key, limit) {
-  return String(env[key] || "").trim().slice(0, limit);
-}
-
-export function remoteNotice(env, prefix) {
-  const notice = {
-    id: envText(env, `REMOTE_${prefix}_ID`, 128),
-    title: envText(env, `REMOTE_${prefix}_TITLE`, 300),
-    body: envText(env, `REMOTE_${prefix}_BODY`, 2000),
-    url: envText(env, `REMOTE_${prefix}_URL`, 1000),
-    enabled: true,
-  };
-  return notice.title || notice.body ? notice : null;
-}
-
-export function remoteConfig(env, stats) {
-  const mode = envText(env, "REMOTE_NEW_YEAR_MODE", 16).toLowerCase();
-  return {
-    version: 1,
-    announcement: remoteNotice(env, "ANNOUNCEMENT"),
-    banner: remoteNotice(env, "BANNER"),
-    event: {
-      newYear: {
-        mode: ["auto", "on", "off"].includes(mode) ? mode : "auto",
-        title: envText(env, "REMOTE_NEW_YEAR_TITLE", 300),
-        body: envText(env, "REMOTE_NEW_YEAR_BODY", 2000),
-      },
-    },
-    stats: {
-      totalUsers: stats?.totalUsers || 0,
-      totalDownloads: stats?.totalDownloads || 0,
-      online: stats?.online || 0,
-    },
-    serverMs: nowMs(),
-  };
 }
 
 export async function readJsonBody(request) {

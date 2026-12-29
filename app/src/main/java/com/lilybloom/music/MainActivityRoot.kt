@@ -35,7 +35,6 @@ import com.lilybloom.music.ui.components.HeldContextMenu
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.lilybloom.music.ui.components.isGlassSupported
-import com.lilybloom.music.ui.components.RemoteBannerHost
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.ui.components.IdentifySongHost
 import androidx.compose.ui.geometry.Offset
@@ -84,10 +83,6 @@ internal fun LilyBloomAppState.RootBox() {
 
         RootRow()
 
-        RemoteBannerHost(
-            Modifier.align(Alignment.TopCenter),
-            enabled = !showUpdateDialog,
-        )
 
         val currentPlayerSong = playerSong
         val playerRaised = showNowPlaying && currentPlayerSong != null

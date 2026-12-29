@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Storage
-import com.lilybloom.music.data.remoteconfig.RemoteConfig
 import com.lilybloom.music.ui.components.IosSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -418,41 +417,6 @@ internal fun SettingsSystemDataSections(
                     )
                 },
                 onClick = { AppSettings.setReplayGenres(!replayGenres) },
-            )
-        }
-    }
-
-    if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(
-        search, header = stringResource(R.string.settings_group_remote),
-        category = stringResource(R.string.your_data), subgroup = true,
-    ) {
-        val remoteTitle = stringResource(R.string.remote_stats)
-        row(remoteTitle, "remote", "config", "stats", "privacy", "announcement") {
-            val remote by RemoteConfig.state.collectAsStateWithLifecycle()
-            SettingsRow(
-                icon = SfIcons.BarChart,
-                title = remoteTitle,
-                subtitle = if (remote.totalUsers > 0) {
-                    stringResource(R.string.remote_stats_total, remote.totalUsers)
-                } else {
-                    stringResource(R.string.remote_stats_subtitle)
-                },
-                trailing = {
-                    IosSwitch(
-                        checked = !remote.statsOptOut,
-                        onCheckedChange = { RemoteConfig.setStatsOptOut(!it) },
-                    )
-                },
-                onClick = { RemoteConfig.setStatsOptOut(!remote.statsOptOut) },
-            )
-        }
-        val resetTitle = stringResource(R.string.remote_reset_id)
-        row(resetTitle, "remote", "install", "id", "reset", "privacy") {
-            SettingsRow(
-                icon = SfIcons.History,
-                title = resetTitle,
-                subtitle = stringResource(R.string.remote_reset_id_subtitle),
-                onClick = { RemoteConfig.resetInstallId() },
             )
         }
     }

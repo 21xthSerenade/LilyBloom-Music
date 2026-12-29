@@ -2601,12 +2601,6 @@
     <string name="playlist_cover_hint">Trascina per spostare, pizzica per ingrandire</string>
     <string name="playlist_cover_saved">Copertina salvata su questo dispositivo</string>
     <string name="playlist_cover_failed">Impossibile usare quell\'immagine</string>
-    <string name="settings_group_remote">Annunci e statistiche</string>
-    <string name="remote_stats">Condividi statistiche anonime di installazione</string>
-    <string name="remote_stats_subtitle">Un ID di installazione casuale conta il numero totale di utenti. Nessun account, nessun dato di ascolto.</string>
-    <string name="remote_stats_total">Finora %1$d utenti</string>
-    <string name="remote_reset_id">Reimposta ID di installazione</string>
-    <string name="remote_reset_id_subtitle">Dimentica l\'ID casuale di questo telefono e creane uno nuovo</string>
     <string name="ambient_template_stock">Android stock</string>
     <string name="ambient_template_custom">Personalizzato</string>
     <string name="ambient_gradient_dusk">Crepuscolo</string>
@@ -2755,8 +2749,6 @@
     <string name="spotify_import_language_hint">ad es. punjabi, marathi, coreano…</string>
     <string name="pipeline_pcm_data_rate">Velocità dati PCM</string>
     <string name="follow_system">Segui il sistema</string>
-    <string name="notifications_title">Notifiche</string>
-    <string name="notifications_empty">Nessuna notifica per ora.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">Sfuma o sovrapponi un brano al successivo</string>
     <string name="mix_mode">Modalità</string>

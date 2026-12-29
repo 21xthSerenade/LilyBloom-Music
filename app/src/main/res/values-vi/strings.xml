@@ -2544,12 +2544,6 @@
     <string name="playlist_cover_hint">Kéo để di chuyển, chụm để thu phóng</string>
     <string name="playlist_cover_saved">Đã lưu ảnh bìa trên thiết bị này</string>
     <string name="playlist_cover_failed">Không dùng được hình ảnh đó</string>
-    <string name="settings_group_remote">Thông báo và thống kê</string>
-    <string name="remote_stats">Chia sẻ thống kê cài đặt ẩn danh</string>
-    <string name="remote_stats_subtitle">Một ID cài đặt ngẫu nhiên đếm tổng số người dùng. Không tài khoản, không dữ liệu nghe nhạc.</string>
-    <string name="remote_stats_total">Đến nay có %1$d người dùng</string>
-    <string name="remote_reset_id">Đặt lại ID cài đặt</string>
-    <string name="remote_reset_id_subtitle">Quên ID ngẫu nhiên của điện thoại này và tạo ID mới</string>
     <string name="ambient_template_stock">Android gốc</string>
     <string name="ambient_template_custom">Tùy chỉnh</string>
     <string name="ambient_gradient_dusk">Hoàng hôn</string>
@@ -2698,8 +2692,6 @@
     <string name="spotify_import_language_hint">ví dụ: tiếng Punjabi, Marathi, Hàn…</string>
     <string name="pipeline_pcm_data_rate">Tốc độ dữ liệu PCM</string>
     <string name="follow_system">Theo hệ thống</string>
-    <string name="notifications_title">Thông báo</string>
-    <string name="notifications_empty">Chưa có thông báo.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">Trộn hoặc chồng một bài hát vào bài tiếp theo</string>
     <string name="mix_mode">Chế độ</string>

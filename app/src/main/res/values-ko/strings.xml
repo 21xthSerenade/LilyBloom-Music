@@ -2480,12 +2480,6 @@
     <string name="playlist_cover_hint">드래그하여 이동, 핀치하여 확대</string>
     <string name="playlist_cover_saved">커버가 이 기기에 저장되었습니다</string>
     <string name="playlist_cover_failed">그 이미지를 사용할 수 없습니다</string>
-    <string name="settings_group_remote">공지 및 통계</string>
-    <string name="remote_stats">익명 설치 통계 공유</string>
-    <string name="remote_stats_subtitle">무작위 설치 ID로 전체 사용자 수를 셉니다. 계정도, 청취 데이터도 없습니다.</string>
-    <string name="remote_stats_total">지금까지 %1$d명의 사용자</string>
-    <string name="remote_reset_id">설치 ID 재설정</string>
-    <string name="remote_reset_id_subtitle">이 휴대전화의 무작위 ID를 지우고 새로 만들기</string>
     <string name="ambient_template_stock">순정 Android</string>
     <string name="ambient_template_custom">사용자 지정</string>
     <string name="ambient_gradient_dusk">황혼</string>
@@ -2633,8 +2627,6 @@
     <string name="spotify_import_language_preference">언어 선호도</string>
     <string name="spotify_import_language_hint">예: 펀자브어, 마라티어, 한국어…</string>
     <string name="follow_system">시스템 따르기</string>
-    <string name="notifications_title">알림</string>
-    <string name="notifications_empty">아직 알림이 없습니다.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">곡을 다음 곡으로 잇거나 겹치기</string>
     <string name="mix_mode">모드</string>

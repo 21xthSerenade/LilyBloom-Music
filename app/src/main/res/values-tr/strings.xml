@@ -2590,12 +2590,6 @@
     <string name="playlist_cover_hint">Taşımak için sürükleyin, yakınlaştırmak için kıstırın</string>
     <string name="playlist_cover_saved">Kapak bu cihazda kaydedildi</string>
     <string name="playlist_cover_failed">Bu görsel kullanılamadı</string>
-    <string name="settings_group_remote">Duyurular ve istatistikler</string>
-    <string name="remote_stats">Anonim kurulum istatistiklerini paylaş</string>
-    <string name="remote_stats_subtitle">Rastgele bir kurulum kimliği toplam kullanıcı sayısını sayar. Hesap yok, dinleme verisi yok.</string>
-    <string name="remote_stats_total">Şimdiye kadar %1$d kullanıcı</string>
-    <string name="remote_reset_id">Kurulum kimliğini sıfırla</string>
-    <string name="remote_reset_id_subtitle">Bu telefonun rastgele kimliğini unut ve yenisini oluştur</string>
     <string name="ambient_template_stock">Saf Android</string>
     <string name="ambient_template_custom">Özel</string>
     <string name="ambient_gradient_dusk">Alacakaranlık</string>
@@ -2744,8 +2738,6 @@
     <string name="spotify_import_language_hint">örn. Pencapça, Marathi, Korece…</string>
     <string name="pipeline_pcm_data_rate">PCM veri hızı</string>
     <string name="follow_system">Sistemi takip et</string>
-    <string name="notifications_title">Bildirimler</string>
-    <string name="notifications_empty">Henüz bildirim yok.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">Bir parçayı sonrakine karıştır veya üst üste bindir</string>
     <string name="mix_mode">Mod</string>

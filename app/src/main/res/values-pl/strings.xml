@@ -2699,12 +2699,6 @@
     <string name="playlist_cover_hint">Przeciągnij, aby przesunąć, uszczypnij, aby powiększyć</string>
     <string name="playlist_cover_saved">Okładka zapisana na tym urządzeniu</string>
     <string name="playlist_cover_failed">Nie można użyć tego obrazu</string>
-    <string name="settings_group_remote">Ogłoszenia i statystyki</string>
-    <string name="remote_stats">Udostępniaj anonimowe statystyki instalacji</string>
-    <string name="remote_stats_subtitle">Losowy identyfikator instalacji liczy łączną liczbę użytkowników. Bez konta, bez danych o słuchaniu.</string>
-    <string name="remote_stats_total">Dotychczas %1$d użytkowników</string>
-    <string name="remote_reset_id">Resetuj identyfikator instalacji</string>
-    <string name="remote_reset_id_subtitle">Zapomnij losowy identyfikator tego telefonu i utwórz nowy</string>
     <string name="ambient_template_stock">Czysty Android</string>
     <string name="ambient_template_custom">Własny</string>
     <string name="ambient_gradient_dusk">Zmierzch</string>
@@ -2853,8 +2847,6 @@
     <string name="spotify_import_language_hint">np. pendżabski, marathi, koreański…</string>
     <string name="pipeline_pcm_data_rate">Szybkość danych PCM</string>
     <string name="follow_system">Zgodnie z systemem</string>
-    <string name="notifications_title">Powiadomienia</string>
-    <string name="notifications_empty">Nie ma jeszcze powiadomień.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">Płynnie połącz lub nałóż utwór na następny</string>
     <string name="mix_mode">Tryb</string>

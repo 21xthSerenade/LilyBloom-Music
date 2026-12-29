@@ -2498,12 +2498,6 @@
     <string name="playlist_cover_hint">Dra för att flytta, nyp för att zooma</string>
     <string name="playlist_cover_saved">Omslaget sparat på den här enheten</string>
     <string name="playlist_cover_failed">Det gick inte att använda den bilden</string>
-    <string name="settings_group_remote">Meddelanden och statistik</string>
-    <string name="remote_stats">Dela anonym installationsstatistik</string>
-    <string name="remote_stats_subtitle">Ett slumpmässigt installations-ID räknar det totala antalet användare. Inget konto, inga lyssningsdata.</string>
-    <string name="remote_stats_total">%1$d användare hittills</string>
-    <string name="remote_reset_id">Återställ installations-ID</string>
-    <string name="remote_reset_id_subtitle">Glöm den här telefonens slumpmässiga ID och skapa ett nytt</string>
     <string name="ambient_template_stock">Stock Android</string>
     <string name="ambient_template_custom">Anpassad</string>
     <string name="ambient_gradient_dusk">Skymning</string>
@@ -2649,8 +2643,6 @@
     <string name="tester_code_saved">Testarkod sparad</string>
     <string name="tester_code_removed">Testarkod borttagen</string>
     <string name="follow_system">Följ systemet</string>
-    <string name="notifications_title">Aviseringar</string>
-    <string name="notifications_empty">Inga aviseringar ännu.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">Blanda eller överlappa en låt med nästa</string>
     <string name="mix_mode">Läge</string>

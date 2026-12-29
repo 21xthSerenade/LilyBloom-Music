@@ -2707,12 +2707,6 @@
     <string name="playlist_cover_hint">Перетаскивайте для перемещения, сводите пальцы для масштаба</string>
     <string name="playlist_cover_saved">Обложка сохранена на этом устройстве</string>
     <string name="playlist_cover_failed">Не удалось использовать это изображение</string>
-    <string name="settings_group_remote">Объявления и статистика</string>
-    <string name="remote_stats">Делиться анонимной статистикой установок</string>
-    <string name="remote_stats_subtitle">Случайный идентификатор установки считает общее число пользователей. Без аккаунта и данных о прослушивании.</string>
-    <string name="remote_stats_total">Пока %1$d пользователей</string>
-    <string name="remote_reset_id">Сбросить идентификатор установки</string>
-    <string name="remote_reset_id_subtitle">Забыть случайный идентификатор этого телефона и создать новый</string>
     <string name="ambient_template_stock">Чистый Android</string>
     <string name="ambient_template_custom">Свой</string>
     <string name="ambient_gradient_dusk">Сумерки</string>
@@ -2861,8 +2855,6 @@
     <string name="spotify_import_language_hint">например, панджаби, маратхи, корейский…</string>
     <string name="pipeline_pcm_data_rate">Скорость данных PCM</string>
     <string name="follow_system">Как в системе</string>
-    <string name="notifications_title">Уведомления</string>
-    <string name="notifications_empty">Уведомлений пока нет.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">Смешать или наложить трек на следующий</string>
     <string name="mix_mode">Режим</string>

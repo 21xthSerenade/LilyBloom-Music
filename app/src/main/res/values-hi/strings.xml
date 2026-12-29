@@ -2633,12 +2633,6 @@
     <string name="playlist_cover_hint">ले जाने के लिए खींचें, ज़ूम के लिए पिंच करें</string>
     <string name="playlist_cover_saved">कवर इस डिवाइस पर सहेजा गया</string>
     <string name="playlist_cover_failed">उस छवि का उपयोग नहीं हो सका</string>
-    <string name="settings_group_remote">घोषणाएँ और आँकड़े</string>
-    <string name="remote_stats">गुमनाम इंस्टॉल आँकड़े साझा करें</string>
-    <string name="remote_stats_subtitle">एक यादृच्छिक इंस्टॉल ID कुल उपयोगकर्ताओं को गिनती है। कोई खाता नहीं, सुनने का कोई डेटा नहीं।</string>
-    <string name="remote_stats_total">अब तक %1$d उपयोगकर्ता</string>
-    <string name="remote_reset_id">इंस्टॉल ID रीसेट करें</string>
-    <string name="remote_reset_id_subtitle">इस फ़ोन की यादृच्छिक ID भूलकर नई बनाएँ</string>
     <string name="ambient_template_stock">स्टॉक Android</string>
     <string name="ambient_template_custom">कस्टम</string>
     <string name="ambient_gradient_dusk">गोधूलि</string>
@@ -2787,8 +2781,6 @@
     <string name="spotify_import_language_hint">उदा. पंजाबी, मराठी, कोरियाई…</string>
     <string name="pipeline_pcm_data_rate">PCM डेटा दर</string>
     <string name="follow_system">सिस्टम का पालन करें</string>
-    <string name="notifications_title">सूचनाएँ</string>
-    <string name="notifications_empty">अभी कोई सूचना नहीं है।</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">एक गाने को अगले में मिलाएँ या ओवरलैप करें</string>
     <string name="mix_mode">मोड</string>

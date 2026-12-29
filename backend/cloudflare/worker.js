@@ -5,8 +5,6 @@ import {
   CREATE_RATE_PER_MINUTE,
   PRESENCE_WINDOW_MS,
   PRESENCE_MAX_ENTRIES,
-  INSTALL_MAX_ENTRIES,
-  CONFIG_RATE_PER_MINUTE,
   UUID_RE,
   PLATFORMS,
   nowMs,
@@ -17,7 +15,6 @@ import {
   jsonError,
   isAllowedOrigin,
   corsHeaders,
-  remoteConfig,
   readJsonBody,
   bearerToken,
   validateJoin,
@@ -38,16 +35,11 @@ export class Registry {
         presenceHits: {},
         parties: {},
         presence: {},
-        installs: {},
-        configHits: {},
       };
-      // State saved before remote config has no installs/configHits.
       this.state.createHits ||= {};
       this.state.presenceHits ||= {};
       this.state.parties ||= {};
       this.state.presence ||= {};
-      this.state.installs ||= {};
-      this.state.configHits ||= {};
     });
   }
 
@@ -92,16 +84,6 @@ export class Registry {
     return counts;
   }
 
-  configStats() {
-    // totalUsers/totalDownloads are the unique install count.
-    const installs = Object.keys(this.state.installs).length;
-    return {
-      totalUsers: installs,
-      totalDownloads: installs,
-      online: this.presenceCounts().online,
-    };
-  }
-
   async fetch(request) {
     await this.loaded;
     const url = new URL(request.url);
@@ -144,37 +126,6 @@ export class Registry {
       }
       await this.save();
       return json({ intervalSec: 300 });
-    }
-    if (path === "/internal/config" && request.method === "GET") {
-      const stats = this.configStats();
-      await this.save();
-      return json(stats);
-    }
-    if (path === "/internal/config" && request.method === "POST") {
-      const body = await request.json();
-      if (!this.allow(this.state.configHits, body.ip || "unknown", CONFIG_RATE_PER_MINUTE)) {
-        await this.save();
-        return jsonError(429, "rate_limited", "Too many config requests from this address.");
-      }
-      if (body.installId && !body.statsOptOut) {
-        const now = nowMs();
-        const existing = this.state.installs[body.installId];
-        if (existing) {
-          existing.lastMs = now;
-          existing.platform = body.platform;
-          if (body.version) existing.version = body.version;
-        } else if (Object.keys(this.state.installs).length < INSTALL_MAX_ENTRIES) {
-          this.state.installs[body.installId] = {
-            firstMs: now,
-            lastMs: now,
-            platform: body.platform,
-            version: body.version || "",
-          };
-        }
-      }
-      const stats = this.configStats();
-      await this.save();
-      return json(stats);
     }
     if (path === "/internal/stats" && request.method === "GET") {
       const counts = this.presenceCounts();
@@ -321,50 +272,6 @@ export default {
           body: JSON.stringify({ id, platform: body.platform, open: body.open, ip: clientIp }),
         });
         return withCors(response);
-      }
-
-      if (path === "/api/config" && request.method === "GET") {
-        const response = await registry.fetch("https://registry.internal/internal/config");
-        return withCors(json(remoteConfig(env, await response.json())));
-      }
-
-      if (path === "/api/config" && request.method === "POST") {
-        const body = await readJsonBody(request);
-        if (!body || typeof body !== "object" || Array.isArray(body)) {
-          return withCors(jsonError(422, "validation_error", "Body must be a JSON object."));
-        }
-        if (!PLATFORMS.includes(body.platform)) {
-          return withCors(jsonError(422, "invalid_platform", "platform must be android, pc or browser."));
-        }
-        let installId = body.installId == null ? "" : body.installId;
-        if (typeof installId !== "string" || (installId && !UUID_RE.test(installId))) {
-          return withCors(jsonError(422, "invalid_id", "installId must be a UUID."));
-        }
-        installId = installId.toLowerCase();
-        if (body.version != null && typeof body.version !== "string") {
-          return withCors(jsonError(422, "validation_error", "version must be a string."));
-        }
-        if (body.statsOptOut != null && typeof body.statsOptOut !== "boolean") {
-          return withCors(jsonError(422, "validation_error", "statsOptOut must be true or false."));
-        }
-        const origin = request.headers.get("Origin") || "";
-        if ((body.platform === "browser") !== Boolean(origin) ||
-            (origin && !isAllowedOrigin(env, origin))) {
-          return withCors(jsonError(403, "origin_not_allowed",
-            "Config is only accepted from the apps and the web player."));
-        }
-        const response = await registry.fetch("https://registry.internal/internal/config", {
-          method: "POST",
-          body: JSON.stringify({
-            ip: clientIp,
-            installId,
-            platform: body.platform,
-            version: String(body.version || "").trim().slice(0, 64),
-            statsOptOut: body.statsOptOut === true,
-          }),
-        });
-        if (!response.ok) return withCors(response);
-        return withCors(json(remoteConfig(env, await response.json())));
       }
 
       if (path === "/api/stats/live" && request.method === "GET") {

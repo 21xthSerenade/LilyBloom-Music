@@ -1595,12 +1595,6 @@
     <string name="settings_group_cache">Cache</string>
     <string name="settings_group_connection">Verbinding</string>
     <string name="settings_group_replay">Replay</string>
-    <string name="settings_group_remote">Aankondigingen en statistieken</string>
-    <string name="remote_stats">Anonieme installatiestatistieken delen</string>
-    <string name="remote_stats_subtitle">Een willekeurige installatie-ID telt totale gebruikers. Geen account, geen luistergegevens.</string>
-    <string name="remote_stats_total">%1$d gebruikers tot nu toe</string>
-    <string name="remote_reset_id">Installatie-ID resetten</string>
-    <string name="remote_reset_id_subtitle">De willekeurige ID van deze telefoon vergeten en een nieuwe maken</string>
     <string name="settings_group_backup_restore">Back-up en herstel</string>
     <string name="settings_group_queue_radio">Wachtrij en radio</string>
     <string name="settings_group_app_behaviour">App-gedrag</string>
@@ -2554,8 +2548,6 @@
     <string name="spotify_import_language_hint">bijv. Punjabi, Marathi, Koreaans…</string>
     <string name="pipeline_pcm_data_rate">PCM-datasnelheid</string>
     <string name="follow_system">Systeem volgen</string>
-    <string name="notifications_title">Meldingen</string>
-    <string name="notifications_empty">Nog geen meldingen.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">Een nummer in het volgende laten overvloeien of overlappen</string>
     <string name="mix_mode">Modus</string>

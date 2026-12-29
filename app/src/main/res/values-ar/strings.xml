@@ -1711,12 +1711,6 @@
     <string name="settings_group_cache">الذاكرة المؤقتة</string>
     <string name="settings_group_connection">الاتصال</string>
     <string name="settings_group_replay">إعادة الاستماع</string>
-    <string name="settings_group_remote">الإعلانات والإحصاءات</string>
-    <string name="remote_stats">مشاركة إحصاءات تثبيت مجهولة</string>
-    <string name="remote_stats_subtitle">معرّف تثبيت عشوائي يعدّ إجمالي المستخدمين. لا حساب، لا بيانات استماع.</string>
-    <string name="remote_stats_total">‏%1$d مستخدم حتى الآن</string>
-    <string name="remote_reset_id">إعادة ضبط معرّف التثبيت</string>
-    <string name="remote_reset_id_subtitle">نسيان معرّف هذا الهاتف العشوائي وإنشاء واحد جديد</string>
     <string name="settings_group_backup_restore">النسخ الاحتياطي والاستعادة</string>
     <string name="settings_group_queue_radio">قائمة الانتظار والراديو</string>
     <string name="settings_group_app_behaviour">سلوك التطبيق</string>
@@ -2674,8 +2668,6 @@
     <string name="spotify_import_language_hint">مثال: البنجابية، الماراثية، الكورية…</string>
     <string name="pipeline_pcm_data_rate">معدل بيانات PCM</string>
     <string name="follow_system">اتباع النظام</string>
-    <string name="notifications_title">الإشعارات</string>
-    <string name="notifications_empty">لا توجد إشعارات بعد.</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">امزج أو راكب أغنية مع التالية</string>
     <string name="mix_mode">الوضع</string>

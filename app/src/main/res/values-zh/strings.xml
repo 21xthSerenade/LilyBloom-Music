@@ -2604,12 +2604,6 @@
     <string name="playlist_cover_hint">拖动移动，双指捏合缩放</string>
     <string name="playlist_cover_saved">封面已保存在此设备上</string>
     <string name="playlist_cover_failed">无法使用该图片</string>
-    <string name="settings_group_remote">公告与统计</string>
-    <string name="remote_stats">分享匿名安装统计</string>
-    <string name="remote_stats_subtitle">随机安装 ID 用于统计用户总数。无账号，无收听数据。</string>
-    <string name="remote_stats_total">目前共有 %1$d 位用户</string>
-    <string name="remote_reset_id">重置安装 ID</string>
-    <string name="remote_reset_id_subtitle">忘记此手机的随机 ID 并创建一个新的</string>
     <string name="ambient_template_stock">原生 Android</string>
     <string name="ambient_template_custom">自定义</string>
     <string name="ambient_gradient_dusk">暮色</string>
@@ -2758,8 +2752,6 @@
     <string name="spotify_import_language_hint">例如旁遮普语、马拉地语、韩语…</string>
     <string name="pipeline_pcm_data_rate">PCM 数据速率</string>
     <string name="follow_system">跟随系统</string>
-    <string name="notifications_title">通知</string>
-    <string name="notifications_empty">暂无通知。</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">将一首歌曲混入或叠加到下一首</string>
     <string name="mix_mode">模式</string>

@@ -2610,12 +2610,6 @@
     <string name="playlist_cover_hint">ลากเพื่อย้าย บีบนิ้วเพื่อซูม</string>
     <string name="playlist_cover_saved">บันทึกภาพปกไว้ในอุปกรณ์นี้แล้ว</string>
     <string name="playlist_cover_failed">ใช้ภาพนั้นไม่ได้</string>
-    <string name="settings_group_remote">ประกาศและสถิติ</string>
-    <string name="remote_stats">แชร์สถิติการติดตั้งแบบไม่ระบุตัวตน</string>
-    <string name="remote_stats_subtitle">รหัสการติดตั้งแบบสุ่มจะนับจำนวนผู้ใช้ทั้งหมด ไม่มีบัญชี ไม่มีข้อมูลการฟัง</string>
-    <string name="remote_stats_total">ผู้ใช้ %1$d คนจนถึงตอนนี้</string>
-    <string name="remote_reset_id">รีเซ็ตรหัสการติดตั้ง</string>
-    <string name="remote_reset_id_subtitle">ลืมรหัสสุ่มของโทรศัพท์เครื่องนี้และสร้างรหัสใหม่</string>
     <string name="ambient_template_stock">Android เดิม</string>
     <string name="ambient_template_custom">กำหนดเอง</string>
     <string name="ambient_gradient_dusk">พลบค่ำ</string>
@@ -2764,8 +2758,6 @@
     <string name="spotify_import_language_hint">เช่น ปัญจาบี มราฐี เกาหลี…</string>
     <string name="pipeline_pcm_data_rate">อัตราข้อมูล PCM</string>
     <string name="follow_system">ตามระบบ</string>
-    <string name="notifications_title">การแจ้งเตือน</string>
-    <string name="notifications_empty">ยังไม่มีการแจ้งเตือน</string>
     <string name="mix">Mix</string>
     <string name="mix_subtitle">เชื่อมหรือซ้อนเพลงเข้ากับเพลงถัดไป</string>
     <string name="mix_mode">โหมด</string>
