@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBar
+import com.lilybloom.music.ui.components.floatingtabbar.LocalTabFilled
 import com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBarDefaults
 import com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import com.lilybloom.music.ui.haptics.Haptic
@@ -58,7 +59,7 @@ fun GlassNavBar(
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
     val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    val unselectedColor = contentColor
     val haptics = rememberHaptics()
 
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
@@ -159,7 +160,7 @@ fun GlassNavBar(
             }
             val icon = @Composable {
                 Icon(
-                    imageVector = tab.icon,
+                    imageVector = if (LocalTabFilled.current ?: isSelected) tab.selectedIcon else tab.icon,
                     contentDescription = tab.label,
                     tint = tint,
                     modifier = Modifier.size(TAB_ICON_SIZE),

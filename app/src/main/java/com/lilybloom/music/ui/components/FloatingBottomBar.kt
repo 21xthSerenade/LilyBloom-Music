@@ -76,6 +76,8 @@ import kotlin.math.roundToInt
 data class BottomTab(
     val label: String,
     val icon: ImageVector,
+    /** Shown when selected and inside the lifted lens; defaults to [icon]. */
+    val selectedIcon: ImageVector = icon,
 )
 
 /** The gap between the pill's glass edge and the tabs inside it. */

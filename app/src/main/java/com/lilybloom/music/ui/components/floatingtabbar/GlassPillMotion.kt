@@ -55,6 +55,15 @@ internal class GlassPillMotion(
     /** One tab step in dp, which the squash model samples the pill's travel in. */
     var stepDp: Float = 0f
 
+    /** Above zero: stretch with signed speed (range in tab steps) instead of acceleration. */
+    var velocityRange: Float = 0f
+
+    var velocity by mutableFloatStateOf(0f)
+        private set
+    private var velPos = 0.0
+    private var velVel = 0.0
+    private var lastFrac = initialIndex.toDouble()
+
     /** "Reduce animation": every move lands at once, with no lift. */
     var reduceMotion: Boolean = false
 
@@ -119,6 +128,8 @@ internal class GlassPillMotion(
         squashModel.stop()
         travelSign = 0.0
         travelSignEased = 0.0
+        velPos = 0.0; velVel = 0.0
+        lastFrac = travelPos
         publish()
         isFlat = true
     }
@@ -163,6 +174,7 @@ internal class GlassPillMotion(
     private fun start() {
         if (running) return
         running = true
+        lastFrac = if (dragging) dragFollow else travelPos
         scope.launch {
             var last = -1L
             try {
@@ -220,7 +232,15 @@ internal class GlassPillMotion(
         }
 
         val frac = if (dragging) dragFollow else travelPos
-        if (stepDp > 0f) {
+        if (velocityRange > 0f) {
+            if (dt > 0) {
+                val raw = if (reduceMotion) 0.0 else (frac - lastFrac) / dt / velocityRange / 10.0
+                springStep(velPos, velVel, raw, dt, VELOCITY_STIFFNESS, VELOCITY_DAMPING).let {
+                    velPos = it.first; velVel = it.second
+                }
+            }
+            lastFrac = frac
+        } else if (stepDp > 0f) {
             if (!squashModel.isTracking) squashModel.start()
             squash = squashModel.track(frac * stepDp, now, dt)
             if (travelSignEased == 0.0) {
@@ -239,7 +259,8 @@ internal class GlassPillMotion(
         if (abs(handoverTarget - handover) < 0.002) handover = handoverTarget
 
         val settled = !travelActive && !dragging && liftSettled &&
-            abs(squash) < 0.0005 && handover >= 1.0
+            abs(squash) < 0.0005 && abs(velPos) < 0.0005 && abs(velVel) < 0.01 &&
+            handover >= 1.0
         if (settled) {
             squashModel.stop()
             squash = 0.0
@@ -257,6 +278,7 @@ internal class GlassPillMotion(
         liftY = liftYPos.toFloat()
         material = liftPos.coerceIn(0.0, 1.0).toFloat()
         deviation = squash.toFloat()
+        velocity = velPos.toFloat()
         glassPresence = (1 - handover).coerceIn(0.0, 1.0).toFloat()
     }
 
@@ -272,7 +294,10 @@ internal class GlassPillMotion(
     fun liveSize(rest: Size, lifted: Size): Size {
         val w = rest.width + (lifted.width - rest.width) * liftX
         val h = rest.height + (lifted.height - rest.height) * liftY
-        return Size(w * (1 + deviation), h * (1 - deviation))
+        // Signed on purpose: wider and flatter moving right, narrower and taller moving left.
+        val stretchX = 1f / (1f - (velocity * 0.75f).coerceIn(-0.2f, 0.2f))
+        val stretchY = 1f - (velocity * 0.25f).coerceIn(-0.2f, 0.2f)
+        return Size(w * (1 + deviation) * stretchX, h * (1 - deviation) * stretchY)
     }
 
     private companion object {
@@ -293,6 +318,10 @@ internal class GlassPillMotion(
         const val GLASS_RETURN_TAU = 0.05
         const val FOLLOW_TAU = 0.05
         const val SIGN_TAU = 0.25
+
+        /** Damping ratio 0.5. */
+        const val VELOCITY_STIFFNESS = 300.0
+        const val VELOCITY_DAMPING = 17.32
 
         /** Semi-implicit Euler in 1/240 s substeps, so a long frame cannot blow it up. */
         fun springStep(

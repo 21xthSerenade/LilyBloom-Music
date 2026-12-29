@@ -45,8 +45,10 @@ import com.lilybloom.music.ui.components.backdrop.Backdrop
 import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
+import com.lilybloom.music.ui.components.backdrop.effects.lens
 import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
+import com.lilybloom.music.ui.components.backdrop.shadow.InnerShadow
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
 import kotlin.math.roundToInt
 
@@ -89,6 +91,8 @@ internal fun GlassSelectionPill(
     // sibling outside that recording. Sampling an ancestor recording
     // from inside itself closes a RenderNode cycle.
     pageBackdrop: Backdrop,
+    /** Stronger lens with colour fringing and an inner shadow, matched to the recording. */
+    recordingLens: Boolean = false,
 ) {
     val page = pageBackdrop
     val shape = remember { RoundedCornerShape(percent = 50) }
@@ -102,12 +106,18 @@ internal fun GlassSelectionPill(
     }
     val shapeLambda = remember(shape) { { shape } }
     val effects: BackdropEffectScope.() -> Unit =
-        remember(glassPerformance, weakTier) {
+        remember(glassPerformance, weakTier, recordingLens) {
             {
                 if (!glassPerformance &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ) {
-                    qwea0Lens(
+                    if (recordingLens) {
+                        lens(
+                            refractionHeight = 14.dp.toPx() * motion.material,
+                            refractionAmount = 19.5f.dp.toPx() * motion.material,
+                            chromaticAberration = !weakTier,
+                        )
+                    } else qwea0Lens(
                         bevel = LENS_HEIGHT.toPx(),
                         refract = LENS_AMOUNT.toPx() * motion.material,
                         // Use the same governor-controlled dispersion as the app's
@@ -139,6 +149,12 @@ internal fun GlassSelectionPill(
             if (alpha > 0f) PILL_SHADOW.copy(alpha = alpha) else null
         }
     }
+    val innerShadow = remember {
+        {
+            val m = motion.material
+            if (m > 0.01f) InnerShadow(radius = 8.dp * m, alpha = m) else null
+        }
+    }
     val lightTheme = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     Box(
         modifier.drawBackdrop(
@@ -147,6 +163,7 @@ internal fun GlassSelectionPill(
             effects = effects,
             highlight = highlight,
             shadow = shadow,
+            innerShadow = if (recordingLens) innerShadow else null,
             backdropScale = 1f,
             recordEveryDraw = !motion.isFlat,
         ),
