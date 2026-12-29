@@ -2,13 +2,11 @@ package com.lilybloom.music
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -42,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.data.model.BrowseType
 import kotlinx.coroutines.Job
+import com.lilybloom.music.ui.components.LilyMotion
 import com.lilybloom.music.ui.components.LocalPlayingBarsMotion
 import com.lilybloom.music.ui.navigation.AppDestination
 import com.lilybloom.music.ui.navigation.AppRoute
@@ -98,13 +97,13 @@ internal fun LilyBloomAppState.RootRow() {
                         if (reducePlayerMotion || libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else if (direction == 0) {
-                            fadeIn(tween(250)) togetherWith fadeOut(tween(250))
+                            fadeIn(LilyMotion.smooth()) togetherWith fadeOut(LilyMotion.smooth())
                         } else {
-                            (fadeIn(tween(250)) + slideInHorizontally(
-                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                            (fadeIn(LilyMotion.smooth()) + slideInHorizontally(
+                                animationSpec = LilyMotion.smooth(),
                                 initialOffsetX = { direction * it / 10 },
-                            )) togetherWith (fadeOut(tween(200)) + slideOutHorizontally(
-                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                            )) togetherWith (fadeOut(LilyMotion.smooth()) + slideOutHorizontally(
+                                animationSpec = LilyMotion.smooth(),
                                 targetOffsetX = { -direction * it / 10 },
                             ))
                         }
