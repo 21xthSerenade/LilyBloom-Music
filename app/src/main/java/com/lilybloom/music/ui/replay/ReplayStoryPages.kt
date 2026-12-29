@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,6 +72,8 @@ internal fun StoryPage(
     Column(
         Modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 20.dp)
             .padding(top = CHROME_HEIGHT, bottom = 18.dp),
     ) {
@@ -91,7 +95,45 @@ internal fun StoryPage(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            summary.storySong(page)?.let { song ->
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(
+                        url = song.thumbnailUrl,
+                        fallbackText = song.title,
+                        size = 42.dp,
+                        shape = RoundedCornerShape(12.dp),
+                        px = ROW_ART_PX,
+                        reduceMotion = reduceMotion,
+                        phaseOffsetMillis = page.ordinal * 610,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = song.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.W800,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = song.artist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.68f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            } ?: Spacer(Modifier.weight(1f))
             Box(
                 Modifier
                     .size(46.dp)
@@ -132,6 +174,13 @@ private fun Headline(page: ReplayStoryPage, parts: List<HeadlineRun>) {
         ),
     )
     Spacer(Modifier.height(10.dp))
+    val headlineLength = parts.sumOf { it.text.length }
+    val headlineSize = when {
+        headlineLength > 86 -> 24.sp
+        headlineLength > 64 -> 27.sp
+        headlineLength > 46 -> 30.sp
+        else -> 32.sp
+    }
     Text(
         text = buildAnnotatedString {
             parts.forEach { run ->
@@ -144,8 +193,9 @@ private fun Headline(page: ReplayStoryPage, parts: List<HeadlineRun>) {
             }
         },
         style = MaterialTheme.typography.displayLarge,
-        fontSize = 32.sp,
-        lineHeight = 37.sp,
+        fontSize = headlineSize,
+        lineHeight = headlineSize * 1.16f,
+        softWrap = true,
         modifier = Modifier.fillMaxWidth(),
     )
 }

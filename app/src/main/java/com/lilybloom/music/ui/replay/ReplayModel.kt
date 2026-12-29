@@ -3,6 +3,7 @@ package com.lilybloom.music.ui.replay
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.stats.ReplayPeriod
 import com.lilybloom.music.data.stats.ReplaySummary
 import com.lilybloom.music.R
@@ -18,13 +19,7 @@ private fun runs(vararg parts: Pair<String, Boolean>): List<HeadlineRun> =
 
 /** The sentence at the top of [page]. */
 fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<HeadlineRun> = when (page) {
-    ReplayStoryPage.INTRO -> runs(
-        context.getString(R.string.replay_intro_start) to false,
-        " " to false,
-        "Replay" to true,
-        " " to false,
-        context.getString(R.string.replay_intro_end) to false,
-    )
+    ReplayStoryPage.INTRO -> introRuns(context)
     ReplayStoryPage.MINUTES -> runs(
         context.getString(R.string.replay_minutes_start) to false,
         " " to false,
@@ -80,6 +75,58 @@ fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<H
         if (period == ReplayPeriod.THIS_WEEK) context.getString(R.string.replay_summary_end_week) to true else localizedLabel(context) to true,
         context.getString(R.string.replay_summary_end) to false,
     )
+}
+
+/**
+ * The intro sentence with "Replay" said once. Some locales already
+ * carry the word in the opening fragment ("Replay Anda sudah siap",
+ * "Replay ของคุณ พร้อมแล้ว"); the emphasised run supplies it, so the
+ * fragment's own copy is dropped rather than doubled.
+ */
+private fun introRuns(context: Context): List<HeadlineRun> {
+    val start = context.getString(R.string.replay_intro_start)
+    val end = context.getString(R.string.replay_intro_end)
+    val word = Regex("""(?i)\breplay\b""")
+    val startHasWord = word.containsMatchIn(start)
+    val endHasWord = word.containsMatchIn(end)
+    if (!startHasWord && !endHasWord) {
+        return runs(start to false, " " to false, "Replay" to true, " " to false, end to false)
+    }
+    val cleanStart = if (startHasWord) {
+        start.replace(word, " ").replace(Regex("""\s+"""), " ")
+    } else {
+        start
+    }
+    val cleanEnd = if (endHasWord) {
+        end.replace(word, " ").replace(Regex("""\s+"""), " ")
+    } else {
+        end
+    }
+    return buildList {
+        if (cleanStart.isNotBlank()) {
+            add(HeadlineRun(cleanStart.trimEnd() + " ", bold = false))
+        }
+        add(HeadlineRun("Replay", bold = true))
+        if (cleanEnd.isNotBlank()) {
+            val suffix = cleanEnd.trimStart()
+            add(HeadlineRun(if (suffix.firstOrNull()?.isLetterOrDigit() == true) " $suffix" else suffix, bold = false))
+        }
+    }
+}
+
+/** The song that soundtracks and captions [page], rotating through the top songs. */
+fun ReplaySummary.storySong(page: ReplayStoryPage): Song? {
+    if (songs.isEmpty()) return null
+    val preferred = when (page) {
+        ReplayStoryPage.ARTISTS -> artists.firstOrNull()?.title?.let { artist ->
+            songs.firstOrNull { it.song.artist.equals(artist, ignoreCase = true) }?.song
+        }
+        ReplayStoryPage.ALBUMS -> albums.firstOrNull()?.title?.let { album ->
+            songs.firstOrNull { it.song.albumName.equals(album, ignoreCase = true) }?.song
+        }
+        else -> null
+    }
+    return preferred ?: songs[page.ordinal % songs.size].song
 }
 
 fun ReplayPeriod.localizedChip(context: Context): String = when (this) {

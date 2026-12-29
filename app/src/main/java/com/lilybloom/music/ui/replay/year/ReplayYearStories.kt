@@ -79,7 +79,6 @@ import com.lilybloom.music.ui.player.MeshGradientBackground
 import com.lilybloom.music.ui.player.rememberArtworkColors
 import com.lilybloom.music.ui.replay.BACK_ZONE
 import com.lilybloom.music.ui.replay.Segment
-import com.lilybloom.music.ui.replay.StoryFrame
 import com.lilybloom.music.ui.replay.StoryDecor
 import com.lilybloom.music.ui.replay.rotated
 import com.lilybloom.music.ui.replay.storyAccent
@@ -194,17 +193,13 @@ fun ReplayYearStories(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
+            .background(Color(0xFF17171A)),
     ) {
-        StoryFrame {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF17171A))
-                    .pointerInput(Unit) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0xFF17171A))
+                .pointerInput(Unit) {
                         detectTapGestures(
                             onPress = {
                                 held = true
@@ -267,6 +262,7 @@ fun ReplayYearStories(
                     Box(
                         Modifier
                             .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
                             .padding(end = 20.dp, bottom = 18.dp)
                             .size(44.dp)
                             .clip(CircleShape)
@@ -284,7 +280,6 @@ fun ReplayYearStories(
                         )
                     }
                 }
-            }
         }
     }
 }
@@ -357,7 +352,12 @@ private fun YearChrome(
     still: Boolean = false,
 ) {
     val controls = if (still) Modifier.alpha(0f) else Modifier
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp),
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp).then(controls),
             horizontalArrangement = Arrangement.End,

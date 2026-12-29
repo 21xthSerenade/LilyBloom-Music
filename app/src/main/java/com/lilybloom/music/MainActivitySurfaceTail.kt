@@ -155,7 +155,9 @@ internal fun rememberSurfaceTailState(
             )
         }
     }
-    LaunchedEffect(yearStoryOpen) { if (yearStoryOpen) controller?.pause() }
+    LaunchedEffect(yearStoryOpen, replayStory) {
+        if (yearStoryOpen || replayStory != null) controller?.pause()
+    }
     val replayCards = remember(replay.summary) {
         replay.summary?.takeUnless { it.isEmpty }?.cards(context).orEmpty()
     }

@@ -9,16 +9,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,10 +27,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -59,8 +59,15 @@ import com.lilybloom.music.data.stats.ReplaySummary
 import com.lilybloom.music.ui.player.MeshGradientBackground
 import com.lilybloom.music.ui.player.MeshPalette
 import com.lilybloom.music.ui.player.rememberArtworkColors
+import com.lilybloom.music.ui.replay.year.BestPart
+import com.lilybloom.music.ui.replay.year.BestPartStart
+import com.lilybloom.music.ui.replay.year.BestParts
+import com.lilybloom.music.ui.replay.year.YearClipPlayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** The Replay as a run of full-screen cards you tap through. */
 @Composable
@@ -128,51 +135,67 @@ fun ReplayStories(
     val palette = rememberArtworkColors(artwork).rotated(storyHue(page))
     val accent = storyAccent(palette)
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var muted by remember { mutableStateOf(false) }
+    val clipPlayer = remember { YearClipPlayer(context.applicationContext, scope) }
+    DisposableEffect(clipPlayer) { onDispose { clipPlayer.release() } }
+    LaunchedEffect(muted) { clipPlayer.muted = muted }
+    LaunchedEffect(held, paused) { clipPlayer.hold(held || paused) }
+    val clipStarts = remember { mutableStateMapOf<String, BestPartStart>() }
+    LaunchedEffect(summary) {
+        val songs = pages.mapNotNull { summary.storySong(it) }.distinctBy { it.videoId }
+        val gate = Semaphore(3)
+        songs.forEach { song ->
+            BestParts.known(song.videoId)?.let { clipStarts[song.videoId] = it }
+            launch {
+                if (song.videoId !in clipStarts) {
+                    gate.withPermit {
+                        clipStarts[song.videoId] = BestParts.startFor(context.applicationContext, song)
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(current, summary) {
+        val song = summary.storySong(page)
+        val start = song?.let { clipStarts[it.videoId] ?: BestParts.known(it.videoId) }
+            ?: BestPartStart(BestPart.fallbackMs(0), BestPartStart.Source.FALLBACK)
+        clipPlayer.play(song?.let { clipPlayer.clipFor(it, start.startMs) })
+        pages.getOrNull(current + 1)?.let { nextPage ->
+            delay(1_200L)
+            val nextSong = summary.storySong(nextPage)
+            val nextStart = nextSong?.let { clipStarts[it.videoId] ?: BestParts.known(it.videoId) }
+                ?: BestPartStart(BestPart.fallbackMs(0), BestPartStart.Source.FALLBACK)
+            clipPlayer.prime(nextSong?.let { clipPlayer.clipFor(it, nextStart.startMs) })
+        }
+    }
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
+            .background(Color(0xFF17171A)),
     ) {
-        StoryFrame {
-            Stage(
-                pages = pages,
-                pagerState = pagerState,
-                summary = summary,
-                current = current,
-                progress = progress,
-                onHold = { held = it },
-                onStep = ::step,
-                onClose = onClose,
-                onShare = onShare,
-                palette = palette,
-                accent = accent,
-                reduceMotion = reduceMotion,
-                page = page,
-            )
-        }
+        Stage(
+            pages = pages,
+            pagerState = pagerState,
+            summary = summary,
+            current = current,
+            progress = progress,
+            onHold = { held = it },
+            onStep = ::step,
+            onClose = onClose,
+            onShare = onShare,
+            palette = palette,
+            accent = accent,
+            reduceMotion = reduceMotion,
+            page = page,
+            muted = muted,
+            onMute = { muted = !muted },
+        )
     }
 }
 
-/** Holds a story to 9:16 whatever shape the screen is. */
-@Composable
-internal fun StoryFrame(content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val fitsByWidth = maxWidth / maxHeight < STORY_ASPECT
-        Box(
-            Modifier
-                .then(if (fitsByWidth) Modifier.fillMaxWidth() else Modifier.fillMaxHeight())
-                .aspectRatio(STORY_ASPECT),
-        ) {
-            content()
-        }
-    }
-}
-
-/** The story card itself, inside whatever box [StoryFrame] gave it. */
+/** The full-screen story card. */
 @Composable
 private fun Stage(
     pages: List<ReplayStoryPage>,
@@ -188,6 +211,8 @@ private fun Stage(
     accent: Color,
     reduceMotion: Boolean,
     page: ReplayStoryPage,
+    muted: Boolean,
+    onMute: () -> Unit,
 ) {
     Box(
         Modifier
@@ -235,6 +260,8 @@ private fun Stage(
             current = current,
             progress = progress.value,
             onClose = onClose,
+            muted = muted,
+            onMute = onMute,
         )
     }
 }
@@ -247,9 +274,31 @@ internal fun StoryChrome(
     current: Int,
     progress: Float,
     onClose: () -> Unit,
+    muted: Boolean = false,
+    onMute: (() -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp),
+    ) {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+            if (onMute != null) {
+                Icon(
+                    imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = stringResource(if (muted) R.string.replay_year_unmute else R.string.replay_year_mute),
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                        .clickable(onClick = onMute)
+                        .padding(6.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.close_replay),

@@ -700,7 +700,7 @@ internal suspend fun loadBitmap(
     (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
 }.getOrNull()
 
-/** 9:16, the shape the story cards are held to — see `StoryFrame`. */
+/** 9:16, the share poster's shape; the live story itself is full-screen. */
 internal const val POSTER_W = 1080
 internal const val POSTER_H = 1920
 

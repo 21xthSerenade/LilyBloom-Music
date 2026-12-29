@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -77,6 +79,8 @@ fun YearSlideContent(slide: YearSlide, year: ReplayYear, palette: MeshPalette) {
     Column(
         Modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(horizontal = 22.dp)
             .padding(top = CHROME_HEIGHT + 6.dp, bottom = 72.dp),
     ) {
@@ -122,7 +126,17 @@ internal fun huge(size: TextUnit) = Huge.copy(fontSize = size, lineHeight = size
 /** A line that sets a card up, arriving word by word from the top of the card. */
 @Composable
 internal fun SetupLine(text: String, start: Long = 120) {
-    KineticText(listOf(HeadlineRun(text, bold = true)), start = start, style = Setup)
+    val size = when {
+        text.length > 86 -> 23.sp
+        text.length > 64 -> 26.sp
+        text.length > 46 -> 28.sp
+        else -> 30.sp
+    }
+    KineticText(
+        listOf(HeadlineRun(text, bold = true)),
+        start = start,
+        style = Setup.copy(fontSize = size, lineHeight = size * 1.14f),
+    )
 }
 
 @Composable
