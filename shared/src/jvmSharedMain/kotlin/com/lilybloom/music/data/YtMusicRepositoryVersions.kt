@@ -208,7 +208,8 @@ internal fun selectVideoVersion(
         merged.firstOrNull { it.videoId == candidate.videoId } ?: candidate
     }
     val pairEligible = pair != null && pair.isVideo && pair.isOfficialMusicVideo &&
-        !pair.isOfficialSource && !hasLivePerformancePackaging(pair, target) &&
+        !pair.isOfficialSource &&
+        (!hasLivePerformancePackaging(pair, target) || isPairedLiveAsideOmv(pair, target, wanted)) &&
         !hasNonMvPackaging(pair, wanted) &&
         NON_MV_MARKERS.none { marker -> pair.title.contains(marker, ignoreCase = true) }
     bestOfficialVideoSelection(pool, target)?.let { selection ->
@@ -234,7 +235,9 @@ internal fun selectVideoVersion(
     }
     val fallbackPair = pair ?: return null
     if (!fallbackPair.isVideo || !pair.isOfficialMusicVideo || pair.isOfficialSource ||
-        hasLivePerformancePackaging(fallbackPair, target) || hasNonMvPackaging(fallbackPair, wanted)
+        (hasLivePerformancePackaging(fallbackPair, target) &&
+            !isPairedLiveAsideOmv(fallbackPair, target, wanted)) ||
+        hasNonMvPackaging(fallbackPair, wanted)
     ) {
         return null
     }
@@ -501,6 +504,31 @@ internal fun bestOfficialVideoSelection(
         return selection(it, "marked")
     }
     return null
+}
+
+/**
+ * YouTube's own pair can carry a live-event album aside in its
+ * localized title. The pairing itself is the evidence; search rows
+ * still need the dominant-views rescue above.
+ */
+private fun isPairedLiveAsideOmv(
+    candidate: Song,
+    target: TrackMatcher.Target,
+    wanted: TrackMatcher.TitleParts,
+): Boolean {
+    if (!candidate.isOfficialMusicVideo || candidate.isOfficialSource) return false
+    if (!TrackMatcher.sharesArtist(target.artist, candidate.artist)) return false
+    val drift = driftSecOf(candidate, target) ?: return false
+    if (drift > DOMINANT_VIDEO_DRIFT_LIMIT_SEC) return false
+    return listOf(matchable(candidate).title, candidate.title).any { title ->
+        val got = TrackMatcher.parseTitle(title, candidate.artist)
+        val versionsMatch = wanted.versions.all { it in got.versions } &&
+            (got.versions - wanted.versions).all { it == "live" }
+        versionsMatch &&
+            (got.core == wanted.core ||
+                TrackMatcher.romajiOf(got.core) == TrackMatcher.romajiOf(wanted.core) ||
+                TrackMatcher.isTranslationMatch(wanted, got))
+    }
 }
 
 /** Drift a dominant MV may carry: visual intros and credits, video only. */

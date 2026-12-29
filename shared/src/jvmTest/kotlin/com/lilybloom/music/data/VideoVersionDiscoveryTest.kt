@@ -356,6 +356,36 @@ class VideoVersionDiscoveryTest {
     }
 
     @Test
+    fun pairedLiveAsideOmvWithoutViewsBeatsCoverOnlySearch() {
+        val tabunAudio = yoasobiAudio.copy(
+            videoId = "tabunAudio",
+            title = "たぶん",
+            artist = "YOASOBI",
+            durationText = "4:17",
+            albumName = "THE BOOK",
+        )
+        val pair = candidate(
+            "tabunMv",
+            "たぶん (YOASOBI 5th ANNIVERSARY DOME LIVE 2024 “超現実”) - Haven't",
+            artist = "Yoasobi",
+            duration = "4:24",
+            viewCount = null,
+        )
+        val cover = candidate(
+            "tabunCover",
+            "YOASOBI - Tabun たぶん - Moonatics Cover",
+            artist = "Moonatics",
+            duration = "4:18",
+            viewCount = 101_000L,
+        )
+
+        val selection = selectVideoVersion(pair, listOf(cover), videoTargetOf(tabunAudio))
+
+        assertEquals("tabunMv", selection?.song?.videoId)
+        assertEquals("pair", selection?.source)
+    }
+
+    @Test
     fun yoasobiGeneratedLabelAudioPairsOfficialArtistChannelMv() {
         // Drift past the credit-override window, so only the
         // generated-credit waiver can pair these rows.
