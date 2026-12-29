@@ -116,11 +116,24 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
         return
     }
     if (song.videoId == loadedId) {
-        if (capFor(song.videoId) != loadedCap) load(song.videoId) else startSync()
+        if (shouldReloadSameVideo(
+                playbackState = player?.playbackState,
+                capMatches = capFor(song.videoId) == loadedCap,
+            )
+        ) {
+            load(song.videoId, forceReload = true)
+        } else {
+            startSync()
+        }
         return
     }
     load(song.videoId)
 }
+
+internal fun shouldReloadSameVideo(playbackState: Int?, capMatches: Boolean): Boolean =
+    !capMatches ||
+        playbackState == androidx.media3.common.Player.STATE_IDLE ||
+        playbackState == androidx.media3.common.Player.STATE_ENDED
 
 /**
  * Settings label ceiling: locked 480p in every mode. The mode no

@@ -38,4 +38,17 @@ class PreparedVideoReuseTest {
         assertFalse(canReuse(playbackState = Player.STATE_IDLE))
         assertFalse(canReuse(playbackState = Player.STATE_ENDED))
     }
+
+    @Test
+    fun `same video reloads from idle or ended`() {
+        assertTrue(shouldReloadSameVideo(Player.STATE_IDLE, capMatches = true))
+        assertTrue(shouldReloadSameVideo(Player.STATE_ENDED, capMatches = true))
+    }
+
+    @Test
+    fun `same ready video only syncs when cap still matches`() {
+        assertFalse(shouldReloadSameVideo(Player.STATE_READY, capMatches = true))
+        assertFalse(shouldReloadSameVideo(Player.STATE_BUFFERING, capMatches = true))
+        assertTrue(shouldReloadSameVideo(Player.STATE_READY, capMatches = false))
+    }
 }
