@@ -156,6 +156,10 @@ internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlay
                 return@launch
             }
             if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
+                // A prepared decoder can already hold a frame before this
+                // surface claimed it; seek in place so presentation is
+                // proven by the rendered-frame callback on this surface.
+                exo.seekTo(exo.currentPosition)
                 recordPreparation(
                     VideoReadiness.READY_TO_RENDER,
                     "ready-to-render-poll",
@@ -193,8 +197,8 @@ internal fun MusicVideoEngine.ensurePlayer(context: Context): ExoPlayer = player
 /** A paused decoder handed a new surface draws nothing until asked to. */
 internal fun MusicVideoEngine.repaint() {
     val exo = player ?: return
-    if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE &&
-        _shownVideoId.value == loadedId
+    if (!exo.playWhenReady && exo.playbackState == Player.STATE_READY &&
+        loadedId != null
     ) {
         exo.seekTo(exo.currentPosition)
     }

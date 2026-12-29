@@ -32,7 +32,7 @@ class MusicVideoEngineParityTest {
         assertTrue(text.contains("SEEK_DRIFT_MS = 350L"))
         assertTrue(text.contains("SYNC_EVERY_MS = 100L"))
         assertTrue(text.contains("RELEASE_GRACE_MS = 10_000L"))
-        assertTrue(text.contains("FIRST_FRAME_TIMEOUT_MS = 8_000L"))
+        assertTrue(text.contains("FIRST_FRAME_TIMEOUT_MS = 2_500L"))
         assertTrue(text.contains("BASE_VIDEO_HEIGHT = 480"))
         assertFalse(text.contains("AUTO_HEIGHT"))
         assertTrue(text.contains("MINI_HEIGHT = 144"))

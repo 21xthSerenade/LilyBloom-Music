@@ -348,7 +348,7 @@ object MusicVideoEngine {
     internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             val id = loadedId ?: return
-            confirmRenderedFrame(top(), id, loadGeneration)
+            if (confirmRenderedFrame(top(), id, loadGeneration)) sync()
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -384,6 +384,12 @@ object MusicVideoEngine {
                     "player-ended",
                     "generation=$loadGeneration",
                 )
+            }
+            if (playbackState == Player.STATE_READY) {
+                // Rebuffering freezes the picture while Audio keeps moving.
+                // Correct that drift as soon as frames can land again.
+                lastSeekAt = 0L
+                sync()
             }
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
@@ -429,6 +435,9 @@ object MusicVideoEngine {
     fun retryExplicit(videoId: String) {
         onVideoTap(videoId)
         forgetVerdict(videoId)
+        stepDown.remove(videoId)
+        refused.remove(videoId)
+        removeStreams(videoId)
         refresh(explicitIntent = true)
     }
 
@@ -458,7 +467,7 @@ object MusicVideoEngine {
     internal const val MIN_VIDEO_ASPECT = 1.2f
 
     /** How long a picture gets to land its first frame before the watchdog acts. */
-    internal const val FIRST_FRAME_TIMEOUT_MS = 8_000L
+    internal const val FIRST_FRAME_TIMEOUT_MS = 2_500L
 
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480)

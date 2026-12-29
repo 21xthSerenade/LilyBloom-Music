@@ -262,7 +262,7 @@ internal enum class WatchdogAction {
 }
 
 /** Extensions a progressing buffer may earn before the watchdog acts. */
-internal const val WATCHDOG_MAX_EXTENSIONS = 3
+internal const val WATCHDOG_MAX_EXTENSIONS = 1
 
 /** Buffered growth that counts as progress between watchdog checks. */
 internal const val WATCHDOG_PROGRESS_MS = 250L

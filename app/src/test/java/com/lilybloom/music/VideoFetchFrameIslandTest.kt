@@ -234,7 +234,7 @@ class VideoFetchFrameIslandTest {
         // Extensions are bounded even if progress continues.
         assertEquals(
             WatchdogAction.StepDownCached,
-            watchdogAction(deferred = false, bufferingProgressing = true, extensionsUsed = 3, retries = 0, hasNextCap = true, nextCapCached = true, ladderSize = 2),
+            watchdogAction(deferred = false, bufferingProgressing = true, extensionsUsed = 1, retries = 0, hasNextCap = true, nextCapCached = true, ladderSize = 2),
         )
         assertEquals(
             WatchdogAction.StepDownResolve,
