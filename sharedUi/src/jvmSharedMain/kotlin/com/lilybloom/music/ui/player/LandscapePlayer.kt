@@ -302,7 +302,7 @@ internal fun LandscapeArtwork(
 internal fun LandscapeMainPane(
     compact: Boolean,
     /** "Playing from …", or null where Settings hides it. */
-    caption: PlaybackOriginParts?,
+    caption: String?,
     onOpenCaption: () -> Unit,
     credits: @Composable () -> Unit,
     /** The one-line lyric under the credits; null where synced lyrics are off. */
@@ -320,7 +320,7 @@ internal fun LandscapeMainPane(
     ) {
         if (caption != null) {
             PlaybackOriginCaption(
-                parts = caption,
+                text = caption,
                 onClick = onOpenCaption,
                 modifier = Modifier.padding(vertical = 2.dp),
             )

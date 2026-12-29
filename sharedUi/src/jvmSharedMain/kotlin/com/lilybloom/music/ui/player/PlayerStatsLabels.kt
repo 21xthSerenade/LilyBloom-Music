@@ -80,6 +80,18 @@ internal fun playbackOriginParts(song: Song, playedBy: String?): PlaybackOriginP
     return PlaybackOriginParts(label = label, source = source)
 }
 
+/** "Playing from …", "Played by …" or the radio station on one line. */
+@Composable
+internal fun playbackOriginText(song: Song, playedBy: String?): String =
+    playedBy?.let {
+        stringResource(Res.string.played_by, it)
+    } ?: song.radioName?.let {
+        stringResource(Res.string.playing_radio, it)
+    } ?: stringResource(
+        Res.string.playing_from,
+        song.playbackSource ?: song.albumName ?: stringResource(Res.string.queue),
+    )
+
 /** The two-line caption naming what the player is playing out of. */
 @Composable
 internal fun PlaybackOriginCaption(
@@ -357,4 +369,30 @@ private fun LosslessLabel(
             )
         }
     }
+}
+
+/** The one-line caption Classic keeps above its credits. */
+@Composable
+internal fun PlaybackOriginCaption(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val chrome = LocalPlayerChrome.current
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(
+            shadow = Shadow(
+                color = Color.Black.copy(alpha = 0.55f),
+                offset = Offset(0f, 1f),
+                blurRadius = 4f,
+            ),
+        ),
+        color = Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .additiveChrome(chrome)
+            .clickable(onClick = onClick),
+    )
 }
