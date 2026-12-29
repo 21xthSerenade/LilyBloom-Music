@@ -294,6 +294,8 @@ internal fun DynamicIslandSettingsSection() {
                 },
                 valueRange = DynamicIslandPreferences.MIN_SIZE..DynamicIslandPreferences.MAX_SIZE,
                 steps = 8,
+                centeredNeutralValue = 1f,
+                valueStep = 0.05f,
             )
             RowDivider()
             SettingsRow(

@@ -133,6 +133,8 @@ internal fun IslandStateStyleGroup(
             valueRange = DynamicIslandPreferences.MIN_WIDTH_ADJUST..
                 DynamicIslandPreferences.MAX_WIDTH_ADJUST,
             steps = 47,
+            centeredNeutralValue = 0f,
+            valueStep = 3f,
         )
         SliderRow(
             icon = SfIcons.Fullscreen,
@@ -143,6 +145,8 @@ internal fun IslandStateStyleGroup(
             valueRange = DynamicIslandPreferences.MIN_HEIGHT_ADJUST..
                 DynamicIslandPreferences.MAX_HEIGHT_ADJUST,
             steps = 37,
+            centeredNeutralValue = 0f,
+            valueStep = 2f,
         )
         SliderRow(
             icon = SfIcons.Appearance,
@@ -166,6 +170,8 @@ internal fun IslandStateStyleGroup(
             valueRange = DynamicIslandPreferences.MIN_CAL_OFFSET_X..
                 DynamicIslandPreferences.MAX_CAL_OFFSET_X,
             steps = 63,
+            centeredNeutralValue = 0f,
+            valueStep = 1f,
         )
         SliderRow(
             icon = SfIcons.Tune,
@@ -176,6 +182,8 @@ internal fun IslandStateStyleGroup(
             valueRange = DynamicIslandPreferences.MIN_CAL_OFFSET_Y..
                 DynamicIslandPreferences.MAX_CAL_OFFSET_Y,
             steps = 39,
+            centeredNeutralValue = 0f,
+            valueStep = 1f,
         )
         SliderRow(
             icon = SfIcons.Gradient,

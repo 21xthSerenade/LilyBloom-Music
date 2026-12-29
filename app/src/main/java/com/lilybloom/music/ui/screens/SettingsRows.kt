@@ -37,6 +37,8 @@ import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.PillSegmentedControl
 import com.lilybloom.music.ui.components.isGlassSupported
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Whether the [SettingsSubRow] being drawn is a row of its own. */
 internal val LocalSubRowStandalone = staticCompositionLocalOf { false }
@@ -135,6 +137,8 @@ internal fun SliderRow(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
     subtitle: String? = null,
+    centeredNeutralValue: Float? = null,
+    valueStep: Float? = null,
 ) {
     Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 12.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,15 +183,54 @@ internal fun SliderRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        LiquidBubbleSlider(
-            value = sliderValue,
-            onValueChange = onSliderValue,
-            valueRange = valueRange,
-            steps = steps,
-            bubbleLabel = value,
-            zeroValue = if (valueRange.start < 0f && valueRange.endInclusive > 0f) 0f else null,
-            modifier = Modifier.padding(start = ICON_TILE + ICON_GAP),
-        )
+        val neutral = centeredNeutralValue?.takeIf {
+            it > valueRange.start && it < valueRange.endInclusive
+        }
+        if (neutral == null) {
+            LiquidBubbleSlider(
+                value = sliderValue,
+                onValueChange = onSliderValue,
+                valueRange = valueRange,
+                steps = steps,
+                bubbleLabel = value,
+                zeroValue = if (valueRange.start < 0f && valueRange.endInclusive > 0f) 0f else null,
+                modifier = Modifier.padding(start = ICON_TILE + ICON_GAP),
+            )
+        } else {
+            // Piecewise mapping keeps the neutral value at the physical centre
+            // without changing the real minimum or maximum.
+            fun toNormalised(raw: Float): Float = when {
+                raw < neutral -> (raw - neutral) / (neutral - valueRange.start)
+                raw > neutral -> (raw - neutral) / (valueRange.endInclusive - neutral)
+                else -> 0f
+            }
+            fun fromNormalised(normalised: Float): Float {
+                val raw = when {
+                    normalised < 0f -> neutral + normalised * (neutral - valueRange.start)
+                    normalised > 0f -> neutral + normalised * (valueRange.endInclusive - neutral)
+                    else -> neutral
+                }
+                val step = valueStep?.takeIf { it > 0f }
+                val snapped = if (step == null) {
+                    raw
+                } else {
+                    neutral + ((raw - neutral) / step).roundToInt() * step
+                }
+                return snapped.coerceIn(valueRange.start, valueRange.endInclusive)
+            }
+            LiquidBubbleSlider(
+                value = toNormalised(sliderValue.coerceIn(valueRange.start, valueRange.endInclusive)),
+                onValueChange = { normalised ->
+                    val caught = if (abs(normalised) < 0.02f) 0f else normalised
+                    onSliderValue(fromNormalised(caught))
+                },
+                valueRange = -1f..1f,
+                steps = 0,
+                bubbleLabel = value,
+                zeroValue = 0f,
+                modifier = Modifier.padding(start = ICON_TILE + ICON_GAP),
+            )
+        }
     }
 }
 
