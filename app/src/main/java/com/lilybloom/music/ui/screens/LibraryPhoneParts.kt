@@ -196,7 +196,7 @@ fun LibraryReplayEntry(
             memberSince = memberSince,
             onCardClick = onOpenReplay,
             modifier = Modifier.padding(vertical = 6.dp),
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            carousel = true,
         )
     }
 }

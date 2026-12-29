@@ -1,6 +1,14 @@
 package com.lilybloom.music.ui.replay
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -55,6 +65,7 @@ fun ReplayCreditCard(
     memberSince: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    laminated: Boolean = false,
 ) {
     val palette = rememberArtworkColors(artworkUrl)
     Box(
@@ -159,7 +170,80 @@ fun ReplayCreditCard(
                 }
             }
         }
+        if (laminated) {
+            LaminatedCardShine(
+                phaseOffsetMs = (label.hashCode() and 0x7fffffff) % 900,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
+}
+
+/** Repeated diagonal glare over a laminated Replay card. */
+@Composable
+private fun LaminatedCardShine(phaseOffsetMs: Int, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "replayLaminatedShine")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+            initialStartOffset = StartOffset(phaseOffsetMs),
+        ),
+        label = "replayLaminatedShineProgress",
+    )
+    Box(
+        modifier
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.42f),
+                        Color.White.copy(alpha = 0.10f),
+                        Color.White.copy(alpha = 0.24f),
+                    ),
+                ),
+                shape = CardShape,
+            )
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val reflection = Brush.linearGradient(
+                    0f to Color.White.copy(alpha = 0.10f),
+                    0.35f to Color.White.copy(alpha = 0.03f),
+                    0.62f to Color.Transparent,
+                    start = Offset.Zero,
+                    end = Offset(w, h),
+                )
+                val iridescence = Brush.linearGradient(
+                    0f to Color(0xFF7DE8FF).copy(alpha = 0.045f),
+                    0.5f to Color.Transparent,
+                    1f to Color(0xFFFF9DE2).copy(alpha = 0.04f),
+                    start = Offset(w, 0f),
+                    end = Offset(0f, h),
+                )
+                onDrawBehind {
+                    drawRect(reflection)
+                    drawRect(iridescence)
+                    // Sweep for the first part of each cycle, then rest.
+                    val sweep = (progress / 0.38f).coerceIn(0f, 1f)
+                    if (progress < 0.38f) {
+                        val center = -0.55f * w + sweep * 2.1f * w
+                        val band = Brush.linearGradient(
+                            0f to Color.Transparent,
+                            0.38f to Color.White.copy(alpha = 0.05f),
+                            0.5f to Color.White.copy(alpha = 0.18f),
+                            0.56f to Color.White.copy(alpha = 0.08f),
+                            0.72f to Color.Transparent,
+                            start = Offset(center - 0.5f * w, h),
+                            end = Offset(center + 0.5f * w, 0f),
+                        )
+                        drawRect(brush = band)
+                    }
+                }
+            },
+    )
 }
 
 /** A line pressed into the card rather than printed on it. */

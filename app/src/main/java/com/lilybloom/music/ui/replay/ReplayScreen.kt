@@ -8,6 +8,15 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -292,7 +301,12 @@ internal fun ReplayCardRow(
     onCardClick: (ReplayStoryPage) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
+    carousel: Boolean = false,
 ) {
+    if (carousel) {
+        ReplayCardCarousel(cards, holder, memberSince, onCardClick, modifier)
+        return
+    }
     val rowState = rememberLazyListState()
     LazyRow(
         modifier = modifier,
@@ -312,6 +326,88 @@ internal fun ReplayCardRow(
                 onClick = { onCardClick(card.page) },
                 modifier = Modifier.width(300.dp),
             )
+        }
+    }
+}
+
+/** Library carousel: one card in front, neighbours behind it, looping either way. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReplayCardCarousel(
+    cards: List<ReplayHeroCard>,
+    holder: String,
+    memberSince: String?,
+    onCardClick: (ReplayStoryPage) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (cards.isEmpty()) return
+    val repeats = 1000
+    val initialPage = cards.size * (repeats / 2)
+    val pagerState = rememberPagerState(
+        initialPage = initialPage,
+        pageCount = { cards.size * repeats },
+    )
+    val scope = rememberCoroutineScope()
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val cardWidth = minOf(maxWidth * 0.66f, 340.dp)
+        val cardHeight = cardWidth / 1.586f
+        val step = cardWidth * 0.64f
+        val density = LocalDensity.current
+        val pullPx = with(density) { (step - cardWidth).toPx() }
+        val dropPx = with(density) { 10.dp.toPx() }
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = (maxWidth - cardWidth) / 2),
+            beyondViewportPageCount = 2,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(cardHeight + 24.dp),
+        ) { page ->
+            val card = cards[page % cards.size]
+            fun offset(): Float =
+                page - (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(-abs(page - pagerState.currentPage).toFloat()),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                ReplayCreditCard(
+                    label = card.label,
+                    value = card.value,
+                    detail = card.detail,
+                    artworkUrl = card.artworkUrl,
+                    holder = holder,
+                    memberSince = memberSince,
+                    onClick = {
+                        if (abs(offset()) < 0.5f) {
+                            onCardClick(card.page)
+                        } else {
+                            scope.launch { pagerState.animateScrollToPage(page) }
+                        }
+                    },
+                    laminated = true,
+                    modifier = Modifier
+                        .width(cardWidth)
+                        .graphicsLayer {
+                            val distance = abs(offset())
+                            val scale = when {
+                                distance <= 1f -> 1f - 0.10f * distance
+                                distance <= 2f -> 0.90f - 0.10f * (distance - 1f)
+                                else -> (0.80f - 0.08f * (distance - 2f)).coerceAtLeast(0.64f)
+                            }
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offset() * pullPx
+                            translationY = minOf(distance, 2f) * dropPx
+                            alpha = when {
+                                distance <= 1f -> 1f - 0.28f * distance
+                                distance <= 2f -> 0.72f - 0.27f * (distance - 1f)
+                                else -> 0.45f
+                            }
+                        },
+                )
+            }
         }
     }
 }
