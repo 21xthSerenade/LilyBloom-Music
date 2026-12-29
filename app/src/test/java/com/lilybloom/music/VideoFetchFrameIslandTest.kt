@@ -6,6 +6,8 @@ import com.lilybloom.music.island.islandPlayerSuppressed
 import com.lilybloom.music.playback.pendingSwapLanded
 import com.lilybloom.music.playback.versionAlignmentBlocksSwap
 import com.lilybloom.music.ui.player.WatchdogAction
+import com.lilybloom.music.ui.player.VideoLiveness
+import com.lilybloom.music.ui.player.classifyVideoLiveness
 import com.lilybloom.music.ui.player.watchdogAction
 import com.lilybloom.music.ui.player.FirstFrameGate
 import com.lilybloom.music.ui.player.SingleFlight
@@ -245,6 +247,58 @@ class VideoFetchFrameIslandTest {
         assertEquals(
             WatchdogAction.GiveUp,
             watchdogAction(false, 0, 1, hasNextCap = false, nextCapCached = false, ladderSize = 2),
+        )
+    }
+
+    @Test
+    fun `watchdog defers during pause or musical hold without recovery`() {
+        assertEquals(
+            WatchdogAction.Defer,
+            watchdogAction(
+                deferred = true,
+                bufferingProgressing = false,
+                extensionsUsed = 3,
+                retries = 2,
+                hasNextCap = false,
+                nextCapCached = false,
+                ladderSize = 2,
+            ),
+        )
+        assertEquals(
+            VideoLiveness.PausedOrHold,
+            classifyVideoLiveness(3, false, 0L, true, false, true, 0L, false),
+        )
+        assertEquals(
+            VideoLiveness.PausedOrHold,
+            classifyVideoLiveness(3, true, 500L, true, false, true, 0L, false),
+        )
+    }
+
+    @Test
+    fun `video liveness separates surface decoder and presentation stalls`() {
+        assertEquals(
+            VideoLiveness.SurfaceUnavailable,
+            classifyVideoLiveness(3, true, 0L, false, false, true, 2_000L, false),
+        )
+        assertEquals(
+            VideoLiveness.BufferingProgress,
+            classifyVideoLiveness(2, true, 0L, true, true, false, 0L, false),
+        )
+        assertEquals(
+            VideoLiveness.BufferingStalled,
+            classifyVideoLiveness(2, true, 0L, true, false, false, 0L, false),
+        )
+        assertEquals(
+            VideoLiveness.ReadyNoDecoder,
+            classifyVideoLiveness(3, true, 0L, true, false, false, 0L, false),
+        )
+        assertEquals(
+            VideoLiveness.PositionAdvancingNoPresentation,
+            classifyVideoLiveness(3, true, 0L, true, false, true, 2_000L, false),
+        )
+        assertEquals(
+            VideoLiveness.DecoderNoFrame,
+            classifyVideoLiveness(3, true, 0L, true, false, true, 0L, false),
         )
     }
 

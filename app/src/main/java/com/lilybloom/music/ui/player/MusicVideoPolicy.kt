@@ -34,13 +34,20 @@ internal fun MusicVideoEngine.diag(videoId: String, stage: String, detail: Strin
         append(" cap=").append(loadedCap).append("p")
         append(" tried=").append(triedFormats.toString())
         append("\nwatchdogTimeoutMs=").append(FIRST_FRAME_TIMEOUT_MS)
-        append(" surfaces=").append(surfaces.map { it.priority }.toString())
+        append(" surfaces=").append(surfaces.map { "${it.priority}@${it.generation}" }.toString())
         append(" frameOnSurface=").append(_frameOn.value != null)
+        append(" frameOnTop=").append(_frameOn.value === top())
+        append(" loadGeneration=").append(loadGeneration)
+        append(" sourceGeneration=").append(sourceGeneration)
         append("\nprofile=").append(loadedProfile)
         append(" mime=").append(loadedMime)
         append(" height=").append(loadedHeight)
         append(" decoder=").append(decoderName)
-        append("\ndecoderState=").append(exo?.playbackState ?: -1)
+        append("\nplayerState=").append(exo?.playbackState ?: -1)
+        append(" positionMs=").append(exo?.currentPosition ?: -1L)
+        append(" audioPositionMs=").append(audioPositionMs())
+        append(" audioPlaying=").append(audioIsPlaying())
+        append(" musicalHoldMs=").append(musicalHoldMs())
         append(" playWhenReady=").append(exo?.playWhenReady)
         append(" bufferedMs=").append(exo?.bufferedPosition ?: -1L)
         append(" bufferedDurationMs=").append(exo?.totalBufferedDuration ?: -1L)
@@ -199,8 +206,46 @@ internal fun MusicVideoEngine.isRefusal(error: PlaybackException): Boolean =
         .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
         .any { it.responseCode in REFUSAL_CODES }
 
+internal enum class VideoLiveness {
+    PausedOrHold,
+    SurfaceUnavailable,
+    BufferingProgress,
+    BufferingStalled,
+    ReadyNoDecoder,
+    DecoderNoFrame,
+    PositionAdvancingNoPresentation,
+    IdleEndedOrError,
+}
+
+internal fun classifyVideoLiveness(
+    playbackState: Int?,
+    audioPlaying: Boolean,
+    musicalHoldMs: Long,
+    surfaceAvailable: Boolean,
+    bufferingProgressing: Boolean,
+    decoderInitialized: Boolean,
+    positionAdvancedMs: Long,
+    firstFrameConfirmed: Boolean,
+): VideoLiveness = when {
+    !audioPlaying || musicalHoldMs > 0L -> VideoLiveness.PausedOrHold
+    !surfaceAvailable -> VideoLiveness.SurfaceUnavailable
+    playbackState == null ||
+        playbackState == androidx.media3.common.Player.STATE_IDLE ||
+        playbackState == androidx.media3.common.Player.STATE_ENDED ->
+        VideoLiveness.IdleEndedOrError
+    playbackState == androidx.media3.common.Player.STATE_BUFFERING ->
+        if (bufferingProgressing) VideoLiveness.BufferingProgress
+        else VideoLiveness.BufferingStalled
+    !decoderInitialized -> VideoLiveness.ReadyNoDecoder
+    !firstFrameConfirmed && positionAdvancedMs >= 1_000L ->
+        VideoLiveness.PositionAdvancingNoPresentation
+    else -> VideoLiveness.DecoderNoFrame
+}
+
 /** What the first-frame watchdog does when its wait expires. */
 internal enum class WatchdogAction {
+    /** Pause or musical hold: observe again without spending recovery. */
+    Defer,
     /** Buffering is progressing: keep the valid stream, wait again. */
     Wait,
 
@@ -232,6 +277,7 @@ internal fun usableBufferProgress(
 }
 
 internal fun watchdogAction(
+    deferred: Boolean = false,
     bufferingProgressing: Boolean,
     extensionsUsed: Int,
     retries: Int,
@@ -239,6 +285,7 @@ internal fun watchdogAction(
     nextCapCached: Boolean,
     ladderSize: Int,
 ): WatchdogAction = when {
+    deferred -> WatchdogAction.Defer
     bufferingProgressing && extensionsUsed < WATCHDOG_MAX_EXTENSIONS ->
         WatchdogAction.Wait
     retries < ladderSize && hasNextCap ->

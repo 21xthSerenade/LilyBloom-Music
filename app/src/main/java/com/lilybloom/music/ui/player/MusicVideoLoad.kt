@@ -427,6 +427,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
     watchdogJob?.cancel()
     watchdogJob = scope.launch {
         var previousBuffered = player?.bufferedPosition ?: 0L
+        var previousPosition = player?.currentPosition ?: 0L
         var extensions = 0
         while (true) {
             delay(FIRST_FRAME_TIMEOUT_MS)
@@ -441,7 +442,19 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
             val progressing = usableBufferProgress(previousBuffered, buffered, bufferedDuration)
             val retries = watchdogRetried[videoId] ?: 0
             val nextCap = LADDER.firstOrNull { it < loadedCap }
+            val position = player?.currentPosition ?: 0L
+            val liveness = classifyVideoLiveness(
+                playbackState = player?.playbackState,
+                audioPlaying = audioIsPlaying(),
+                musicalHoldMs = musicalHoldMs(),
+                surfaceAvailable = top()?.isAvailable == true,
+                bufferingProgressing = progressing,
+                decoderInitialized = decoderName != null,
+                positionAdvancedMs = position - previousPosition,
+                firstFrameConfirmed = firstFrameGate.isConfirmed(generation),
+            )
             val action = watchdogAction(
+                deferred = liveness == VideoLiveness.PausedOrHold,
                 bufferingProgressing = progressing,
                 extensionsUsed = extensions,
                 retries = retries,
@@ -453,7 +466,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
             recordPreparation(
                 VideoReadiness.BUFFERING,
                 "watchdog-timeout",
-                "action=$action bufferedMs=$buffered previousMs=$previousBuffered bufferedDurationMs=$bufferedDuration usable=$progressing extensions=$extensions",
+                "action=$action liveness=$liveness state=${player?.playbackState} playWhenReady=${player?.playWhenReady} isPlaying=${player?.isPlaying} positionMs=$position positionDeltaMs=${position - previousPosition} audioPositionMs=${audioPositionMs()} audioPlaying=${audioIsPlaying()} holdMs=${musicalHoldMs()} surfaceGeneration=${topSurface()?.generation} surfaceAvailable=${top()?.isAvailable} surfaceSize=${top()?.width}x${top()?.height} frameOnTop=${_frameOn.value === top()} decoder=$decoderName videoSize=${player?.videoSize?.width}x${player?.videoSize?.height} bufferedMs=$buffered previousMs=$previousBuffered bufferedDurationMs=$bufferedDuration usable=$progressing extensions=$extensions retries=$retries",
                 officialVideoId = videoId,
             )
             diag(
@@ -463,9 +476,14 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                     "exoState=${player?.playbackState} stage=$loadStage",
             )
             when (action) {
+                WatchdogAction.Defer -> {
+                    previousBuffered = buffered
+                    previousPosition = position
+                }
                 WatchdogAction.Wait -> {
                     extensions++
                     previousBuffered = buffered
+                    previousPosition = position
                     TrackLog.d(
                         TAG,
                         "video: buffering progressing; keeping stream, waiting again",
@@ -577,6 +595,8 @@ internal fun MusicVideoEngine.unload() {
     loadedStream = null
     loadedProfile = null
     loadedCap = 0
+    firstFrameAtMs = 0L
+    decoderName = null
     _shownVideoId.value = null
     _frameOn.value = null
     _aspect.value = 16f / 9f

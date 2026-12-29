@@ -80,9 +80,10 @@ object MusicVideoEngine {
     internal var firstFrameAtMs = 0L
     internal var syncSettledGeneration = -1
     internal var preparationDowngradeJob: Job? = null
-    internal class Surface(val view: TextureView, val priority: Int)
+    internal class Surface(val view: TextureView, val priority: Int, val generation: Int)
 
     internal val surfaces = ArrayList<Surface>()
+    internal var surfaceGeneration = 0
 
     /** The video loaded (or loading) into [player]. */
     internal var loadedId: String? = null
@@ -311,6 +312,35 @@ object MusicVideoEngine {
                     officialVideoId = it,
                 )
                 diag(it, "decoder-init", "decoder=$decoderName initMs=$initializationDurationMs")
+            }
+        }
+
+        override fun onVideoDecoderReleased(
+            eventTime: AnalyticsListener.EventTime,
+            decoderName: String,
+        ) {
+            loadedId?.let {
+                recordPreparation(
+                    _preparation.value.readiness,
+                    "decoder-released",
+                    "decoder=$decoderName generation=$loadGeneration surfaceGeneration=${topSurface()?.generation}",
+                    officialVideoId = it,
+                )
+            }
+        }
+
+        override fun onDroppedVideoFrames(
+            eventTime: AnalyticsListener.EventTime,
+            droppedFrames: Int,
+            elapsedMs: Long,
+        ) {
+            loadedId?.let {
+                recordPreparation(
+                    _preparation.value.readiness,
+                    "dropped-video-frames",
+                    "dropped=$droppedFrames elapsedMs=$elapsedMs generation=$loadGeneration",
+                    officialVideoId = it,
+                )
             }
         }
     }

@@ -11,14 +11,17 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal fun MusicVideoEngine.top(): TextureView? =
-    surfaces.lastOrNull { s -> surfaces.none { it.priority > s.priority } }?.view
+internal fun MusicVideoEngine.topSurface(): MusicVideoEngine.Surface? =
+    surfaces.lastOrNull { s -> surfaces.none { it.priority > s.priority } }
+
+internal fun MusicVideoEngine.top(): TextureView? = topSurface()?.view
 
 /** Puts the picture on [view] until the returned release is called. */
 internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Unit {
     releaseJob?.cancel()
     surfaces.removeAll { it.view === view }
-    surfaces += MusicVideoEngine.Surface(view, priority)
+    val surface = MusicVideoEngine.Surface(view, priority, ++surfaceGeneration)
+    surfaces += surface
     val app = view.context.applicationContext
     if (prefs == null) {
         prefs = app.getSharedPreferences("music_video", Context.MODE_PRIVATE).also { stored ->
@@ -34,7 +37,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
             _preparation.value.readiness
         },
         "surface-attached",
-        "priority=$priority state=${exo.playbackState}",
+        "priority=$priority surfaceGeneration=${surface.generation} available=${view.isAvailable} size=${view.width}x${view.height} state=${exo.playbackState} positionMs=${exo.currentPosition} bufferedMs=${exo.bufferedPosition}",
     )
     if (top() === view) {
         _frameOn.value = null
@@ -48,7 +51,7 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         recordPreparation(
             _preparation.value.readiness,
             "surface-detached",
-            "priority=$priority",
+            "priority=$priority surfaceGeneration=${surface.generation} available=${view.isAvailable}",
         )
         val wasTop = top() === view
         surfaces.removeAll { it.view === view }
@@ -119,7 +122,7 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     recordPreparation(
         VideoReadiness.FIRST_FRAME_RENDERED,
         "first-frame-rendered",
-        "generation=$generation",
+        "generation=$generation surfaceGeneration=${topSurface()?.generation} frameOnTop=${_frameOn.value === top()} positionMs=${player?.currentPosition} bufferedMs=${player?.bufferedPosition}",
         officialVideoId = id,
     )
     oneTimeFirstFrame()
