@@ -305,7 +305,7 @@ per room. Moving between Cloudflare, Render, Oracle, or a VPS only changes the
 server address the app points at; rooms and chat history are in-memory room
 state and do not migrate.
 
-## Deploying to Oracle Cloud (Always Free)
+## Deploying to a VPS or Oracle Cloud
 
 This is what runs `https://api.lilybloom.kushagrasingh.in`: one Always Free
 `VM.Standard.E2.1.Micro` (1 OCPU, 1 GB) on Ubuntu 24.04 in ap-mumbai-1, with
@@ -330,6 +330,13 @@ Caddy in front for HTTPS and WebSockets. Files are in `deploy/`.
    opens 80/443 in the VM's own iptables. Oracle's Ubuntu images carry a REJECT
    rule besides the security list, so both have to be opened. Re-run the same
    command to deploy a new build.
+
+The same setup works on an ordinary Ubuntu/Debian VPS: point the domain's
+`A` record at the VPS public IPv4 address, open TCP 80 and 443 in the
+provider firewall, copy `backend/` to the VPS, and run the install command
+with your domain. Caddy obtains the HTTPS certificate and proxies WebSockets
+to the Go server on port 8000. The address to paste into LilyBloom under
+**Use your own server** is then `https://<domain>`.
 
 Check it with `curl https://<domain>/healthz`. Logs are in
 `journalctl -u lilybloom-jam` and `journalctl -u caddy`.
