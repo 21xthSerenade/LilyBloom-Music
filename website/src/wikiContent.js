@@ -147,6 +147,29 @@ export const CHAPTERS = [
   ]
 },
 {
+  id:'listen-together', img:null,
+  title:{en:'Listen Together and your own server',id:'Listen Together dan server sendiri',ja:'Listen Togetherと自分のサーバー'},
+  intro:{en:'Listen in sync with friends through a party code, invite link, or QR code. The party server coordinates the room; each phone still streams its own audio.',id:'Dengar sinkron bareng teman lewat kode party, link undangan, atau QR code. Server party mengoordinasikan room; tiap HP tetap streaming audionya sendiri.',ja:'パーティコード、招待リンク、QRコードで友達と同期再生できます。パーティサーバーはルームを調整し、各スマホが自分の音声をストリーミングします。'},
+  sections:[
+    S({en:'Create or join a party',id:'Buat atau ikut party',ja:'パーティを作成・参加'},
+      {en:'Open Listen Together and create a party to get a six-character code, or join with a code from a friend. The room shares playback, queue, chat, reactions, and host or co-host controls. Rooms on the official LilyBloom server hold up to 30 members; the number of rooms is not capped.',id:'Buka Listen Together lalu buat party untuk mendapat kode enam karakter, atau ikut memakai kode dari teman. Room berbagi playback, queue, chat, reaksi, dan kontrol host atau co-host. Room di server resmi LilyBloom menampung sampai 30 member; jumlah room tidak dibatasi.',ja:'Listen Togetherを開いてパーティを作成すると6文字コードが発行されます。友達のコードで参加もできます。ルームでは再生、キュー、チャット、リアクション、ホスト／共同ホスト操作を共有します。公式LilyBloomサーバーのルームは最大30人で、ルーム数に上限はありません。'},
+      {en:[],id:[],ja:[]}),
+    S({en:'Code, invite link, and QR code',id:'Kode, link undangan, dan QR code',ja:'コード・招待リンク・QRコード'},
+      {en:'A six-character code only names a room on one server. It works by itself when everyone is already pointed at that same server. An invite link and its QR code also carry the server address, so they can guide a friend to the right server before joining. For a self-hosted room, share the link or QR code.',id:'Kode enam karakter hanya menamai room di satu server. Kode itu cukup kalau semua orang sudah diarahkan ke server yang sama. Link undangan dan QR code-nya juga membawa alamat server, jadi bisa mengarahkan teman ke server yang benar sebelum bergabung. Untuk room server mandiri, bagikan link atau QR code.',ja:'6文字コードは1つのサーバー上のルーム名だけです。全員が同じサーバーを向いていればコードだけで使えます。招待リンクとQRコードにはサーバーアドレスも含まれるため、参加前に正しいサーバーへ案内できます。セルフホストのルームではリンクかQRコードを共有してください。'},
+      {en:[],id:[],ja:[]}),
+    S({en:'Use your own server',id:'Pakai server sendiri',ja:'自分のサーバーを使う'},
+      {en:'Deploy the Listen Together backend first; deployment gives you its public HTTPS URL. In LilyBloom, open Listen Together, tap Use your own server, paste that root URL, tap Test, then Save. When the status says it is connected to the custom server, create the party. A self-hosted server has no per-room member limit unless its operator configures one.',id:'Deploy backend Listen Together dulu; hasil deploy memberi URL HTTPS publiknya. Di LilyBloom, buka Listen Together, tekan Pakai server sendiri, tempel URL root itu, tekan Uji, lalu Simpan. Saat statusnya terhubung ke server kustom, buat party-nya. Server mandiri tidak membatasi member per room kecuali pemiliknya memasang batas sendiri.',ja:'まずListen Togetherバックエンドをデプロイすると、公開HTTPS URLが得られます。LilyBloomでListen Togetherを開き、「自分のサーバーを使う」をタップしてルートURLを貼り、テストして保存します。カスタムサーバー接続済みと表示されたらパーティを作成してください。セルフホストサーバーは、運営者が上限を設定しない限りルーム人数無制限です。'},
+      {en:['If the app says the custom server is unreachable and it is using the default fallback, do not create the room yet if it must stay self-hosted. Fix the server first, because a fallback room is created on the official server and its 30-member limit applies.','Remove the custom server while you are not in a party to return to the official LilyBloom server.'],
+       id:['Kalau aplikasi bilang server kustom tidak terjangkau dan memakai cadangan bawaan, jangan buat room dulu kalau room harus tetap di server mandiri. Perbaiki servernya dulu, karena room cadangan dibuat di server resmi dan batas 30 member berlaku.','Hapus server kustom saat tidak sedang berada di party untuk kembali ke server resmi LilyBloom.'],
+       ja:['カスタムサーバーに到達できずデフォルトへフォールバックしていると表示された場合、セルフホスト必須ならまだルームを作成しないでください。フォールバックルームは公式サーバーに作られ、30人上限が適用されます。','パーティ外でカスタムサーバーを削除すると、公式LilyBloomサーバーに戻ります。']}),
+    S({en:'Self-host on Cloudflare or a VPS',id:'Self-host di Cloudflare atau VPS',ja:'CloudflareまたはVPSでセルフホスト'},
+      {en:'On Cloudflare, deploy the Worker in backend/cloudflare with the self-host example configuration, set JAM_PUBLIC_ORIGIN to the exact workers.dev or custom-domain URL, and deploy again. On a VPS, point a domain to the VPS, open ports 80 and 443, copy backend/ to the server, and run the provided setup script with that domain; Caddy provides HTTPS and WebSocket proxying. The resulting https://your-domain address is what you paste into the app.',id:'Di Cloudflare, deploy Worker di backend/cloudflare memakai contoh konfigurasi self-host, atur JAM_PUBLIC_ORIGIN ke URL workers.dev atau domain sendiri yang persis, lalu deploy lagi. Di VPS, arahkan domain ke VPS, buka port 80 dan 443, salin backend/ ke server, lalu jalankan script setup yang disediakan dengan domain itu; Caddy menyediakan HTTPS dan proxy WebSocket. Alamat https://domain-kamu yang dihasilkan itulah yang ditempel ke aplikasi.',ja:'Cloudflareでは、backend/cloudflareのWorkerをセルフホスト用サンプル設定でデプロイし、JAM_PUBLIC_ORIGINを正確なworkers.devまたはカスタムドメインURLに設定して再デプロイします。VPSではドメインをVPSへ向け、80と443番ポートを開き、backend/をコピーして付属セットアップスクリプトをそのドメインで実行します。CaddyがHTTPSとWebSocketプロキシを提供します。得られたhttps://your-domainをアプリへ貼り付けます。'},
+      {en:['Full operator instructions live in backend/README.md in the repository.','A VPS room lives in backend memory, so restarting the service or VPS ends active rooms.'],
+       id:['Petunjuk lengkap untuk operator ada di backend/README.md di repository.','Room VPS hidup di memori backend, jadi restart service atau VPS mengakhiri room aktif.'],
+       ja:['運営者向けの完全な手順はリポジトリのbackend/README.mdにあります。','VPSのルームはバックエンドメモリ上にあるため、サービスやVPSを再起動するとアクティブなルームは終了します。']})
+  ]
+},
+{
   id:'audio', img:'feature-equalizer-widget', cap:{en:'Equalizer',id:'Equalizer',ja:'イコライザー'},
   title:{en:'Equalizer, audio, recognize',id:'Equalizer, audio, kenali lagu',ja:'イコライザー・オーディオ・曲認識'},
   intro:{en:'Shape the sound honestly, no inflated “lossless streaming” claims, just real controls and real format information.',id:'Bentuk suaranya dengan jujur, tanpa klaim “streaming lossless” yang dibesar-besarkan, hanya kontrol beneran dan info format beneran.',ja:'音を正直に整えます。「ロスレスストリーミング」のような誇張はなし。本物のコントロールと本物のフォーマット情報だけ。'},
@@ -329,6 +352,20 @@ appearance: [
  {en:'What it is for: a gentle record of your listening habit, minutes, top songs, and a 9-level daily streak. Why levels: a streak you can grow feels better than a counter that only punishes missing a day. How: just listen; the streak updates from real playback. Limit: stats live on the device and account, so a fresh install starts fresh unless your account history carries over.',
   id:'Buat apa: catatan lembut kebiasaan dengarmu, menit, lagu teratas, dan streak harian 9 level. Kenapa level: streak yang bisa tumbuh terasa lebih baik daripada penghitung yang hanya menghukum hari terlewat. Caranya: dengarkan saja; streak update dari pemutaran beneran. Batas: statistik hidup di perangkat dan akun, jadi install baru mulai baru kecuali riwayat akunmu terbawa.',
   ja:'何のためか: 再生習慣の優しい記録です。時間、トップ曲、9段階の毎日ストリーク。レベルの理由は、育てられるストリークの方が、休んだ日を罰するだけのカウンターより気持ちいいから。方法: 聞くだけで、実際の再生から更新されます。制限: 統計は端末とアカウントにあるため、新規インストールは、アカウント履歴が引き継がれない限り最初からです。'}
+],
+"listen-together": [
+ {en:'The server does not relay music. It coordinates the code, members, current track, playback position, queue, chat, reactions, votes, and host controls while every phone streams from its own source.',
+  id:'Server tidak meneruskan musik. Dia mengoordinasikan kode, member, lagu saat ini, posisi playback, queue, chat, reaksi, vote, dan kontrol host sementara tiap HP streaming dari sumbernya sendiri.',
+  ja:'サーバーは音楽を中継しません。コード、メンバー、現在の曲、再生位置、キュー、チャット、リアクション、投票、ホスト操作を調整し、各スマホは自分のソースからストリーミングします。'},
+ {en:'The same six-character code can exist on different servers at the same time. Without a server address in the invite, the app can only search the server it is currently pointed at.',
+  id:'Kode enam karakter yang sama bisa ada di server berbeda pada saat bersamaan. Tanpa alamat server di undangan, aplikasi hanya bisa mencari di server yang sedang diarahkan kepadanya.',
+  ja:'同じ6文字コードが異なるサーバーに同時に存在できます。招待にサーバーアドレスがなければ、アプリは現在向いているサーバーしか検索できません。'},
+ {en:'Paste the server root, such as https://party.example.com, not an invite URL and not a room code. Test checks that the backend answers before you save it.',
+  id:'Tempel root server, misalnya https://party.example.com, bukan URL undangan dan bukan kode room. Uji memeriksa backend menjawab sebelum kamu menyimpannya.',
+  ja:'招待URLやルームコードではなく、https://party.example.comのようなサーバールートを貼り付けてください。テストは保存前にバックエンドが応答するか確認します。'},
+ {en:'You cannot invent a URL and point the app at it. A compatible Listen Together backend must actually be running behind that address, reachable over HTTPS and WebSockets.',
+  id:'Kamu tidak bisa mengarang URL lalu mengarahkan aplikasi ke sana. Backend Listen Together yang kompatibel harus benar-benar berjalan di belakang alamat itu dan bisa diakses lewat HTTPS serta WebSocket.',
+  ja:'URLを勝手に作ってアプリを向けることはできません。そのアドレスの背後で互換性のあるListen Togetherバックエンドが実際に動き、HTTPSとWebSocketで到達できる必要があります。'}
 ],
 troubleshoot: [
  {en:'How to tell scan from block: a scan shows progress and finishes; a block stops you with a warning and no way forward. Why old builds block: they declared Accessibility or a notification listener, which Play Protect treats as high risk. The current release declares neither.',

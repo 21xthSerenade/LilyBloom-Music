@@ -47,6 +47,7 @@ LilyBloom Music is a free and open-source Android client for YouTube Music, buil
 - **Background playback and picture-in-picture** — keep listening with the screen off or while using other apps.
 - **Built-in updater** — the app checks for new releases and helps you update without hunting for downloads yourself.
 - **Self-hosted models** — optional model-powered features can be pointed at a self-hosted model endpoint that you control.
+- **Listen Together** — create a party, share its code, invite link, or QR code, and listen in sync with shared queue and chat. Rooms on the official LilyBloom server hold up to 30 members; a self-hosted party server has no per-room member limit unless its operator sets one.
 - **More essentials** — Android Auto support, synced lyrics, SponsorBlock, Return YouTube Dislike, Last.fm scrobbling, sleep timer, audio normalization, playback speed and pitch control, and Material You theming.
 
 ## Screenshots
@@ -107,6 +108,7 @@ Guides and answers live in the [Wiki](https://github.com/21xthSerenade/LilyBloom
 - [Karaoke](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Karaoke)
 - [FAQ](https://github.com/21xthSerenade/LilyBloom-Music/wiki/FAQ)
 - [Troubleshooting](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Troubleshooting)
+- [Listen Together server](backend/README.md) — official-server limits and self-hosting on Cloudflare Workers or a VPS.
 
 ## Disclaimer
 
