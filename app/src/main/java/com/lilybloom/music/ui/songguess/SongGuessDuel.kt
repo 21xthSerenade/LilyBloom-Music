@@ -1422,7 +1422,6 @@ private fun SongPickRow(song: Song, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-@Composable
 private data class PreparedDuelStage(
     val questionIndex: Int,
     val effectiveType: String,

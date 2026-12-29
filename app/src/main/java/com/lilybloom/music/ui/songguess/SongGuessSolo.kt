@@ -75,6 +75,7 @@ internal data class SoloChoice(
     val id: String,
     val title: String,
     val subtitle: String,
+    val titleRomanized: String? = null,
 )
 
 internal data class SoloQuestion(
@@ -591,7 +592,8 @@ private fun SoloGame(
                 GuessAnswer(
                     letter = "ABCDE"[choiceIndex].toString(),
                     title = choice.title,
-                    subtitle = choice.subtitle,
+                    subtitle = listOfNotNull(choice.titleRomanized, choice.subtitle)
+                        .joinToString(" · "),
                     state = state,
                     onClick = { answer(choice) },
                 )
@@ -862,6 +864,35 @@ private suspend fun introQuestion(
         pool = pool,
         type = GuessType.INTRO,
         snippetStartMs = representativeGuessSnippetStart(song, lines),
+    )
+}
+
+private suspend fun lyricQuestion(
+    context: android.content.Context,
+    song: Song,
+    pool: List<Song>,
+): SoloQuestion? {
+    val lines = fetchGuessSyncedLines(context, song)
+    val texts = lines.map { it.text.trim() }.distinct()
+    if (texts.size < 2) return null
+    val prompt = texts[texts.size / 3]
+    val base = songQuestion(
+        song = song,
+        pool = pool,
+        type = GuessType.LYRICS,
+        snippetStartMs = representativeGuessSnippetStart(song, lines),
+    )
+    val romanized = romanizeGuessStage(
+        song = song,
+        prompt = prompt,
+        choices = base.choices.map { it.title },
+    ) ?: return null
+    return base.copy(
+        choices = base.choices.mapIndexed { index, choice ->
+            choice.copy(titleRomanized = romanized.choices[index])
+        },
+        lyricPrompt = prompt,
+        lyricPromptRomanized = romanized.prompt,
     )
 }
 
