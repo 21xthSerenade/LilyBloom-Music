@@ -52,9 +52,17 @@ fun localizeShelfTitle(title: String): String {
             trimmed.equals("クイック ミックス", ignoreCase = true) ->
             stringResource(Res.string.shelf_quick_picks)
         trimmed.equals("Listen again", ignoreCase = true) ||
+            trimmed.equals("Dengarkan lagi", ignoreCase = true) ||
+            trimmed.equals("Putar ulang", ignoreCase = true) ||
             trimmed.equals("Nghe lại", ignoreCase = true) ||
             trimmed.equals("もう一度聴く", ignoreCase = true) ->
             stringResource(Res.string.shelf_listen_again)
+        trimmed.equals("New albums & singles", ignoreCase = true) ||
+            trimmed.equals("Albums & singles", ignoreCase = true) ||
+            trimmed.equals("Album & single baru", ignoreCase = true) ||
+            trimmed.equals("Album & đĩa đơn mới", ignoreCase = true) ||
+            trimmed.equals("最新アルバム＆シングル", ignoreCase = true) ->
+            stringResource(Res.string.shelf_new_albums_singles)
         trimmed.equals("Mixed for you", ignoreCase = true) ||
             trimmed.equals("Dành riêng cho bạn", ignoreCase = true) ||
             trimmed.equals("ミックス", ignoreCase = true) ->

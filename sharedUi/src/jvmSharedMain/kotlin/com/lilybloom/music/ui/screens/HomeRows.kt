@@ -105,6 +105,26 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                             currentSong = currentSong,
                             isPlaying = isPlaying,
                         )
+                    } else if (isListenAgainShelf(shelf.title)) {
+                        // Listen again's own identity, unless it is the shelf
+                        // Continue Listening or Speed dial already claimed.
+                        ListenAgainMemoryShelf(
+                            shelf = shelf,
+                            onItemClick = openItem,
+                            onItemLongPress = onItemLongPress,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                        )
+                    } else if (shelf.layout != ShelfLayout.VIDEO &&
+                        isNewReleasesShelf(shelf.title)
+                    ) {
+                        VinylShelf(
+                            shelf = shelf,
+                            onItemClick = openItem,
+                            onItemLongPress = onItemLongPress,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                        )
                     } else if (shelf.layout == ShelfLayout.LIST ||
                         shelf.title.equals(RECENTS_TITLE, ignoreCase = true)
                     ) {

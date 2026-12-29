@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import kotlin.random.Random
 import androidx.compose.runtime.setValue
@@ -33,7 +32,6 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
-import com.lilybloom.music.ui.components.SHELF_CARD_WIDTH
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.clickable
@@ -47,7 +45,7 @@ import com.lilybloom.music.ui.components.thumbnailBorder
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Apple Music's Find Your Mood shelf: its seven moods as square tiles. */
+/** Find Your Mood on Home: wide aurora tiles, unlike the square grid page. */
 @Composable
 internal fun FindYourMoodShelf(
     onClick: (TopPickMood, String) -> Unit,
@@ -65,7 +63,7 @@ internal fun FindYourMoodShelf(
             state = rowState,
         ) {
             items(moods, key = { it.name }) { mood ->
-                MoodTile(mood, onClick, Modifier.width(SHELF_CARD_WIDTH), laminated = true)
+                MoodTile(mood, onClick, Modifier.width(AURORA_MOOD_TILE_WIDTH), aurora = true)
             }
         }
     }
@@ -96,27 +94,58 @@ fun MoodGridPage(
     }
 }
 
-/** A mood's square tile and its name under it, sized like a [ShelfCard]. */
+private val AURORA_MOOD_TILE_WIDTH = 172.dp
+private val AuroraMoodShape = RoundedCornerShape(24.dp)
+
+/**
+ * A mood tile. On Home ([aurora]) it is a wide aurora card with its name and
+ * line inside; in the Show all grid it stays a square tile, name under it.
+ */
 @Composable
 private fun MoodTile(
     mood: TopPickMood,
     onClick: (TopPickMood, String) -> Unit,
     modifier: Modifier,
-    laminated: Boolean = false,
+    aurora: Boolean = false,
 ) {
     val title = stringResource(mood.titleRes())
+    val style = remember(mood) { mood.style() }
     Column(modifier.clickable { onClick(mood, title) }) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp)),
+                .aspectRatio(if (aurora) 4f / 3f else 1f)
+                .clip(if (aurora) AuroraMoodShape else RoundedCornerShape(12.dp))
+                .thumbnailBorder(if (aurora) AuroraMoodShape else RoundedCornerShape(12.dp)),
         ) {
-            MoodArt(mood, remember(mood) { mood.style() }, Modifier.fillMaxSize(), square = true, still = true)
-            if (laminated) {
-                // Static laminate only: shine parked at the end, so no sweep.
-                LaminatedGlass(remember { mutableFloatStateOf(1f) }, Modifier.fillMaxSize())
+            if (aurora) {
+                // Static aurora, still emblem: no frame is ever requested,
+                // so reduce-motion and scrolling pay nothing for this tile.
+                AuroraMoodBackdrop(mood, style, Modifier.fillMaxSize())
+                MoodArt(
+                    mood, style, Modifier.fillMaxSize(),
+                    square = false, still = true, transparentBackground = true,
+                )
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(mood.lineRes()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                MoodArt(mood, style, Modifier.fillMaxSize(), square = true, still = true)
             }
             Icon(
                 painter = painterResource(Res.drawable.ic_lily_white),
@@ -129,13 +158,15 @@ private fun MoodTile(
                     .aspectRatio(730f / 484f),
             )
         }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (!aurora) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

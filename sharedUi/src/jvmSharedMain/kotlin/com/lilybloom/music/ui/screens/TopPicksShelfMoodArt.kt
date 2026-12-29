@@ -56,11 +56,13 @@ internal fun MoodArt(
     square: Boolean = false,
     /** Drawn at rest: see [stillPhase]: and never asks for a frame. */
     still: Boolean = false,
+    /** The emblem alone, over whatever the caller drew beneath it. */
+    transparentBackground: Boolean = false,
 ) {
     val loop = if (still) null else loopPhase(style.periodMs)
     val cache = remember(mood) { EmblemCache() }
     Canvas(if (still) modifier else modifier.then(RetainedArt)) {
-        drawRect(style.background)
+        if (!transparentBackground) drawRect(style.background)
         val w = size.width
         val h = size.height
         val f = if (square) {

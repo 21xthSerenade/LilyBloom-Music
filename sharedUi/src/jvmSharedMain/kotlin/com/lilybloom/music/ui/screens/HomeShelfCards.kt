@@ -408,4 +408,24 @@ internal fun isNewReleasesShelf(title: String): Boolean =
     title.trim().lowercase(Locale.ROOT) in setOf(
         "new releases", "new albums & singles", "albums & singles",
         "new albums and singles", "albums and singles",
+        "album & single baru", "rilisan baru", "album & đĩa đơn mới",
+        "最新アルバム＆シングル", "neue alben & singles",
+        "nuevos álbumes y sencillos", "nouveaux albums & singles",
+        "nuovi album e singoli", "nieuwe albums en singles",
+        "nowe albumy i single", "novos álbuns e singles",
+        "новые альбомы и синглы", "nya album & singlar",
+        "อัลบั้มและซิงเกิลใหม่", "yeni albümler ve tekliler",
+        "最新專輯與單曲", "最新专辑与单曲", "새 앨범 및 싱글",
+        "नए एल्बम और सिंगल्स", "ألبومات وأغانٍ منفردة جديدة",
+    )
+
+/** A Listen again shelf, under the headings YouTube gives it per language. */
+internal fun isListenAgainShelf(title: String): Boolean =
+    title.trim().lowercase(Locale.ROOT) in setOf(
+        "listen again", "dengarkan lagi", "putar ulang", "nghe lại",
+        "もう一度聴く", "다시 듣기", "erneut anhören", "escuchar de nuevo",
+        "réécouter", "फिर से सुनें", "ascolta di nuovo", "posłuchaj ponownie",
+        "ouvir novamente", "послушайте снова", "lyssna igen",
+        "ฟังอีกครั้ง", "tekrar dinle", "再次收聽", "再次收听",
+        "opnieuw luisteren", "الاستماع مجددًا",
     )
