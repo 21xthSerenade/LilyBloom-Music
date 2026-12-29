@@ -36,10 +36,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,26 +91,23 @@ fun PlaylistPickerSheet(
     val listState = rememberLazyListState()
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
-    val closeAfter: (() -> Unit) -> Unit = { action ->
-        if (!closing) {
-            closing = true
-            action()
-            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-        }
-    }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
+    IosBottomSheet(
+        onDismiss = onDismiss,
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.background,
-        dragHandle = null,
-        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
-    ) {
+        dragHandle = false,
+        dismissOnBack = false,
+        fullScreen = true,
+    ) { dismiss ->
+        val closeAfter: (() -> Unit) -> Unit = { action ->
+            if (!closing) {
+                closing = true
+                action()
+                dismiss {}
+            }
+        }
         BackHandler {
             if (creating && !startCreating) creating = false else closeAfter {}
         }

@@ -18,10 +18,9 @@ import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import com.lilybloom.music.ui.components.IosBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -89,14 +89,25 @@ fun ListenTogetherScreen(
     var pendingServerSwitchInvite by remember { mutableStateOf<Pair<String, String>?>(null) }
     var sheet by remember { mutableStateOf<PartySheet?>(null) }
 
-    val sheetState = rememberModalBottomSheetState()
+    var sheetDismiss by remember { mutableStateOf<((() -> Unit) -> Unit)?>(null) }
 
     /** Hands the create sheet over to the invite sheet, with the party page visible in between. */
-    val showInviteAfterCreate: suspend () -> Unit = {
-        runCatching { sheetState.hide() }
-        sheet = null
-        delay(INVITE_SHEET_DELAY_MS)
-        if (sheet == null) sheet = PartySheet.Invite
+    val showInviteAfterCreate: () -> Unit = {
+        val dismiss = sheetDismiss
+        if (dismiss == null) {
+            sheet = null
+            scope.launch {
+                delay(INVITE_SHEET_DELAY_MS)
+                if (sheet == null) sheet = PartySheet.Invite
+            }
+        } else {
+            dismiss {
+                scope.launch {
+                    delay(INVITE_SHEET_DELAY_MS)
+                    if (sheet == null) sheet = PartySheet.Invite
+                }
+            }
+        }
     }
 
     /** The invite URL for a code, pointing at whichever server holds the party. */
@@ -231,14 +242,14 @@ fun ListenTogetherScreen(
     }
 
     sheet?.let { open ->
-        ModalBottomSheet(
-            onDismissRequest = {
+        IosBottomSheet(
+            onDismiss = {
                 sheet = null
                 failure = null
             },
-            sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.background,
-        ) {
+        ) { dismiss ->
+            SideEffect { sheetDismiss = dismiss }
             when (open) {
                 PartySheet.Create -> CreatePartySheet(
                     avatarUrl = ListenTogether.myAvatarUrl(),
@@ -286,10 +297,7 @@ fun ListenTogetherScreen(
                     },
                     busy = busy,
                     error = failure,
-                    onDismiss = {
-                        sheet = null
-                        failure = null
-                    },
+                    onDismiss = { dismiss {} },
                     onJoin = {
                         busy = true
                         failure = null
@@ -317,7 +325,7 @@ fun ListenTogetherScreen(
                             busy = false
                             if (problem == null) {
                                 codeInput = ""
-                                sheet = null
+                                dismiss {}
                             }
                         }
                     },
@@ -326,10 +334,7 @@ fun ListenTogetherScreen(
                 PartySheet.Invite -> InviteSheet(
                     code = state.code.orEmpty(),
                     link = inviteLinkFor(state.code.orEmpty()),
-                    onShareLink = {
-                        sheet = null
-                        shareInvite()
-                    },
+                    onShareLink = { dismiss { shareInvite() } },
                     onCopyCode = {
                         clipboard.setText(AnnotatedString(state.code.orEmpty()))
                         Toast.makeText(

@@ -10,8 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import com.lilybloom.music.ui.components.IosBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -63,9 +62,8 @@ internal fun PosterExportSheet(
         // The elegant sheet: rounded top, the app's own surface, every
         // export choice (format, quality, duration, sound) and the save
         // and share actions, wired to the same export as before.
-        ModalBottomSheet(
-            onDismissRequest = { exportSheetOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        IosBottomSheet(
+            onDismiss = { exportSheetOpen = false },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = MaterialTheme.colorScheme.surface.copy(
                 alpha = if (posterGlassOn()) 0.86f else 1f,

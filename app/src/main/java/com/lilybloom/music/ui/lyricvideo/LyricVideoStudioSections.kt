@@ -22,8 +22,7 @@ import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import com.lilybloom.music.ui.components.IosBottomSheet
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -140,9 +139,8 @@ internal fun LyricVideoExportSheet(
         // The elegant sheet, the poster studio's own: rounded top, the
         // app's surface, every export choice (quality, duration, frame
         // rate) and Save and Share with their progress and cancel.
-        ModalBottomSheet(
-            onDismissRequest = { exportSheetOpen = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        IosBottomSheet(
+            onDismiss = { exportSheetOpen = false },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = MaterialTheme.colorScheme.surface.copy(
                 alpha = if (lyricGlassOn()) 0.86f else 1f,

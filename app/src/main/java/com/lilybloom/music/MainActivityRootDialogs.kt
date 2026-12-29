@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +34,7 @@ import com.lilybloom.music.ui.components.PlaylistCoverFlow
 import com.lilybloom.music.ui.components.PlaylistCoverTarget
 import com.lilybloom.music.ui.components.PlaylistPickerSheet
 import com.lilybloom.music.ui.components.QueuePlaylistPicker
+import com.lilybloom.music.ui.components.IosBottomSheet
 import com.lilybloom.music.ui.components.IosMenuPopover
 import com.lilybloom.music.ui.components.HeldContextMenu
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
@@ -73,17 +72,16 @@ replayStory?.let { start ->
 // ---- Share the Replay ----
 if (showReplayShare) {
     replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
-        ModalBottomSheet(
-            onDismissRequest = { showReplayShare = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        IosBottomSheet(
+            onDismiss = { showReplayShare = false },
             containerColor = MaterialTheme.colorScheme.background,
-        ) {
+        ) { dismiss ->
             ReplayShareSheet(
                 summary = summary,
                 holder = account?.name.orEmpty(),
                 memberSince = replay.memberSince,
                 page = replaySharePage,
-                onDismiss = { showReplayShare = false },
+                onDismiss = { dismiss {} },
             )
         }
     }
@@ -318,8 +316,8 @@ if (showSpotifyImportDialog) {
 
 Isolated {
     browseActions?.takeIf { browseRenameInSheet }?.let { target ->
-        ModalBottomSheet(
-            onDismissRequest = { browseActions = null },
+        IosBottomSheet(
+            onDismiss = { browseActions = null },
             containerColor = MaterialTheme.colorScheme.background,
         ) {
             BrowseMenuBody(target)
