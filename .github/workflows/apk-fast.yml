@@ -37,8 +37,7 @@ jobs:
       - name: Assemble arm64 release APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleProdRelease -x lintVitalProdRelease \
-            -Pandroid.injected.build.abi=arm64-v8a --stacktrace
+          ./gradlew :app:assembleProdRelease -x lintVitalProdRelease --stacktrace
           mkdir -p out
           APK=$(find app/build/outputs/apk -name '*arm64-v8a*.apk' | head -n 1)
           test -n "$APK"
