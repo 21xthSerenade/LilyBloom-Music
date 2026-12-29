@@ -27,9 +27,9 @@ class LoudnessProcessor {
 
     private var sampleRate = 0
     private var channelCount = 0
-    private var currentGain = 1f
-    private var currentTrim = 1f
-    private var reduction = 1f
+    @Volatile private var currentGain = 1f
+    @Volatile private var currentTrim = 1f
+    @Volatile private var reduction = 1f
     private var glideCoef = 1f
     private var releaseCoef = 1f
 
@@ -38,6 +38,9 @@ class LoudnessProcessor {
     private var snap = true
 
     /** Points this chain at a track, and the one after it. */
+    fun snapshot(): String =
+        "processorMediaId=$mediaId currentGain=$currentGain trim=$currentTrim limiterReduction=$reduction"
+
     fun track(mediaId: String?, nextMediaId: String?) {
         this.mediaId = mediaId
         this.nextMediaId = nextMediaId

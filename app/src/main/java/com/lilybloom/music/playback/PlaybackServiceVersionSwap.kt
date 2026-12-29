@@ -187,6 +187,10 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
 
     versionSwapJob?.cancel()
     val generation = ++versionSwapGeneration
+    logVersionSwapVolume(
+        "accepted", generation, sourceSong.videoId, sourceSong.isVideo,
+        targetSong.videoId, targetSong.isVideo, "pending",
+    )
     versionSwapJob = scope.launch(Dispatchers.Main) {
         val mediaId = stampedTarget.mediaId
         swappingMediaId = mediaId
@@ -488,6 +492,10 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
             val fadeStart = SystemClock.elapsedRealtime()
             activeVolumeBeforeFade = activePlayer.volume
             fadeStarted = true
+            logVersionSwapVolume(
+                "fade-start", generation, sourceSong.videoId, sourceSong.isVideo,
+                targetSong.videoId, targetSong.isVideo, "crossfade",
+            )
             if (!holdsSwitchBar) {
                 AppSettings.smartMixInProgress.value = true
             }
@@ -561,6 +569,22 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                     AppSettings.smartMixInProgress.value = false
                 }
                 AppSettings.versionAlignmentInProgress.value = false
+            }
+            logVersionSwapVolume(
+                "finished", generation, sourceSong.videoId, sourceSong.isVideo,
+                targetSong.videoId, targetSong.isVideo,
+                if (committed) "committed" else abortReason ?: "not-committed",
+            )
+            if (committed && generation == versionSwapGeneration) {
+                scope.launch {
+                    delay(600L)
+                    if (generation == versionSwapGeneration) {
+                        logVersionSwapVolume(
+                            "settled", generation, sourceSong.videoId, sourceSong.isVideo,
+                            targetSong.videoId, targetSong.isVideo, "committed",
+                        )
+                    }
+                }
             }
             abortReason?.let { reason ->
                 if (!committed) publishSwapRejection(mediaId, generation, reason)

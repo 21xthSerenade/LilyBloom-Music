@@ -413,3 +413,46 @@ internal fun PlaybackService.scheduleLoudnessRetry(mediaId: String?) {
         if (player?.currentMediaItem?.mediaId == id) publishLoudnessFor(id)
     }
 }
+
+
+/** Read-only Audio/Video volume snapshot for the fixed-system-volume toggle test. */
+internal fun PlaybackService.logVersionSwapVolume(
+    event: String,
+    generation: Int,
+    sourceId: String,
+    sourceIsVideo: Boolean,
+    targetId: String,
+    targetIsVideo: Boolean,
+    outcome: String,
+) {
+    val pair = versionPairLoudness
+    val sourceDb = StreamResolver.loudnessDbFor(sourceId)
+    val targetDb = StreamResolver.loudnessDbFor(targetId)
+    val anchorDb = pair?.anchorDb ?: pair?.anchorId?.let(StreamResolver::loudnessDbFor)
+    fun effective(id: String): Int? = effectiveLoudnessGainMb(
+        mediaId = id,
+        normalizationEnabled = AppSettings.loudnessNormalization.value,
+        ownGainMb = loudnessGainMb(id),
+        pair = pair,
+        anchorDb = anchorDb,
+        currentDb = StreamResolver.loudnessDbFor(id),
+        anchorOwnGainMb = pair?.anchorId?.let { loudnessGainMb(it) },
+    )
+    val systemIndex = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)
+    val systemMax = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    TrackLog.d(
+        "VolumeConsistency",
+        "event=$event generation=$generation outcome=$outcome sourceId=$sourceId sourceIsVideo=$sourceIsVideo " +
+            "targetId=$targetId targetIsVideo=$targetIsVideo anchorId=${pair?.anchorId} otherId=${pair?.otherId} " +
+            "anchorDb=$anchorDb sourceDb=$sourceDb targetDb=$targetDb " +
+            "sourceOwnGainMb=${loudnessGainMb(sourceId)} targetOwnGainMb=${loudnessGainMb(targetId)} " +
+            "sourceEffectiveGainMb=${effective(sourceId)} targetEffectiveGainMb=${effective(targetId)} " +
+            "normalization=${AppSettings.loudnessNormalization.value} " +
+            "offOnSpeaker=${AppSettings.loudnessOffOnSpeaker.value} route=${AudioOutputStatus.current.value.routeKind} " +
+            "activeVolume=${player?.volume} spareVolume=${spare?.volume} " +
+            "activePlaying=${player?.isPlaying} sparePlaying=${spare?.isPlaying} " +
+            "loudnessA=${loudnessA.snapshot()} loudnessB=${loudnessB.snapshot()} " +
+            "systemMusicVolume=$systemIndex/$systemMax",
+        about = targetId,
+    )
+}
