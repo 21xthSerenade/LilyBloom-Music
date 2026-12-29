@@ -1,7 +1,6 @@
 // Wire shapes and socket fan-out for PartyRoom; the room is passed in explicitly.
 
 import {
-  MAX_MEMBERS,
   nowMs,
   playbackWire,
   queueWire,
@@ -41,7 +40,7 @@ export function partyWire(room) {
   return {
     code: room.state.code,
     createdAtMs: room.state.createdAtMs,
-    maxMembers: MAX_MEMBERS,
+    maxMembers: room.maxMembers(),
     hostOnlyControl: room.state.hostOnlyControl,
     members: room.sortedMembers().map((m) => room.memberWire(m, connectedIds)),
     playback: playbackWire(room.state.playback, now),
@@ -57,7 +56,7 @@ export function membersFrame(room) {
   return {
     type: "members",
     members: room.sortedMembers().map((m) => room.memberWire(m, connectedIds)),
-    maxMembers: MAX_MEMBERS,
+    maxMembers: room.maxMembers(),
     hostOnlyControl: room.state.hostOnlyControl,
     serverMs: nowMs(),
   };

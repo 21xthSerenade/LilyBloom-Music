@@ -45,9 +45,9 @@ function fakeWorkerEnv(vars = {}, registryState) {
 }
 
 
-async function createRoom() {
+async function createRoom(env = { PARTY_MAX_MEMBERS: "30" }) {
   const ctx = fakeCtx();
-  const room = new PartyRoom(ctx, {});
+  const room = new PartyRoom(ctx, env);
   const response = await room.fetch(new Request("https://party.internal/internal/create", {
     method: "POST",
     body: JSON.stringify({
@@ -57,7 +57,7 @@ async function createRoom() {
   }));
   assert.equal(response.status, 201);
   const created = await response.json();
-  assert.equal(created.party.maxMembers, 30);
+  assert.equal(created.party.maxMembers, Number(env.PARTY_MAX_MEMBERS || 0));
   return { ctx, room, created };
 }
 
@@ -104,6 +104,27 @@ test("party holds 30 members and existing members can rejoin when full", async (
   assert.equal(body.memberCount, 30);
   assert.equal(body.maxMembers, 30);
   assert.equal(body.isFull, true);
+});
+
+
+test("self-hosted party without a configured cap is unlimited", async () => {
+  const { room, created } = await createRoom({});
+  assert.equal(created.party.maxMembers, 0);
+  for (let i = 2; i <= 35; i++) {
+    const response = await room.fetch(new Request("https://party.internal/internal/join", {
+      method: "POST",
+      body: JSON.stringify({
+        request: { userId: `u${i}`, deviceId: `d${i}`, displayName: `User ${i}` },
+        rejoinToken: "",
+      }),
+    }));
+    assert.equal(response.status, 200, `join ${i}`);
+  }
+  const preview = await room.fetch(new Request("https://party.internal/internal/preview"));
+  const body = await preview.json();
+  assert.equal(body.memberCount, 35);
+  assert.equal(body.maxMembers, 0);
+  assert.equal(body.isFull, false);
 });
 
 test("chat lifecycle with reply, reaction, mute, and host delete", async () => {

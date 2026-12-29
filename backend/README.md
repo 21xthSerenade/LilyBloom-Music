@@ -286,9 +286,15 @@ counts. Both classes are SQLite-backed, which is what the Workers Free plan
 supports. WebSockets use the hibernation API, and a five-second alarm restates
 playback state and sweeps expired members while a room is alive.
 
-The Go server below remains the self-hosting path. Moving between Cloudflare,
-Render, Oracle, or a VPS only changes the server address the app points at;
-rooms and chat history are in-memory room state and do not migrate.
+The official deployment sets `PARTY_MAX_MEMBERS=30` in `wrangler.jsonc`, so
+each room on LilyBloom's Cloudflare server holds at most 30 members. A
+self-hosted copy that leaves `PARTY_MAX_MEMBERS` unset has no per-room member
+limit; its operator may set any positive value to impose a different cap.
+
+The Go server below remains the self-hosting path and is likewise unlimited
+per room. Moving between Cloudflare, Render, Oracle, or a VPS only changes the
+server address the app points at; rooms and chat history are in-memory room
+state and do not migrate.
 
 ## Deploying to Oracle Cloud (Always Free)
 

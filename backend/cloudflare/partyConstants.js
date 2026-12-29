@@ -11,7 +11,15 @@ export const FRAME_RATE = 30;
 export const CHAT_RATE = 5;
 export const CHAT_HISTORY_LIMIT = 300;
 export const MAX_UPCOMING_QUEUE = 25;
-export const MAX_MEMBERS = 30;
+// Zero means no member limit. The official LilyBloom deployment sets
+// PARTY_MAX_MEMBERS=30 in wrangler.jsonc; a self-hosted copy that leaves it
+// unset is unlimited, and its operator may set any positive cap instead.
+export function partyMaxMembers(env) {
+  const raw = env?.PARTY_MAX_MEMBERS;
+  if (raw == null || raw === "") return 0;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+}
 export const CREATE_RATE_PER_MINUTE = 2;
 export const PRESENCE_WINDOW_MS = (300 + 90) * 1000;
 export const PRESENCE_MAX_ENTRIES = 200000;

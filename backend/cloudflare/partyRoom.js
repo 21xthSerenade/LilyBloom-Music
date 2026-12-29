@@ -4,7 +4,7 @@ import {
   EMPTY_PARTY_TTL_MS,
   PARTY_MAX_AGE_MS,
   CONTROL_RATE,
-  MAX_MEMBERS,
+  partyMaxMembers,
   nowMs,
   randomHex,
   PartyError,
@@ -57,6 +57,10 @@ export class PartyRoom {
     const saving = this.save();
     if (this.ctx.waitUntil) this.ctx.waitUntil(saving);
     else saving.catch(() => {});
+  }
+
+  maxMembers() {
+    return partyMaxMembers(this.env);
   }
 
   connectedMemberIds() {
@@ -125,8 +129,13 @@ export class PartyRoom {
       this.state.touchedAtMs = now;
       return member;
     }
-    if (Object.keys(this.state.members).length >= MAX_MEMBERS) {
-      throw new PartyError(409, "party_full", "This party is full (30 people maximum).");
+    const maxMembers = this.maxMembers();
+    if (maxMembers > 0 && Object.keys(this.state.members).length >= maxMembers) {
+      throw new PartyError(
+        409,
+        "party_full",
+        `This party is full (${maxMembers} people maximum).`,
+      );
     }
     const member = {
       memberId: randomHex(8),
@@ -318,8 +327,8 @@ export class PartyRoom {
           code: this.state.code,
           hostName: host?.displayName || "",
           memberCount: ordered.length,
-          maxMembers: MAX_MEMBERS,
-          isFull: ordered.length >= MAX_MEMBERS,
+          maxMembers: this.maxMembers(),
+          isFull: this.maxMembers() > 0 && ordered.length >= this.maxMembers(),
           members: ordered.map((m) => ({
             displayName: m.displayName,
             avatarUrl: m.avatarUrl,
