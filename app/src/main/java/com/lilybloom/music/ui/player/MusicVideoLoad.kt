@@ -128,11 +128,12 @@ internal fun MusicVideoEngine.load(videoId: String, forceReload: Boolean = false
 internal fun MusicVideoEngine.buildVideoMediaSource(
     stream: InnerTubeXResolver.VideoStream,
     cap: Int,
+    foreground: Boolean = false,
 ): MediaSource {
     val upstream = OkHttpDataSource.Factory(Http.client)
         .setDefaultRequestProperties(stream.headers)
     val progressive = isProgressiveVideoStream(stream)
-    val oneTimeDecision = if (progressive) beginOneTime(stream, cap) else null
+    val oneTimeDecision = if (progressive && !foreground) beginOneTime(stream, cap) else null
     val mediaItem = MediaItem.Builder().setUri(stream.url)
         .apply {
             if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType)
@@ -147,7 +148,11 @@ internal fun MusicVideoEngine.buildVideoMediaSource(
             stream.url.contains(".mpd") ->
             DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
         else -> ProgressiveMediaSource.Factory(
-            oneTimeDataSourceFactory(upstream),
+            if (foreground) {
+                com.lilybloom.music.playback.ChunkedDataSource.Factory(upstream, CHUNK_BYTES)
+            } else {
+                oneTimeDataSourceFactory(upstream)
+            },
         ).createMediaSource(mediaItem)
     }
 }
@@ -278,7 +283,7 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     )
     loadedStream = stream
     val progressive = isProgressiveVideoStream(stream)
-    val source = buildVideoMediaSource(stream, cap)
+    val source = buildVideoMediaSource(stream, cap, foreground)
     if (stream.aspect > 0f) _aspect.value = stream.aspect
     _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
     loadedProfile = stream.profileId
@@ -338,6 +343,9 @@ internal fun canReusePreparedVideo(
 
 /** Tap/surface activation reuses the prepared source instead of resolving again. */
 internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
+    // A paused eager source has not proven a frame on this surface. Reusing
+    // it makes the first tap seek a cold cache range; load foreground instead.
+    if (_shownVideoId.value != videoId) return false
     val exo = player ?: return false
     if (!canReusePreparedVideo(
             loadedId = loadedId,
