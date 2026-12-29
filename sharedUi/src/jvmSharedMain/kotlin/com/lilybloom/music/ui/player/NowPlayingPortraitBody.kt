@@ -259,10 +259,14 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     size = Size(side, side),
                 )
                 if (!videoMode || squareVideo) return@with square
-                val height = boxWidthPx / videoAspectState.value.coerceIn(1f, 2.4f)
+                val videoWidth = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
+                val height = videoWidth / videoAspectState.value.coerceIn(1f, 2.4f)
                 val video = Rect(
-                    offset = Offset(0f, square.center.y - height / 2f),
-                    size = Size(boxWidthPx.toFloat(), height),
+                    offset = Offset(
+                        -((playerBounds.width - boxWidthPx) / 2f),
+                        square.center.y - height / 2f,
+                    ),
+                    size = Size(videoWidth.toFloat(), height),
                 )
                 val thumbW = thumbWidth.roundToPx().toFloat()
                 val thumbH = THUMB_SIZE.roundToPx().toFloat()
@@ -435,6 +439,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     val videoAspect by PlayerPlatform.host.musicVideoAspect
                         .collectAsStateWithLifecycle()
                     val aspect = videoAspect.coerceIn(1f, 2.4f)
+                    val videoWidthPx = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
                     Box(
                         modifier = Modifier
                             .offset {
@@ -445,13 +450,13 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                         artTop().roundToPx(),
                                     )
                                 }
-                                val height = (boxWidthPx / aspect).roundToInt()
+                                val height = (videoWidthPx / aspect).roundToInt()
                                 val centre = (artTop() + artSize() / 2).roundToPx()
-                                IntOffset(0, centre - height / 2)
+                                IntOffset(-boxLeftPx, centre - height / 2)
                             }
                             .layout { measurable, _ ->
-                                val width = if (squareVideo) artSize().roundToPx() else boxWidthPx
-                                val height = if (squareVideo) width else (boxWidthPx / aspect).roundToInt()
+                                val width = if (squareVideo) artSize().roundToPx() else videoWidthPx
+                                val height = if (squareVideo) width else (videoWidthPx / aspect).roundToInt()
                                 val placeable = measurable.measure(Constraints.fixed(width, height))
                                 layout(width, height) { placeable.placeRelative(0, 0) }
                             }
@@ -464,7 +469,10 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             VideoLoadingBackdrop(
                                 Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(10.dp)),
+                                    .then(
+                                        if (squareVideo) Modifier.clip(RoundedCornerShape(10.dp))
+                                        else Modifier,
+                                    ),
                             )
                         }
                         MusicVideoSurface(
@@ -473,7 +481,10 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             onRenderedChanged = { videoRendered = it },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(10.dp)),
+                                .then(
+                                    if (squareVideo) Modifier.clip(RoundedCornerShape(10.dp))
+                                    else Modifier,
+                                ),
                         )
                         Box(
                             Modifier
