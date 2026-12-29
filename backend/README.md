@@ -2,7 +2,7 @@
 
 The party server behind **Listen together**: create a six-character code, share
 it, and signed-in devices listen to the same thing at the same time in an
-unlimited room with group chat. Anyone in the party can control the music
+room with group chat. Anyone in the party can control the music
 unless the host locks playback control.
 
 Two interchangeable implementations of the same wire protocol: the Go

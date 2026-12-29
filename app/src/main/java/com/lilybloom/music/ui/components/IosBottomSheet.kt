@@ -68,8 +68,8 @@ fun IosBottomSheet(
     var settleJob by remember { mutableStateOf<Job?>(null) }
     val entrance = remember { Animatable(1f) }
 
-    LaunchedEffect(sheetHeightPx, reduceAnimation) {
-        if (sheetHeightPx <= 0 || dismissing) return@LaunchedEffect
+    LaunchedEffect(reduceAnimation) {
+        if (dismissing) return@LaunchedEffect
         if (reduceAnimation) entrance.snapTo(0f)
         else entrance.animateTo(0f, LilyMotion.sheet())
     }

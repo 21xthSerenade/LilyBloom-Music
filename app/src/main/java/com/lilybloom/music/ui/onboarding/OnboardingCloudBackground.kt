@@ -1,13 +1,12 @@
 package com.lilybloom.music.ui.onboarding
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -17,6 +16,8 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.data.settings.AppSettings
 
 private data class CloudPuff(
     val x: Float,
@@ -30,16 +31,21 @@ private data class CloudPuff(
 /** Dark corner clouds drifting over black; the centre stays almost entirely black. */
 @Composable
 internal fun Modifier.onboardingCloudBackground(): Modifier {
-    val transition = rememberInfiniteTransition(label = "onboardingCloudDrift")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "onboardingCloudDriftProgress",
-    )
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val drift = remember { Animatable(0.5f) }
+    LaunchedEffect(reduceAnimation) {
+        if (reduceAnimation) {
+            drift.snapTo(0.5f)
+            return@LaunchedEffect
+        }
+        while (true) {
+            drift.animateTo(
+                targetValue = if (drift.value < 0.5f) 1f else 0f,
+                animationSpec = tween(durationMillis = 18_000, easing = LinearEasing),
+            )
+        }
+    }
+    val progress = drift.value
     return drawWithCache {
         val grain = cloudGrainPoints()
         onDrawBehind {
