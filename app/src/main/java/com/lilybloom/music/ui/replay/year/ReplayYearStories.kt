@@ -20,6 +20,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -79,7 +80,10 @@ import com.lilybloom.music.ui.player.rememberArtworkColors
 import com.lilybloom.music.ui.replay.BACK_ZONE
 import com.lilybloom.music.ui.replay.Segment
 import com.lilybloom.music.ui.replay.StoryFrame
+import com.lilybloom.music.ui.replay.StoryDecor
 import com.lilybloom.music.ui.replay.rotated
+import com.lilybloom.music.ui.replay.storyAccent
+import com.lilybloom.music.ui.replay.storyFloat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -225,7 +229,7 @@ fun ReplayYearStories(
                         )
                     },
             ) {
-                YearBackdrop(slide, palette)
+                YearBackdrop(slide, palette, reduceMotion)
 
                 if (!ready) {
                     Building()
@@ -266,7 +270,9 @@ fun ReplayYearStories(
                             .padding(end = 20.dp, bottom = 18.dp)
                             .size(44.dp)
                             .clip(CircleShape)
+                            .storyFloat(slide.ordinal + 101, reduceMotion, amount = 3.dp, periodMillis = 3_800)
                             .background(Color.White.copy(alpha = 0.18f))
+                            .border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape)
                             .clickable { onShare(slide) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -361,14 +367,14 @@ private fun YearChrome(
                 imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                 contentDescription = stringResource(if (muted) R.string.replay_year_unmute else R.string.replay_year_mute),
                 tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onMute).padding(4.dp),
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape).clickable(onClick = onMute).padding(6.dp),
             )
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.close_replay),
                 tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onClose).padding(4.dp),
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape).clickable(onClick = onClose).padding(6.dp),
             )
         }
         Spacer(Modifier.height(6.dp))
@@ -409,8 +415,18 @@ private fun YearChrome(
 
 /** The same backdrop as the ordinary Replay story, card for card. */
 @Composable
-private fun YearBackdrop(slide: YearSlide, palette: com.lilybloom.music.ui.player.MeshPalette) {
-    MeshGradientBackground(palette = palette, trackKey = slide.name, animated = false)
+private fun YearBackdrop(
+    slide: YearSlide,
+    palette: com.lilybloom.music.ui.player.MeshPalette,
+    reduceMotion: Boolean,
+) {
+    MeshGradientBackground(
+        palette = palette,
+        trackKey = slide.name,
+        animated = !reduceMotion,
+        continuous = !reduceMotion,
+    )
+    StoryDecor(index = slide.ordinal, accent = storyAccent(palette), reduceMotion = reduceMotion)
     Box(
         Modifier
             .fillMaxSize()
@@ -437,7 +453,7 @@ internal fun YearCardStill(year: ReplayYear, slide: YearSlide, modifier: Modifie
     val palette = paletteFor(year, slide)
     val clock = remember { SlideClock({ PAGE_MS }, reduceMotion = false) }
     Box(modifier.background(Color(0xFF17171A))) {
-        YearBackdrop(slide, palette)
+        YearBackdrop(slide, palette, reduceMotion)
         androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
             YearSlideContent(slide, year, palette)
         }

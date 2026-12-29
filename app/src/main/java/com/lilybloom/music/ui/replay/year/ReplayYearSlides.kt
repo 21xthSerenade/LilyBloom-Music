@@ -58,6 +58,10 @@ import com.lilybloom.music.ui.replay.albumRows
 import com.lilybloom.music.ui.replay.artistRows
 import com.lilybloom.music.ui.replay.formatDay
 import com.lilybloom.music.ui.replay.grouped
+import com.lilybloom.music.ui.icons.SfIcons
+import com.lilybloom.music.ui.replay.StoryChip
+import com.lilybloom.music.ui.replay.StoryGlassPanel
+import com.lilybloom.music.ui.replay.StoryWaveform
 import com.lilybloom.music.ui.replay.songRows
 import java.time.LocalDate
 import java.time.format.TextStyle as DateTextStyle
@@ -328,6 +332,27 @@ private fun ColumnScope.Minutes(year: ReplayYear, accent: Color, confetti: List<
         start = landed + 450,
         style = Setup.copy(fontSize = 26.sp, lineHeight = 30.sp),
     )
+    Spacer(Modifier.height(16.dp))
+    StoryGlassPanel(reduceMotion = clock.reduceMotion, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            StoryWaveform(accent, clock.reduceMotion, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                StoryChip(
+                    text = "${grouped(summary.hours)}h",
+                    icon = SfIcons.GraphicEq,
+                    reduceMotion = clock.reduceMotion,
+                    seed = 109,
+                )
+                StoryChip(
+                    text = "${grouped(summary.totalPlays.toLong())} plays",
+                    icon = SfIcons.Play,
+                    reduceMotion = clock.reduceMotion,
+                    seed = 113,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -346,7 +371,12 @@ private fun ColumnScope.BusiestDay(year: ReplayYear, accent: Color) {
         modifier = Modifier.slam(clock, reveal, from = 2.2f),
     )
     Spacer(Modifier.height(18.dp))
-    YearGrid(year, busiest, accent, reveal, Modifier.fillMaxWidth().weight(1f))
+    StoryGlassPanel(
+        reduceMotion = clock.reduceMotion,
+        modifier = Modifier.fillMaxWidth().weight(1f),
+    ) {
+        YearGrid(year, busiest, accent, reveal, Modifier.fillMaxSize())
+    }
     Spacer(Modifier.height(14.dp))
     Text(
         stringResource(R.string.replay_year_busiest_minutes, grouped(summary.busiestDayMs / 60_000)),
@@ -356,7 +386,7 @@ private fun ColumnScope.BusiestDay(year: ReplayYear, accent: Color) {
     year.data.busiestDaySong?.let { song ->
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.enter(clock, reveal + 850)) {
-            Cover(song.thumbnailUrl, song.title, 44.dp, RoundedCornerShape(5.dp), ROW_ART_PX)
+            Cover(song.thumbnailUrl, song.title, 48.dp, RoundedCornerShape(14.dp), ROW_ART_PX, elevated = true)
             Spacer(Modifier.width(12.dp))
             Text(
                 stringResource(R.string.replay_year_busiest_song, song.title),

@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,12 +47,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.CARD_ART_PX
 import com.lilybloom.music.data.model.HEADER_ART_PX
 import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.stats.ReplaySummary
 import com.lilybloom.music.ui.player.MeshPalette
 import com.lilybloom.music.ui.icons.SfIcons
@@ -632,9 +635,11 @@ internal fun Cover(
     modifier: Modifier = Modifier,
     elevated: Boolean = false,
     laminated: Boolean = true,
-    reduceMotion: Boolean = false,
+    reduceMotion: Boolean? = null,
     phaseOffsetMillis: Int = 0,
 ) {
+    val settingReduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val effectiveReduceMotion = reduceMotion ?: settingReduceMotion
     val base = modifier
         .size(size)
         .let { if (elevated) it.shadow(18.dp, shape, clip = false) else it }
@@ -653,7 +658,7 @@ internal fun Cover(
         if (laminated) {
             LaminatedStoryOverlay(
                 cornerRadius = if (shape == CircleShape) size / 2 else 18.dp,
-                reduceMotion = reduceMotion,
+                reduceMotion = effectiveReduceMotion,
                 phaseOffsetMillis = phaseOffsetMillis,
                 modifier = Modifier.fillMaxSize(),
             )

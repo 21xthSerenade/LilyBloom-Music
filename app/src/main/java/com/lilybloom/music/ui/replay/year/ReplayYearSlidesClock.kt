@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.replay.year
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -42,6 +43,9 @@ import com.lilybloom.music.data.model.HEADER_ART_PX
 import com.lilybloom.music.ui.replay.Cover
 import com.lilybloom.music.ui.replay.HeadlineRun
 import com.lilybloom.music.ui.replay.formatHour
+import com.lilybloom.music.ui.icons.SfIcons
+import com.lilybloom.music.ui.replay.StoryChip
+import com.lilybloom.music.ui.replay.StoryGlassPanel
 import com.lilybloom.music.ui.replay.grouped
 import java.time.format.TextStyle as DateTextStyle
 import kotlin.math.PI
@@ -58,6 +62,7 @@ internal fun ColumnScope.Clock(year: ReplayYear, accent: Color) {
     val personality = year.personality ?: return
     SetupLine(stringResource(R.string.replay_year_clock_start))
     Spacer(Modifier.weight(0.4f))
+    StoryGlassPanel(reduceMotion = clock.reduceMotion, modifier = Modifier.fillMaxWidth()) {
     Box(Modifier.fillMaxWidth().aspectRatio(1.15f), contentAlignment = Alignment.Center) {
         for (h in 0 until 24) clock.beat(BAR_START + h * BAR_STAGGER + BAR_GROW * 45 / 100, Haptic.Tick)
         val hours = remember(summary) {
@@ -101,6 +106,7 @@ internal fun ColumnScope.Clock(year: ReplayYear, accent: Color) {
             modifier = Modifier.slam(clock, reveal, from = 2f),
         )
     }
+    }
     Spacer(Modifier.weight(0.5f))
     val (title, detail) = when (personality) {
         ListeningPersonality.NIGHT_OWL -> R.string.replay_year_night_owl to R.string.replay_year_night_owl_detail
@@ -126,6 +132,7 @@ internal fun ColumnScope.Genres(year: ReplayYear, accent: Color) {
     val genres = year.data.summary.genres.take(5)
     SetupLine(stringResource(R.string.replay_year_genres_start))
     Spacer(Modifier.weight(0.5f))
+    StoryGlassPanel(reduceMotion = clock.reduceMotion, modifier = Modifier.fillMaxWidth()) {
     Column(Modifier.fillMaxWidth().clipToBounds()) {
         genres.forEachIndexed { index, genre ->
             val size = if (index == 0) 70.sp else 60.sp
@@ -158,6 +165,7 @@ internal fun ColumnScope.Genres(year: ReplayYear, accent: Color) {
                 )
             }
         }
+    }
     }
     Spacer(Modifier.weight(1f))
 }
@@ -216,6 +224,11 @@ internal fun ColumnScope.ArtistReveal(year: ReplayYear, accent: Color, confetti:
         style = Detail,
         modifier = Modifier.enter(clock, reveal + 900),
     )
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        StoryChip("#1 artist", SfIcons.Heart, reduceMotion = clock.reduceMotion, seed = 131)
+        StoryChip("${top.plays}×", lily = true, reduceMotion = clock.reduceMotion, seed = 137)
+    }
 }
 
 @Composable
@@ -250,7 +263,7 @@ internal fun ColumnScope.SongReveal(year: ReplayYear, accent: Color, confetti: L
             url = song.thumbnailUrl,
             fallbackText = song.title,
             size = 236.dp,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(24.dp),
             px = HEADER_ART_PX,
             elevated = true,
             modifier = Modifier
@@ -288,4 +301,9 @@ internal fun ColumnScope.SongReveal(year: ReplayYear, accent: Color, confetti: L
         style = Detail,
         modifier = Modifier.enter(clock, reveal + 900),
     )
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        StoryChip("#1 song", SfIcons.Star, reduceMotion = clock.reduceMotion, seed = 139)
+        StoryChip("${top.plays}×", lily = true, reduceMotion = clock.reduceMotion, seed = 149)
+    }
 }

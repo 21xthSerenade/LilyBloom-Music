@@ -38,7 +38,9 @@ import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.ui.player.MeshPalette
 import com.lilybloom.music.ui.replay.Cover
 import com.lilybloom.music.ui.replay.ReplayRow
+import com.lilybloom.music.ui.replay.StoryGlassPanel
 import com.lilybloom.music.ui.replay.grouped
+import com.lilybloom.music.ui.replay.storyFloat
 import java.time.format.TextStyle as DateTextStyle
 
 /** A chart of up to five, cascading in a row at a time, the first one larger. */
@@ -48,6 +50,8 @@ internal fun ColumnScope.RankList(title: String, rows: List<ReplayRow>, circular
     val reveal = 900L
     SetupLine(title)
     Spacer(Modifier.weight(0.4f))
+    StoryGlassPanel(reduceMotion = clock.reduceMotion, modifier = Modifier.fillMaxWidth()) {
+      Column {
     rows.forEachIndexed { index, row ->
         val lead = index == 0
         val art = if (lead) 96.dp else 62.dp
@@ -68,7 +72,7 @@ internal fun ColumnScope.RankList(title: String, rows: List<ReplayRow>, circular
                 url = row.artworkUrl,
                 fallbackText = row.title,
                 size = art,
-                shape = if (circular) CircleShape else RoundedCornerShape(6.dp),
+                shape = if (circular) CircleShape else RoundedCornerShape(18.dp),
                 px = if (lead) CARD_ART_PX else ROW_ART_PX,
                 elevated = lead,
                 modifier = if (lead) Modifier.breathe(clock, reveal + 700) else Modifier,
@@ -93,6 +97,8 @@ internal fun ColumnScope.RankList(title: String, rows: List<ReplayRow>, circular
                 }
             }
         }
+    }
+      }
     }
     Spacer(Modifier.weight(1f))
 }
@@ -135,7 +141,7 @@ internal fun ColumnScope.Months(year: ReplayYear, accent: Color) {
                         color = accent,
                     )
                     Spacer(Modifier.height(6.dp))
-                    Cover(top.song.song.thumbnailUrl, top.song.song.title, card, RoundedCornerShape(8.dp), CARD_ART_PX, elevated = true)
+                    Cover(top.song.song.thumbnailUrl, top.song.song.title, card, RoundedCornerShape(22.dp), CARD_ART_PX, elevated = true, modifier = Modifier.storyFloat(index + 127, clock.reduceMotion, amount = 5.dp))
                     Spacer(Modifier.height(6.dp))
                     Text(
                         top.song.song.title,
@@ -163,6 +169,8 @@ internal fun ColumnScope.Discovery(year: ReplayYear, accent: Color) {
         summary.distinctArtists to R.plurals.replay_year_artists_word,
         summary.distinctAlbums to R.plurals.replay_year_albums_word,
     ).filter { it.first > 0 }
+    StoryGlassPanel(reduceMotion = clock.reduceMotion, modifier = Modifier.fillMaxWidth()) {
+      Column {
     stats.forEachIndexed { index, (count, word) ->
         val start = reveal + index * 550L
         Row(
@@ -184,6 +192,8 @@ internal fun ColumnScope.Discovery(year: ReplayYear, accent: Color) {
                 modifier = Modifier.padding(bottom = 12.dp),
             )
         }
+    }
+      }
     }
     Spacer(Modifier.weight(1f))
 }
@@ -211,7 +221,8 @@ internal fun ColumnScope.Summary(year: ReplayYear, accent: Color) {
         )
     }
     Spacer(Modifier.height(26.dp))
-    Row(Modifier.fillMaxWidth()) {
+    StoryGlassPanel(reduceMotion = clock.reduceMotion, modifier = Modifier.fillMaxWidth()) {
+      Row(Modifier.fillMaxWidth()) {
         SummaryColumn(
             stringResource(R.string.replay_year_summary_artists),
             summary.artists.take(5).map { it.title },
@@ -227,6 +238,7 @@ internal fun ColumnScope.Summary(year: ReplayYear, accent: Color) {
             accent = accent,
             modifier = Modifier.weight(1f),
         )
+      }
     }
     Spacer(Modifier.weight(1f))
     Row(Modifier.fillMaxWidth()) {
@@ -272,9 +284,15 @@ private fun SummaryColumn(title: String, names: List<String>, start: Long, accen
 @Composable
 private fun SummaryStat(label: String, value: String, start: Long, modifier: Modifier) {
     val clock = LocalSlideClock.current
-    Column(modifier.enter(clock, start, fromScale = 0.7f)) {
+    StoryGlassPanel(
+        reduceMotion = clock.reduceMotion,
+        phaseOffsetMillis = (start % 3600).toInt(),
+        modifier = modifier.enter(clock, start, fromScale = 0.7f),
+    ) {
+      Column {
         Text(label, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.W700), color = Color.White.copy(alpha = 0.7f))
         Text(value, style = huge(30.sp).copy(letterSpacing = (-0.8).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
     }
 }
 
