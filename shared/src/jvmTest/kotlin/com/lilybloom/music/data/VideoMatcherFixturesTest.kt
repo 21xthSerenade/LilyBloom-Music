@@ -285,6 +285,31 @@ class VideoMatcherFixturesTest {
     }
 
     @Test
+    fun kickBackOfficialMvBeatsKoreanGuitarShowcasePair() {
+        val target = videoTargetOf(
+            audio("NMA_isZYsYQ", "KICK BACK", "Kenshi Yonezu", "3:13"),
+        )
+        val showcasePair = candidate(
+            "showcase001", "KICK BACK (Guitar Showcase)", "Korean Guitarist", "3:13",
+            views = null,
+        )
+        val mv = candidate(
+            "M2cckDmNLMI", "米津玄師 Kenshi Yonezu - KICKBACK", "Kenshi Yonezu", "3:51",
+            views = 248_000_000,
+        )
+
+        assertEquals(
+            "M2cckDmNLMI",
+            selectVideoVersion(showcasePair, listOf(mv), target)?.song?.videoId,
+        )
+        assertEquals(
+            "M2cckDmNLMI",
+            bestOfficialVideo(listOf(showcasePair, mv), target)?.videoId,
+        )
+        assertNull(selectVideoVersion(showcasePair, emptyList(), target))
+    }
+
+    @Test
     fun pairFallbackIsReturnedUncachedAndLivePairIsNot() {
         val target = videoTargetOf(audio("audioWhatLove", "What is Love?", "TWICE", "3:29"))
         val pair = candidate(

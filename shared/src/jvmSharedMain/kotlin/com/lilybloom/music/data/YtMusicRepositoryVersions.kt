@@ -208,6 +208,7 @@ internal fun selectVideoVersion(
         merged.firstOrNull { it.videoId == candidate.videoId } ?: candidate
     }
     val pairEligible = pair != null && pair.isVideo && pair.isOfficialMusicVideo &&
+        pairMatchesTarget(pair, target, wanted) &&
         !pair.isOfficialSource &&
         (!hasLivePerformancePackaging(pair, target) || isPairedLiveAsideOmv(pair, target, wanted)) &&
         !hasNonMvPackaging(pair, wanted) &&
@@ -235,6 +236,7 @@ internal fun selectVideoVersion(
     }
     val fallbackPair = pair ?: return null
     if (!fallbackPair.isVideo || !pair.isOfficialMusicVideo || pair.isOfficialSource ||
+        !pairMatchesTarget(fallbackPair, target, wanted) ||
         (hasLivePerformancePackaging(fallbackPair, target) &&
             !isPairedLiveAsideOmv(fallbackPair, target, wanted)) ||
         hasNonMvPackaging(fallbackPair, wanted)
@@ -507,6 +509,32 @@ internal fun bestOfficialVideoSelection(
 }
 
 /**
+ * Whether YouTube's paired row actually names this recording. Pair
+ * priority is evidence, not a bypass: a cover or guitar showcase
+ * paired by mistake must not outrank the official MV, so title
+ * identity (spaces and punctuation ignored) and artist agreement
+ * are both required. A generated credit or the title naming the
+ * artist explains a channel disagreement, as in [officialChannelMatch].
+ */
+private fun pairMatchesTarget(
+    candidate: Song,
+    target: TrackMatcher.Target,
+    wanted: TrackMatcher.TitleParts,
+): Boolean {
+    val artistAgrees = TrackMatcher.sharesArtist(target.artist, candidate.artist) ||
+        titleNamesArtist(candidate, target.artist) ||
+        isGeneratedCredit(target.artist) ||
+        isGeneratedCredit(candidate.artist)
+    if (!artistAgrees) return false
+    return listOf(matchable(candidate).title, candidate.title).any { title ->
+        val got = TrackMatcher.parseTitle(title, candidate.artist)
+        val versionsMatch = wanted.versions.all { it in got.versions } &&
+            (got.versions - wanted.versions).all { it == "live" }
+        versionsMatch && titleIdentityMatches(wanted, got)
+    }
+}
+
+/**
  * YouTube's own pair can carry a live-event album aside in its
  * localized title. The pairing itself is the evidence; search rows
  * still need the dominant-views rescue above.
@@ -537,7 +565,9 @@ private fun titleIdentityMatches(
     wanted: TrackMatcher.TitleParts,
     got: TrackMatcher.TitleParts,
 ): Boolean {
-    if (got.core == wanted.core ||
+    fun compact(text: String): String =
+        TrackMatcher.normalize(text).filter { it.isLetterOrDigit() }
+    if (compact(got.core) == compact(wanted.core) ||
         TrackMatcher.romajiOf(got.core) == TrackMatcher.romajiOf(wanted.core) ||
         TrackMatcher.isTranslationMatch(wanted, got)
     ) return true
@@ -545,7 +575,8 @@ private fun titleIdentityMatches(
         if (core.isBlank() || context.isEmpty()) return false
         val forms = context + context.joinToString("")
         return forms.any { form ->
-            form == core || TrackMatcher.romajiOf(form) == TrackMatcher.romajiOf(core)
+            compact(form) == compact(core) ||
+                TrackMatcher.romajiOf(form) == TrackMatcher.romajiOf(core)
         }
     }
     return contextMatches(wanted.core, got.context) ||
@@ -893,7 +924,7 @@ internal fun hasLivePerformancePackaging(
 /** Packaging that makes an upload a fan, lyric or cover video, not the MV. */
 private val NON_MV_PACKAGING = setOf(
     "lyric", "lyrics", "cover", "karaoke", "fanmade", "fan", "color", "coded",
-    "unofficial", "tribute", "parody",
+    "unofficial", "tribute", "parody", "guitar", "instrumental", "showcase",
 )
 
 /** The same packaging in Japanese, where it runs into the title with no spaces. */

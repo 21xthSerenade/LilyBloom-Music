@@ -14,7 +14,7 @@ internal sealed interface OfficialVersion {
  * answers carry it, so changing the rules revalidates both instead
  * of serving a choice made under the old ones.
  */
-const val VIDEO_MATCHER_VERSION = 11
+const val VIDEO_MATCHER_VERSION = 12
 
 /** A cached official video with the matcher version and evidence that chose it. */
 internal data class CachedVideoVersion(

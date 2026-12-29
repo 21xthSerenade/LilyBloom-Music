@@ -301,7 +301,12 @@ object TrackMatcher {
             .map { it.replace(NON_ALNUM, "") }
             .filter { it.isNotEmpty() }
             .toSet()
-        return words.all { it in credited }
+        // Bilingual artist prefixes ("米津玄師 Kenshi Yonezu - KICKBACK")
+        // carry the credited Latin name beside its native-script form.
+        // The native form is still the artist, not part of the title;
+        // any other extra word keeps the head from being an artist name.
+        return words.any { it in credited } &&
+            words.all { it in credited || containsCJKChar(it) }
     }
 
     /** NFKC + lowercase: full-width alphanumerics fold to ASCII (`Ｄａｉ` to `dai`. */
