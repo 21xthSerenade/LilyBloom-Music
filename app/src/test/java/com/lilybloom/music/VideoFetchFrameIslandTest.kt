@@ -5,10 +5,8 @@ import com.lilybloom.music.island.dynamicIslandShouldShow
 import com.lilybloom.music.island.islandPlayerSuppressed
 import com.lilybloom.music.playback.pendingSwapLanded
 import com.lilybloom.music.playback.versionAlignmentBlocksSwap
-import com.lilybloom.music.ui.player.WatchdogAction
 import com.lilybloom.music.ui.player.VideoLiveness
 import com.lilybloom.music.ui.player.classifyVideoLiveness
-import com.lilybloom.music.ui.player.watchdogAction
 import com.lilybloom.music.ui.player.FirstFrameGate
 import com.lilybloom.music.ui.player.SingleFlight
 import com.lilybloom.music.ui.player.fullPlayerCap
@@ -225,55 +223,6 @@ class VideoFetchFrameIslandTest {
         freshGate.complete(Unit)
         assertEquals("fresh", joined.await())
         assertEquals(2, fetches.get())
-    }
-
-    @Test
-    fun `watchdog waits while buffering progresses, then steps down cached`() {
-        assertEquals(
-            WatchdogAction.Wait,
-            watchdogAction(deferred = false, bufferingProgressing = true, extensionsUsed = 0, retries = 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
-        )
-        // Extensions are bounded even if progress continues.
-        assertEquals(
-            WatchdogAction.StepDownCached,
-            watchdogAction(deferred = false, bufferingProgressing = true, extensionsUsed = 1, retries = 0, hasNextCap = true, nextCapCached = true, ladderSize = 2),
-        )
-        assertEquals(
-            WatchdogAction.StepDownResolve,
-            watchdogAction(deferred = false, bufferingProgressing = false, extensionsUsed = 0, retries = 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
-        )
-        assertEquals(
-            WatchdogAction.RetryFresh,
-            watchdogAction(deferred = false, bufferingProgressing = false, extensionsUsed = 0, retries = 0, hasNextCap = false, nextCapCached = false, ladderSize = 2),
-        )
-        assertEquals(
-            WatchdogAction.GiveUp,
-            watchdogAction(deferred = false, bufferingProgressing = false, extensionsUsed = 0, retries = 5, hasNextCap = false, nextCapCached = false, ladderSize = 5),
-        )
-    }
-
-    @Test
-    fun `watchdog defers during pause or musical hold without recovery`() {
-        assertEquals(
-            WatchdogAction.Defer,
-            watchdogAction(
-                deferred = true,
-                bufferingProgressing = false,
-                extensionsUsed = 3,
-                retries = 2,
-                hasNextCap = false,
-                nextCapCached = false,
-                ladderSize = 2,
-            ),
-        )
-        assertEquals(
-            VideoLiveness.PausedOrHold,
-            classifyVideoLiveness(3, false, 0L, true, false, true, 0L, false),
-        )
-        assertEquals(
-            VideoLiveness.PausedOrHold,
-            classifyVideoLiveness(3, true, 500L, true, false, true, 0L, false),
-        )
     }
 
     @Test

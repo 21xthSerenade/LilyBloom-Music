@@ -312,7 +312,6 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     exo.prepare()
     if (foreground) {
         top()?.let { markFrameWhenReady(it, exo) }
-        startWatchdog(videoId, generation)
         startSync()
     } else {
         warmPreparedRange(stream, cap, force = true)
@@ -376,7 +375,6 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     }
     exo.playWhenReady = audioIsPlaying()
     top()?.let { markFrameWhenReady(it, exo) }
-    startWatchdog(videoId, loadGeneration)
     startSync()
     return true
 }
@@ -411,139 +409,6 @@ internal fun MusicVideoEngine.startPreparedRangeFollower(
                 // Keep the paused prepared player near the Audio timeline
                 // without holding a decoder/surface active.
                 player?.seekTo(position)
-            }
-        }
-    }
-}
-
-/**
- * First-frame watchdog. A picture whose buffer is still progressing keeps
- * its valid stream and earns another wait; only a stalled buffer steps
- * down, to a cached cap when one is held instead of resolving again.
- */
-internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
-    watchdogJob?.cancel()
-    watchdogJob = scope.launch {
-        var previousBuffered = player?.bufferedPosition ?: 0L
-        var previousPosition = player?.currentPosition ?: 0L
-        var extensions = 0
-        while (true) {
-            delay(FIRST_FRAME_TIMEOUT_MS)
-            if (generation != loadGeneration || loadedId != videoId ||
-                _shownVideoId.value == videoId
-            ) {
-                return@launch
-            }
-            if (surfaces.isEmpty()) return@launch
-            val buffered = player?.bufferedPosition ?: 0L
-            val bufferedDuration = player?.totalBufferedDuration ?: 0L
-            val progressing = usableBufferProgress(previousBuffered, buffered, bufferedDuration)
-            val retries = watchdogRetried[videoId] ?: 0
-            val nextCap = LADDER.firstOrNull { it < loadedCap }
-            val position = player?.currentPosition ?: 0L
-            val liveness = classifyVideoLiveness(
-                playbackState = player?.playbackState,
-                audioPlaying = audioIsPlaying(),
-                musicalHoldMs = musicalHoldMs(),
-                topSurfaceReady = top()?.isAvailable == true,
-                bufferingProgressing = progressing,
-                decoderInitialized = decoderName != null,
-                positionAdvancedMs = position - previousPosition,
-                firstFrameConfirmed = firstFrameGate.isConfirmed(generation),
-            )
-            val action = watchdogAction(
-                deferred = liveness == VideoLiveness.PausedOrHold,
-                bufferingProgressing = progressing,
-                extensionsUsed = extensions,
-                retries = retries,
-                hasNextCap = nextCap != null,
-                nextCapCached = nextCap != null &&
-                    cachedStream(videoId, nextCap) != null,
-                ladderSize = LADDER.size,
-            )
-            recordPreparation(
-                VideoReadiness.BUFFERING,
-                "watchdog-timeout",
-                "action=$action liveness=$liveness state=${player?.playbackState} playWhenReady=${player?.playWhenReady} isPlaying=${player?.isPlaying} positionMs=$position positionDeltaMs=${position - previousPosition} audioPositionMs=${audioPositionMs()} audioPlaying=${audioIsPlaying()} holdMs=${musicalHoldMs()} surfaceGeneration=${topSurface()?.generation} topSurfaceReady=${top()?.isAvailable} surfaceSize=${top()?.width}x${top()?.height} frameOnTop=${_frameOn.value === top()} decoder=$decoderName videoSize=${player?.videoSize?.width}x${player?.videoSize?.height} bufferedMs=$buffered previousMs=$previousBuffered bufferedDurationMs=$bufferedDuration usable=$progressing extensions=$extensions retries=$retries",
-                officialVideoId = videoId,
-            )
-            diag(
-                videoId, "watchdog-timeout",
-                "no first frame in ${FIRST_FRAME_TIMEOUT_MS}ms; action=$action " +
-                    "buffered=$buffered previous=$previousBuffered " +
-                    "exoState=${player?.playbackState} stage=$loadStage",
-            )
-            when (action) {
-                WatchdogAction.Defer -> {
-                    previousBuffered = buffered
-                    previousPosition = position
-                }
-                WatchdogAction.Wait -> {
-                    extensions++
-                    previousBuffered = buffered
-                    previousPosition = position
-                    TrackLog.d(
-                        TAG,
-                        "video: buffering progressing; keeping stream, waiting again",
-                        about = videoId,
-                    )
-                }
-                WatchdogAction.StepDownCached, WatchdogAction.StepDownResolve -> {
-                    val cap = nextCap ?: return@launch
-                    watchdogRetried[videoId] = retries + 1
-                    stepDown[videoId] = cap
-                    if (action == WatchdogAction.StepDownResolve) {
-                        loadedProfile?.let {
-                            refused.getOrPut(videoId) { HashSet() } += it
-                        }
-                    }
-                    TrackLog.w(
-                        TAG,
-                        "video: no first frame; stepping down to ${cap}p" +
-                            if (action == WatchdogAction.StepDownCached) {
-                                " from cache"
-                            } else {
-                                " with a fresh stream"
-                            },
-                        about = videoId,
-                    )
-                    // Cached heights stay: the step-down load joins the
-                    // held stream instead of resolving again.
-                    load(videoId, forceReload = true)
-                    return@launch
-                }
-                WatchdogAction.RetryFresh -> {
-                    watchdogRetried[videoId] = 1
-                    TrackLog.w(
-                        TAG,
-                        "video: no first frame; retrying with a fresh stream",
-                        about = videoId,
-                    )
-                    streams.remove(videoId to loadedCap)
-                    load(videoId, forceReload = true)
-                    return@launch
-                }
-                WatchdogAction.GiveUp -> {
-                    // BitChord parity: slow first frame is not a verdict.
-                    // Keep artwork and spinner, then restart the ladder
-                    // while this surface still wants the picture.
-                    TrackLog.w(
-                        TAG,
-                        "video: no first frame after ladder; waiting and retrying",
-                        about = videoId,
-                    )
-                    delay(5_000L)
-                    if (generation != loadGeneration || loadedId != videoId ||
-                        surfaces.isEmpty() || _shownVideoId.value == videoId
-                    ) {
-                        return@launch
-                    }
-                    watchdogRetried.remove(videoId)
-                    stepDown.remove(videoId)
-                    streams.remove(videoId to loadedCap)
-                    load(videoId, forceReload = true)
-                    return@launch
-                }
             }
         }
     }
