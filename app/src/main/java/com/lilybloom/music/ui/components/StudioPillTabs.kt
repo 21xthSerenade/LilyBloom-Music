@@ -1,12 +1,13 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -55,12 +57,16 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdro
 import com.lilybloom.music.ui.components.floatingtabbar.FlatSelectionPill
 import com.lilybloom.music.ui.components.floatingtabbar.GlassPillMotion
 import com.lilybloom.music.ui.components.floatingtabbar.GlassSelectionPill
-import com.lilybloom.music.ui.components.floatingtabbar.PILL_GROW_HEIGHT
+import com.lilybloom.music.ui.components.floatingtabbar.BAR_PRESS_GROW
+import com.lilybloom.music.ui.components.floatingtabbar.LIFTED_PILL_SCALE
+import com.lilybloom.music.ui.components.floatingtabbar.liquidPillGestures
+import com.lilybloom.music.ui.components.floatingtabbar.pressGlow
 import com.lilybloom.music.ui.components.floatingtabbar.pillPlacement
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlinx.coroutines.launch
 
 /** One tab of a [StudioPillTabs] bar: its value, short label and glyph. */
 data class StudioPillTab<T>(
@@ -112,12 +118,10 @@ fun <T> StudioPillTabs(
     } else {
         0f
     }
-    pill.stepDp = tabStepPx / density.density
+    pill.velocityRange = (n - 1).coerceAtLeast(1).toFloat()
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
-    val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentIsRtl by rememberUpdatedState(isRtl)
-    val currentRowWidthPx by rememberUpdatedState(rowSize.width.toFloat())
 
     var previewIndex by remember { mutableIntStateOf(selectedIndex) }
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
@@ -135,13 +139,11 @@ fun <T> StudioPillTabs(
     val padPx = with(density) { PILL_INSET.toPx() }
     val rowHeightPx = rowSize.height.toFloat()
     val restSize = Size(tabWidthPx, rowHeightPx)
-    val liftedHeightPx = rowHeightPx + padPx * 2 +
-        with(density) { PILL_GROW_HEIGHT.toPx() }
-    val liftedSize = if (rowHeightPx > 0f) {
-        Size(liftedHeightPx * tabWidthPx / rowHeightPx, liftedHeightPx)
-    } else {
-        restSize
-    }
+    val liftedSize = Size(
+        restSize.width * LIFTED_PILL_SCALE,
+        restSize.height * LIFTED_PILL_SCALE,
+    )
+    val barShift = remember { Animatable(0f) }
     val pillCenterInRow: (Float) -> Offset = { position ->
         val x = position * tabStepPx + tabWidthPx / 2f
         Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
@@ -150,7 +152,17 @@ fun <T> StudioPillTabs(
     val indicatorColor = glassIndicatorColor()
     val contentColor = glassContentColor()
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                val width = rowSize.width.toFloat()
+                if (width > 0f) {
+                    val f = (barShift.value / width).coerceIn(-1f, 1f)
+                    translationX = 4.dp.toPx() * sign(f) * EaseOut.transform(abs(f))
+                }
+            },
+    ) {
         CompositionLocalProvider(
             LocalGlassExport provides
                 if (glassPill && showPill && !pill.isFlat) barGlass else null,
@@ -159,6 +171,13 @@ fun <T> StudioPillTabs(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        if (size.width > 0f) {
+                            val scale = 1f + BAR_PRESS_GROW.toPx() / size.width * pill.material
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                    }
                     .then(
                         if (glassPill && showPill && !pill.isFlat) {
                             Modifier.layerBackdrop(barGlass)
@@ -170,6 +189,10 @@ fun <T> StudioPillTabs(
                         shape = pillShape,
                         fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                         glassAlpha = 0.80f,
+                    )
+                    .pressGlow(
+                        strength = { pill.material },
+                        centerX = { padPx + pillCenterInRow(pill.position).x },
                     )
                     .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
             ) {
@@ -189,84 +212,32 @@ fun <T> StudioPillTabs(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
-                        .then(
-                            if (glassPill && showPill && !pill.isFlat) {
-                                Modifier.layerBackdrop(tabRow)
-                            } else {
-                                Modifier
-                            },
-                        )
                         .pointerInput(Unit) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val step = currentTabStepPx
-                                if (step <= 0f) return@awaitEachGesture
-                                fun indexFloatFor(x: Float): Float {
-                                    val logicalX = if (currentIsRtl) {
-                                        currentRowWidthPx - x
-                                    } else {
-                                        x
+                            liquidPillGestures(
+                                step = { currentTabStepPx },
+                                selected = { currentSelectedIndex },
+                                lastIndex = { currentTabs.lastIndex },
+                                isRtl = { currentIsRtl },
+                                motion = pill,
+                                onStart = { previewIndex = it; lastHapticTab = it },
+                                onPreview = {
+                                    previewIndex = it
+                                    if (it != lastHapticTab) {
+                                        haptics.play(Haptic.Tick)
+                                        lastHapticTab = it
                                     }
-                                    return ((logicalX - currentTabWidthPx / 2f) / step)
-                                        .coerceIn(0f, currentTabs.lastIndex.toFloat())
-                                }
-                                var dragging = false
-                                var cancelled = false
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                        ?: event.changes.firstOrNull()
-                                    if (change == null) break
-                                    if (!change.pressed) {
-                                        if (dragging && !cancelled) {
-                                            change.consume()
-                                            val newIndex = indexFloatFor(change.position.x)
-                                                .roundToInt()
-                                                .coerceIn(0, currentTabs.lastIndex)
-                                            pill.release(newIndex)
-                                            previewIndex = newIndex
-                                            if (newIndex != currentSelectedIndex) {
-                                                haptics.play(Haptic.Select)
-                                                currentTabs.getOrNull(newIndex)?.let {
-                                                    currentOnSelect(it.value)
-                                                }
-                                            }
-                                        }
-                                        break
-                                    }
-                                    val dx = change.position.x - down.position.x
-                                    val dy = change.position.y - down.position.y
-                                    if (!dragging && !cancelled) {
-                                        if (abs(dx) > viewConfiguration.touchSlop &&
-                                            abs(dx) >= abs(dy)
-                                        ) {
-                                            dragging = true
-                                            pill.startDrag()
-                                            lastHapticTab = currentSelectedIndex
-                                        } else if (abs(dy) > viewConfiguration.touchSlop &&
-                                            abs(dy) > abs(dx)
-                                        ) {
-                                            cancelled = true
-                                        }
-                                    }
-                                    if (dragging && !cancelled) {
-                                        change.consume()
-                                        val indexFloat = indexFloatFor(change.position.x)
-                                        pill.dragTo(indexFloat)
-                                        val approxTab = indexFloat.roundToInt()
-                                            .coerceIn(0, currentTabs.lastIndex)
-                                        previewIndex = approxTab
-                                        if (approxTab != lastHapticTab) {
-                                            haptics.play(Haptic.Tick)
-                                            lastHapticTab = approxTab
-                                        }
-                                    }
-                                }
-                                if (dragging && cancelled) {
-                                    pill.release(currentSelectedIndex)
-                                    previewIndex = currentSelectedIndex
-                                }
-                            }
+                                },
+                                onShift = { dx ->
+                                    coroutineScope.launch { barShift.snapTo(barShift.value + dx) }
+                                },
+                                onShiftEnd = {
+                                    coroutineScope.launch { barShift.animateTo(0f, spring(1f, 300f)) }
+                                },
+                                onCommit = { index ->
+                                    haptics.play(Haptic.Select)
+                                    currentTabs.getOrNull(index)?.let { currentOnSelect(it.value) }
+                                },
+                            )
                         },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -281,7 +252,7 @@ fun <T> StudioPillTabs(
                             targetValue = if (isSelected) {
                                 contentColor
                             } else {
-                                contentColor.copy(alpha = 0.65f)
+                                contentColor
                             },
                             animationSpec = tween(200),
                             label = "studioTabTint",
@@ -323,6 +294,45 @@ fun <T> StudioPillTabs(
                         }
                     }
                 }
+                if (glassPill && showPill && !pill.isFlat) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .matchParentSize()
+                            .alpha(0f)
+                            .layerBackdrop(tabRow),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        tabs.forEach { tab ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = TAB_VERTICAL_PADDING)
+                                    .graphicsLayer {
+                                        val scale = 1f + 0.2f * pill.material
+                                        scaleX = scale
+                                        scaleY = scale
+                                    },
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = null,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(TAB_ICON_SIZE),
+                                )
+                                Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
+                                Text(
+                                    text = tab.label,
+                                    style = tabLabelStyle(),
+                                    color = contentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
         if (glassPill && showPill && !pill.isFlat) {
@@ -332,6 +342,7 @@ fun <T> StudioPillTabs(
                 barGlass = barGlass,
                 tabRow = tabRow,
                 pageBackdrop = emptyBackdrop(),
+                recordingLens = true,
                 modifier = Modifier
                     .matchParentSize()
                     .pillPlacement(
