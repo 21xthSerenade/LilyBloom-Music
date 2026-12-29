@@ -39,7 +39,7 @@ object MusicVideoEngine {
     internal const val SYNC_EVERY_MS = 100L
 
     /** No second seek inside this, while the first is still landing. */
-    internal const val SEEK_COOLDOWN_MS = 500L
+    internal const val SEEK_COOLDOWN_MS = 250L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     internal const val RELEASE_GRACE_MS = 10_000L
