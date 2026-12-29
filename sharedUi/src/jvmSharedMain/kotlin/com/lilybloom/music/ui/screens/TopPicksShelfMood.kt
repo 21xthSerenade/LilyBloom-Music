@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import kotlin.random.Random
 import androidx.compose.runtime.setValue
@@ -64,7 +65,7 @@ internal fun FindYourMoodShelf(
             state = rowState,
         ) {
             items(moods, key = { it.name }) { mood ->
-                MoodTile(mood, onClick, Modifier.width(SHELF_CARD_WIDTH))
+                MoodTile(mood, onClick, Modifier.width(SHELF_CARD_WIDTH), laminated = true)
             }
         }
     }
@@ -97,7 +98,12 @@ fun MoodGridPage(
 
 /** A mood's square tile and its name under it, sized like a [ShelfCard]. */
 @Composable
-private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, modifier: Modifier) {
+private fun MoodTile(
+    mood: TopPickMood,
+    onClick: (TopPickMood, String) -> Unit,
+    modifier: Modifier,
+    laminated: Boolean = false,
+) {
     val title = stringResource(mood.titleRes())
     Column(modifier.clickable { onClick(mood, title) }) {
         Box(
@@ -108,6 +114,10 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
                 .thumbnailBorder(RoundedCornerShape(12.dp)),
         ) {
             MoodArt(mood, remember(mood) { mood.style() }, Modifier.fillMaxSize(), square = true, still = true)
+            if (laminated) {
+                // Static laminate only: shine parked at the end, so no sweep.
+                LaminatedGlass(remember { mutableFloatStateOf(1f) }, Modifier.fillMaxSize())
+            }
             Icon(
                 painter = painterResource(Res.drawable.ic_lily_white),
                 contentDescription = null,
