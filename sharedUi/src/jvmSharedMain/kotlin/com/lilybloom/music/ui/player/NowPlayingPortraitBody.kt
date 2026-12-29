@@ -259,19 +259,10 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     size = Size(side, side),
                 )
                 if (!videoMode || squareVideo) return@with square
-                val videoInset = 8.dp.roundToPx()
-                val videoWidth = minOf(
-                    (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInset * 2,
-                    fullArt.roundToPx() + 40.dp.roundToPx(),
-                )
-                val height = videoWidth.toFloat()
+                val height = boxWidthPx / videoAspectState.value.coerceIn(1f, 2.4f)
                 val video = Rect(
-                    offset = Offset(
-                        -((playerBounds.width - boxWidthPx) / 2f) +
-                            ((playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoWidth) / 2f,
-                        square.center.y - height / 2f - 10.dp.roundToPx(),
-                    ),
-                    size = Size(videoWidth.toFloat(), height),
+                    offset = Offset(0f, square.center.y - height / 2f),
+                    size = Size(boxWidthPx.toFloat(), height),
                 )
                 val thumbW = thumbWidth.roundToPx().toFloat()
                 val thumbH = THUMB_SIZE.roundToPx().toFloat()
@@ -441,11 +432,9 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
 
             if (videoMode) {
                 WhileShown({ !collapsePastHalf && !docking() }) {
-                    val videoInsetPx = with(density) { 8.dp.roundToPx() }
-                    val videoWidthPx = minOf(
-                        (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInsetPx * 2,
-                        with(density) { fullArt.roundToPx() + 40.dp.roundToPx() },
-                    )
+                    val videoAspect by PlayerPlatform.host.musicVideoAspect
+                        .collectAsStateWithLifecycle()
+                    val aspect = videoAspect.coerceIn(1f, 2.4f)
                     Box(
                         modifier = Modifier
                             .offset {
@@ -456,16 +445,13 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                         artTop().roundToPx(),
                                     )
                                 }
-                                val height = videoWidthPx
-                                val centre = (artTop() + artSize() / 2).roundToPx() -
-                                    with(density) { 10.dp.roundToPx() }
-                                val left = -boxLeftPx +
-                                    ((playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoWidthPx) / 2
-                                IntOffset(left, centre - height / 2)
+                                val height = (boxWidthPx / aspect).roundToInt()
+                                val centre = (artTop() + artSize() / 2).roundToPx()
+                                IntOffset(0, centre - height / 2)
                             }
                             .layout { measurable, _ ->
-                                val width = if (squareVideo) artSize().roundToPx() else videoWidthPx
-                                val height = width
+                                val width = if (squareVideo) artSize().roundToPx() else boxWidthPx
+                                val height = if (squareVideo) width else (boxWidthPx / aspect).roundToInt()
                                 val placeable = measurable.measure(Constraints.fixed(width, height))
                                 layout(width, height) { placeable.placeRelative(0, 0) }
                             }
@@ -483,7 +469,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                         }
                         MusicVideoSurface(
                             videoId = song.videoId,
-                            fit = false,
+                            fit = !squareVideo,
                             onRenderedChanged = { videoRendered = it },
                             modifier = Modifier
                                 .fillMaxSize()
