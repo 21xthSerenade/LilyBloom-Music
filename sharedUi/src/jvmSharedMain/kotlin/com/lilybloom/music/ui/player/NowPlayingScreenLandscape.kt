@@ -319,6 +319,9 @@ internal fun NowPlayingLandscape(
                                         shape = landscapeArtShape()
                                         clip = true
                                     }
+                                    // Video letterbox bars are black, never
+                                    // the artwork showing through behind it.
+                                    .background(Color.Black)
                             ) {
                                 if (!videoRendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
                                 MusicVideoSurface(
