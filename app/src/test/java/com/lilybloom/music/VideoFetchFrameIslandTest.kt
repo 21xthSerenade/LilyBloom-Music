@@ -229,24 +229,24 @@ class VideoFetchFrameIslandTest {
     fun `watchdog waits while buffering progresses, then steps down cached`() {
         assertEquals(
             WatchdogAction.Wait,
-            watchdogAction(true, 0, 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
+            watchdogAction(deferred = false, bufferingProgressing = true, extensionsUsed = 0, retries = 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
         )
         // Extensions are bounded even if progress continues.
         assertEquals(
             WatchdogAction.StepDownCached,
-            watchdogAction(true, 3, 0, hasNextCap = true, nextCapCached = true, ladderSize = 2),
+            watchdogAction(deferred = false, bufferingProgressing = true, extensionsUsed = 3, retries = 0, hasNextCap = true, nextCapCached = true, ladderSize = 2),
         )
         assertEquals(
             WatchdogAction.StepDownResolve,
-            watchdogAction(false, 0, 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
+            watchdogAction(deferred = false, bufferingProgressing = false, extensionsUsed = 0, retries = 0, hasNextCap = true, nextCapCached = false, ladderSize = 2),
         )
         assertEquals(
             WatchdogAction.RetryFresh,
-            watchdogAction(false, 0, 0, hasNextCap = false, nextCapCached = false, ladderSize = 2),
+            watchdogAction(deferred = false, bufferingProgressing = false, extensionsUsed = 0, retries = 0, hasNextCap = false, nextCapCached = false, ladderSize = 2),
         )
         assertEquals(
             WatchdogAction.GiveUp,
-            watchdogAction(false, 0, 1, hasNextCap = false, nextCapCached = false, ladderSize = 2),
+            watchdogAction(deferred = false, bufferingProgressing = false, extensionsUsed = 0, retries = 1, hasNextCap = false, nextCapCached = false, ladderSize = 2),
         )
     }
 
