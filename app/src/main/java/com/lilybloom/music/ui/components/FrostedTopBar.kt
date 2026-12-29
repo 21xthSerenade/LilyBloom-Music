@@ -10,11 +10,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -22,6 +20,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +35,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
+import com.lilybloom.music.ui.components.LilyMotion
+import com.lilybloom.music.ui.components.iosPressScale
 import com.lilybloom.music.ui.icons.SfIcons
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.HorizontalDivider
@@ -232,10 +233,14 @@ private fun ArtworkPageBackButton(
         MaterialTheme.colorScheme.onSurface
     }
 
+    val interaction = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     IconButton(
         onClick = onClick,
+        interactionSource = interaction,
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
+            .iosPressScale(interaction, 0.94f, reduceAnimation)
             .then(artworkPageSurface(shape = shape, hazeState = hazeState)),
     ) {
         Icon(
@@ -257,10 +262,7 @@ private fun ArtworkPageActions(
         modifier = modifier
             .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
             .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = LilyMotion.smooth(),
             )
             .artworkActionEdgePadding(),
     ) {
@@ -358,9 +360,13 @@ fun TopBarAccountButton(
 ) {
     val translation = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val interaction = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     IconButton(
         onClick = onClick,
+        interactionSource = interaction,
         modifier = modifier
+            .iosPressScale(interaction, 0.94f, reduceAnimation)
             .graphicsLayer { translationY = translation.value }
             .pointerInput(onSwipeProfile) {
                 if (onSwipeProfile == null) return@pointerInput
@@ -371,7 +377,7 @@ fun TopBarAccountButton(
                         if (kotlin.math.abs(drag) < 28f) return@detectVerticalDragGestures
                         if (!onSwipeProfile.invoke(drag > 0f)) scope.launch {
                             translation.snapTo(if (drag > 0f) 9f else -9f)
-                            translation.animateTo(0f, spring())
+                            translation.animateTo(0f, LilyMotion.snappy())
                         }
                     },
                 )

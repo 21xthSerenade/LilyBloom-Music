@@ -21,6 +21,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -196,6 +197,7 @@ import com.lilybloom.music.data.settings.AppFont
 import com.lilybloom.music.data.settings.PlayerTheme
 import com.lilybloom.music.data.stats.Backup
 import com.lilybloom.music.playback.AudioCache
+import com.lilybloom.music.ui.components.iosPressScale
 import com.lilybloom.music.ui.player.fullBleedArtworkAvailable
 import com.lilybloom.music.data.model.artworkAt
 import kotlinx.coroutines.launch
@@ -235,6 +237,8 @@ internal fun SettingsProfileCard(
     val context = LocalContext.current
     val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
     val localAvatarVersion by LocalProfileAvatarStore.version.collectAsStateWithLifecycle()
+    val interaction = remember { MutableInteractionSource() }
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -243,7 +247,8 @@ internal fun SettingsProfileCard(
                 shape = RoundedCornerShape(28.dp),
                 fallbackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
             )
-            .clickable(onClick = onClick)
+            .iosPressScale(interaction, 0.985f, reduceAnimation)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
