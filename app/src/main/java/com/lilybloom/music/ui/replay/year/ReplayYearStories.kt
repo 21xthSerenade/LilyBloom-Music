@@ -229,7 +229,7 @@ fun ReplayYearStories(
                         )
                     },
             ) {
-                YearBackdrop(slide, palette, reduceMotion = false)
+                YearBackdrop(slide, palette, reduceMotion)
 
                 if (!ready) {
                     Building()
@@ -453,7 +453,7 @@ internal fun YearCardStill(year: ReplayYear, slide: YearSlide, modifier: Modifie
     val palette = paletteFor(year, slide)
     val clock = remember { SlideClock({ PAGE_MS }, reduceMotion = false) }
     Box(modifier.background(Color(0xFF17171A))) {
-        YearBackdrop(slide, palette, reduceMotion)
+        YearBackdrop(slide, palette, reduceMotion = false)
         androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
             YearSlideContent(slide, year, palette)
         }
