@@ -182,6 +182,7 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
                 // Fallback and retry sit outside the gate: their waits and
                 // second attempts must not hold a load permit, or a few
                 // failing covers stall every other thumbnail behind them.
+                add(com.lilybloom.music.data.ArtworkTelemetryInterceptor())
                 add(YouTubeThumbnailFallback())
                 add(ThumbnailRetry())
                 add(ArtworkSizingInterceptor())

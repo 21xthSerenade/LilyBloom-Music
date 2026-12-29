@@ -4,7 +4,6 @@ import android.util.Log
 import coil3.Extras
 import coil3.SingletonImageLoader
 import coil3.decode.DataSource
-import coil3.getExtra
 import coil3.intercept.Interceptor
 import coil3.memory.MemoryCache
 import coil3.request.ErrorResult
@@ -14,6 +13,8 @@ import coil3.request.SuccessResult
 import coil3.size.Dimension
 import coil3.size.Size
 import com.lilybloom.music.data.model.artworkAt
+import coil3.getExtra
+import com.lilybloom.music.ui.player.ArtworkTelemetry
 import java.util.ArrayDeque
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -95,6 +96,36 @@ private val SPOTIFY_CODE = Regex("""ab67616d([0-9a-fA-F]{8})""")
 private val SPOTIFY_PX = mapOf("00001e02" to 64, "00004851" to 300, "0000b273" to 640)
 private val SEGMENT_WH = Regex("""/(\d+)x(\d+)(?=[/.?#]|$)""")
 
+/** Total Coil time for tagged player surfaces, including retry and gate wait. */
+class ArtworkTelemetryInterceptor : Interceptor {
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        val surface = chain.request.getExtra(ArtworkTelemetry.SURFACE_KEY)
+            ?: return chain.proceed()
+        val startedNs = System.nanoTime()
+        val url = chain.request.data as? String
+        return try {
+            val result = chain.proceed()
+            val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000L
+            val source = (result as? SuccessResult)?.dataSource
+            Log.d(
+                "ArtworkTelemetry",
+                "surface=$surface outcome=${if (result is SuccessResult) "success" else "error"} " +
+                    "source=$source elapsedMs=$elapsedMs statedPx=${url?.let(::statedArtworkPx)} " +
+                    "placeholder=${chain.request.placeholderMemoryCacheKey != null} " +
+                    "priority=${chain.request.getExtra(ArtworkPriority.KEY)} urlHash=${url?.hashCode()}",
+            )
+            result
+        } catch (cancelled: CancellationException) {
+            val elapsedMs = (System.nanoTime() - startedNs) / 1_000_000L
+            Log.d(
+                "ArtworkTelemetry",
+                "surface=$surface outcome=cancelled elapsedMs=$elapsedMs urlHash=${url?.hashCode()}",
+            )
+            throw cancelled
+        }
+    }
+}
+
 /**
  * Shrinks a cover request to the pixels its surface draws.
  *
@@ -114,6 +145,12 @@ class ArtworkSizingInterceptor : Interceptor {
             .maxOfOrNull { it.px } ?: return chain.proceed()
         val downsized = downsizedArtworkUrl(url, drawnPx) ?: return chain.proceed()
         if (isCached(request, url)) return chain.proceed()
+        request.getExtra(ArtworkTelemetry.SURFACE_KEY)?.let { surface ->
+            Log.d(
+                "ArtworkTelemetry",
+                "surface=$surface sizingRewrite=${statedArtworkPx(url)}->${statedArtworkPx(downsized)}",
+            )
+        }
         return chain.withRequest(request.newBuilder().data(downsized).build()).proceed()
     }
 
@@ -138,7 +175,18 @@ class ArtworkGateInterceptor : Interceptor {
             request.getExtra(ArtworkPrefetch.PREFETCH_KEY) == true -> ArtworkPriority.PREFETCH
             else -> request.getExtra(ArtworkPriority.KEY)
         }
-        return gate.withPermit(priority) { record(chain) }
+        val queuedNs = System.nanoTime()
+        return gate.withPermit(priority) {
+            val waitMs = (System.nanoTime() - queuedNs) / 1_000_000L
+            request.getExtra(ArtworkTelemetry.SURFACE_KEY)?.let { surface ->
+                val depth = gate.depth()
+                Log.d(
+                    "ArtworkTelemetry",
+                    "surface=$surface gateWaitMs=$waitMs priority=$priority running=${depth.first} queued=${depth.second}",
+                )
+            }
+            record(chain)
+        }
     }
 
     private fun isInMemoryCache(request: ImageRequest, url: String): Boolean =

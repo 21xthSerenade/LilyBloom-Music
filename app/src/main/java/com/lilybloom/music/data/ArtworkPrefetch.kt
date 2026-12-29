@@ -7,6 +7,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.lilybloom.music.data.model.PLAYER_ART_MEMORY_CACHE_KEY_EXTRA
 import com.lilybloom.music.data.model.PLAYER_ART_PX
+import com.lilybloom.music.ui.player.ArtworkTelemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +49,7 @@ object ArtworkPrefetch {
                     .apply {
                         extras.set(PREFETCH_KEY, true)
                         extras.set(ArtworkPriority.KEY, ArtworkPriority.PREFETCH)
+                        extras.set(ArtworkTelemetry.SURFACE_KEY, "prefetch-$px")
                         if (px == PLAYER_ART_PX) {
                             memoryCacheKeyExtra(
                                 PLAYER_ART_MEMORY_CACHE_KEY_EXTRA,

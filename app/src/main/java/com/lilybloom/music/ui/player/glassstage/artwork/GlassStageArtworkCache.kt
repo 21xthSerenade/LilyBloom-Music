@@ -177,6 +177,7 @@ import com.lilybloom.music.ui.poster.OrmbgSegmenter
 import com.lilybloom.music.ui.rememberIsForeground
 import com.lilybloom.music.ui.poster.PosterSubjectCutout
 import com.lilybloom.music.ui.poster.cutOutPerson
+import com.lilybloom.music.ui.player.ArtworkTelemetry
 import com.lilybloom.music.ui.poster.loadPosterPhoto
 import java.io.File
 import java.io.FileOutputStream
@@ -217,6 +218,10 @@ internal fun rememberGlassArtRequest(
             .size(px)
             .memoryCacheKeyExtra(GLASS_ART_CACHE_EXTRA, glassArtCacheKeyExtra(px))
             .apply {
+                extras.set(
+                    ArtworkTelemetry.SURFACE_KEY,
+                    if (playerPlaceholder) "glass-cover-$px" else "glass-art-$px",
+                )
                 if (playerPlaceholder && url != null) {
                     placeholderMemoryCacheKey(
                         MemoryCache.Key(

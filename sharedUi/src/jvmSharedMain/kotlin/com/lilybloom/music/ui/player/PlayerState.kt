@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import coil3.Extras
 import coil3.PlatformContext
 import coil3.compose.LocalPlatformContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,10 +54,16 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     return canvas?.takeIf { canvasAllowedNow && (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) }
 }
 
+/** Request-to-draw telemetry label; never part of a cache key. */
+object ArtworkTelemetry {
+    val SURFACE_KEY = Extras.Key<String?>(default = null)
+}
+
 /** The full-size cover request, shared by the player and the AutoMix prepared cover so a. */
 internal fun playerCoverRequest(context: PlatformContext, artworkUrl: String?): ImageRequest.Builder =
     ImageRequest.Builder(context).data(artworkUrl).size(ART_PX)
         .memoryCacheKeyExtra(PLAYER_ART_MEMORY_CACHE_KEY_EXTRA, ART_PX.toString())
+        .apply { extras.set(ArtworkTelemetry.SURFACE_KEY, "player-1200") }
 
 /** The player's cover: the one request every surface draws it from, whether it has loaded. */
 @Stable
