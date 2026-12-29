@@ -7,6 +7,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import com.lilybloom.music.data.ArtworkRetrySignal
 import com.lilybloom.music.data.YouTubeAddressFamily
 import java.security.MessageDigest
 
@@ -41,6 +42,7 @@ internal object AndroidNetworkKey {
                 caps = null
                 link = null
                 current = UNKNOWN
+                ArtworkRetrySignal.networkChanged()
             }
 
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) =
@@ -64,7 +66,11 @@ internal object AndroidNetworkKey {
             private fun publish() {
                 val c = caps ?: return
                 val l = link ?: return
-                current = runCatching { keyFor(c, l, telephony) }.getOrDefault(UNKNOWN)
+                val next = runCatching { keyFor(c, l, telephony) }.getOrDefault(UNKNOWN)
+                if (next != current) {
+                    current = next
+                    ArtworkRetrySignal.networkChanged()
+                }
             }
         }
         if (runCatching { connectivity.registerDefaultNetworkCallback(callback) }.isSuccess) {
