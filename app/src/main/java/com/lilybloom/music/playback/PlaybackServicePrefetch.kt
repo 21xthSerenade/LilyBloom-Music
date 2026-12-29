@@ -10,6 +10,7 @@ import kotlinx.coroutines.guava.await
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.data.model.durationMillis
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.data.TrackLog
@@ -299,7 +300,7 @@ internal fun PlaybackService.prefetchNeighbourArtwork(player: ExoPlayer) {
     if (neighbours.isEmpty()) return
     artworkPrefetchJob = ArtworkPrefetch.enqueue(
         this,
-        warmed.map { it.artworkAt(PLAYER_ART_PX) },
+        warmed.map { neighbourArtworkUrl(it, PLAYER_ART_PX) },
         PLAYER_ART_PX,
     )
     if (AppSettings.syncedLyrics.value) {
@@ -416,3 +417,8 @@ internal fun PlaybackService.farBufferingLoadControl() = DefaultLoadControl.Buil
     .setTargetBufferBytes(FAR_BUFFER_BYTES)
     .setBackBuffer( BACK_BUFFER_MS, true)
     .build()
+
+
+/** Prefetch the same artwork identity the player will draw for this row. */
+internal fun neighbourArtworkUrl(song: Song, px: Int): String? =
+    if (song.isVideo) song.artworkAt(px) else song.audioArtworkAt(px)

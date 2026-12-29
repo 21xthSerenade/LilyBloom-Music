@@ -7,7 +7,9 @@ import com.lilybloom.music.data.ArtworkPriority
 import com.lilybloom.music.data.MAX_CONCURRENT_ARTWORK
 import com.lilybloom.music.data.downsizedArtworkUrl
 import com.lilybloom.music.data.quantizedArtworkPx
+import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.playback.neighbourArtworkUrl
 import com.lilybloom.music.data.statedArtworkPx
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -25,6 +27,27 @@ class ArtworkLoadingTest {
     @Test
     fun `parallelism is bounded`() {
         assertEquals(6, MAX_CONCURRENT_ARTWORK)
+    }
+
+    @Test
+    fun `neighbour prefetch uses shown audio or video artwork identity`() {
+        val pairedMvStill = "https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg"
+        val audio = Song(
+            videoId = "audioId1234",
+            title = "Song",
+            artist = "Artist",
+            thumbnailUrl = pairedMvStill,
+            isVideo = false,
+        )
+        assertNull(neighbourArtworkUrl(audio, 1200))
+        assertEquals(
+            pairedMvStill,
+            neighbourArtworkUrl(audio.copy(videoId = "abcdefghijk", isVideo = true), 1200),
+        )
+        val declared = audio.copy(
+            thumbnailUrl = "https://lh3.googleusercontent.com/cover=w1200-h1200",
+        )
+        assertEquals(declared.thumbnailUrl, neighbourArtworkUrl(declared, 1200))
     }
 
     @Test
