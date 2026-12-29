@@ -291,6 +291,15 @@ each room on LilyBloom's Cloudflare server holds at most 30 members. A
 self-hosted copy that leaves `PARTY_MAX_MEMBERS` unset has no per-room member
 limit; its operator may set any positive value to impose a different cap.
 
+To run the same Worker on your own Cloudflare account, start from
+`cloudflare/wrangler.self-host.example.jsonc` instead of the official
+`wrangler.jsonc`: copy it to `wrangler.jsonc` in your checkout, deploy once
+with `npx wrangler deploy`, then set `JAM_PUBLIC_ORIGIN` to the exact
+`workers.dev` URL Wrangler printed (or to your custom domain) and deploy
+again. That URL is the address to paste into LilyBloom under **Use your own
+server**. The example intentionally omits `PARTY_MAX_MEMBERS`, so rooms are
+unlimited unless you add a positive value of your own.
+
 The Go server below remains the self-hosting path and is likewise unlimited
 per room. Moving between Cloudflare, Render, Oracle, or a VPS only changes the
 server address the app points at; rooms and chat history are in-memory room

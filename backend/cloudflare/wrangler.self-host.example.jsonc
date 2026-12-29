@@ -1,0 +1,19 @@
+{
+  "name": "lilybloom-party-selfhost",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-23",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      { "name": "PARTY", "class_name": "PartyRoom" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PartyRoom", "Registry"] }
+  ],
+  "vars": {
+    "JAM_ALLOWED_ORIGINS": "",
+    "JAM_PUBLIC_ORIGIN": "https://lilybloom-party-selfhost.YOUR-SUBDOMAIN.workers.dev"
+  }
+}
