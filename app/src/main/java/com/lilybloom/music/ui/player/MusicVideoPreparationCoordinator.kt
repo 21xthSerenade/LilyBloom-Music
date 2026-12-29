@@ -4,6 +4,8 @@ package com.lilybloom.music.ui.player
 import android.content.Context
 import androidx.media3.common.Player
 import com.lilybloom.music.data.TrackLog
+import com.lilybloom.music.data.VersionLookupMiss
+import com.lilybloom.music.data.VideoResolveResult
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
@@ -200,8 +202,12 @@ internal fun MusicVideoEngine.startCandidateSearch(
         trackGeneration = generation,
     )
     preparationJob = scope.launch {
-        val candidate = try {
-            if (song.isVideo) song else YtMusicRepository.resolveVideo(song)
+        val result = try {
+            if (song.isVideo) {
+                VideoResolveResult.Found(song)
+            } else {
+                YtMusicRepository.resolveVideoResult(song)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -216,18 +222,20 @@ internal fun MusicVideoEngine.startCandidateSearch(
                     trackGeneration = generation,
                 )
             }
-            null
+            VideoResolveResult.Failed(VersionLookupMiss.TRANSIENT)
         }
+        val candidate = result.songOrNull
         if (!isCurrentVideoPreparation(generation, preparationGeneration, identity, preparationIdentity)) {
             TrackLog.d(TAG, "video preparation superseded before candidate", about = song.videoId)
             return@launch
         }
         if (candidate == null) {
-            preparationCandidateUnavailable = identity
+            val searchFailed = result is VideoResolveResult.Failed
+            if (!searchFailed) preparationCandidateUnavailable = identity
             recordPreparation(
                 VideoReadiness.FAILED,
-                "video-candidate-not-found",
-                "official candidate unavailable",
+                if (searchFailed) "video-candidate-search-failed" else "video-candidate-not-found",
+                if (searchFailed) "official candidate search failed" else "official candidate unavailable",
                 officialVideoId = null,
                 sourceVideoId = song.videoId,
                 queueEntryId = song.queueEntryId,

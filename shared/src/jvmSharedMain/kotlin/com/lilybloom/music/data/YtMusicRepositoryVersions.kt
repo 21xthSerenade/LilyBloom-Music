@@ -12,6 +12,14 @@ import com.lilybloom.music.data.model.ownVideoVersion
 import com.lilybloom.music.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
 
+sealed interface VideoResolveResult {
+    data class Found(val song: Song) : VideoResolveResult
+    data object NotFound : VideoResolveResult
+    data class Failed(val miss: VersionLookupMiss) : VideoResolveResult
+
+    val songOrNull: Song? get() = (this as? Found)?.song
+}
+
 /** Only views-backed evidence may cache or persist a video pick. */
 internal fun isCacheableVideoEvidence(evidence: String): Boolean =
     evidence.substringAfterLast(':') in setOf("dominance", "views")
@@ -70,10 +78,10 @@ internal suspend fun YtMusicRepository.resolveAudioUncached(song: Song): Song {
     return song
 }
 
-internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
-    if (song.isOwnVideoItem()) return song.ownVideoVersion()
-    originalVideoRow(song.videoId)?.let { return it }
-    cachedVideoVersion(song.videoId)?.let { return it }
+internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): VideoResolveResult {
+    if (song.isOwnVideoItem()) return VideoResolveResult.Found(song.ownVideoVersion())
+    originalVideoRow(song.videoId)?.let { return VideoResolveResult.Found(it) }
+    cachedVideoVersion(song.videoId)?.let { return VideoResolveResult.Found(it) }
     val target = videoTargetOf(song)
     var miss = VersionLookupMiss.NOT_FOUND
     // YouTube's pairing is the primary evidence: it only loses to a
@@ -116,7 +124,7 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
         // Non-cacheable picks are returned only. Remembering one as
         // the pair would let a partial-pool concert or session row
         // bypass ranking on every later tap.
-        return selection.song
+        return VideoResolveResult.Found(selection.song)
     }
     Log.w(
         TAG,
@@ -124,12 +132,13 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): Song? {
             "target=${song.videoId} pair=${pairCandidate?.videoId ?: "none"} " +
             "candidates=${candidateGroups.sumOf { it.size }} queries=${queries.size}",
     )
-    // A null reached while search failed is transient, not a verdict:
-    // caching it would bounce explicit taps for the whole TTL.
-    if (!searchFailed && song.durationText != null && song.artist.isNotBlank()) {
+    if (searchFailed || miss != VersionLookupMiss.NOT_FOUND) {
+        return VideoResolveResult.Failed(miss)
+    }
+    if (song.durationText != null && song.artist.isNotBlank()) {
         missingVideoVersions.put(videoMissKey(song.videoId), miss, miss.ttlMs)
     }
-    return null
+    return VideoResolveResult.NotFound
 }
 
 /** One ranked video pick with the evidence that chose it. */

@@ -18,6 +18,8 @@ import com.lilybloom.music.playback.cancelVersionSwap
 import com.lilybloom.music.playback.swapToVersion
 import com.lilybloom.music.playback.smart.VersionAudioAligner
 import androidx.media3.common.Player
+import com.lilybloom.music.data.VersionLookupMiss
+import com.lilybloom.music.data.VideoResolveResult
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.MusicVideoEngine
@@ -256,13 +258,14 @@ internal suspend fun PlaybackActions.switchToVideo(
     if (pauseWhileResolving) c.pause()
     try {
         TrackLog.d("Player", "video switch requested for '${song.title}'", song.videoId)
-        val video = try {
-            YtMusicRepository.resolveVideo(song)
+        val result = try {
+            YtMusicRepository.resolveVideoResult(song)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            VideoResolveResult.Failed(VersionLookupMiss.TRANSIENT)
         }
+        val video = result.songOrNull
         // A superseded resolve applies nothing: no notice, no missing
         // mark, no pending or optimistic change for the newer request.
         if (!versionResolveOwner.isCurrent(
@@ -281,12 +284,17 @@ internal suspend fun PlaybackActions.switchToVideo(
             return
         }
         if (video == null || (video.videoId == song.videoId && !video.isVideo)) {
-            TrackLog.w("Player", "video switch found no distinct video", song.videoId)
-            if (song.videoId !in missingVersions) missingVersions += song.videoId
+            val searchFailed = result is VideoResolveResult.Failed
+            TrackLog.w(
+                "Player",
+                if (searchFailed) "video switch search failed" else "video switch found no distinct video",
+                song.videoId,
+            )
+            if (!searchFailed && song.videoId !in missingVersions) missingVersions += song.videoId
             clearPendingVersion()
             android.widget.Toast.makeText(
                 versionContext,
-                R.string.no_video_version,
+                if (searchFailed) R.string.something_went_wrong else R.string.no_video_version,
                 android.widget.Toast.LENGTH_SHORT,
             ).show()
             if (resumeAfterResolution) c.play()

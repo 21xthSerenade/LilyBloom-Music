@@ -56,7 +56,7 @@ object YtMusicRepository {
 
     /** Version lookups in flight, so switch, service and prefetch share one. */
     private val audioVersionFlight = SingleFlight<String, Song>()
-    private val videoVersionFlight = SingleFlight<String, Song?>()
+    private val videoVersionFlight = SingleFlight<String, VideoResolveResult>()
 
     internal const val VERSION_CACHE_TTL_MS = 12 * 60 * 60_000L
     internal const val MOOD_CACHE_TTL_MS = 60 * 60_000L
@@ -264,14 +264,22 @@ object YtMusicRepository {
     }
 
 
+    suspend fun resolveVideo(song: Song): Song? = resolveVideoResult(song).songOrNull
+
     /** The inverse of [resolveAudio]: finds the video/music-video version of an audio-only. */
-    suspend fun resolveVideo(song: Song): Song? {
-        if (song.isOwnVideoItem()) return song.ownVideoVersion()
-        if (song.isVideo) return null
+    suspend fun resolveVideoResult(song: Song): VideoResolveResult {
+        if (song.isOwnVideoItem()) return VideoResolveResult.Found(song.ownVideoVersion())
+        if (song.isVideo) return VideoResolveResult.NotFound
         // Known original row first; only the search below is OMV-only.
-        originalVideoRow(song.videoId)?.let { return it }
-        cachedVideoVersion(song.videoId)?.let { return it }
-        if (isVideoVersionMissing(song.videoId)) return null
+        originalVideoRow(song.videoId)?.let { return VideoResolveResult.Found(it) }
+        cachedVideoVersion(song.videoId)?.let { return VideoResolveResult.Found(it) }
+        missingVideoVersions.get(videoMissKey(song.videoId))?.let { miss ->
+            return if (miss == VersionLookupMiss.NOT_FOUND) {
+                VideoResolveResult.NotFound
+            } else {
+                VideoResolveResult.Failed(miss)
+            }
+        }
         return videoVersionFlight.run(song.videoId) { resolveVideoUncached(song) }
     }
 
