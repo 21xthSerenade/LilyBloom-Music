@@ -77,6 +77,7 @@ internal fun SettingsSubRow(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(8.dp))
@@ -108,6 +109,8 @@ internal fun Badge(text: String) {
         text = text.uppercase(Locale.ROOT),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.background,
+        maxLines = 1,
+        softWrap = false,
         modifier = Modifier
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.onBackground)
