@@ -41,6 +41,7 @@
 
 package com.lilybloom.music.ui.components.floatingtabbar
 
+import com.lilybloom.music.ui.components.LilyMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -130,7 +131,7 @@ fun FloatingTabBar(
     SharedTransitionLayout(modifier = modifier) {
         AnimatedContent(
             targetState = scrollConnection.isInline,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            transitionSpec = { fadeIn(LilyMotion.smooth()) togetherWith fadeOut(LilyMotion.smooth()) },
             contentAlignment = Alignment.BottomCenter
         ) { isInline ->
             if (isInline) {

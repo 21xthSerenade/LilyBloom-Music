@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.screens
 
 
+import com.lilybloom.music.ui.components.LilyMotion
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -317,7 +318,7 @@ fun DetailScreen(
     AnimatedContent(
         targetState = activeShelf,
         transitionSpec = {
-            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
+            fadeIn(animationSpec = LilyMotion.smooth()) togetherWith fadeOut(animationSpec = LilyMotion.smooth())
         },
         label = "artist_shelf_transition",
         modifier = modifier.fillMaxSize(),

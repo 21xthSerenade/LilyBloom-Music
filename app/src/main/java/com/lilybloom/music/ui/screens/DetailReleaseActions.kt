@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.LilyMotion
 import com.lilybloom.music.R
 
 import androidx.compose.animation.AnimatedContent
@@ -290,8 +291,8 @@ internal fun ActionPill(
         AnimatedContent(
             targetState = icon to label,
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.85f)) togetherWith
-                    (fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.85f))
+                (fadeIn(tween(180)) + scaleIn(LilyMotion.snappy(), initialScale = 0.85f)) togetherWith
+                    (fadeOut(tween(140)) + scaleOut(LilyMotion.smooth(), targetScale = 0.85f))
             },
             label = "action_pill_content",
         ) { (pillIcon, pillLabel) ->

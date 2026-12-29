@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.LilyMotion
 import com.lilybloom.music.R
 
 import androidx.compose.animation.AnimatedContent
@@ -191,8 +192,8 @@ internal fun CircleIconButton(
         AnimatedContent(
             targetState = icon,
             transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.7f)) togetherWith
-                    (fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.7f))
+                (fadeIn(tween(180)) + scaleIn(LilyMotion.snappy(), initialScale = 0.7f)) togetherWith
+                    (fadeOut(tween(140)) + scaleOut(LilyMotion.smooth(), targetScale = 0.7f))
             },
             label = "circle_button_icon",
         ) { glyph ->

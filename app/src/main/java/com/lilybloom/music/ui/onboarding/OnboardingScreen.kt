@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.onboarding
 
+import com.lilybloom.music.ui.components.LilyMotion
 import com.lilybloom.music.ui.components.IosAlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -113,7 +114,7 @@ fun OnboardingScreen(
             targetState = page,
             transitionSpec = {
                 val forward = targetState > initialState
-                val slide = tween<IntOffset>(420)
+                val slide = LilyMotion.smooth<IntOffset>()
                 (slideInHorizontally(slide) { if (forward) it / 3 else -it / 3 } + fadeIn(tween(320, 100)))
                     .togetherWith(
                         slideOutHorizontally(slide) { if (forward) -it / 3 else it / 3 } + fadeOut(tween(200)),
