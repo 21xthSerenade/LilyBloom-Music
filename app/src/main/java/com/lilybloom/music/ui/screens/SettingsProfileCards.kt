@@ -177,6 +177,7 @@ import com.lilybloom.music.ui.performance.resolvePerformanceRefreshRate
 import com.lilybloom.music.ui.performance.supportedPerformanceRefreshRates
 import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.LocalMediaRepository
+import com.lilybloom.music.data.LocalProfileAvatarStore
 import com.lilybloom.music.data.NerdStats
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.settings.AppSettings
@@ -232,6 +233,9 @@ internal fun SettingsProfileCard(
     onClick: () -> Unit,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val context = LocalContext.current
+    val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
+    val localAvatarVersion by LocalProfileAvatarStore.version.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -244,10 +248,13 @@ internal fun SettingsProfileCard(
             .padding(horizontal = 20.dp, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
-        if (avatarUrl != null) {
+        val avatarModel = remember(localAvatarVersion, signedIn, account?.thumbnailUrl) {
+            LocalProfileAvatarStore.model(context)
+                ?: account?.thumbnailUrl?.takeIf { signedIn }?.artworkAt(512)
+        }
+        if (avatarModel != null) {
             AsyncImage(
-                model = avatarUrl.artworkAt(AVATAR_ART_PX),
+                model = avatarModel,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(72.dp).clip(CircleShape).thumbnailBorder(CircleShape),
@@ -277,7 +284,9 @@ internal fun SettingsProfileCard(
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = account?.name?.takeIf { signedIn && it.isNotBlank() } ?: "LilyBloom Music",
+                text = nickname.takeIf { it.isNotBlank() }
+                    ?: account?.name?.takeIf { signedIn && it.isNotBlank() }
+                    ?: "LilyBloom Music",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
