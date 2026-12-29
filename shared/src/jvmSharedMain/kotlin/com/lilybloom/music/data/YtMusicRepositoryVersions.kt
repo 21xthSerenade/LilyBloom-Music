@@ -141,7 +141,7 @@ internal suspend fun resolveVideoLookup(
     val selection = selectVideoVersion(pairCandidate, candidateGroups.flatten(), target)
         ?.let { if (incomplete) it.copy(cacheable = false) else it }
     if (selection != null) {
-        Log.d(TAG, selection.logLine(song.videoId, queries.size))
+        Log.d(YtMusicRepository.TAG, selection.logLine(song.videoId, queries.size))
         if (selection.cacheable && !incomplete) rememberSelection(selection)
         return if (incomplete) {
             VideoResolveResult.PartialFound(selection.song, miss)
@@ -150,7 +150,7 @@ internal suspend fun resolveVideoLookup(
         }
     }
     Log.w(
-        TAG,
+        YtMusicRepository.TAG,
         "video selection v=$VIDEO_MATCHER_VERSION source=none reason=no-match " +
             "target=${song.videoId} pair=${pairCandidate?.videoId ?: "none"} " +
             "candidates=${candidateGroups.sumOf { it.size }} queries=${queries.size}",
