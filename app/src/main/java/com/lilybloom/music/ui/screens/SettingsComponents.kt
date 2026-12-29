@@ -8,7 +8,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.animateFloatAsState
 import android.provider.Settings
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -249,6 +251,7 @@ internal fun SubtitleWithAction(
 }
 
 /** The standard row: glyph, title, optional subtitle. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SettingsRow(
     icon: ImageVector? = null,
@@ -336,7 +339,7 @@ internal fun SettingsRow(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).basicMarquee(),
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(8.dp))

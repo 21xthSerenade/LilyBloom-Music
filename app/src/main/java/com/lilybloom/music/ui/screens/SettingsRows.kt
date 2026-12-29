@@ -1,7 +1,9 @@
 package com.lilybloom.music.ui.screens
 
 import com.lilybloom.music.ui.icons.SfIcons
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import kotlin.math.roundToInt
 internal val LocalSubRowStandalone = staticCompositionLocalOf { false }
 
 /** A toggle that reads as part of the option above it rather than a setting of its own. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SettingsSubRow(
     title: String,
@@ -77,7 +80,9 @@ internal fun SettingsSubRow(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).then(
+                        if (titleMaxLines == 1) Modifier.basicMarquee() else Modifier,
+                    ),
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(8.dp))

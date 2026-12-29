@@ -1,7 +1,9 @@
 package com.lilybloom.music.ui.screens
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -258,6 +260,7 @@ internal fun ProfileGroup(
 }
 
 /** A Profile row: a glyph in a neutral circle, the title (and optional subtitle or badge). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ProfileRow(
     icon: ImageVector? = null,
@@ -323,7 +326,7 @@ internal fun ProfileRow(
                     color = titleColor ?: MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f, fill = false).basicMarquee(),
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(8.dp))
