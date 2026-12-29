@@ -319,7 +319,6 @@ internal fun NowPlayingLandscape(
                                         shape = landscapeArtShape()
                                         clip = true
                                     }
-                                    .background(Color.Black),
                             ) {
                                 if (!videoRendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
                                 MusicVideoSurface(

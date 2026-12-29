@@ -161,7 +161,7 @@ internal fun fullPlayerCap(
 ): Int {
     val wanted = held?.coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT)
         ?: MusicVideoEngine.BASE_VIDEO_HEIGHT
-    val ceiling = stepDownCeiling?.coerceAtLeast(MusicVideoEngine.BASE_VIDEO_HEIGHT)
+    val ceiling = stepDownCeiling
     return if (ceiling != null) minOf(wanted, ceiling) else wanted
 }
 
@@ -178,7 +178,6 @@ internal fun reusableStreamCap(
     fullPlayer: Boolean,
 ): Int? {
     if (fullPlayer) {
-        if (requestedCap < MusicVideoEngine.BASE_VIDEO_HEIGHT) return null
         return requestedCap.takeIf { it in cachedCaps }
     }
     if (requestedCap in cachedCaps) return requestedCap
@@ -288,9 +287,9 @@ internal fun watchdogAction(
     deferred -> WatchdogAction.Defer
     bufferingProgressing && extensionsUsed < WATCHDOG_MAX_EXTENSIONS ->
         WatchdogAction.Wait
-    retries < ladderSize && hasNextCap ->
+    hasNextCap ->
         if (nextCapCached) WatchdogAction.StepDownCached
         else WatchdogAction.StepDownResolve
-    retries == 0 -> WatchdogAction.RetryFresh
+    retries < ladderSize -> WatchdogAction.RetryFresh
     else -> WatchdogAction.GiveUp
 }

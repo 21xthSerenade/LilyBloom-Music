@@ -470,7 +470,7 @@ object MusicVideoEngine {
     internal const val FIRST_FRAME_TIMEOUT_MS = 2_500L
 
     /** Heights to walk down when a picture will not decode or land. */
-    internal val LADDER = listOf(720, 480)
+    internal val LADDER = listOf(720, 480, 360, 240, 144)
 
     /** Locked automatic height in every mode; higher heights are manual only. */
     internal const val BASE_VIDEO_HEIGHT = 480

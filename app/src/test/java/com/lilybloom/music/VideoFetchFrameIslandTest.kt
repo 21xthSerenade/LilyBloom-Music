@@ -118,6 +118,8 @@ class VideoFetchFrameIslandTest {
         assertEquals(720, fullPlayerCap(720, null))
         assertEquals(480, fullPlayerCap(1080, 480))
         assertEquals(480, fullPlayerCap(null, 480))
+        assertEquals(360, fullPlayerCap(null, 360))
+        assertEquals(144, fullPlayerCap(1080, 144))
         // A ceiling above the ask never raises it.
         assertEquals(480, fullPlayerCap(null, 1080))
     }

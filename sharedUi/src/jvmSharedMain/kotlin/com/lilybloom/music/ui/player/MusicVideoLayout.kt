@@ -100,7 +100,15 @@ internal fun FullscreenVideoPlayer(
                 indication = null,
             ) { controlsShown = !controlsShown },
     ) {
-        if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
+        if (!rendered) {
+            AsyncImage(
+                model = artRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            VideoLoadingBackdrop(Modifier.fillMaxSize())
+        }
         MusicVideoSurface(
             videoId = song.videoId,
             fit = true,
@@ -179,10 +187,10 @@ internal fun FullscreenVideoPlayer(
     }
 }
 
-/** What stands in for a music video until its first frame lands: black, with a spinner. */
+/** Spinner over artwork until the first frame lands. */
 @Composable
 internal fun VideoLoadingBackdrop(modifier: Modifier = Modifier) {
-    Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
             color = Color.White,
             strokeWidth = 3.dp,
