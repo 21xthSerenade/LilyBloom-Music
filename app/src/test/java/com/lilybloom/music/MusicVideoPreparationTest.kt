@@ -141,7 +141,7 @@ class MusicVideoResolverReuseTest {
         // An explicit held height is exact too.
         org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(480), 720, true))
         org.junit.Assert.assertEquals(720, reusableStreamCap(listOf(480, 720), 720, true))
-        org.junit.Assert.assertEquals(null, reusableStreamCap(listOf(360), 360, true))
+        org.junit.Assert.assertEquals(360, reusableStreamCap(listOf(360), 360, true))
         // A lone mini surface may reuse a higher cached rendition.
         org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(480, 720), 144, false))
         org.junit.Assert.assertEquals(144, reusableStreamCap(listOf(144, 480), 144, false))

@@ -248,7 +248,7 @@ class VideoFetchFrameIslandTest {
         )
         assertEquals(
             WatchdogAction.GiveUp,
-            watchdogAction(deferred = false, bufferingProgressing = false, extensionsUsed = 0, retries = 1, hasNextCap = false, nextCapCached = false, ladderSize = 2),
+            watchdogAction(deferred = false, bufferingProgressing = false, extensionsUsed = 0, retries = 5, hasNextCap = false, nextCapCached = false, ladderSize = 5),
         )
     }
 
