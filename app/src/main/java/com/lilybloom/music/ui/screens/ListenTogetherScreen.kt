@@ -1,6 +1,8 @@
 package com.lilybloom.music.ui.screens
 
 import com.lilybloom.music.ui.components.IosAlertDialog
+import com.lilybloom.music.ui.components.IosAlertPopup
+import com.lilybloom.music.ui.components.QrScanner
 import com.lilybloom.music.ui.icons.SfIcons
 import android.content.Intent
 import android.widget.Toast
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
+import com.lilybloom.music.data.listentogether.JamInviteLink
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.ServerUrlError
 import kotlinx.coroutines.delay
@@ -144,6 +147,34 @@ fun ListenTogetherScreen(
         }
     }
 
+    /** A scanned invite follows the same server-switch guard as a tapped link. */
+    val handleScannedInvite: (String) -> Unit = { raw ->
+        val parsed = JamInviteLink.parseInvite(raw)
+        if (parsed == null) {
+            failure = context.getString(R.string.song_guess_invalid_link)
+        } else {
+            val activeServer = (ListenTogether.activePartyServerBase()
+                ?: ListenTogether.effectiveIdleServerBase()).trim().trimEnd('/')
+            val targetServer = parsed.serverUrl?.trim()?.trimEnd('/')
+            when {
+                state.code.equals(parsed.code, ignoreCase = true) -> {
+                    sheet = null
+                    failure = null
+                }
+                !targetServer.isNullOrBlank() &&
+                    !targetServer.equals(activeServer, ignoreCase = true) -> {
+                    sheet = null
+                    pendingServerSwitchInvite = parsed.code to targetServer
+                }
+                targetServer.isNullOrBlank() && customServer.isNotBlank() -> {
+                    sheet = null
+                    pendingServerSwitchInvite = parsed.code to ""
+                }
+                else -> openPartyPreview(parsed.code, targetServer)
+            }
+        }
+    }
+
     LaunchedEffect(Unit) { ListenTogether.ensureConnected() }
     DisposableEffect(Unit) {
         ListenTogether.setScreenActive(true)
@@ -243,96 +274,16 @@ fun ListenTogetherScreen(
     }
 
     sheet?.let { open ->
-        IosBottomSheet(
-            onDismiss = {
-                sheet = null
-                failure = null
-            },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) { dismiss ->
-            SideEffect { sheetDismiss = dismiss }
-            when (open) {
-                PartySheet.Create -> CreatePartySheet(
-                    avatarUrl = ListenTogether.myAvatarUrl(),
-                    nickname = nickname,
-                    onNicknameChange = {
-                        nickname = it.take(80)
-                        ListenTogether.setNickname(nickname)
-                    },
-                    busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
-                    error = failure,
-                    onCreate = {
-                        busy = true
-                        failure = null
-                        scope.launch {
-                            failure = ListenTogether.createParty(nickname)
-                                .exceptionOrNull()?.message
-                            busy = false
-                            if (failure == null) showInviteAfterCreate()
-                        }
-                    },
-                )
-
-                PartySheet.JoinCode -> JoinPartySheet(
-                    code = codeInput,
-                    onCodeChange = { typed ->
-                        codeInput = typed.filter(Char::isLetterOrDigit)
-                            .uppercase(java.util.Locale.ROOT)
-                            .take(ListenTogether.CODE_LENGTH)
-                        failure = null
-                    },
-                    busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
-                    error = failure,
-                    onSubmit = { openPartyPreview(codeInput, null) },
-                )
-
-                is PartySheet.Confirm -> JoinConfirmSheet(
-                    preview = open.preview,
-                    avatarUrl = ListenTogether.myAvatarUrl(),
-                    nickname = nickname,
-                    onNicknameChange = {
-                        nickname = it.take(80)
-                        ListenTogether.setNickname(nickname)
-                    },
-                    busy = busy,
-                    error = failure,
-                    onDismiss = { dismiss {} },
-                    onJoin = {
-                        busy = true
-                        failure = null
-                        scope.launch {
-                            val problem = if (open.server != null || state.inParty) {
-                                val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
-                                when (
-                                    val switched = ListenTogether.switchPartyWithRecovery(
-                                        target,
-                                        open.preview.code,
-                                        nickname,
-                                    )
-                                ) {
-                                    is ListenTogether.SwitchPartyResult.Success -> null
-                                    is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
-                                        switched.targetError
-                                    is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
-                                        switched.targetError
-                                }
-                            } else {
-                                ListenTogether.joinParty(open.preview.code, nickname)
-                                    .exceptionOrNull()?.message
-                            }
-                            failure = problem
-                            busy = false
-                            if (problem == null) {
-                                codeInput = ""
-                                dismiss {}
-                            }
-                        }
-                    },
-                )
-
-                PartySheet.Invite -> InviteSheet(
+        if (open == PartySheet.Invite) {
+            IosBottomSheet(
+                onDismiss = {
+                    sheet = null
+                    failure = null
+                },
+                containerColor = MaterialTheme.colorScheme.background,
+            ) { dismiss ->
+                SideEffect { sheetDismiss = dismiss }
+                InviteSheet(
                     code = state.code.orEmpty(),
                     link = inviteLinkFor(state.code.orEmpty()),
                     onShareLink = { dismiss { shareInvite() } },
@@ -345,6 +296,146 @@ fun ListenTogetherScreen(
                         ).show()
                     },
                 )
+            }
+        } else {
+            // Create/join are centered popup windows, above the mini
+            // player and bottom bar, on the opaque frosted popup card.
+            // The custom-server editor is mounted elsewhere and is
+            // deliberately not part of this change.
+            SideEffect { sheetDismiss = null }
+            IosAlertPopup(
+                onDismiss = {
+                    sheet = null
+                    failure = null
+                },
+                widthFraction = 0.92f,
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 24.dp),
+                ) {
+                    when (open) {
+                        PartySheet.Create -> CreatePartySheet(
+                            avatarUrl = ListenTogether.myAvatarUrl(),
+                            nickname = nickname,
+                            onNicknameChange = {
+                                nickname = it.take(80)
+                                ListenTogether.setNickname(nickname)
+                            },
+                            busy = busy,
+                            enabled = signedIn && ListenTogether.hasServer,
+                            error = failure,
+                            onCreate = {
+                                busy = true
+                                failure = null
+                                scope.launch {
+                                    failure = ListenTogether.createParty(nickname)
+                                        .exceptionOrNull()?.message
+                                    busy = false
+                                    if (failure == null) showInviteAfterCreate()
+                                }
+                            },
+                        )
+
+                        PartySheet.JoinCode -> JoinPartySheet(
+                            code = codeInput,
+                            onCodeChange = { typed ->
+                                codeInput = typed.filter(Char::isLetterOrDigit)
+                                    .uppercase(java.util.Locale.ROOT)
+                                    .take(ListenTogether.CODE_LENGTH)
+                                failure = null
+                            },
+                            busy = busy,
+                            enabled = signedIn && ListenTogether.hasServer,
+                            error = failure,
+                            onSubmit = { openPartyPreview(codeInput, null) },
+                            onScanQr = {
+                                failure = null
+                                sheet = PartySheet.ScanQr
+                            },
+                        )
+
+                        PartySheet.ScanQr -> Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                        ) {
+                            SheetHeader(
+                                title = stringResource(R.string.listen_together_scan_qr),
+                                subtitle = stringResource(R.string.listen_together_scan_qr_join_subtitle),
+                            )
+                            Spacer(Modifier.height(18.dp))
+                            QrScanner(
+                                onScanned = handleScannedInvite,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            )
+                            SheetError(failure)
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(
+                                onClick = {
+                                    failure = null
+                                    sheet = PartySheet.JoinCode
+                                },
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.listen_together_join_existing),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        is PartySheet.Confirm -> JoinConfirmSheet(
+                            preview = open.preview,
+                            avatarUrl = ListenTogether.myAvatarUrl(),
+                            nickname = nickname,
+                            onNicknameChange = {
+                                nickname = it.take(80)
+                                ListenTogether.setNickname(nickname)
+                            },
+                            busy = busy,
+                            error = failure,
+                            onDismiss = {
+                                sheet = null
+                                failure = null
+                            },
+                            onJoin = {
+                                busy = true
+                                failure = null
+                                scope.launch {
+                                    val problem = if (open.server != null || state.inParty) {
+                                        val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
+                                        when (
+                                            val switched = ListenTogether.switchPartyWithRecovery(
+                                                target,
+                                                open.preview.code,
+                                                nickname,
+                                            )
+                                        ) {
+                                            is ListenTogether.SwitchPartyResult.Success -> null
+                                            is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
+                                                switched.targetError
+                                            is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
+                                                switched.targetError
+                                        }
+                                    } else {
+                                        ListenTogether.joinParty(open.preview.code, nickname)
+                                            .exceptionOrNull()?.message
+                                    }
+                                    failure = problem
+                                    busy = false
+                                    if (problem == null) {
+                                        codeInput = ""
+                                        sheet = null
+                                    }
+                                }
+                            },
+                        )
+
+                        PartySheet.Invite -> Unit
+                    }
+                }
             }
         }
     }

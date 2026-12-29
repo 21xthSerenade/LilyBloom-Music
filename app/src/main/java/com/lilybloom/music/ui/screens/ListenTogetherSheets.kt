@@ -61,6 +61,9 @@ internal sealed interface PartySheet {
     /** Six cells, to look a party up. */
     data object JoinCode : PartySheet
 
+    /** Camera scan of an invite QR code. */
+    data object ScanQr : PartySheet
+
     /** Who is in the party this device is about to commit a slot to. */
     data class Confirm(val preview: PartyPreview, val server: String?) : PartySheet
 
@@ -333,6 +336,7 @@ internal fun JoinPartySheet(
     enabled: Boolean,
     error: String?,
     onSubmit: () -> Unit,
+    onScanQr: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -363,6 +367,18 @@ internal fun JoinPartySheet(
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            onClick = onScanQr,
+            enabled = enabled && !busy,
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.listen_together_scan_qr),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         SheetError(error)
