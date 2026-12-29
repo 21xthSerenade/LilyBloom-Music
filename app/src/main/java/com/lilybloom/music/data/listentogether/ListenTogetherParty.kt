@@ -7,6 +7,18 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import java.security.MessageDigest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
 internal suspend fun ListenTogether.createPartyImpl(nickname: String = nickname()): Result<String> = switchMutex.withLock {
     val primary = effectiveIdleServerBase()
@@ -40,12 +52,16 @@ internal suspend fun ListenTogether.createPartyImpl(nickname: String = nickname(
 }
 
 internal suspend fun ListenTogether.doCreateOnServer(serverBase: String, nickname: String): String {
-    val who = identity(nickname, serverBase) ?: throw ListenTogether.PartyException("not_signed_in", "Sign in to listen together.")
+    val who = identityWithAvatar(nickname, serverBase) ?: throw ListenTogether.PartyException("not_signed_in", "Sign in to listen together.")
     if (serverBase.isBlank()) throw ListenTogether.PartyException("no_server", "Set the party server address first.")
     val membership = post(
         "$serverBase/api/parties",
         JoinRequest(
-            who.userId, who.deviceId, who.name, who.avatar, null,
+            userId = who.userId,
+            deviceId = who.deviceId,
+            displayName = who.name,
+            avatarUrl = who.avatar,
+            avatarDataUrl = who.avatarDataUrl,
             autoplayEnabled = AppSettings.autoplay.value,
         ),
     )
@@ -66,6 +82,13 @@ internal suspend fun ListenTogether.doCreateOnServer(serverBase: String, nicknam
             connection = ListenTogether.Connection.CONNECTING,
         )
     }
+    if (who.avatarDataUrl == null ||
+            membership.you.avatarUrl?.contains("/avatar/") == true
+        ) {
+            markProfileSynced(serverBase, membership.code, who)
+        } else {
+            lastProfileSyncKey = null
+        }
     chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
     connect()
     return membership.code
@@ -83,7 +106,7 @@ internal suspend fun ListenTogether.joinPartyImpl(code: String, nickname: String
 }
 
 internal suspend fun ListenTogether.doJoinOnServer(serverBase: String, code: String, nickname: String): String {
-    val who = identity(nickname, serverBase) ?: throw ListenTogether.PartyException("not_signed_in", "Sign in to listen together.")
+    val who = identityWithAvatar(nickname, serverBase) ?: throw ListenTogether.PartyException("not_signed_in", "Sign in to listen together.")
     if (serverBase.isBlank()) throw ListenTogether.PartyException("no_server", "Set the party server address first.")
     val cleaned = code.filter { it.isLetterOrDigit() }.uppercase()
     if (cleaned.length != CODE_LENGTH) {
@@ -92,7 +115,13 @@ internal suspend fun ListenTogether.doJoinOnServer(serverBase: String, code: Str
     identityStore.refuseIfRecentlyKicked(cleaned)
     val membership = post(
         "$serverBase/api/parties/$cleaned/join",
-        JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+        JoinRequest(
+                userId = who.userId,
+                deviceId = who.deviceId,
+                displayName = who.name,
+                avatarUrl = who.avatar,
+                avatarDataUrl = who.avatarDataUrl,
+            ),
         storedTokenFor(cleaned),
     )
 
@@ -112,6 +141,13 @@ internal suspend fun ListenTogether.doJoinOnServer(serverBase: String, code: Str
             connection = ListenTogether.Connection.CONNECTING,
         )
     }
+    if (who.avatarDataUrl == null ||
+            membership.you.avatarUrl?.contains("/avatar/") == true
+        ) {
+            markProfileSynced(serverBase, membership.code, who)
+        } else {
+            lastProfileSyncKey = null
+        }
     chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
     connect()
     return membership.code
@@ -142,7 +178,7 @@ internal suspend fun ListenTogether.switchPartyWithRecoveryImpl(
             }
         }
 
-        val who = identity(nickname, targetBase)
+        val who = identityWithAvatar(nickname, targetBase)
             ?: return@withContext if (_state.value.inParty) {
                 ListenTogether.SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Sign in to listen together.")
             } else {
@@ -174,7 +210,13 @@ internal suspend fun ListenTogether.switchPartyWithRecoveryImpl(
         val targetJoinResult = runCatching {
             post(
                 "$targetBase/api/parties/$cleanedTargetCode/join",
-                JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+                JoinRequest(
+                userId = who.userId,
+                deviceId = who.deviceId,
+                displayName = who.name,
+                avatarUrl = who.avatar,
+                avatarDataUrl = who.avatarDataUrl,
+            ),
                 storedTokenFor(cleanedTargetCode),
             )
         }
@@ -223,6 +265,13 @@ internal suspend fun ListenTogether.switchPartyWithRecoveryImpl(
             )
         }
 
+        if (who.avatarDataUrl == null ||
+            membership.you.avatarUrl?.contains("/avatar/") == true
+        ) {
+            markProfileSynced(targetBase, membership.code, who)
+        } else {
+            lastProfileSyncKey = null
+        }
         chat.replaceChatHistory(membership.party.chatMessages, membership.party.pinnedMessageId)
         connect()
 
@@ -242,6 +291,10 @@ internal suspend fun ListenTogether.leavePartyImpl() = switchMutex.withLock {
         clock.reset()
         token = null
         activePartyServerBase = null
+        lastProfileSyncKey = null
+        unsupportedProfileSyncKey = null
+        profileSyncJob?.cancel()
+        profileSyncJob = null
         prefs.edit().remove(KEY_CODE).apply()
         writeStoredToken(null)
         _state.value = ListenTogether.State()
@@ -252,3 +305,134 @@ internal suspend fun ListenTogether.leavePartyImpl() = switchMutex.withLock {
         }
     }
 }
+
+
+@Serializable
+private data class PartyProfileResponse(
+    val code: String = "",
+    val you: PartyMember,
+    val party: PartySnapshot,
+)
+
+private fun profileSyncKey(serverBase: String, code: String, who: PartyIdentity): String {
+    val material = listOf(
+        serverBase.trimEnd('/'),
+        code.uppercase(),
+        who.name,
+        who.avatar.orEmpty(),
+        who.avatarDataUrl.orEmpty(),
+    ).joinToString("\u0000")
+    return MessageDigest.getInstance("SHA-256")
+        .digest(material.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+}
+
+internal fun ListenTogether.markProfileSyncedImpl(
+    serverBase: String,
+    code: String,
+    who: PartyIdentity,
+) {
+    lastProfileSyncKey = profileSyncKey(serverBase, code, who)
+    unsupportedProfileSyncKey = null
+}
+
+/** Debounced profile push for name/photo changes made while in a party. */
+internal fun ListenTogether.scheduleProfileSyncImpl() {
+    if (_state.value.code == null || token == null) return
+    profileSyncJob?.cancel()
+    profileSyncJob = scope.launch {
+        delay(1_100)
+        syncProfileIfChanged()
+    }
+}
+
+/**
+ * Reconnect/profile-change sync. Older servers without the avatar endpoint
+ * answer 404; that party is remembered so reconnects do not retry forever,
+ * and the Google avatar sent at join remains the fallback there.
+ */
+internal suspend fun ListenTogether.syncProfileIfChangedImpl() {
+    val code = _state.value.code ?: return
+    val held = token ?: return
+    val serverBase = activePartyServerBase ?: return
+    val who = identityWithAvatar(nickname(), serverBase) ?: return
+    val key = profileSyncKey(serverBase, code, who)
+    if (key == lastProfileSyncKey || key == unsupportedProfileSyncKey) return
+    val response = runCatching {
+        http.post("$serverBase/api/parties/$code/avatar") {
+            timeout { requestTimeoutMillis = 6_000 }
+            header("Authorization", "Bearer $held")
+            contentType(ContentType.Application.Json)
+            setBody(
+                PartyProfileRequest(
+                    displayName = who.name,
+                    avatarUrl = who.avatar,
+                    avatarDataUrl = who.avatarDataUrl,
+                ),
+            )
+        }
+    }.getOrElse { failure ->
+        Log.w(TAG, "profile sync failed: ${redact(failure.message)}")
+        return
+    }
+    if (response.status.value == 404) {
+        unsupportedProfileSyncKey = key
+        return
+    }
+    if (!response.status.isSuccess()) {
+        Log.w(TAG, "profile sync refused: ${response.status.value}")
+        if (response.status.value == 429 && profileSyncRetryKey != key) {
+            profileSyncRetryKey = key
+            scope.launch {
+                delay(10_500)
+                if (_state.value.code == code && token == held) syncProfileIfChanged()
+            }
+        }
+        return
+    }
+    val result = runCatching { response.body<PartyProfileResponse>() }.getOrNull() ?: return
+    if (_state.value.code != code || token != held || activePartyServerBase != serverBase) return
+    val party = result.party.withResolvedAvatars(serverBase)
+    _state.update { current ->
+        current.copy(
+            you = result.you.withResolvedAvatar(serverBase),
+            members = party.members,
+            maxMembers = party.maxMembers,
+            hostOnlyControl = party.hostOnlyControl,
+        )
+    }
+    chat.replaceChatHistory(party.chatMessages, party.pinnedMessageId)
+    lastProfileSyncKey = key
+    unsupportedProfileSyncKey = null
+    profileSyncRetryKey = null
+}
+
+/** Room avatar URLs may be relative so self-hosted servers need no public origin. */
+internal fun resolvePartyAvatarUrl(serverBase: String?, avatarUrl: String?): String? {
+    val value = avatarUrl?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    if (!value.startsWith("/")) return value
+    val base = serverBase?.trim()?.trimEnd('/')?.takeIf { it.isNotBlank() } ?: return value
+    return base + value
+}
+
+internal fun PartyMember.withResolvedAvatar(serverBase: String?): PartyMember =
+    copy(avatarUrl = resolvePartyAvatarUrl(serverBase, avatarUrl))
+
+internal fun PartyChatMessage.withResolvedAvatar(serverBase: String?): PartyChatMessage =
+    copy(avatarUrl = resolvePartyAvatarUrl(serverBase, avatarUrl))
+
+internal fun PartySnapshot.withResolvedAvatars(serverBase: String?): PartySnapshot = copy(
+    members = members.map { it.withResolvedAvatar(serverBase) },
+    chatMessages = chatMessages.map { it.withResolvedAvatar(serverBase) },
+)
+
+internal fun PartyMembership.withResolvedAvatars(serverBase: String?): PartyMembership = copy(
+    you = you.withResolvedAvatar(serverBase),
+    party = party.withResolvedAvatars(serverBase),
+)
+
+internal fun PartyPreview.withResolvedAvatars(serverBase: String?): PartyPreview = copy(
+    members = members.map {
+        it.copy(avatarUrl = resolvePartyAvatarUrl(serverBase, it.avatarUrl))
+    },
+)

@@ -33,6 +33,10 @@ internal suspend fun ListenTogether.runSocketLoop(generation: Long) {
         var mine: DefaultClientWebSocketSession? = null
         try {
             _state.update { it.copy(connection = ListenTogether.Connection.CONNECTING) }
+            // A name/photo changed while disconnected travels before the
+            // socket welcome snapshot, so members never see the stale one.
+            syncProfileIfChanged()
+            if (generation != socketGeneration || _state.value.code != code) return
             http.webSocket(
                 urlString = "${wsBase()}/ws/parties/$code",
                 request = { header("Authorization", "Bearer $held") },
@@ -75,10 +79,10 @@ internal fun ListenTogether.onFrame(text: String) {
         "welcome" -> {
             val party = frame["party"]?.let {
                 runCatching { json.decodeFromJsonElement(PartySnapshot.serializer(), it) }.getOrNull()
-            } ?: return
+            }?.withResolvedAvatars(activePartyServerBase) ?: return
             val you = frame["you"]?.let {
                 runCatching { json.decodeFromJsonElement(PartyMember.serializer(), it) }.getOrNull()
-            }
+            }?.withResolvedAvatar(activePartyServerBase)
             _state.update { it.copy(
                 code = party.code,
                 you = you ?: it.you,
@@ -140,7 +144,7 @@ internal fun ListenTogether.onFrame(text: String) {
                     json.decodeFromJsonElement(
                         kotlinx.serialization.builtins.ListSerializer(PartyMember.serializer()),
                         it,
-                    )
+                    ).map { member -> member.withResolvedAvatar(activePartyServerBase) }
                 }.getOrNull()
             } ?: return
             val maxMembers = frame["maxMembers"]?.jsonPrimitive?.content?.toIntOrNull() ?: _state.value.maxMembers
@@ -160,7 +164,20 @@ internal fun ListenTogether.onFrame(text: String) {
 
         "chat" -> {
             val action = frame["action"]?.jsonPrimitive?.content
-            if (action == "pinned") {
+            if (action == "history") {
+                val messages = frame["messages"]?.let {
+                    runCatching {
+                        json.decodeFromJsonElement(
+                            kotlinx.serialization.builtins.ListSerializer(PartyChatMessage.serializer()),
+                            it,
+                        )
+                    }.getOrNull()
+                } ?: return
+                chat.replaceChatHistory(
+                    messages.map { it.withResolvedAvatar(activePartyServerBase) },
+                    frame["pinnedMessageId"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() },
+                )
+            } else if (action == "pinned") {
                 chat.setPinnedChatMessageId(frame["pinnedMessageId"]?.jsonPrimitive?.content)
             } else if (action == "typing") {
                 val memberId = frame["memberId"]?.jsonPrimitive?.content ?: return
@@ -174,7 +191,7 @@ internal fun ListenTogether.onFrame(text: String) {
             } else {
                 val message = frame["message"]?.let {
                     runCatching { json.decodeFromJsonElement(PartyChatMessage.serializer(), it) }.getOrNull()
-                } ?: return
+                }?.withResolvedAvatar(activePartyServerBase) ?: return
                 chat.upsertChatMessage(message, countUnread = true)
             }
         }

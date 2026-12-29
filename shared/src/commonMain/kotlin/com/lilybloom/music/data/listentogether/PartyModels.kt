@@ -148,8 +148,18 @@ data class JoinRequest(
     val deviceId: String,
     val displayName: String,
     val avatarUrl: String? = null,
+    /** Compressed custom profile picture; [avatarUrl] stays as older-server fallback. */
+    val avatarDataUrl: String? = null,
     val maxMembers: Int? = null,
     val autoplayEnabled: Boolean? = null,
+)
+
+/** Current custom name and picture, sent on reconnect or profile change. */
+@Serializable
+data class PartyProfileRequest(
+    val displayName: String,
+    val avatarUrl: String? = null,
+    val avatarDataUrl: String? = null,
 )
 
 @Serializable

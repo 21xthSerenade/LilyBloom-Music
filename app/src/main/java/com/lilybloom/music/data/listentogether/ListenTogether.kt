@@ -284,6 +284,11 @@ object ListenTogether {
     @Volatile
     internal var session: DefaultClientWebSocketSession? = null
     internal var socketJob: Job? = null
+    internal var profileSyncJob: Job? = null
+    internal var profileWatchJob: Job? = null
+    @Volatile internal var lastProfileSyncKey: String? = null
+    @Volatile internal var unsupportedProfileSyncKey: String? = null
+    @Volatile internal var profileSyncRetryKey: String? = null
     internal val sendMutex = Mutex()
     @Volatile internal var socketGeneration = 0L
 
@@ -453,6 +458,18 @@ object ListenTogether {
         nickname: String = nickname(),
         serverBase: String = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase()),
     ): PartyIdentity? = identityStore.identity(nickname, serverBase)
+
+    internal suspend fun identityWithAvatar(
+        nickname: String = nickname(),
+        serverBase: String = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase()),
+    ): PartyIdentity? = identityStore.identityWithAvatar(nickname, serverBase)
+
+    internal suspend fun syncProfileIfChanged() = syncProfileIfChangedImpl()
+
+    internal fun scheduleProfileSync() = scheduleProfileSyncImpl()
+
+    internal fun markProfileSynced(serverBase: String, code: String, who: PartyIdentity) =
+        markProfileSyncedImpl(serverBase, code, who)
 
     /** The picture the rest of the party will see against this device's name. */
     fun myAvatarUrl(): String? = myAvatarUrlImpl()

@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import com.lilybloom.music.data.DebugLog as Log
+import com.lilybloom.music.data.LocalProfileAvatarStore
 import com.lilybloom.music.data.settings.AppSettings
 import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
@@ -206,6 +207,15 @@ internal fun ListenTogether.initImpl(context: Context) {
         }
     }
 
+    LocalProfileAvatarStore.init(appContext)
+    if (profileWatchJob?.isActive != true) {
+        profileWatchJob = scope.launch {
+            var first = true
+            LocalProfileAvatarStore.version.collect {
+                if (first) first = false else scheduleProfileSync()
+            }
+        }
+    }
     startHealthMonitorImpl()
     refreshServerHealth(showChecking = true)
 }
@@ -269,7 +279,7 @@ internal suspend fun ListenTogether.previewPartyImpl(code: String, server: Strin
             }
             throw problem
         }
-        response.body<PartyPreview>()
+        response.body<PartyPreview>().withResolvedAvatars(base)
     }.onFailure {
         Log.w(TAG, "could not look up a party: ${redact(it.message)}")
     }
@@ -288,13 +298,23 @@ internal suspend fun ListenTogether.postImpl(
     rejoinToken: String? = null,
 ): PartyMembership {
 
-    val response = http.post(url) {
+    suspend fun attempt(requestBody: JoinRequest) = http.post(url) {
         contentType(ContentType.Application.Json)
         if (rejoinToken != null) header("Authorization", "Bearer $rejoinToken")
-        setBody(body)
+        setBody(requestBody)
+    }
+    var response = attempt(body)
+    // Older self-hosted servers cap bodies below a compressed avatar and do
+    // not know avatarDataUrl. Retry once on the same server with only the
+    // Google fallback instead of failing the create/join or switching server.
+    if (!response.status.isSuccess() && body.avatarDataUrl != null &&
+        response.status.value in setOf(413, 422)
+    ) {
+        response = attempt(body.copy(avatarDataUrl = null))
     }
     if (!response.status.isSuccess()) throw toPartyExceptionImpl(response)
-    return response.body()
+    val serverBase = url.substringBefore("/api/parties")
+    return response.body<PartyMembership>().withResolvedAvatars(serverBase)
 }
 
 internal suspend fun ListenTogether.toPartyExceptionImpl(response: HttpResponse): ListenTogether.PartyException {
@@ -343,6 +363,7 @@ internal fun ListenTogether.setNicknameImpl(value: String) {
     val nickname = value.trim().take(80)
     prefs.edit().putString(KEY_NICKNAME, nickname).apply()
     _nickname.value = nickname
+    scheduleProfileSync()
 }
 
 /** Opens the socket for a membership that was restored from storage. */
@@ -353,7 +374,8 @@ internal fun ListenTogether.ensureConnectedImpl() {
 }
 
 /** The picture the rest of the party will see against this device's name. */
-internal fun ListenTogether.myAvatarUrlImpl(): String? = identity()?.avatar
+internal fun ListenTogether.myAvatarUrlImpl(): String? =
+    runCatching { identityStore.myAvatarModel() }.getOrNull()
 
 /** A server the user has pointed this install at instead of the built-in one. */
 internal fun ListenTogether.parseAndNormalizeServerUrlImpl(raw: String): ServerUrlValidationResult =

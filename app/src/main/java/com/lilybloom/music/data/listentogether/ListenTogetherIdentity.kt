@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.lilybloom.music.LilyBloomApplication
 import com.lilybloom.music.auth.EncryptedPrefs
+import com.lilybloom.music.data.LocalProfileAvatarPayload
+import com.lilybloom.music.data.LocalProfileAvatarStore
 import java.util.UUID
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -15,6 +17,7 @@ internal data class PartyIdentity(
     val deviceId: String,
     val name: String,
     val avatar: String?,
+    val avatarDataUrl: String? = null,
 )
 
 /** Identity, pseudonym secret and kick-block state for [ListenTogether]. */
@@ -50,6 +53,18 @@ internal class PartyIdentityStore(
             avatar = profile?.avatar?.takeIf { it.startsWith("http") },
         )
     }
+
+    /** [identity] plus the compressed custom picture, when one is set. */
+    suspend fun identityWithAvatar(nickname: String, serverBase: String): PartyIdentity? {
+        val base = identity(nickname, serverBase) ?: return null
+        return base.copy(
+            avatarDataUrl = LocalProfileAvatarPayload.customDataUrl(appContext),
+        )
+    }
+
+    /** Custom local picture first, then the Google/YouTube profile picture. */
+    fun myAvatarModel(): String? =
+        LocalProfileAvatarStore.model(appContext) ?: identity("", "")?.avatar
 
     /** Parties this device was removed from, and when it may ask again. */
     fun recentKicks(): Map<String, Long> {
