@@ -43,6 +43,7 @@ internal fun PlaybackService.createPlaybackListener(): Player.Listener = object 
             isPlaying,
         )
         if (isPlaying) {
+            AudioStartupTelemetry.stage("is-playing", exoPlayer.currentMediaItem?.mediaId)
             trackSelectedAt?.let {
                 TrackLog.d(
                     "LilyBloom Music",
@@ -119,6 +120,7 @@ internal fun PlaybackService.createPlaybackListener(): Player.Listener = object 
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        AudioStartupTelemetry.stage("media-item-transition", mediaItem?.mediaId, "reason=$reason")
         invalidateQueueUndo()
         val exoPlayer = player ?: return
         updateLyricSubtitle()
@@ -182,12 +184,26 @@ internal fun PlaybackService.createPlaybackListener(): Player.Listener = object 
     override fun onPlayerError(error: PlaybackException) {
         crossfade?.cancelAutoMixVisual()
         val exoPlayer = player ?: return
+        AudioStartupTelemetry.fail(
+            exoPlayer.currentMediaItem?.mediaId,
+            "error=${error.errorCodeName}",
+        )
         recoverFrom(error, exoPlayer)
     }
 
     override fun onPlaybackStateChanged(state: Int) {
         if (state == Player.STATE_IDLE) crossfade?.cancelAutoMixVisual()
         val exoPlayer = player ?: return
+        AudioStartupTelemetry.stage(
+            when (state) {
+                Player.STATE_BUFFERING -> "buffering"
+                Player.STATE_READY -> "ready"
+                Player.STATE_ENDED -> "ended"
+                else -> "idle"
+            },
+            exoPlayer.currentMediaItem?.mediaId,
+            "bufferedMs=${exoPlayer.bufferedPosition} bufferedDurationMs=${exoPlayer.totalBufferedDuration}",
+        )
         // Duration is known by READY: a lyrics ask deferred for lack
         // of it retries here; the load itself dedupes when settled.
         if (state == Player.STATE_READY) loadLyricsForCurrentTrack()
@@ -281,6 +297,7 @@ internal fun PlaybackService.createAnalyticsListener(): AnalyticsListener = obje
         eventTime: AnalyticsListener.EventTime,
         playoutStartSystemTimeMs: Long,
     ) {
+        AudioStartupTelemetry.stage("audio-position-advancing", eventTime.mediaId())
         val cutAt = swapCutAt ?: return
         swapCutAt = null
         TrackLog.d(
@@ -323,6 +340,11 @@ internal fun PlaybackService.createAnalyticsListener(): AnalyticsListener = obje
         initializedTimestampMs: Long,
         initializationDurationMs: Long,
     ) {
+        AudioStartupTelemetry.stage(
+            "decoder-initialized",
+            eventTime.mediaId(),
+            "decoder=$decoderName initMs=$initializationDurationMs",
+        )
         AudioOutputStatus.publishDecoder(decoderName)
         TrackLog.i(
             "AUDIO_OUT",
@@ -342,6 +364,7 @@ internal fun PlaybackService.createAnalyticsListener(): AnalyticsListener = obje
         eventTime: AnalyticsListener.EventTime,
         audioTrackConfig: AudioSink.AudioTrackConfig,
     ) {
+        AudioStartupTelemetry.stage("audio-track-initialized", eventTime.mediaId())
         AudioOutputStatus.publishAudioTrack(
             encoding = audioTrackConfig.encoding,
             sampleRateHz = audioTrackConfig.sampleRate,

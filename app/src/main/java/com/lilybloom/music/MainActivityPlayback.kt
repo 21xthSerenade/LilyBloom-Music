@@ -122,6 +122,7 @@ internal class PlaybackActions(
         val songs = allSongs.filterNot { it.isUnresolvedSpotify }
         val index = songs.indexOf(allSongs.getOrNull(allIndex)).coerceAtLeast(0)
         playRequestGeneration++
+        com.lilybloom.music.playback.AudioStartupTelemetry.begin(songs.getOrNull(index)?.videoId, "playFrom")
         activeRadioSeed = null
         scope.launch {
             if (refusedByHost()) return@launch
@@ -177,6 +178,7 @@ internal class PlaybackActions(
     /** A song picked on its own — off a home card or a search hit. */
     fun playRadio(song: Song, source: QueueSource) {
         playRequestGeneration++
+        com.lilybloom.music.playback.AudioStartupTelemetry.begin(song.videoId, "playRadio")
         activeRadioSeed = null
         scope.launch {
             if (refusedByHost()) return@launch

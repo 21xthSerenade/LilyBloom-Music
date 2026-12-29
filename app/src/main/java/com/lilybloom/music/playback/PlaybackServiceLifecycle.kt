@@ -278,7 +278,19 @@ internal fun PlaybackService.createService() {
     val resolvingFactory = ResolvingDataSource.Factory(
         ChunkedDataSource.Factory(OkHttpDataSource.Factory(Http.client), STREAM_CHUNK_BYTES),
     ) { dataSpec ->
-        streamResolver.resolveDataSpec(dataSpec).also { resolved ->
+        val startupId = mediaIdIn(dataSpec.uri)
+        AudioStartupTelemetry.stage(
+            "resolver-enter",
+            startupId,
+            "authority=${dataSpec.uri.authority} position=${dataSpec.position}",
+        )
+        try {
+            streamResolver.resolveDataSpec(dataSpec)
+        } catch (error: Exception) {
+            AudioStartupTelemetry.fail(startupId, "resolver=${error.javaClass.simpleName}")
+            throw error
+        }.also { resolved ->
+            AudioStartupTelemetry.stage("stream-url-ready", startupId)
             mediaIdIn(dataSpec.uri)?.let { StreamContainer.served(it, resolved.uri.toString()) }
             AudioCache.recordServed(dataSpec, resolved.uri.toString())
         }

@@ -323,6 +323,8 @@ fun mediaIdIn(uri: Uri): String? = if (uri.authority == "source") {
 /** Replaces the queue with [songs] and starts it. */
 suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
     if (songs.isEmpty()) return
+    val startupMediaId = songs.getOrNull(startIndex.coerceIn(songs.indices))?.videoId
+    AudioStartupTelemetry.stage("queue-build-start", startupMediaId, "queueSize=${songs.size}")
     sendCustomCommand(
         SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
         Bundle.EMPTY,
@@ -355,9 +357,13 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
 
         mediaItems
     }
+    AudioStartupTelemetry.stage("queue-ready", startupMediaId, "queueSize=${items.size}")
     setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
+    AudioStartupTelemetry.stage("set-media-items-sent", startupMediaId)
     prepare()
+    AudioStartupTelemetry.stage("prepare-sent", startupMediaId)
     play()
+    AudioStartupTelemetry.stage("play-sent", startupMediaId)
 }
 
 /** The selected track is moved to the head when a new queue is shuffled. */
