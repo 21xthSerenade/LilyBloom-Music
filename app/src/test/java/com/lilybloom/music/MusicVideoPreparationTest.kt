@@ -163,13 +163,13 @@ class MusicVideoSyncSettlingTest {
     @Test
     fun `sync settles once after first frame window`() {
         org.junit.Assert.assertTrue(
-            com.lilybloom.music.ui.player.inVideoSyncSettling(1_000L, 1_500L),
+            com.lilybloom.music.ui.player.inVideoSyncSettling(1_000L, 1_200L),
         )
         org.junit.Assert.assertFalse(
-            com.lilybloom.music.ui.player.inVideoSyncSettling(1_000L, 1_750L),
+            com.lilybloom.music.ui.player.inVideoSyncSettling(1_000L, 1_250L),
         )
         org.junit.Assert.assertTrue(
-            com.lilybloom.music.ui.player.shouldSettleVideoSync(1_000L, 1_750L, -1, 4),
+            com.lilybloom.music.ui.player.shouldSettleVideoSync(1_000L, 1_250L, -1, 4),
         )
         org.junit.Assert.assertFalse(
             com.lilybloom.music.ui.player.shouldSettleVideoSync(1_000L, 2_000L, 4, 4),
