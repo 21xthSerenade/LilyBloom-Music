@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.LilyMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -152,8 +153,8 @@ fun LibraryStreakPanel(modifier: Modifier = Modifier) {
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
+            enter = expandVertically(LilyMotion.smooth()) + fadeIn(),
+            exit = shrinkVertically(LilyMotion.smooth()) + fadeOut(),
         ) {
         Column {
         Spacer(Modifier.height(10.dp))

@@ -1,5 +1,10 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.LilyMotion
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
 import com.lilybloom.music.ui.icons.SfIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
@@ -183,7 +188,11 @@ fun DiscordScreen(
             }
         }
 
-        AnimatedVisibility(visible = !infoDismissed) {
+        AnimatedVisibility(
+            visible = !infoDismissed,
+            enter = expandVertically(LilyMotion.smooth()) + fadeIn(),
+            exit = shrinkVertically(LilyMotion.smooth()) + fadeOut(),
+        ) {
             NoticeCard(
                 text = stringResource(R.string.discord_token_warning),
                 onDismiss = { AppSettings.setDiscordInfoDismissed(true) },
@@ -255,7 +264,11 @@ fun DiscordScreen(
             )
         }
 
-        AnimatedVisibility(visible = connected && rpcEnabled && advancedMode) {
+        AnimatedVisibility(
+            visible = connected && rpcEnabled && advancedMode,
+            enter = expandVertically(LilyMotion.smooth()) + fadeIn(),
+            exit = shrinkVertically(LilyMotion.smooth()) + fadeOut(),
+        ) {
             Column(Modifier.fillMaxWidth()) {
                 SettingsGroup(header = stringResource(R.string.presence)) {
                     SettingsRow(

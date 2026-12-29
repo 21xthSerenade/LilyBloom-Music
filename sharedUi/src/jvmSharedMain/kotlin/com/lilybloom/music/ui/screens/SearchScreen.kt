@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.LilyMotion
 import com.lilybloom.music.ui.components.SwipeToQueueBox
 import androidx.compose.ui.unit.Dp
 import com.lilybloom.music.sharedui.resources.*
@@ -182,8 +183,8 @@ fun SearchScreen(
             if (sourceSwitcher != null) {
                 AnimatedVisibility(
                     visible = query.isEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
+                    enter = fadeIn() + expandVertically(LilyMotion.smooth()),
+                    exit = fadeOut() + shrinkVertically(LilyMotion.smooth()),
                 ) {
                     Box(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 12.dp)) {
                         sourceSwitcher()
@@ -193,8 +194,8 @@ fun SearchScreen(
             if (onIdentifySong != null) {
                 AnimatedVisibility(
                     visible = query.isEmpty() && !searchingLibrary && !searchingAddons,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
+                    enter = fadeIn() + expandVertically(LilyMotion.smooth()),
+                    exit = fadeOut() + shrinkVertically(LilyMotion.smooth()),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

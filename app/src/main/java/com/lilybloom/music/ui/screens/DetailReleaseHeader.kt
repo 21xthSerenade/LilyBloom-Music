@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.LilyMotion
 import com.lilybloom.music.R
 
 import androidx.compose.animation.AnimatedVisibility
@@ -386,8 +387,8 @@ internal fun ReleaseHeader(
                 shortcut?.let { ui ->
                     AnimatedVisibility(
                         visible = !picking,
-                        enter = expandHorizontally(tween(320)) + fadeIn(tween(320)),
-                        exit = shrinkHorizontally(tween(320)) + fadeOut(tween(200)),
+                        enter = expandHorizontally(LilyMotion.smooth()) + fadeIn(tween(240)),
+                        exit = shrinkHorizontally(LilyMotion.smooth()) + fadeOut(tween(180)),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Spacer(Modifier.width(RELEASE_ACTION_GAP))

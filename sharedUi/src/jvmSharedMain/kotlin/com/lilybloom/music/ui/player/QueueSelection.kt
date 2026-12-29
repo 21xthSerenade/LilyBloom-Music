@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.player
 
+import com.lilybloom.music.ui.components.LilyMotion
 import com.lilybloom.music.ui.components.iosPressScale
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -143,9 +144,9 @@ internal fun QueueSelectionBar(
     AnimatedVisibility(
         visible = selection.active,
         enter = if (reduceAnimation) EnterTransition.None else
-            slideInVertically { it } + expandVertically() + fadeIn(),
+            slideInVertically(LilyMotion.sheet()) { it } + expandVertically(LilyMotion.smooth()) + fadeIn(),
         exit = if (reduceAnimation) ExitTransition.None else
-            slideOutVertically { it } + shrinkVertically() + fadeOut(),
+            slideOutVertically(LilyMotion.smooth()) { it } + shrinkVertically(LilyMotion.smooth()) + fadeOut(),
         label = "queue-selection-bar",
     ) {
         val selected = selection.selected(rows)

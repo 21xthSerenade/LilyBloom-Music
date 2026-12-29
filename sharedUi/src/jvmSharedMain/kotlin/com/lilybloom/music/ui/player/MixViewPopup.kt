@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.player
 
+import com.lilybloom.music.ui.components.LilyMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
@@ -117,8 +118,8 @@ internal fun MixViewPopup(
     ) {
         AnimatedVisibility(
             visible = shown,
-            enter = fadeIn(tween(180)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.92f),
-            exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.95f),
+            enter = fadeIn(tween(180)) + scaleIn(LilyMotion.snappy(), initialScale = 0.92f),
+            exit = fadeOut(tween(150)) + scaleOut(LilyMotion.smooth(), targetScale = 0.95f),
         ) {
             Column(
                 modifier = Modifier

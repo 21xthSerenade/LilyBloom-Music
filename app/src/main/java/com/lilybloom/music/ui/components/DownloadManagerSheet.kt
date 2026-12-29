@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.components
 
+import com.lilybloom.music.ui.components.LilyMotion
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -90,7 +91,7 @@ fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         visible = session.visible,
         modifier = modifier,
         enter = expandHorizontally(
-            animationSpec = tween(260),
+            animationSpec = LilyMotion.smooth(),
             expandFrom = Alignment.End,
         ) + fadeIn(
             animationSpec = tween(durationMillis = 160, delayMillis = 100),
@@ -98,7 +99,7 @@ fun TopBarDownloadButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         exit = fadeOut(
             animationSpec = tween(120),
         ) + shrinkHorizontally(
-            animationSpec = tween(durationMillis = 220, delayMillis = 60),
+            animationSpec = LilyMotion.smooth(),
             shrinkTowards = Alignment.End,
         ),
     ) {

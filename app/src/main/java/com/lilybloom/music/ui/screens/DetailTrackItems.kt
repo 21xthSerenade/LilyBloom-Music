@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.LilyMotion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
@@ -132,8 +133,8 @@ internal fun LazyListScope.detailTrackItems(
         Row(verticalAlignment = Alignment.CenterVertically) {
             AnimatedVisibility(
                 visible = picking,
-                enter = expandHorizontally(tween(280)) + fadeIn(tween(280)),
-                exit = shrinkHorizontally(tween(280)) + fadeOut(tween(200)),
+                enter = expandHorizontally(LilyMotion.smooth()) + fadeIn(tween(220)),
+                exit = shrinkHorizontally(LilyMotion.smooth()) + fadeOut(tween(180)),
             ) {
                 Checkbox(
                     checked = picked,

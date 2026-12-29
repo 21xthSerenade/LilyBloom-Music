@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.player
 
+import com.lilybloom.music.ui.components.LilyMotion
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -184,10 +185,10 @@ internal fun BestPartPill(
     val autoMixHold = rememberAutoMixFrostHold()
     AnimatedVisibility(
         visible = at != null && ahead && !heard && !mixing,
-        enter = expandVertically(tween(BEST_PART_FADE_MS)) +
+        enter = expandVertically(LilyMotion.smooth()) +
             fadeIn(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
         exit = fadeOut(tween(BEST_PART_FADE_MS)) +
-            shrinkVertically(tween(BEST_PART_FADE_MS, delayMillis = BEST_PART_FADE_MS / 2)),
+            shrinkVertically(LilyMotion.smooth()),
         modifier = modifier,
     ) {
         val shape = CircleShape
