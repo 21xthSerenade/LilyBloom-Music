@@ -14,10 +14,19 @@ import kotlinx.coroutines.CancellationException
 
 sealed interface VideoResolveResult {
     data class Found(val song: Song) : VideoResolveResult
+
+    /** A usable candidate from an incomplete lookup; never cache it as final. */
+    data class PartialFound(val song: Song, val miss: VersionLookupMiss) : VideoResolveResult
+
     data object NotFound : VideoResolveResult
     data class Failed(val miss: VersionLookupMiss) : VideoResolveResult
 
-    val songOrNull: Song? get() = (this as? Found)?.song
+    val songOrNull: Song?
+        get() = when (this) {
+            is Found -> song
+            is PartialFound -> song
+            NotFound, is Failed -> null
+        }
 }
 
 /** Only views-backed evidence may cache or persist a video pick. */
@@ -82,49 +91,63 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): VideoRe
     if (song.isOwnVideoItem()) return VideoResolveResult.Found(song.ownVideoVersion())
     originalVideoRow(song.videoId)?.let { return VideoResolveResult.Found(it) }
     cachedVideoVersion(song.videoId)?.let { return VideoResolveResult.Found(it) }
+    return resolveVideoLookup(
+        song = song,
+        officialLookup = { officialVersion(song, wantAudio = false) },
+        searchVideos = { query ->
+            search(query, SearchFilter.VIDEOS).map { rows ->
+                rows.filterIsInstance<SearchResult.Track>().map { it.song }
+            }
+        },
+        rememberSelection = { selection ->
+            rememberResolvedVideoVersion(song.videoId, selection.song, selection.evidence)
+        },
+        rememberNotFound = { miss ->
+            if (song.durationText != null && song.artist.isNotBlank()) {
+                missingVideoVersions.put(videoMissKey(song.videoId), miss, miss.ttlMs)
+            }
+        },
+    )
+}
+
+internal suspend fun resolveVideoLookup(
+    song: Song,
+    officialLookup: suspend () -> OfficialVersion,
+    searchVideos: suspend (String) -> Result<List<Song>>,
+    rememberSelection: (VideoSelection) -> Unit,
+    rememberNotFound: (VersionLookupMiss) -> Unit,
+): VideoResolveResult {
     val target = videoTargetOf(song)
     var miss = VersionLookupMiss.NOT_FOUND
-    // YouTube's pairing is the primary evidence: it only loses to a
-    // search row that dominates it on views, never to a closer
-    // runtime. A plain paired title can still hide a concert, art
-    // or studio take, so the search pool is ranked as a challenger.
     var pairCandidate: Song? = null
-    when (val official = officialVersion(song, wantAudio = false)) {
+    when (val official = officialLookup()) {
         is OfficialVersion.Found -> pairCandidate = official.song
         is OfficialVersion.Unavailable -> miss = official.miss
         OfficialVersion.NotPaired -> Unit
     }
-    // Collect every relevant query before ranking: the first query
-    // can surface a live, choreography or otherwise weaker eligible
-    // row while a later phrasing holds the studio music video.
     val queries = videoVersionQueries(target)
     var searchFailed = false
     val candidateGroups = mutableListOf<List<Song>>()
     for (query in queries) {
-        val result = search(query, SearchFilter.VIDEOS)
+        val result = searchVideos(query)
         result.exceptionOrNull()?.let { failure ->
             if (failure is CancellationException) throw failure
             searchFailed = true
             miss = versionLookupMissFor(failure)
         }
-        candidateGroups += result.getOrNull()
-            ?.filterIsInstance<SearchResult.Track>()
-            ?.map { it.song }
-            .orEmpty()
+        candidateGroups += result.getOrNull().orEmpty()
     }
-    // A pick made while search was unavailable never faced the
-    // full pool, so it is returned but not cached as official.
+    val incomplete = searchFailed || miss != VersionLookupMiss.NOT_FOUND
     val selection = selectVideoVersion(pairCandidate, candidateGroups.flatten(), target)
-        ?.let { if (searchFailed) it.copy(cacheable = false) else it }
+        ?.let { if (incomplete) it.copy(cacheable = false) else it }
     if (selection != null) {
         Log.d(TAG, selection.logLine(song.videoId, queries.size))
-        if (selection.cacheable && !searchFailed) {
-            rememberResolvedVideoVersion(song.videoId, selection.song, selection.evidence)
+        if (selection.cacheable && !incomplete) rememberSelection(selection)
+        return if (incomplete) {
+            VideoResolveResult.PartialFound(selection.song, miss)
+        } else {
+            VideoResolveResult.Found(selection.song)
         }
-        // Non-cacheable picks are returned only. Remembering one as
-        // the pair would let a partial-pool concert or session row
-        // bypass ranking on every later tap.
-        return VideoResolveResult.Found(selection.song)
     }
     Log.w(
         TAG,
@@ -132,12 +155,8 @@ internal suspend fun YtMusicRepository.resolveVideoUncached(song: Song): VideoRe
             "target=${song.videoId} pair=${pairCandidate?.videoId ?: "none"} " +
             "candidates=${candidateGroups.sumOf { it.size }} queries=${queries.size}",
     )
-    if (searchFailed || miss != VersionLookupMiss.NOT_FOUND) {
-        return VideoResolveResult.Failed(miss)
-    }
-    if (song.durationText != null && song.artist.isNotBlank()) {
-        missingVideoVersions.put(videoMissKey(song.videoId), miss, miss.ttlMs)
-    }
+    if (incomplete) return VideoResolveResult.Failed(miss)
+    rememberNotFound(miss)
     return VideoResolveResult.NotFound
 }
 

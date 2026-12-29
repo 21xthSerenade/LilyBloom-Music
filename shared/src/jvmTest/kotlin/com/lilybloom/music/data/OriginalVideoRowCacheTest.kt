@@ -28,7 +28,7 @@ class OriginalVideoRowCacheTest {
         assertEquals(original, YtMusicRepository.originalVideoRow(audio.videoId))
         // Official replacement cache stays OMV-only.
         assertNull(YtMusicRepository.cachedVideoVersion(audio.videoId))
-        assertEquals(original, YtMusicRepository.resolveVideo(audio))
+        assertEquals(VideoResolveResult.Found(original), YtMusicRepository.resolveVideoResult(audio))
     }
 
     @Test

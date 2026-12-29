@@ -247,7 +247,7 @@ internal fun MusicVideoEngine.startCandidateSearch(
         recordPreparation(
             VideoReadiness.CANDIDATE_FOUND,
             "video-candidate-found",
-            "official=${candidate.isOfficialMusicVideo}",
+            "official=${candidate.isOfficialMusicVideo} partial=${result is VideoResolveResult.PartialFound}",
             officialVideoId = candidate.videoId,
             sourceVideoId = song.videoId,
             queueEntryId = song.queueEntryId,

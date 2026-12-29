@@ -264,8 +264,6 @@ object YtMusicRepository {
     }
 
 
-    suspend fun resolveVideo(song: Song): Song? = resolveVideoResult(song).songOrNull
-
     /** The inverse of [resolveAudio]: finds the video/music-video version of an audio-only. */
     suspend fun resolveVideoResult(song: Song): VideoResolveResult {
         if (song.isOwnVideoItem()) return VideoResolveResult.Found(song.ownVideoVersion())

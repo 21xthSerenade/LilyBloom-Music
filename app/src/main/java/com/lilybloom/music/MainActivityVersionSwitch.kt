@@ -266,6 +266,9 @@ internal suspend fun PlaybackActions.switchToVideo(
             VideoResolveResult.Failed(VersionLookupMiss.TRANSIENT)
         }
         val video = result.songOrNull
+        if (result is VideoResolveResult.PartialFound) {
+            TrackLog.w("Player", "video switch using partial search result: ${result.miss}", song.videoId)
+        }
         // A superseded resolve applies nothing: no notice, no missing
         // mark, no pending or optimistic change for the newer request.
         if (!versionResolveOwner.isCurrent(
