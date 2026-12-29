@@ -88,7 +88,6 @@ object MusicVideoEngine {
     /** The video loaded (or loading) into [player]. */
     internal var loadedId: String? = null
     internal var loadJob: Job? = null
-    internal var watchdogJob: Job? = null
     internal var frameConfirmationJob: Job? = null
 
     /** First frame already confirmed for a load generation, exactly once. */
@@ -102,9 +101,6 @@ object MusicVideoEngine {
 
     /** The video the controller last wanted a picture of. */
     internal var lastWantedId: String? = null
-
-    /** Videos the first-frame watchdog has already retried, by retry count. */
-    internal val watchdogRetried = HashMap<String, Int>()
 
     /** Videos whose resolve already got its one network retry. */
     internal val networkRetried = HashSet<String>()
@@ -157,7 +153,6 @@ object MusicVideoEngine {
         scope.launch {
             InnerTubeXResolver.sessionGeneration.drop(1).collect {
                 noPicture.clear()
-                watchdogRetried.clear()
                 networkRetried.clear()
                 _unavailable.value = emptySet()
                 streams.clear()
@@ -233,7 +228,7 @@ object MusicVideoEngine {
     /** Last load stage/failure, drawn in the player for a screenshot verdict. */
     val diagnostics: StateFlow<MusicVideoDiagnosticsUi?> = _diagnostics.asStateFlow()
 
-    /** Stage the current load last reached, so the watchdog can name where it hung. */
+    /** Stage the current load last reached, for diagnostics. */
     internal var loadStage = "idle"
 
     /** Caps and resolver profiles tried for the current video, for the log. */
@@ -465,9 +460,6 @@ object MusicVideoEngine {
 
     /** Narrower than this is a cover held still, not a picture worth showing. */
     internal const val MIN_VIDEO_ASPECT = 1.2f
-
-    /** How long a picture gets to land its first frame before the watchdog acts. */
-    internal const val FIRST_FRAME_TIMEOUT_MS = 2_500L
 
     /** Heights to walk down when a picture will not decode or land. */
     internal val LADDER = listOf(720, 480, 360, 240, 144)

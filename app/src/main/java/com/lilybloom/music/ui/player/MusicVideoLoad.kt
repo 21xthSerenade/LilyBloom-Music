@@ -456,8 +456,6 @@ internal fun MusicVideoEngine.removeStreams(videoId: String) {
 internal fun MusicVideoEngine.unload() {
     loadGeneration++
     sourceGeneration = -1
-    watchdogJob?.cancel()
-    watchdogJob = null
     frameConfirmationJob?.cancel()
     frameConfirmationJob = null
     loadJob?.cancel()

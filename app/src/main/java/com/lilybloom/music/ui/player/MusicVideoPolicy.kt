@@ -33,7 +33,6 @@ internal fun MusicVideoEngine.diag(videoId: String, stage: String, detail: Strin
         append("\nstage=").append(stage)
         append(" cap=").append(loadedCap).append("p")
         append(" tried=").append(triedFormats.toString())
-        append("\nwatchdogTimeoutMs=").append(FIRST_FRAME_TIMEOUT_MS)
         append(" surfaces=").append(surfaces.map { "${it.priority}@${it.generation}" }.toString())
         append(" frameOnSurface=").append(_frameOn.value != null)
         append(" frameOnTop=").append(_frameOn.value === top())
@@ -70,7 +69,6 @@ internal fun MusicVideoEngine.rememberNoPicture(id: String) {
 /** [id] is owed a fresh ask: its fallback verdict and the retry budgets spent reaching it. */
 internal fun MusicVideoEngine.forgetVerdict(id: String) {
     noPicture -= id
-    watchdogRetried.remove(id)
     networkRetried.remove(id)
     if (id in _unavailable.value) _unavailable.value = _unavailable.value - id
 }

@@ -106,7 +106,7 @@ internal class FirstFrameGate {
 
 /**
  * The one place a rendered frame becomes real: shown, one-time cache
- * ready, watchdog stood down. Only onRenderedFirstFrame may call this;
+ * ready. Only onRenderedFirstFrame may call this;
  * STATE_READY plus video size is readiness, not a presented frame.
  */
 internal fun MusicVideoEngine.confirmRenderedFrame(
@@ -127,9 +127,6 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
     )
     oneTimeFirstFrame()
     diag(id, "first-frame", "rendered ${player?.videoSize?.width}x${player?.videoSize?.height}")
-    watchdogRetried.remove(id)
-    watchdogJob?.cancel()
-    watchdogJob = null
     frameConfirmationJob?.cancel()
     frameConfirmationJob = null
     return true
@@ -137,7 +134,7 @@ internal fun MusicVideoEngine.confirmRenderedFrame(
 
 /**
  * Poll readiness after a surface claim. STATE_READY and a video size
- * prove READY_TO_RENDER only: fallback, watchdog, one-time cache, and
+ * prove READY_TO_RENDER only: fallback, one-time cache, and
  * the rendered gate all stay untouched until onRenderedFirstFrame.
  */
 internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlayer) {
