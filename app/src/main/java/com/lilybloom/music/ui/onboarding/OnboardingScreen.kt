@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.onboarding
 
+import com.lilybloom.music.ui.components.IosAlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -187,7 +188,7 @@ fun OnboardingScreen(
             WelcomeLanguageDialog(onDismiss = { showLanguagePicker = false })
         }
         if (showFaq) {
-            AlertDialog(
+            IosAlertDialog(
                 onDismissRequest = { showFaq = false },
                 title = { Text(stringResource(R.string.welcome_faq_title)) },
                 text = {
@@ -226,7 +227,7 @@ private fun TopRoundButton(
 @Composable
 private fun WelcomeLanguageDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    AlertDialog(
+    IosAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.app_language)) },
         text = {

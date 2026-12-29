@@ -894,6 +894,7 @@ private fun PhotoChoicePopup(
     ) {
         Column(
             modifier = Modifier
+                .iosPopupEntrance(reduceAnimation)
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(

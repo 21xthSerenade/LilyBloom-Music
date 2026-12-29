@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.IosAlertDialog
 import com.lilybloom.music.ui.icons.SfIcons
 import android.content.Intent
 import android.widget.Toast
@@ -179,7 +180,7 @@ fun ListenTogetherScreen(
 
     pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
         val isSwitchToOfficial = serverToSet.isBlank()
-        AlertDialog(
+        IosAlertDialog(
             onDismissRequest = {
                 pendingServerSwitchInvite = null
                 onInviteHandled()

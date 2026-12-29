@@ -371,6 +371,7 @@ internal fun AlertScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
     Box(
@@ -386,6 +387,7 @@ internal fun AlertScaffold(
     ) {
         Column(
             modifier = Modifier
+                .iosPopupEntrance(reduceAnimation)
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(

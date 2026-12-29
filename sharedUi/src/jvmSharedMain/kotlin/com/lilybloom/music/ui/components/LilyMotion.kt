@@ -1,12 +1,15 @@
 package com.lilybloom.music.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -38,5 +41,21 @@ fun Modifier.iosPressScale(
     return graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+@Composable
+fun Modifier.iosPopupEntrance(reduceMotion: Boolean = false): Modifier {
+    val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) progress.snapTo(1f)
+        else progress.animateTo(1f, LilyMotion.snappy())
+    }
+    val value = progress.value.coerceIn(0f, 1f)
+    return graphicsLayer {
+        alpha = value
+        scaleX = 0.92f + 0.08f * value
+        scaleY = 0.92f + 0.08f * value
+        translationY = (1f - value) * 36f
     }
 }

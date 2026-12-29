@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.IosAlertDialog
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.result.ActivityResult
 
@@ -229,7 +230,7 @@ internal fun SettingsDialogs(
     importPicker: ManagedActivityResultLauncher<Array<String>, Uri?>,
 ) {
     if (confirmClearSongCache) {
-        AlertDialog(
+        IosAlertDialog(
             onDismissRequest = { onConfirmClearSongCacheChange(false) },
             title = { Text(stringResource(R.string.clear_song_cache_title)) },
             text = { Text(stringResource(R.string.clear_song_cache_warning)) },
@@ -252,7 +253,7 @@ internal fun SettingsDialogs(
     }
 
     if (confirmDeleteAutomixModel) {
-        AlertDialog(
+        IosAlertDialog(
             onDismissRequest = { onConfirmDeleteAutomixModelChange(false) },
             title = { Text(stringResource(R.string.automix_model_delete_title)) },
             text = {
@@ -282,7 +283,7 @@ internal fun SettingsDialogs(
     }
 
     if (confirmImport) {
-        AlertDialog(
+        IosAlertDialog(
             onDismissRequest = { onConfirmImportChange(false) },
             title = { Text(stringResource(R.string.import_backup_title)) },
             text = {
@@ -305,7 +306,7 @@ internal fun SettingsDialogs(
     }
 
     if (showPerformanceWarning) {
-        AlertDialog(
+        IosAlertDialog(
             onDismissRequest = { onShowPerformanceWarningChange(false) },
             title = { Text(stringResource(R.string.high_performance_before_enabling)) },
             text = { Text(stringResource(R.string.high_performance_battery_warning)) },
@@ -334,7 +335,7 @@ internal fun SettingsDialogs(
     }
 
     if (showPerformanceConfirmation) {
-        AlertDialog(
+        IosAlertDialog(
             onDismissRequest = { onShowPerformanceConfirmationChange(false) },
             title = { Text(stringResource(R.string.enable_high_performance_title)) },
             text = { Text(stringResource(R.string.enable_high_performance_confirmation)) },
@@ -358,7 +359,7 @@ internal fun SettingsDialogs(
 
     if (showListenBrainzTokenDialog) {
         var tokenInput by remember { mutableStateOf(listenBrainzToken) }
-        AlertDialog(
+        IosAlertDialog(
             onDismissRequest = { onShowListenBrainzTokenDialogChange(false) },
             title = { Text(stringResource(R.string.listenbrainz_token)) },
             text = {

@@ -35,6 +35,7 @@ import com.lilybloom.music.ui.components.PlaylistCoverTarget
 import com.lilybloom.music.ui.components.PlaylistPickerSheet
 import com.lilybloom.music.ui.components.QueuePlaylistPicker
 import com.lilybloom.music.ui.components.IosBottomSheet
+import com.lilybloom.music.ui.components.iosPopupEntrance
 import com.lilybloom.music.ui.components.IosMenuPopover
 import com.lilybloom.music.ui.components.HeldContextMenu
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
@@ -366,6 +367,7 @@ libraryCardMenu?.let { item ->
     Dialog(onDismissRequest = { libraryCardMenu = null }) {
         Column(
             Modifier
+                .iosPopupEntrance()
                 .width(300.dp)
                 .then(
                     if (LocalLiquidGlassEnabled.current) Modifier.liquidGlass(shape, mode = LiquidGlassMaterialMode.LIGHT_LENS, reach = LiquidGlassReach.LIGHT_REFRACTION)
