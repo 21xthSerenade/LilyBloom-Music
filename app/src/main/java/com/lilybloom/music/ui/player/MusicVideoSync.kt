@@ -82,7 +82,7 @@ internal fun MusicVideoEngine.sync() {
         if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
         return
     }
-    val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.25f, 0.25f) else 0f
+    val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 500f).coerceIn(-0.5f, 0.5f) else 0f
     setSpeed(exo, speed * (1f + nudge))
 }
 

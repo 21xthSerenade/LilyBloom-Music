@@ -34,7 +34,7 @@ object MusicVideoEngine {
     internal const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    internal const val SEEK_DRIFT_MS = 350L
+    internal const val SEEK_DRIFT_MS = 250L
     internal const val IGNORE_DRIFT_MS = 25L
     internal const val SYNC_EVERY_MS = 100L
 

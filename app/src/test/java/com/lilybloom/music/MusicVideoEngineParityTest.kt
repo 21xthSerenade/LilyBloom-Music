@@ -29,7 +29,7 @@ class MusicVideoEngineParityTest {
     @Test
     fun `main lifecycle constants locked base and eager buffer stay restored`() {
         val text = engine()
-        assertTrue(text.contains("SEEK_DRIFT_MS = 350L"))
+        assertTrue(text.contains("SEEK_DRIFT_MS = 250L"))
         assertTrue(text.contains("SYNC_EVERY_MS = 100L"))
         assertTrue(text.contains("RELEASE_GRACE_MS = 10_000L"))
         assertTrue(text.contains("FIRST_FRAME_TIMEOUT_MS = 2_500L"))
