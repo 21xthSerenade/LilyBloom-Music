@@ -3,6 +3,24 @@ package com.lilybloom.music.ui.player
 import android.content.Context
 import android.view.TextureView
 import android.view.ViewGroup
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -25,6 +43,7 @@ import com.lilybloom.music.playback.ChunkedDataSource
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.data.innertube.newPipeVideo
+import com.lilybloom.music.ui.rememberIsForeground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,7 +67,7 @@ import kotlin.math.roundToInt
  * A music video's picture, the way the web player's videoDeck plays one: a
  * second ExoPlayer, video only and silent, held to the main player's clock.
  *
- * The audio is untouched — it stays in PlaybackService
+ * The audio is untouched — it stays in [com.lilybloom.music.playback.PlaybackService]
  * with everything that runs on it (the cache, the EQ, crossfade, Listen
  * Together) — and stays the clock. The picture follows it: its rate nudged a
  * few percent for small drift, a seek for a large one. It streams only while a
@@ -550,7 +569,7 @@ object MusicVideoEngine {
                 // Settled until something changes it: the age gate by a sign-in
                 // (which clears [noPicture]), the rest not at all. A network
                 // failure is asked again on the next surface or track change.
-                if (e.reason != StreamResolveException.Reason.NETWORK) markNoPicture(videoId)
+                if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
                 return@launch
             } catch (e: Exception) {
                 // Not remembered as pictureless: the next surface or track
@@ -702,4 +721,91 @@ object MusicVideoEngine {
         StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
         StreamResolveException.Reason.UNKNOWN,
     )
+}
+
+/**
+ * Where the playing music video shows: [videoId]'s picture, fitted into or
+ * cropped to these bounds. Shows nothing until a frame of that video has
+ * landed here, so a caller keeps its still artwork underneath and the picture
+ * fades in over it. Holds the picture only while the app is on screen.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+internal fun AndroidMusicVideo(
+    videoId: String,
+    fit: Boolean,
+    onRenderedChanged: (Boolean) -> Unit,
+    modifier: Modifier,
+    /** Which surface wins when two are mounted: the full player's, over the mini player's. */
+    priority: Int = 1,
+) {
+    val foreground = rememberIsForeground()
+    var view by remember { mutableStateOf<TextureView?>(null) }
+    DisposableEffect(view, foreground, priority) {
+        val target = view
+        val release = if (target != null && foreground) MusicVideoEngine.claim(target, priority) else null
+        onDispose { release?.invoke() }
+    }
+
+    val shown by MusicVideoEngine.shownVideoId.collectAsStateWithLifecycle()
+    val frameOn by MusicVideoEngine.frameOn.collectAsStateWithLifecycle()
+    val aspect by MusicVideoEngine.aspect.collectAsStateWithLifecycle()
+    val rendered = view != null && frameOn === view && shown == videoId
+    val playing by MusicVideoEngine.playing.collectAsStateWithLifecycle()
+
+    // A video being watched keeps the screen awake, as any video player does —
+    // only while it plays, and only on the surface its frames are reaching.
+    val awake = rendered && playing
+    LaunchedEffect(view, awake) { view?.keepScreenOn = awake }
+
+    val report by rememberUpdatedState(onRenderedChanged)
+    LaunchedEffect(rendered) { report(rendered) }
+    DisposableEffect(Unit) { onDispose { report(false) } }
+
+    val alpha by animateFloatAsState(
+        targetValue = if (rendered) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "musicVideoAlpha",
+    )
+
+    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+        AndroidView(
+            factory = { context ->
+                TextureView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                    // Blend rather than punch a hole: the still art stays
+                    // visible underneath for the length of the fade.
+                    isOpaque = false
+                    this.alpha = 0f
+                    view = this
+                }
+            },
+            update = { it.alpha = alpha },
+            onRelease = { if (view === it) view = null },
+            // The picture at its own shape: letterboxed into the bounds, or
+            // overflowing them and cropped by the clip above.
+            modifier = Modifier.layout { measurable, constraints ->
+                val width = constraints.maxWidth
+                val height = if (constraints.hasBoundedHeight) {
+                    constraints.maxHeight
+                } else {
+                    (width / aspect).roundToInt()
+                }
+                val boundsAspect = width.toFloat() / height.coerceAtLeast(1)
+                val wider = boundsAspect > aspect
+                val (w, h) = if (wider == fit) {
+                    (height * aspect).roundToInt() to height
+                } else {
+                    width to (width / aspect).roundToInt()
+                }
+                val placeable = measurable.measure(Constraints.fixed(w.coerceAtLeast(1), h.coerceAtLeast(1)))
+                layout(width, height) {
+                    placeable.place((width - w) / 2, (height - h) / 2)
+                }
+            },
+        )
+    }
 }
