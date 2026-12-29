@@ -478,7 +478,7 @@ private fun ProfileHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(64.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
                 .border(
@@ -528,7 +528,7 @@ private fun ProfileHeader(
                 }
             }
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             if (editing) {
                 BasicTextField(
