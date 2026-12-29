@@ -259,11 +259,12 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     size = Size(side, side),
                 )
                 if (!videoMode || squareVideo) return@with square
-                val videoWidth = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
+                val videoInset = 8.dp.roundToPx()
+                val videoWidth = (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInset * 2
                 val height = videoWidth / videoAspectState.value.coerceIn(1f, 2.4f)
                 val video = Rect(
                     offset = Offset(
-                        -((playerBounds.width - boxWidthPx) / 2f),
+                        -((playerBounds.width - boxWidthPx) / 2f) + videoInset,
                         square.center.y - height / 2f,
                     ),
                     size = Size(videoWidth.toFloat(), height),
@@ -439,7 +440,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     val videoAspect by PlayerPlatform.host.musicVideoAspect
                         .collectAsStateWithLifecycle()
                     val aspect = videoAspect.coerceIn(1f, 2.4f)
-                    val videoWidthPx = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
+                    val videoInsetPx = with(density) { 8.dp.roundToPx() }
+                    val videoWidthPx = (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInsetPx * 2
                     Box(
                         modifier = Modifier
                             .offset {
@@ -452,7 +454,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 }
                                 val height = (videoWidthPx / aspect).roundToInt()
                                 val centre = (artTop() + artSize() / 2).roundToPx()
-                                IntOffset(-boxLeftPx, centre - height / 2)
+                                IntOffset(-boxLeftPx + videoInsetPx, centre - height / 2)
                             }
                             .layout { measurable, _ ->
                                 val width = if (squareVideo) artSize().roundToPx() else videoWidthPx
@@ -469,10 +471,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             VideoLoadingBackdrop(
                                 Modifier
                                     .fillMaxSize()
-                                    .then(
-                                        if (squareVideo) Modifier.clip(RoundedCornerShape(10.dp))
-                                        else Modifier,
-                                    ),
+                                    .clip(RoundedCornerShape(10.dp)),
                             )
                         }
                         MusicVideoSurface(
@@ -481,10 +480,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             onRenderedChanged = { videoRendered = it },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .then(
-                                    if (squareVideo) Modifier.clip(RoundedCornerShape(10.dp))
-                                    else Modifier,
-                                ),
+                                .clip(RoundedCornerShape(10.dp)),
                         )
                         Box(
                             Modifier
