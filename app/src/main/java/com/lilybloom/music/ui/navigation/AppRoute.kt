@@ -25,6 +25,11 @@ sealed interface AppRoute {
         val durationMs: Long,
         val positionMs: Long,
     ) : AppRoute
+    /** Guess the Song, optionally opened from a duel invite. */
+    data class SongGuess(
+        val inviteCode: String? = null,
+        val inviteServer: String? = null,
+    ) : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute
@@ -75,7 +80,7 @@ fun AppRoute.encodeSaved(): String? = when (this) {
     is AppRoute.SettingsSection -> "SettingsSection:" + category.name
     is AppRoute.SettingsChoice -> "SettingsChoice:" + choice.name
     // Song/shelf payloads are runtime data: never saved, parent restores.
-    is AppRoute.Poster, is AppRoute.LyricVideo,
+    is AppRoute.Poster, is AppRoute.LyricVideo, is AppRoute.SongGuess,
     is AppRoute.LibraryShowAll, is AppRoute.ArtistShelf -> null
     else -> null
 }

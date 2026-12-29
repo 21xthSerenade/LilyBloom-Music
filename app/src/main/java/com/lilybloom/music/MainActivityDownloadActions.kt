@@ -32,6 +32,7 @@ import com.lilybloom.music.ui.screens.localizedDisplayName
 import com.lilybloom.music.ui.screens.HISTORY_BROWSE_ID
 import com.lilybloom.music.ui.screens.LYRIC_VIDEO_BROWSE_ID
 import com.lilybloom.music.ui.screens.POSTER_BROWSE_ID
+import com.lilybloom.music.ui.screens.SONG_GUESS_BROWSE_ID
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.download.DownloadStore
 import com.lilybloom.music.download.MediaTagger
@@ -149,6 +150,12 @@ internal fun rememberDownloadActions(
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
+                return@let
+            }
+            if (id == SONG_GUESS_BROWSE_ID) {
+                navigator.push(AppRoute.SongGuess())
+                viewModel.loadHistory()
+                viewModel.loadPlaylists()
                 return@let
             }
             if (id == HISTORY_BROWSE_ID) {

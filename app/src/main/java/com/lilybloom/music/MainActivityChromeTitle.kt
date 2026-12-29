@@ -41,6 +41,7 @@ internal fun topChromeTitle(
         AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
         is AppRoute.Poster -> stringResource(R.string.poster_title)
         is AppRoute.LyricVideo -> stringResource(R.string.lyric_video_title)
+        is AppRoute.SongGuess -> stringResource(R.string.song_guess_title)
         AppRoute.Equalizer -> stringResource(R.string.equalizer)
         AppRoute.Settings -> stringResource(R.string.settings)
         is AppRoute.SettingsSection -> stringResource(route.category.title)

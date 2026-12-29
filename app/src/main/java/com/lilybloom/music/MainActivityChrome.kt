@@ -138,6 +138,7 @@ internal fun BoxScope.TopChromeHost(
     val partyState by ListenTogether.state.collectAsStateWithLifecycle()
     val partyUnread by ListenTogether.unreadChatCount.collectAsStateWithLifecycle()
     if (route == AppRoute.ListenTogether && partyState.inParty) return
+    if (route is AppRoute.SongGuess) return
     val artistListState = detail
         ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
         ?.let { detailListStates.getOrPut(it.browseId) { LazyListState() } }
@@ -156,7 +157,7 @@ internal fun BoxScope.TopChromeHost(
                 (header * fadeRamp)).coerceIn(0f, 1f)
         }
     }
-    if (route is AppRoute.Poster || route is AppRoute.LyricVideo) {
+    if (route is AppRoute.Poster || route is AppRoute.LyricVideo || route is AppRoute.SongGuess) {
     } else if (reduceDynamicBlur || !glassActive || !progressiveBlur) {
         BottomFadeScrim(
             pageColor = chromePageColor,
@@ -293,7 +294,7 @@ internal fun BoxScope.TopChromeHost(
                 }
             }
             if (!(route != null && AppRoute.Settings in navigator) &&
-                route !is AppRoute.Poster && route !is AppRoute.LyricVideo
+                route !is AppRoute.Poster && route !is AppRoute.LyricVideo && route !is AppRoute.SongGuess
             ) {
                 if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
                     IconButton(
@@ -414,7 +415,7 @@ internal fun BoxScope.TopChromeHost(
                         )
                     }
                 }
-                if (route != AppRoute.Downloads && route !is AppRoute.Poster) {
+                if (route != AppRoute.Downloads && route !is AppRoute.Poster && route !is AppRoute.SongGuess) {
                     TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
                 }
                 if (!isReleaseDetail) {

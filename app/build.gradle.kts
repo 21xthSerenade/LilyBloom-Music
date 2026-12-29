@@ -36,6 +36,12 @@ val listenTogetherServer: String = (
         ?: "https://lilybloom-party.21xthserenade.workers.dev"
     ).trim().trimEnd('/')
 
+val songGuessServer: String = (
+    localProps.getProperty("SONG_GUESS_SERVER")
+        ?: System.getenv("SONG_GUESS_SERVER")
+        ?: "https://lilybloom-guess.21xthserenade.workers.dev"
+    ).trim().trimEnd('/')
+
 val addonAuthServer: String = (
     localProps.getProperty("ADDON_AUTH_SERVER")
         ?: System.getenv("ADDON_AUTH_SERVER")
@@ -76,6 +82,11 @@ android {
             "String",
             "LISTEN_TOGETHER_SERVER",
             "\"${listenTogetherServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
+        )
+        buildConfigField(
+            "String",
+            "SONG_GUESS_SERVER",
+            "\"${songGuessServer.replace("\\", "\\\\").replace("\"", "\\\"")}\"",
         )
         buildConfigField(
             "String",

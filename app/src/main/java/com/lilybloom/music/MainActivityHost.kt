@@ -34,6 +34,8 @@ import com.lilybloom.music.floating.FloatingSettingsRequest
 import com.lilybloom.music.floating.FloatingLyricsController
 import com.lilybloom.music.island.DynamicIslandController
 import com.lilybloom.music.data.listentogether.JamInviteLink
+import com.lilybloom.music.data.songguess.ParsedGuessInvite
+import com.lilybloom.music.data.songguess.SongGuessInvite
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.handleDacVolumeKey
 import com.lilybloom.music.playback.MusicLink
@@ -72,6 +74,7 @@ class MainActivity : AppCompatActivity() {
         }
         FloatingSettingsRequest.consume(intent)
         JamInviteLink.consume(intent)
+        SongGuessInvite.consume(intent)
         MusicLink.consume(intent)
         window.decorView.post {
             DynamicIslandController.ensureStarted(this)
@@ -268,6 +271,7 @@ class MainActivity : AppCompatActivity() {
         }
         FloatingSettingsRequest.consume(intent)
         JamInviteLink.consume(intent)
+        SongGuessInvite.consume(intent)
         MusicLink.consume(intent)
     }
 }
@@ -287,14 +291,21 @@ internal fun RevealEffects(
     signedIn: Boolean,
     activeJamInviteCode: String?,
     onJamInvite: (String, String?) -> Unit,
+    onGuessInvite: (ParsedGuessInvite) -> Unit = {},
     onFloatingSettings: () -> Unit,
     onSignedInInvite: () -> Unit,
 ) {
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
+    val incomingGuessInvite by SongGuessInvite.pending.collectAsStateWithLifecycle()
     LaunchedEffect(incomingJamInvite) {
         val invite = incomingJamInvite ?: return@LaunchedEffect
         onJamInvite(invite.code, invite.serverUrl)
         JamInviteLink.handled()
+    }
+    LaunchedEffect(incomingGuessInvite) {
+        val invite = incomingGuessInvite ?: return@LaunchedEffect
+        onGuessInvite(invite)
+        SongGuessInvite.handled()
     }
     FloatingSettingsReveal(onFloatingSettings)
     LaunchedEffect(signedIn, activeJamInviteCode) {

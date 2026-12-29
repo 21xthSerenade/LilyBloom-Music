@@ -14,10 +14,14 @@ import com.lilybloom.music.auth.WebSessionMode
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.UserPlaylist
+import com.lilybloom.music.data.songguess.ParsedGuessInvite
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.ui.lyricvideo.LyricVideoScreen
 import com.lilybloom.music.ui.poster.PosterScreen
+import com.lilybloom.music.ui.songguess.SongGuessScreen
 import com.lilybloom.music.ui.screens.EqualizerPresetPage
 import com.lilybloom.music.ui.screens.SettingsChoicePage
 import com.lilybloom.music.ui.screens.WearOsScreen
@@ -113,12 +117,31 @@ internal fun StudioRoutesPage(
     playerSong: Song?,
     recent: List<Song>,
     library: List<Song>,
+    liked: List<Song>,
+    playlists: List<UserPlaylist>,
+    accountName: String?,
     hazeState: HazeState,
     navigator: AppNavigator,
     contentPadding: PaddingValues,
     onConfirmBitPerfect: (BitPerfectMode) -> Unit,
+    onPlaySong: (Song) -> Unit,
 ) {
-    if (pageRoute is AppRoute.Poster) {
+    if (pageRoute is AppRoute.SongGuess) {
+        val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
+        SongGuessScreen(
+            recent = recent,
+            library = library,
+            liked = liked,
+            playlists = playlists,
+            nickname = nickname.ifBlank { accountName.orEmpty() },
+            invite = pageRoute.inviteCode?.let {
+                ParsedGuessInvite(it, pageRoute.inviteServer)
+            },
+            onInviteHandled = {},
+            onClose = { navigator.pop() },
+            onPlaySong = onPlaySong,
+        )
+    } else if (pageRoute is AppRoute.Poster) {
         PosterScreen(
             seed = pageRoute.seed ?: playerSong,
             seeds = pageRoute.seeds,

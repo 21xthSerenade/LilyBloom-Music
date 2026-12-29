@@ -13,6 +13,8 @@ import com.lilybloom.music.ui.navigation.AppDestination
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.data.model.DetailPage
+import com.lilybloom.music.data.model.PlaybackSourceType
+import com.lilybloom.music.playback.QueueSource
 
 /**
  * Route and release-detail pages for one destination. Split out of
@@ -112,7 +114,7 @@ internal fun LilyBloomAppState.PageContent(
             onEditingPartyServer = { editingPartyServer = true },
         )
     } else if (
-        pageRoute is AppRoute.Poster || pageRoute is AppRoute.LyricVideo ||
+        pageRoute is AppRoute.Poster || pageRoute is AppRoute.LyricVideo || pageRoute is AppRoute.SongGuess ||
         pageRoute == AppRoute.Equalizer ||
         pageRoute == AppRoute.EqualizerPresets ||
         pageRoute is AppRoute.SettingsChoice
@@ -124,10 +126,14 @@ internal fun LilyBloomAppState.PageContent(
             library = (libraryState as? UiState.Success)?.data
                 ?.let { it.likedSongs + it.librarySongs }
                 .orEmpty(),
+            liked = (libraryState as? UiState.Success)?.data?.likedSongs.orEmpty(),
+            playlists = playlists,
+            accountName = account?.name,
             hazeState = hazeState,
             navigator = navigator,
             contentPadding = listPadding,
             onConfirmBitPerfect = { confirmBitPerfect = it },
+            onPlaySong = { song -> playbackActions.playFrom(listOf(song), 0, QueueSource("Guess the Song", PlaybackSourceType.BROWSE)) },
         )
     } else if (pageRoute == AppRoute.Settings || pageRoute is AppRoute.SettingsSection) {
         SettingsRoutePage(

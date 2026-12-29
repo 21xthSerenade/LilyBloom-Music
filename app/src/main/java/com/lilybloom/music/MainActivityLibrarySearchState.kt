@@ -143,6 +143,15 @@ internal fun rememberLibrarySearchState(
             webSession = null
             navigator.reset(AppRoute.Settings, AppRoute.ListenTogether)
         },
+        onGuessInvite = { invite ->
+            dismissPlayer()
+            replayStory = null
+            showReplayShare = false
+            webSession = null
+            navigator.reset(AppRoute.SongGuess(invite.code, invite.serverUrl))
+            viewModel.loadHistory()
+            viewModel.loadPlaylists()
+        },
         onFloatingSettings = {
             dismissPlayer()
             replayStory = null

@@ -73,6 +73,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- Guess the Song QR invites. Asked for only from the scanner screen. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- Reading local audio files across the device -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission
@@ -314,6 +318,16 @@
                 <data
                     android:scheme="lilybloom"
                     android:host="party" />
+            </intent-filter>
+
+            <!-- Guess the Song room invites, including self-hosted servers. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="lilybloom"
+                    android:host="guess" />
             </intent-filter>
 
             <!--

@@ -84,7 +84,7 @@ internal fun rememberPlayerShellState(
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
 
-    val studioFullScreen = route is AppRoute.Poster || route is AppRoute.LyricVideo
+    val studioFullScreen = route is AppRoute.Poster || route is AppRoute.LyricVideo || route is AppRoute.SongGuess
     val roomFullScreen = route == AppRoute.ListenTogether && partyState.inParty
     var pausedByStudio by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(studioFullScreen, controller) {
