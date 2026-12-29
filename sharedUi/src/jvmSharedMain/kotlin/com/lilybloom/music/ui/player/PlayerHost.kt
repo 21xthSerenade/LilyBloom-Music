@@ -25,6 +25,9 @@ import com.lilybloom.music.data.settings.MixBlend
 import com.lilybloom.music.data.settings.MixTransitionView
 import com.lilybloom.music.data.settings.TransitionWindow
 import com.lilybloom.music.playback.AutoMixVisualState
+import com.lilybloom.music.playback.SoundOctave
+import com.lilybloom.music.playback.SoundRoom
+import com.lilybloom.music.playback.SoundStyle
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -179,6 +182,12 @@ interface PlayerHost {
     /** Whether lines can be put on a share card here. */
     val lyricsShareAvailable: Boolean get() = false
 
+    /** Opens the equaliser page from the sound sheet; false where there is none. */
+    fun openEqualizer(): Boolean = false
+
+    /** Whether the sound sheet offers its Equalizer link here. */
+    val equalizerAvailable: Boolean get() = false
+
     /** The picked lines, drawn as a picture this platform can write out and send. */
     @Composable
     fun LyricsShareSheet(hazeState: HazeState, request: LyricsShareRequest, onDismiss: () -> Unit) = Unit
@@ -300,6 +309,24 @@ interface PlayerSettingsSource {
     val lyricsBlur: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
 
+    /** The sound sheet's speed, 0.5x to 2.0x; 1 is the original tempo. */
+    val playbackSpeed: StateFlow<Float> get() = defaultPlaybackSpeed
+
+    /** The sound sheet's "Gaya suara" curve, added to the equaliser's own. */
+    val soundStyle: StateFlow<SoundStyle> get() = defaultSoundStyle
+
+    /** The sound sheet's "Nada", in semitones either way. */
+    val soundPitchSemitones: StateFlow<Int> get() = defaultSoundPitchSemitones
+
+    /** The sound sheet's "Oktaf", under the semitone control. */
+    val soundOctave: StateFlow<SoundOctave> get() = defaultSoundOctave
+
+    /** The sound sheet's "Ruang": how much room the reverb stage adds. */
+    val soundRoom: StateFlow<SoundRoom> get() = defaultSoundRoom
+
+    /** Whether bit-perfect output is switched on, so the sheet can warn before pausing it. */
+    val bitPerfectEnabled: StateFlow<Boolean> get() = defaultBitPerfectOff
+
     /** How the sung line moves, one choice shared by the player, the fullscreen panel. */
     val lyricMotionStyle: StateFlow<LyricMotionStyle>
         get() = defaultLyricMotionStyle
@@ -354,6 +381,30 @@ interface PlayerSettingsSource {
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
+    fun setPlaybackSpeed(value: Float) {
+        defaultPlaybackSpeed.value = value
+    }
+    fun setSoundStyle(value: SoundStyle) {
+        defaultSoundStyle.value = value
+    }
+    fun setSoundPitchSemitones(value: Int) {
+        defaultSoundPitchSemitones.value = value
+    }
+    fun setSoundOctave(value: SoundOctave) {
+        defaultSoundOctave.value = value
+    }
+    fun setSoundRoom(value: SoundRoom) {
+        defaultSoundRoom.value = value
+    }
+
+    /** Every sheet effect back to original; lyric offset is not an effect. */
+    fun resetSoundEffects() {
+        defaultPlaybackSpeed.value = 1f
+        defaultSoundStyle.value = SoundStyle.ORIGINAL
+        defaultSoundPitchSemitones.value = 0
+        defaultSoundOctave.value = SoundOctave.ORIGINAL
+        defaultSoundRoom.value = SoundRoom.HENING
+    }
     fun setLyricMotionStyle(value: LyricMotionStyle) {
         defaultLyricMotionStyle.value = value
     }
@@ -368,6 +419,18 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultVinylOff: StateFlow<Boolean> = MutableStateFlow(false)
+
+private val defaultPlaybackSpeed = MutableStateFlow(1f)
+
+private val defaultSoundStyle = MutableStateFlow(SoundStyle.ORIGINAL)
+
+private val defaultSoundPitchSemitones = MutableStateFlow(0)
+
+private val defaultSoundOctave = MutableStateFlow(SoundOctave.ORIGINAL)
+
+private val defaultSoundRoom = MutableStateFlow(SoundRoom.HENING)
+
+private val defaultBitPerfectOff: StateFlow<Boolean> = MutableStateFlow(false)
 
 private val defaultLiquidGlassOff: StateFlow<Boolean> = MutableStateFlow(false)
 

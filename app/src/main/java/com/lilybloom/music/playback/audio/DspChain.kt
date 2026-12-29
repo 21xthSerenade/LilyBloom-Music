@@ -5,6 +5,7 @@ import com.lilybloom.music.BuildConfig
 import com.lilybloom.music.playback.EqualizerProcessor
 import com.lilybloom.music.playback.KaraokeProcessor
 import com.lilybloom.music.playback.LoudnessProcessor
+import com.lilybloom.music.playback.RoomReverbProcessor
 import com.lilybloom.music.playback.SpatialAudioProcessor
 import com.lilybloom.music.playback.TransitionFilterProcessor
 
@@ -16,6 +17,8 @@ class DspChain(
     val loudness: LoudnessProcessor = LoudnessProcessor(),
     /** First: the vocal mask was computed from the track as decoded, before any shaping. */
     val karaoke: KaraokeProcessor = KaraokeProcessor(),
+    /** The player sheet's room, after the equaliser so the tail carries the shaped sound. */
+    val room: RoomReverbProcessor = RoomReverbProcessor(),
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -26,6 +29,7 @@ class DspChain(
         karaoke.configure(sampleRate, channelCount)
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
+        room.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
         loudness.configure(sampleRate, channelCount)
     }
@@ -62,12 +66,14 @@ class DspChain(
         karaoke.process(block)
         spatial.process(block)
         equalizer.process(block)
+        room.process(block)
         transition.process(block)
         loudness.holdLimiter = dspNeedsLimiter(
             equalizerShaping = equalizer.isShaping,
             spatialEnabled = spatial.enabled,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
+            roomEngaged = room.isEngaged,
         )
 
         loudness.process(block)
@@ -78,6 +84,7 @@ class DspChain(
         karaoke.flush()
         spatial.flush()
         equalizer.flush()
+        room.flush()
         transition.flush()
         loudness.flush()
     }
@@ -87,6 +94,7 @@ class DspChain(
         karaoke.reset()
         spatial.reset()
         equalizer.reset()
+        room.reset()
         transition.reset()
         loudness.reset()
     }
@@ -102,4 +110,5 @@ internal fun dspNeedsLimiter(
     spatialEnabled: Boolean,
     transitionFiltering: Boolean,
     echoEngaged: Boolean,
-): Boolean = equalizerShaping || spatialEnabled || transitionFiltering || echoEngaged
+    roomEngaged: Boolean = false,
+): Boolean = equalizerShaping || spatialEnabled || transitionFiltering || echoEngaged || roomEngaged

@@ -313,6 +313,7 @@ internal fun PlaybackService.createService() {
         transitionFilterA,
         loudnessA,
         karaokeA,
+        roomReverbA,
         ownsSession = true,
     )
     val sparePlayer = buildPlayer(
@@ -321,6 +322,7 @@ internal fun PlaybackService.createService() {
         transitionFilterB,
         loudnessB,
         karaokeB,
+        roomReverbB,
         ownsSession = false,
     )
     player = exoPlayer

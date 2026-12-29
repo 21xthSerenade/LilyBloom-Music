@@ -7,6 +7,9 @@ import com.lilybloom.music.data.proxy.ProxyConfig
 import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.playback.EqualizerPreset
+import com.lilybloom.music.playback.SoundOctave
+import com.lilybloom.music.playback.SoundRoom
+import com.lilybloom.music.playback.SoundStyle
 
 /** The write side of [AppSettings], split out so the object itself stays small. */
 interface AppSettingsActions {
@@ -110,6 +113,17 @@ interface AppSettingsActions {
     fun setKaraokeLevel(stem: com.lilybloom.music.ui.player.KaraokeStem, value: Float) = AppSettings.setKaraokeLevelImpl(stem, value)
 
     fun setPlaybackSpeed(value: Float) = AppSettings.setPlaybackSpeedImpl(value)
+
+    fun setSoundStyle(value: SoundStyle) = AppSettings.setSoundStyleImpl(value)
+
+    fun setSoundPitchSemitones(value: Int) = AppSettings.setSoundPitchSemitonesImpl(value)
+
+    fun setSoundOctave(value: SoundOctave) = AppSettings.setSoundOctaveImpl(value)
+
+    fun setSoundRoom(value: SoundRoom) = AppSettings.setSoundRoomImpl(value)
+
+    /** Every player-sheet effect back to original; lyric offset is not an effect. */
+    fun resetSoundEffects() = AppSettings.resetSoundEffectsImpl()
 
     fun setShowNerdStats(value: Boolean) = AppSettings.setShowNerdStatsImpl(value)
 

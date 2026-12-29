@@ -15,6 +15,11 @@ import com.lilybloom.music.data.lyrics.LyricMotionStyle
 import com.lilybloom.music.data.proxy.ProxyRouter
 import com.lilybloom.music.playback.EqLayout
 import com.lilybloom.music.playback.EqualizerPreset
+import com.lilybloom.music.playback.SOUND_PITCH_SEMITONES
+import com.lilybloom.music.playback.SoundOctave
+import com.lilybloom.music.playback.SoundRoom
+import com.lilybloom.music.playback.SoundStyle
+import com.lilybloom.music.playback.clampSoundSpeed
 import com.lilybloom.music.ui.player.AutoMixArtworkPreferences
 
 internal fun AppSettings.ceilingForImpl(
@@ -178,7 +183,18 @@ internal fun AppSettings.readAll() {
             .coerceIn(-EqLayout.TONE_PERCENT_RANGE, EqLayout.TONE_PERCENT_RANGE)
     equalizerBands.value = readEqualizerBands()
     equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
-    playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
+    playbackSpeed.value = clampSoundSpeed(prefs.getFloat(KEY_SPEED, 1.0f))
+    soundStyle.value = runCatching {
+        SoundStyle.valueOf(prefs.getString(KEY_SOUND_STYLE, null) ?: SoundStyle.ORIGINAL.name)
+    }.getOrDefault(SoundStyle.ORIGINAL)
+    soundPitchSemitones.value = prefs.getInt(KEY_SOUND_PITCH_SEMITONES, 0)
+        .coerceIn(-SOUND_PITCH_SEMITONES, SOUND_PITCH_SEMITONES)
+    soundOctave.value = runCatching {
+        SoundOctave.valueOf(prefs.getString(KEY_SOUND_OCTAVE, null) ?: SoundOctave.ORIGINAL.name)
+    }.getOrDefault(SoundOctave.ORIGINAL)
+    soundRoom.value = runCatching {
+        SoundRoom.valueOf(prefs.getString(KEY_SOUND_ROOM, null) ?: SoundRoom.HENING.name)
+    }.getOrDefault(SoundRoom.HENING)
     karaokeMix.value = com.lilybloom.music.ui.player.KaraokeMix(
         vocals = prefs.getFloat(KEY_KARAOKE_LEVEL, 0.2f).coerceIn(0f, 1f),
         drums = prefs.getFloat(KEY_KARAOKE_DRUMS, 1f).coerceIn(0f, 1f),

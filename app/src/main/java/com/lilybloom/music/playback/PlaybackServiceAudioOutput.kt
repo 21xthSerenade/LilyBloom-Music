@@ -13,6 +13,7 @@ import com.lilybloom.music.playback.audio.bitperfect.usb.UsbDirectDevices
 import com.lilybloom.music.data.TrackLog
 import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.data.settings.EqualizerMode
 import com.lilybloom.music.ui.player.discardBlockedAutoMixAmbient
@@ -64,6 +65,7 @@ internal fun PlaybackService.rebuildPlayersForOutput(enableFloat: Boolean) {
         transitionFilterA,
         loudnessA,
         karaokeA,
+        roomReverbA,
         ownsSession = true,
     )
     val newSpare = buildPlayer(
@@ -72,6 +74,7 @@ internal fun PlaybackService.rebuildPlayersForOutput(enableFloat: Boolean) {
         transitionFilterB,
         loudnessB,
         karaokeB,
+        roomReverbB,
         ownsSession = false,
     )
     player = newActive
@@ -83,6 +86,7 @@ internal fun PlaybackService.rebuildPlayersForOutput(enableFloat: Boolean) {
     newActive.repeatMode = repeatMode
     applyEqualizer()
     applySpatialAudioEnabled()
+    applySoundRoom()
     if (items.isNotEmpty()) {
         newActive.setMediaItems(items, index.coerceIn(items.indices), position)
         setupLoudness(items.getOrNull(index.coerceIn(items.indices))?.mediaId)
@@ -249,6 +253,42 @@ internal fun PlaybackService.observeSettings() {
         AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
     }
     scope.launch {
+        AppSettings.soundRoom.collect { applySoundRoom() }
+    }
+    // Joining a party suspends every sheet effect; leaving resumes them.
+    // Speed and pitch re-apply through the same call the collectors use,
+    // style and room through their own.
+    scope.launch {
+        ListenTogether.state.map { it.inParty }.distinctUntilChanged().drop(1).collect {
+            if (crossfade?.isTransitioning() != true) {
+                val speed = AppSettings.playbackSpeed.value
+                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setToneAwareSpeed(speed) }
+            }
+            applyEqualizer()
+            applySoundRoom()
+        }
+    }
+    // Effects pause bit-perfect output without touching its setting:
+    // crossing the boundary rebuilds the players so the routing sink
+    // re-decides, and returning to original rebuilds them back.
+    scope.launch {
+        combine<Any, Boolean>(
+            AppSettings.playbackSpeed,
+            AppSettings.soundStyle,
+            AppSettings.soundPitchSemitones,
+            AppSettings.soundOctave,
+            AppSettings.soundRoom,
+            AppSettings.bitPerfectMode,
+            ListenTogether.state.map { it.inParty }.distinctUntilChanged(),
+        ) { bitPerfectPausedBySoundEffects() }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect {
+                BitPerfectOutput.refreshReady(this@observeSettings)
+                requestOutputReconfiguration(rebuild = true)
+            }
+    }
+    scope.launch {
         AppSettings.loudnessNormalization.collect {
             setupLoudness(player?.currentMediaItem?.mediaId)
         }
@@ -271,6 +311,7 @@ internal fun PlaybackService.observeSettings() {
             AppSettings.equalizerFocused,
             AppSettings.equalizerBalance,
             AppSettings.equalizerBands,
+            AppSettings.soundStyle,
         ) { }.collect { applyEqualizer() }
     }
     scope.launch {
@@ -280,6 +321,8 @@ internal fun PlaybackService.observeSettings() {
             AppSettings.equalizerTempoPercent,
             AppSettings.equalizerPitchPercent,
             AppSettings.equalizerSampleRatePercent,
+            AppSettings.soundPitchSemitones,
+            AppSettings.soundOctave,
         ) { }.collect {
             if (crossfade?.isTransitioning() == true) return@collect
             val speed = AppSettings.playbackSpeed.value
@@ -290,19 +333,43 @@ internal fun PlaybackService.observeSettings() {
 
 /** Renders the equaliser settings into a curve and hands it to both processors. */
 internal fun PlaybackService.applyEqualizer() {
-    val enabled = AppSettings.equalizerEnabled.value
-    val curve = when (AppSettings.equalizerMode.value) {
-        EqualizerMode.DYNAMIC -> toneCurve(
-            x = AppSettings.equalizerToneX.value,
-            y = AppSettings.equalizerToneY.value,
-            focused = AppSettings.equalizerFocused.value,
-        )
-        EqualizerMode.MANUAL -> manualCurve(AppSettings.equalizerBands.value)
-        EqualizerMode.TONE -> EqCurve.FLAT
+    val eqEnabled = AppSettings.equalizerEnabled.value
+    val baseCurve = if (!eqEnabled) {
+        EqCurve.FLAT
+    } else {
+        when (AppSettings.equalizerMode.value) {
+            EqualizerMode.DYNAMIC -> toneCurve(
+                x = AppSettings.equalizerToneX.value,
+                y = AppSettings.equalizerToneY.value,
+                focused = AppSettings.equalizerFocused.value,
+            )
+            EqualizerMode.MANUAL -> manualCurve(AppSettings.equalizerBands.value)
+            EqualizerMode.TONE -> EqCurve.FLAT
+        }
     }
-    val balance = AppSettings.equalizerBalance.value
+    // The sheet's style adds its curve to the equaliser's own and runs
+    // even with the equaliser off; in a party it does not apply at all.
+    val style = if (ListenTogether.state.value.inParty) {
+        SoundStyle.ORIGINAL
+    } else {
+        AppSettings.soundStyle.value
+    }
+    val curve = combinedEqCurve(baseCurve, style)
+    val enabled = eqEnabled || style != SoundStyle.ORIGINAL
+    val balance = if (eqEnabled) AppSettings.equalizerBalance.value else 0f
     equalizerProcessorA.setTuning(enabled, curve, balance)
     equalizerProcessorB.setTuning(enabled, curve, balance)
+}
+
+/** The sheet's room on both players; silent in a Listen Together party. */
+internal fun PlaybackService.applySoundRoom() {
+    val room = if (ListenTogether.state.value.inParty) {
+        SoundRoom.HENING
+    } else {
+        AppSettings.soundRoom.value
+    }
+    roomReverbA.room = room
+    roomReverbB.room = room
 }
 
 /** The effective spatial-audio state: the user's toggle. */

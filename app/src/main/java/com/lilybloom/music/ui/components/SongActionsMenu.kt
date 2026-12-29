@@ -17,11 +17,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.model.ArtistRef
 import com.lilybloom.music.data.model.LikeStatus
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.openableArtists
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.SleepTimer
+import com.lilybloom.music.playback.soundEffectsActive
 
 /** Long-press menu for a track, in the shape music apps normally use. */
 @Composable
@@ -85,6 +88,14 @@ fun SongActionsMenu(
     fromQueue: Boolean = false,
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
+    val soundSpeed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
+    val soundStyle by AppSettings.soundStyle.collectAsStateWithLifecycle()
+    val soundSemitones by AppSettings.soundPitchSemitones.collectAsStateWithLifecycle()
+    val soundOctave by AppSettings.soundOctave.collectAsStateWithLifecycle()
+    val soundRoom by AppSettings.soundRoom.collectAsStateWithLifecycle()
+    val soundEffectsOn = soundEffectsActive(
+        soundSpeed, soundStyle, soundSemitones, soundOctave, soundRoom,
+    )
     var pickingSleepTimer by remember { mutableStateOf(false) }
     if (showingSongInfo) SongInfoDialog(song) { showingSongInfo = false }
     val palette = neutralMenuPalette()
@@ -288,7 +299,12 @@ fun SongActionsMenu(
             onLyricsOffset?.let {
                 ActionRow(
                     icon = SfIcons.Sliders,
-                    label = stringResource(R.string.lyrics_offset),
+                    label = stringResource(R.string.sound_lyric_offset),
+                    value = if (soundEffectsOn) {
+                        stringResource(R.string.sound_effects_active_short)
+                    } else {
+                        null
+                    },
                     accent = palette.accent,
                     onClick = it,
                 )

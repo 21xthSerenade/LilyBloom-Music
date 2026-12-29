@@ -50,10 +50,11 @@ internal fun PlaybackService.buildPlayer(
     filter: TransitionFilterProcessor,
     loudness: LoudnessProcessor,
     karaoke: KaraokeProcessor,
+    room: RoomReverbProcessor,
     ownsSession: Boolean,
 ): ExoPlayer = ExoPlayer.Builder(this)
     .experimentalSetDynamicSchedulingEnabled(false)
-    .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke))
+    .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke, room))
     .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
     .setLoadControl(farBufferingLoadControl())
     .setAudioAttributes(AUDIO_ATTRIBUTES, ownsSession)

@@ -125,6 +125,10 @@ class PlaybackService : MediaLibraryService() {
 
     internal val karaokeB = KaraokeProcessor()
 
+    internal val roomReverbA = RoomReverbProcessor()
+
+    internal val roomReverbB = RoomReverbProcessor()
+
     internal val karaokeMasks by lazy { KaraokeMasks(this) }
 
     internal var karaokeTrack: TrackMasks? = null

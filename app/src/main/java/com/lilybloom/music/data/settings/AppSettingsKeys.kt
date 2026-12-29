@@ -91,6 +91,14 @@ internal const val KEY_EQ_BANDS = "equalizer_bands"
 
 internal const val KEY_SPEED = "playback_speed"
 
+internal const val KEY_SOUND_STYLE = "sound_style"
+
+internal const val KEY_SOUND_PITCH_SEMITONES = "sound_pitch_semitones"
+
+internal const val KEY_SOUND_OCTAVE = "sound_octave"
+
+internal const val KEY_SOUND_ROOM = "sound_room"
+
 internal const val KEY_KARAOKE_LEVEL = "karaoke_vocal_level"
 
 internal const val KEY_KARAOKE_DRUMS = "karaoke_drums_level"

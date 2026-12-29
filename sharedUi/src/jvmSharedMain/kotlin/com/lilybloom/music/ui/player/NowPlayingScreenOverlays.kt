@@ -166,7 +166,7 @@ internal fun NowPlayingPlayerOverlays(
         )
     }
     if (lyricsOffsetOpen) {
-        LyricsOffsetSheet(
+        SoundLyricSheet(
             hazeState = playerHaze,
             onDismiss = onDismissLyricsOffset,
         )

@@ -6,6 +6,9 @@ import com.lilybloom.music.auth.AuthStore
 import com.lilybloom.music.data.proxy.ProxyConfig
 import com.lilybloom.music.data.proxy.ProxyProtocol
 import com.lilybloom.music.playback.EqualizerPreset
+import com.lilybloom.music.playback.SoundOctave
+import com.lilybloom.music.playback.SoundRoom
+import com.lilybloom.music.playback.SoundStyle
 import com.lilybloom.music.ui.player.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -168,6 +171,18 @@ object AppSettings : AppSettingsActions {
     val equalizerPreset = MutableStateFlow(EqualizerPreset.FLAT)
 
     val playbackSpeed = MutableStateFlow(1.0f)
+
+    /** The player sheet's "Gaya suara": a curve added to the equaliser's own. */
+    val soundStyle = MutableStateFlow(SoundStyle.ORIGINAL)
+
+    /** The player sheet's "Nada", in semitones either way of the original key. */
+    val soundPitchSemitones = MutableStateFlow(0)
+
+    /** The player sheet's "Oktaf", under [soundPitchSemitones]. */
+    val soundOctave = MutableStateFlow(SoundOctave.ORIGINAL)
+
+    /** The player sheet's "Ruang": how much room the reverb stage adds. */
+    val soundRoom = MutableStateFlow(SoundRoom.HENING)
 
     /** Karaoke is on. */
     val karaokeEnabled = MutableStateFlow(false)

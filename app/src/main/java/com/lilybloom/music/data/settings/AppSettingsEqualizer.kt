@@ -2,6 +2,11 @@ package com.lilybloom.music.data.settings
 
 import com.lilybloom.music.playback.EqLayout
 import com.lilybloom.music.playback.EqualizerPreset
+import com.lilybloom.music.playback.SOUND_PITCH_SEMITONES
+import com.lilybloom.music.playback.SoundOctave
+import com.lilybloom.music.playback.SoundRoom
+import com.lilybloom.music.playback.SoundStyle
+import com.lilybloom.music.playback.clampSoundSpeed
 
 internal fun AppSettings.setEqualizerEnabledImpl(value: Boolean) {
     equalizerEnabled.value = value
@@ -101,6 +106,44 @@ internal fun AppSettings.setKaraokeLevelImpl(stem: com.lilybloom.music.ui.player
 }
 
 internal fun AppSettings.setPlaybackSpeedImpl(value: Float) {
-    playbackSpeed.value = value
-    prefs.edit().putFloat(KEY_SPEED, value).apply()
+    val clamped = clampSoundSpeed(value)
+    playbackSpeed.value = clamped
+    prefs.edit().putFloat(KEY_SPEED, clamped).apply()
+}
+
+internal fun AppSettings.setSoundStyleImpl(value: SoundStyle) {
+    soundStyle.value = value
+    prefs.edit().putString(KEY_SOUND_STYLE, value.name).apply()
+}
+
+internal fun AppSettings.setSoundPitchSemitonesImpl(value: Int) {
+    val clamped = value.coerceIn(-SOUND_PITCH_SEMITONES, SOUND_PITCH_SEMITONES)
+    soundPitchSemitones.value = clamped
+    prefs.edit().putInt(KEY_SOUND_PITCH_SEMITONES, clamped).apply()
+}
+
+internal fun AppSettings.setSoundOctaveImpl(value: SoundOctave) {
+    soundOctave.value = value
+    prefs.edit().putString(KEY_SOUND_OCTAVE, value.name).apply()
+}
+
+internal fun AppSettings.setSoundRoomImpl(value: SoundRoom) {
+    soundRoom.value = value
+    prefs.edit().putString(KEY_SOUND_ROOM, value.name).apply()
+}
+
+/** Speed, style, pitch, octave and room back to original in one write. */
+internal fun AppSettings.resetSoundEffectsImpl() {
+    playbackSpeed.value = 1f
+    soundStyle.value = SoundStyle.ORIGINAL
+    soundPitchSemitones.value = 0
+    soundOctave.value = SoundOctave.ORIGINAL
+    soundRoom.value = SoundRoom.HENING
+    prefs.edit()
+        .putFloat(KEY_SPEED, 1f)
+        .putString(KEY_SOUND_STYLE, SoundStyle.ORIGINAL.name)
+        .putInt(KEY_SOUND_PITCH_SEMITONES, 0)
+        .putString(KEY_SOUND_OCTAVE, SoundOctave.ORIGINAL.name)
+        .putString(KEY_SOUND_ROOM, SoundRoom.HENING.name)
+        .apply()
 }

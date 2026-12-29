@@ -20,6 +20,7 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricsTranslation
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.data.settings.LastPlayerScreen
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.AudioOutputStatus
@@ -45,6 +46,18 @@ import kotlinx.coroutines.flow.stateIn
 /** The phone's answers to [PlayerHost]: AppSettings, the Media3 Canvas decoder. */
 class AndroidPlayerHost(context: Context) : PlayerHost {
     private val app = context.applicationContext
+
+    /** Set by the activity, which owns navigation; the sheet's Equalizer link. */
+    @Volatile
+    var onOpenEqualizer: (() -> Unit)? = null
+
+    override val equalizerAvailable: Boolean get() = true
+
+    override fun openEqualizer(): Boolean {
+        val open = onOpenEqualizer ?: return false
+        open()
+        return true
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val main = Handler(Looper.getMainLooper())
 
@@ -93,6 +106,16 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val playerTheme get() = AppSettings.playerTheme
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
+        override val playbackSpeed get() = AppSettings.playbackSpeed
+        override val soundStyle get() = AppSettings.soundStyle
+        override val soundPitchSemitones get() = AppSettings.soundPitchSemitones
+        override val soundOctave get() = AppSettings.soundOctave
+        override val soundRoom get() = AppSettings.soundRoom
+        override val bitPerfectEnabled: StateFlow<Boolean> by lazy {
+            AppSettings.bitPerfectMode
+                .map { it != BitPerfectMode.OFF }
+                .stateIn(scope, SharingStarted.Eagerly, AppSettings.bitPerfectMode.value != BitPerfectMode.OFF)
+        }
         override val lyricMotionStyle get() = AppSettings.lyricMotionStyle
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
@@ -125,6 +148,15 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)
+        override fun setPlaybackSpeed(value: Float) = AppSettings.setPlaybackSpeed(value)
+        override fun setSoundStyle(value: com.lilybloom.music.playback.SoundStyle) =
+            AppSettings.setSoundStyle(value)
+        override fun setSoundPitchSemitones(value: Int) = AppSettings.setSoundPitchSemitones(value)
+        override fun setSoundOctave(value: com.lilybloom.music.playback.SoundOctave) =
+            AppSettings.setSoundOctave(value)
+        override fun setSoundRoom(value: com.lilybloom.music.playback.SoundRoom) =
+            AppSettings.setSoundRoom(value)
+        override fun resetSoundEffects() = AppSettings.resetSoundEffects()
         override fun setLyricMotionStyle(
             value: com.lilybloom.music.data.lyrics.LyricMotionStyle,
         ) = AppSettings.setLyricMotionStyle(value)

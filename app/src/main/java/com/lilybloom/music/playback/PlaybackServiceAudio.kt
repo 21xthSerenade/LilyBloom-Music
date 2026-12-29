@@ -215,6 +215,7 @@ internal fun PlaybackService.silenceSkippingRenderers(
     transition: TransitionFilterProcessor,
     loudness: LoudnessProcessor,
     karaoke: KaraokeProcessor,
+    room: RoomReverbProcessor,
 ) = object : FfmpegFallbackRenderersFactory(this) {
     init {
         setEnableAudioFloatOutput(configuredFloatOutput)
@@ -262,7 +263,7 @@ internal fun PlaybackService.silenceSkippingRenderers(
             )
             .build()
 
-        val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke)
+        val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke, room)
         val precision = PrecisionAudioSink(
             delegate = defaultSink,
             dspChain = dspChain,

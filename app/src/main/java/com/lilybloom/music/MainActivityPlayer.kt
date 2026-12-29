@@ -44,7 +44,9 @@ import com.lilybloom.music.ui.components.QueueActionNoticeHost
 import androidx.media3.common.Player
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.MusicVideoEngine
+import com.lilybloom.music.ui.player.AndroidPlayerHost
 import com.lilybloom.music.ui.player.NowPlayingScreen
+import com.lilybloom.music.ui.player.PlayerPlatform
 import com.lilybloom.music.ui.player.GlassStageHost
 import com.lilybloom.music.ui.player.GlassStageLyricTimeline
 import com.lilybloom.music.ui.player.PlaybackCommands
@@ -78,6 +80,16 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
     DisposableEffect(islandSuppressed) {
         DynamicIslandController.setPlayerSuppressed(islandSuppressed)
         onDispose { DynamicIslandController.setPlayerSuppressed(false) }
+    }
+    // The sound sheet's Equalizer link lands where the overflow menu's does.
+    DisposableEffect(Unit) {
+        val host = PlayerPlatform.host as? AndroidPlayerHost
+        host?.onOpenEqualizer = {
+            showLyricsOffset = false
+            dismissPlayer()
+            navigator.push(AppRoute.Equalizer)
+        }
+        onDispose { host?.onOpenEqualizer = null }
     }
     // Each surface displays its own row; playback truth is shared.
     fun displayedFor(surface: PlayerSurface): Song {
