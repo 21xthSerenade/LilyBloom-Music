@@ -1405,7 +1405,6 @@
     <string name="app_identity_shortcut_updated">主畫面捷徑已更新。</string>
     <string name="app_identity_shortcut_unsupported">此啟動器不支援從應用程式新增捷徑。</string>
     <string name="app_identity_image_failed">無法使用該圖片。請選擇另一張圖片。</string>
-    <string name="app_icon_default">預設</string>
     <string name="show_queue_history">顯示佇列記錄</string>
     <string name="show_queue_history_subtitle">在佇列中「正在播放」上方顯示最多 25 首已播放的歌曲</string>
     <string name="not_enough_this_week">本週再多播放幾首歌曲即可解鎖你的 Replay。</string>

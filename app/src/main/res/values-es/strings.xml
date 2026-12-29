@@ -1429,7 +1429,6 @@
     <string name="app_identity_shortcut_updated">Acceso directo de la pantalla de inicio actualizado.</string>
     <string name="app_identity_shortcut_unsupported">Este lanzador no admite añadir accesos directos desde aplicaciones.</string>
     <string name="app_identity_image_failed">Esa imagen no se pudo utilizar. Elija otra imagen.</string>
-    <string name="app_icon_default">Predeterminado</string>
     <string name="show_queue_history">Mostrar historial de la cola</string>
     <string name="show_queue_history_subtitle">Muestra hasta 25 canciones reproducidas antes de «Reproduciendo ahora» en la cola</string>
     <string name="not_enough_this_week">Escucha unas cuantas canciones más esta semana para desbloquear tu Replay.</string>

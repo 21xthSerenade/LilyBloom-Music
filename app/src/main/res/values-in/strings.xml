@@ -1442,7 +1442,6 @@
     <string name="app_identity_shortcut_updated">Shortcut layar utama telah diperbarui.</string>
     <string name="app_identity_shortcut_unsupported">Launcher ini tidak mendukung penambahan shortcut dari aplikasi.</string>
     <string name="app_identity_image_failed">Gambar tersebut tidak dapat digunakan. Silakan pilih gambar lain.</string>
-    <string name="app_icon_default">Default</string>
     <string name="show_queue_history">Tampilkan riwayat antrean</string>
     <string name="show_queue_history_subtitle">Menampilkan hingga 25 lagu yang sudah diputar di atas “Sedang diputar” di antrean</string>
     <string name="not_enough_this_week">Putar beberapa lagu lagi minggu ini untuk membuka Replay Anda.</string>

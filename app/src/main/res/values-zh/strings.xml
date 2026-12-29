@@ -1406,7 +1406,6 @@
     <string name="app_identity_shortcut_updated">主屏幕快捷方式已更新。</string>
     <string name="app_identity_shortcut_unsupported">此启动器不支持从应用添加快捷方式。</string>
     <string name="app_identity_image_failed">无法使用该图片。请选择另一张图片。</string>
-    <string name="app_icon_default">默认</string>
     <string name="show_queue_history">显示队列历史</string>
     <string name="show_queue_history_subtitle">在队列中“正在播放”上方显示最多 25 首已播放的歌曲</string>
     <string name="not_enough_this_week">本周再多播放几首歌曲即可解锁你的 Replay。</string>

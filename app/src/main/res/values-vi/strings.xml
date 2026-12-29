@@ -1352,7 +1352,6 @@
     <string name="app_identity_shortcut_updated">Đã cập nhật lối tắt trên màn hình chính.</string>
     <string name="app_identity_shortcut_unsupported">Trình khởi chạy này không hỗ trợ thêm lối tắt từ ứng dụng.</string>
     <string name="app_identity_image_failed">Không thể sử dụng hình ảnh đó. Vui lòng chọn hình ảnh khác.</string>
-    <string name="app_icon_default">Mặc định</string>
     <string name="show_queue_history">Hiện lịch sử hàng đợi</string>
     <string name="show_queue_history_subtitle">Hiện tối đa 25 bài đã phát phía trên “Đang phát” trong hàng đợi</string>
     <string name="not_enough_this_week">Hãy nghe thêm vài bài trong tuần này để mở khóa Replay của bạn.</string>

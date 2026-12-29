@@ -1413,7 +1413,6 @@
     <string name="app_identity_shortcut_updated">ホーム画面ショートカットを更新しました。</string>
     <string name="app_identity_shortcut_unsupported">このランチャーは、アプリからのショートカット追加に対応していません。</string>
     <string name="app_identity_image_failed">その画像は使用できませんでした。別の画像を選択してください。</string>
-    <string name="app_icon_default">デフォルト</string>
     <string name="show_queue_history">キューの履歴を表示</string>
     <string name="show_queue_history_subtitle">キューの「再生中」の上に、再生済みの曲を最大25曲表示します</string>
     <string name="not_enough_this_week">今週もう少し曲を再生するとReplayが解放されます。</string>

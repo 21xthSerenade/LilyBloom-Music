@@ -1495,7 +1495,6 @@
     <string name="app_identity_shortcut_updated">Ярлык на главном экране обновлён.</string>
     <string name="app_identity_shortcut_unsupported">Этот лаунчер не поддерживает добавление ярлыков из приложений.</string>
     <string name="app_identity_image_failed">Не удалось использовать это изображение. Выберите другое изображение.</string>
-    <string name="app_icon_default">По умолчанию</string>
     <string name="show_queue_history">Показывать историю очереди</string>
     <string name="show_queue_history_subtitle">Показывать в очереди до 25 ранее прослушанных треков над текущим</string>
     <string name="not_enough_this_week">Послушайте на этой неделе ещё несколько треков, чтобы открыть свой Replay.</string>

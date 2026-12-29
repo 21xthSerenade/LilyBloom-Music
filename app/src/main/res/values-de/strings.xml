@@ -1435,7 +1435,6 @@
     <string name="app_identity_shortcut_updated">Verknüpfung auf dem Startbildschirm aktualisiert.</string>
     <string name="app_identity_shortcut_unsupported">Dieser Launcher unterstützt das Hinzufügen von Verknüpfungen aus Apps nicht.</string>
     <string name="app_identity_image_failed">Dieses Bild konnte nicht verwendet werden. Bitte wählen Sie ein anderes Bild.</string>
-    <string name="app_icon_default">Standard</string>
     <string name="show_queue_history">Wiedergabeverlauf anzeigen</string>
     <string name="show_queue_history_subtitle">Bis zu 25 zuletzt gespielte Songs über „Aktuelle Wiedergabe“ in der Warteschlange anzeigen</string>
     <string name="not_enough_this_week">Höre diese Woche noch ein paar Songs mehr, um dein Replay freizuschalten.</string>

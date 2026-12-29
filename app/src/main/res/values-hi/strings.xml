@@ -1435,7 +1435,6 @@
     <string name="app_identity_shortcut_updated">होम स्क्रीन शॉर्टकट अपडेट किया गया।</string>
     <string name="app_identity_shortcut_unsupported">यह लॉन्चर ऐप्स से शॉर्टकट जोड़ने का समर्थन नहीं करता है।</string>
     <string name="app_identity_image_failed">उस छवि का उपयोग नहीं किया जा सका। कृपया कोई अन्य छवि चुनें।</string>
-    <string name="app_icon_default">डिफ़ॉल्ट</string>
     <string name="show_queue_history">कतार का इतिहास दिखाएँ</string>
     <string name="show_queue_history_subtitle">कतार में “अभी चल रहा है” के ऊपर पहले चले 25 तक गाने दिखाएँ</string>
     <string name="not_enough_this_week">अपना Replay अनलॉक करने के लिए इस हफ़्ते कुछ और गाने सुनें।</string>

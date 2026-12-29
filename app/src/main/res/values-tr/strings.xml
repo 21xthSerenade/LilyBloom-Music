@@ -1401,7 +1401,6 @@
     <string name="app_identity_shortcut_updated">Ana ekran kısayolu güncellendi.</string>
     <string name="app_identity_shortcut_unsupported">Bu başlatıcı, uygulamalardan kısayol eklenmesini desteklemez.</string>
     <string name="app_identity_image_failed">Bu görüntü kullanılamadı. Lütfen başka bir görüntü seçin.</string>
-    <string name="app_icon_default">Varsayılan</string>
     <string name="show_queue_history">Sıra geçmişini göster</string>
     <string name="show_queue_history_subtitle">Sırada “Şimdi çalıyor” öğesinin üstünde daha önce çalınan en fazla 25 şarkıyı gösterir</string>
     <string name="not_enough_this_week">Replay’inizin kilidini açmak için bu hafta birkaç şarkı daha dinleyin.</string>

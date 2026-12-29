@@ -1458,7 +1458,6 @@
     <string name="app_identity_shortcut_updated">Raccourci de l\'écran d\'accueil mis à jour.</string>
     <string name="app_identity_shortcut_unsupported">Ce lanceur ne prend pas en charge l\'ajout de raccourcis depuis les applications.</string>
     <string name="app_identity_image_failed">Cette image n\'a pas pu être utilisée. Veuillez choisir une autre image.</string>
-    <string name="app_icon_default">Par défaut</string>
     <string name="show_queue_history">Afficher l\'historique de la file</string>
     <string name="show_queue_history_subtitle">Affiche jusqu\'à 25 titres déjà écoutés au-dessus de « En cours de lecture » dans la file</string>
     <string name="not_enough_this_week">Écoutez encore quelques titres cette semaine pour débloquer votre Replay.</string>

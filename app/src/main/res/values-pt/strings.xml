@@ -1462,7 +1462,6 @@
     <string name="app_identity_shortcut_updated">Atalho da tela inicial atualizado.</string>
     <string name="app_identity_shortcut_unsupported">Este iniciador não suporta a adição de atalhos a partir de aplicativos.</string>
     <string name="app_identity_image_failed">Não foi possível usar essa imagem. Escolha outra imagem.</string>
-    <string name="app_icon_default">Padrão</string>
     <string name="show_queue_history">Mostrar histórico da fila</string>
     <string name="show_queue_history_subtitle">Mostra até 25 músicas já tocadas acima de «Tocando agora» na fila</string>
     <string name="not_enough_this_week">Ouça mais algumas músicas esta semana para desbloquear seu Replay.</string>

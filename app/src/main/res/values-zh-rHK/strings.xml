@@ -1418,7 +1418,6 @@
     <string name="app_identity_shortcut_updated">主畫面捷徑已更新。</string>
     <string name="app_identity_shortcut_unsupported">此啟動器不支援從應用程式新增捷徑。</string>
     <string name="app_identity_image_failed">無法使用該圖片。請選擇另一張圖片。</string>
-    <string name="app_icon_default">預設</string>
     <string name="progressive_blur">漸進模糊</string>
     <string name="glass_performance">提升玻璃效能</string>
     <string name="artist_signatures">演出者簽名</string>
