@@ -404,6 +404,9 @@ class PlaybackService : MediaLibraryService() {
 
     internal var versionSwapGeneration = 0
 
+    /** Canonical deck volume while a version fade or its superseding swap is active. */
+    internal var versionSwapBaselineVolume: Float? = null
+
     /** Generation whose cancellation was the listener reversing, not a refusal. */
     internal var versionSwapSuppressedRejectionGeneration: Int? = null
 

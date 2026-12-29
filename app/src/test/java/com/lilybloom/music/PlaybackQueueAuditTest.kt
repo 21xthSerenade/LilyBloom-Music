@@ -8,6 +8,8 @@ import com.lilybloom.music.playback.matchesAnchor
 import com.lilybloom.music.playback.shouldClearVersionSwapUiState
 import com.lilybloom.music.playback.shouldPublishSwapRejection
 import com.lilybloom.music.playback.shouldRestoreSwapVolume
+import com.lilybloom.music.playback.versionSwapBaselineVolume
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,5 +71,16 @@ class PlaybackQueueAuditTest {
         assertTrue(shouldClearVersionSwapUiState(generation = 3, currentGeneration = 3))
         assertFalse(shouldRestoreSwapVolume(generation = 3, currentGeneration = 3, adopted = true))
         assertFalse(shouldClearVersionSwapUiState(generation = 2, currentGeneration = 3))
+    }
+
+    @Test
+    fun `superseding swap inherits pre-fade volume baseline`() {
+        assertEquals(1f, versionSwapBaselineVolume(previousBaseline = 1f, activeVolume = 0.4f))
+        assertEquals(0.8f, versionSwapBaselineVolume(previousBaseline = null, activeVolume = 0.8f))
+        var baseline: Float? = null
+        repeat(10) {
+            baseline = versionSwapBaselineVolume(baseline, activeVolume = 0.5f)
+        }
+        assertEquals(0.5f, baseline)
     }
 }

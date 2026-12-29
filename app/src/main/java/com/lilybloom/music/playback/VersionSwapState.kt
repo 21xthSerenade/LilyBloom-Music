@@ -51,6 +51,10 @@ fun shouldRestoreSwapVolume(
     adopted: Boolean,
 ): Boolean = !adopted && generation == currentGeneration
 
+/** A superseding swap inherits the pre-fade baseline, never a transient deck volume. */
+fun versionSwapBaselineVolume(previousBaseline: Float?, activeVolume: Float): Float =
+    previousBaseline ?: activeVolume
+
 /** Only the current swap generation may clear its transient UI state. */
 fun shouldClearVersionSwapUiState(generation: Int, currentGeneration: Int): Boolean =
     generation == currentGeneration

@@ -201,7 +201,10 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
         var adopted = false
         var committed = false
         var abortReason: String? = null
-        var activeVolumeBeforeFade = activePlayer.volume
+        var activeVolumeBeforeFade = versionSwapBaselineVolume(
+            versionSwapBaselineVolume,
+            activePlayer.volume,
+        )
         var standbyVolumeBeforeFade = 1f
         var standbyTouched = false
         var fadeStarted = false
@@ -390,7 +393,10 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
             }
             val alignedStartPos = alignedPosition(activePlayer.currentPosition)
 
-            standbyVolumeBeforeFade = standby.volume
+            standbyVolumeBeforeFade = versionSwapBaselineVolume(
+                versionSwapBaselineVolume,
+                standby.volume,
+            )
             standbyTouched = true
             standby.stop()
             standby.clearMediaItems()
@@ -490,7 +496,11 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
 
             val swapCrossfadeMs = 550L
             val fadeStart = SystemClock.elapsedRealtime()
-            activeVolumeBeforeFade = activePlayer.volume
+            activeVolumeBeforeFade = versionSwapBaselineVolume(
+                versionSwapBaselineVolume,
+                activePlayer.volume,
+            )
+            versionSwapBaselineVolume = activeVolumeBeforeFade
             fadeStarted = true
             logVersionSwapVolume(
                 "fade-start", generation, sourceSong.videoId, sourceSong.isVideo,
@@ -563,6 +573,9 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                 loudnessA.setBlendTrim(1f)
                 loudnessB.setBlendTrim(1f)
                 if (swappingMediaId == mediaId) swappingMediaId = null
+            }
+            if (generation == versionSwapGeneration) {
+                versionSwapBaselineVolume = null
             }
             if (shouldClearVersionSwapUiState(generation, versionSwapGeneration)) {
                 if (!holdsSwitchBar) {
