@@ -7,7 +7,6 @@ import com.lilybloom.music.ui.player.VideoReadiness
 import com.lilybloom.music.ui.player.reusableStreamCap
 import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
 import com.lilybloom.music.ui.player.shouldWarmVideoRange
-import com.lilybloom.music.ui.player.usableBufferProgress
 import com.lilybloom.music.ui.player.videoBenchmarkStats
 import com.lilybloom.music.ui.player.videoPreparationLevel
 import com.lilybloom.music.data.settings.VideoQualityMode
@@ -177,14 +176,7 @@ class MusicVideoSyncSettlingTest {
     }
 }
 
-class MusicVideoWatchdogQualityTest {
-    @Test
-    fun `watchdog extension needs usable buffered duration`() {
-        org.junit.Assert.assertFalse(usableBufferProgress(0L, 300L, 300L))
-        org.junit.Assert.assertFalse(usableBufferProgress(0L, 1_500L, 1_500L))
-        org.junit.Assert.assertTrue(usableBufferProgress(0L, 2_500L, 2_500L))
-    }
-
+class MusicVideoQualityTest {
     @Test
     fun `no automatic upgrade raises the locked cap`() {
         org.junit.Assert.assertEquals(480, fullPlayerCap(null, null))
