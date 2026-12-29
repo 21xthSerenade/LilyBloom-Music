@@ -26,6 +26,14 @@ export const PRESENCE_MAX_ENTRIES = 200000;
 export const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 export const PLATFORMS = ["android", "pc", "browser"];
 export const REQUEST_MAX_BYTES = 16 * 1024;
+// Create/join/profile carry a compressed custom avatar (32 KiB JPEG, base64
+// in JSON); every other request keeps the smaller ceiling above.
+export const AVATAR_REQUEST_MAX_BYTES = 64 * 1024;
+export const AVATAR_MAX_BYTES = 32 * 1024;
+export const AVATAR_MAX_DIMENSION = 256;
+export const AVATAR_JOIN_RATE_PER_MINUTE = 20;
+export const AVATAR_UPLOADS_PER_MEMBER = 12;
+export const AVATAR_UPLOAD_INTERVAL_MS = 10_000;
 export const SOCKET_PROTOCOL = "lilybloom.v1";
 export const SOCKET_TOKEN_PREFIX = "lilybloom.token.";
 export const REACTIONS = new Set(["❤️", "😂", "🔥", "👏"]);

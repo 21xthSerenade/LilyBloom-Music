@@ -2,6 +2,8 @@ import {
   CODE_LENGTH,
   PARTY_MAX_AGE_MS,
   CREATE_RATE_PER_MINUTE,
+  AVATAR_REQUEST_MAX_BYTES,
+  AVATAR_JOIN_RATE_PER_MINUTE,
   PRESENCE_WINDOW_MS,
   PRESENCE_MAX_ENTRIES,
   UUID_RE,
@@ -17,6 +19,7 @@ import {
   readJsonBody,
   bearerToken,
   validateJoin,
+  validateProfile,
 } from "./partyCore.js";
 import { invitePage } from "./workerInvite.js";
 
@@ -31,11 +34,13 @@ export class Registry {
     this.loaded = ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get("state")) || {
         createHits: {},
+        avatarJoinHits: {},
         presenceHits: {},
         parties: {},
         presence: {},
       };
       this.state.createHits ||= {};
+      this.state.avatarJoinHits ||= {};
       this.state.presenceHits ||= {};
       this.state.parties ||= {};
       this.state.presence ||= {};
@@ -90,6 +95,16 @@ export class Registry {
     if (path === "/internal/allow-create" && request.method === "POST") {
       const { ip } = await request.json();
       const allowed = this.allow(this.state.createHits, ip || "unknown", CREATE_RATE_PER_MINUTE);
+      await this.save();
+      return json({ allowed });
+    }
+    if (path === "/internal/allow-avatar-join" && request.method === "POST") {
+      const { ip } = await request.json();
+      const allowed = this.allow(
+        this.state.avatarJoinHits,
+        ip || "unknown",
+        AVATAR_JOIN_RATE_PER_MINUTE,
+      );
       await this.save();
       return json({ allowed });
     }
@@ -175,7 +190,7 @@ export default {
         return withCors(json({ serverMs: nowMs() }));
       }
       if (path === "/api/parties" && request.method === "POST") {
-        const body = await readJsonBody(request);
+        const body = await readJsonBody(request, AVATAR_REQUEST_MAX_BYTES);
         validateJoin(body);
         const allowResponse = await registry.fetch("https://registry.internal/internal/allow-create", {
           method: "POST",
@@ -210,18 +225,52 @@ export default {
         return withCors(jsonError(503, "code_exhausted", "Could not allocate a party code."));
       }
 
-      const partyMatch = path.match(/^\/api\/parties\/([^/]+)(\/join|\/preview|\/leave)?$/);
+      const partyMatch = path.match(
+        /^\/api\/parties\/([^/]+)(\/join|\/preview|\/leave|\/avatar(?:\/[^/]+)?)?$/,
+      );
       if (partyMatch) {
         const code = normaliseCode(decodeURIComponent(partyMatch[1]));
         const suffix = partyMatch[2] || "";
         if (suffix === "/join" && request.method === "POST") {
-          const body = await readJsonBody(request);
+          const body = await readJsonBody(request, AVATAR_REQUEST_MAX_BYTES);
           validateJoin(body);
+          if (body?.avatarDataUrl) {
+            const allowResponse = await registry.fetch(
+              "https://registry.internal/internal/allow-avatar-join",
+              {
+                method: "POST",
+                body: JSON.stringify({ ip: clientIp }),
+              },
+            );
+            const { allowed } = await allowResponse.json();
+            if (!allowed) {
+              return withCors(jsonError(429, "avatar_rate_limited",
+                "Avatar uploads are rate limited."));
+            }
+          }
           const response = await partyStub(code).fetch("https://party.internal/internal/join", {
             method: "POST",
             body: JSON.stringify({ request: body, rejoinToken: bearerToken(request) }),
           });
           return withCors(response);
+        }
+        if (suffix === "/avatar" && request.method === "POST") {
+          if (!bearerToken(request)) {
+            return withCors(jsonError(401, "unauthorized", "Missing bearer token."));
+          }
+          const body = await readJsonBody(request, AVATAR_REQUEST_MAX_BYTES);
+          validateProfile(body);
+          return withCors(await partyStub(code).fetch("https://party.internal/internal/avatar", {
+            method: "POST",
+            headers: request.headers,
+            body: JSON.stringify(body),
+          }));
+        }
+        if (suffix.startsWith("/avatar/") && request.method === "GET") {
+          const memberId = suffix.slice("/avatar/".length);
+          return withCors(await partyStub(code).fetch(
+            `https://party.internal/internal/avatar/${memberId}${url.search}`,
+          ));
         }
         if (suffix === "/preview" && request.method === "GET") {
           return withCors(await partyStub(code).fetch("https://party.internal/internal/preview"));

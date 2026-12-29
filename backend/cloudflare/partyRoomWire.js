@@ -15,12 +15,23 @@ export function connectedMemberIds(room) {
   return ids;
 }
 
+export function memberAvatarUrl(room, member) {
+  if (member.avatarKind === "room" && member.avatarToken) {
+    const rev = member.avatarHash ? `&rev=${member.avatarHash.slice(0, 16)}` : "";
+    const path = `/api/parties/${room.state.code}/avatar/${member.memberId}` +
+      `?v=${member.avatarToken}${rev}`;
+    const origin = String(room.env?.JAM_PUBLIC_ORIGIN || "").trim().replace(/\/+$/, "");
+    return /^https?:\/\/[^/]+$/i.test(origin) ? origin + path : path;
+  }
+  return member.avatarUrl || undefined;
+}
+
 export function memberWire(room, member, connectedIds) {
   return {
     memberId: member.memberId,
     userId: member.userId,
     displayName: member.displayName,
-    avatarUrl: member.avatarUrl || undefined,
+    avatarUrl: memberAvatarUrl(room, member),
     isHost: member.isHost,
     isCoHost: Boolean(member.isCoHost),
     connected: connectedIds.has(member.memberId),
@@ -48,6 +59,16 @@ export function partyWire(room) {
     chatMessages: room.state.chatMessages,
     pinnedMessageId: room.state.pinnedMessageId || null,
     serverMs: now,
+  };
+}
+
+export function chatHistoryFrame(room) {
+  return {
+    type: "chat",
+    action: "history",
+    messages: room.state.chatMessages,
+    pinnedMessageId: room.state.pinnedMessageId || "",
+    serverMs: nowMs(),
   };
 }
 

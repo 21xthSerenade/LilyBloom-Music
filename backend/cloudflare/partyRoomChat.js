@@ -110,7 +110,8 @@ export function sendChat(room, member, frame) {
     deleted: false,
     reactions: {},
   };
-  if (member.avatarUrl) message.avatarUrl = member.avatarUrl;
+  const avatarUrl = room.memberAvatarUrl(member);
+  if (avatarUrl) message.avatarUrl = avatarUrl;
   if (image) message.image = image;
   if (replyToId) message.replyToId = replyToId;
   room.state.chatMessages.push(message);

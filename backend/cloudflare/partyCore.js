@@ -8,6 +8,8 @@ import {
   CODE_ALPHABET,
   CODE_LENGTH,
   REQUEST_MAX_BYTES,
+  AVATAR_MAX_BYTES,
+  AVATAR_MAX_DIMENSION,
   SOCKET_TOKEN_PREFIX,
   nowMs,
 } from "./partyConstants.js";
@@ -33,6 +35,12 @@ export {
   UUID_RE,
   PLATFORMS,
   REQUEST_MAX_BYTES,
+  AVATAR_REQUEST_MAX_BYTES,
+  AVATAR_MAX_BYTES,
+  AVATAR_MAX_DIMENSION,
+  AVATAR_JOIN_RATE_PER_MINUTE,
+  AVATAR_UPLOADS_PER_MEMBER,
+  AVATAR_UPLOAD_INTERVAL_MS,
   SOCKET_PROTOCOL,
   SOCKET_TOKEN_PREFIX,
   REACTIONS,
@@ -122,9 +130,9 @@ export function corsHeaders(env, request) {
   return {};
 }
 
-export async function readJsonBody(request) {
+export async function readJsonBody(request, maxBytes = REQUEST_MAX_BYTES) {
   const text = await request.text();
-  if (new TextEncoder().encode(text).length > REQUEST_MAX_BYTES) {
+  if (new TextEncoder().encode(text).length > maxBytes) {
     throw new PartyError(413, "request_too_large", "Request body is too large.");
   }
   try {
@@ -154,12 +162,100 @@ export function socketToken(request) {
   return "";
 }
 
+
+function jpegDimensions(bytes) {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  let offset = 2;
+  while (offset + 9 < bytes.length) {
+    if (bytes[offset] !== 0xff) return null;
+    let marker = bytes[offset + 1];
+    while (marker === 0xff && offset + 2 < bytes.length) {
+      offset += 1;
+      marker = bytes[offset + 1];
+    }
+    if (marker === 0xd9 || marker === 0xda) break;
+    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    if (length < 2 || offset + 2 + length > bytes.length) return null;
+    if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]
+      .includes(marker)) {
+      return {
+        height: (bytes[offset + 5] << 8) | bytes[offset + 6],
+        width: (bytes[offset + 7] << 8) | bytes[offset + 8],
+      };
+    }
+    offset += 2 + length;
+  }
+  return null;
+}
+
+/** Accepts only the small JPEG data URL produced by the app avatar compressor. */
+export function validateAvatarDataUrl(value) {
+  if (value == null || value === "") return null;
+  const text = String(value);
+  const match = text.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match || match[1].length % 4 !== 0) {
+    throw new PartyError(422, "invalid_avatar", "Avatar must be a small JPEG image.");
+  }
+  let binary;
+  try {
+    binary = atob(match[1]);
+  } catch {
+    throw new PartyError(422, "invalid_avatar", "Avatar must be a small JPEG image.");
+  }
+  if (!binary.length || binary.length > AVATAR_MAX_BYTES) {
+    throw new PartyError(413, "avatar_too_large", "Avatar image is too large.");
+  }
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const dimensions = jpegDimensions(bytes);
+  if (!dimensions || dimensions.width < 1 || dimensions.height < 1 ||
+      dimensions.width > AVATAR_MAX_DIMENSION ||
+      dimensions.height > AVATAR_MAX_DIMENSION ||
+      bytes[bytes.length - 2] !== 0xff || bytes[bytes.length - 1] !== 0xd9) {
+    throw new PartyError(422, "invalid_avatar", "Avatar must be a small JPEG image.");
+  }
+  return { bytes, contentType: "image/jpeg", width: dimensions.width, height: dimensions.height };
+}
+
+function validateAvatarUrl(value) {
+  if (value == null) return null;
+  const avatar = String(value).trim();
+  if (!avatar) return null;
+  if (avatar.length > 1000) {
+    throw new PartyError(422, "validation_error", "avatarUrl must not exceed 1000 characters");
+  }
+  if (!avatar.startsWith("http://") && !avatar.startsWith("https://")) {
+    throw new PartyError(422, "validation_error", "avatarUrl must be an http(s) URL");
+  }
+  return avatar;
+}
+
+/**
+ * Custom room avatar first, external profile URL as fallback. Both may ride
+ * in one request so an older server that ignores avatarDataUrl still shows
+ * the Google/YouTube picture instead of an initial.
+ */
+export function avatarFromBody(body) {
+  const uploaded = validateAvatarDataUrl(body?.avatarDataUrl);
+  const url = validateAvatarUrl(body?.avatarUrl);
+  if (uploaded) return { kind: "room", uploaded, url };
+  return url ? { kind: "external", uploaded: null, url } : { kind: null, uploaded: null, url: null };
+}
+
+export function validateProfile(body) {
+  const displayName = String(body?.displayName || "").trim();
+  if (!displayName || displayName.length > 80) {
+    throw new PartyError(422, "validation_error", "displayName must be between 1 and 80 characters");
+  }
+  return { displayName, avatar: avatarFromBody(body) };
+}
+
 export function validateJoin(body) {
   const req = {
     userId: String(body?.userId || "").trim(),
     deviceId: String(body?.deviceId || "").trim(),
     displayName: String(body?.displayName || "").trim(),
     avatarUrl: null,
+    avatar: { kind: null, uploaded: null, url: null },
     autoplayEnabled: typeof body?.autoplayEnabled === "boolean" ? body.autoplayEnabled : null,
   };
   if (!req.userId || req.userId.length > 128) {
@@ -171,18 +267,8 @@ export function validateJoin(body) {
   if (!req.displayName || req.displayName.length > 80) {
     throw new PartyError(422, "validation_error", "displayName must be between 1 and 80 characters");
   }
-  if (body?.avatarUrl != null) {
-    const avatar = String(body.avatarUrl).trim();
-    if (avatar) {
-      if (avatar.length > 1000) {
-        throw new PartyError(422, "validation_error", "avatarUrl must not exceed 1000 characters");
-      }
-      if (!avatar.startsWith("http://") && !avatar.startsWith("https://")) {
-        throw new PartyError(422, "validation_error", "avatarUrl must be an http(s) URL");
-      }
-      req.avatarUrl = avatar;
-    }
-  }
+  req.avatar = avatarFromBody(body);
+  req.avatarUrl = req.avatar.url;
   if (body?.maxMembers != null && Number(body.maxMembers) < 0) {
     throw new PartyError(422, "validation_error", "maxMembers must not be negative");
   }

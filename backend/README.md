@@ -74,9 +74,15 @@ towards a straggler on a bad connection.
 
 ## Identity, and what it is worth
 
-Creating or joining requires `userId`, `deviceId` and `displayName`, which the
-app takes from the signed-in Google/YouTube profile. That is what puts real
-names and avatars in the member list on every device.
+Creating or joining requires `userId`, `deviceId` and `displayName`. The app
+sends the custom LilyBloom name when one is set, plus the compressed custom
+profile picture as `avatarDataUrl` and the Google/YouTube picture as
+`avatarUrl` fallback. The Cloudflare Worker validates the JPEG (at most
+32 KiB and 256×256), stores its bytes separately in the room Durable Object,
+and exposes it only through an unguessable per-member room URL. Bytes are
+deleted when the member leaves, is kicked, or the party expires; chat then
+falls back to the external picture or an initial. Older servers ignore
+`avatarDataUrl` and keep showing the `avatarUrl` fallback.
 
 **The server cannot verify that claim**, and is written on the assumption it
 never will: it holds no Google credential, and an Innertube round trip per join
@@ -121,8 +127,10 @@ matching Kotlin's naming keeps `@SerialName` off every field.
 |---|---|
 | `GET /healthz` | Render's health check. |
 | `GET /api/time` | `{"serverMs":…}` — a clock sample before the socket exists. |
-| `POST /api/parties` | Create a party and join it as host. Body: `userId`, `deviceId`, `displayName`, `avatarUrl?`. → `201` with `code`, `token`, `you`, `party`. Creation is capped per IP and by the service-wide party limit. |
-| `POST /api/parties/{code}/join` | Same body. `404` unknown code, `422` no identity. The code is normalised first, so lower case, spaces, and `O`/`I`/`L` typed for `0`/`1` all work. |
+| `POST /api/parties` | Create a party and join it as host. Body: `userId`, `deviceId`, `displayName`, `avatarUrl?`, `avatarDataUrl?`. → `201` with `code`, `token`, `you`, `party`. Creation is capped per IP and by the service-wide party limit. |
+| `POST /api/parties/{code}/join` | Same body. Avatar-bearing joins are rate-limited per IP. `404` unknown code, `422` no identity. The code is normalised first, so lower case, spaces, and `O`/`I`/`L` typed for `0`/`1` all work. |
+| `POST /api/parties/{code}/avatar` | Sync current `displayName`, `avatarUrl?`, and `avatarDataUrl?` after reconnect or a profile change. Needs the bearer token. Identical avatar bytes are a no-op; changed uploads are interval- and count-limited. |
+| `GET /api/parties/{code}/avatar/{memberId}?v={token}` | Room custom avatar JPEG. The unguessable token is part of the member/chat `avatarUrl`; wrong tokens and removed members return `404`. |
 | `GET /api/parties/{code}` | Full snapshot. Needs `Authorization: Bearer <token>`. |
 | `POST /api/parties/{code}/leave` | Give up the slot. Needs the bearer token. |
 

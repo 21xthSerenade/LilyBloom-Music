@@ -4,6 +4,8 @@ import {
   EMPTY_PARTY_TTL_MS,
   PARTY_MAX_AGE_MS,
   CONTROL_RATE,
+  AVATAR_UPLOADS_PER_MEMBER,
+  AVATAR_UPLOAD_INTERVAL_MS,
   partyMaxMembers,
   nowMs,
   randomHex,
@@ -12,13 +14,16 @@ import {
   jsonError,
   bearerToken,
   validateJoin,
+  validateProfile,
   newPlayback,
 } from "./partyCore.js";
 
 import { connectedMemberIds as connectedMemberIdsImpl } from "./partyRoomWire.js";
+import { memberAvatarUrl as memberAvatarUrlImpl } from "./partyRoomWire.js";
 import { memberWire as memberWireImpl } from "./partyRoomWire.js";
 import { sortedMembers as sortedMembersImpl } from "./partyRoomWire.js";
 import { partyWire as partyWireImpl } from "./partyRoomWire.js";
+import { chatHistoryFrame as chatHistoryFrameImpl } from "./partyRoomWire.js";
 import { membersFrame as membersFrameImpl } from "./partyRoomWire.js";
 import { stateFrame as stateFrameImpl } from "./partyRoomWire.js";
 import { queueFrame as queueFrameImpl } from "./partyRoomWire.js";
@@ -44,6 +49,7 @@ export class PartyRoom {
     this.env = env;
     this.state = null;
     this.budgets = new Map();
+    this.pendingAvatarDeletes = new Set();
     this.loaded = ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get("state")) || null;
     });
@@ -67,6 +73,10 @@ export class PartyRoom {
     return connectedMemberIdsImpl(this);
   }
 
+  memberAvatarUrl(member) {
+    return memberAvatarUrlImpl(this, member);
+  }
+
   memberWire(member, connectedIds) {
     return memberWireImpl(this, member, connectedIds);
   }
@@ -77,6 +87,10 @@ export class PartyRoom {
 
   partyWire() {
     return partyWireImpl(this);
+  }
+
+  chatHistoryFrame() {
+    return chatHistoryFrameImpl(this);
   }
 
   membersFrame() {
@@ -111,7 +125,95 @@ export class PartyRoom {
     return null;
   }
 
-  join(req, rejoinToken) {
+
+  async avatarHash(bytes) {
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return [...new Uint8Array(digest)]
+      .map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  refreshChatAvatar(member) {
+    const avatarUrl = this.memberAvatarUrl(member);
+    for (const message of this.state.chatMessages || []) {
+      if (message.memberId !== member.memberId) continue;
+      message.displayName = member.displayName;
+      if (avatarUrl) message.avatarUrl = avatarUrl;
+      else delete message.avatarUrl;
+    }
+  }
+
+  /**
+   * Stores a custom avatar beside, never inside, the room state snapshot.
+   * Re-sending identical bytes is a no-op so reconnect sync does not rotate
+   * the URL or burn the upload budget. A changed upload over budget keeps
+   * the current picture on join/rejoin, and is refused on profile update.
+   */
+  async applyAvatar(member, avatar, { initial = false, refuseOverBudget = false } = {}) {
+    const now = nowMs();
+    if (avatar.kind === "room") {
+      const hash = await this.avatarHash(avatar.uploaded.bytes);
+      if (member.avatarKind === "room" && member.avatarHash === hash && member.avatarToken) {
+        member.avatarUrl = avatar.url;
+        this.refreshChatAvatar(member);
+        return true;
+      }
+      const uploads = member.avatarUploads || 0;
+      const overBudget = uploads >= AVATAR_UPLOADS_PER_MEMBER ||
+        (!initial && now - (member.avatarUpdatedAtMs || 0) < AVATAR_UPLOAD_INTERVAL_MS);
+      if (overBudget) {
+        if (refuseOverBudget) {
+          throw new PartyError(429, "avatar_rate_limited", "Avatar uploads are rate limited.");
+        }
+        if (member.avatarKind !== "room") {
+          member.avatarKind = avatar.url ? "external" : null;
+          member.avatarUrl = avatar.url;
+          member.avatarToken = null;
+          member.avatarHash = null;
+          await this.ctx.storage.delete(`avatar:${member.memberId}`);
+          this.refreshChatAvatar(member);
+        } else {
+          member.avatarUrl = avatar.url;
+        }
+        return false;
+      }
+      member.avatarKind = "room";
+      member.avatarUrl = avatar.url;
+      member.avatarToken ||= randomHex(24);
+      member.avatarHash = hash;
+      member.avatarUploads = uploads + 1;
+      member.avatarUpdatedAtMs = now;
+      await this.ctx.storage.put(`avatar:${member.memberId}`, {
+        bytes: avatar.uploaded.bytes.buffer,
+        contentType: avatar.uploaded.contentType,
+      });
+      this.refreshChatAvatar(member);
+      return true;
+    }
+    const hadRoomAvatar = member.avatarKind === "room";
+    member.avatarKind = avatar.kind;
+    member.avatarUrl = avatar.url;
+    member.avatarToken = null;
+    member.avatarHash = null;
+    if (hadRoomAvatar) await this.ctx.storage.delete(`avatar:${member.memberId}`);
+    this.refreshChatAvatar(member);
+    return true;
+  }
+
+  deleteAvatarSoon(memberId) {
+    const deleting = Promise.resolve()
+      .then(() => this.ctx.storage.delete(`avatar:${memberId}`))
+      .catch(() => {})
+      .finally(() => this.pendingAvatarDeletes.delete(deleting));
+    this.pendingAvatarDeletes.add(deleting);
+    if (this.ctx.waitUntil) this.ctx.waitUntil(deleting);
+    return deleting;
+  }
+
+  async flushAvatarDeletes() {
+    await Promise.all([...this.pendingAvatarDeletes]);
+  }
+
+  async join(req, rejoinToken) {
     const now = nowMs();
     for (const member of Object.values(this.state.members)) {
       if (member.deviceId !== req.deviceId) continue;
@@ -123,8 +225,8 @@ export class PartyRoom {
         );
       }
       member.displayName = req.displayName;
-      member.avatarUrl = req.avatarUrl;
       member.userId = req.userId;
+      await this.applyAvatar(member, req.avatar);
       member.lastSeenMs = now;
       this.state.touchedAtMs = now;
       return member;
@@ -142,7 +244,13 @@ export class PartyRoom {
       userId: req.userId,
       deviceId: req.deviceId,
       displayName: req.displayName,
-      avatarUrl: req.avatarUrl,
+      avatarKind: null,
+      avatarUrl: null,
+      avatarToken: null,
+      avatarHash: null,
+      avatarUploads: 0,
+      avatarUpdatedAtMs: 0,
+      profileUpdatedAtMs: now,
       token: randomHex(24),
       isHost: Object.keys(this.state.members).length === 0,
       isCoHost: false,
@@ -151,6 +259,7 @@ export class PartyRoom {
       chatMuted: false,
     };
     this.state.members[member.memberId] = member;
+    await this.applyAvatar(member, req.avatar, { initial: true });
     this.state.touchedAtMs = now;
     this.state.emptySinceMs = this.state.emptySinceMs ?? now;
     return member;
@@ -160,6 +269,12 @@ export class PartyRoom {
     const member = this.state.members[memberId];
     if (!member) return null;
     delete this.state.members[memberId];
+    this.deleteAvatarSoon(memberId);
+    for (const message of this.state.chatMessages || []) {
+      if (message.memberId !== memberId) continue;
+      if (member.avatarUrl) message.avatarUrl = member.avatarUrl;
+      else delete message.avatarUrl;
+    }
     if (member.isHost) {
       const next = this.sortedMembers().find((m) => m.isCoHost) || this.sortedMembers()[0];
       if (next) {
@@ -213,6 +328,7 @@ export class PartyRoom {
       }
     }
     this.refreshEmptiness();
+    if (changed) await this.flushAvatarDeletes();
     const expired =
       now - this.state.createdAtMs > PARTY_MAX_AGE_MS ||
       (this.state.emptySinceMs != null && now - this.state.emptySinceMs > EMPTY_PARTY_TTL_MS);
@@ -243,6 +359,8 @@ export class PartyRoom {
     }
     if (changed) {
       this.broadcast(this.membersFrame());
+      this.broadcast(this.chatHistoryFrame());
+      this.saveSoon();
     }
     if (connectedIds.size > 0) {
       this.broadcast(this.stateFrame());
@@ -290,7 +408,7 @@ export class PartyRoom {
         if (req.autoplayEnabled != null) {
           this.state.playback.autoplayEnabled = req.autoplayEnabled;
         }
-        const member = this.join(req, "");
+        const member = await this.join(req, "");
         await this.save();
         await this.scheduleAlarm();
         return json({
@@ -308,10 +426,11 @@ export class PartyRoom {
       if (path === "/internal/join" && request.method === "POST") {
         const body = await request.json();
         const req = validateJoin(body.request);
-        const member = this.join(req, body.rejoinToken || "");
+        const member = await this.join(req, body.rejoinToken || "");
         await this.save();
         await this.scheduleAlarm();
         this.broadcast(this.membersFrame());
+        this.broadcast(this.chatHistoryFrame());
         return json({
           code: this.state.code,
           token: member.token,
@@ -331,9 +450,59 @@ export class PartyRoom {
           isFull: this.maxMembers() > 0 && ordered.length >= this.maxMembers(),
           members: ordered.map((m) => ({
             displayName: m.displayName,
-            avatarUrl: m.avatarUrl,
+            avatarUrl: this.memberAvatarUrl(m) || null,
             isHost: m.isHost,
           })),
+        });
+      }
+
+
+      const avatarMatch = path.match(/^\/internal\/avatar\/([^/]+)$/);
+      if (avatarMatch && request.method === "GET") {
+        const owner = this.state.members[decodeURIComponent(avatarMatch[1])];
+        if (!owner || owner.avatarKind !== "room" || !owner.avatarToken ||
+            url.searchParams.get("v") !== owner.avatarToken) {
+          return jsonError(404, "avatar_not_found", "Avatar not found.");
+        }
+        const stored = await this.ctx.storage.get(`avatar:${owner.memberId}`);
+        if (!stored?.bytes) return jsonError(404, "avatar_not_found", "Avatar not found.");
+        return new Response(stored.bytes, {
+          headers: {
+            "Content-Type": stored.contentType || "image/jpeg",
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
+
+      if (path === "/internal/avatar" && request.method === "POST") {
+        const member = this.authenticate(bearerToken(request));
+        if (!member) return jsonError(401, "bad_token", "This device is not a member of that party.");
+        const profile = validateProfile(await request.json());
+        const now = nowMs();
+        const nameChanged = member.displayName !== profile.displayName;
+        if (nameChanged && now - (member.profileUpdatedAtMs || 0) < 1000) {
+          return jsonError(429, "profile_rate_limited", "Profile updates are rate limited.");
+        }
+        const previousName = member.displayName;
+        member.displayName = profile.displayName;
+        try {
+          await this.applyAvatar(member, profile.avatar, { refuseOverBudget: true });
+        } catch (error) {
+          member.displayName = previousName;
+          throw error;
+        }
+        member.profileUpdatedAtMs = now;
+        member.lastSeenMs = now;
+        this.state.touchedAtMs = now;
+        this.refreshChatAvatar(member);
+        await this.save();
+        this.broadcast(this.membersFrame());
+        this.broadcast(this.chatHistoryFrame());
+        return json({
+          code: this.state.code,
+          you: this.memberWire(member, this.connectedMemberIds()),
+          party: this.partyWire(),
         });
       }
 
@@ -348,10 +517,12 @@ export class PartyRoom {
         if (!member) return jsonError(401, "bad_token", "This device is not a member of that party.");
         const memberId = member.memberId;
         this.removeMember(memberId);
+        await this.flushAvatarDeletes();
         await this.save();
         this.sendTo(memberId, { type: "bye", reason: "left" });
         this.closeMemberSockets(memberId);
         this.broadcast(this.membersFrame(), memberId);
+        this.broadcast(this.chatHistoryFrame(), memberId);
         return json({ ok: true });
       }
 
@@ -448,9 +619,11 @@ export class PartyRoom {
       this.broadcast(this.queueFrame());
     }
     this.broadcast(this.stateFrame());
+    if (action === "kick") await this.flushAvatarDeletes();
     if (["kick", "setMaxMembers", "setHostOnlyControl", "setCoHost"].includes(action)) {
       this.broadcast(this.membersFrame());
     }
+    if (action === "kick") this.broadcast(this.chatHistoryFrame());
     if (!quiet) this.broadcast(this.activityFrame(member, action, frame));
     this.saveSoon();
   }
