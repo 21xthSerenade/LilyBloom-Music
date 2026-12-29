@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +27,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,11 +41,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.lilybloom.music.ui.player.LiquidGlassSliderStyle
 import com.lilybloom.music.ui.player.LiquidBubbleGlassSliderThumb
@@ -72,8 +78,12 @@ fun LiquidBubbleSlider(
     enabled: Boolean = true,
     steps: Int = 0,
     style: LiquidGlassSliderStyle = LiquidGlassSliderStyle.HANDLE,
+    /** The colour directly behind the slider; the lens refracts it. */
+    surfaceColor: Color = MaterialTheme.colorScheme.surface,
+    fillColor: Color = MaterialTheme.colorScheme.onSurface,
+    showValueBubble: Boolean = false,
 ) {
-    val filled = Color(0xFF34C759)
+    val filled = fillColor
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
     val mark = MaterialTheme.colorScheme.onSurfaceVariant
     val lightTheme = MaterialTheme.colorScheme.onSurface.luminance() < 0.5f
@@ -98,7 +108,7 @@ fun LiquidBubbleSlider(
     // Sibling-safe context floor under the recorded track: the lens
     // refracts a surface, not transparent void, without sampling the
     // ancestor page recording.
-    val surfaceFloor = MaterialTheme.colorScheme.surface
+    val surfaceFloor = surfaceColor
     val floorDraw: DrawScope.() -> Unit = remember(surfaceFloor) {
         { drawRect(surfaceFloor) }
     }
@@ -111,6 +121,14 @@ fun LiquidBubbleSlider(
         valueRange.start,
         valueRange.endInclusive,
     )
+    // The thumb glides between steps instead of jumping.
+    val targetFraction = SliderGeometry.fraction(value, valueRange.start, valueRange.endInclusive)
+    val shownFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 1000f, visibilityThreshold = 0.0005f),
+        label = "sliderThumbFraction",
+    )
+    var trackWidthPx by remember { mutableIntStateOf(0) }
     Slider(
         value = value,
         onValueChange = { next ->
@@ -146,13 +164,19 @@ fun LiquidBubbleSlider(
         ),
         thumb = {
             Box(
-                modifier = Modifier.size(
-                    SliderGeometry.KNOB_DIAMETER_DP.dp,
-                    28.dp,
-                ),
+                modifier = Modifier
+                    .offset {
+                        // Material centres the thumb at actual * track. Glide towards it, and
+                        // keep it 10 dp inside each end, as in the recording.
+                        val travel = trackWidthPx.toFloat()
+                        val inset = minOf(10.dp.toPx(), travel / 2f)
+                        val centre = (shownFraction * travel).coerceIn(inset, travel - inset)
+                        IntOffset((centre - targetFraction * travel).roundToInt(), 0)
+                    }
+                    .size(SliderGeometry.KNOB_DIAMETER_DP.dp, 28.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                if (held) {
+                if (held && showValueBubble) {
                     Box(
                         modifier = Modifier
                             .offset(y = (-48).dp)
@@ -209,57 +233,51 @@ fun LiquidBubbleSlider(
                         isPressed = held,
                         enabled = enabled,
                         lightTheme = lightTheme,
-                        fraction = SliderGeometry.fraction(
-                            value,
-                            valueRange.start,
-                            valueRange.endInclusive,
-                        ),
+                        fraction = shownFraction,
                         dragDirection = if (held) dragDirection else 0f,
                         style = style,
                     )
                 }
             }
         },
-        track = { state ->
+        track = {
+            // Material measures this Canvas at width - 18 dp and places it 9 dp in,
+            // so the knob centre is simply fraction * size.width.
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(28.dp)
+                    .onSizeChanged { trackWidthPx = it.width }
                     .layerBackdrop(trackBackdrop),
             ) {
-                val range = state.valueRange
-                val fraction = SliderGeometry.fraction(state.value, range.start, range.endInclusive)
-                val knob = SliderGeometry.KNOB_DIAMETER_DP.dp.toPx()
                 val trackHeight = when (style) {
                     LiquidGlassSliderStyle.BAR -> 8.dp
                     LiquidGlassSliderStyle.THIN -> 4.dp
-                    LiquidGlassSliderStyle.HANDLE -> 8.dp
+                    LiquidGlassSliderStyle.HANDLE -> 6.dp
                 }.toPx()
                 val top = (size.height - trackHeight) / 2f
                 val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-                val trackStart = SliderGeometry.trackStart(knob)
-                val trackEnd = SliderGeometry.trackEnd(size.width, knob)
                 drawRoundRect(
                     color = inactive,
-                    topLeft = Offset(trackStart, top),
-                    size = Size((trackEnd - trackStart).coerceAtLeast(0f), trackHeight),
+                    topLeft = Offset(0f, top),
+                    size = Size(size.width, trackHeight),
                     cornerRadius = corner,
                 )
-                val fill = SliderGeometry.fillSpan(size.width, fraction, knob, zeroFraction)
-                if (!fill.isEmpty) {
-                    // Material mirrors thumb placement and touch in RTL; the
-                    // custom track fill must mirror to stay under the thumb.
-                    val fillStart = if (isRtl) size.width - fill.end else fill.start
+                val end = shownFraction * size.width
+                val anchor = (zeroFraction ?: 0f) * size.width
+                val fillWidth = abs(end - anchor)
+                if (fillWidth > 0f) {
+                    // Material mirrors thumb placement and touch in RTL; so must the fill.
+                    val left = minOf(anchor, end)
                     drawRoundRect(
                         color = if (enabled) filled else filled.copy(alpha = 0.35f),
-                        topLeft = Offset(fillStart, top),
-                        size = Size(fill.width, trackHeight),
+                        topLeft = Offset(if (isRtl) size.width - left - fillWidth else left, top),
+                        size = Size(fillWidth, trackHeight),
                         cornerRadius = corner,
                     )
                 }
                 if (zeroFraction != null) {
-                    val logicalZeroX = SliderGeometry.centre(size.width, zeroFraction, knob)
-                    val zeroX = if (isRtl) size.width - logicalZeroX else logicalZeroX
+                    val zeroX = if (isRtl) size.width - anchor else anchor
                     drawRoundRect(
                         color = mark.copy(alpha = 0.55f),
                         topLeft = Offset(zeroX - 1.dp.toPx(), size.height / 2f - 7.dp.toPx()),

@@ -1,46 +1,48 @@
 package com.lilybloom.music.ui.components
 
-import android.os.Build
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.backdrop.Backdrop
-import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.emptyBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
-import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
+import com.lilybloom.music.ui.components.backdrop.effects.blur
+import com.lilybloom.music.ui.components.backdrop.effects.lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
+import com.lilybloom.music.ui.components.backdrop.isRuntimeShaderSupported
+import com.lilybloom.music.ui.components.backdrop.shadow.InnerShadow
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
 import com.lilybloom.music.ui.player.LiquidBubbleGlassSliderInteraction
 import com.lilybloom.music.ui.player.LiquidGlassSliderStyle
 import com.lilybloom.music.ui.player.LocalLiquidGlassSliderEnabled
 import com.lilybloom.music.ui.rememberIsForeground
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /**
  * Sibling-safe slider context provided by LiquidBubbleSlider. The thumb
@@ -49,11 +51,10 @@ import kotlin.math.abs
  */
 internal val LocalSliderTrackBackdrop = compositionLocalOf<Backdrop?> { null }
 
-/**
- * Settings/Studio thumb only. Idle is a white capsule; press and drag
- * deform that same capsule into liquid glass. Player seek and volume use
- * ThinSlider and never enter this renderer.
- */
+/** 40x24 dp grows to 60x36 dp while held. */
+private const val PRESSED_SCALE = 1.5f
+
+/** Settings/Studio thumb: solid white at rest, a clear lens while held. */
 @Composable
 internal fun LiquidBubbleGlassSliderThumbRenderer(
     modifier: Modifier,
@@ -62,125 +63,72 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
     val glassEnabled = LocalLiquidGlassEnabled.current && LocalLiquidGlassSliderEnabled.current
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val weakTier = rememberWeakGlassTier()
-    val canUseGlass = glassEnabled && interaction.enabled && !reduceDynamicBlur &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val press by animateFloatAsState(
-        targetValue = if (canUseGlass && interaction.isPressed) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = if (interaction.isPressed) 105 else 145,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "liquidGlassSliderThumbPress",
-    )
-    val direction by animateFloatAsState(
-        targetValue = if (interaction.isPressed) {
-            interaction.dragDirection.coerceIn(-1f, 1f)
-        } else {
-            0f
-        },
-        animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing),
-        label = "liquidGlassSliderThumbDirection",
-    )
-    val lightTheme = interaction.lightTheme
-    val backdrop = LocalSliderTrackBackdrop.current ?: emptyBackdrop()
+    // The lens needs AGSL (API 33+). Without it the thumb stays white, so it never vanishes when held.
+    val lensAvailable = glassEnabled && interaction.enabled && !reduceDynamicBlur &&
+        !glassPerformance && isRuntimeShaderSupported()
+    val pressed = interaction.isPressed && interaction.enabled
+
+    val press = remember { Animatable(0f, 0.001f) }
+    val growX = remember { Animatable(1f, 0.001f) }
+    val growY = remember { Animatable(1f, 0.001f) }
+    LaunchedEffect(pressed, reduceAnimation) {
+        val glass = if (pressed) 1f else 0f
+        val grow = if (pressed && !reduceAnimation) PRESSED_SCALE else 1f
+        launch { press.animateTo(glass, spring(1f, 1000f, 0.001f)) }
+        launch { growX.animateTo(grow, spring(0.6f, 250f, 0.001f)) }
+        launch { growY.animateTo(grow, spring(0.7f, 250f, 0.001f)) }
+    }
+
+    // Signed speed in track lengths per second / 10, smoothed by a spring (ratio 0.5, stiffness 300).
+    var velocity by remember { mutableFloatStateOf(0f) }
+    val fraction by rememberUpdatedState(interaction.fraction)
+    LaunchedEffect(pressed) {
+        var lastFraction = fraction
+        var lastNanos = withFrameNanos { it }
+        var rate = 0f
+        while (pressed || abs(velocity) > 0.001f || abs(rate) > 0.02f) {
+            val now = withFrameNanos { it }
+            val dt = ((now - lastNanos) / 1e9f).coerceIn(0.001f, 0.032f)
+            val target = if (pressed) (fraction - lastFraction) / dt / 10f else 0f
+            rate += (-300f * (velocity - target) - 17.32f * rate) * dt
+            velocity += rate * dt
+            lastFraction = fraction
+            lastNanos = now
+        }
+        velocity = 0f
+    }
+
     val context = LocalContext.current
     val foreground = rememberIsForeground()
-    val runtimeShaderAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    val dynamicLensActive = canUseGlass && !glassPerformance && runtimeShaderAvailable &&
-        press > 0.01f && foreground
-
-    DisposableEffect(context, dynamicLensActive) {
-        if (dynamicLensActive) {
-            GlassGovernor.surfaceEntered(context)
-            GlassLight.entered(context)
-        }
+    val showGlass by remember(lensAvailable) {
+        derivedStateOf { lensAvailable && press.value > 0.01f }
+    }
+    val lensActive = showGlass && foreground
+    DisposableEffect(context, lensActive) {
+        if (lensActive) GlassGovernor.surfaceEntered(context)
         onDispose {
-            if (dynamicLensActive) {
-                GlassLight.left()
-                GlassGovernor.surfaceLeft()
-            }
+            if (lensActive) GlassGovernor.surfaceLeft()
         }
     }
 
-    val idleWidth = when (interaction.style) {
-        LiquidGlassSliderStyle.THIN -> 22.dp
-        LiquidGlassSliderStyle.BAR,
-        LiquidGlassSliderStyle.HANDLE -> 26.dp
+    val (width, height) = when (interaction.style) {
+        LiquidGlassSliderStyle.HANDLE -> 40.dp to 24.dp
+        LiquidGlassSliderStyle.BAR -> 26.dp to 16.dp
+        LiquidGlassSliderStyle.THIN -> 22.dp to 16.dp
     }
-    val idleHeight = when (interaction.style) {
-        LiquidGlassSliderStyle.HANDLE -> 18.dp
-        LiquidGlassSliderStyle.BAR,
-        LiquidGlassSliderStyle.THIN -> 16.dp
-    }
-    val dragAmount = abs(direction)
-    val thumbWidth = idleWidth + (6f + 4f * dragAmount).dp * press
-    val thumbHeight = idleHeight + (5f - 2f * dragAmount).dp * press
-    var centerShift = 2.5f * direction * press
-    if (interaction.fraction <= 0.001f) centerShift = centerShift.coerceAtLeast(0f)
-    if (interaction.fraction >= 0.999f) centerShift = centerShift.coerceAtMost(0f)
-
+    val backdrop = LocalSliderTrackBackdrop.current ?: emptyBackdrop()
     val shape = remember { RoundedCornerShape(percent = 50) }
-    val shapeLambda = remember(shape) { { shape } }
-    val quality = GlassGovernor.quality
-    val dispersion = when {
-        quality <= 0 -> 0f
-        weakTier -> GlassGovernor.dispersion() * 0.5f
-        else -> GlassGovernor.dispersion()
-    }
-    val backdropScale = when {
-        glassPerformance -> 0.65f
-        weakTier -> 0.70f
-        quality <= 0 -> 0.62f
-        quality == 1 -> 0.82f
-        else -> 1f
-    }
-    val recordCadenceMs = when {
-        weakTier -> 48L
-        quality <= 0 -> 64L
-        quality == 1 -> 32L
-        else -> 16L
-    }
-    val glassAlpha = if (lightTheme) 0.38f else 0.10f
-    val effects: BackdropEffectScope.() -> Unit = {
-        if (runtimeShaderAvailable && !glassPerformance) {
-            qwea0Lens(
-                bevel = size.minDimension * 0.32f * press,
-                refract = 4.5.dp.toPx() * press,
-                dispersion = dispersion * press,
-                lightDir = GlassLight.dir,
-                specStrength = (if (weakTier) 0.8f else 1.05f) * press,
-                adaptiveTint = false,
-                dimAmount = 0f,
-                press = press,
-                touch = Offset.Zero,
-                mergeCenter = Offset.Zero,
-                mergeSize = Size.Zero,
-                mergeRadius = 0f,
-                blendK = 0f,
-            )
-        }
-    }
-    val highlight = remember(press) {
-        { if (press > 0.01f) Highlight.Default.copy(alpha = press) else null }
-    }
-    val shadow = remember(press) {
-        {
-            if (press > 0.01f) {
-                Shadow(
-                    radius = 5.dp,
-                    offset = DpOffset(0.dp, 1.dp),
-                    color = Color.Black.copy(alpha = 0.24f),
-                    alpha = press,
-                )
-            } else {
-                null
-            }
-        }
+    val shapeProvider = remember(shape) { { shape } }
+    val shadowAlpha = if (interaction.lightTheme) 0.16f else 0.05f
+    val deform: GraphicsLayerScope.() -> Unit = {
+        scaleX = growX.value / (1f - (velocity * 0.75f).coerceIn(-0.2f, 0.2f))
+        scaleY = growY.value * (1f - (velocity * 0.25f).coerceIn(-0.2f, 0.2f))
     }
 
-    // Overflow layout: the capsule is wider than the measured 18dp slot
-    // in every state, without changing Material3 touch mapping.
+    // Overflow layout: the capsule is bigger than the measured 18dp slot,
+    // without changing Material3 touch mapping.
     Box(
         modifier.layout { measurable, constraints ->
             val placeable = measurable.measure(
@@ -200,54 +148,50 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
         },
         contentAlignment = Alignment.Center,
     ) {
-        val capsuleModifier = Modifier
-            .offset(x = centerShift.dp)
-            .width(thumbWidth)
-            .height(thumbHeight)
-        Box(
-            modifier = if (canUseGlass && press > 0.01f) {
-                capsuleModifier.drawBackdrop(
-                    backdrop = backdrop,
-                    shape = shapeLambda,
-                    effects = effects,
-                    highlight = highlight,
-                    shadow = shadow,
-                    backdropScale = backdropScale,
-                    recordEveryDraw = dynamicLensActive,
-                    minRecordIntervalMs = recordCadenceMs,
-                )
-            } else {
-                capsuleModifier
-            },
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val radius = CornerRadius(size.height / 2f, size.height / 2f)
-                val enabledAlpha = if (interaction.enabled) 1f else 0.45f
-                if (press <= 0.01f) {
-                    drawRoundRect(
-                        color = Color.Black.copy(alpha = 0.16f * enabledAlpha),
-                        topLeft = Offset(0f, 1.5.dp.toPx()),
-                        size = Size(size.width, size.height - 1.5.dp.toPx()),
-                        cornerRadius = radius,
-                    )
-                }
-                val whiteAlpha = ((1f - press) * 0.98f + glassAlpha * press) * enabledAlpha
-                drawRoundRect(
-                    color = Color.White.copy(alpha = whiteAlpha),
-                    cornerRadius = radius,
-                )
-                // Neutral hairline only. Spectrum comes from the lens;
-                // when the lens is unavailable there is no rainbow fake.
-                drawRoundRect(
-                    color = if (lightTheme) {
-                        Color.Black.copy(alpha = 0.14f * enabledAlpha)
-                    } else {
-                        Color.White.copy(alpha = 0.22f * enabledAlpha)
-                    },
-                    cornerRadius = radius,
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-            }
+        if (showGlass) {
+            Box(
+                Modifier
+                    .size(width, height)
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = shapeProvider,
+                        effects = {
+                            val p = press.value.coerceIn(0f, 1f)
+                            blur(8.dp.toPx() * (1f - p))
+                            lens(
+                                refractionHeight = 10.dp.toPx() * p,
+                                refractionAmount = 14.dp.toPx() * p,
+                                chromaticAberration = !weakTier,
+                            )
+                        },
+                        highlight = {
+                            val base = Highlight.Ambient
+                            base.copy(
+                                width = base.width / 1.5f,
+                                blurRadius = base.blurRadius / 1.5f,
+                                alpha = press.value.coerceIn(0f, 1f),
+                            )
+                        },
+                        shadow = { Shadow(radius = 4.dp, color = Color.Black.copy(alpha = shadowAlpha)) },
+                        innerShadow = {
+                            val p = press.value.coerceIn(0f, 1f)
+                            InnerShadow(radius = 4.dp * p, alpha = p)
+                        },
+                        layerBlock = deform,
+                        onDrawSurface = {
+                            drawRect(Color.White.copy(alpha = 1f - press.value.coerceIn(0f, 1f)))
+                        },
+                        recordEveryDraw = true,
+                    ),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(width, height)
+                    .graphicsLayer(deform)
+                    .shadow(2.dp, shape, clip = false)
+                    .background(Color.White.copy(alpha = if (interaction.enabled) 1f else 0.45f), shape),
+            )
         }
     }
 }
