@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.NerdStats
 import com.lilybloom.music.data.settings.TrackAnalysisState
-import com.lilybloom.music.data.settings.AudioQuality
 import com.lilybloom.music.data.model.Song
 
 /** The two lines naming what the player is playing out of. */
@@ -142,24 +141,13 @@ internal fun PlaybackOriginCaption(
 @Composable
 internal fun PlaybackQualityLabel(
     song: Song,
-    isLoading: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val wifiQuality by PlayerSettings.audioQualityWifi.collectAsStateWithLifecycle()
-    val cellularQuality by PlayerSettings.audioQualityCellular.collectAsStateWithLifecycle()
-    val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
-    val ceilingOverride by PlayerSettings.streamCeilingOverride.collectAsStateWithLifecycle()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
-    val chosenQuality = if (metered == true) cellularQuality else wifiQuality
-    val effectiveQuality = ceilingOverride
-        ?.takeIf { it.ordinal < chosenQuality.ordinal }
-        ?: chosenQuality
     val racingLossless by NerdStats.racingLossless.collectAsStateWithLifecycle()
     LosslessOrStats(
-        isLoading = isLoading,
         stillRacing = song.videoId in racingLossless,
-        losslessRequested = effectiveQuality == AudioQuality.LOSSLESS,
-        nerdStats = nerdStats,
+        nerdStats = nerdStats?.takeIf { it.mediaId == song.videoId },
         modifier = modifier,
     )
 }
@@ -197,7 +185,7 @@ internal fun CompactStreamStatsLine(song: Song, modifier: Modifier = Modifier) {
     val showNerdStats by PlayerSettings.showNerdStats.collectAsStateWithLifecycle()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     if (!showNerdStats) return
-    nerdStats?.describe()?.let { stats ->
+    nerdStats?.takeIf { it.mediaId == song.videoId }?.describe()?.let { stats ->
         Text(
             text = stats,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
@@ -229,7 +217,7 @@ private fun NerdStatsLines(song: Song) {
         ),
     )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        nerdStats?.describe()?.let { stats ->
+        nerdStats?.takeIf { it.mediaId == song.videoId }?.describe()?.let { stats ->
             Text(
                 text = stats,
                 style = nerdStyle,
@@ -270,15 +258,12 @@ private fun NerdStatsLines(song: Song) {
 /** The gap between the two timestamps under the seek bar. */
 @Composable
 private fun LosslessOrStats(
-    isLoading: Boolean,
     stillRacing: Boolean,
-    losslessRequested: Boolean,
     nerdStats: NerdStats.Snapshot?,
     modifier: Modifier = Modifier,
 ) {
     when {
-        (stillRacing && nerdStats?.isLossless != true) ||
-            (isLoading && losslessRequested && nerdStats == null) -> LosslessLabel(
+        stillRacing && nerdStats?.isLossless != true -> LosslessLabel(
             text = stringResource(Res.string.upgrading_quality),
             iconPainter = painterResource(Res.drawable.ic_lossless),
             pulsing = true,

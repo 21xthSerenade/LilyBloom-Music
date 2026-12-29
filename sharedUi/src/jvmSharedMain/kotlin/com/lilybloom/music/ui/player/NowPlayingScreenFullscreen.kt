@@ -74,7 +74,6 @@ internal fun NowPlayingVideoFullscreen(
                 ) {
                     PlaybackQualityLabel(
                         song = song,
-                        isLoading = isLoading,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(horizontal = 8.dp),
