@@ -165,10 +165,8 @@ internal fun SettingsSheetTopAndMain(
             val audioQualityTitle = stringResource(R.string.audio_quality)
             SearchableSettingsGroup(
                 search,
-                header = stringResource(R.string.audio_quality),
+                header = audioQualityTitle,
                 category = audioQualityTitle,
-                subgroup = true,
-                sectionHeader = audioQualityTitle,
             ) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = stringResource(R.string.sources_subtitle)
@@ -237,7 +235,11 @@ internal fun SettingsSheetTopAndMain(
                 }
             }
 
-            SearchableSettingsGroup(search) {
+            SearchableSettingsGroup(
+                search,
+                header = stringResource(R.string.appearance),
+                category = stringResource(R.string.appearance),
+            ) {
                 val islandTitle = stringResource(R.string.dynamic_island)
                 val islandSubtitle =
                     stringResource(R.string.dynamic_island_subtitle)
