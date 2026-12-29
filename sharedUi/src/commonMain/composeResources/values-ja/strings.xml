@@ -174,6 +174,7 @@
     <string name="shelf_charts">チャート</string>
     <string name="shelf_concerts">コンサート</string>
     <string name="shelf_featured_playlists_for_you">おすすめの再生リスト</string>
+    <string name="home_featured">おすすめ</string>
     <string name="shelf_for_you">あなたへのおすすめ</string>
     <string name="shelf_forgotten_favorites">よく聴いたお気に入りの曲</string>
     <string name="shelf_from_the_community">コミュニティより</string>

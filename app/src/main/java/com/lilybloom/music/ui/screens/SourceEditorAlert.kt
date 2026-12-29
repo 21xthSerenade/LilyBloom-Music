@@ -57,7 +57,7 @@ internal fun SourceEditorAlert(
             SourceRegistry.duplicateOf(found.baseUrl, exceptId = config.id.takeUnless { isNew })
                 ?.let { existing ->
                     statusIsGood = false
-                    status = String.format(alreadyAdded, existing.displayName)
+                    status = String.format(alreadyAdded, existing.localizedDisplayName())
                     busy = false
                     return@launch
                 }
@@ -70,7 +70,7 @@ internal fun SourceEditorAlert(
             status = when (health) {
                 is SourceHealth.Ok -> listOfNotNull(
                     connected,
-                    found.kind.label,
+                    found.kind.localizedLabel(),
                     health.detail,
                 ).joinToString(" · ")
                 is SourceHealth.Rejected -> health.reason
@@ -90,7 +90,7 @@ internal fun SourceEditorAlert(
         title = if (isNew) {
             stringResource(R.string.add_addon)
         } else {
-            config.displayName
+            config.localizedDisplayName()
         },
         description = stringResource(R.string.addon_url_description),
         urlValue = baseUrl,

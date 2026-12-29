@@ -150,6 +150,13 @@
     <string name="lossless_source_subtitle">FLAC and ALAC straight from the source</string>
     <string name="overridden">Overridden</string>
     <string name="add_module_source">Add a module source</string>
+    <string name="source_kind_addon">Addon</string>
+    <string name="source_kind_custom_module">Custom module</string>
+    <string name="source_kind_module">Module source</string>
+    <string name="source_label_plugins">Plugins</string>
+    <string name="source_label_lossy">Lossy</string>
+    <string name="source_label_full_catalogue">Full catalogue</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">Remove this source</string>
     <string name="test">Test</string>
     <string name="testing">Testing…</string>

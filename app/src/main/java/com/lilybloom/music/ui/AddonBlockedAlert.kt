@@ -8,13 +8,14 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.settings.AudioQuality
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.ui.components.InfoAlert
+import com.lilybloom.music.ui.screens.localizedDisplayName
 import dev.chrisbanes.haze.HazeState
 
 /** Says why an addon row in the search results won't play. */
 @Composable
 fun AddonBlockedAlert(hazeState: HazeState, song: Song, onDismiss: () -> Unit) {
     val addon = SourceRegistry.parseTrackKey(song.videoId)
-        ?.let { (configId, _) -> SourceRegistry.config(configId)?.displayName }
+        ?.let { (configId, _) -> SourceRegistry.config(configId)?.localizedDisplayName() }
         ?: stringResource(R.string.search_source_addons)
     val metered = AppSettings.meteredConnection.value == true
     val chosen = if (metered) AppSettings.audioQualityCellular.value else AppSettings.audioQualityWifi.value

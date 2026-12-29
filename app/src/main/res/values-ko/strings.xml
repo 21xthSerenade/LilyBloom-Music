@@ -121,6 +121,13 @@
     <string name="lossless_source_subtitle">원본 그대로의 FLAC 및 ALAC</string>
     <string name="overridden">덮어써짐</string>
     <string name="add_module_source">모듈 소스 추가</string>
+    <string name="source_kind_addon">애드온</string>
+    <string name="source_kind_custom_module">사용자 지정 모듈</string>
+    <string name="source_kind_module">모듈 소스</string>
+    <string name="source_label_plugins">플러그인</string>
+    <string name="source_label_lossy">손실</string>
+    <string name="source_label_full_catalogue">전체 카탈로그</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">이 소스 제거</string>
     <string name="test">테스트</string>
     <string name="testing">테스트 중…</string>

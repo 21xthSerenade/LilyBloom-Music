@@ -129,6 +129,13 @@
     <string name="lossless_source_subtitle">FLAC en ALAC rechtstreeks van de bron</string>
     <string name="overridden">Overschreven</string>
     <string name="add_module_source">Een modulebron toevoegen</string>
+    <string name="source_kind_addon">Add-on</string>
+    <string name="source_kind_custom_module">Aangepaste module</string>
+    <string name="source_kind_module">Modulebron</string>
+    <string name="source_label_plugins">Plug-ins</string>
+    <string name="source_label_lossy">Met verlies</string>
+    <string name="source_label_full_catalogue">Volledige catalogus</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">Deze bron verwijderen</string>
     <string name="test">Testen</string>
     <string name="testing">Testen…</string>

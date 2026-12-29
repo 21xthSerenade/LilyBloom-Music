@@ -96,6 +96,13 @@
     <string name="lossless_source_subtitle">सीधे स्रोत से FLAC और ALAC</string>
     <string name="overridden">बदल दिया गया</string>
     <string name="add_module_source">मॉड्यूल स्रोत जोड़ें</string>
+    <string name="source_kind_addon">ऐडऑन</string>
+    <string name="source_kind_custom_module">कस्टम मॉड्यूल</string>
+    <string name="source_kind_module">मॉड्यूल स्रोत</string>
+    <string name="source_label_plugins">प्लगइन</string>
+    <string name="source_label_lossy">हानिपूर्ण</string>
+    <string name="source_label_full_catalogue">पूरा कैटलॉग</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">यह स्रोत हटाएं</string>
     <string name="test">जांचें</string>
     <string name="testing">जांच हो रही है…</string>

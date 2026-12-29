@@ -75,7 +75,7 @@ internal fun HomeHero(item: ShelfItem, onClick: () -> Unit) {
         )
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
             Text(
-                "FEATURED",
+                stringResource(Res.string.home_featured).uppercase(),
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.Black,
                 modifier = Modifier

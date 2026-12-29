@@ -97,6 +97,13 @@
     <string name="lossless_source_subtitle">FLAC và ALAC trực tiếp từ nguồn gốc</string>
     <string name="overridden">Đã ghi đè</string>
     <string name="add_module_source">Thêm nguồn module</string>
+    <string name="source_kind_addon">Tiện ích bổ sung</string>
+    <string name="source_kind_custom_module">Mô-đun tùy chỉnh</string>
+    <string name="source_kind_module">Nguồn mô-đun</string>
+    <string name="source_label_plugins">Plugin</string>
+    <string name="source_label_lossy">Mất dữ liệu</string>
+    <string name="source_label_full_catalogue">Danh mục đầy đủ</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">Xóa nguồn này</string>
     <string name="test">Kiểm tra</string>
     <string name="testing">Đang kiểm tra…</string>

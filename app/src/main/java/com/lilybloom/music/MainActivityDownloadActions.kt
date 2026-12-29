@@ -28,6 +28,7 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.ui.lyricvideo.prefetchLyricVideo
 import com.lilybloom.music.ui.screens.SPOTIFY_BROWSE_ID
+import com.lilybloom.music.ui.screens.localizedDisplayName
 import com.lilybloom.music.ui.screens.HISTORY_BROWSE_ID
 import com.lilybloom.music.ui.screens.LYRIC_VIDEO_BROWSE_ID
 import com.lilybloom.music.ui.screens.POSTER_BROWSE_ID
@@ -207,7 +208,7 @@ internal fun rememberDownloadActions(
             if (!songs.all { Downloads.servableFromCache(it.videoId) }) {
                 SourceRegistry.addonsLeftOutOfDownloads()
                     .firstOrNull { (config, why) -> explainedDownloadExclusions.add("${config.id}:$why") }
-                    ?.let { (config, why) -> onAddonLeftOut(config.displayName to why) }
+                    ?.let { (config, why) -> onAddonLeftOut(config.localizedDisplayName(context) to why) }
             }
         }
         if (from != null && !blocked) {

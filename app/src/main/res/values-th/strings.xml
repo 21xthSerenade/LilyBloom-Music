@@ -94,6 +94,13 @@
     <string name="lossless_source_subtitle">FLAC และ ALAC ตรงจากแหล่งที่มา</string>
     <string name="overridden">ถูกแทนที่</string>
     <string name="add_module_source">เพิ่มแหล่งข้อมูลโมดูล</string>
+    <string name="source_kind_addon">ส่วนเสริม</string>
+    <string name="source_kind_custom_module">โมดูลกำหนดเอง</string>
+    <string name="source_kind_module">แหล่งโมดูล</string>
+    <string name="source_label_plugins">ปลั๊กอิน</string>
+    <string name="source_label_lossy">สูญเสียคุณภาพ</string>
+    <string name="source_label_full_catalogue">แค็ตตาล็อกทั้งหมด</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">นำแหล่งข้อมูลนี้ออก</string>
     <string name="test">ทดสอบ</string>
     <string name="testing">กำลังทดสอบ…</string>

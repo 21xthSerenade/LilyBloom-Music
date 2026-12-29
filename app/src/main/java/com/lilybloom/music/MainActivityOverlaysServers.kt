@@ -180,7 +180,7 @@ internal fun RootServerAndDiscordOverlays(
                         )
                     }
                     Text(
-                        "Sign in to Discord",
+                        stringResource(R.string.sign_in_discord),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                     )

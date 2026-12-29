@@ -91,6 +91,13 @@
     <string name="lossless_source_subtitle">直接从来源获取 FLAC 和 ALAC</string>
     <string name="overridden">已覆盖</string>
     <string name="add_module_source">添加模块来源</string>
+    <string name="source_kind_addon">附加组件</string>
+    <string name="source_kind_custom_module">自定义模块</string>
+    <string name="source_kind_module">模块来源</string>
+    <string name="source_label_plugins">插件</string>
+    <string name="source_label_lossy">有损</string>
+    <string name="source_label_full_catalogue">完整目录</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">移除此来源</string>
     <string name="test">测试</string>
     <string name="testing">测试中…</string>

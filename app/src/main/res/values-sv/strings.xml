@@ -127,6 +127,13 @@
     <string name="lossless_source_subtitle">FLAC och ALAC direkt från källan</string>
     <string name="overridden">Åsidosatt</string>
     <string name="add_module_source">Lägg till en modul-källa</string>
+    <string name="source_kind_addon">Tillägg</string>
+    <string name="source_kind_custom_module">Anpassad modul</string>
+    <string name="source_kind_module">Modulkälla</string>
+    <string name="source_label_plugins">Insticksprogram</string>
+    <string name="source_label_lossy">Med förlust</string>
+    <string name="source_label_full_catalogue">Hela katalogen</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">Ta bort den här källan</string>
     <string name="test">Testa</string>
     <string name="testing">Testar…</string>

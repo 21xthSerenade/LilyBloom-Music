@@ -100,6 +100,13 @@
     <string name="lossless_source_subtitle">Doğrudan kaynaktan FLAC ve ALAC</string>
     <string name="overridden">Geçersiz kılındı</string>
     <string name="add_module_source">Modül kaynağı ekle</string>
+    <string name="source_kind_addon">Eklenti</string>
+    <string name="source_kind_custom_module">Özel modül</string>
+    <string name="source_kind_module">Modül kaynağı</string>
+    <string name="source_label_plugins">Eklentiler</string>
+    <string name="source_label_lossy">Kayıplı</string>
+    <string name="source_label_full_catalogue">Tam katalog</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">Bu kaynağı kaldır</string>
     <string name="test">Test et</string>
     <string name="testing">Test ediliyor…</string>

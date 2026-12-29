@@ -91,6 +91,13 @@
     <string name="lossless_source_subtitle">ソースから直接FLACやALACを取得</string>
     <string name="overridden">上書き済み</string>
     <string name="add_module_source">モジュールソースを追加</string>
+    <string name="source_kind_addon">アドオン</string>
+    <string name="source_kind_custom_module">カスタムモジュール</string>
+    <string name="source_kind_module">モジュールソース</string>
+    <string name="source_label_plugins">プラグイン</string>
+    <string name="source_label_lossy">非可逆</string>
+    <string name="source_label_full_catalogue">全カタログ</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">このソースを削除</string>
     <string name="test">テスト</string>
     <string name="testing">テスト中…</string>

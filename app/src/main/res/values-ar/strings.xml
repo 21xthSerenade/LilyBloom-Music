@@ -153,6 +153,13 @@
     <string name="lossless_source_subtitle">FLAC وALAC مباشرة من المصدر</string>
     <string name="overridden">تم التجاوز</string>
     <string name="add_module_source">إضافة مصدر وحدة</string>
+    <string name="source_kind_addon">إضافة</string>
+    <string name="source_kind_custom_module">وحدة مخصصة</string>
+    <string name="source_kind_module">مصدر الوحدة</string>
+    <string name="source_label_plugins">المكونات الإضافية</string>
+    <string name="source_label_lossy">مع فقدان</string>
+    <string name="source_label_full_catalogue">الكتالوج الكامل</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">إزالة هذا المصدر</string>
     <string name="test">اختبار</string>
     <string name="testing">جارٍ الاختبار…</string>

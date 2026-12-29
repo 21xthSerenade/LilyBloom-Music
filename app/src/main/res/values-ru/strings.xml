@@ -106,6 +106,13 @@
     <string name="lossless_source_subtitle">FLAC и ALAC прямо из источника</string>
     <string name="overridden">Переопределено</string>
     <string name="add_module_source">Добавить источник-модуль</string>
+    <string name="source_kind_addon">Дополнение</string>
+    <string name="source_kind_custom_module">Пользовательский модуль</string>
+    <string name="source_kind_module">Источник модулей</string>
+    <string name="source_label_plugins">Плагины</string>
+    <string name="source_label_lossy">С потерями</string>
+    <string name="source_label_full_catalogue">Полный каталог</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">Удалить этот источник</string>
     <string name="test">Проверить</string>
     <string name="testing">Проверка…</string>

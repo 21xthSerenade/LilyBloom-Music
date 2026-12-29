@@ -97,7 +97,7 @@ internal fun SourceRow(
                 .alpha(if (dimmed) 0.4f else 1f),
         ) {
             Text(
-                text = config.displayName,
+                text = config.localizedDisplayName(),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
@@ -269,10 +269,10 @@ private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
     kind == SourceKind.JIOSAAVN -> stringResource(R.string.jiosaavn_mismatch_warning)
     health is SourceHealth.Ok -> listOfNotNull(
         health.detail,
-        kind.labels.take(3).joinToString(" · "),
+        kind.localizedLabels().take(3).joinToString(" · "),
     ).joinToString(" · ")
     health is SourceHealth.Rejected -> health.reason
     health is SourceHealth.Unreachable -> stringResource(R.string.source_unreachable, health.reason)
     kind.needsServer -> stringResource(R.string.checking)
-    else -> kind.labels.take(3).joinToString(" · ")
+    else -> kind.localizedLabels().take(3).joinToString(" · ")
 }

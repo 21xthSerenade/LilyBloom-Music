@@ -119,6 +119,13 @@
     <string name="lossless_source_subtitle">FLAC e ALAC direttamente dalla sorgente</string>
     <string name="overridden">Sovrascritto</string>
     <string name="add_module_source">Aggiungi una sorgente modulo</string>
+    <string name="source_kind_addon">Componente aggiuntivo</string>
+    <string name="source_kind_custom_module">Modulo personalizzato</string>
+    <string name="source_kind_module">Origine moduli</string>
+    <string name="source_label_plugins">Plugin</string>
+    <string name="source_label_lossy">Con perdita</string>
+    <string name="source_label_full_catalogue">Catalogo completo</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">Rimuovi questa sorgente</string>
     <string name="test">Testa</string>
     <string name="testing">Test in corso…</string>

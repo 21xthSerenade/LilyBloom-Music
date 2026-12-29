@@ -24,6 +24,7 @@ import com.lilybloom.music.data.proxy.ProxyTester
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.sources.SourceConfig
 import com.lilybloom.music.data.sources.SourceRegistry
+import com.lilybloom.music.ui.screens.localizedDisplayName
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlinx.coroutines.launch
@@ -154,7 +155,7 @@ fun SourceProxyEditorAlert(
     AlertScaffold(hazeState = hazeState, onDismiss = { if (!testing) onDismiss() }) {
         ProxyAlertBody(
             title = stringResource(R.string.source_proxy),
-            description = config.displayName,
+            description = config.localizedDisplayName(),
             status = status,
         ) {
             Text(

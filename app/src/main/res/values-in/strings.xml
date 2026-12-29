@@ -91,6 +91,13 @@
     <string name="lossless_source_subtitle">FLAC dan ALAC langsung dari sumber</string>
     <string name="overridden">Ditimpa</string>
     <string name="add_module_source">Tambahkan sumber modul</string>
+    <string name="source_kind_addon">Addon</string>
+    <string name="source_kind_custom_module">Modul kustom</string>
+    <string name="source_kind_module">Sumber modul</string>
+    <string name="source_label_plugins">Plugin</string>
+    <string name="source_label_lossy">Lossy</string>
+    <string name="source_label_full_catalogue">Katalog lengkap</string>
+    <string name="jiosaavn">JioSaavn</string>
     <string name="remove_source">Hapus sumber ini</string>
     <string name="test">Uji</string>
     <string name="testing">Menguji…</string>
