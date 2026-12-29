@@ -197,7 +197,6 @@ import com.lilybloom.music.data.settings.PlayerTheme
 import com.lilybloom.music.data.stats.Backup
 import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.ui.player.fullBleedArtworkAvailable
-import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
