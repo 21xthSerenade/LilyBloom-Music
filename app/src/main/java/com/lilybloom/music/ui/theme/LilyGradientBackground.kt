@@ -2,19 +2,17 @@ package com.lilybloom.music.ui.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.drawWithCache
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -27,7 +25,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 fun lilyBackdropColors(darkTheme: Boolean): List<Color> =
     if (darkTheme) listOf(Color.Black, Color.Black) else listOf(Color.White, Color.White)
 
-/** Subtle drifting gradients over a plain base: AMOLED black in dark theme, white in light. */
+/** Artwork-coloured cloud drift over black in dark theme, white in light. */
 @Composable
 fun Modifier.lilyGradientBackground(
     darkTheme: Boolean,
@@ -44,21 +42,17 @@ fun Modifier.lilyGradientBackground(
         remember(crossfade) { derivedStateOf { crossfade.value.quantized() } }
     }
     val grain = remember { grainPoints() }
-    var drift by remember { mutableFloatStateOf(0.5f) }
-    val driftDirection = remember { floatArrayOf(1f) }
+    val drift = remember { Animatable(0.5f) }
     LaunchedEffect(animated) {
-        if (!animated) return@LaunchedEffect
+        if (!animated) {
+            drift.snapTo(0.5f)
+            return@LaunchedEffect
+        }
         while (true) {
-            delay(DRIFT_STEP_MS)
-            var next = drift + driftDirection[0] / DRIFT_STEPS
-            if (next >= 1f) {
-                next = 1f
-                driftDirection[0] = -1f
-            } else if (next <= 0f) {
-                next = 0f
-                driftDirection[0] = 1f
-            }
-            drift = next
+            drift.animateTo(
+                targetValue = if (drift.value < 0.5f) 1f else 0f,
+                animationSpec = tween(durationMillis = CLOUD_DRIFT_MS, easing = LinearEasing),
+            )
         }
     }
     return this.drawWithCache {
@@ -70,42 +64,41 @@ fun Modifier.lilyGradientBackground(
             grainBuckets[bucket].add(Offset(grain[g] * size.width, grain[g + 1] * size.height))
             g += 3
         }
-        val blobBrushes = arrayOfNulls<Brush>(DRIFT_BLOBS.size / 5)
-        val blobBrushKeys = arrayOfNulls<Pair<Color, Float>>(DRIFT_BLOBS.size / 5)
+        val puffBrushes = mutableMapOf<Pair<Color, Float>, Brush>()
         onDrawBehind {
             drawRect(if (darkTheme) Color.Black else Color.White)
-            val baseAlpha = if (darkTheme) 0.26f else 0.22f
-            val at = drift
-            var i = 0
-            while (i < DRIFT_BLOBS.size) {
-                val angle = DRIFT_BLOBS[i + 3] + at * 6.28318f
-                val center = Offset(
-                    x = (DRIFT_BLOBS[i] + kotlin.math.cos(angle) * DRIFT_BLOBS[i + 4]) * size.width,
-                    y = (DRIFT_BLOBS[i + 1] + kotlin.math.sin(angle) * DRIFT_BLOBS[i + 4]) * size.height,
-                )
-                val radius = DRIFT_BLOBS[i + 2] * size.minDimension
-                val blob = i / 5
-                val color = blobColors[blob % blobColors.size].value
-                val key = color to baseAlpha
-                val brush = if (blobBrushKeys[blob] == key) {
-                    blobBrushes[blob]!!
-                } else {
-                    Brush.radialGradient(
-                        colors = listOf(color.copy(alpha = baseAlpha), color.copy(alpha = 0f)),
-                        center = Offset.Zero,
-                        radius = 1f,
-                    ).also {
-                        blobBrushes[blob] = it
-                        blobBrushKeys[blob] = key
+            val baseAlpha = if (darkTheme) 0.34f else 0.26f
+            val angle = drift.value * 6.28318f
+            CLOUD_ANCHORS.forEachIndexed { anchorIndex, anchor ->
+                val color = blobColors[anchorIndex % blobColors.size].value
+                CLOUD_PUFFS.forEach { puff ->
+                    val phase = anchor.phase + puff.phase
+                    val center = Offset(
+                        x = (anchor.x + puff.x +
+                            kotlin.math.cos(angle + phase) * puff.travelX) * size.width,
+                        y = (anchor.y + puff.y +
+                            kotlin.math.sin(angle * 0.82f + phase) * puff.travelY) * size.height,
+                    )
+                    val radius = anchor.radius * puff.radius * size.minDimension
+                    val alpha = baseAlpha * puff.alpha
+                    val brush = puffBrushes.getOrPut(color to alpha) {
+                        Brush.radialGradient(
+                            colors = listOf(
+                                color.copy(alpha = alpha),
+                                color.copy(alpha = alpha * 0.42f),
+                                color.copy(alpha = 0f),
+                            ),
+                            center = Offset.Zero,
+                            radius = 1f,
+                        )
+                    }
+                    withTransform({
+                        translate(center.x, center.y)
+                        scale(radius, radius, pivot = Offset.Zero)
+                    }) {
+                        drawCircle(brush = brush, radius = 1f, center = Offset.Zero)
                     }
                 }
-                withTransform({
-                    translate(center.x, center.y)
-                    scale(radius, radius, pivot = Offset.Zero)
-                }) {
-                    drawCircle(brush = brush, radius = 1f, center = Offset.Zero)
-                }
-                i += 5
             }
             val grainColor = if (darkTheme) Color.White else Color.Black
             val grainAlpha = if (darkTheme) 0.045f else 0.035f
@@ -149,24 +142,47 @@ private fun grainPoints(): FloatArray {
     return points
 }
 
-/** Drift steps per half cycle. */
-private const val DRIFT_STEPS = 96f
-private const val DRIFT_STEP_MS = 375L
+/** One balanced pass across the cloud field; it then drifts back. */
+private const val CLOUD_DRIFT_MS = 24_000
 
-/** A handful of large, soft aurora blobs anchored near the edges. */
-private val DRIFT_BLOBS = floatArrayOf(
-    -0.08f, 0.04f, 0.62f, 0f, 0.035f,
-    1.06f, 0.22f, 0.58f, 1.7f, 0.03f,
-    0.96f, 0.86f, 0.66f, 3.1f, 0.035f,
-    0.02f, 0.94f, 0.54f, 4.4f, 0.03f,
-    0.52f, -0.14f, 0.48f, 2.3f, 0.025f,
+private data class CloudAnchor(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val phase: Float,
+)
+
+private data class CloudPuffShape(
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val alpha: Float,
+    val phase: Float,
+    val travelX: Float,
+    val travelY: Float,
+)
+
+/** Large artwork-colour clouds anchored around the edges. */
+private val CLOUD_ANCHORS = listOf(
+    CloudAnchor(-0.08f, 0.02f, 0.82f, 0f),
+    CloudAnchor(1.07f, 0.18f, 0.78f, 1.7f),
+    CloudAnchor(0.98f, 0.90f, 0.86f, 3.1f),
+    CloudAnchor(0.00f, 0.97f, 0.74f, 4.4f),
+    CloudAnchor(0.52f, -0.16f, 0.64f, 2.3f),
+)
+
+/** Overlapping puffs break each anchor into a cloud instead of one round blob. */
+private val CLOUD_PUFFS = listOf(
+    CloudPuffShape(0f, 0f, 1f, 1f, 0f, 0.055f, 0.040f),
+    CloudPuffShape(0.13f, 0.07f, 0.68f, 0.66f, 1.1f, 0.045f, 0.034f),
+    CloudPuffShape(-0.12f, 0.11f, 0.58f, 0.50f, 2.2f, 0.038f, 0.030f),
 )
 
 private val DRIFT_PALETTE = arrayOf(
     Color(0xFF8E8E93), Color(0xFF636366), Color(0xFFAEAEB2), Color(0xFF8E8E93), Color(0xFF636366),
 )
 
-/** Plain AMOLED black / white backdrop with subtle drifting gradients. */
+/** Plain black / white backdrop with artwork-coloured cloud drift. */
 @Composable
 fun LilyGradientBackground(
     darkTheme: Boolean,
