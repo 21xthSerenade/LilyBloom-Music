@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.replay
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,9 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,12 +54,14 @@ import com.lilybloom.music.data.model.ROW_ART_PX
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.stats.ReplaySummary
 import com.lilybloom.music.ui.player.MeshPalette
-import com.lilybloom.music.ui.theme.AccentRed
+import com.lilybloom.music.ui.icons.SfIcons
 
 @Composable
 internal fun StoryPage(
     page: ReplayStoryPage,
     summary: ReplaySummary,
+    accent: Color,
+    reduceMotion: Boolean,
     onShare: (ReplayStoryPage) -> Unit,
 ) {
     Column(
@@ -73,26 +74,28 @@ internal fun StoryPage(
             Column(Modifier.fillMaxSize()) {
                 val headline = summary.storyHeadline(LocalContext.current, page)
                 when (page) {
-                    ReplayStoryPage.INTRO -> Intro(summary, headline)
-                    ReplayStoryPage.MINUTES -> Minutes(summary, headline)
+                    ReplayStoryPage.INTRO -> Intro(summary, headline, accent, reduceMotion)
+                    ReplayStoryPage.MINUTES -> Minutes(summary, headline, accent, reduceMotion)
                     ReplayStoryPage.SONGS ->
-                        Leaderboard(headline, summary.songRows(STORY_ROWS), circular = false)
+                        Leaderboard(page, headline, summary.songRows(STORY_ROWS), circular = false, accent, reduceMotion)
                     ReplayStoryPage.ARTISTS ->
-                        Leaderboard(headline, summary.artistRows(STORY_ROWS), circular = true)
+                        Leaderboard(page, headline, summary.artistRows(STORY_ROWS), circular = true, accent, reduceMotion)
                     ReplayStoryPage.ALBUMS ->
-                        Leaderboard(headline, summary.albumRows(STORY_ROWS), circular = false)
-                    ReplayStoryPage.GENRES -> Genres(summary, headline)
-                    ReplayStoryPage.HABITS -> Habits(summary, headline)
-                    ReplayStoryPage.SUMMARY -> Recap(summary, headline)
+                        Leaderboard(page, headline, summary.albumRows(STORY_ROWS), circular = false, accent, reduceMotion)
+                    ReplayStoryPage.GENRES -> Genres(summary, headline, accent, reduceMotion)
+                    ReplayStoryPage.HABITS -> Habits(summary, headline, accent, reduceMotion)
+                    ReplayStoryPage.SUMMARY -> Recap(summary, headline, accent, reduceMotion)
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Box(
                 Modifier
-                    .size(44.dp)
+                    .size(46.dp)
+                    .storyFloat(page.ordinal + 91, reduceMotion, amount = 3.dp, periodMillis = 3_800)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.18f))
+                    .border(1.dp, Color.White.copy(alpha = 0.26f), CircleShape)
                     .clickable { onShare(page) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -107,64 +110,134 @@ internal fun StoryPage(
     }
 }
 
-/** The sentence at the top of every card. */
+/** The sentence at the top of every card, with its supporting icon. */
 @Composable
-private fun Headline(parts: List<HeadlineRun>) {
+private fun Headline(page: ReplayStoryPage, parts: List<HeadlineRun>) {
+    StoryKicker(page.ordinal, page.name.replace('_', ' '))
+    Spacer(Modifier.height(10.dp))
     Text(
         text = buildAnnotatedString {
             parts.forEach { run ->
                 withStyle(
                     SpanStyle(
-                        fontWeight = if (run.bold) FontWeight.W800 else FontWeight.W600,
-                        color = if (run.bold) Color.White else Color.White.copy(alpha = 0.62f),
+                        fontWeight = if (run.bold) FontWeight.W900 else FontWeight.W600,
+                        color = if (run.bold) Color.White else Color.White.copy(alpha = 0.66f),
                     ),
                 ) { append(run.text) }
             }
         },
         style = MaterialTheme.typography.displayLarge,
-        fontSize = 30.sp,
+        fontSize = 32.sp,
         lineHeight = 37.sp,
         modifier = Modifier.fillMaxWidth(),
     )
 }
 
 @Composable
-private fun ColumnScope.Intro(summary: ReplaySummary, headline: List<HeadlineRun>) {
-    Headline(headline)
+private fun ColumnScope.Intro(
+    summary: ReplaySummary,
+    headline: List<HeadlineRun>,
+    accent: Color,
+    reduceMotion: Boolean,
+) {
+    Headline(ReplayStoryPage.INTRO, headline)
     Spacer(Modifier.weight(1f))
-    ArtworkCollage(summary)
+    Box {
+        ArtworkCollage(summary, accent, reduceMotion)
+        StorySticker(
+            text = "${formatMinutes(summary.totalMs)} MIN",
+            icon = SfIcons.PlayCircle,
+            rotation = -5f,
+            reduceMotion = reduceMotion,
+            seed = 11,
+            modifier = Modifier.align(Alignment.BottomStart).offset(x = 4.dp, y = (-8).dp),
+        )
+        StorySticker(
+            text = summary.localizedLabel(LocalContext.current).uppercase(),
+            lily = true,
+            rotation = 6f,
+            reduceMotion = reduceMotion,
+            seed = 17,
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp),
+        )
+    }
     Spacer(Modifier.weight(1f))
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        StoryChip("${grouped(summary.totalPlays.toLong())} plays", SfIcons.Play, reduceMotion = reduceMotion, seed = 21)
+        summary.peakHour?.let {
+            StoryChip(formatHour(LocalContext.current, it), SfIcons.SleepTimer, reduceMotion = reduceMotion, seed = 23)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
     Text(
         text = stringResource(R.string.replay_private_counting),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.5f),
+        color = Color.White.copy(alpha = 0.58f),
     )
 }
 
 @Composable
-private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineRun>) {
+private fun ColumnScope.Minutes(
+    summary: ReplaySummary,
+    headline: List<HeadlineRun>,
+    accent: Color,
+    reduceMotion: Boolean,
+) {
     val context = LocalContext.current
-    Headline(headline)
+    Headline(ReplayStoryPage.MINUTES, headline)
+    Spacer(Modifier.height(18.dp))
+    StoryGlassPanel(reduceMotion = reduceMotion, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            StoryWaveform(accent, reduceMotion, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("00.00", color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.labelMedium)
+                summary.peakHour?.let {
+                    Text(
+                        formatHour(context, it),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.W800,
+                    )
+                }
+                Text("24.00", color = Color.White.copy(alpha = 0.62f), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
     Spacer(Modifier.weight(1f))
-    ArtworkCollage(summary)
+    Box {
+        ArtworkCollage(summary, accent, reduceMotion)
+        StorySticker(
+            text = "${grouped(summary.hours)}H",
+            icon = SfIcons.GraphicEq,
+            rotation = 5f,
+            reduceMotion = reduceMotion,
+            seed = 29,
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 8.dp),
+        )
+    }
     Spacer(Modifier.weight(1f))
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        StoryChip("${grouped(summary.totalPlays.toLong())} plays", SfIcons.Play, reduceMotion = reduceMotion, seed = 31)
+        summary.songs.firstOrNull()?.let {
+            StoryChip("${it.plays}× ${it.song.title}", lily = true, reduceMotion = reduceMotion, seed = 37)
+        }
+    }
+    Spacer(Modifier.height(12.dp))
     Text(
         text = buildString {
             if (summary.hours >= 1) {
                 append(context.getString(R.string.replay_hours_across, grouped(summary.hours)))
+                append(", ")
             } else {
                 append(context.getString(R.string.replay_across))
                 append(" ")
-            }
-            if (summary.hours >= 1) {
-                append(", ")
             }
             append(context.resources.getQuantityString(
                 R.plurals.replay_play_count,
                 summary.totalPlays,
                 grouped(summary.totalPlays.toLong()),
             ))
-            // Replace period+comma with just a comma
             if (summary.peakHour != null) {
                 append(", mostly around ")
                 append(formatHour(context, summary.peakHour!!))
@@ -174,200 +247,373 @@ private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineR
             }
         },
         style = MaterialTheme.typography.bodyLarge,
-        color = Color.White.copy(alpha = 0.62f),
+        color = Color.White.copy(alpha = 0.68f),
     )
 }
 
-/** A number one with its runners-up. */
+/** A number one with its runners-up in a laminated glass panel. */
 @Composable
 private fun ColumnScope.Leaderboard(
+    page: ReplayStoryPage,
     headline: List<HeadlineRun>,
     rows: List<ReplayRow>,
     circular: Boolean,
+    accent: Color,
+    reduceMotion: Boolean,
 ) {
     val context = LocalContext.current
     val lead = rows.firstOrNull() ?: return
-    val shape = if (circular) CircleShape else RoundedCornerShape(10.dp)
-    Headline(headline)
+    val shape = if (circular) CircleShape else RoundedCornerShape(22.dp)
+    Headline(page, headline)
     Spacer(Modifier.height(18.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Cover(lead.artworkUrl, lead.title, 116.dp, shape, HEADER_ART_PX, elevated = true)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = lead.title,
-                style = MaterialTheme.typography.headlineMedium,
-                fontSize = 26.sp,
-                lineHeight = 30.sp,
-                fontWeight = FontWeight.W800,
-                color = Color.White,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+    Box(Modifier.fillMaxWidth()) {
+        StoryVinyl(
+            accent = accent,
+            reduceMotion = reduceMotion,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .offset(x = 54.dp)
+                .size(190.dp),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Cover(
+                lead.artworkUrl,
+                lead.title,
+                148.dp,
+                shape,
+                HEADER_ART_PX,
+                elevated = true,
+                reduceMotion = reduceMotion,
+                phaseOffsetMillis = page.ordinal * 430,
+                modifier = Modifier
+                    .storyFloat(page.ordinal + 41, reduceMotion, amount = 6.dp)
+                    .rotate(if (circular) 0f else -3f),
             )
-            lead.subtitle?.let {
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White.copy(alpha = 0.7f),
-                    maxLines = 1,
+                    text = lead.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontSize = 27.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.W900,
+                    color = Color.White,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
+                lead.subtitle?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White.copy(alpha = 0.74f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                StoryChip(
+                    text = "${formatListening(context, lead.ms)} · ${lead.plays}×",
+                    icon = SfIcons.Play,
+                    reduceMotion = reduceMotion,
+                    seed = page.ordinal + 43,
+                )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "${formatListening(context, lead.ms)} · " + context.resources.getQuantityString(
-                    R.plurals.replay_play_count,
-                    lead.plays,
-                    grouped(lead.plays.toLong()),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.55f),
-            )
         }
+        StorySticker(
+            text = "#1",
+            icon = SfIcons.Star,
+            rotation = -5f,
+            reduceMotion = reduceMotion,
+            seed = page.ordinal + 47,
+            modifier = Modifier.align(Alignment.BottomStart).offset(x = 8.dp, y = 10.dp),
+        )
     }
     Spacer(Modifier.weight(1f))
-    rows.drop(1).forEach { row ->
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RankBadge(row.rank, AccentRed)
-            Cover(row.artworkUrl, row.title, 36.dp, shape, ROW_ART_PX)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = row.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.W600,
-                color = Color.White.copy(alpha = 0.92f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = formatListening(context, row.ms),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.5f),
-            )
+    if (rows.size > 1) {
+        StoryGlassPanel(reduceMotion = reduceMotion, modifier = Modifier.fillMaxWidth()) {
+            Column {
+                rows.drop(1).forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RankBadge(row.rank, accent)
+                        Cover(
+                            row.artworkUrl,
+                            row.title,
+                            40.dp,
+                            if (circular) CircleShape else RoundedCornerShape(12.dp),
+                            ROW_ART_PX,
+                            reduceMotion = reduceMotion,
+                            phaseOffsetMillis = row.rank * 520,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = row.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.W700,
+                                color = Color.White.copy(alpha = 0.94f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            row.subtitle?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.58f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Text(
+                            text = formatListening(context, row.ms),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.58f),
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.Genres(summary: ReplaySummary, headline: List<HeadlineRun>) {
+private fun ColumnScope.Genres(
+    summary: ReplaySummary,
+    headline: List<HeadlineRun>,
+    accent: Color,
+    reduceMotion: Boolean,
+) {
     val context = LocalContext.current
     val rows = summary.genreRows(STORY_ROWS)
     val lead = rows.firstOrNull() ?: return
-    Headline(headline)
+    val maxMs = rows.maxOfOrNull { it.ms }?.coerceAtLeast(1L) ?: 1L
+    Headline(ReplayStoryPage.GENRES, headline)
+    Spacer(Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        StoryChip(
+            text = "${((lead.ms * 100) / maxOf(summary.totalMs, 1L)).coerceIn(0, 100)}%",
+            icon = SfIcons.GraphicEq,
+            reduceMotion = reduceMotion,
+            seed = 53,
+        )
+        StoryChip("${rows.size} genres", lily = true, reduceMotion = reduceMotion, seed = 59)
+    }
     Spacer(Modifier.weight(1f))
     Text(
         text = lead.title,
         style = MaterialTheme.typography.displayLarge,
-        fontSize = 60.sp,
-        lineHeight = 62.sp,
-        fontWeight = FontWeight.W800,
+        fontSize = 62.sp,
+        lineHeight = 64.sp,
+        fontWeight = FontWeight.W900,
         color = Color.White,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.storyFloat(61, reduceMotion, amount = 4.dp),
     )
     Text(
         text = formatListening(context, lead.ms),
         style = MaterialTheme.typography.titleMedium,
-        color = Color.White.copy(alpha = 0.6f),
+        color = accent,
+        fontWeight = FontWeight.W800,
     )
     Spacer(Modifier.height(22.dp))
-    rows.drop(1).forEach { row ->
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RankBadge(row.rank, AccentRed)
-            Text(
-                text = row.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W600,
-                color = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = formatListening(context, row.ms),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.45f),
-            )
+    StoryGlassPanel(reduceMotion = reduceMotion, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            rows.forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RankBadge(row.rank, accent)
+                    Text(
+                        text = row.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.W700,
+                        color = Color.White.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(92.dp),
+                    )
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(9.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((row.ms.toFloat() / maxMs).coerceIn(0.04f, 1f))
+                                .height(9.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = formatListening(context, row.ms),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.55f),
+                    )
+                }
+            }
         }
     }
     Spacer(Modifier.height(8.dp))
 }
 
 @Composable
-private fun ColumnScope.Habits(summary: ReplaySummary, headline: List<HeadlineRun>) {
+private fun ColumnScope.Habits(
+    summary: ReplaySummary,
+    headline: List<HeadlineRun>,
+    accent: Color,
+    reduceMotion: Boolean,
+) {
     val context = LocalContext.current
-    Headline(headline)
+    Headline(ReplayStoryPage.HABITS, headline)
+    Spacer(Modifier.height(18.dp))
+    StoryGlassPanel(reduceMotion = reduceMotion, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            StoryWaveform(accent, reduceMotion, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("AM", color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.labelMedium)
+                summary.peakHour?.let {
+                    Text(
+                        formatHour(context, it),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.W900,
+                    )
+                }
+                Text("PM", color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
     Spacer(Modifier.weight(1f))
-    if (summary.distinctAlbums > 0) {
-        BigStat(grouped(summary.distinctAlbums.toLong()), stringResource(R.string.different_albums))
-    }
-    summary.busiestDay?.let {
-        BigStat(
-            formatDay(context, it),
-            stringResource(R.string.your_biggest_day, formatListening(context, summary.busiestDayMs)),
-        )
-    }
-    summary.peakHour?.let {
-        BigStat(formatHour(context, it), stringResource(R.string.when_you_listen_the_most))
+    val stats = buildList {
+        summary.peakHour?.let {
+            add(Triple(formatHour(context, it), stringResource(R.string.when_you_listen_the_most), SfIcons.SleepTimer))
+        }
+        add(Triple(grouped(summary.totalPlays.toLong()), stringResource(R.string.play), SfIcons.Play))
+        add(Triple(formatListening(context, summary.totalMs), stringResource(R.string.minutes_listened), SfIcons.GraphicEq))
+        summary.songs.firstOrNull()?.let {
+            add(Triple("${it.plays}×", it.song.title, SfIcons.Star))
+        }
+        if (summary.distinctAlbums > 0) {
+            add(Triple(grouped(summary.distinctAlbums.toLong()), stringResource(R.string.different_albums), SfIcons.Album))
+        }
+        summary.busiestDay?.let {
+            add(
+                Triple(
+                    formatDay(context, it),
+                    stringResource(R.string.your_biggest_day, formatListening(context, summary.busiestDayMs)),
+                    SfIcons.Clock,
+                ),
+            )
+        }
+    }.take(4)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        stats.chunked(2).forEachIndexed { rowIndex, rowStats ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                rowStats.forEachIndexed { index, stat ->
+                    StoryGlassPanel(
+                        reduceMotion = reduceMotion,
+                        phaseOffsetMillis = 700 + (rowIndex * 2 + index) * 620,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column {
+                            Icon(stat.third, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                stat.first,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.W900,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                stat.second,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.62f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (rowStats.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
     Spacer(Modifier.height(8.dp))
 }
 
 @Composable
-private fun BigStat(value: String, label: String) {
-    Column(Modifier.padding(bottom = 22.dp)) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.W800,
-            color = Color.White,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.58f),
+private fun ColumnScope.Recap(
+    summary: ReplaySummary,
+    headline: List<HeadlineRun>,
+    accent: Color,
+    reduceMotion: Boolean,
+) {
+    Headline(ReplayStoryPage.SUMMARY, headline)
+    Spacer(Modifier.height(18.dp))
+    Box {
+        ArtworkCollage(summary, accent, reduceMotion, compact = true)
+        StorySticker(
+            text = summary.localizedLabel(LocalContext.current).uppercase(),
+            lily = true,
+            rotation = 6f,
+            reduceMotion = reduceMotion,
+            seed = 67,
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = (-4).dp, y = 4.dp),
         )
     }
-}
-
-@Composable
-private fun ColumnScope.Recap(summary: ReplaySummary, headline: List<HeadlineRun>) {
-    Headline(headline)
-    Spacer(Modifier.height(20.dp))
-    RecapLine(stringResource(R.string.minutes), formatMinutes(summary.totalMs))
-    summary.songs.firstOrNull()?.let { RecapLine(stringResource(R.string.top_song), it.song.title) }
-    summary.artists.firstOrNull()?.let { RecapLine(stringResource(R.string.top_artist), it.title) }
-    summary.albums.firstOrNull()?.let { RecapLine(stringResource(R.string.top_album), it.title) }
-    summary.genres.firstOrNull()?.let { RecapLine(stringResource(R.string.top_genre), it.title) }
+    Spacer(Modifier.height(18.dp))
+    StoryGlassPanel(reduceMotion = reduceMotion, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            RecapLine(stringResource(R.string.minutes), formatMinutes(summary.totalMs), accent)
+            summary.songs.firstOrNull()?.let { RecapLine(stringResource(R.string.top_song), it.song.title, accent) }
+            summary.artists.firstOrNull()?.let { RecapLine(stringResource(R.string.top_artist), it.title, accent) }
+            summary.albums.firstOrNull()?.let { RecapLine(stringResource(R.string.top_album), it.title, accent) }
+            summary.genres.firstOrNull()?.let { RecapLine(stringResource(R.string.top_genre), it.title, accent) }
+        }
+    }
     Spacer(Modifier.weight(1f))
     Text(
         text = stringResource(R.string.tap_share_for_picture),
         style = MaterialTheme.typography.bodyLarge,
-        color = Color.White.copy(alpha = 0.55f),
+        color = Color.White.copy(alpha = 0.62f),
     )
 }
 
 @Composable
-private fun RecapLine(label: String, value: String) {
+private fun RecapLine(label: String, value: String, accent: Color) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(accent),
+        )
+        Spacer(Modifier.width(10.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.5f),
-            modifier = Modifier.width(96.dp),
+            color = Color.White.copy(alpha = 0.58f),
+            modifier = Modifier.width(92.dp),
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.W700,
+            fontWeight = FontWeight.W800,
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -385,26 +631,45 @@ internal fun Cover(
     px: Int,
     modifier: Modifier = Modifier,
     elevated: Boolean = false,
+    laminated: Boolean = true,
+    reduceMotion: Boolean = false,
+    phaseOffsetMillis: Int = 0,
 ) {
     val base = modifier
         .size(size)
         .let { if (elevated) it.shadow(18.dp, shape, clip = false) else it }
         .clip(shape)
-    when {
-        url != null -> AsyncImage(
-            model = url.artworkAt(px),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = base,
-        )
-        fallbackText.isNotBlank() -> Box(base) { InitialTile(fallbackText, size, shape) }
-        else -> Box(base.background(Color.White.copy(alpha = 0.10f)))
+    Box(base) {
+        when {
+            url != null -> AsyncImage(
+                model = url.artworkAt(px),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            fallbackText.isNotBlank() -> InitialTile(fallbackText, size, shape)
+            else -> Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.10f)))
+        }
+        if (laminated) {
+            LaminatedStoryOverlay(
+                cornerRadius = if (shape == CircleShape) size / 2 else 18.dp,
+                reduceMotion = reduceMotion,
+                phaseOffsetMillis = phaseOffsetMillis,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
 /** The scatter of covers and faces the opening cards are built around. */
 @Composable
-private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier) {
+private fun ArtworkCollage(
+    summary: ReplaySummary,
+    accent: Color,
+    reduceMotion: Boolean,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
     val covers = remember(summary) {
         summary.songs.mapNotNull { it.song.thumbnailUrl }.distinct().take(3)
     }
@@ -415,7 +680,7 @@ private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier
     }
     if (covers.isEmpty() && faces.isEmpty()) return
 
-    BoxWithConstraints(modifier.fillMaxWidth().height(300.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(if (compact) 190.dp else 300.dp)) {
         val w = maxWidth
         val h = maxHeight
         val squares = listOf(
@@ -428,18 +693,28 @@ private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier
             Triple(0.70f to 0.34f, 76.dp, 0f),
             Triple(0.44f to 0.78f, 66.dp, 0f),
         )
+        StoryVinyl(
+            accent = accent,
+            reduceMotion = reduceMotion,
+            modifier = Modifier
+                .offset(x = w * 0.58f, y = h * 0.08f)
+                .size(if (compact) 150.dp else 210.dp),
+        )
         covers.forEachIndexed { index, url ->
             val (position, size, angle) = squares[index]
             Cover(
                 url = url,
                 fallbackText = "",
                 size = size,
-                shape = RoundedCornerShape(4.dp),
+                shape = RoundedCornerShape(22.dp),
                 px = CARD_ART_PX,
                 modifier = Modifier
                     .offset(x = w * position.first, y = h * position.second)
+                    .storyFloat(index + 73, reduceMotion, amount = 6.dp, periodMillis = 5_600)
                     .rotate(angle),
                 elevated = true,
+                reduceMotion = reduceMotion,
+                phaseOffsetMillis = index * 760,
             )
         }
         faces.forEachIndexed { index, url ->
@@ -450,8 +725,12 @@ private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier
                 size = size,
                 shape = CircleShape,
                 px = CARD_ART_PX,
-                modifier = Modifier.offset(x = w * position.first, y = h * position.second),
+                modifier = Modifier
+                    .offset(x = w * position.first, y = h * position.second)
+                    .storyFloat(index + 83, reduceMotion, amount = 5.dp, periodMillis = 5_100),
                 elevated = true,
+                reduceMotion = reduceMotion,
+                phaseOffsetMillis = 900 + index * 680,
             )
         }
     }

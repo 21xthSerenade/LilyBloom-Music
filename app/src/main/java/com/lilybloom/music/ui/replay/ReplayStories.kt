@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -53,10 +54,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
+import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.stats.ReplaySummary
 import com.lilybloom.music.ui.player.MeshGradientBackground
 import com.lilybloom.music.ui.player.MeshPalette
 import com.lilybloom.music.ui.player.rememberArtworkColors
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 
 /** The Replay as a run of full-screen cards you tap through. */
@@ -123,6 +126,8 @@ fun ReplayStories(
     val page = pages.getOrElse(current) { ReplayStoryPage.INTRO }
     val artwork = summary.storyArtwork(page)
     val palette = rememberArtworkColors(artwork).rotated(storyHue(page))
+    val accent = storyAccent(palette)
+    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
 
     Box(
         Modifier
@@ -144,7 +149,8 @@ fun ReplayStories(
                 onClose = onClose,
                 onShare = onShare,
                 palette = palette,
-                artwork = artwork,
+                accent = accent,
+                reduceMotion = reduceMotion,
                 page = page,
             )
         }
@@ -179,7 +185,8 @@ private fun Stage(
     onClose: () -> Unit,
     onShare: (ReplayStoryPage) -> Unit,
     palette: MeshPalette,
-    artwork: String?,
+    accent: Color,
+    reduceMotion: Boolean,
     page: ReplayStoryPage,
 ) {
     Box(
@@ -198,7 +205,8 @@ private fun Stage(
                 )
             },
     ) {
-        MeshGradientBackground(palette = palette, trackKey = page.name, animated = false)
+        MeshGradientBackground(palette = palette, trackKey = page.name, animated = !reduceMotion, continuous = !reduceMotion)
+        StoryDecor(index = page.ordinal, accent = accent, reduceMotion = reduceMotion)
         Box(
             Modifier
                 .fillMaxSize()
@@ -212,7 +220,13 @@ private fun Stage(
         )
 
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
-            StoryPage(page = pages[index], summary = summary, onShare = onShare)
+            StoryPage(
+                page = pages[index],
+                summary = summary,
+                accent = accent,
+                reduceMotion = reduceMotion,
+                onShare = onShare,
+            )
         }
 
         StoryChrome(
@@ -241,10 +255,12 @@ internal fun StoryChrome(
                 contentDescription = stringResource(R.string.close_replay),
                 tint = Color.White,
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
                     .clickable(onClick = onClose)
-                    .padding(4.dp),
+                    .padding(6.dp),
             )
         }
         Spacer(Modifier.height(6.dp))
