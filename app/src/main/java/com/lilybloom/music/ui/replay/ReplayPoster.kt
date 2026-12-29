@@ -38,7 +38,7 @@ suspend fun renderReplayPoster(
         val canvas = Canvas(bitmap)
         val type = Fonts(context)
 
-        drawBackdrop(canvas, covers[lit], page?.let(::storyHue) ?: 0f)
+        drawBackdrop(canvas, context, covers[lit], page?.let(::storyHue) ?: 0f, page?.ordinal ?: 7)
         var y = drawHeader(canvas, context, type, summary, holder, memberSince)
         if (page == null) {
             y = drawTotals(canvas, context, type, summary, y)
@@ -112,6 +112,9 @@ private fun drawLeaderboard(
     )
 
     var rowY = top + hero + 90f
+    if (rows.size > 1) {
+        drawGlassPanel(canvas, MARGIN - 24f, rowY - 28f, POSTER_W - MARGIN + 24f, rowY + (rows.size - 1) * 148f + 28f)
+    }
     rows.drop(1).forEach { row ->
         canvas.drawText(
             row.rank.toString(),
@@ -145,6 +148,7 @@ private fun drawBigList(canvas: Canvas, context: Context, type: Fonts, rows: Lis
     canvas.drawText(formatListening(context, lead.ms), MARGIN, top + 186f, type.body(46f, 0x99FFFFFF.toInt()))
 
     var y = top + 300f
+    drawGlassPanel(canvas, MARGIN - 24f, y - 72f, POSTER_W - MARGIN + 24f, y + rows.drop(1).size * 106f + 28f)
     rows.drop(1).forEach { row ->
         canvas.drawText(row.rank.toString(), MARGIN, y, type.heading(48f, 0x73FFFFFF))
         val name = type.body(52f, Color.WHITE, bold = true)
@@ -156,7 +160,8 @@ private fun drawBigList(canvas: Canvas, context: Context, type: Fonts, rows: Lis
 }
 
 private fun drawHabits(canvas: Canvas, context: Context, type: Fonts, summary: ReplaySummary, top: Float) {
-    var y = top + 40f
+    drawGlassPanel(canvas, MARGIN - 24f, top, POSTER_W - MARGIN + 24f, top + 620f)
+    var y = top + 96f
     fun stat(value: String, label: String) {
         canvas.drawText(value, MARGIN, y, type.heading(84f, Color.WHITE))
         canvas.drawText(label, MARGIN, y + 56f, type.body(42f, 0x99FFFFFF.toInt()))
@@ -177,7 +182,8 @@ private fun drawHabits(canvas: Canvas, context: Context, type: Fonts, summary: R
 }
 
 private fun drawRecap(canvas: Canvas, context: Context, type: Fonts, summary: ReplaySummary, top: Float) {
-    var y = top + 40f
+    drawGlassPanel(canvas, MARGIN - 24f, top, POSTER_W - MARGIN + 24f, top + 620f)
+    var y = top + 96f
     fun line(label: String, value: String) {
         canvas.drawText(label, MARGIN, y, type.body(42f, 0x80FFFFFF.toInt()))
         val v = type.body(52f, Color.WHITE, bold = true)

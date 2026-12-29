@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
+import android.graphics.Path
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
@@ -28,11 +30,14 @@ import java.util.Locale
 /** The mesh, by hand. */
 internal fun drawBackdrop(
     canvas: Canvas,
+    context: Context,
     lead: Bitmap?,
     hue: Float,
+    index: Int = 7,
     height: Float = POSTER_H.toFloat(),
 ) {
     val colors = paletteOf(lead).map { rotated(it, hue) }
+    posterAccent = accentColor(colors)
     canvas.drawColor(dimmed(colors.first()))
 
     val anchors = listOf(
@@ -73,6 +78,199 @@ internal fun drawBackdrop(
     )
     canvas.drawRect(0f, 0f, POSTER_W.toFloat(), height, paint)
     paint.shader = null
+    drawStoryDecor(canvas, context, index, height)
+}
+
+private var posterAccent: Int = Color.WHITE
+
+private fun accentColor(colors: List<Int>): Int {
+    val hsl = FloatArray(3)
+    val best = colors.maxByOrNull { color ->
+        ColorUtils.colorToHSL(color, hsl)
+        hsl[1] * (1f - kotlin.math.abs(hsl[2] - 0.5f))
+    } ?: return Color.WHITE
+    ColorUtils.colorToHSL(best, hsl)
+    hsl[1] = hsl[1].coerceAtLeast(0.58f)
+    hsl[2] = 0.74f
+    return ColorUtils.HSLToColor(hsl)
+}
+
+/** Iconic lily, supporting icon, rings, sparkles and confetti, moved per card. */
+private fun drawStoryDecor(canvas: Canvas, context: Context, index: Int, height: Float) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        alpha = 42
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    }
+    val ringX = if (index % 2 == 0) POSTER_W * 1.08f else POSTER_W * -0.08f
+    val ringY = height * (0.22f + (index % 4) * 0.055f)
+    canvas.drawCircle(ringX, ringY, POSTER_W * 0.42f, paint)
+    val ring2X = if (index % 2 == 0) POSTER_W * -0.10f else POSTER_W * 1.10f
+    val ring2Y = height * (0.78f - (index % 3) * 0.06f)
+    paint.alpha = 30
+    canvas.drawCircle(ring2X, ring2Y, POSTER_W * 0.28f, paint)
+
+    val lilySpots = listOf(
+        Triple(0.72f, 0.10f, 11f), Triple(-0.18f, 0.16f, -13f),
+        Triple(0.76f, 0.72f, -8f), Triple(-0.14f, 0.68f, 14f),
+        Triple(0.24f, 0.18f, -4f), Triple(0.74f, 0.42f, 18f),
+        Triple(-0.20f, 0.46f, -18f), Triple(0.78f, 0.82f, 7f),
+    )
+    val (lx, ly, rotation) = lilySpots[index % lilySpots.size]
+    val lily = runCatching {
+        ResourcesCompat.getDrawable(context.resources, R.drawable.ic_lily_white, null)
+    }.getOrNull()
+    if (lily != null) {
+        val width = 760f
+        val lilyHeight = width * 0.86f
+        val left = POSTER_W * lx
+        val top = height * ly
+        canvas.save()
+        canvas.rotate(rotation, left + width / 2f, top + lilyHeight / 2f)
+        lily.setTint(ColorUtils.setAlphaComponent(Color.WHITE, 64))
+        lily.setBounds(left.toInt(), top.toInt(), (left + width).toInt(), (top + lilyHeight).toInt())
+        lily.draw(canvas)
+        canvas.restore()
+    }
+
+    val iconSpots = listOf(
+        -0.08f to 0.72f, 0.78f to 0.14f, -0.10f to 0.12f, 0.80f to 0.74f,
+        0.82f to 0.70f, -0.08f to 0.20f, 0.80f to 0.12f, -0.10f to 0.16f,
+    )
+    val (ix, iy) = iconSpots[index % iconSpots.size]
+    drawSupportingIcon(canvas, index, POSTER_W * ix, height * iy, 520f)
+
+    val confetti = listOf(posterAccent, Color.WHITE, 0xFFFF9DE2.toInt(), 0xFF7DE8FF.toInt())
+    val points = listOf(
+        0.16f to 0.20f, 0.84f to 0.34f, 0.10f to 0.72f,
+        0.90f to 0.78f, 0.24f to 0.88f, 0.72f to 0.14f,
+    )
+    points.forEachIndexed { i, (fx, fy) ->
+        val x = POSTER_W * fx
+        val y = height * fy
+        canvas.save()
+        canvas.rotate((index * 23 + i * 37).toFloat(), x, y)
+        paint.style = Paint.Style.FILL
+        paint.color = confetti[(i + index) % confetti.size]
+        paint.alpha = 210
+        canvas.drawRoundRect(RectF(x - 8f, y - 16f, x + 8f, y + 16f), 8f, 8f, paint)
+        canvas.restore()
+    }
+    listOf(0.08f to 0.18f, 0.88f to 0.28f, 0.14f to 0.84f).forEach { (fx, fy) ->
+        drawSparkle(canvas, POSTER_W * fx, height * fy, 54f, 220)
+    }
+}
+
+private fun drawSupportingIcon(canvas: Canvas, index: Int, left: Float, top: Float, size: Float) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        alpha = 52
+        style = Paint.Style.STROKE
+        strokeWidth = 18f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    val cx = left + size / 2f
+    val cy = top + size / 2f
+    when (index % 8) {
+        0, 7 -> drawSparkle(canvas, cx, cy, size * 0.46f, 52)
+        1 -> {
+            val heights = floatArrayOf(0.35f, 0.62f, 0.45f, 0.85f, 0.55f, 1f, 0.62f, 0.4f)
+            heights.forEachIndexed { i, fraction ->
+                val x = left + size * (0.12f + i * 0.11f)
+                val h = size * 0.72f * fraction
+                canvas.drawLine(x, cy - h / 2f, x, cy + h / 2f, paint)
+            }
+        }
+        2 -> {
+            val path = Path()
+            repeat(10) { i ->
+                val angle = -Math.PI / 2.0 + i * Math.PI / 5.0
+                val radius = if (i % 2 == 0) size * 0.44f else size * 0.19f
+                val x = cx + kotlin.math.cos(angle).toFloat() * radius
+                val y = cy + kotlin.math.sin(angle).toFloat() * radius
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close()
+            canvas.drawPath(path, paint)
+        }
+        3 -> {
+            val path = Path().apply {
+                moveTo(cx, top + size * 0.86f)
+                cubicTo(left + size * 0.08f, top + size * 0.62f, left + size * 0.10f, top + size * 0.18f, left + size * 0.34f, top + size * 0.18f)
+                cubicTo(left + size * 0.44f, top + size * 0.18f, cx, top + size * 0.28f, cx, top + size * 0.38f)
+                cubicTo(cx, top + size * 0.28f, left + size * 0.56f, top + size * 0.18f, left + size * 0.66f, top + size * 0.18f)
+                cubicTo(left + size * 0.90f, top + size * 0.18f, left + size * 0.92f, top + size * 0.62f, cx, top + size * 0.86f)
+                close()
+            }
+            canvas.drawPath(path, paint)
+        }
+        4 -> {
+            canvas.drawCircle(cx, cy, size * 0.42f, paint)
+            canvas.drawCircle(cx, cy, size * 0.14f, paint)
+            val play = Path().apply {
+                moveTo(cx - size * 0.06f, cy - size * 0.10f)
+                lineTo(cx - size * 0.06f, cy + size * 0.10f)
+                lineTo(cx + size * 0.12f, cy)
+                close()
+            }
+            paint.style = Paint.Style.FILL
+            canvas.drawPath(play, paint)
+        }
+        5 -> {
+            canvas.drawLine(left + size * 0.38f, top + size * 0.78f, left + size * 0.38f, top + size * 0.24f, paint)
+            canvas.drawLine(left + size * 0.76f, top + size * 0.68f, left + size * 0.76f, top + size * 0.14f, paint)
+            canvas.drawLine(left + size * 0.38f, top + size * 0.24f, left + size * 0.76f, top + size * 0.14f, paint)
+            canvas.drawCircle(left + size * 0.28f, top + size * 0.78f, size * 0.10f, paint)
+            canvas.drawCircle(left + size * 0.66f, top + size * 0.68f, size * 0.10f, paint)
+        }
+        else -> {
+            val path = Path().apply {
+                moveTo(left + size * 0.82f, top + size * 0.66f)
+                cubicTo(left + size * 0.58f, top + size * 0.82f, left + size * 0.20f, top + size * 0.62f, left + size * 0.20f, top + size * 0.38f)
+                cubicTo(left + size * 0.20f, top + size * 0.20f, left + size * 0.36f, top + size * 0.10f, left + size * 0.52f, top + size * 0.08f)
+                cubicTo(left + size * 0.38f, top + size * 0.24f, left + size * 0.36f, top + size * 0.46f, left + size * 0.52f, top + size * 0.60f)
+                cubicTo(left + size * 0.62f, top + size * 0.69f, left + size * 0.74f, top + size * 0.70f, left + size * 0.82f, top + size * 0.66f)
+                close()
+            }
+            canvas.drawPath(path, paint)
+        }
+    }
+}
+
+private fun drawSparkle(canvas: Canvas, cx: Float, cy: Float, radius: Float, alpha: Int) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        this.alpha = alpha
+        style = Paint.Style.FILL
+    }
+    val path = Path().apply {
+        moveTo(cx, cy - radius)
+        cubicTo(cx + radius * 0.12f, cy - radius * 0.28f, cx + radius * 0.28f, cy - radius * 0.12f, cx + radius, cy)
+        cubicTo(cx + radius * 0.28f, cy + radius * 0.12f, cx + radius * 0.12f, cy + radius * 0.28f, cx, cy + radius)
+        cubicTo(cx - radius * 0.12f, cy + radius * 0.28f, cx - radius * 0.28f, cy + radius * 0.12f, cx - radius, cy)
+        cubicTo(cx - radius * 0.28f, cy - radius * 0.12f, cx - radius * 0.12f, cy - radius * 0.28f, cx, cy - radius)
+        close()
+    }
+    canvas.drawPath(path, paint)
+}
+
+/** Frosted laminated panel behind poster statistics. */
+internal fun drawGlassPanel(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) {
+    val bounds = RectF(left, top, right, bottom)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ColorUtils.setAlphaComponent(0xFF121216.toInt(), 97)
+        style = Paint.Style.FILL
+    }
+    canvas.drawRoundRect(bounds, 64f, 64f, paint)
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 3f
+    paint.color = ColorUtils.setAlphaComponent(Color.WHITE, 62)
+    canvas.drawRoundRect(bounds, 64f, 64f, paint)
+    paint.strokeWidth = 2f
+    paint.color = ColorUtils.setAlphaComponent(Color.WHITE, 28)
+    canvas.drawRoundRect(RectF(left + 18f, top + 18f, right - 18f, bottom - 18f), 50f, 50f, paint)
 }
 
 /** Four colours off the sleeve, saturated and held to a mid lightness so any artwork. */
@@ -200,6 +398,7 @@ internal fun drawColumns(
     )
 
     val rows = maxOf(songs.size, artists.size)
+    drawGlassPanel(canvas, MARGIN - 24f, top - 44f, POSTER_W - MARGIN + 24f, top + 54f + rows * ROW_HEIGHT + 20f)
     var y = top + 54f
     repeat(rows) { index ->
         songs.getOrNull(index)?.let {
@@ -228,7 +427,7 @@ private fun drawRow(
         row.rank.toString(),
         x,
         y + ART * 0.68f,
-        type.heading(34f, if (row.rank == 1) ACCENT else 0x73FFFFFF),
+        type.heading(34f, if (row.rank == 1) posterAccent else 0x73FFFFFF),
     )
     val artX = x + 44f
     val art = row.artworkUrl?.let { covers[it] }
@@ -258,6 +457,7 @@ internal fun drawAlbums(
         top,
         type.label(28f, 0xB3FFFFFF.toInt(), tracking = 0.16f),
     )
+    drawGlassPanel(canvas, MARGIN - 24f, top - 44f, POSTER_W - MARGIN + 24f, top + 430f)
     val size = 200f
     val gap = (POSTER_W - MARGIN * 2 - size * POSTER_ALBUMS) / (POSTER_ALBUMS - 1)
     val y = top + 40f
@@ -280,6 +480,7 @@ internal fun drawAlbums(
 internal fun drawGenres(canvas: Canvas, context: Context, type: Fonts, summary: ReplaySummary, top: Float) {
     val genres = summary.genreRows(POSTER_GENRES)
     if (genres.isEmpty()) return
+    drawGlassPanel(canvas, MARGIN - 24f, top - 44f, POSTER_W - MARGIN + 24f, top + 150f)
     canvas.drawText(
         context.getString(R.string.top_genres).uppercase(context.resources.configuration.locales[0]),
         MARGIN,
@@ -338,6 +539,62 @@ internal fun drawArtwork(
         val hue = (fallback.hashCode().toFloat() % 360f + 360f) % 360f
         paint.color = ColorUtils.HSLToColor(floatArrayOf(hue, 0.55f, 0.45f))
         canvas.drawRoundRect(bounds, radius, radius, paint)
+    }
+    drawLaminatedArtwork(canvas, bounds, radius)
+}
+
+private fun drawLaminatedArtwork(canvas: Canvas, bounds: RectF, radius: Float) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    canvas.save()
+    val clip = Path().apply { addRoundRect(bounds, radius, radius, Path.Direction.CW) }
+    canvas.clipPath(clip)
+    paint.shader = LinearGradient(
+        bounds.left,
+        bounds.top,
+        bounds.right,
+        bounds.bottom,
+        intArrayOf(
+            ColorUtils.setAlphaComponent(Color.WHITE, 26),
+            ColorUtils.setAlphaComponent(Color.WHITE, 8),
+            Color.TRANSPARENT,
+            ColorUtils.setAlphaComponent(0xFFFF9DE2.toInt(), 12),
+        ),
+        floatArrayOf(0f, 0.35f, 0.62f, 1f),
+        Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(bounds, paint)
+    paint.shader = LinearGradient(
+        bounds.left - bounds.width() * 0.4f,
+        bounds.bottom,
+        bounds.left + bounds.width() * 0.75f,
+        bounds.top,
+        intArrayOf(
+            Color.TRANSPARENT,
+            ColorUtils.setAlphaComponent(Color.WHITE, 13),
+            ColorUtils.setAlphaComponent(Color.WHITE, 46),
+            ColorUtils.setAlphaComponent(Color.WHITE, 20),
+            Color.TRANSPARENT,
+        ),
+        floatArrayOf(0f, 0.38f, 0.5f, 0.56f, 0.72f),
+        Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(bounds, paint)
+    paint.shader = null
+    canvas.restore()
+
+    paint.style = Paint.Style.STROKE
+    paint.strokeWidth = 4f
+    paint.color = ColorUtils.setAlphaComponent(Color.WHITE, 107)
+    canvas.drawRoundRect(bounds, radius, radius, paint)
+    if (bounds.width() > 150f) {
+        paint.strokeWidth = 3f
+        paint.color = ColorUtils.setAlphaComponent(Color.WHITE, 41)
+        canvas.drawRoundRect(
+            RectF(bounds.left + 18f, bounds.top + 18f, bounds.right - 18f, bounds.bottom - 18f),
+            (radius - 12f).coerceAtLeast(6f),
+            (radius - 12f).coerceAtLeast(6f),
+            paint,
+        )
     }
 }
 
@@ -466,7 +723,6 @@ internal const val CARD_ROWS = 5
 private const val COLUMN_GAP = 36f
 private const val ROW_HEIGHT = 116f
 private const val ART = 84f
-private const val ACCENT = 0xFFFA2D48.toInt()
 
 internal const val POSTER_ROWS = 5
 internal const val POSTER_ALBUMS = 3
