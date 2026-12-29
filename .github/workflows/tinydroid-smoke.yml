@@ -2,6 +2,10 @@ name: TinyDroid Smoke
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature]
+    paths:
+      - '.github/workflows/tinydroid-smoke.yml'
 
 permissions:
   contents: read
