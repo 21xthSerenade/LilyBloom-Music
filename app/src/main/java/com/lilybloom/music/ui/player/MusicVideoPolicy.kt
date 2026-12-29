@@ -131,7 +131,8 @@ internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: 
 }
 
 internal fun shouldReloadSameVideo(playbackState: Int?, capMatches: Boolean): Boolean =
-    !capMatches ||
+    playbackState == null ||
+        !capMatches ||
         playbackState == androidx.media3.common.Player.STATE_IDLE ||
         playbackState == androidx.media3.common.Player.STATE_ENDED
 

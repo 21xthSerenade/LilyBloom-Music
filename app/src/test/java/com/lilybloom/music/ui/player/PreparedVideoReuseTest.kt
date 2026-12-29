@@ -46,6 +46,11 @@ class PreparedVideoReuseTest {
     }
 
     @Test
+    fun `same video reloads when player is missing`() {
+        assertTrue(shouldReloadSameVideo(null, capMatches = true))
+    }
+
+    @Test
     fun `same ready video only syncs when cap still matches`() {
         assertFalse(shouldReloadSameVideo(Player.STATE_READY, capMatches = true))
         assertFalse(shouldReloadSameVideo(Player.STATE_BUFFERING, capMatches = true))
