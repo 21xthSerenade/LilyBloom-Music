@@ -131,11 +131,9 @@ internal fun MusicVideoEngine.buildVideoMediaSource(
     val upstream = OkHttpDataSource.Factory(Http.client)
         .setDefaultRequestProperties(stream.headers)
     val progressive = isProgressiveVideoStream(stream)
-    val oneTimeDecision = null
     val mediaItem = MediaItem.Builder().setUri(stream.url)
         .apply {
             if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType)
-            oneTimeDecision?.let { setCustomCacheKey(it.entry.key) }
         }
         .build()
     return when {
