@@ -106,6 +106,7 @@ Guides and answers live in the [Wiki](https://github.com/21xthSerenade/LilyBloom
 - [Icons](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Icons)
 - [Languages](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Languages)
 - [Karaoke](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Karaoke)
+- [Listen Together](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Listen-Together)
 - [FAQ](https://github.com/21xthSerenade/LilyBloom-Music/wiki/FAQ)
 - [Troubleshooting](https://github.com/21xthSerenade/LilyBloom-Music/wiki/Troubleshooting)
 - [Listen Together server](backend/README.md) — official-server limits and self-hosting on Cloudflare Workers or a VPS.
