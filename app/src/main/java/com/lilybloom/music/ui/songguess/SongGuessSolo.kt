@@ -26,10 +26,10 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,17 +54,16 @@ import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.data.LocalMediaRepository
 import com.lilybloom.music.data.YtMusicRepository
-import com.lilybloom.music.data.lyrics.EmbeddedLyrics
-import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.UserPlaylist
-import com.lilybloom.music.data.model.durationMillis
-import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.download.Downloads
 import com.lilybloom.music.ui.replay.StoryVinyl
-import com.lilybloom.music.ui.replay.StoryWaveform
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.util.Locale
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
@@ -85,6 +83,8 @@ internal data class SoloQuestion(
     val choices: List<SoloChoice>,
     val correctChoiceId: String,
     val lyricPrompt: String? = null,
+    val lyricPromptRomanized: String? = null,
+    val snippetStartMs: Long = 0L,
 )
 
 internal data class SoloResult(
@@ -106,7 +106,6 @@ internal fun SongGuessSolo(
     onFaq: () -> Unit,
     onExit: () -> Unit,
     onPlayingChange: (Boolean) -> Unit,
-    onPlaySong: (Song) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -171,6 +170,7 @@ internal fun SongGuessSolo(
     }
 
     when {
+        building -> GuessLoadingScreen()
         result != null -> SoloResultScreen(
             result = result!!,
             onFaq = onFaq,
@@ -185,7 +185,6 @@ internal fun SongGuessSolo(
             audio = audio,
             onFaq = onFaq,
             onExit = onExit,
-            onPlaySong = onPlaySong,
             onFinished = { result = it },
         )
         else -> Column(
@@ -281,13 +280,13 @@ internal fun SongGuessSolo(
                     GuessRow(
                         icon = Icons.Rounded.History,
                         title = stringResource(R.string.song_guess_intro),
-                        subtitle = stringResource(R.string.song_guess_seconds, 2),
+                        subtitle = stringResource(R.string.song_guess_seconds, 5),
                     )
                 }
             }
             error?.let {
                 Spacer(Modifier.height(12.dp))
-                Text(it, color = Color(0xFFFDA4AF), style = MaterialTheme.typography.bodyMedium)
+                Text(it, color = GuessAccent, style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(16.dp))
             GuessButton(
@@ -335,7 +334,6 @@ private fun SoloGame(
     audio: SongGuessAudio,
     onFaq: () -> Unit,
     onExit: () -> Unit,
-    onPlaySong: (Song) -> Unit,
     onFinished: (SoloResult) -> Unit,
 ) {
     var index by remember { mutableIntStateOf(0) }
@@ -350,13 +348,24 @@ private fun SoloGame(
     var selected by remember(index) { mutableStateOf<String?>(null) }
     var lastPoints by remember(index) { mutableIntStateOf(0) }
     var startedAt by remember(index) { mutableLongStateOf(System.currentTimeMillis()) }
+    var loadedAudioKey by remember(index) { mutableStateOf<String?>(null) }
+    val audioState by audio.state.collectAsStateWithLifecycle()
     val question = questions[index]
+    val snippetDurations = GuessSnippetDurationsMs
+
+    fun playSnippet(level: Int = hintLevel) {
+        loadedAudioKey = "snippet:$index:$level"
+        audio.play(question.song, snippetDurations[level], question.snippetStartMs)
+    }
 
     LaunchedEffect(index) {
+        // Questions are fully prepared before SoloGame exists, so the score
+        // timer starts only when the first ready stage is shown.
         startedAt = System.currentTimeMillis()
         if (question.type == GuessType.INTRO) {
-            audio.play(question.song, 2_000L)
+            playSnippet(0)
         } else {
+            loadedAudioKey = null
             audio.stop()
         }
     }
@@ -369,11 +378,8 @@ private fun SoloGame(
         hintLevel += 1
         hintsUsed += 1
         when (question.type) {
-            GuessType.INTRO -> audio.play(
-                question.song,
-                listOf(2_000L, 4_000L, 7_000L, 12_000L)[hintLevel],
-            )
-            GuessType.ARTWORK -> if (hintLevel == 3) audio.play(question.song, 4_000L)
+            GuessType.INTRO -> playSnippet(hintLevel)
+            GuessType.ARTWORK -> if (hintLevel == 3) playSnippet(0)
             GuessType.LYRICS -> Unit
         }
     }
@@ -435,6 +441,19 @@ private fun SoloGame(
         Spacer(Modifier.height(8.dp))
         GuessProgress((index + 1).toFloat() / questions.size)
         Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(
+                when (question.type) {
+                    GuessType.INTRO -> R.string.song_guess_question_song
+                    GuessType.LYRICS -> R.string.song_guess_choose_lyric
+                    GuessType.ARTWORK -> R.string.song_guess_question_album
+                },
+            ),
+            color = GuessInk,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Black,
+        )
+        Spacer(Modifier.height(10.dp))
 
         when (question.type) {
             GuessType.INTRO -> GuessPanel(Modifier.fillMaxWidth()) {
@@ -446,23 +465,43 @@ private fun SoloGame(
                         Modifier
                             .size(76.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.14f))
+                            .background(GuessPanelColor)
                             .clickable {
-                                audio.play(
-                                    question.song,
-                                    listOf(2_000L, 4_000L, 7_000L, 12_000L)[hintLevel],
-                                )
+                                val key = "snippet:$index:$hintLevel"
+                                when {
+                                    loadedAudioKey == key && audioState == GuessAudioState.PLAYING ->
+                                        audio.pause()
+                                    loadedAudioKey == key && audioState == GuessAudioState.PAUSED ->
+                                        audio.resume()
+                                    else -> playSnippet(hintLevel)
+                                }
                             },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(R.string.song_guess_listen),
+                            if (audioState == GuessAudioState.PLAYING &&
+                                loadedAudioKey == "snippet:$index:$hintLevel"
+                            ) {
+                                Icons.Rounded.Pause
+                            } else {
+                                Icons.Rounded.PlayArrow
+                            },
+                            contentDescription = stringResource(
+                                if (audioState == GuessAudioState.PLAYING) {
+                                    R.string.pause
+                                } else {
+                                    R.string.song_guess_listen
+                                },
+                            ),
                             tint = GuessInk,
                             modifier = Modifier.size(38.dp),
                         )
                     }
-                    StoryWaveform(GuessAccent, LocalGuessReduceMotion.current, Modifier.fillMaxWidth().height(82.dp))
+                    GuessSpectrum(
+                        playing = audioState == GuessAudioState.PLAYING &&
+                            loadedAudioKey == "snippet:$index:$hintLevel",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Text(
                         stringResource(R.string.song_guess_listen),
                         color = GuessInk,
@@ -471,7 +510,7 @@ private fun SoloGame(
                     Text(
                         stringResource(
                             R.string.song_guess_seconds,
-                            listOf(2, 4, 7, 12)[hintLevel],
+                            GuessSnippetSeconds[hintLevel],
                         ),
                         color = GuessMuted,
                     )
@@ -488,6 +527,15 @@ private fun SoloGame(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Black,
                     )
+                    question.lyricPromptRomanized?.takeIf { it.isNotBlank() }?.let { romanized ->
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = romanized,
+                            color = GuessMuted,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = when (hintLevel) {
@@ -521,7 +569,7 @@ private fun SoloGame(
                 GuessArtwork(
                     song = question.song,
                     modifier = Modifier.fillMaxWidth().height(250.dp),
-                    blurDp = if (selected != null) 0 else listOf(30, 20, 11, 0)[hintLevel],
+                    blurDp = if (selected != null) 0 else listOf(10, 6, 3, 0)[hintLevel],
                 )
                 GuessChip(
                     text = stringResource(R.string.song_guess_blur_level, hintLevel + 1),
@@ -591,8 +639,28 @@ private fun SoloGame(
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 GuessButton(
-                    text = stringResource(R.string.song_guess_play_song),
-                    onClick = { onPlaySong(question.song) },
+                    text = stringResource(
+                        if (loadedAudioKey == "preview:$index" &&
+                            audioState == GuessAudioState.PLAYING
+                        ) {
+                            R.string.pause
+                        } else {
+                            R.string.song_guess_play_song
+                        },
+                    ),
+                    onClick = {
+                        val key = "preview:$index"
+                        when {
+                            loadedAudioKey == key && audioState == GuessAudioState.PLAYING ->
+                                audio.pause()
+                            loadedAudioKey == key && audioState == GuessAudioState.PAUSED ->
+                                audio.resume()
+                            else -> {
+                                loadedAudioKey = key
+                                audio.preview(question.song)
+                            }
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     primary = false,
                 )
@@ -603,6 +671,8 @@ private fun SoloGame(
                         stringResource(R.string.song_guess_next)
                     },
                     onClick = {
+                        audio.stop()
+                        loadedAudioKey = null
                         if (index == questions.lastIndex) {
                             onFinished(
                                 SoloResult(
@@ -763,17 +833,81 @@ private suspend fun buildSoloQuestions(
             else -> GuessType.ARTWORK
         }
     }.shuffled()
-    return songs.mapIndexed { index, song ->
-        val type = types[index]
-        if (type == GuessType.LYRICS) {
-            lyricQuestion(context, song, pool) ?: songQuestion(song, pool, GuessType.INTRO)
-        } else {
-            songQuestion(song, pool, type)
-        }
+    // Prepare every stage, including romanization and snippet starts, before
+    // SoloGame is composed. The loading screen covers this work and the score
+    // timer cannot start early.
+    return coroutineScope {
+        songs.mapIndexed { index, song ->
+            async {
+                when (types[index]) {
+                    GuessType.LYRICS -> lyricQuestion(context, song, pool)
+                        ?: introQuestion(context, song, pool)
+                    GuessType.ARTWORK -> albumQuestion(context, song, pool)
+                        ?: introQuestion(context, song, pool)
+                    GuessType.INTRO -> introQuestion(context, song, pool)
+                }
+            }
+        }.awaitAll()
     }
 }
 
-private fun songQuestion(song: Song, pool: List<Song>, type: GuessType): SoloQuestion {
+private suspend fun introQuestion(
+    context: android.content.Context,
+    song: Song,
+    pool: List<Song>,
+): SoloQuestion {
+    val lines = fetchGuessSyncedLines(context, song)
+    return songQuestion(
+        song = song,
+        pool = pool,
+        type = GuessType.INTRO,
+        snippetStartMs = representativeGuessSnippetStart(song, lines),
+    )
+}
+
+private suspend fun albumQuestion(
+    context: android.content.Context,
+    song: Song,
+    pool: List<Song>,
+): SoloQuestion? {
+    val album = song.albumName?.trim().orEmpty()
+    if (album.isBlank()) return null
+    val distractors = pool
+        .filter {
+            it.videoId != song.videoId &&
+                !it.albumName.isNullOrBlank() &&
+                !it.albumName.equals(album, ignoreCase = true)
+        }
+        .distinctBy { it.albumName!!.trim().lowercase(Locale.ROOT) }
+        .shuffled()
+        .sortedByDescending {
+            if (it.artist.equals(song.artist, true)) 1 else 0
+        }
+        .take(4)
+    if (distractors.size < 4) return null
+    val choices = (distractors + song).shuffled().map {
+        SoloChoice(
+            id = "album:${it.albumId ?: it.albumName}",
+            title = it.albumName!!.trim(),
+            subtitle = it.artist,
+        )
+    }
+    val lines = fetchGuessSyncedLines(context, song)
+    return SoloQuestion(
+        song = song,
+        type = GuessType.ARTWORK,
+        choices = choices,
+        correctChoiceId = "album:${song.albumId ?: song.albumName}",
+        snippetStartMs = representativeGuessSnippetStart(song, lines),
+    )
+}
+
+private fun songQuestion(
+    song: Song,
+    pool: List<Song>,
+    type: GuessType,
+    snippetStartMs: Long = 0L,
+): SoloQuestion {
     val distractors = pool
         .filter { it.videoId != song.videoId }
         .shuffled()
@@ -785,48 +919,7 @@ private fun songQuestion(song: Song, pool: List<Song>, type: GuessType): SoloQue
     val choices = (distractors + song).shuffled().map {
         SoloChoice(it.videoId, it.title, it.artist)
     }
-    return SoloQuestion(song, type, choices, song.videoId)
-}
-
-private suspend fun lyricQuestion(
-    context: android.content.Context,
-    song: Song,
-    pool: List<Song>,
-): SoloQuestion? {
-    val lines = withTimeoutOrNull(6_000L) {
-        runCatching {
-            song.localUri
-                ?.let { EmbeddedLyrics.forUri(context, it) }
-                ?.takeIf { EmbeddedLyrics.isSynced(it) }
-                ?: LyricsRepository.lyrics(
-                    videoId = song.videoId,
-                    title = song.title,
-                    artist = song.artist,
-                    durationMs = song.durationMillis(),
-                    album = song.albumName,
-                    sources = AppSettings.lyricsSources.value,
-                    order = AppSettings.lyricsSourceOrder.value,
-                )?.lines?.takeIf { EmbeddedLyrics.isSynced(it) }
-        }.getOrNull()
-    }?.map { it.text.trim() }
-        ?.filter { it.length in 3..90 }
-        ?.distinct()
-        .orEmpty()
-    if (lines.size < 6) return null
-    val promptIndex = Random.nextInt(0, lines.size - 1)
-    val correct = lines[promptIndex + 1]
-    val distractors = lines.filter { it != correct }.shuffled().take(4)
-    if (distractors.size < 4) return null
-    val choices = (distractors + correct).shuffled().mapIndexed { index, line ->
-        SoloChoice("lyric:$index:$line", line, "")
-    }
-    return SoloQuestion(
-        song = song,
-        type = GuessType.LYRICS,
-        choices = choices,
-        correctChoiceId = choices.first { it.title == correct }.id,
-        lyricPrompt = lines[promptIndex],
-    )
+    return SoloQuestion(song, type, choices, song.videoId, snippetStartMs = snippetStartMs)
 }
 
 private fun scriptOf(text: String): String = when {

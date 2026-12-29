@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.songguess
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,7 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.theme.effectiveDarkTheme
 import com.lilybloom.music.data.songguess.ParsedGuessInvite
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -61,6 +63,8 @@ internal fun SongGuessScreen(
     var confirmExit by remember { mutableStateOf<GuessPage?>(null) }
     var pendingInvite by remember(invite) { mutableStateOf(invite) }
     val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val themeMode by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val darkTheme = effectiveDarkTheme(themeMode, isSystemInDarkTheme())
 
     fun openFaq() {
         faqReturn = page
@@ -78,7 +82,10 @@ internal fun SongGuessScreen(
 
     BackHandler(onBack = ::requestExit)
 
-    CompositionLocalProvider(LocalGuessReduceMotion provides reduceMotion) {
+    CompositionLocalProvider(
+        LocalGuessReduceMotion provides reduceMotion,
+        LocalGuessPalette provides guessPalette(darkTheme),
+    ) {
     SongGuessBackdrop(
         index = when (page) {
             GuessPage.MODE -> 0
@@ -103,7 +110,6 @@ internal fun SongGuessScreen(
                     onFaq = ::openFaq,
                     onExit = ::requestExit,
                     onPlayingChange = { soloPlaying = it },
-                    onPlaySong = onPlaySong,
                 )
                 GuessPage.DUEL -> SongGuessDuel(
                     recent = recent,
@@ -123,7 +129,8 @@ internal fun SongGuessScreen(
                 )
                 GuessPage.FAQ -> Unit
             }
-            if (page == GuessPage.FAQ) {
+        }
+        if (page == GuessPage.FAQ) {
                 GuessFaq(
                     onExit = { page = faqReturn },
                     onFaq = { page = faqReturn },
@@ -164,7 +171,6 @@ internal fun SongGuessScreen(
                     onStay = { confirmExit = null },
                 )
             }
-        }
     }
     }
 }

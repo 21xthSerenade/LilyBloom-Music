@@ -16,6 +16,7 @@ import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -44,6 +45,8 @@ data class GuessSong(
     val artist: String,
     val thumbnailUrl: String? = null,
     val durationMs: Long = 0L,
+    val albumId: String? = null,
+    val albumName: String? = null,
     val contributorIds: List<String> = emptyList(),
 ) {
     fun toSong(): Song = Song(
@@ -55,6 +58,8 @@ data class GuessSong(
             val seconds = it / 1000
             "%d:%02d".format(seconds / 60, seconds % 60)
         },
+        albumId = albumId,
+        albumName = albumName,
     )
 }
 
@@ -64,12 +69,15 @@ fun Song.toGuessSong(): GuessSong = GuessSong(
     artist = artist,
     thumbnailUrl = thumbnailUrl,
     durationMs = durationMillis(),
+    albumId = albumId,
+    albumName = albumName,
 )
 
 @Serializable
 data class GuessPlayer(
     val id: String,
     val nickname: String,
+    val avatarUrl: String? = null,
     val isHost: Boolean = false,
     val ready: Boolean = false,
     val contributionCount: Int = 0,
@@ -93,6 +101,7 @@ data class GuessRoomState(
     val poolSize: Int = 0,
     val uniquePoolSize: Int = 0,
     val players: List<GuessPlayer> = emptyList(),
+    val finishedAtMs: Long = 0L,
     val serverMs: Long = 0L,
 )
 
@@ -131,15 +140,28 @@ data class GuessAnswerResponse(
     val question: GuessQuestion? = null,
 )
 
+/** Exactly one field is normally set: compressed custom avatar or Google fallback. */
+@Serializable
+data class GuessAvatarPayload(
+    val avatarDataUrl: String? = null,
+    val avatarUrl: String? = null,
+)
+
 @Serializable
 private data class CreateRoomBody(
     val nickname: String,
     val questionCount: Int,
     val maxContributions: Int,
+    val avatarDataUrl: String? = null,
+    val avatarUrl: String? = null,
 )
 
 @Serializable
-private data class JoinRoomBody(val nickname: String)
+private data class JoinRoomBody(
+    val nickname: String,
+    val avatarDataUrl: String? = null,
+    val avatarUrl: String? = null,
+)
 
 @Serializable
 private data class ContributeBody(val songs: List<GuessSong>)
@@ -149,6 +171,9 @@ private data class ReadyBody(val ready: Boolean)
 
 @Serializable
 private data class AnswerBody(val questionIndex: Int, val choiceId: String)
+
+@Serializable
+private data class QuestionReadyBody(val questionIndex: Int)
 
 @Serializable
 private data class KickBody(val playerId: String)
@@ -282,19 +307,61 @@ object SongGuessClient {
         nickname: String,
         questionCount: Int,
         maxContributions: Int,
+        avatar: GuessAvatarPayload? = null,
     ): GuessSession = decode(
         http.post("${server.trimEnd('/')}/api/rooms") {
             contentType(ContentType.Application.Json)
-            setBody(CreateRoomBody(nickname, questionCount, maxContributions))
+            setBody(
+                CreateRoomBody(
+                    nickname,
+                    questionCount,
+                    maxContributions,
+                    avatar?.avatarDataUrl,
+                    avatar?.avatarUrl,
+                ),
+            )
         },
     )
 
-    suspend fun join(server: String, code: String, nickname: String): GuessSession = decode(
+    suspend fun join(
+        server: String,
+        code: String,
+        nickname: String,
+        avatar: GuessAvatarPayload? = null,
+    ): GuessSession = decode(
         http.post("${server.trimEnd('/')}/api/rooms/${code.uppercase()}/join") {
             contentType(ContentType.Application.Json)
-            setBody(JoinRoomBody(nickname))
+            setBody(JoinRoomBody(nickname, avatar?.avatarDataUrl, avatar?.avatarUrl))
         },
     )
+
+    suspend fun uploadAvatar(
+        server: String,
+        session: GuessSession,
+        avatar: GuessAvatarPayload,
+    ): GuessStateResponse = decode(
+        http.post(roomUrl(server, session, "avatar")) {
+            auth(session)
+            contentType(ContentType.Application.Json)
+            setBody(avatar)
+        },
+    )
+
+    fun resolveAvatarUrl(server: String, avatarUrl: String?): String? {
+        val value = avatarUrl?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        return if (value.startsWith("/")) server.trimEnd('/') + value else value
+    }
+
+    /** Bounded avatar download for local duel history; never follows to a huge body. */
+    suspend fun fetchAvatarBytes(server: String, avatarUrl: String?): ByteArray? {
+        val url = resolveAvatarUrl(server, avatarUrl) ?: return null
+        return runCatching {
+            val response = http.get(url)
+            if (response.status.value !in 200..299) return@runCatching null
+            val bytes = response.bodyAsBytes()
+            bytes.takeIf { it.isNotEmpty() && it.size <= MAX_AVATAR_BYTES }
+        }.getOrNull()
+    }
 
     suspend fun state(server: String, session: GuessSession): GuessStateResponse = decode(
         http.get(roomUrl(server, session, "state")) { auth(session) },
@@ -330,6 +397,19 @@ object SongGuessClient {
         ensureSuccess(response)
         return state(server, session)
     }
+
+    /** Starts the score clock after local stage preparation, capped server-side. */
+    suspend fun questionReady(
+        server: String,
+        session: GuessSession,
+        questionIndex: Int,
+    ): GuessStateResponse = decode(
+        http.post(roomUrl(server, session, "question-ready")) {
+            auth(session)
+            contentType(ContentType.Application.Json)
+            setBody(QuestionReadyBody(questionIndex))
+        },
+    )
 
     suspend fun answer(
         server: String,
@@ -405,6 +485,7 @@ object SongGuessClient {
         )
     }
 
+    private const val MAX_AVATAR_BYTES = 512 * 1024
     private const val PREFS = "song_guess"
     private const val KEY_SERVER = "custom_server"
 }

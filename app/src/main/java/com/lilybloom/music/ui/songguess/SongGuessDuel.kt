@@ -7,6 +7,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,8 +34,10 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PersonRemove
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
@@ -70,31 +73,37 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.YtMusicRepository
-import com.lilybloom.music.data.lyrics.EmbeddedLyrics
-import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.model.SearchFilter
 import com.lilybloom.music.data.model.SearchResult
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.data.model.durationMillis
-import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.songguess.DuelHistoryEntry
+import com.lilybloom.music.data.songguess.DuelOutcome
 import com.lilybloom.music.data.songguess.GuessException
 import com.lilybloom.music.data.songguess.GuessPlayer
 import com.lilybloom.music.data.songguess.GuessQuestion
 import com.lilybloom.music.data.songguess.GuessRoomState
 import com.lilybloom.music.data.songguess.GuessSession
 import com.lilybloom.music.data.songguess.ParsedGuessInvite
+import com.lilybloom.music.data.songguess.SongGuessAvatar
 import com.lilybloom.music.data.songguess.SongGuessClient
+import com.lilybloom.music.data.songguess.SongGuessDuelHistory
 import com.lilybloom.music.data.songguess.SongGuessInvite
 import com.lilybloom.music.ui.components.QrCode
-import com.lilybloom.music.ui.replay.StoryWaveform
+import com.lilybloom.music.ui.components.QrScanner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.text.DateFormat
+import java.util.Date
 
-private enum class DuelPage { HOME, CREATE, JOIN_CODE, JOIN_LINK, SCAN, SERVER, LOBBY, CONTRIBUTE, RACE, PODIUM }
+private enum class DuelPage {
+    HOME, CREATE, JOIN_CODE, JOIN_LINK, SCAN, SERVER, HISTORY, HISTORY_DETAIL,
+    LOBBY, CONTRIBUTE, RACE, PODIUM,
+}
 
 @Composable
 internal fun SongGuessDuel(
@@ -124,6 +133,10 @@ internal fun SongGuessDuel(
     var showQr by remember { mutableStateOf(false) }
     var name by remember(nickname) { mutableStateOf(nickname.ifBlank { "LilyBloom" }) }
     var inviteCode by remember { mutableStateOf("") }
+    var historyEntries by remember { mutableStateOf<List<DuelHistoryEntry>>(emptyList()) }
+    var selectedHistory by remember { mutableStateOf<DuelHistoryEntry?>(null) }
+    var savedFinalEntry by remember { mutableStateOf<DuelHistoryEntry?>(null) }
+    var sharingPoster by remember { mutableStateOf(false) }
 
     DisposableEffect(audio) { onDispose { audio.stop() } }
     LaunchedEffect(session) {
@@ -147,6 +160,23 @@ internal fun SongGuessDuel(
         inviteCode = incoming.code
         page = DuelPage.JOIN_CODE
         onInviteHandled()
+    }
+    LaunchedEffect(state?.phase, state?.code, state?.finishedAtMs, session?.playerId) {
+        val currentSession = session ?: return@LaunchedEffect
+        val currentState = state ?: return@LaunchedEffect
+        if (currentState.phase == "finished") {
+            savedFinalEntry = SongGuessDuelHistory.saveFinal(
+                context,
+                server,
+                currentSession,
+                currentState,
+            )
+        }
+    }
+    LaunchedEffect(page) {
+        if (page == DuelPage.HISTORY) {
+            historyEntries = SongGuessDuelHistory.load(context)
+        }
     }
     LaunchedEffect(session, server) {
         val current = session ?: return@LaunchedEffect
@@ -201,6 +231,41 @@ internal fun SongGuessDuel(
         error = null
     }
 
+    fun shareEntry(entry: DuelHistoryEntry) {
+        if (sharingPoster) return
+        sharingPoster = true
+        scope.launch {
+            shareDuelPoster(
+                context = context,
+                entry = entry,
+                text = DuelPosterText(
+                    headline = context.getString(duelVariationString(entry.variationKey)),
+                    resultLabel = context.getString(
+                        when {
+                            entry.tied -> R.string.song_guess_duel_tied
+                            entry.won -> R.string.song_guess_duel_won
+                            else -> R.string.song_guess_duel_lost
+                        },
+                    ),
+                    rankLine = context.getString(
+                        R.string.song_guess_history_rank_of,
+                        entry.rank,
+                        entry.totalPlayers,
+                    ),
+                    scoreLine = context.getString(
+                        R.string.song_guess_history_score_correct,
+                        formatGuessNumber(entry.score),
+                        entry.correct,
+                        entry.questionCount,
+                    ),
+                    dateLine = formatDuelDate(entry.finishedAtMs),
+                    gameTitle = context.getString(R.string.song_guess_title),
+                ),
+            )
+            sharingPoster = false
+        }
+    }
+
     fun exit() {
         when {
             session != null && state?.phase == "finished" -> {
@@ -216,6 +281,7 @@ internal fun SongGuessDuel(
             }
             session != null -> showLeaveConfirm = true
             page == DuelPage.HOME -> onExitToMode()
+            page == DuelPage.HISTORY_DETAIL -> page = DuelPage.HISTORY
             else -> page = DuelPage.HOME
         }
     }
@@ -243,7 +309,13 @@ internal fun SongGuessDuel(
                     error = null
                     scope.launch {
                         runCatching {
-                            SongGuessClient.create(server, name, questions, contributions)
+                            SongGuessClient.create(
+                                server,
+                                name,
+                                questions,
+                                contributions,
+                                SongGuessAvatar.payload(context),
+                            )
                         }.onSuccess(::enter).onFailure(::fail)
                         busy = false
                     }
@@ -262,7 +334,14 @@ internal fun SongGuessDuel(
                     busy = true
                     error = null
                     scope.launch {
-                        runCatching { SongGuessClient.join(server, code, name) }
+                        runCatching {
+                            SongGuessClient.join(
+                                server,
+                                code,
+                                name,
+                                SongGuessAvatar.payload(context),
+                            )
+                        }
                             .onSuccess(::enter)
                             .onFailure(::fail)
                         busy = false
@@ -287,6 +366,7 @@ internal fun SongGuessDuel(
                                 parsed.serverUrl ?: server,
                                 parsed.code,
                                 name,
+                                SongGuessAvatar.payload(context),
                             )
                         }.onSuccess(::enter).onFailure(::fail)
                         busy = false
@@ -306,7 +386,12 @@ internal fun SongGuessDuel(
                         busy = true
                         scope.launch {
                             runCatching {
-                                SongGuessClient.join(parsed.serverUrl ?: server, parsed.code, name)
+                                SongGuessClient.join(
+                                    parsed.serverUrl ?: server,
+                                    parsed.code,
+                                    name,
+                                    SongGuessAvatar.payload(context),
+                                )
                             }.onSuccess(::enter).onFailure(::fail)
                             busy = false
                         }
@@ -326,6 +411,27 @@ internal fun SongGuessDuel(
                     page = DuelPage.HOME
                 },
             )
+            DuelPage.HISTORY -> DuelHistory(
+                entries = historyEntries,
+                onFaq = onFaq,
+                onExit = ::exit,
+                onOpen = {
+                    selectedHistory = it
+                    page = DuelPage.HISTORY_DETAIL
+                },
+            )
+            DuelPage.HISTORY_DETAIL -> {
+                val entry = selectedHistory
+                if (entry != null) {
+                    DuelHistoryDetail(
+                        entry = entry,
+                        sharing = sharingPoster,
+                        onFaq = onFaq,
+                        onExit = { page = DuelPage.HISTORY },
+                        onShare = { shareEntry(entry) },
+                    )
+                }
+            }
             DuelPage.LOBBY -> {
                 val currentSession = session
                 val currentState = state
@@ -407,10 +513,22 @@ internal fun SongGuessDuel(
                     DuelRace(
                         state = currentState,
                         session = currentSession,
+                        server = server,
                         question = question,
                         audio = audio,
                         onFaq = onFaq,
                         onExit = ::exit,
+                        onPrepared = { index ->
+                            // Older self-hosted Workers may not know this
+                            // endpoint yet; preparation still improves the
+                            // stage locally and must not trap the race.
+                            withTimeoutOrNull(3_000L) {
+                                runCatching {
+                                    SongGuessClient.questionReady(server, currentSession, index)
+                                }.onSuccess { state = it.state }
+                            }
+                            Unit
+                        },
                         onHint = {
                             scope.launch {
                                 runCatching { SongGuessClient.hint(server, currentSession) }
@@ -452,8 +570,13 @@ internal fun SongGuessDuel(
                 if (currentState != null) {
                     DuelPodium(
                         state = currentState,
+                        session = session,
+                        server = server,
+                        finalEntry = savedFinalEntry,
+                        sharing = sharingPoster,
                         onFaq = onFaq,
                         onExit = ::exit,
+                        onShare = { savedFinalEntry?.let(::shareEntry) },
                         onBack = {
                             val current = session
                             scope.launch {
@@ -587,6 +710,17 @@ private fun DuelHome(
                 }
             }
             Spacer(Modifier.height(12.dp))
+            GuessPanel(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(vertical = 4.dp)) {
+                    GuessRow(
+                        Icons.Rounded.History,
+                        stringResource(R.string.song_guess_duel_history),
+                        stringResource(R.string.song_guess_duel_history_subtitle),
+                        onClick = { onPage(DuelPage.HISTORY) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Text(
                 stringResource(R.string.song_guess_server_note),
                 color = GuessMuted,
@@ -610,7 +744,8 @@ private fun GuessTextField(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(GuessChipColor)
+                .border(1.dp, GuessBorder, RoundedCornerShape(16.dp))
                 .padding(horizontal = 15.dp, vertical = 14.dp),
         ) {
             BasicTextField(
@@ -667,7 +802,7 @@ private fun DuelCreate(
             }
             error?.let {
                 Spacer(Modifier.height(14.dp))
-                Text(it, color = Color(0xFFFDA4AF))
+                Text(it, color = GuessErrorColor)
             }
             Spacer(Modifier.height(22.dp))
             GuessButton(
@@ -713,7 +848,7 @@ private fun DuelJoin(
             GuessTextField(nickname, onNickname, stringResource(R.string.song_guess_nickname))
             error?.let {
                 Spacer(Modifier.height(14.dp))
-                Text(it, color = Color(0xFFFDA4AF))
+                Text(it, color = GuessErrorColor)
             }
             Spacer(Modifier.height(22.dp))
             GuessButton(
@@ -756,7 +891,7 @@ private fun DuelJoinLink(
             GuessTextField(nickname, onNickname, stringResource(R.string.song_guess_nickname))
             (localError ?: error)?.let {
                 Spacer(Modifier.height(14.dp))
-                Text(it, color = Color(0xFFFDA4AF))
+                Text(it, color = GuessErrorColor)
             }
             Spacer(Modifier.height(22.dp))
             GuessButton(
@@ -785,7 +920,7 @@ private fun DuelScan(onFaq: () -> Unit, onExit: () -> Unit, onScanned: (String) 
         onFaq,
         onExit,
     ) {
-        SongGuessQrScanner(onScanned)
+        QrScanner(onScanned = onScanned, contentColor = GuessInk)
     }
 }
 
@@ -896,14 +1031,27 @@ private fun DuelLobby(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.ExtraBold,
         )
-        Text(
-            state.code,
-            color = GuessInk,
-            style = MaterialTheme.typography.displayMedium,
-            fontWeight = FontWeight.Black,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                state.code,
+                color = GuessInk,
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.clickable { copyRoomCode(context, state.code) },
+            )
+            IconButton(onClick = { copyRoomCode(context, state.code) }) {
+                Icon(
+                    Icons.Rounded.ContentCopy,
+                    contentDescription = stringResource(R.string.song_guess_copy_code),
+                    tint = GuessInk,
+                )
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GuessChip(stringResource(R.string.song_guess_copy_code)) {
+                copyRoomCode(context, state.code)
+            }
             GuessChip(stringResource(R.string.song_guess_invite_qr), onClick = onQr)
             GuessChip(stringResource(R.string.song_guess_copy_link)) {
                 val link = SongGuessInvite.inviteUrl(server, state.code)
@@ -949,6 +1097,7 @@ private fun DuelLobby(
             items(state.players.filter { !it.left }, key = { it.id }) { player ->
                 PlayerRow(
                     player = player,
+                    server = server,
                     canKick = me?.isHost == true && player.id != me.id,
                     onKick = { onKick(player.id) },
                 )
@@ -956,7 +1105,7 @@ private fun DuelLobby(
         }
         error?.let {
             Spacer(Modifier.height(8.dp))
-            Text(it, color = Color(0xFFFDA4AF))
+            Text(it, color = GuessErrorColor)
         }
         Spacer(Modifier.height(12.dp))
         GuessButton(
@@ -1019,25 +1168,18 @@ private fun DuelLobby(
 }
 
 @Composable
-private fun PlayerRow(player: GuessPlayer, canKick: Boolean, onKick: () -> Unit) {
+private fun PlayerRow(
+    player: GuessPlayer,
+    server: String,
+    canKick: Boolean,
+    onKick: () -> Unit,
+) {
     GuessPanel(Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.88f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    player.nickname.take(1).uppercase(),
-                    color = Color.Black,
-                    fontWeight = FontWeight.Black,
-                )
-            }
+            GuessAvatar(player.nickname, SongGuessClient.resolveAvatarUrl(server, player.avatarUrl), 40)
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1142,7 +1284,8 @@ private fun DuelContribute(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(percent = 50))
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(GuessChipColor)
+                .border(1.dp, GuessBorder, RoundedCornerShape(percent = 50))
                 .padding(horizontal = 15.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1161,7 +1304,7 @@ private fun DuelContribute(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            if (searching) CircularProgressIndicator(Modifier.size(18.dp), color = GuessInk, strokeWidth = 2.dp)
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1220,7 +1363,7 @@ private fun DuelContribute(
         }
         error?.let {
             Spacer(Modifier.height(8.dp))
-            Text(it, color = Color(0xFFFDA4AF))
+            Text(it, color = GuessErrorColor)
         }
         Spacer(Modifier.height(12.dp))
         GuessButton(
@@ -1268,11 +1411,11 @@ private fun SongPickRow(song: Song, selected: Boolean, onClick: () -> Unit) {
                 Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .background(if (selected) Color.White else Color.White.copy(alpha = 0.14f)),
+                    .background(if (selected) GuessButtonColor else GuessChipColor),
                 contentAlignment = Alignment.Center,
             ) {
                 if (selected) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Check, contentDescription = null, tint = GuessOnButtonColor, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1280,58 +1423,123 @@ private fun SongPickRow(song: Song, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+private data class PreparedDuelStage(
+    val questionIndex: Int,
+    val effectiveType: String,
+    val snippetStartMs: Long,
+    val lyricPrompt: String?,
+    val lyricPromptRomanized: String?,
+    val choiceRomanized: List<String?>,
+)
+
+@Composable
 private fun DuelRace(
     state: GuessRoomState,
     session: GuessSession,
+    server: String,
     question: GuessQuestion?,
     audio: SongGuessAudio,
     onFaq: () -> Unit,
     onExit: () -> Unit,
+    onPrepared: suspend (Int) -> Unit,
     onHint: () -> Unit,
     onAnswer: (String, (Boolean, String, Int) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
+    val audioState by audio.state.collectAsStateWithLifecycle()
     var selected by remember(question?.index) { mutableStateOf<String?>(null) }
     var correctChoice by remember(question?.index) { mutableStateOf<String?>(null) }
     var points by remember(question?.index) { mutableIntStateOf(0) }
-    var lyricPrompt by remember(question?.index) { mutableStateOf<String?>(null) }
-    var lyricFailed by remember(question?.index) { mutableStateOf(false) }
+    var prepared by remember(question?.index, question?.type, question?.song?.videoId) {
+        mutableStateOf<PreparedDuelStage?>(null)
+    }
+    var loadedAudioKey by remember(question?.index) { mutableStateOf<String?>(null) }
     val me = state.players.firstOrNull { it.id == session.playerId }
     val rank = state.players
         .filter { !it.left }
         .sortedWith(compareByDescending<GuessPlayer> { it.score }.thenBy { it.answered })
         .indexOfFirst { it.id == session.playerId } + 1
 
-    LaunchedEffect(question?.index, question?.type) {
+    fun playSnippet(level: Int) {
+        val current = question ?: return
+        val stage = prepared ?: return
+        loadedAudioKey = "duel:${current.index}:$level"
+        audio.play(
+            current.song.toSong(),
+            GuessSnippetDurationsMs[level.coerceIn(0, 3)],
+            stage.snippetStartMs,
+        )
+    }
+
+    LaunchedEffect(question?.index, question?.type, question?.song?.videoId) {
         val current = question ?: return@LaunchedEffect
-        lyricPrompt = null
-        lyricFailed = false
+        prepared = null
+        loadedAudioKey = null
+        audio.stop()
+        val song = current.song.toSong()
+        val lines = fetchGuessSyncedLines(context, song)
+        val snippetStartMs = representativeGuessSnippetStart(song, lines)
+        var effectiveType = current.type
+        var lyricPrompt: String? = null
+        var lyricPromptRomanized: String? = null
+        var choiceRomanized: List<String?> = List(current.choices.size) { null }
+
         when (current.type) {
-            "intro" -> audio.play(current.song.toSong(), 2_000L)
             "lyrics" -> {
-                val song = current.song.toSong()
-                val lines = withTimeoutOrNull(5_000L) {
-                    runCatching {
-                        LyricsRepository.lyrics(
-                            videoId = song.videoId,
-                            title = song.title,
-                            artist = song.artist,
-                            durationMs = song.durationMillis(),
-                            album = song.albumName,
-                            sources = AppSettings.lyricsSources.value,
-                            order = AppSettings.lyricsSourceOrder.value,
-                        )?.lines?.takeIf { EmbeddedLyrics.isSynced(it) }
-                    }.getOrNull()
-                }?.map { it.text.trim() }?.filter { it.length in 3..90 }.orEmpty()
-                if (lines.size >= 2) {
-                    lyricPrompt = lines[lines.size / 3]
-                    audio.stop()
+                val texts = lines.map { it.text.trim() }.distinct()
+                if (texts.size >= 2) {
+                    lyricPrompt = texts[texts.size / 3]
+                    val romanized = romanizeGuessStage(
+                        song = song,
+                        prompt = lyricPrompt,
+                        choices = current.choices.map { it.title },
+                    )
+                    if (romanized == null) {
+                        // Do not show an unreadable non-Latin stage. The same
+                        // song choices remain valid as a listening stage.
+                        effectiveType = "intro"
+                        lyricPrompt = null
+                    } else {
+                        lyricPromptRomanized = romanized.prompt
+                        choiceRomanized = romanized.choices
+                    }
                 } else {
-                    lyricFailed = true
-                    audio.play(song, 2_000L)
+                    effectiveType = "intro"
                 }
             }
-            else -> audio.stop()
+            "artwork" -> {
+                val albums = current.choices.map { it.albumName?.trim().orEmpty() }
+                val distinctAlbums = albums
+                    .filter { it.isNotBlank() }
+                    .map { it.lowercase() }
+                    .distinct()
+                if (current.song.albumName.isNullOrBlank() || distinctAlbums.size < 5) {
+                    // Old/self-hosted servers and rooms contributed before
+                    // album metadata existed cannot ask a fair album question.
+                    effectiveType = "intro"
+                }
+            }
+        }
+
+        val stage = PreparedDuelStage(
+            questionIndex = current.index,
+            effectiveType = effectiveType,
+            snippetStartMs = snippetStartMs,
+            lyricPrompt = lyricPrompt,
+            lyricPromptRomanized = lyricPromptRomanized,
+            choiceRomanized = choiceRomanized,
+        )
+        // The loading screen stays up until the server starts the score
+        // clock (or the bounded old-server fallback in the caller returns).
+        onPrepared(current.index)
+        prepared = stage
+        if (effectiveType == "intro") {
+            loadedAudioKey = "duel:${current.index}:${current.hintLevel}"
+            audio.play(
+                song,
+                GuessSnippetDurationsMs[current.hintLevel.coerceIn(0, 3)],
+                snippetStartMs,
+            )
         }
     }
 
@@ -1343,6 +1551,12 @@ private fun DuelRace(
         onFaq = onFaq,
         onExit = onExit,
     ) {
+        if (question != null && prepared == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                GuessLoadingScreen()
+            }
+            return@DuelScaffold
+        }
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
@@ -1362,43 +1576,78 @@ private fun DuelRace(
                 else (question.index + 1).toFloat() / question.total,
             )
             Spacer(Modifier.height(16.dp))
-            if (question == null) {
+            if (question == null || prepared == null) {
                 Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = GuessInk)
                 }
             } else {
-                when (question.type) {
-                    "artwork" -> GuessArtwork(
-                        song = question.song.toSong(),
-                        modifier = Modifier.fillMaxWidth().height(250.dp),
-                        blurDp = if (selected != null) 0 else listOf(30, 20, 11, 0)[question.hintLevel],
-                    )
-                    "lyrics" -> if (lyricFailed) {
-                        GuessPanel(Modifier.fillMaxWidth()) {
-                            Column(
-                                Modifier.padding(18.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                StoryWaveform(GuessAccent, LocalGuessReduceMotion.current, Modifier.fillMaxWidth().height(72.dp))
-                                Text(stringResource(R.string.song_guess_listen), color = GuessInk, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    } else GuessPanel(Modifier.fillMaxWidth()) {
+                val stage = prepared!!
+                Text(
+                    text = stringResource(
+                        when (stage.effectiveType) {
+                            "lyrics" -> R.string.song_guess_question_lyric_song
+                            "artwork" -> R.string.song_guess_question_album
+                            else -> R.string.song_guess_question_song
+                        },
+                    ),
+                    color = GuessInk,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Black,
+                )
+                Spacer(Modifier.height(10.dp))
+                when (stage.effectiveType) {
+                    "artwork" -> Box(Modifier.fillMaxWidth()) {
+                        GuessArtwork(
+                            song = question.song.toSong(),
+                            modifier = Modifier.fillMaxWidth().height(250.dp),
+                            blurDp = if (selected != null) {
+                                0
+                            } else {
+                                listOf(10, 6, 3, 0)[question.hintLevel.coerceIn(0, 3)]
+                            },
+                        )
+                        GuessChip(
+                            text = stringResource(
+                                R.string.song_guess_blur_level,
+                                question.hintLevel + 1,
+                            ),
+                            selected = true,
+                            onClick = null,
+                        )
+                    }
+                    "lyrics" -> GuessPanel(Modifier.fillMaxWidth()) {
                         Column(
                             Modifier.padding(22.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                lyricPrompt ?: stringResource(R.string.song_guess_listen),
+                                stage.lyricPrompt.orEmpty(),
                                 color = GuessInk,
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Black,
                                 textAlign = TextAlign.Center,
                             )
-                            Spacer(Modifier.height(8.dp))
+                            stage.lyricPromptRomanized
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { romanized ->
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(
+                                        romanized,
+                                        color = GuessMuted,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            Spacer(Modifier.height(10.dp))
                             Text(
-                                stringResource(R.string.song_guess_choose_answer),
-                                color = GuessMuted,
+                                text = when (question.hintLevel) {
+                                    0 -> "？？？"
+                                    else -> question.song.artist
+                                },
+                                color = GuessAccent,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }
@@ -1407,31 +1656,48 @@ private fun DuelRace(
                             Modifier.padding(18.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            val audioKey = "duel:${question.index}:${question.hintLevel}"
+                            val playing = audioState == GuessAudioState.PLAYING &&
+                                loadedAudioKey == audioKey
                             Box(
                                 Modifier
-                                    .size(70.dp)
+                                    .size(76.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.14f))
+                                    .background(GuessChipColor)
+                                    .border(1.dp, GuessBorder, CircleShape)
                                     .clickable {
-                                        audio.play(
-                                            question.song.toSong(),
-                                            listOf(2_000L, 4_000L, 7_000L, 12_000L)[question.hintLevel],
-                                        )
+                                        when {
+                                            playing -> audio.pause()
+                                            loadedAudioKey == audioKey &&
+                                                audioState == GuessAudioState.PAUSED ->
+                                                audio.resume()
+                                            else -> playSnippet(question.hintLevel)
+                                        }
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Rounded.PlayArrow,
-                                    contentDescription = stringResource(R.string.song_guess_listen),
+                                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(
+                                        if (playing) R.string.pause else R.string.song_guess_listen,
+                                    ),
                                     tint = GuessInk,
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(38.dp),
                                 )
                             }
-                            StoryWaveform(GuessAccent, LocalGuessReduceMotion.current, Modifier.fillMaxWidth().height(72.dp))
+                            GuessSpectrum(
+                                playing = playing,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                stringResource(R.string.song_guess_listen),
+                                color = GuessInk,
+                                fontWeight = FontWeight.Bold,
+                            )
                             Text(
                                 stringResource(
                                     R.string.song_guess_seconds,
-                                    listOf(2, 4, 7, 12)[question.hintLevel],
+                                    GuessSnippetSeconds[question.hintLevel.coerceIn(0, 3)],
                                 ),
                                 color = GuessMuted,
                             )
@@ -1443,22 +1709,42 @@ private fun DuelRace(
                     question.choices.forEachIndexed { index, choice ->
                         val visual = when {
                             selected == null -> AnswerVisualState.NORMAL
+                            correctChoice == null && choice.videoId == selected ->
+                                AnswerVisualState.SELECTED
                             choice.videoId == correctChoice -> AnswerVisualState.CORRECT
                             choice.videoId == selected -> AnswerVisualState.WRONG
                             else -> AnswerVisualState.NORMAL
                         }
+                        val title = if (stage.effectiveType == "artwork") {
+                            choice.albumName?.takeIf { it.isNotBlank() } ?: choice.title
+                        } else {
+                            choice.title
+                        }
+                        val subtitle = listOfNotNull(
+                            stage.choiceRomanized.getOrNull(index)
+                                ?.takeIf { it.isNotBlank() },
+                            choice.artist.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
                         GuessAnswer(
                             letter = "ABCDE"[index].toString(),
-                            title = choice.title,
-                            subtitle = choice.artist,
+                            title = title,
+                            subtitle = subtitle,
                             state = visual,
                             onClick = {
                                 if (selected == null) {
                                     selected = choice.videoId
                                     audio.stop()
                                     onAnswer(choice.videoId) { _, correctId, earned ->
-                                        correctChoice = correctId
-                                        points = earned
+                                        if (correctId.isBlank()) {
+                                            // Network/server failure is not a
+                                            // wrong answer; let the player retry.
+                                            selected = null
+                                            correctChoice = null
+                                            points = 0
+                                        } else {
+                                            correctChoice = correctId
+                                            points = earned
+                                        }
                                     }
                                 }
                             },
@@ -1470,13 +1756,12 @@ private fun DuelRace(
                     GuessButton(
                         text = "${stringResource(R.string.song_guess_hint)} · ${question.hintLevel}/3",
                         onClick = {
+                            val next = minOf(3, question.hintLevel + 1)
                             onHint()
-                            if (question.type == "intro") {
-                                val next = minOf(3, question.hintLevel + 1)
-                                audio.play(
-                                    question.song.toSong(),
-                                    listOf(2_000L, 4_000L, 7_000L, 12_000L)[next],
-                                )
+                            when {
+                                stage.effectiveType == "intro" -> playSnippet(next)
+                                stage.effectiveType == "artwork" && next == 3 ->
+                                    playSnippet(0)
                             }
                         },
                         primary = false,
@@ -1484,10 +1769,14 @@ private fun DuelRace(
                     )
                 } else {
                     Text(
-                        text = if (points > 0) {
-                            stringResource(R.string.song_guess_points, formatGuessNumber(points))
-                        } else {
-                            stringResource(R.string.song_guess_zero_points)
+                        text = when {
+                            correctChoice == null ->
+                                stringResource(R.string.song_guess_loading_songs)
+                            points > 0 -> stringResource(
+                                R.string.song_guess_points,
+                                formatGuessNumber(points),
+                            )
+                            else -> stringResource(R.string.song_guess_zero_points)
                         },
                         color = GuessAccent,
                         fontWeight = FontWeight.Bold,
@@ -1504,8 +1793,20 @@ private fun DuelRace(
                     .forEach { player ->
                         GuessPanel(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(player.nickname, color = GuessInk, fontWeight = FontWeight.Bold)
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        GuessAvatar(
+                                            player.nickname,
+                                            SongGuessClient.resolveAvatarUrl(server, player.avatarUrl),
+                                            28,
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(player.nickname, color = GuessInk, fontWeight = FontWeight.Bold)
+                                    }
                                     Text(
                                         stringResource(
                                             R.string.song_guess_progress,
@@ -1531,28 +1832,49 @@ private fun DuelRace(
 @Composable
 private fun DuelPodium(
     state: GuessRoomState,
+    session: GuessSession?,
+    server: String,
+    finalEntry: DuelHistoryEntry?,
+    sharing: Boolean,
     onFaq: () -> Unit,
     onExit: () -> Unit,
+    onShare: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val ranked = state.players
-        .sortedWith(
-            compareByDescending<GuessPlayer> { it.score }
-                .thenByDescending { it.correct }
-                .thenBy { it.answered },
-        )
+    val ranked = DuelOutcome.rankedPlayers(state)
+    val final = state.phase == "finished"
+    val myRank = session?.let { DuelOutcome.rankOf(ranked, it.playerId) } ?: 1
+    val headline = if (final && session != null) {
+        stringResource(duelVariationString(DuelOutcome.variationKey(state, session.playerId)))
+    } else {
+        stringResource(R.string.song_guess_provisional_leaderboard)
+    }
     DuelScaffold(
-        stringResource(R.string.song_guess_podium),
-        stringResource(R.string.song_guess_duel_finished),
-        onFaq,
-        onExit,
+        title = stringResource(R.string.song_guess_podium),
+        subtitle = stringResource(
+            if (final) R.string.song_guess_duel_finished
+            else R.string.song_guess_waiting_players_finish,
+        ),
+        onFaq = onFaq,
+        onExit = onExit,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             GuessTitle(
-                kicker = stringResource(R.string.song_guess_duel_finished),
-                title = ranked.firstOrNull()?.let {
-                    stringResource(R.string.song_guess_winner, it.nickname)
-                } ?: stringResource(R.string.song_guess_podium),
+                kicker = stringResource(
+                    if (final) R.string.song_guess_duel_finished
+                    else R.string.song_guess_provisional_leaderboard,
+                ),
+                title = headline,
+                subtitle = if (final) {
+                    stringResource(R.string.song_guess_history_rank_of, myRank, ranked.size)
+                } else {
+                    stringResource(
+                        R.string.song_guess_provisional_rank,
+                        myRank,
+                        ranked.count { it.finished || it.left },
+                        ranked.size,
+                    )
+                },
             )
             Spacer(Modifier.height(22.dp))
             if (ranked.isNotEmpty()) {
@@ -1561,34 +1883,48 @@ private fun DuelPodium(
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    PodiumBlock(ranked.getOrNull(1), 2, 96, Modifier.weight(1f))
-                    PodiumBlock(ranked.getOrNull(0), 1, 132, Modifier.weight(1f))
-                    PodiumBlock(ranked.getOrNull(2), 3, 74, Modifier.weight(1f))
+                    PodiumBlock(ranked.getOrNull(1), server, 2, 96, Modifier.weight(1f))
+                    PodiumBlock(ranked.getOrNull(0), server, 1, 132, Modifier.weight(1f))
+                    PodiumBlock(ranked.getOrNull(2), server, 3, 74, Modifier.weight(1f))
                 }
             }
             Spacer(Modifier.height(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ranked.forEachIndexed { index, player ->
+                ranked.forEach { player ->
                     GuessPanel(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "${index + 1}",
+                                DuelOutcome.rankOf(ranked, player.id).toString(),
                                 color = GuessAccent,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Black,
                             )
                             Spacer(Modifier.width(12.dp))
+                            GuessAvatar(
+                                player.nickname,
+                                SongGuessClient.resolveAvatarUrl(server, player.avatarUrl),
+                                42,
+                            )
+                            Spacer(Modifier.width(11.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(player.nickname, color = GuessInk, fontWeight = FontWeight.Bold)
                                 Text(
-                                    stringResource(
-                                        R.string.song_guess_correct_count,
-                                        player.correct,
-                                        state.effectiveQuestionCount,
-                                    ),
+                                    if (final || player.finished || player.left) {
+                                        stringResource(
+                                            R.string.song_guess_correct_count,
+                                            player.correct,
+                                            state.effectiveQuestionCount,
+                                        )
+                                    } else {
+                                        stringResource(
+                                            R.string.song_guess_progress,
+                                            player.answered,
+                                            state.effectiveQuestionCount,
+                                        )
+                                    },
                                     color = GuessMuted,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
@@ -1606,28 +1942,45 @@ private fun DuelPodium(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            GuessButton(stringResource(R.string.song_guess_back_lobby), onBack)
+            if (final) {
+                GuessButton(
+                    text = stringResource(R.string.song_guess_share_poster),
+                    onClick = onShare,
+                    enabled = finalEntry?.roomCode == state.code && !sharing,
+                )
+                Spacer(Modifier.height(9.dp))
+                GuessButton(
+                    text = stringResource(R.string.song_guess_back_lobby),
+                    onClick = onBack,
+                    primary = false,
+                )
+            } else {
+                Text(
+                    stringResource(R.string.song_guess_waiting_players_finish),
+                    color = GuessMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun PodiumBlock(player: GuessPlayer?, rank: Int, height: Int, modifier: Modifier) {
+private fun PodiumBlock(
+    player: GuessPlayer?,
+    server: String,
+    rank: Int,
+    height: Int,
+    modifier: Modifier,
+) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (player != null) {
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(Color.White),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    player.nickname.take(1).uppercase(),
-                    color = Color.Black,
-                    fontWeight = FontWeight.Black,
-                )
-            }
+            GuessAvatar(
+                player.nickname,
+                SongGuessClient.resolveAvatarUrl(server, player.avatarUrl),
+                52,
+            )
             Spacer(Modifier.height(7.dp))
             Text(
                 player.nickname,
@@ -1650,7 +2003,7 @@ private fun PodiumBlock(player: GuessPlayer?, rank: Int, height: Int, modifier: 
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
                 .background(
                     if (rank == 1) GuessAccent.copy(alpha = 0.78f)
-                    else Color.White.copy(alpha = 0.16f),
+                    else GuessChipColor,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -1665,11 +2018,254 @@ private fun PodiumBlock(player: GuessPlayer?, rank: Int, height: Int, modifier: 
 }
 
 @Composable
+private fun DuelHistory(
+    entries: List<DuelHistoryEntry>,
+    onFaq: () -> Unit,
+    onExit: () -> Unit,
+    onOpen: (DuelHistoryEntry) -> Unit,
+) {
+    DuelScaffold(
+        title = stringResource(R.string.song_guess_duel_history),
+        subtitle = stringResource(R.string.song_guess_duel),
+        onFaq = onFaq,
+        onExit = onExit,
+    ) {
+        GuessTitle(
+            kicker = stringResource(R.string.song_guess_duel_history),
+            title = stringResource(R.string.song_guess_duel_history_title),
+        )
+        Spacer(Modifier.height(18.dp))
+        if (entries.isEmpty()) {
+            Text(
+                stringResource(R.string.song_guess_duel_history_empty),
+                color = GuessMuted,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(entries, key = { it.id }) { entry ->
+                    GuessPanel(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier
+                                .clickable { onOpen(entry) }
+                                .padding(15.dp),
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.song_guess_history_rank_of,
+                                        entry.rank,
+                                        entry.totalPlayers,
+                                    ),
+                                    color = GuessInk,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Black,
+                                )
+                                Text(
+                                    stringResource(
+                                        when {
+                                            entry.tied -> R.string.song_guess_duel_tied
+                                            entry.won -> R.string.song_guess_duel_won
+                                            else -> R.string.song_guess_duel_lost
+                                        },
+                                    ),
+                                    color = GuessAccent,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                stringResource(duelVariationString(entry.variationKey)),
+                                color = GuessInk,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            Text(
+                                listOf(
+                                    stringResource(
+                                        R.string.song_guess_history_players,
+                                        entry.totalPlayers,
+                                    ),
+                                    stringResource(
+                                        R.string.song_guess_history_score_correct,
+                                        formatGuessNumber(entry.score),
+                                        entry.correct,
+                                        entry.questionCount,
+                                    ),
+                                    formatDuelDate(entry.finishedAtMs),
+                                ).joinToString(" · "),
+                                color = GuessMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DuelHistoryDetail(
+    entry: DuelHistoryEntry,
+    sharing: Boolean,
+    onFaq: () -> Unit,
+    onExit: () -> Unit,
+    onShare: () -> Unit,
+) {
+    val context = LocalContext.current
+    DuelScaffold(
+        title = stringResource(R.string.song_guess_duel_history),
+        subtitle = formatDuelDate(entry.finishedAtMs),
+        onFaq = onFaq,
+        onExit = onExit,
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            GuessTitle(
+                kicker = stringResource(
+                    when {
+                        entry.tied -> R.string.song_guess_duel_tied
+                        entry.won -> R.string.song_guess_duel_won
+                        else -> R.string.song_guess_duel_lost
+                    },
+                ),
+                title = stringResource(duelVariationString(entry.variationKey)),
+                subtitle = listOf(
+                    stringResource(
+                        R.string.song_guess_history_rank_of,
+                        entry.rank,
+                        entry.totalPlayers,
+                    ),
+                    stringResource(
+                        R.string.song_guess_history_score_correct,
+                        formatGuessNumber(entry.score),
+                        entry.correct,
+                        entry.questionCount,
+                    ),
+                    formatDuelDate(entry.finishedAtMs),
+                ).joinToString(" · "),
+            )
+            Spacer(Modifier.height(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                entry.players.forEach { player ->
+                    GuessPanel(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                player.rank.toString(),
+                                color = GuessAccent,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Black,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            GuessAvatar(
+                                nickname = player.nickname,
+                                model = SongGuessDuelHistory.avatarFile(context, player)
+                                    ?.let { "file://${it.absolutePath}" },
+                                sizeDp = 42,
+                            )
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(player.nickname, color = GuessInk, fontWeight = FontWeight.Bold)
+                                Text(
+                                    stringResource(
+                                        R.string.song_guess_correct_count,
+                                        player.correct,
+                                        entry.questionCount,
+                                    ),
+                                    color = GuessMuted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            Text(
+                                stringResource(
+                                    R.string.song_guess_points_label,
+                                    formatGuessNumber(player.score),
+                                ),
+                                color = GuessInk,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            GuessButton(
+                text = stringResource(R.string.song_guess_share_poster),
+                onClick = onShare,
+                enabled = !sharing,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuessAvatar(nickname: String, model: String?, sizeDp: Int) {
+    Box(
+        Modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(GuessButtonColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            nickname.trim().firstOrNull()?.uppercase() ?: "?",
+            color = GuessOnButtonColor,
+            fontWeight = FontWeight.Black,
+        )
+        if (!model.isNullOrBlank()) {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+private fun copyRoomCode(context: Context, code: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    clipboard?.setPrimaryClip(ClipData.newPlainText("LilyBloom room code", code))
+    Toast.makeText(context, R.string.song_guess_code_copied, Toast.LENGTH_SHORT).show()
+}
+
+private fun formatDuelDate(epochMs: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(epochMs))
+
+private fun duelVariationString(key: String): Int = when (key) {
+    "win_1" -> R.string.song_guess_duel_win_1
+    "win_2" -> R.string.song_guess_duel_win_2
+    "win_3" -> R.string.song_guess_duel_win_3
+    "second_1" -> R.string.song_guess_duel_second_1
+    "second_2" -> R.string.song_guess_duel_second_2
+    "second_3" -> R.string.song_guess_duel_second_3
+    "third_1" -> R.string.song_guess_duel_third_1
+    "third_2" -> R.string.song_guess_duel_third_2
+    "third_3" -> R.string.song_guess_duel_third_3
+    "middle_1" -> R.string.song_guess_duel_middle_1
+    "middle_2" -> R.string.song_guess_duel_middle_2
+    "middle_3" -> R.string.song_guess_duel_middle_3
+    "last_1" -> R.string.song_guess_duel_last_1
+    "last_2" -> R.string.song_guess_duel_last_2
+    "last_3" -> R.string.song_guess_duel_last_3
+    "tie_1" -> R.string.song_guess_duel_tie_1
+    "tie_2" -> R.string.song_guess_duel_tie_2
+    else -> R.string.song_guess_duel_tie_3
+}
+
+@Composable
 private fun InviteQrDialog(link: String, onDismiss: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.62f))
+            .background(GuessInk.copy(alpha = 0.62f))
             .clickable(onClick = onDismiss)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
