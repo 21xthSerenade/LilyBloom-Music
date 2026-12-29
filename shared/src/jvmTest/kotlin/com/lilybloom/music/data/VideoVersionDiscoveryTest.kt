@@ -29,6 +29,7 @@ class VideoVersionDiscoveryTest {
         artist: String = "TWICE",
         duration: String? = "3:44",
         official: Boolean = true,
+        viewCount: Long? = null,
     ) = Song(
         videoId = id,
         title = title,
@@ -37,6 +38,7 @@ class VideoVersionDiscoveryTest {
         durationText = duration,
         isVideo = true,
         isOfficialMusicVideo = official,
+        viewCount = viewCount,
     )
 
     @Test
@@ -319,6 +321,38 @@ class VideoVersionDiscoveryTest {
             "https://lh3.googleusercontent.com/idol-cover",
             yoasobiAudio.thumbnailUrl,
         )
+    }
+
+    @Test
+    fun dominantOmvWithLiveEventAlbumAsideBeatsCoverUpload() {
+        val tabunAudio = yoasobiAudio.copy(
+            videoId = "tabunAudio",
+            title = "たぶん",
+            artist = "YOASOBI",
+            durationText = "4:17",
+            albumName = "THE BOOK",
+        )
+        val mv = candidate(
+            "tabunMv",
+            "たぶん (YOASOBI 5th ANNIVERSARY DOME LIVE 2024 “超現実”) - Haven't",
+            artist = "Yoasobi",
+            duration = "4:24",
+            viewCount = 176_000_000L,
+        )
+        val cover = candidate(
+            "tabunCover",
+            "YOASOBI - Tabun たぶん - Moonatics Cover",
+            artist = "Moonatics",
+            duration = "4:18",
+            viewCount = 101_000L,
+        )
+
+        val match = bestOfficialVideo(
+            listOf(cover, mv),
+            videoTargetOf(tabunAudio),
+        )
+
+        assertEquals("tabunMv", match?.videoId)
     }
 
     @Test

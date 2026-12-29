@@ -435,10 +435,11 @@ internal fun bestOfficialVideoSelection(
     // One upload listed by several queries is one candidate: merge
     // its rows, and let a live listing taint the id so a duplicate
     // row that omits the live packaging cannot launder it back in.
+    val merged = mergeVideoCandidates(candidates)
     val liveIds = candidates
         .filter { hasLivePerformancePackaging(it, target) }
+        .filterNot { isDominantLivePackagedOmv(it, merged, target, wanted) }
         .mapTo(HashSet()) { it.videoId }
-    val merged = mergeVideoCandidates(candidates)
     val eligible = mergeVideoCandidates(candidates.filterNot { it.videoId in liveIds })
         .filter { candidate ->
             candidate.isVideo &&
@@ -568,6 +569,34 @@ private fun plainSameChannelViewsWinner(
 }
 
 /**
+ * A dominant OMV whose localized title carries a live-event album
+ * aside is still the studio MV, not a concert upload. Views and an
+ * exact core separate it from a genuine live row.
+ */
+private fun isDominantLivePackagedOmv(
+    candidate: Song,
+    merged: List<Song>,
+    target: TrackMatcher.Target,
+    wanted: TrackMatcher.TitleParts,
+): Boolean {
+    if (!candidate.isOfficialMusicVideo || candidate.isOfficialSource) return false
+    val views = candidate.viewCount ?: return false
+    if (views < 1_000_000L) return false
+    if (!TrackMatcher.sharesArtist(target.artist, candidate.artist)) return false
+    val coreMatches = listOf(matchable(candidate).title, candidate.title).any { title ->
+        val got = TrackMatcher.parseTitle(title, candidate.artist)
+        got.core == wanted.core ||
+            TrackMatcher.romajiOf(got.core) == TrackMatcher.romajiOf(wanted.core) ||
+            TrackMatcher.isTranslationMatch(wanted, got)
+    }
+    if (!coreMatches) return false
+    val drift = driftSecOf(candidate, target) ?: return false
+    if (drift > DOMINANT_VIDEO_DRIFT_LIMIT_SEC) return false
+    val competitorMax = competitorMaxViewCount(merged, candidate, target, wanted)
+    return competitorMax == null || views >= competitorMax * DOMINANCE_VIEW_MULTIPLE
+}
+
+/**
  * Exact title core and take markers, and a shared artist credit.
  * A romanised suffix after the title proper ("フィナーレ。 -
  * Finale.") files the candidate under the suffix and keeps the
@@ -584,8 +613,15 @@ private fun exactTitleAndArtist(
     if (!TrackMatcher.sharesArtist(target.artist, candidate.artist)) return false
     return listOf(matchable(candidate).title, candidate.title).any { title ->
         val got = TrackMatcher.parseTitle(title, candidate.artist)
-        got.versions == wanted.versions &&
-            (got.core == wanted.core || TrackMatcher.isTranslationMatch(wanted, got))
+        val versionsMatch = got.versions == wanted.versions ||
+            (candidate.isOfficialMusicVideo &&
+                (candidate.viewCount ?: 0L) >= 1_000_000L &&
+                wanted.versions.all { it in got.versions } &&
+                (got.versions - wanted.versions).all { it == "live" })
+        versionsMatch &&
+            (got.core == wanted.core ||
+                TrackMatcher.romajiOf(got.core) == TrackMatcher.romajiOf(wanted.core) ||
+                TrackMatcher.isTranslationMatch(wanted, got))
     }
 }
 
@@ -916,8 +952,13 @@ private fun officialChannelMatch(
             val got = listOf(matchable(candidate).title, candidate.title)
                 .map { TrackMatcher.parseTitle(it, candidate.artist) }
                 .firstOrNull {
-                    (it.core == wanted.core || it.core.contains(wanted.core)) &&
-                        it.versions == wanted.versions
+                    (it.core == wanted.core || it.core.contains(wanted.core) ||
+                        TrackMatcher.romajiOf(it.core) == TrackMatcher.romajiOf(wanted.core)) &&
+                        (it.versions == wanted.versions ||
+                            (candidate.isOfficialMusicVideo &&
+                                (candidate.viewCount ?: 0L) >= 1_000_000L &&
+                                wanted.versions.all { version -> version in it.versions } &&
+                                (it.versions - wanted.versions).all { version -> version == "live" }))
                 } ?: return@mapNotNull null
             if (hasNonMvPackaging(candidate, wanted)) return@mapNotNull null
             val gotSec = TrackMatcher.secondsOf(candidate.durationText)
