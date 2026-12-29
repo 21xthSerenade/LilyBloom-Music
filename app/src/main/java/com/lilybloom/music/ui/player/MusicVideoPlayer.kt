@@ -34,15 +34,15 @@ object MusicVideoEngine {
     internal const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    internal const val SEEK_DRIFT_MS = 250L
+    internal const val SEEK_DRIFT_MS = 450L
     internal const val IGNORE_DRIFT_MS = 25L
-    internal const val SYNC_EVERY_MS = 100L
+    internal const val SYNC_EVERY_MS = 250L
 
     /** No second seek inside this, while the first is still landing. */
-    internal const val SEEK_COOLDOWN_MS = 250L
+    internal const val SEEK_COOLDOWN_MS = 1_500L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
-    internal const val RELEASE_GRACE_MS = 10_000L
+    internal const val RELEASE_GRACE_MS = 4_000L
 
     /** Bounded ranges, for the same reason as the audio — see [ChunkedDataSource]. */
     internal const val CHUNK_BYTES = 1L * 1024 * 1024
@@ -342,12 +342,11 @@ object MusicVideoEngine {
 
     internal val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-            val id = loadedId ?: return
-            if (confirmRenderedFrame(top(), id, loadGeneration)) sync()
+            _frameOn.value = top()
+            _shownVideoId.value = loadedId
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
-            if (!sourceIsCurrent()) return
             val width = videoSize.width * videoSize.pixelWidthHeightRatio
             if (width > 0f && videoSize.height > 0) {
                 _aspect.value = width / videoSize.height
@@ -356,45 +355,14 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (!sourceIsCurrent()) return
-            when (playbackState) {
-                Player.STATE_BUFFERING -> recordPreparation(
-                    VideoReadiness.BUFFERING,
-                    "buffering-start",
-                    "bufferedMs=${player?.bufferedPosition ?: -1L} bufferedDurationMs=${player?.totalBufferedDuration ?: -1L}",
-                )
-                Player.STATE_READY -> recordPreparation(
-                    if (top() != null && (player?.videoSize?.width ?: 0) > 0) {
-                        VideoReadiness.READY_TO_RENDER
-                    } else {
-                        VideoReadiness.PLAYER_READY
-                    },
-                    "player-state-ready",
-                    "surface=${top() != null} videoSize=${player?.videoSize?.width}x${player?.videoSize?.height}",
-                )
-            }
-            if (playbackState == Player.STATE_ENDED) {
-                recordPreparation(
-                    VideoReadiness.CANCELLED,
-                    "player-ended",
-                    "generation=$loadGeneration",
-                )
-            }
-            if (playbackState == Player.STATE_READY) {
-                // Rebuffering freezes the picture while Audio keeps moving.
-                // Correct that drift as soon as frames can land again.
-                lastSeekAt = 0L
-                sync()
-            }
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 600L)
+                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
                 seekStartedAt = 0L
             }
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            if (!sourceIsCurrent()) return
             val id = loadedId ?: return
             TrackLog.w(TAG, "video: playback failed at ${loadedCap}p (${error.errorCodeName})", about = id)
             diag(
@@ -404,7 +372,6 @@ object MusicVideoEngine {
                         .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" },
             )
             removeStreams(id)
-            oneTimeFailed()
             val profile = loadedProfile
             if (profile != null && isRefusal(error)) {
                 val skip = refused.getOrPut(id) { HashSet() }
@@ -415,14 +382,14 @@ object MusicVideoEngine {
                     return
                 }
             }
-            val nextCap = LADDER.firstOrNull { it < loadedCap }
-            if (nextCap != null && (stepDown[id] ?: Int.MAX_VALUE) > nextCap) {
-                stepDown[id] = nextCap
-                TrackLog.w(TAG, "video: stepping down to ${nextCap}p", about = id)
+            if (loadedCap > BASE_VIDEO_HEIGHT && stepDown[id] == null) {
+                stepDown[id] = BASE_VIDEO_HEIGHT
                 load(id, forceReload = true)
                 return
             }
-            giveUp(id)
+            noPicture += id
+            _unavailable.value = _unavailable.value + id
+            unload()
         }
     }
 
@@ -482,7 +449,7 @@ object MusicVideoEngine {
     )
 
     /** How long the usual picture ask has before visionOS starts beside it. */
-    internal const val VISIONOS_DELAY_MS = 750L
+    internal const val VISIONOS_DELAY_MS = 2_000L
 
     internal val NEWPIPE_REASONS = setOf(
         StreamResolveException.Reason.UNAVAILABLE,

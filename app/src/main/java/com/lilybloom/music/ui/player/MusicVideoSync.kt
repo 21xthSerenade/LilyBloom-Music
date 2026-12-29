@@ -36,23 +36,13 @@ internal fun MusicVideoEngine.startSync() {
 internal fun MusicVideoEngine.sync() {
     val audio = controller ?: return
     val exo = player ?: return
-    if (!sourceIsCurrent() || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
+    if (loadedId == null || exo.playbackState == Player.STATE_IDLE ||
+        exo.playbackState == Player.STATE_ENDED
+    ) return
     val speed = audio.playbackParameters.speed
-    // Musical position in the picture's cut, not the raw source clock:
-    // an instrumental intro must not start the picture early.
-    val audioPos = audioPositionMs()
+    val audioPos = audio.currentPosition
     val now = System.currentTimeMillis()
     if (!audio.isPlaying) {
-        exo.playWhenReady = false
-        setSpeed(exo, speed)
-        if (_shownVideoId.value == loadedId &&
-            abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L
-        ) seek(exo, audioPos)
-        return
-    }
-    if (musicalHoldMs() > 0L) {
-        // Target content has not begun: hold its first frame paused
-        // while the Audio master clock crosses the intro/gap.
         exo.playWhenReady = false
         setSpeed(exo, speed)
         if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) {
@@ -61,28 +51,17 @@ internal fun MusicVideoEngine.sync() {
         return
     }
     exo.playWhenReady = true
-    if (_shownVideoId.value != loadedId) return
     if (exo.playbackState == Player.STATE_BUFFERING) return
-    val settlingNow = android.os.SystemClock.elapsedRealtime()
-    if (shouldSettleVideoSync(firstFrameAtMs, settlingNow, syncSettledGeneration, loadGeneration)) {
-        syncSettledGeneration = loadGeneration
-        recordPreparation(
-            VideoReadiness.FIRST_FRAME_RENDERED,
-            "sync-settled",
-            "driftMs=${exo.currentPosition - audioPos}",
-            officialVideoId = loadedId,
-        )
-    }
     val drift = exo.currentPosition - audioPos
-    if (inVideoSyncSettling(firstFrameAtMs, settlingNow) && abs(drift) <= SEEK_DRIFT_MS) {
-        setSpeed(exo, speed)
-        return
-    }
     if (abs(drift) > SEEK_DRIFT_MS) {
         if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
         return
     }
-    val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 500f).coerceIn(-0.5f, 0.5f) else 0f
+    val nudge = if (abs(drift) > IGNORE_DRIFT_MS) {
+        (-drift / 1000f).coerceIn(-0.1f, 0.1f)
+    } else {
+        0f
+    }
     setSpeed(exo, speed * (1f + nudge))
 }
 

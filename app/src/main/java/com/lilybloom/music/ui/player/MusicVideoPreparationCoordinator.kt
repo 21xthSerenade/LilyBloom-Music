@@ -127,62 +127,6 @@ internal fun MusicVideoEngine.onPlaybackTransition(
 ) {
     appContext = context.applicationContext
     playbackPlayer = player
-    if (song == null || song.localUri != null || song.isPodcast) {
-        supersedePreparation("no eligible track")
-        return
-    }
-    val identity = videoPreparationIdentity(song)
-    ensurePreparationAllowanceWatcher()
-    if (preparationIdentity == identity && !preparationForeground &&
-        currentPreparationAllowance() == MeteredPreparationAllowance.STOPPED
-    ) {
-        recordPreparation(
-            _preparation.value.readiness,
-            "preparation-metered-stopped",
-            "reason=$reason",
-            sourceVideoId = song.videoId,
-            queueEntryId = song.queueEntryId,
-        )
-        return
-    }
-    if (!shouldStartVideoPreparation(
-            preparationIdentity,
-            identity,
-            preparationJob?.isActive == true,
-            preparationCandidate != null,
-            preparationCandidateUnavailable == identity,
-        )
-    ) {
-        recordPreparation(
-            _preparation.value.readiness,
-            "preparation-idempotent",
-            "reason=$reason",
-            sourceVideoId = song.videoId,
-            queueEntryId = song.queueEntryId,
-        )
-        return
-    }
-    supersedePreparation("track transition")
-    preparationGeneration++
-    val generation = preparationGeneration
-    preparationIdentity = identity
-    preparationSource = song
-    preparationCandidate = null
-    preparationCandidateUnavailable = null
-    preparationForeground = false
-    preparationSuppressedAfterReversal = false
-    if (currentPreparationAllowance() == MeteredPreparationAllowance.STOPPED) {
-        recordPreparation(
-            VideoReadiness.CANCELLED,
-            "preparation-metered-stopped",
-            "reason=$reason",
-            sourceVideoId = song.videoId,
-            queueEntryId = song.queueEntryId,
-            trackGeneration = generation,
-        )
-        return
-    }
-    startCandidateSearch(generation, identity, song, reason)
 }
 
 internal fun MusicVideoEngine.startCandidateSearch(
@@ -269,49 +213,8 @@ internal fun MusicVideoEngine.onPlaybackPlayingChanged(
 ) {
     appContext = context.applicationContext
     playbackPlayer = player
-    if (song != null && preparationIdentity != videoPreparationIdentity(song)) {
-        onPlaybackTransition(context, player, song, reason = -1)
-    }
-    if (!isPlaying) {
-        preparationPausedAtMs = android.os.SystemClock.elapsedRealtime()
-        recordPreparation(
-            _preparation.value.readiness,
-            "audio-paused",
-            "warm downloads reduced",
-        )
-        onPreparationPaused()
-        return
-    }
-    preparationPausedAtMs = 0L
-    recordPreparation(
-        _preparation.value.readiness,
-        "audio-track-start",
-        "positionMs=${player?.currentPosition ?: controller?.currentPosition ?: -1L}",
-    )
-    val candidate = preparationCandidate
-    val identity = preparationIdentity
-    if (candidate != null && identity != null) {
-        continuePreparationAfterCandidate(preparationGeneration, identity, candidate)
-    } else if (identity != null && preparationSource != null &&
-        preparationCandidateUnavailable == null &&
-        currentPreparationAllowance() != MeteredPreparationAllowance.STOPPED
-    ) {
-        startCandidateSearch(
-            preparationGeneration,
-            identity,
-            preparationSource!!,
-            reason = -1,
-        )
-    }
 }
 
-/**
- * Alignment runs beside stream preparation from the moment the
- * candidate is known and the track is playing, so a Video tap usually
- * lands on a measured offset instead of starting the measurement. The
- * measurement itself is the shared single flight a tap joins; failure
- * keeps the best estimate silently, with diagnostics only.
- */
 internal fun MusicVideoEngine.startEagerAlignment(
     generation: Int,
     identity: VideoPreparationIdentity,
@@ -772,63 +675,6 @@ internal fun MusicVideoEngine.stopPreparation(reason: String) {
 }
 
 /** Video tap joins the running session and raises its priority. */
-internal fun MusicVideoEngine.onVideoTap(videoId: String) {
-    val candidate = preparationCandidate
-    val identity = preparationIdentity
-    if (identity == null ||
-        (identity.sourceVideoId != videoId && candidate?.videoId != videoId)
-    ) {
-        return
-    }
-    preparationForeground = true
-    preparationSuppressedAfterReversal = false
-    alignmentTappedVideoId = videoId
-    recordPreparation(
-        _preparation.value.readiness,
-        "video-tap",
-        "join preparation session",
-        officialVideoId = videoId,
-    )
-    if (candidate != null && identity != null &&
-        (candidate.videoId == videoId || identity.sourceVideoId == videoId)
-    ) {
-        continuePreparationAfterCandidate(preparationGeneration, identity, candidate)
-    } else if (identity != null && preparationSource != null &&
-        identity.sourceVideoId == videoId
-    ) {
-        preparationCandidateUnavailable = null
-        startCandidateSearch(preparationGeneration, identity, preparationSource!!, reason = -3)
-    }
-}
+internal fun MusicVideoEngine.onVideoTap(videoId: String) = Unit
 
-/**
- * Audio reversal drops foreground priority. On unmetered or full metered
- * modes bounded warm work continues; Off and head-only stop spending.
- */
-internal fun MusicVideoEngine.onAudioReversal() {
-    preparationForeground = false
-    alignmentTappedVideoId = null
-    val allowance = currentPreparationAllowance()
-    if (allowance != MeteredPreparationAllowance.FULL) {
-        preparationSuppressedAfterReversal = true
-        preparationWarmJob?.cancel()
-        preparationWarmJob = null
-        oneTimeWarmJob?.cancel()
-        oneTimeWarmJob = null
-        alignmentJob?.cancel()
-        alignmentJob = null
-        preparationStreamJob?.cancel()
-        preparationStreamJob = null
-        preparationStreamVideoId = null
-        if (allowance == MeteredPreparationAllowance.STOPPED) {
-            preparationJob?.cancel()
-            preparationJob = null
-        }
-    }
-    recordPreparation(
-        _preparation.value.readiness,
-        "audio-reversal",
-        "foreground preparation reset allowance=$allowance",
-        officialVideoId = preparationCandidate?.videoId,
-    )
-}
+internal fun MusicVideoEngine.onAudioReversal() = Unit

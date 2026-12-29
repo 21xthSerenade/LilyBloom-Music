@@ -22,8 +22,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal fun MusicVideoEngine.load(videoId: String, forceReload: Boolean = false) {
-    if (!forceReload && activatePreparedVideo(videoId)) return
-    oneTimeSongChanged(videoId)
     unload()
     val generation = loadGeneration
     if (videoId in _unavailable.value) _unavailable.value = _unavailable.value - videoId
@@ -133,7 +131,7 @@ internal fun MusicVideoEngine.buildVideoMediaSource(
     val upstream = OkHttpDataSource.Factory(Http.client)
         .setDefaultRequestProperties(stream.headers)
     val progressive = isProgressiveVideoStream(stream)
-    val oneTimeDecision = if (progressive && !foreground) beginOneTime(stream, cap) else null
+    val oneTimeDecision = null
     val mediaItem = MediaItem.Builder().setUri(stream.url)
         .apply {
             if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType)
@@ -148,11 +146,7 @@ internal fun MusicVideoEngine.buildVideoMediaSource(
             stream.url.contains(".mpd") ->
             DashMediaSource.Factory(upstream).createMediaSource(mediaItem)
         else -> ProgressiveMediaSource.Factory(
-            if (foreground) {
-                com.lilybloom.music.playback.ChunkedDataSource.Factory(upstream, CHUNK_BYTES)
-            } else {
-                oneTimeDataSourceFactory(upstream)
-            },
+com.lilybloom.music.playback.ChunkedDataSource.Factory(upstream, CHUNK_BYTES),
         ).createMediaSource(mediaItem)
     }
 }
@@ -290,7 +284,7 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     loadedMime = stream.mimeType
     loadedHeight = stream.height
     decoderName = null
-    val start = audioPositionMs()
+    val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
     triedFormats += "${stream.height}p ${stream.mimeType} profile=${stream.profileId}"
     diag(
         videoId, "decoding",
@@ -305,8 +299,8 @@ internal fun MusicVideoEngine.prepareResolvedStream(
         cap = cap,
     )
     sourceGeneration = generation
-    exo.setMediaSource(source, start + if (foreground) seekLeadMs else 0L)
-    exo.playWhenReady = foreground && audioIsPlaying()
+    exo.setMediaSource(source, start + seekLeadMs)
+    exo.playWhenReady = controller?.isPlaying == true
     recordPreparation(
         VideoReadiness.PREPARING_MEDIA,
         "prepare-start",
@@ -315,13 +309,9 @@ internal fun MusicVideoEngine.prepareResolvedStream(
         cap = cap,
     )
     exo.prepare()
-    if (foreground) {
-        top()?.let { markFrameWhenReady(it, exo) }
-        startSync()
-    } else {
-        warmPreparedRange(stream, cap, force = true)
-        startPreparedRangeFollower(videoId, stream, cap, generation)
-    }
+    lastSeekAt = System.currentTimeMillis()
+    seekStartedAt = lastSeekAt
+    startSync()
     return true
 }
 
@@ -360,7 +350,7 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
         return false
     }
     preparationForeground = true
-    val start = audioPositionMs()
+    val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
     recordPreparation(
         VideoReadiness.BUFFERING,
         "prepared-video-activate",
@@ -468,8 +458,6 @@ internal fun MusicVideoEngine.unload() {
     frameConfirmationJob = null
     loadJob?.cancel()
     loadJob = null
-    preparationWarmJob?.cancel()
-    preparationWarmJob = null
     syncJob?.cancel()
     syncJob = null
     loadedId = null
@@ -486,6 +474,5 @@ internal fun MusicVideoEngine.unload() {
         it.stop()
         it.clearMediaItems()
     }
-    oneTimeUnload()
     while (streams.size > 8) streams.remove(streams.keys.first())
 }

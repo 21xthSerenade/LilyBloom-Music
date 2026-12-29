@@ -20,8 +20,7 @@ internal fun MusicVideoEngine.top(): TextureView? = topSurface()?.view
 internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Unit {
     releaseJob?.cancel()
     surfaces.removeAll { it.view === view }
-    val surface = MusicVideoEngine.Surface(view, priority, ++surfaceGeneration)
-    surfaces += surface
+    surfaces += MusicVideoEngine.Surface(view, priority, ++surfaceGeneration)
     val app = view.context.applicationContext
     if (prefs == null) {
         prefs = app.getSharedPreferences("music_video", Context.MODE_PRIVATE).also { stored ->
@@ -30,29 +29,13 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         }
     }
     val exo = ensurePlayer(app)
-    recordPreparation(
-        if (exo.playbackState == Player.STATE_READY && exo.videoSize.width > 0) {
-            VideoReadiness.READY_TO_RENDER
-        } else {
-            _preparation.value.readiness
-        },
-        "surface-attached",
-        "priority=$priority surfaceGeneration=${surface.generation} available=${view.isAvailable} size=${view.width}x${view.height} state=${exo.playbackState} positionMs=${exo.currentPosition} bufferedMs=${exo.bufferedPosition}",
-    )
     if (top() === view) {
         _frameOn.value = null
         exo.setVideoTextureView(view)
         repaint()
-        markFrameWhenReady(view, exo)
     }
-    val preparedId = loadedId
-    if (preparedId == null || !activatePreparedVideo(preparedId)) refresh()
+    refresh()
     return release@{
-        recordPreparation(
-            _preparation.value.readiness,
-            "surface-detached",
-            "priority=$priority surfaceGeneration=${surface.generation} available=${view.isAvailable}",
-        )
         val wasTop = top() === view
         surfaces.removeAll { it.view === view }
         if (!wasTop) return@release
@@ -61,26 +44,11 @@ internal fun MusicVideoEngine.claim(view: TextureView, priority: Int): () -> Uni
         if (next != null) {
             exo.setVideoTextureView(next)
             repaint()
-            markFrameWhenReady(next, exo)
         } else {
             exo.clearVideoTextureView(view)
             releaseJob = scope.launch {
                 delay(RELEASE_GRACE_MS)
-                if (surfaces.isEmpty()) {
-                    val keepPrepared = preparationCandidate?.videoId == loadedId &&
-                        audioIsPlaying()
-                    if (keepPrepared) {
-                        player?.playWhenReady = false
-                        recordPreparation(
-                            _preparation.value.readiness,
-                            "prepared-video-retained",
-                            "surface released while audio playing",
-                            officialVideoId = loadedId,
-                        )
-                    } else {
-                        unload()
-                    }
-                }
+                if (surfaces.isEmpty()) unload()
             }
         }
     }
@@ -170,16 +138,7 @@ internal fun MusicVideoEngine.markFrameWhenReady(view: TextureView, exo: ExoPlay
     }
 }
 
-internal fun MusicVideoEngine.ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(
-    context,
-    DefaultRenderersFactory(context).setEnableDecoderFallback(true),
-)
-    .setLoadControl(
-        DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 50_000, 500, 1_500)
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build(),
-    )
+internal fun MusicVideoEngine.ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
     .build()
     .apply {
         volume = 0f
@@ -187,16 +146,13 @@ internal fun MusicVideoEngine.ensurePlayer(context: Context): ExoPlayer = player
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .build()
         addListener(playerListener)
-        addAnalyticsListener(analyticsListener)
     }
     .also { player = it }
 
 /** A paused decoder handed a new surface draws nothing until asked to. */
 internal fun MusicVideoEngine.repaint() {
     val exo = player ?: return
-    if (!exo.playWhenReady && exo.playbackState == Player.STATE_READY &&
-        loadedId != null
-    ) {
+    if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE) {
         exo.seekTo(exo.currentPosition)
     }
 }

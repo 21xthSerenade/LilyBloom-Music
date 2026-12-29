@@ -105,31 +105,14 @@ internal fun MusicVideoEngine.wanted(raw: Song?): Song? {
 
 internal fun MusicVideoEngine.refresh(newPlay: Boolean = false, explicitIntent: Boolean = false) {
     val raw = rawWanted()
-    if (explicitIntent && raw != null) {
-        lastWantedId = raw.videoId
-        forgetVerdict(raw.videoId)
-    } else if (newPlay || raw?.videoId != lastWantedId) {
-        if (raw?.videoId != lastWantedId) oneTimeSongChanged(raw?.videoId)
-        lastWantedId = raw?.videoId
-        raw?.let { forgetVerdict(it.videoId) }
-    }
+    if (explicitIntent && raw != null) forgetVerdict(raw.videoId)
     val song = if (surfaces.isEmpty()) null else wanted(raw)
     if (song == null) {
-        val preparedForAudio = preparationCandidate?.videoId == loadedId &&
-            preparationIdentity?.sourceVideoId == (raw?.videoId ?: preparationIdentity?.sourceVideoId)
-        if (!preparedForAudio && (surfaces.isNotEmpty() || raw?.videoId != loadedId)) unload()
+        if (surfaces.isNotEmpty() || wanted(raw)?.videoId != loadedId) unload()
         return
     }
     if (song.videoId == loadedId) {
-        if (shouldReloadSameVideo(
-                playbackState = player?.playbackState,
-                capMatches = capFor(song.videoId) == loadedCap,
-            )
-        ) {
-            load(song.videoId, forceReload = true)
-        } else {
-            startSync()
-        }
+        startSync()
         return
     }
     load(song.videoId)

@@ -29,17 +29,15 @@ class MusicVideoEngineParityTest {
     @Test
     fun `main lifecycle constants locked base and eager buffer stay restored`() {
         val text = engine()
-        assertTrue(text.contains("SEEK_DRIFT_MS = 250L"))
-        assertTrue(text.contains("SYNC_EVERY_MS = 100L"))
-        assertTrue(text.contains("RELEASE_GRACE_MS = 10_000L"))
+        assertTrue(text.contains("SEEK_DRIFT_MS = 450L"))
+        assertTrue(text.contains("SYNC_EVERY_MS = 250L"))
+        assertTrue(text.contains("RELEASE_GRACE_MS = 4_000L"))
         assertFalse(text.contains("FIRST_FRAME_TIMEOUT_MS"))
         assertFalse(text.contains("watchdog", ignoreCase = true))
         assertTrue(text.contains("BASE_VIDEO_HEIGHT = 480"))
         assertFalse(text.contains("AUTO_HEIGHT"))
         assertTrue(text.contains("MINI_HEIGHT = 144"))
-        // Deliberate eager startup policy from a8a37ae3d: playback/rebuffer
-        // thresholds are 500/1_500 ms while min/max buffers stay 15/50 s.
-        assertTrue(text.contains("setBufferDurationsMs(15_000, 50_000, 500, 1_500)"))
+assertFalse(text.contains("setBufferDurationsMs"))
     }
 
     @Test
@@ -67,7 +65,7 @@ class MusicVideoEngineParityTest {
         val text = source(
             "src/main/java/com/lilybloom/music/ui/player/MusicVideoResolve.kt",
         )
-        assertTrue(text.contains("VISIONOS_DELAY_MS = 750L") || engine().contains("VISIONOS_DELAY_MS = 750L"))
+        assertTrue(text.contains("VISIONOS_DELAY_MS = 2_000L") || engine().contains("VISIONOS_DELAY_MS = 2_000L"))
         assertTrue(text.indexOf("withVisionOsFallback") < text.indexOf("StreamResolver.newPipeVideo"))
         assertTrue(text.contains("e.reason !in NEWPIPE_REASONS"))
     }
