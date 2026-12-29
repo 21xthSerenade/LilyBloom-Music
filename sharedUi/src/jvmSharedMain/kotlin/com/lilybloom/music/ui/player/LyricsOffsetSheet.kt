@@ -1,13 +1,14 @@
 package com.lilybloom.music.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
+import kotlin.math.sqrt
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import com.lilybloom.music.ui.components.LilyMotion
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -68,7 +69,6 @@ private val ControlShape = RoundedCornerShape(16.dp)
 private val ScrimColor = Color.Black.copy(alpha = 0.5f)
 private val DrawerMaxWidth = 640.dp
 private const val StepMs = 100
-private const val DismissDragFraction = 0.25f
 
 /** A player drawer for shifting all synced lyrics against the playback clock. */
 @Composable
@@ -80,19 +80,60 @@ internal fun LyricsOffsetSheet(
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     var drag by remember { mutableFloatStateOf(0f) }
+    var rawDrag by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableIntStateOf(0) }
-    val drawerOffset by animateFloatAsState(
-        targetValue = drag,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "lyricsOffsetDrawerOffset",
-    )
-    val scrimAlpha = if (height > 0) {
-        (1f - drawerOffset / height).coerceIn(0f, 1f)
-    } else {
-        1f
+    var dismissing by remember { mutableStateOf(false) }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val entrance = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val velocityTracker = remember { VelocityTracker() }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(height, reduceAnimation) {
+        if (height <= 0) return@LaunchedEffect
+        if (reduceAnimation) entrance.snapTo(0f) else entrance.animateTo(0f, LilyMotion.sheet())
     }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    val sheetHeight = if (height > 0) height.toFloat() else 900f
+    val drawerOffset = entrance.value * sheetHeight + drag
+    val scrimAlpha = (1f - drawerOffset / sheetHeight).coerceIn(0f, 1f)
+    fun dismissSheet(velocity: Float = 0f) {
+        if (dismissing) return
+        dismissing = true
+        settleJob?.cancel()
+        if (reduceAnimation) {
+            onDismiss()
+            return
+        }
+        settleJob = scope.launch {
+            val settle = Animatable(drag)
+            settle.animateTo(
+                targetValue = sheetHeight * (1f - entrance.value),
+                animationSpec = spring(dampingRatio = 1f, stiffness = 300f),
+                initialVelocity = velocity,
+            ) { drag = value }
+            onDismiss()
+        }
+    }
+    fun returnSheet(velocity: Float = 0f) {
+        settleJob?.cancel()
+        if (reduceAnimation) {
+            drag = 0f
+            rawDrag = 0f
+            return
+        }
+        settleJob = scope.launch {
+            val settle = Animatable(drag)
+            settle.animateTo(0f, LilyMotion.sheet(), initialVelocity = velocity) { drag = value }
+            rawDrag = 0f
+        }
+    }
+    fun dismissOnRelease(velocity: Float = 0f) {
+        val projected = drag + velocity * 0.18f
+        if (projected > sheetHeight * 0.32f || velocity > 1_400f) {
+            dismissSheet(velocity)
+        } else {
+            returnSheet(velocity)
+        }
+    }
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val frost = LocalPlayerFrost.current
 
@@ -104,16 +145,11 @@ internal fun LyricsOffsetSheet(
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
-                onClick = onDismiss,
+                onClick = { dismissSheet() },
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        AnimatedVisibility(
-            visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
-        ) {
-            Column(
+        Column(
                 modifier = Modifier
                     .widthIn(max = DrawerMaxWidth)
                     .fillMaxWidth()
@@ -134,17 +170,20 @@ internal fun LyricsOffsetSheet(
                         interactionSource = remember { MutableInteractionSource() },
                         onClick = {},
                     )
-                    .pointerInput(height) {
+                    .pointerInput(height, reduceAnimation) {
                         detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (height > 0 && drag > height * DismissDragFraction) {
-                                    onDismiss()
-                                } else {
-                                    drag = 0f
-                                }
+                            onDragStart = {
+                                settleJob?.cancel()
+                                velocityTracker.resetTracking()
+                                rawDrag = if (drag < 0f) -(drag * drag) / 24f else drag
                             },
-                            onDragCancel = { drag = 0f },
-                        ) { _, delta -> drag = (drag + delta).coerceAtLeast(0f) }
+                            onDragEnd = { dismissOnRelease(velocityTracker.calculateVelocity().y) },
+                            onDragCancel = { returnSheet() },
+                        ) { change, delta ->
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
+                            rawDrag += delta
+                            drag = if (rawDrag >= 0f) rawDrag else -sqrt(-rawDrag * 24f)
+                        }
                     }
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp)
@@ -237,7 +276,6 @@ internal fun LyricsOffsetSheet(
                         }
                         .padding(horizontal = 18.dp, vertical = 9.dp),
                 )
-            }
         }
     }
 }
