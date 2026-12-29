@@ -47,26 +47,6 @@ internal fun AppSettings.setAudioQualityCellularImpl(value: AudioQuality) {
     prefs.edit().putString(KEY_QUALITY_CELLULAR, value.name).apply()
 }
 
-/** Either prompt button dismisses it permanently; the choice lives in Settings. */
-internal fun AppSettings.markVideoQualityPromptSeenImpl() {
-    videoQualityPromptChosen.value = true
-    prefs.edit().putBoolean(KEY_VIDEO_QUALITY_PROMPT_CHOSEN, true).apply()
-}
-
-internal fun AppSettings.setVideoQualityWifiImpl(value: VideoQualityMode) {
-    videoQualityWifi.value = value
-    prefs.edit().putString(KEY_VIDEO_QUALITY_WIFI, value.name).apply()
-}
-
-internal fun AppSettings.setVideoQualityCellularImpl(value: VideoQualityMode) {
-    videoQualityCellular.value = value
-    videoQualityPromptChosen.value = true
-    prefs.edit()
-        .putString(KEY_VIDEO_QUALITY_CELLULAR, value.name)
-        .putBoolean(KEY_VIDEO_QUALITY_PROMPT_CHOSEN, true)
-        .apply()
-}
-
 internal fun AppSettings.setUpgradeLengthSlackSecondsImpl(value: Int) {
     val normalized = value.coerceIn(
         MIN_UPGRADE_LENGTH_SLACK_SECONDS,

@@ -31,12 +31,6 @@ object AppSettings : AppSettingsActions {
 
     val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
 
-    /** Fixed picture preparation mode for each connection. */
-    val videoQualityWifi = MutableStateFlow(VideoQualityMode.HIGH)
-    val videoQualityCellular = MutableStateFlow(VideoQualityMode.OFF)
-
-    /** True once the metered Video quality choice has been made explicitly. */
-    val videoQualityPromptChosen = MutableStateFlow(false)
 
     /** The app-wide proxy. */
     val proxyEnabled = MutableStateFlow(false)

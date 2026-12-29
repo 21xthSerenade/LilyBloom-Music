@@ -23,7 +23,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,9 +59,6 @@ import com.lilybloom.music.ui.components.ListenBrainzTokenAlert
 import com.lilybloom.music.ui.components.ResonanceLoginDialog
 import com.lilybloom.music.ui.components.AppLanguageDialog
 import com.lilybloom.music.ui.components.TranslationLanguageDialog
-import com.lilybloom.music.ui.components.VideoQualityPromptDialog
-import com.lilybloom.music.ui.components.shouldShowVideoQualityPrompt
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.ui.components.LyricsSourcesDialog
 import androidx.compose.ui.unit.IntOffset
 import com.lilybloom.music.data.settings.LibraryViewType
@@ -88,9 +84,6 @@ internal fun RootOverlaysHost(
     showUpdateDialog: Boolean,
     onShowUpdateDialogChange: (Boolean) -> Unit,
     onboardingComplete: Boolean,
-    playerIsPlaying: Boolean,
-    playerHasSong: Boolean,
-    onOpenVideoQualitySettings: () -> Unit,
     updateNotice: AppUpdateChecker.UpdateInfo?,
     hazeState: HazeState,
     showLyricsSources: Boolean,
@@ -270,40 +263,6 @@ internal fun RootOverlaysHost(
         updateNotice?.let { update ->
             UpdateDialogHost(update, hazeState, onClose = { onShowUpdateDialogChange(false) })
         }
-    }
-
-    // One-time metered Video choice on first play, in a dialog window
-    // over whichever screen is active; the song keeps playing behind
-    // the card and Settings can change the saved mode anytime.
-    val videoQualityChosen by AppSettings.videoQualityPromptChosen
-        .collectAsStateWithLifecycle()
-    val meteredConnection by AppSettings.meteredConnection
-        .collectAsStateWithLifecycle()
-    val videoQualityMode by AppSettings.videoQualityCellular
-        .collectAsStateWithLifecycle()
-    var videoQualityPromptShown by remember { mutableStateOf(false) }
-    val videoQualityPromptDue = shouldShowVideoQualityPrompt(
-        chosen = videoQualityChosen,
-        onboardingComplete = onboardingComplete,
-        metered = meteredConnection,
-        isPlaying = playerIsPlaying,
-        hasSong = playerHasSong,
-        updateDialogShown = showUpdateDialog,
-    )
-    LaunchedEffect(videoQualityPromptDue) {
-        if (videoQualityPromptDue) videoQualityPromptShown = true
-    }
-    if (videoQualityPromptShown && !videoQualityChosen &&
-        onboardingComplete && !showUpdateDialog
-    ) {
-        VideoQualityPromptDialog(
-            current = videoQualityMode,
-            onSetUpNow = {
-                AppSettings.markVideoQualityPromptSeen()
-                onOpenVideoQualitySettings()
-            },
-            onLater = { AppSettings.markVideoQualityPromptSeen() },
-        )
     }
 
     if (showLyricsSources) {

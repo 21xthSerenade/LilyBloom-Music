@@ -58,7 +58,6 @@ import com.lilybloom.music.data.settings.BitPerfectMode
 import com.lilybloom.music.data.settings.AutomixPerformanceMode
 import com.lilybloom.music.R
 import com.lilybloom.music.data.settings.AudioQuality
-import com.lilybloom.music.data.settings.VideoQualityMode
 import com.lilybloom.music.data.settings.DownloadQuality
 import com.lilybloom.music.data.settings.DownloadLocation
 import com.lilybloom.music.download.DownloadStoreSaf
@@ -102,8 +101,6 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
-    VIDEO_QUALITY_WIFI(R.string.video_quality_wifi_choice_title),
-    VIDEO_QUALITY_CELLULAR(R.string.video_quality_choice_title),
     DOWNLOAD_QUALITY(R.string.download_quality),
     DOWNLOAD_LOCATION(R.string.download_location),
     AUTOMIX_PERFORMANCE(R.string.automix_performance),
@@ -253,33 +250,6 @@ fun SettingsChoicePage(
                     ),
                 ) { quality ->
                     if (wifi) AppSettings.setAudioQualityWifi(quality) else AppSettings.setAudioQualityCellular(quality)
-                    onChosen()
-                }
-            }
-
-            SettingsChoiceKind.VIDEO_QUALITY_WIFI,
-            SettingsChoiceKind.VIDEO_QUALITY_CELLULAR -> {
-                val wifi = choice == SettingsChoiceKind.VIDEO_QUALITY_WIFI
-                val wifiSelected by AppSettings.videoQualityWifi.collectAsStateWithLifecycle()
-                val cellularSelected by AppSettings.videoQualityCellular.collectAsStateWithLifecycle()
-                val selected = if (wifi) wifiSelected else cellularSelected
-                ChoiceGroup(
-                    options = listOf(
-                        VideoQualityMode.OFF,
-                        VideoQualityMode.DATA_SAVER,
-                        VideoQualityMode.MEDIUM,
-                        VideoQualityMode.HIGH,
-                    ),
-                    selected = selected,
-                    label = { it.localizedLabel() },
-                    detail = { it.localizedDetail() },
-                    footer = stringResource(
-                        if (wifi) R.string.video_quality_wifi_choice_footer
-                        else R.string.video_quality_choice_footer,
-                    ),
-                ) { mode ->
-                    if (wifi) AppSettings.setVideoQualityWifi(mode)
-                    else AppSettings.setVideoQualityCellular(mode)
                     onChosen()
                 }
             }

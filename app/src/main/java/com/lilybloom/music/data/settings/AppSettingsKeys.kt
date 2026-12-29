@@ -7,12 +7,6 @@ internal const val KEY_QUALITY_WIFI = "audio_quality_wifi"
 
 internal const val KEY_QUALITY_CELLULAR = "audio_quality_cellular"
 
-internal const val KEY_VIDEO_QUALITY_WIFI = "video_quality_wifi"
-
-internal const val KEY_VIDEO_QUALITY_CELLULAR = "video_quality_cellular"
-
-internal const val KEY_VIDEO_QUALITY_PROMPT_CHOSEN = "video_quality_prompt_chosen"
-
 internal const val KEY_UPGRADE_LENGTH_SLACK_SECONDS = "upgrade_length_slack_seconds"
 
 internal const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"

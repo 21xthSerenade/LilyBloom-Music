@@ -62,13 +62,6 @@ enum class BitPerfectMode {
     USB_ANDROID,
 }
 
-/** How much picture data may be prepared before a Video tap on metered data. */
-enum class VideoQualityMode {
-    HIGH,
-    MEDIUM,
-    DATA_SAVER,
-    OFF,
-}
 
 /** What to keep when a track is saved to the device. */
 enum class DownloadQuality(
