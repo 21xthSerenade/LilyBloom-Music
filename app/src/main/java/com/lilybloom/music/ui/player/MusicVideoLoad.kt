@@ -21,8 +21,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal fun MusicVideoEngine.load(videoId: String) {
-    if (activatePreparedVideo(videoId)) return
+internal fun MusicVideoEngine.load(videoId: String, forceReload: Boolean = false) {
+    if (!forceReload && activatePreparedVideo(videoId)) return
     oneTimeSongChanged(videoId)
     unload()
     val generation = loadGeneration
@@ -323,14 +323,34 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     return true
 }
 
+internal fun canReusePreparedVideo(
+    loadedId: String?,
+    videoId: String,
+    hasLoadedStream: Boolean,
+    sameGeneration: Boolean,
+    playbackState: Int,
+    loadedCap: Int,
+    requestedCap: Int,
+): Boolean =
+    loadedId == videoId &&
+        hasLoadedStream &&
+        sameGeneration &&
+        playbackState != androidx.media3.common.Player.STATE_IDLE &&
+        playbackState != androidx.media3.common.Player.STATE_ENDED &&
+        loadedCap == requestedCap
+
 /** Tap/surface activation reuses the prepared source instead of resolving again. */
 internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     val exo = player ?: return false
-    if (loadedId != videoId || loadedStream == null || sourceGeneration != loadGeneration) {
-        return false
-    }
-    if (exo.playbackState == androidx.media3.common.Player.STATE_IDLE ||
-        exo.playbackState == androidx.media3.common.Player.STATE_ENDED
+    if (!canReusePreparedVideo(
+            loadedId = loadedId,
+            videoId = videoId,
+            hasLoadedStream = loadedStream != null,
+            sameGeneration = sourceGeneration == loadGeneration,
+            playbackState = exo.playbackState,
+            loadedCap = loadedCap,
+            requestedCap = capFor(videoId),
+        )
     ) {
         return false
     }
@@ -473,7 +493,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                     )
                     // Cached heights stay: the step-down load joins the
                     // held stream instead of resolving again.
-                    load(videoId)
+                    load(videoId, forceReload = true)
                     return@launch
                 }
                 WatchdogAction.RetryFresh -> {
@@ -484,7 +504,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                         about = videoId,
                     )
                     streams.remove(videoId to loadedCap)
-                    load(videoId)
+                    load(videoId, forceReload = true)
                     return@launch
                 }
                 WatchdogAction.GiveUp -> {

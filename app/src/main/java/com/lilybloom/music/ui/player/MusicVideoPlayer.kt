@@ -380,7 +380,7 @@ object MusicVideoEngine {
                 if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
                     TrackLog.w(TAG, "video: $profile refused; asking the next client", about = id)
                     InnerTubeXResolver.onVideoRefused()
-                    load(id)
+                    load(id, forceReload = true)
                     return
                 }
             }
@@ -388,7 +388,7 @@ object MusicVideoEngine {
             if (nextCap != null && (stepDown[id] ?: Int.MAX_VALUE) > nextCap) {
                 stepDown[id] = nextCap
                 TrackLog.w(TAG, "video: stepping down to ${nextCap}p", about = id)
-                load(id)
+                load(id, forceReload = true)
                 return
             }
             giveUp(id)
@@ -421,7 +421,7 @@ object MusicVideoEngine {
         val id = loadedId ?: return
         removeStreams(id)
         stepDown.remove(id)
-        load(id)
+        load(id, forceReload = true)
     }
 
     /** Narrower than this is a cover held still, not a picture worth showing. */
