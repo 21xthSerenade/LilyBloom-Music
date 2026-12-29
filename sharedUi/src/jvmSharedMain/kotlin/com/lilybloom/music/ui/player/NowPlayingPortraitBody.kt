@@ -260,12 +260,16 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                 )
                 if (!videoMode || squareVideo) return@with square
                 val videoInset = 8.dp.roundToPx()
-                val videoWidth = (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInset * 2
+                val videoWidth = minOf(
+                    (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInset * 2,
+                    fullArt.roundToPx() + 40.dp.roundToPx(),
+                )
                 val height = videoWidth.toFloat()
                 val video = Rect(
                     offset = Offset(
-                        -((playerBounds.width - boxWidthPx) / 2f) + videoInset,
-                        square.center.y - height / 2f,
+                        -((playerBounds.width - boxWidthPx) / 2f) +
+                            ((playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoWidth) / 2f,
+                        square.center.y - height / 2f - 10.dp.roundToPx(),
                     ),
                     size = Size(videoWidth.toFloat(), height),
                 )
@@ -438,7 +442,10 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
             if (videoMode) {
                 WhileShown({ !collapsePastHalf && !docking() }) {
                     val videoInsetPx = with(density) { 8.dp.roundToPx() }
-                    val videoWidthPx = (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInsetPx * 2
+                    val videoWidthPx = minOf(
+                        (playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoInsetPx * 2,
+                        with(density) { fullArt.roundToPx() + 40.dp.roundToPx() },
+                    )
                     Box(
                         modifier = Modifier
                             .offset {
@@ -450,8 +457,11 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                     )
                                 }
                                 val height = videoWidthPx
-                                val centre = (artTop() + artSize() / 2).roundToPx()
-                                IntOffset(-boxLeftPx + videoInsetPx, centre - height / 2)
+                                val centre = (artTop() + artSize() / 2).roundToPx() -
+                                    with(density) { 10.dp.roundToPx() }
+                                val left = -boxLeftPx +
+                                    ((playerBounds.width.takeIf { it > 0 } ?: boxWidthPx) - videoWidthPx) / 2
+                                IntOffset(left, centre - height / 2)
                             }
                             .layout { measurable, _ ->
                                 val width = if (squareVideo) artSize().roundToPx() else videoWidthPx
