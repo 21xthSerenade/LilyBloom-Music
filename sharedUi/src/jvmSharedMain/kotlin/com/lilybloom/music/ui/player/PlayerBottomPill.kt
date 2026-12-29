@@ -102,8 +102,7 @@ private fun Pill(
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
+            .playerGlassSurface()
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.82f,
