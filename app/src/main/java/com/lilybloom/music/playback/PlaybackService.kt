@@ -36,9 +36,6 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.haptics.hapticsFor
 import com.lilybloom.music.lockscreen.AmbientFullScreen
 import com.lilybloom.music.wear.WearBridge
-import com.lilybloom.music.ui.player.MusicVideoEngine
-import com.lilybloom.music.ui.player.onPreparationTrimMemory
-import com.lilybloom.music.ui.player.stopPreparation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -481,13 +478,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        MusicVideoEngine.onPreparationTrimMemory(level)
-    }
-
     override fun onDestroy() {
-        MusicVideoEngine.stopPreparation("playback service destroyed")
         destroyService()
         super.onDestroy()
     }

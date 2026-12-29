@@ -9,9 +9,7 @@ import com.lilybloom.music.data.model.withVideoArtworkHierarchy
 import com.lilybloom.music.playback.canReturnToOriginal
 import com.lilybloom.music.playback.queueEntriesProveMismatch
 import com.lilybloom.music.playback.swapToVersion
-import com.lilybloom.music.ui.player.MusicVideoEngine
 import com.lilybloom.music.ui.player.PlayerSurface
-import com.lilybloom.music.ui.player.onAudioReversal
 
 internal fun LilyBloomAppState.songMenuToggleVersion(
     song: Song,
@@ -75,7 +73,6 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                     pendingVersionIsVideo != toVideo && reversalOriginal != null
                 if (!canReverse) return@toggle
                 playbackActions.cancelPendingVersionResolve(keepSong = song)
-                if (!toVideo) MusicVideoEngine.onAudioReversal()
                 // Playback already holds the asked rendition; cancelling
                 // the pending swap is the whole reversal.
                 if (song.isVideo == toVideo) return@toggle

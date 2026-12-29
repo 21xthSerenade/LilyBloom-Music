@@ -11,7 +11,6 @@ import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.sources.SourceStream
 import com.lilybloom.music.playback.smart.VersionAudioAligner
-import com.lilybloom.music.ui.player.MusicVideoEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -212,14 +211,7 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
         var landedOffsetMs = 0L
 
         fun recordAlignment(stage: String, detail: String) {
-            MusicVideoEngine.recordPreparation(
-                MusicVideoEngine.preparation.value.readiness,
-                stage,
-                detail,
-                officialVideoId = targetSong.videoId,
-                sourceVideoId = sourceSong.videoId,
-                queueEntryId = stampedTarget.queueEntryId,
-            )
+            TrackLog.d("MusicVideo", "$stage $detail", about = targetSong.videoId)
         }
 
         // A measurement that landed during the fade was seen by the
@@ -269,14 +261,8 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
             val startPosition = activePlayer.currentPosition
             when {
                 backgroundAlignment -> {
-                    // Join the eager measurement if it is already
-                    // running; land on the best estimate now and let
-                    // the watcher correct this same swap when it lands.
-                    val eagerRunning = MusicVideoEngine.alignmentPair ==
-                        (sourceSong.videoId to targetSong.videoId) &&
-                        MusicVideoEngine.alignmentJob?.isActive == true
+                    val eagerRunning = false
                     val deferred = measureVersionAlignmentAsync(sourceSong, targetSong)
-                    MusicVideoEngine.alignmentDiagnostics.onFallback()
                     recordAlignment(
                         "alignment-fallback-pending",
                         "joinedEager=$eagerRunning bestEstimateOffsetMs=0",

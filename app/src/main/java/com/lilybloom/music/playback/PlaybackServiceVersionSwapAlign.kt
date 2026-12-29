@@ -13,7 +13,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.lilybloom.music.ui.player.MusicVideoEngine
 
 /**
  * Joins the shared single-flight measurement: eager preparation may
@@ -92,22 +91,9 @@ internal fun PlaybackService.watchAlignmentCorrection(
             null
         }
         fun record(stage: String, detail: String) {
-            MusicVideoEngine.recordPreparation(
-                MusicVideoEngine.preparation.value.readiness,
-                stage,
-                detail,
-                officialVideoId = targetSong.videoId,
-                sourceVideoId = sourceSong.videoId,
-                queueEntryId = targetQueueEntryId,
-            )
+            TrackLog.d("MusicVideo", "$stage $detail", about = targetSong.videoId)
         }
         if (measured == null) {
-            // Eager preparation counts its own outcome; count here only
-            // when no eager watcher is running for the pair.
-            if (countOutcome) {
-                MusicVideoEngine.alignmentDiagnostics.onFailed()
-                MusicVideoEngine.alignmentDiagnostics.onFallback()
-            }
             record(
                 "alignment-failed-fallback",
                 "active swap keeps best estimate offsetMs=${state.effectiveOffsetMs}",
@@ -115,9 +101,6 @@ internal fun PlaybackService.watchAlignmentCorrection(
             return@launch
         }
         state.measuredOffsetMs = measured
-        if (countOutcome) {
-            MusicVideoEngine.alignmentDiagnostics.onReady(beforeTap = false)
-        }
         val applied = state.appliedOffsetMs
         if (applied == null) {
             record(
@@ -157,7 +140,6 @@ internal fun PlaybackService.watchAlignmentCorrection(
             )
             return@launch
         }
-        MusicVideoEngine.alignmentDiagnostics.onAppliedToActiveSwap()
         if (target < -1_000L) {
             // The swap landed before the target content begins: hold it
             // at its first frame until the musical boundary, instead of
@@ -207,10 +189,6 @@ internal fun PlaybackService.adoptPlayerForVersionSwap(outgoing: ExoPlayer, inco
 
     player = incoming
     spare = outgoing
-    // The picture engine must never keep reading the outgoing deck,
-    // which is stopped and cleared below.
-    MusicVideoEngine.playbackPlayer = incoming
-
     val heldFilter = activeFilter
     activeFilter = spareFilter
     spareFilter = heldFilter

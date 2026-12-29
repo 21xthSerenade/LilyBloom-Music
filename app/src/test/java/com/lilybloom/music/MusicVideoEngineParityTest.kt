@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Guards the restored main and upstream video engine behavior. */
+/** Guards the clean upstream engine and LilyBloom Auto policy. */
 class MusicVideoEngineParityTest {
     private fun source(path: String): String {
         val root = File(".").canonicalFile
@@ -13,83 +13,53 @@ class MusicVideoEngineParityTest {
         return if (direct.exists()) direct.readText() else File(root, "app/$path").readText()
     }
 
-    private fun engine(): String = listOf(
-        "MusicVideoPlayer.kt",
-        "MusicVideoPolicy.kt",
-        "MusicVideoResolve.kt",
-        "MusicVideoLoad.kt",
-        "MusicVideoOneTimeCache.kt",
-        "MusicVideoSurface.kt",
-        "MusicVideoSurfaceEngine.kt",
-        "MusicVideoSync.kt",
-    ).joinToString("\n") {
-        source("src/main/java/com/lilybloom/music/ui/player/$it")
-    }
+    private fun engine(): String = source(
+        "src/main/java/com/lilybloom/music/ui/player/MusicVideoPlayer.kt",
+    )
 
     @Test
-    fun `main lifecycle constants locked base and eager buffer stay restored`() {
+    fun `upstream lifecycle and sync stay intact`() {
         val text = engine()
         assertTrue(text.contains("SEEK_DRIFT_MS = 450L"))
         assertTrue(text.contains("SYNC_EVERY_MS = 250L"))
+        assertTrue(text.contains("SEEK_COOLDOWN_MS = 1_500L"))
         assertTrue(text.contains("RELEASE_GRACE_MS = 4_000L"))
-        assertFalse(text.contains("FIRST_FRAME_TIMEOUT_MS"))
+        assertTrue(text.contains("VISIONOS_DELAY_MS = 2_000L"))
         assertFalse(text.contains("watchdog", ignoreCase = true))
-        assertTrue(text.contains("BASE_VIDEO_HEIGHT = 480"))
-        assertFalse(text.contains("AUTO_HEIGHT"))
-        assertTrue(text.contains("MINI_HEIGHT = 144"))
-assertFalse(text.contains("setBufferDurationsMs"))
+        assertFalse(text.contains("setBufferDurationsMs"))
     }
 
     @Test
-    fun `feature only budget probe race and surface gate stay removed`() {
+    fun `auto stays locked at 480`() {
         val text = engine()
+        assertTrue(text.contains("AUTO_HEIGHT = 480"))
+        assertFalse(text.contains("AUTO_HEIGHT = 1080"))
+    }
+
+    @Test
+    fun `old preparation layers stay deleted`() {
+        val root = File(".").canonicalFile
+        val playerDir = listOf(
+            File(root, "src/main/java/com/lilybloom/music/ui/player"),
+            File(root, "app/src/main/java/com/lilybloom/music/ui/player"),
+        ).first { it.exists() }
         listOf(
-            "adaptiveInitialVideoCap",
-            "scheduleAdaptiveQualityUpgrade",
-            "qualityUpgradeJob",
-            "VideoPrefetch",
-            "frameEpoch",
-            "retainedVisual",
-            "PLAY_BUDGET_MS",
-            "probeVideo",
-            "streamFitsCap",
-            "surfaceAvailable",
-            "VideoLifecyclePolicy",
-            "MusicVideoCache",
-            "NEWPIPE_DELAY_MS",
-        ).forEach { assertFalse(it, text.contains(it)) }
+            "MusicVideoLoad.kt",
+            "MusicVideoOneTimeCache.kt",
+            "MusicVideoPolicy.kt",
+            "MusicVideoPreparation.kt",
+            "MusicVideoPreparationCoordinator.kt",
+            "MusicVideoResolve.kt",
+            "MusicVideoSurfaceEngine.kt",
+            "MusicVideoSync.kt",
+        ).forEach { assertFalse(it, File(playerDir, it).exists()) }
     }
 
-    @Test
-    fun `upstream fallback order stays sequential after innerTubeX`() {
-        val text = source(
-            "src/main/java/com/lilybloom/music/ui/player/MusicVideoResolve.kt",
-        )
-        assertTrue(text.contains("VISIONOS_DELAY_MS = 2_000L") || engine().contains("VISIONOS_DELAY_MS = 2_000L"))
-        assertTrue(text.indexOf("withVisionOsFallback") < text.indexOf("StreamResolver.newPipeVideo"))
-        assertTrue(text.contains("e.reason !in NEWPIPE_REASONS"))
-    }
-
-    @Test
-    fun `resolver keeps upstream video hints without webm ban`() {
-        val text = source(
-            "../shared/src/jvmSharedMain/kotlin/com/lilybloom/music/data/innertube/InnerTubeXResolver.kt",
-        )
-        assertTrue(
-            text.contains(
-                "withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true)",
-            ),
-        )
-        assertFalse(text.contains("allowWebmVideo"))
-        assertFalse(text.contains("allowProgressive = true"))
-    }
     @Test
     fun `buffering returns before any drift seek`() {
-        val sync = source(
-            "src/main/java/com/lilybloom/music/ui/player/MusicVideoSync.kt",
-        )
-        val buffering = sync.indexOf("Player.STATE_BUFFERING) return")
-        val driftSeek = sync.indexOf("abs(drift) > SEEK_DRIFT_MS")
+        val text = engine()
+        val buffering = text.indexOf("Player.STATE_BUFFERING) return")
+        val driftSeek = text.indexOf("abs(drift) > SEEK_DRIFT_MS")
         assertTrue(buffering in 0 until driftSeek)
     }
 }

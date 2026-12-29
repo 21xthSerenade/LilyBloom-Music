@@ -23,12 +23,8 @@ import com.lilybloom.music.data.VideoResolveResult
 import com.lilybloom.music.data.YtMusicRepository
 import com.lilybloom.music.ui.player.PlayerSurface
 import com.lilybloom.music.ui.player.MusicVideoEngine
-import com.lilybloom.music.ui.player.clearOfficialCandidateUnavailable
-import com.lilybloom.music.ui.player.onAudioReversal
-import com.lilybloom.music.ui.player.onVideoTap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.lilybloom.music.ui.player.isOfficialCandidateUnavailable
 
 /** The audio/video version switch: resolving and applying the other rendition. */
 internal fun PlaybackActions.clearPendingVersion() {
@@ -241,7 +237,6 @@ internal suspend fun PlaybackActions.switchToVideo(
     // resolve fresh once. The gate only applies to automatic paths.
     if (!song.isOwnVideoItem()) {
         YtMusicRepository.clearVideoVersionMissing(song.videoId)
-        MusicVideoEngine.clearOfficialCandidateUnavailable(song.videoId, song.queueEntryId)
         missingVersions -= song.videoId
     }
     val resumeAfterResolution = pauseWhileResolving && c.playWhenReady
@@ -359,7 +354,6 @@ internal fun PlaybackActions.selectGlassVersion(
     origin: PlayerSurface = PlayerSurface.GlassStage,
 ) {
     val current = player.song ?: displayed
-    if (toVideo) MusicVideoEngine.onVideoTap(displayed.videoId)
     when (
         versionTapAction(
             toVideo = toVideo,
@@ -402,7 +396,6 @@ internal fun PlaybackActions.selectGlassVersion(
                 return
             }
             cancelPendingVersionResolve(keepSong = current)
-            if (!toVideo) MusicVideoEngine.onAudioReversal()
             // Playback still holds the asked version; cancelling the
             // pending swap is the whole reversal, in this one tap.
             if (current.isVideo == toVideo) return
