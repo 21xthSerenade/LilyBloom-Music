@@ -51,7 +51,7 @@ jobs:
           timeout 180 ./tinydroid \
             --no-stats --net --locale id-ID --size 1080x2400 --dpi 420 \
             --app "$GITHUB_WORKSPACE/$APK" \
-            --script 'app com.lilybloom.music; until MainActivity 30000; wait 10000; shot ../home.png; views; wait 10000; shot ../home-25s.png; mem' \
+            --script 'wait 3000; tap 412 915; until MainActivity 30000; wait 10000; shot ../home.png; views; wait 10000; shot ../home-25s.png; mem' \
             --log 3 2>&1 | tee ../tinydroid.log
       - name: Upload TinyDroid evidence
         if: always()
