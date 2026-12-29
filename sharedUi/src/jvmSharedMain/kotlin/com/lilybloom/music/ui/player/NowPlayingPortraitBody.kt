@@ -572,7 +572,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                     )
                                 },
                         )
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = seekCueVisible,
                             enter = fadeIn(tween(120)) + scaleIn(tween(120), initialScale = 0.85f),
                             exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.9f),
