@@ -34,12 +34,12 @@ object MusicVideoEngine {
     internal const val TAG = "MusicVideo"
 
     /** Past this the picture jumps to the audio; under it, its rate is nudged. */
-    internal const val SEEK_DRIFT_MS = 900L
+    internal const val SEEK_DRIFT_MS = 350L
     internal const val IGNORE_DRIFT_MS = 25L
-    internal const val SYNC_EVERY_MS = 250L
+    internal const val SYNC_EVERY_MS = 100L
 
     /** No second seek inside this, while the first is still landing. */
-    internal const val SEEK_COOLDOWN_MS = 1_500L
+    internal const val SEEK_COOLDOWN_MS = 500L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     internal const val RELEASE_GRACE_MS = 10_000L
@@ -387,7 +387,7 @@ object MusicVideoEngine {
             }
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
+                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 600L)
                 seekStartedAt = 0L
             }
         }

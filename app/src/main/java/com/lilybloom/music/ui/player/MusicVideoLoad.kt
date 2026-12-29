@@ -313,8 +313,6 @@ internal fun MusicVideoEngine.prepareResolvedStream(
     if (foreground) {
         top()?.let { markFrameWhenReady(it, exo) }
         startWatchdog(videoId, generation)
-        lastSeekAt = System.currentTimeMillis()
-        seekStartedAt = lastSeekAt
         startSync()
     } else {
         warmPreparedRange(stream, cap, force = true)

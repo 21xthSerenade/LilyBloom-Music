@@ -9,7 +9,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-internal const val VIDEO_SYNC_SETTLING_MS = 750L
+internal const val VIDEO_SYNC_SETTLING_MS = 250L
 
 internal fun shouldSettleVideoSync(
     firstFrameAtMs: Long,
@@ -74,7 +74,7 @@ internal fun MusicVideoEngine.sync() {
         )
     }
     val drift = exo.currentPosition - audioPos
-    if (inVideoSyncSettling(firstFrameAtMs, settlingNow) && abs(drift) <= 2_500L) {
+    if (inVideoSyncSettling(firstFrameAtMs, settlingNow) && abs(drift) <= SEEK_DRIFT_MS) {
         setSpeed(exo, speed)
         return
     }
@@ -82,7 +82,7 @@ internal fun MusicVideoEngine.sync() {
         if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
         return
     }
-    val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
+    val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.25f, 0.25f) else 0f
     setSpeed(exo, speed * (1f + nudge))
 }
 
