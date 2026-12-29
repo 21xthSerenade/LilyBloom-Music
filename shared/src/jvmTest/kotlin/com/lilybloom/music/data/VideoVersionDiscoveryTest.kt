@@ -386,6 +386,90 @@ class VideoVersionDiscoveryTest {
     }
 
     @Test
+    fun romanizedAudioMatchesLocalizedLongOmvTitle() {
+        val romanizedAudio = yoasobiAudio.copy(
+            videoId = "tabunAudio",
+            title = "Tabun",
+            artist = "YOASOBI",
+            durationText = "4:17",
+            albumName = "THE BOOK",
+        )
+        val mv = candidate(
+            "tabunMv",
+            "たぶん (YOASOBI 5th ANNIVERSARY DOME LIVE 2024 “超現実”) - Haven't",
+            artist = "Yoasobi",
+            duration = "4:24",
+            viewCount = 176_000_000L,
+        )
+        val cover = candidate(
+            "tabunCover",
+            "YOASOBI - Tabun たぶん - Moonatics Cover",
+            artist = "Moonatics",
+            duration = "4:18",
+            viewCount = 101_000L,
+        )
+
+        val match = bestOfficialVideo(
+            listOf(cover, mv),
+            videoTargetOf(romanizedAudio),
+        )
+
+        assertEquals("tabunMv", match?.videoId)
+    }
+
+    @Test
+    fun romanizedAudioMatchesPairedLocalizedLongOmvWithoutViews() {
+        val romanizedAudio = yoasobiAudio.copy(
+            videoId = "harukaAudio",
+            title = "Haruka",
+            artist = "YOASOBI",
+            durationText = "4:03",
+            albumName = "THE BOOK",
+        )
+        val pair = candidate(
+            "harukaMv",
+            "はるか (YOASOBI DOME LIVE 2024) - Far Away",
+            artist = "Yoasobi",
+            duration = "4:10",
+            viewCount = null,
+        )
+
+        val selection = selectVideoVersion(
+            pair,
+            emptyList(),
+            videoTargetOf(romanizedAudio),
+        )
+
+        assertEquals("harukaMv", selection?.song?.videoId)
+        assertEquals("pair", selection?.source)
+    }
+
+    @Test
+    fun localizedLongTitleWithDifferentContextTitleStaysRejected() {
+        val romanizedAudio = yoasobiAudio.copy(
+            videoId = "tabunAudio",
+            title = "Tabun",
+            artist = "YOASOBI",
+            durationText = "4:17",
+            albumName = "THE BOOK",
+        )
+        val otherMv = candidate(
+            "otherMv",
+            "はるか (YOASOBI DOME LIVE 2024) - Far Away",
+            artist = "Yoasobi",
+            duration = "4:20",
+            viewCount = 176_000_000L,
+        )
+
+        assertNull(
+            bestOfficialVideo(
+                listOf(otherMv),
+                videoTargetOf(romanizedAudio),
+            ),
+        )
+    }
+
+    @Test
     fun yoasobiGeneratedLabelAudioPairsOfficialArtistChannelMv() {
         // Drift past the credit-override window, so only the
         // generated-credit waiver can pair these rows.

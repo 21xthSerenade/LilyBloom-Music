@@ -524,11 +524,32 @@ private fun isPairedLiveAsideOmv(
         val got = TrackMatcher.parseTitle(title, candidate.artist)
         val versionsMatch = wanted.versions.all { it in got.versions } &&
             (got.versions - wanted.versions).all { it == "live" }
-        versionsMatch &&
-            (got.core == wanted.core ||
-                TrackMatcher.romajiOf(got.core) == TrackMatcher.romajiOf(wanted.core) ||
-                TrackMatcher.isTranslationMatch(wanted, got))
+        versionsMatch && titleIdentityMatches(wanted, got)
     }
+}
+
+/**
+ * Exact title identity, including a localized long title whose
+ * original title was filed as context beside a translated suffix.
+ * Context only counts as the whole wanted core, never a substring.
+ */
+private fun titleIdentityMatches(
+    wanted: TrackMatcher.TitleParts,
+    got: TrackMatcher.TitleParts,
+): Boolean {
+    if (got.core == wanted.core ||
+        TrackMatcher.romajiOf(got.core) == TrackMatcher.romajiOf(wanted.core) ||
+        TrackMatcher.isTranslationMatch(wanted, got)
+    ) return true
+    fun contextMatches(core: String, context: Set<String>): Boolean {
+        if (core.isBlank() || context.isEmpty()) return false
+        val forms = context + context.joinToString("")
+        return forms.any { form ->
+            form == core || TrackMatcher.romajiOf(form) == TrackMatcher.romajiOf(core)
+        }
+    }
+    return contextMatches(wanted.core, got.context) ||
+        contextMatches(got.core, wanted.context)
 }
 
 /** Drift a dominant MV may carry: visual intros and credits, video only. */
@@ -612,10 +633,7 @@ private fun isDominantLivePackagedOmv(
     if (views < 1_000_000L) return false
     if (!TrackMatcher.sharesArtist(target.artist, candidate.artist)) return false
     val coreMatches = listOf(matchable(candidate).title, candidate.title).any { title ->
-        val got = TrackMatcher.parseTitle(title, candidate.artist)
-        got.core == wanted.core ||
-            TrackMatcher.romajiOf(got.core) == TrackMatcher.romajiOf(wanted.core) ||
-            TrackMatcher.isTranslationMatch(wanted, got)
+        titleIdentityMatches(wanted, TrackMatcher.parseTitle(title, candidate.artist))
     }
     if (!coreMatches) return false
     val drift = driftSecOf(candidate, target) ?: return false
@@ -646,10 +664,7 @@ private fun exactTitleAndArtist(
                 (candidate.viewCount ?: 0L) >= 1_000_000L &&
                 wanted.versions.all { it in got.versions } &&
                 (got.versions - wanted.versions).all { it == "live" })
-        versionsMatch &&
-            (got.core == wanted.core ||
-                TrackMatcher.romajiOf(got.core) == TrackMatcher.romajiOf(wanted.core) ||
-                TrackMatcher.isTranslationMatch(wanted, got))
+        versionsMatch && titleIdentityMatches(wanted, got)
     }
 }
 
@@ -980,8 +995,8 @@ private fun officialChannelMatch(
             val got = listOf(matchable(candidate).title, candidate.title)
                 .map { TrackMatcher.parseTitle(it, candidate.artist) }
                 .firstOrNull {
-                    (it.core == wanted.core || it.core.contains(wanted.core) ||
-                        TrackMatcher.romajiOf(it.core) == TrackMatcher.romajiOf(wanted.core)) &&
+                    (it.core.contains(wanted.core) ||
+                        titleIdentityMatches(wanted, it)) &&
                         (it.versions == wanted.versions ||
                             (candidate.isOfficialMusicVideo &&
                                 (candidate.viewCount ?: 0L) >= 1_000_000L &&
