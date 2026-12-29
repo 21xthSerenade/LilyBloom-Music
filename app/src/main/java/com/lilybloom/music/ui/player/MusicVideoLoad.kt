@@ -524,12 +524,24 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                     return@launch
                 }
                 WatchdogAction.GiveUp -> {
+                    // BitChord parity: slow first frame is not a verdict.
+                    // Keep artwork and spinner, then restart the ladder
+                    // while this surface still wants the picture.
                     TrackLog.w(
                         TAG,
-                        "video: no first frame after retry; showing artwork",
+                        "video: no first frame after ladder; waiting and retrying",
                         about = videoId,
                     )
-                    giveUp(videoId)
+                    delay(5_000L)
+                    if (generation != loadGeneration || loadedId != videoId ||
+                        surfaces.isEmpty() || _shownVideoId.value == videoId
+                    ) {
+                        return@launch
+                    }
+                    watchdogRetried.remove(videoId)
+                    stepDown.remove(videoId)
+                    streams.remove(videoId to loadedCap)
+                    load(videoId, forceReload = true)
                     return@launch
                 }
             }
