@@ -656,6 +656,8 @@
     <string name="top_album">Топ-альбом</string>
     <string name="top_artist">Топ-исполнитель</string>
     <string name="top_genre">Топ-жанр</string>
+    <string name="replay_habits">Привычки</string>
+    <string name="replay_summary">Итоги</string>
     <string name="top_song">Топ-песня</string>
     <string name="when_you_listen_the_most">Когда вы слушаете больше всего</string>
     <string name="your_biggest_day">Ваш самый насыщенный день: %1$s</string>

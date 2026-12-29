@@ -626,6 +626,8 @@
     <string name="top_album">อัลบั้มยอดนิยม</string>
     <string name="top_artist">ศิลปินยอดนิยม</string>
     <string name="top_genre">แนวเพลงยอดนิยม</string>
+    <string name="replay_habits">นิสัย</string>
+    <string name="replay_summary">สรุป</string>
     <string name="top_song">เพลงยอดนิยม</string>
     <string name="when_you_listen_the_most">ช่วงเวลาที่คุณฟังมากที่สุด</string>
     <string name="your_biggest_day">วันที่คุณฟังมากที่สุด: %1$s</string>

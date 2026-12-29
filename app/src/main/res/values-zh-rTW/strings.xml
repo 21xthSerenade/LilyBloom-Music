@@ -598,6 +598,8 @@
     <string name="top_album">熱門專輯</string>
     <string name="top_artist">熱門藝人</string>
     <string name="top_genre">熱門流派</string>
+    <string name="replay_habits">習慣</string>
+    <string name="replay_summary">摘要</string>
     <string name="top_song">熱門歌曲</string>
     <string name="when_you_listen_the_most">你最常收聽的時段</string>
     <string name="your_biggest_day">你收聽最多的一天：%1$s</string>

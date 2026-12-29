@@ -835,6 +835,8 @@
     <string name="top_album">상위 앨범</string>
     <string name="top_artist">상위 아티스트</string>
     <string name="top_genre">상위 장르</string>
+    <string name="replay_habits">습관</string>
+    <string name="replay_summary">요약</string>
     <string name="top_song">상위 음악</string>
     <string name="when_you_listen_the_most">가장 자주 들은 시간대</string>
     <string name="your_biggest_day">가장 오래 들은 날: %1$s</string>

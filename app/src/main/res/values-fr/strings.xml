@@ -630,6 +630,8 @@
     <string name="top_album">Meilleur album</string>
     <string name="top_artist">Meilleur artiste</string>
     <string name="top_genre">Meilleur genre</string>
+    <string name="replay_habits">Habitudes</string>
+    <string name="replay_summary">Résumé</string>
     <string name="top_song">Meilleure chanson</string>
     <string name="when_you_listen_the_most">Quand vous écoutez le plus</string>
     <string name="your_biggest_day">Votre plus grosse journée : %1$s</string>

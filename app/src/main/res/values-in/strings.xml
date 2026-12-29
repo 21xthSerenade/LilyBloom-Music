@@ -606,6 +606,8 @@
     <string name="top_album">Album teratas</string>
     <string name="top_artist">Artis teratas</string>
     <string name="top_genre">Genre teratas</string>
+    <string name="replay_habits">Kebiasaan</string>
+    <string name="replay_summary">Ringkasan</string>
     <string name="top_song">Lagu teratas</string>
     <string name="when_you_listen_the_most">Saat Anda paling banyak mendengarkan</string>
     <string name="your_biggest_day">Hari terbesar Anda: %1$s</string>

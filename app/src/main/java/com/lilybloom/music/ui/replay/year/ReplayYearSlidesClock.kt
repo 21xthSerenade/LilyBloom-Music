@@ -226,7 +226,7 @@ internal fun ColumnScope.ArtistReveal(year: ReplayYear, accent: Color, confetti:
     )
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        StoryChip("#1 artist", SfIcons.Heart, reduceMotion = clock.reduceMotion, seed = 131)
+        StoryChip("#1 · ${stringResource(R.string.top_artist)}", SfIcons.Heart, reduceMotion = clock.reduceMotion, seed = 131)
         StoryChip("${top.plays}×", lily = true, reduceMotion = clock.reduceMotion, seed = 137)
     }
 }
@@ -303,7 +303,7 @@ internal fun ColumnScope.SongReveal(year: ReplayYear, accent: Color, confetti: L
     )
     Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        StoryChip("#1 song", SfIcons.Star, reduceMotion = clock.reduceMotion, seed = 139)
+        StoryChip("#1 · ${stringResource(R.string.top_song)}", SfIcons.Star, reduceMotion = clock.reduceMotion, seed = 139)
         StoryChip("${top.plays}×", lily = true, reduceMotion = clock.reduceMotion, seed = 149)
     }
 }

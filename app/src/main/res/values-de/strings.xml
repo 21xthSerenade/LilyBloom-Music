@@ -614,6 +614,8 @@
     <string name="top_album">Top-Album</string>
     <string name="top_artist">Top-Künstler</string>
     <string name="top_genre">Top-Genre</string>
+    <string name="replay_habits">Gewohnheiten</string>
+    <string name="replay_summary">Zusammenfassung</string>
     <string name="top_song">Top-Song</string>
     <string name="when_you_listen_the_most">Wann du am meisten hörst</string>
     <string name="your_biggest_day">Dein größter Tag: %1$s</string>

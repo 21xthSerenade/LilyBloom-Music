@@ -800,6 +800,8 @@
     <string name="top_album">Toppalbum</string>
     <string name="top_artist">Toppartist</string>
     <string name="top_genre">Toppgenre</string>
+    <string name="replay_habits">Vanor</string>
+    <string name="replay_summary">Sammanfattning</string>
     <string name="top_song">Topplåt</string>
     <string name="when_you_listen_the_most">När du lyssnar mest</string>
     <string name="your_biggest_day">Din största dag: %1$s</string>

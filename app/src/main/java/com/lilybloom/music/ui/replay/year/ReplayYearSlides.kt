@@ -339,13 +339,13 @@ private fun ColumnScope.Minutes(year: ReplayYear, accent: Color, confetti: List<
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 StoryChip(
-                    text = "${grouped(summary.hours)}h",
+                    text = com.lilybloom.music.ui.replay.formatListening(androidx.compose.ui.platform.LocalContext.current, summary.totalMs),
                     icon = SfIcons.GraphicEq,
                     reduceMotion = clock.reduceMotion,
                     seed = 109,
                 )
                 StoryChip(
-                    text = "${grouped(summary.totalPlays.toLong())} plays",
+                    text = with(androidx.compose.ui.platform.LocalContext.current) { com.lilybloom.music.ui.replay.replayCount(summary.totalPlays, R.plurals.replay_play_count) },
                     icon = SfIcons.Play,
                     reduceMotion = clock.reduceMotion,
                     seed = 113,

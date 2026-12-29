@@ -614,6 +614,8 @@
     <string name="top_album">टॉप एल्बम</string>
     <string name="top_artist">टॉप कलाकार</string>
     <string name="top_genre">टॉप शैली</string>
+    <string name="replay_habits">आदतें</string>
+    <string name="replay_summary">सारांश</string>
     <string name="top_song">टॉप गाना</string>
     <string name="when_you_listen_the_most">जब आप सबसे ज़्यादा सुनते हैं</string>
     <string name="your_biggest_day">आपका सबसे बड़ा दिन: %1$s</string>

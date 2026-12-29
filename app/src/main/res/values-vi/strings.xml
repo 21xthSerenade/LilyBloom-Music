@@ -644,6 +644,8 @@
     <string name="top_album">Album hàng đầu</string>
     <string name="top_artist">Nghệ sĩ hàng đầu</string>
     <string name="top_genre">Thể loại hàng đầu</string>
+    <string name="replay_habits">Thói quen</string>
+    <string name="replay_summary">Tóm tắt</string>
     <string name="top_song">Bài hát hàng đầu</string>
     <string name="when_you_listen_the_most">Thời điểm bạn nghe nhiều nhất</string>
     <string name="your_biggest_day">Ngày nghe nhiều nhất: %1$s</string>

@@ -116,7 +116,21 @@ internal fun StoryPage(
 /** The sentence at the top of every card, with its supporting icon. */
 @Composable
 private fun Headline(page: ReplayStoryPage, parts: List<HeadlineRun>) {
-    StoryKicker(page.ordinal, page.name.replace('_', ' '))
+    StoryKicker(
+        page.ordinal,
+        stringResource(
+            when (page) {
+                ReplayStoryPage.INTRO -> R.string.replay
+                ReplayStoryPage.MINUTES -> R.string.minutes
+                ReplayStoryPage.ARTISTS -> R.string.artists
+                ReplayStoryPage.SONGS -> R.string.songs
+                ReplayStoryPage.ALBUMS -> R.string.albums
+                ReplayStoryPage.GENRES -> R.string.top_genres
+                ReplayStoryPage.HABITS -> R.string.replay_habits
+                ReplayStoryPage.SUMMARY -> R.string.replay_summary
+            },
+        ),
+    )
     Spacer(Modifier.height(10.dp))
     Text(
         text = buildAnnotatedString {
@@ -148,7 +162,11 @@ private fun ColumnScope.Intro(
     Box {
         ArtworkCollage(summary, accent, reduceMotion)
         StorySticker(
-            text = "${formatMinutes(summary.totalMs)} MIN",
+            text = LocalContext.current.resources.getQuantityString(
+                R.plurals.replay_minutes_unit,
+                summary.minutes.toInt().coerceAtLeast(0),
+                formatMinutes(summary.totalMs),
+            ).uppercase(),
             icon = SfIcons.PlayCircle,
             rotation = -5f,
             reduceMotion = reduceMotion,
@@ -166,7 +184,7 @@ private fun ColumnScope.Intro(
     }
     Spacer(Modifier.weight(1f))
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        StoryChip("${grouped(summary.totalPlays.toLong())} plays", SfIcons.Play, reduceMotion = reduceMotion, seed = 21)
+        StoryChip(LocalContext.current.replayCount(summary.totalPlays, R.plurals.replay_play_count), SfIcons.Play, reduceMotion = reduceMotion, seed = 21)
         summary.peakHour?.let {
             StoryChip(formatHour(LocalContext.current, it), SfIcons.SleepTimer, reduceMotion = reduceMotion, seed = 23)
         }
@@ -211,7 +229,7 @@ private fun ColumnScope.Minutes(
     Box {
         ArtworkCollage(summary, accent, reduceMotion)
         StorySticker(
-            text = "${grouped(summary.hours)}H",
+            text = formatListening(context, summary.totalMs).uppercase(),
             icon = SfIcons.GraphicEq,
             rotation = 5f,
             reduceMotion = reduceMotion,
@@ -221,7 +239,7 @@ private fun ColumnScope.Minutes(
     }
     Spacer(Modifier.weight(1f))
     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        StoryChip("${grouped(summary.totalPlays.toLong())} plays", SfIcons.Play, reduceMotion = reduceMotion, seed = 31)
+        StoryChip(context.replayCount(summary.totalPlays, R.plurals.replay_play_count), SfIcons.Play, reduceMotion = reduceMotion, seed = 31)
         summary.songs.firstOrNull()?.let {
             StoryChip("${it.plays}× ${it.song.title}", lily = true, reduceMotion = reduceMotion, seed = 37)
         }
@@ -402,7 +420,7 @@ private fun ColumnScope.Genres(
             reduceMotion = reduceMotion,
             seed = 53,
         )
-        StoryChip("${rows.size} genres", lily = true, reduceMotion = reduceMotion, seed = 59)
+        StoryChip("${rows.size} · ${stringResource(R.string.top_genres)}", lily = true, reduceMotion = reduceMotion, seed = 59)
     }
     Spacer(Modifier.weight(1f))
     Text(
@@ -483,7 +501,7 @@ private fun ColumnScope.Habits(
             StoryWaveform(accent, reduceMotion, Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("AM", color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.labelMedium)
+                Text(formatHour(context, 0), color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.labelMedium)
                 summary.peakHour?.let {
                     Text(
                         formatHour(context, it),
@@ -492,7 +510,7 @@ private fun ColumnScope.Habits(
                         fontWeight = FontWeight.W900,
                     )
                 }
-                Text("PM", color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.labelMedium)
+                Text(formatHour(context, 12), color = Color.White.copy(alpha = 0.58f), style = MaterialTheme.typography.labelMedium)
             }
         }
     }

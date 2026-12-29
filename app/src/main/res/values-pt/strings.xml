@@ -584,6 +584,8 @@
     <string name="top_album">Principal álbum</string>
     <string name="top_artist">Principal artista</string>
     <string name="top_genre">Principal gênero</string>
+    <string name="replay_habits">Hábitos</string>
+    <string name="replay_summary">Resumo</string>
     <string name="top_song">Principal música</string>
     <string name="when_you_listen_the_most">Quando você mais ouve</string>
     <string name="your_biggest_day">Seu maior dia: %1$s</string>

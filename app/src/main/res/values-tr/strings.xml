@@ -643,6 +643,8 @@
     <string name="top_album">En çok dinlenen albüm</string>
     <string name="top_artist">En çok dinlenen sanatçı</string>
     <string name="top_genre">En çok dinlenen tür</string>
+    <string name="replay_habits">Alışkanlıklar</string>
+    <string name="replay_summary">Özet</string>
     <string name="top_song">En çok dinlenen şarkı</string>
     <string name="when_you_listen_the_most">En çok ne zaman dinlediğin</string>
     <string name="your_biggest_day">En yoğun günün: %1$s</string>

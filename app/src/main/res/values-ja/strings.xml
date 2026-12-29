@@ -598,6 +598,8 @@
     <string name="top_album">トップアルバム</string>
     <string name="top_artist">トップアーティスト</string>
     <string name="top_genre">トップジャンル</string>
+    <string name="replay_habits">習慣</string>
+    <string name="replay_summary">まとめ</string>
     <string name="top_song">トップ曲</string>
     <string name="when_you_listen_the_most">最もよく聴く時間帯</string>
     <string name="your_biggest_day">最も聴いた日：%1$s</string>

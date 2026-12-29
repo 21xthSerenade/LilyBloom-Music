@@ -978,6 +978,8 @@
     <string name="top_album">أفضل ألبوم</string>
     <string name="top_artist">أفضل فنان</string>
     <string name="top_genre">أفضل نوع موسيقي</string>
+    <string name="replay_habits">العادات</string>
+    <string name="replay_summary">الملخص</string>
     <string name="top_song">أفضل أغنية</string>
     <string name="when_you_listen_the_most">متى تستمع أكثر</string>
     <string name="your_biggest_day">أكبر يوم لك: %1$s</string>

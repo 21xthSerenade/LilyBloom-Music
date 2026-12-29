@@ -898,6 +898,8 @@
     <string name="top_album">Topalbum</string>
     <string name="top_artist">Topartiest</string>
     <string name="top_genre">Topgenre</string>
+    <string name="replay_habits">Gewoonten</string>
+    <string name="replay_summary">Samenvatting</string>
     <string name="top_song">Topnummer</string>
     <string name="when_you_listen_the_most">Wanneer je het meest luistert</string>
     <string name="your_biggest_day">Je grootste dag: %1$s</string>
