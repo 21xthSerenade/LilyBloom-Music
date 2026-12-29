@@ -1,5 +1,12 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.data.settings.AppSettings
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.ui.components.iosPressScale
+import com.lilybloom.music.ui.components.LilyMotion
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -255,10 +263,30 @@ internal fun SettingsRow(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressed && enabled && onClick != null) 0.07f else 0f,
+        animationSpec = LilyMotion.press(),
+        label = "settings row press",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .iosPressScale(interactionSource, 0.99f, reduceAnimation)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = pressAlpha))
+            .then(
+                if (onClick != null && enabled) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 52.dp)
             .padding(horizontal = ROW_INSET, vertical = 12.dp),

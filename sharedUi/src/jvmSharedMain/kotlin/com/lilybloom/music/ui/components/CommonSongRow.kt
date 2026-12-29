@@ -7,6 +7,8 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -411,14 +413,25 @@ fun RowMoreButton(
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     iconSize: Dp = 20.dp,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = modifier
             .leftOutOfHeldPicture()
             .hangIntoGutter(ROW_MORE_OUTSET)
             .size(36.dp)
             .menuAnchor()
+            .iosPressScale(interactionSource, 0.88f)
             .clip(CircleShape)
-            .combinedClickable(onClick = onClick, onLongClick = onClick),
+            .background(
+                MaterialTheme.colorScheme.onSurface.copy(alpha = if (pressed) 0.10f else 0f),
+            )
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
