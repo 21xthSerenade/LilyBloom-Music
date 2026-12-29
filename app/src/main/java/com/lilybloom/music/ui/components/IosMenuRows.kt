@@ -8,8 +8,6 @@ import com.lilybloom.music.ui.components.backdrop.Backdrop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -316,10 +314,11 @@ fun <T : Any> IosMenuPopover(
             }
             progress.animateTo(
                 1f,
+                // Ordinary lightweight menu motion, no fluid spring.
                 if (reduceMotion) {
                     tween(durationMillis = 120, easing = LinearEasing)
                 } else {
-                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)
+                    tween(durationMillis = 180, easing = FastOutSlowInEasing)
                 },
             )
         } else {

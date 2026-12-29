@@ -5,7 +5,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -102,16 +101,17 @@ fun <T : Any> HeldContextMenu(
         if (open) {
             progress.animateTo(
                 1f,
+                // Ordinary lightweight menu motion, no fluid spring lift.
                 if (reduceMotion) {
                     tween(durationMillis = 140, easing = LinearEasing)
                 } else {
-                    spring(dampingRatio = 0.72f, stiffness = 420f)
+                    tween(durationMillis = 180, easing = FastOutSlowInEasing)
                 },
             )
         } else {
             progress.animateTo(
                 0f,
-                tween(durationMillis = if (reduceMotion) 110 else 230, easing = FastOutSlowInEasing),
+                tween(durationMillis = if (reduceMotion) 110 else 180, easing = FastOutSlowInEasing),
             )
             last = null
         }

@@ -121,7 +121,7 @@ internal fun SettingsSheetTopAndMain(
                         if (subPageFromMain) {
                             R.string.settings
                         } else {
-                            R.string.appearance
+                            R.string.settings_group_screen_overlay
                         },
                     ),
                     style = MaterialTheme.typography.bodyLarge,
@@ -243,8 +243,10 @@ internal fun SettingsSheetTopAndMain(
 
             SearchableSettingsGroup(
                 search,
-                header = stringResource(R.string.appearance),
-                category = stringResource(R.string.appearance),
+                header = stringResource(R.string.settings_group_screen_overlay),
+                category = stringResource(R.string.settings_group_screen_overlay) +
+                    " " + stringResource(R.string.appearance) +
+                    " screen overlay layar",
             ) {
                 val islandTitle = stringResource(R.string.dynamic_island)
                 val islandSubtitle =
