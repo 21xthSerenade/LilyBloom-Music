@@ -1098,6 +1098,10 @@
     <string name="subscriptions">Abos</string>
 
     <string name="switch_account">Konto wechseln</string>
+    <string name="account_list">Kontoliste</string>
+    <string name="edit_profile">Profil bearbeiten</string>
+    <string name="profile_photo">Profilfoto</string>
+    <string name="youtube_profile_photo">YouTube-Profilfoto</string>
 
     <string name="switch_profile_hint">Über den Avatar wechseln und dieses Profil nutzen.</string>
 

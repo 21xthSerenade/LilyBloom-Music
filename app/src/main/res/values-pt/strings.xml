@@ -1123,6 +1123,10 @@
     <string name="subscriptions">Inscrições</string>
 
     <string name="switch_account">Alternar conta</string>
+    <string name="account_list">Lista de contas</string>
+    <string name="edit_profile">Editar perfil</string>
+    <string name="profile_photo">Foto de perfil</string>
+    <string name="youtube_profile_photo">Foto de perfil do YouTube</string>
 
     <string name="switch_profile_hint">Alterne usando o avatar e use este perfil.</string>
 

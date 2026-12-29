@@ -1107,6 +1107,10 @@
     <string name="subscriptions">Langganan</string>
 
     <string name="switch_account">Ganti akun</string>
+    <string name="account_list">Daftar akun</string>
+    <string name="edit_profile">Edit profil</string>
+    <string name="profile_photo">Foto profil</string>
+    <string name="youtube_profile_photo">Foto profil YouTube</string>
 
     <string name="switch_profile_hint">Beralih menggunakan avatar, lalu gunakan profil ini.</string>
 

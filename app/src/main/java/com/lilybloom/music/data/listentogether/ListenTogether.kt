@@ -145,6 +145,10 @@ object ListenTogether {
     internal val _customServer = MutableStateFlow("")
     val customServerUrl: StateFlow<String> = _customServer.asStateFlow()
 
+    /** The local LilyBloom name chosen on the welcome page. */
+    internal val _nickname = MutableStateFlow("")
+    val nicknameFlow: StateFlow<String> = _nickname.asStateFlow()
+
     /** The default party server this build ships pointed at. */
     val defaultServer: String = when (val res = parseAndNormalizeServerUrl(BuildConfig.LISTEN_TOGETHER_SERVER)) {
         is ServerUrlValidationResult.Valid -> res.normalizedUrl

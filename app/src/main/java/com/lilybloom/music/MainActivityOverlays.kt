@@ -347,7 +347,6 @@ internal fun RootOverlaysHost(
             },
             onRemoveAccount = { selected ->
                 viewModel.removeAccount(selected.accountId)
-                onShowAccountSelectorChange(false)
             },
             onOpenSettings = {
                 onShowAccountSelectorChange(false)

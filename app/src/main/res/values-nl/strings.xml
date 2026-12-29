@@ -1030,6 +1030,10 @@
     <string name="this_year">Dit jaar</string>
     <string name="all_time">Alle tijd</string>
     <string name="switch_account">Account wisselen</string>
+    <string name="account_list">Accountlijst</string>
+    <string name="edit_profile">Profiel bewerken</string>
+    <string name="profile_photo">Profielfoto</string>
+    <string name="youtube_profile_photo">YouTube-profielfoto</string>
     <string name="accounts">Accounts</string>
     <string name="profiles">Profielen</string>
     <string name="personal">Persoonlijk</string>

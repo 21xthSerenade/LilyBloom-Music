@@ -1144,6 +1144,10 @@
     <string name="subscriptions">Subskrypcje</string>
 
     <string name="switch_account">Zmień konto</string>
+    <string name="account_list">Lista kont</string>
+    <string name="edit_profile">Edytuj profil</string>
+    <string name="profile_photo">Zdjęcie profilowe</string>
+    <string name="youtube_profile_photo">Zdjęcie profilowe YouTube</string>
 
     <string name="switch_profile_hint">Zmień za pomocą awatara, a następnie użyj tego profilu.</string>
 

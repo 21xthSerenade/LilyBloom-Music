@@ -159,6 +159,7 @@ internal suspend fun ListenTogether.computeHealthResolutionImpl(
 internal fun ListenTogether.initImpl(context: Context) {
     appContext = context.applicationContext
     prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    _nickname.value = prefs.getString(KEY_NICKNAME, null).orEmpty()
     val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
     val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
         is ServerUrlValidationResult.Valid -> res.normalizedUrl
@@ -339,7 +340,9 @@ internal fun ListenTogether.canJoinImpl(): Boolean = identity() != null
 internal fun ListenTogether.nicknameImpl(): String = prefs.getString(KEY_NICKNAME, null).orEmpty()
 
 internal fun ListenTogether.setNicknameImpl(value: String) {
-    prefs.edit().putString(KEY_NICKNAME, value.trim().take(80)).apply()
+    val nickname = value.trim().take(80)
+    prefs.edit().putString(KEY_NICKNAME, nickname).apply()
+    _nickname.value = nickname
 }
 
 /** Opens the socket for a membership that was restored from storage. */

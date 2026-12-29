@@ -1154,6 +1154,10 @@
     <string name="subscriptions">Подписки</string>
 
     <string name="switch_account">Сменить аккаунт</string>
+    <string name="account_list">Список аккаунтов</string>
+    <string name="edit_profile">Изменить профиль</string>
+    <string name="profile_photo">Фото профиля</string>
+    <string name="youtube_profile_photo">Фото профиля YouTube</string>
 
     <string name="switch_profile_hint">Смените через аватар и используйте этот профиль.</string>
 

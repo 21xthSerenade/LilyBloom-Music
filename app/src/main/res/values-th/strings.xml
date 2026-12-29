@@ -740,6 +740,10 @@
     <string name="this_year">ปีนี้</string>
     <string name="all_time">ตลอดเวลา</string>
     <string name="switch_account">สลับบัญชี</string>
+    <string name="account_list">รายการบัญชี</string>
+    <string name="edit_profile">แก้ไขโปรไฟล์</string>
+    <string name="profile_photo">รูปโปรไฟล์</string>
+    <string name="youtube_profile_photo">รูปโปรไฟล์ YouTube</string>
     <string name="accounts">บัญชี</string>
     <string name="profiles">โปรไฟล์</string>
     <string name="personal">ส่วนตัว</string>

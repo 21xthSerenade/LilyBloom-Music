@@ -827,6 +827,10 @@
 
 
     <string name="switch_account">アカウントを切り替える</string>
+    <string name="account_list">アカウント一覧</string>
+    <string name="edit_profile">プロフィールを編集</string>
+    <string name="profile_photo">プロフィール写真</string>
+    <string name="youtube_profile_photo">YouTubeのプロフィール写真</string>
 
     <string name="accounts">アカウント</string>
 

@@ -1,70 +1,131 @@
 package com.lilybloom.music.ui.components
 
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import com.lilybloom.music.ui.icons.SfIcons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.auth.GoogleAccountSession
 import com.lilybloom.music.auth.YouTubeProfile
-import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.data.LocalProfileAvatarStore
+import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.model.AVATAR_ART_PX
 import com.lilybloom.music.data.model.artworkAt
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.icons.SfIcons
+import com.lilybloom.music.ui.poster.loadPosterPhoto
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** The profile popup under the top-right avatar: switch account, add an account. */
+private data class ProfileEntry(
+    val account: GoogleAccountSession,
+    val profile: YouTubeProfile,
+)
+
+private sealed interface AvatarDraft {
+    data object Unchanged : AvatarDraft
+    data object YouTube : AvatarDraft
+    data class Local(val bitmap: Bitmap) : AvatarDraft
+}
+
+/** The local LilyBloom identity and account switcher, as a bottom sheet. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AccountProfileSelector(
@@ -79,10 +140,96 @@ fun AccountProfileSelector(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var managing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val nickname by ListenTogether.nicknameFlow.collectAsStateWithLifecycle()
+    val localAvatarVersion by LocalProfileAvatarStore.version.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val shape = MaterialTheme.shapes.extraLarge
+
+    val entries = remember(accounts) {
+        accounts.flatMap { account -> account.profiles.map { ProfileEntry(account, it) } }
+    }
+    val activeEntry = entries.firstOrNull {
+        it.account.accountId == activeAccountId && it.profile.profileId == activeProfileId
+    } ?: entries.firstOrNull()
+    val otherEntries = entries.filterNot { it == activeEntry }
+    val displayName = nickname.ifBlank { activeEntry?.profile?.name.orEmpty() }
+    val activeHandle = activeEntry?.profile?.handle?.ifBlank {
+        activeEntry.account.email.ifBlank {
+            stringResource(
+                if (activeEntry.profile.isBrandAccount) R.string.brand_account else R.string.personal,
+            )
+        }
+    }.orEmpty()
+    val savedLocalAvatar = remember(localAvatarVersion) { LocalProfileAvatarStore.model(context) }
+
+    var managing by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var nameDraft by remember { mutableStateOf("") }
+    var avatarDraft by remember { mutableStateOf<AvatarDraft>(AvatarDraft.Unchanged) }
+    var showPhotoChoices by remember { mutableStateOf(false) }
+    var pickedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val entrance = remember { Animatable(1f) }
+
+    LaunchedEffect(Unit) {
+        entrance.animateTo(0f, tween(durationMillis = 320))
+    }
+    LaunchedEffect(entries.size) {
+        if (entries.size <= 1) managing = false
+    }
+
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bitmap = loadPosterPhoto(context, uri, maxSide = COVER_DECODE_MAX_SIDE)
+            if (bitmap != null) pickedBitmap = bitmap
+        }
+    }
+
+    fun beginEditing() {
+        nameDraft = displayName
+        avatarDraft = AvatarDraft.Unchanged
+        managing = false
+        editing = true
+    }
+
+    fun cancelEditing() {
+        focusManager.clearFocus()
+        nameDraft = displayName
+        avatarDraft = AvatarDraft.Unchanged
+        showPhotoChoices = false
+        pickedBitmap = null
+        editing = false
+    }
+
+    fun saveEditing() {
+        val chosenName = nameDraft.trim().take(80)
+        if (chosenName.isBlank() || saving) return
+        saving = true
+        scope.launch {
+            when (val draft = avatarDraft) {
+                AvatarDraft.Unchanged -> Unit
+                AvatarDraft.YouTube -> LocalProfileAvatarStore.reset(context)
+                is AvatarDraft.Local -> LocalProfileAvatarStore.save(context, draft.bitmap)
+            }
+            ListenTogether.setNickname(chosenName)
+            saving = false
+            focusManager.clearFocus()
+            avatarDraft = AvatarDraft.Unchanged
+            editing = false
+        }
+    }
+
+    BackHandler(enabled = showPhotoChoices) { showPhotoChoices = false }
+    BackHandler(enabled = editing && !showPhotoChoices && pickedBitmap == null) { cancelEditing() }
+
+    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     val surface = MaterialTheme.colorScheme.surface
     val dark = surface.luminance() < 0.5f
     val material = HazeMaterials.thin(surface)
@@ -103,29 +250,35 @@ fun AccountProfileSelector(
             fallbackTint = material.fallbackTint,
         )
     }
+
     Box(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .48f))
-            .clickable(onClick = onDismiss),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = .48f * (1f - entrance.value)))
+            .clickable(enabled = !editing, onClick = onDismiss)
+            .imePadding(),
     ) {
         Surface(
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = shape,
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 56.dp, start = 40.dp, end = 16.dp)
-                .widthIn(max = 380.dp)
+                .align(Alignment.BottomCenter)
+                .widthIn(max = 560.dp)
                 .fillMaxWidth()
+                .offset {
+                    IntOffset(
+                        x = 0,
+                        y = (entrance.value * 900f + dragOffset).roundToInt(),
+                    )
+                }
                 .shadow(elevation = 18.dp, shape = shape, clip = false)
                 .clip(shape)
                 .then(
                     if (reduceDynamicBlur) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = style,
-                        )
+                        Modifier.optimizedHazeEffect(state = hazeState, style = style)
                     },
                 )
                 .border(
@@ -136,146 +289,410 @@ fun AccountProfileSelector(
                 .liquidGlassRim(shape)
                 .clickable(onClick = {}),
         ) {
-            LazyColumn(
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    )
+                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             ) {
-                item {
-                    Text(
-                        stringResource(R.string.switch_account),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .pointerInput(editing) {
+                            if (editing) return@pointerInput
+                            detectVerticalDragGestures(
+                                onDragEnd = {
+                                    if (dragOffset > 110f) onDismiss() else dragOffset = 0f
+                                },
+                                onDragCancel = { dragOffset = 0f },
+                            ) { change, amount ->
+                                change.consume()
+                                dragOffset = (dragOffset + amount).coerceAtLeast(0f)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .width(38.dp)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)),
+                    )
+                }
+
+                ProfileHeader(
+                    displayName = if (editing) nameDraft else displayName,
+                    handle = activeHandle,
+                    youtubeAvatar = activeEntry?.profile?.avatar,
+                    localAvatar = savedLocalAvatar,
+                    avatarDraft = avatarDraft,
+                    editing = editing,
+                    saving = saving,
+                    onNameChange = { nameDraft = it.take(80) },
+                    onEdit = ::beginEditing,
+                    onCancel = ::cancelEditing,
+                    onSave = ::saveEditing,
+                    onPhotoClick = { showPhotoChoices = true },
+                )
+
+                AnimatedVisibility(
+                    visible = !editing,
+                    enter = fadeIn(tween(180)) + expandVertically(tween(240)),
+                    exit = fadeOut(tween(120)) + shrinkVertically(tween(200)),
+                ) {
+                    Column {
+                        if (otherEntries.isNotEmpty()) {
+                            Spacer(Modifier.height(22.dp))
+                            Text(
+                                text = stringResource(R.string.account_list),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                            )
+                            LazyColumn(
+                                modifier = Modifier.heightIn(max = 264.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                items(
+                                    otherEntries,
+                                    key = { "${it.account.accountId}:${it.profile.profileId}" },
+                                ) { entry ->
+                                    OtherProfileRow(
+                                        entry = entry,
+                                        managing = managing,
+                                        onClick = {
+                                            if (managing) {
+                                                onRemoveAccount(entry.account)
+                                            } else {
+                                                onSelect(entry.account, entry.profile)
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(22.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SelectorPill(
+                                icon = SfIcons.Add,
+                                label = stringResource(R.string.add_account),
+                                enabled = true,
+                                active = false,
+                                onClick = onAddAccount,
+                                modifier = Modifier.weight(1f),
+                            )
+                            SelectorPill(
+                                icon = SfIcons.ManageAccounts,
+                                label = stringResource(R.string.manage_accounts),
+                                enabled = entries.size > 1,
+                                active = managing,
+                                onClick = { managing = !managing },
+                                modifier = Modifier.weight(1f),
+                            )
+                            SelectorPill(
+                                icon = SfIcons.Settings,
+                                label = stringResource(R.string.settings),
+                                enabled = true,
+                                active = false,
+                                onClick = onOpenSettings,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showPhotoChoices) {
+            PhotoChoicePopup(
+                hazeState = hazeState,
+                youtubeSelected = avatarDraft == AvatarDraft.YouTube ||
+                    (avatarDraft == AvatarDraft.Unchanged && savedLocalAvatar == null),
+                onGallery = {
+                    showPhotoChoices = false
+                    picker.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly,
+                        ),
+                    )
+                },
+                onYouTube = {
+                    avatarDraft = AvatarDraft.YouTube
+                    showPhotoChoices = false
+                },
+                onDismiss = { showPhotoChoices = false },
+            )
+        }
+    }
+
+    pickedBitmap?.let { bitmap ->
+        ProfilePhotoCropDialog(
+            bitmap = bitmap,
+            onDismiss = { pickedBitmap = null },
+            onCropped = { cropped ->
+                avatarDraft = AvatarDraft.Local(cropped)
+                pickedBitmap = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun ProfileHeader(
+    displayName: String,
+    handle: String,
+    youtubeAvatar: String?,
+    localAvatar: String?,
+    avatarDraft: AvatarDraft,
+    editing: Boolean,
+    saving: Boolean,
+    onNameChange: (String) -> Unit,
+    onEdit: () -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+    onPhotoClick: () -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(editing) {
+        if (editing) {
+            kotlinx.coroutines.delay(260)
+            focusRequester.requestFocus()
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                .border(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                    CircleShape,
+                )
+                .clickable(enabled = editing, onClick = onPhotoClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            val draftBitmap = (avatarDraft as? AvatarDraft.Local)?.bitmap
+            when {
+                draftBitmap != null -> androidx.compose.foundation.Image(
+                    bitmap = draftBitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (editing) Modifier.blur(5.dp) else Modifier),
+                )
+                avatarDraft == AvatarDraft.YouTube -> ProfileAvatarImage(
+                    model = youtubeAvatar?.artworkAt(512),
+                    editing = editing,
+                )
+                localAvatar != null -> ProfileAvatarImage(
+                    model = localAvatar,
+                    editing = editing,
+                )
+                else -> ProfileAvatarImage(
+                    model = youtubeAvatar?.artworkAt(512),
+                    editing = editing,
+                )
+            }
+            if (editing) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.28f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.profile_photo),
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            if (editing) {
+                BasicTextField(
+                    value = displayName,
+                    onValueChange = onNameChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = 12.dp, top = 18.dp, end = 12.dp, bottom = 2.dp),
-                    )
-                }
-                accounts.forEach { account ->
-                    item {
-                        Text(
-                            account.email.ifBlank {
-                                account.name.ifBlank { stringResource(R.string.accounts) }
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 12.dp, top = 14.dp, end = 12.dp, bottom = 6.dp),
-                        )
-                    }
-                    items(account.profiles.size) { index ->
-                        val profile = account.profiles[index]
-                        ProfileRow(
-                            profile,
-                            account.accountId == activeAccountId &&
-                                profile.profileId == activeProfileId,
-                            managing,
-                            { onSelect(account, profile); onDismiss() },
-                            { onRemoveAccount(account) },
-                        )
-                    }
-                }
-                item {
-                    Spacer(Modifier.height(10.dp))
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                }
-                item {
-                    SelectorAction(
-                        SfIcons.Add,
-                        stringResource(R.string.add_account),
-                        onClick = onAddAccount,
-                    )
-                }
-                item {
-                    SelectorAction(
-                        SfIcons.Close,
-                        stringResource(R.string.manage_accounts),
-                        active = managing,
-                    ) { managing = !managing }
-                }
-                item {
-                    SelectorAction(
-                        SfIcons.Settings,
-                        stringResource(R.string.settings),
-                        onClick = onOpenSettings,
-                    )
-                }
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { /* Done closes the keyboard; check saves. */ },
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                )
+            } else {
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (handle.isNotBlank()) {
+                Text(
+                    text = handle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp, start = if (editing) 12.dp else 0.dp),
+                )
+            }
+        }
+        if (editing) {
+            IconButton(onClick = onCancel, enabled = !saving) {
+                Icon(
+                    SfIcons.Close,
+                    contentDescription = stringResource(R.string.cancel),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(21.dp),
+                )
+            }
+            IconButton(onClick = onSave, enabled = !saving && displayName.isNotBlank()) {
+                Icon(
+                    SfIcons.Check,
+                    contentDescription = stringResource(R.string.save),
+                    tint = MaterialTheme.colorScheme.primary.copy(
+                        alpha = if (displayName.isNotBlank()) 1f else 0.4f,
+                    ),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        } else {
+            IconButton(onClick = onEdit) {
+                Icon(
+                    SfIcons.Pencil,
+                    contentDescription = stringResource(R.string.edit_profile),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun ProfileRow(
-    profile: YouTubeProfile,
-    selected: Boolean,
+private fun ProfileAvatarImage(model: String?, editing: Boolean) {
+    if (model == null) {
+        Icon(
+            SfIcons.AccountPlaceholder,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(54.dp),
+        )
+    } else {
+        AsyncImage(
+            model = model,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (editing) Modifier.blur(5.dp) else Modifier),
+        )
+    }
+}
+
+@Composable
+private fun OtherProfileRow(
+    entry: ProfileEntry,
     managing: Boolean,
     onClick: () -> Unit,
-    onRemove: () -> Unit,
 ) {
-    val description = stringResource(if (selected) R.string.selected_account else R.string.switch_account)
-    val rowShape = RoundedCornerShape(18.dp)
-    val rowBackground by animateColorAsState(
-        targetValue = if (selected && !managing) {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(220),
-        label = "profileRowBackground",
-    )
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .clip(rowShape)
-            .background(rowBackground)
-            .clickable(role = Role.RadioButton, onClick = if (managing) onRemove else onClick)
-            .semantics { contentDescription = description }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 62.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (profile.avatar != null) {
-            AsyncImage(
-                profile.avatar.artworkAt(AVATAR_ART_PX),
-                null,
-                Modifier.size(44.dp).clip(CircleShape).border(
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                .border(
                     0.5.dp,
                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                     CircleShape,
                 ),
-                contentScale = ContentScale.Crop,
-            )
-        } else {
-            Box(
-                Modifier.size(44.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
-                contentAlignment = Alignment.Center,
-            ) {
+            contentAlignment = Alignment.Center,
+        ) {
+            val avatar = entry.profile.avatar
+            if (avatar == null) {
                 Icon(
                     SfIcons.AccountPlaceholder,
-                    null,
-                    Modifier.size(30.dp),
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(30.dp),
+                )
+            } else {
+                AsyncImage(
+                    model = avatar.artworkAt(AVATAR_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                profile.name,
+                entry.profile.name,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                profile.handle.ifBlank {
-                    stringResource(
-                        if (profile.isBrandAccount) R.string.brand_account else R.string.personal,
-                    )
+                entry.profile.handle.ifBlank {
+                    entry.account.email.ifBlank {
+                        stringResource(
+                            if (entry.profile.isBrandAccount) {
+                                R.string.brand_account
+                            } else {
+                                R.string.personal
+                            },
+                        )
+                    }
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -283,27 +700,14 @@ private fun ProfileRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (selected && !managing) {
-            Box(
-                Modifier.size(26.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Check,
-                    stringResource(R.string.selected_account),
-                    tint = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
         if (managing) {
             Text(
                 stringResource(R.string.sign_out),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.clip(CircleShape)
+                modifier = Modifier
+                    .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.error.copy(alpha = 0.10f))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             )
@@ -312,66 +716,223 @@ private fun ProfileRow(
 }
 
 @Composable
-private fun SelectorAction(
+private fun SelectorPill(
     icon: ImageVector,
     label: String,
-    iconSize: Dp = 21.dp,
-    /** The action's mode is on (managing): the row lifts like a selected row. */
-    active: Boolean = false,
+    enabled: Boolean,
+    active: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val rowShape = RoundedCornerShape(18.dp)
-    val rowBackground by animateColorAsState(
-        targetValue = if (active) {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(220),
-        label = "selectorActionBackground",
+    val background by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.onSurface.copy(
+            alpha = when {
+                !enabled -> 0.035f
+                active -> 0.14f
+                else -> 0.07f
+            },
+        ),
+        animationSpec = tween(200),
+        label = "selectorPillBackground",
     )
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .clip(rowShape)
-            .background(rowBackground)
-            .clickable(role = Role.Button, onClick = onClick)
+    val contentAlpha = if (enabled) 1f else 0.38f
+    Column(
+        modifier = modifier
+            .height(78.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(background)
+            .border(
+                0.5.dp,
+                MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.10f else 0.05f),
+                RoundedCornerShape(24.dp),
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                    RoundedCornerShape(12.dp),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, Modifier.size(iconSize), tint = MaterialTheme.colorScheme.onSurface)
-        }
-        Spacer(Modifier.width(14.dp))
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+            modifier = Modifier.size(23.dp),
+        )
+        Spacer(Modifier.height(7.dp))
         Text(
             label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
-        if (active) {
-            Icon(
-                Icons.Rounded.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(20.dp),
+    }
+}
+
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+private fun PhotoChoicePopup(
+    hazeState: HazeState,
+    youtubeSelected: Boolean,
+    onGallery: () -> Unit,
+    onYouTube: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val shape = RoundedCornerShape(ALERT_CORNER)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SCRIM_COLOR)
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(ALERT_WIDTH)
+                .clip(shape)
+                .then(
+                    if (reduceDynamicBlur) {
+                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    } else {
+                        Modifier.optimizedHazeEffect(
+                            state = hazeState,
+                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                        )
+                    },
+                )
+                .clickable(onClick = {}),
+        ) {
+            Text(
+                text = stringResource(R.string.profile_photo),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.W600,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
             )
-        } else {
-            Icon(
-                SfIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                modifier = Modifier.size(18.dp),
+            AlertRule()
+            AlertAction(
+                label = stringResource(R.string.poster_arrange_gallery),
+                emphasised = false,
+                onClick = onGallery,
             )
+            AlertRule()
+            AlertAction(
+                label = stringResource(R.string.youtube_profile_photo),
+                emphasised = youtubeSelected,
+                enabled = !youtubeSelected,
+                onClick = onYouTube,
+            )
+            AlertRule()
+            AlertAction(
+                label = stringResource(R.string.cancel),
+                emphasised = false,
+                onClick = onDismiss,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfilePhotoCropDialog(
+    bitmap: Bitmap,
+    onDismiss: () -> Unit,
+    onCropped: (Bitmap) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var crop by remember(bitmap) { mutableStateOf<CoverCropTransform?>(null) }
+    var cropFramePx by remember(bitmap) { mutableFloatStateOf(0f) }
+    var saving by remember(bitmap) { mutableStateOf(false) }
+
+    fun finish() {
+        val transform = crop ?: return
+        if (saving || cropFramePx <= 0f) return
+        saving = true
+        scope.launch {
+            val cropped = withContext(Dispatchers.Default) {
+                cropCoverBitmap(bitmap, transform, cropFramePx)
+            }
+            saving = false
+            if (cropped != null) onCropped(cropped) else onDismiss()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        BackHandler(enabled = !saving) { onDismiss() }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onDismiss, enabled = !saving) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.close),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.profile_photo),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = ::finish, enabled = !saving) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = stringResource(R.string.save),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+            Text(
+                text = stringResource(R.string.playlist_cover_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 16.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CoverCropFrame(
+                    bitmap = bitmap,
+                    transform = crop,
+                    onTransformChange = { crop = it },
+                    onFramePxChange = { cropFramePx = it },
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .clip(CircleShape),
+                )
+            }
         }
     }
 }

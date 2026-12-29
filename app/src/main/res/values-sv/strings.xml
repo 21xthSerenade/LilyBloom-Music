@@ -915,6 +915,10 @@
     <string name="this_year">I år</string>
     <string name="all_time">All tid</string>
     <string name="switch_account">Byt konto</string>
+    <string name="account_list">Kontolista</string>
+    <string name="edit_profile">Redigera profil</string>
+    <string name="profile_photo">Profilbild</string>
+    <string name="youtube_profile_photo">YouTube-profilbild</string>
     <string name="accounts">Konton</string>
     <string name="profiles">Profiler</string>
     <string name="personal">Personlig</string>

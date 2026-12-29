@@ -761,6 +761,10 @@
     <string name="this_year">Bu yıl</string>
     <string name="all_time">Tüm zamanlar</string>
     <string name="switch_account">Hesap değiştir</string>
+    <string name="account_list">Hesap listesi</string>
+    <string name="edit_profile">Profili düzenle</string>
+    <string name="profile_photo">Profil fotoğrafı</string>
+    <string name="youtube_profile_photo">YouTube profil fotoğrafı</string>
     <string name="accounts">Hesaplar</string>
     <string name="profiles">Profiller</string>
     <string name="personal">Kişisel</string>

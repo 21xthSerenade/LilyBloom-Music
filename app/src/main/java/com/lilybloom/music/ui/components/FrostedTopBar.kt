@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import com.lilybloom.music.R
+import com.lilybloom.music.data.LocalProfileAvatarStore
 import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.theme.stableStatusBarInsets
@@ -376,7 +377,11 @@ fun TopBarAccountButton(
                 )
             },
     ) {
-        val photo = account?.thumbnailUrl
+        val context = LocalContext.current
+        val localAvatarVersion by LocalProfileAvatarStore.version.collectAsStateWithLifecycle()
+        val photo = remember(localAvatarVersion, account?.thumbnailUrl) {
+            LocalProfileAvatarStore.model(context) ?: account?.thumbnailUrl
+        }
         if (photo != null) {
             Box(
                 modifier = Modifier
@@ -392,10 +397,9 @@ fun TopBarAccountButton(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
-                val context = LocalContext.current
                 val avatarRequest = remember(photo) {
                     ImageRequest.Builder(context)
-                        .data(photo.artworkAt(AVATAR_ART_PX))
+                        .data(if (photo.startsWith("file://")) photo else photo.artworkAt(AVATAR_ART_PX))
                         .crossfade(0)
                         .apply { extras.set(ArtworkPriority.KEY, ArtworkPriority.CHROME) }
                         .build()

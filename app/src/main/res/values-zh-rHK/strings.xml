@@ -1077,6 +1077,10 @@
     <string name="subscriptions">訂閱</string>
 
     <string name="switch_account">切換賬號</string>
+    <string name="account_list">賬號列表</string>
+    <string name="edit_profile">編輯個人資料</string>
+    <string name="profile_photo">個人資料相片</string>
+    <string name="youtube_profile_photo">YouTube 個人資料相片</string>
 
     <string name="switch_profile_hint">點選頭像切換，然後使用此個人資料。</string>
 

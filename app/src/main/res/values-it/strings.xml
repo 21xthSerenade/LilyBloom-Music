@@ -795,6 +795,10 @@
     <string name="this_year">Quest\'anno</string>
     <string name="all_time">Sempre</string>
     <string name="switch_account">Cambia account</string>
+    <string name="account_list">Elenco account</string>
+    <string name="edit_profile">Modifica profilo</string>
+    <string name="profile_photo">Foto del profilo</string>
+    <string name="youtube_profile_photo">Foto del profilo YouTube</string>
     <string name="accounts">Account</string>
     <string name="profiles">Profili</string>
     <string name="personal">Personale</string>

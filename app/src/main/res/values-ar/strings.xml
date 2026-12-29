@@ -1126,6 +1126,10 @@
     <string name="this_year">هذا العام</string>
     <string name="all_time">كل الوقت</string>
     <string name="switch_account">تبديل الحساب</string>
+    <string name="account_list">قائمة الحسابات</string>
+    <string name="edit_profile">تعديل الملف الشخصي</string>
+    <string name="profile_photo">صورة الملف الشخصي</string>
+    <string name="youtube_profile_photo">صورة ملف YouTube الشخصي</string>
     <string name="accounts">الحسابات</string>
     <string name="profiles">الملفات الشخصية</string>
     <string name="personal">شخصي</string>
