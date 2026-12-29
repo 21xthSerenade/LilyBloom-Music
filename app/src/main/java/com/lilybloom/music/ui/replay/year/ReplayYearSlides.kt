@@ -58,6 +58,7 @@ import com.lilybloom.music.ui.replay.albumRows
 import com.lilybloom.music.ui.replay.artistRows
 import com.lilybloom.music.ui.replay.formatDay
 import com.lilybloom.music.ui.replay.grouped
+import com.lilybloom.music.ui.replay.replayCount
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.replay.StoryChip
 import com.lilybloom.music.ui.replay.StoryGlassPanel
@@ -345,7 +346,7 @@ private fun ColumnScope.Minutes(year: ReplayYear, accent: Color, confetti: List<
                     seed = 109,
                 )
                 StoryChip(
-                    text = with(androidx.compose.ui.platform.LocalContext.current) { com.lilybloom.music.ui.replay.replayCount(summary.totalPlays, R.plurals.replay_play_count) },
+                    text = LocalContext.current.replayCount(summary.totalPlays, R.plurals.replay_play_count),
                     icon = SfIcons.Play,
                     reduceMotion = clock.reduceMotion,
                     seed = 113,

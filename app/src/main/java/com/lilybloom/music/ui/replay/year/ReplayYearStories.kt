@@ -229,7 +229,7 @@ fun ReplayYearStories(
                         )
                     },
             ) {
-                YearBackdrop(slide, palette, reduceMotion)
+                YearBackdrop(slide, palette, reduceMotion = false)
 
                 if (!ready) {
                     Building()

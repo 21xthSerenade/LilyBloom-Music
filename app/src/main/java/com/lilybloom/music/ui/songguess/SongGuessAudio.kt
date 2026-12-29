@@ -37,8 +37,9 @@ internal class SongGuessAudio(private val context: Context) {
                     .build(),
             )
             .build()
-        val mediaSource = if (source.first != null) {
-            DefaultMediaSourceFactory(source.first).createMediaSource(item)
+        val factory = source.first
+        val mediaSource = if (factory != null) {
+            DefaultMediaSourceFactory(factory).createMediaSource(item)
         } else {
             DefaultMediaSourceFactory(context).createMediaSource(item)
         }

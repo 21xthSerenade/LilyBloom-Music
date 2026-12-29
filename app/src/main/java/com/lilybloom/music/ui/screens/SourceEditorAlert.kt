@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.lilybloom.music.R
 import com.lilybloom.music.data.sources.SourceConfig
@@ -27,6 +28,7 @@ internal fun SourceEditorAlert(
     onDelete: () -> Unit,
     scope: kotlinx.coroutines.CoroutineScope,
 ) {
+    val context = LocalContext.current
     val isNew = SourceRegistry.config(config.id) == null
     var baseUrl by remember { mutableStateOf(config.baseUrl) }
     var busy by remember { mutableStateOf(false) }
@@ -57,7 +59,7 @@ internal fun SourceEditorAlert(
             SourceRegistry.duplicateOf(found.baseUrl, exceptId = config.id.takeUnless { isNew })
                 ?.let { existing ->
                     statusIsGood = false
-                    status = String.format(alreadyAdded, existing.localizedDisplayName())
+                    status = String.format(alreadyAdded, existing.localizedDisplayName(context))
                     busy = false
                     return@launch
                 }
@@ -70,7 +72,7 @@ internal fun SourceEditorAlert(
             status = when (health) {
                 is SourceHealth.Ok -> listOfNotNull(
                     connected,
-                    found.kind.localizedLabel(),
+                    found.kind.localizedLabel(context),
                     health.detail,
                 ).joinToString(" · ")
                 is SourceHealth.Rejected -> health.reason
