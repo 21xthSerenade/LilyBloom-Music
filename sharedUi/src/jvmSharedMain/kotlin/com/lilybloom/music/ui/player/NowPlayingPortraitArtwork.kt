@@ -66,6 +66,7 @@ internal fun NowPlayingPortraitArtwork(
 ) {
     with(state) {
         var canvasSurfaceRendered by canvasRenderedState
+        val videoRendered by videoRenderedState
         var canvasFrame by canvasFrameState
         var queueOpen by queueOpenState
         var queueDragging by queueDraggingState
@@ -157,7 +158,7 @@ internal fun NowPlayingPortraitArtwork(
                         else if (heroClip != null) 1f - canvasCover.floatValue
                         else 1f
                         ) *
-                        (if (!videoMode || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
+                        (if (!videoMode || !videoRendered || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
                 }
                 .graphicsLayer {
                     val shown = sleeveShown()
