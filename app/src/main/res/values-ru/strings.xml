@@ -2578,7 +2578,6 @@
     <string name="lyric_video_code_camera_bullet_time">Орбита bullet time</string>
     <string name="lyric_video_code_camera_dolly_zoom">Зум-долли (эффект головокружения)</string>
     <string name="listen_together_listening_count">Слушают · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">Любой, у кого есть код, может присоединиться. Ограничения на число участников нет.</string>
     <string name="listen_together_create_room_subtitle">Выберите, как вы будете отображаться в комнате. Присоединиться может любой, у кого есть код.</string>
     <string name="listen_together_chat">Чат комнаты</string>
     <string name="listen_together_chat_hint">Сообщение в комнату…</string>

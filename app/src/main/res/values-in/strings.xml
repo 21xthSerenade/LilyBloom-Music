@@ -773,7 +773,6 @@
     <string name="listen_together_nothing_playing">Belum ada yang diputar</string>
     <string name="listen_together_listening">Mendengarkan · %1$d dari %2$d</string>
     <string name="listen_together_listening_count">Mendengarkan · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">Siapa pun yang punya kodenya bisa ikut. Tidak ada batas anggota.</string>
     <string name="listen_together_create_room_subtitle">Pilih bagaimana kamu tampil di room. Siapa pun yang punya kodenya bisa ikut.</string>
     <string name="listen_together_chat">Chat room</string>
     <string name="listen_together_chat_hint">Kirim pesan ke room…</string>

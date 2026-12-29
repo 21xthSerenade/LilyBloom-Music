@@ -2461,7 +2461,6 @@
     <string name="lyric_video_code_camera_bullet_time">Bullet time yörüngesi</string>
     <string name="lyric_video_code_camera_dolly_zoom">Dolly zoom (baş dönmesi efekti)</string>
     <string name="listen_together_listening_count">Dinliyor · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">Kodu olan herkes katılabilir. Üye sınırı yok.</string>
     <string name="listen_together_create_room_subtitle">Odada nasıl görüneceğini seç. Kodu olan herkes katılabilir.</string>
     <string name="listen_together_chat">Oda sohbeti</string>
     <string name="listen_together_chat_hint">Odaya mesaj gönder…</string>

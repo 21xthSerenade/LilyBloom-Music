@@ -1130,7 +1130,6 @@
     <string name="listen_together_nothing_playing">Nothing playing yet</string>
     <string name="listen_together_listening">Listening · %1$d of %2$d</string>
     <string name="listen_together_listening_count">Listening · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">Anyone with the code can join. There is no member limit.</string>
     <string name="listen_together_create_room_subtitle">Pick how you’ll show up in the room. Anyone with the code can join.</string>
     <string name="listen_together_chat">Room chat</string>
     <string name="listen_together_chat_hint">Message the room…</string>

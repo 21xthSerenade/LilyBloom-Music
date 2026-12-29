@@ -34,7 +34,7 @@ import kotlinx.serialization.json.put
 import java.util.concurrent.TimeUnit
 
 /**
- * Listen together: one unlimited party room with shared playback and chat.
+ * Listen together: one party room for up to 30 people with shared playback and chat.
  *
  * Chat and activity state lives in [PartyChatStore], identity and kick-block
  * state in [PartyIdentityStore], and the pure server and health rules in
@@ -54,7 +54,7 @@ object ListenTogether {
         val you: PartyMember? = null,
         val members: List<PartyMember> = emptyList(),
         /** Zero means the room has no member limit. */
-        val maxMembers: Int = 0,
+        val maxMembers: Int = 30,
         /** @see controlsLocked */
         val hostOnlyControl: Boolean = false,
         val playback: PartyPlayback = PartyPlayback(),

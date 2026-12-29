@@ -2475,7 +2475,6 @@
     <string name="lyric_video_code_camera_bullet_time">子弹时间环绕</string>
     <string name="lyric_video_code_camera_dolly_zoom">滑动变焦（眩晕效果）</string>
     <string name="listen_together_listening_count">正在收听 · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">任何拥有代码的人都可以加入。没有成员人数限制。</string>
     <string name="listen_together_create_room_subtitle">选择你在房间中的显示方式。任何拥有代码的人都可以加入。</string>
     <string name="listen_together_chat">房间聊天</string>
     <string name="listen_together_chat_hint">给房间发消息…</string>

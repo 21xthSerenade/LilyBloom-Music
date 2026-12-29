@@ -2504,7 +2504,6 @@
     <string name="lyric_video_code_camera_bullet_time">बुलेट टाइम ऑर्बिट</string>
     <string name="lyric_video_code_camera_dolly_zoom">डॉली ज़ूम (वर्टिगो)</string>
     <string name="listen_together_listening_count">सुन रहे हैं · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">कोड वाला कोई भी शामिल हो सकता है। सदस्यों की कोई सीमा नहीं है।</string>
     <string name="listen_together_create_room_subtitle">चुनें कि आप रूम में कैसे दिखेंगे। कोड वाला कोई भी शामिल हो सकता है।</string>
     <string name="listen_together_chat">रूम चैट</string>
     <string name="listen_together_chat_hint">रूम में मैसेज करें…</string>

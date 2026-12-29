@@ -2538,7 +2538,6 @@
     <string name="lyric_video_code_camera_bullet_time">Órbita bullet time</string>
     <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (efeito vertigem)</string>
     <string name="listen_together_listening_count">Ouvindo · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">Qualquer pessoa com o código pode entrar. Não há limite de membros.</string>
     <string name="listen_together_create_room_subtitle">Escolha como você vai aparecer na sala. Qualquer pessoa com o código pode entrar.</string>
     <string name="listen_together_chat">Chat da sala</string>
     <string name="listen_together_chat_hint">Mensagem para a sala…</string>

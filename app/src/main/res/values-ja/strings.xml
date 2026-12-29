@@ -2493,7 +2493,6 @@
     <string name="lyric_video_code_camera_bullet_time">バレットタイム・オービット</string>
     <string name="lyric_video_code_camera_dolly_zoom">ドリー・ズーム（めまい効果）</string>
     <string name="listen_together_listening_count">参加中 · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">コードを知っている人は誰でも参加できます。人数制限はありません。</string>
     <string name="listen_together_create_room_subtitle">ルームでの表示のされ方を選んでください。コードを知っている人は誰でも参加できます。</string>
     <string name="listen_together_chat">ルームチャット</string>
     <string name="listen_together_chat_hint">ルームにメッセージ…</string>

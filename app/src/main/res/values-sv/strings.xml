@@ -2369,7 +2369,6 @@
     <string name="lyric_video_code_camera_bullet_time">Bullet time-orbit</string>
     <string name="lyric_video_code_camera_dolly_zoom">Dollyzoom (svindeleffekt)</string>
     <string name="listen_together_listening_count">Lyssnar · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">Alla med koden kan gå med. Det finns ingen gräns för antalet medlemmar.</string>
     <string name="listen_together_create_room_subtitle">Välj hur du ska visas i rummet. Alla med koden kan gå med.</string>
     <string name="listen_together_chat">Chatt i rummet</string>
     <string name="listen_together_chat_hint">Meddelande till rummet…</string>

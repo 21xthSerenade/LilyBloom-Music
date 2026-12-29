@@ -2481,7 +2481,6 @@
     <string name="lyric_video_code_camera_bullet_time">วงโคจรบุลเล็ตไทม์</string>
     <string name="lyric_video_code_camera_dolly_zoom">ดอลลีซูม (เอฟเฟกต์เวียนหัว)</string>
     <string name="listen_together_listening_count">กำลังฟัง · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">ใครที่มีรหัสก็เข้าร่วมได้ ไม่มีขีดจำกัดจำนวนสมาชิก</string>
     <string name="listen_together_create_room_subtitle">เลือกวิธีแสดงตัวของคุณในห้อง ใครที่มีรหัสก็เข้าร่วมได้</string>
     <string name="listen_together_chat">แชทในห้อง</string>
     <string name="listen_together_chat_hint">ส่งข้อความถึงห้อง…</string>

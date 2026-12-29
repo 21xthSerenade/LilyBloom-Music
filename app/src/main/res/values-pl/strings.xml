@@ -2570,7 +2570,6 @@
     <string name="lyric_video_code_camera_bullet_time">Orbita bullet time</string>
     <string name="lyric_video_code_camera_dolly_zoom">Zoom dolly (efekt zawrotów głowy)</string>
     <string name="listen_together_listening_count">Słuchających · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">Każdy, kto ma kod, może dołączyć. Nie ma limitu uczestników.</string>
     <string name="listen_together_create_room_subtitle">Wybierz, jak chcesz się przedstawić w pokoju. Każdy, kto ma kod, może dołączyć.</string>
     <string name="listen_together_chat">Czat pokoju</string>
     <string name="listen_together_chat_hint">Wiadomość do pokoju…</string>

@@ -1096,7 +1096,6 @@
     <string name="listen_together_nothing_playing">Nog niets aan het spelen</string>
     <string name="listen_together_listening">Luisteren · %1$d van %2$d</string>
     <string name="listen_together_listening_count">Luisteren · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">Iedereen met de code kan deelnemen. Er is geen ledenlimiet.</string>
     <string name="listen_together_create_room_subtitle">Kies hoe je in de kamer verschijnt. Iedereen met de code kan deelnemen.</string>
     <string name="listen_together_chat">Kamerchat</string>
     <string name="listen_together_chat_hint">Bericht aan de kamer…</string>

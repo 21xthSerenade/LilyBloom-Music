@@ -2351,7 +2351,6 @@
     <string name="lyric_video_code_camera_bullet_time">불릿 타임 오빗</string>
     <string name="lyric_video_code_camera_dolly_zoom">돌리 줌 (현기증 효과)</string>
     <string name="listen_together_listening_count">듣는 중 · %1$d명</string>
-    <string name="listen_together_members_unlimited_footer">코드를 가진 누구나 참여할 수 있습니다. 참여 인원 제한이 없습니다.</string>
     <string name="listen_together_create_room_subtitle">방에서 어떻게 보일지 선택하세요. 코드를 가진 누구나 참여할 수 있습니다.</string>
     <string name="listen_together_chat">방 채팅</string>
     <string name="listen_together_chat_hint">방에 메시지 보내기…</string>

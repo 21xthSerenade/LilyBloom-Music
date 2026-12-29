@@ -56,7 +56,7 @@ internal fun ServerUrlError.toMessageRes(): Int = when (this) {
     ServerUrlError.Malformed -> R.string.listen_together_invalid_server_url
 }
 
-/** Listen together: one unlimited party room, one code, shared playback and chat. */
+/** Listen together: one party room for up to 30 people, one code, shared playback and chat. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListenTogetherScreen(

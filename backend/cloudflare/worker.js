@@ -1,7 +1,6 @@
 import {
   CODE_LENGTH,
   PARTY_MAX_AGE_MS,
-  MAX_PARTIES,
   CREATE_RATE_PER_MINUTE,
   PRESENCE_WINDOW_MS,
   PRESENCE_MAX_ENTRIES,
@@ -97,9 +96,6 @@ export class Registry {
     if (path === "/internal/register" && request.method === "POST") {
       const { code } = await request.json();
       this.pruneParties();
-      if (!this.state.parties[code] && Object.keys(this.state.parties).length >= MAX_PARTIES) {
-        return json({ allowed: false });
-      }
       this.state.parties[code] = nowMs() + PARTY_MAX_AGE_MS;
       await this.save();
       return json({ allowed: true });

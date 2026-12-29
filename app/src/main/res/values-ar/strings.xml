@@ -1192,7 +1192,6 @@
     <string name="listen_together_nothing_playing">لا شيء يُشغَّل بعد</string>
     <string name="listen_together_listening">الاستماع · %1$d من %2$d</string>
     <string name="listen_together_listening_count">الاستماع · %1$d</string>
-    <string name="listen_together_members_unlimited_footer">يمكن لأي شخص يملك الرمز الانضمام. لا يوجد حد للأعضاء.</string>
     <string name="listen_together_create_room_subtitle">اختر كيف ستظهر في الغرفة. يمكن لأي شخص يملك الرمز الانضمام.</string>
     <string name="listen_together_chat">دردشة الغرفة</string>
     <string name="listen_together_chat_hint">راسل الغرفة…</string>

@@ -57,7 +57,7 @@ async function createRoom() {
   }));
   assert.equal(response.status, 201);
   const created = await response.json();
-  assert.equal(created.party.maxMembers, 0);
+  assert.equal(created.party.maxMembers, 30);
   return { ctx, room, created };
 }
 
@@ -66,9 +66,10 @@ test("normaliseCode matches the Go backend", () => {
   assert.equal(normaliseCode("abc-def"), "ABCDEF");
 });
 
-test("party has no member limit", async () => {
+test("party holds 30 members and existing members can rejoin when full", async () => {
   const { room } = await createRoom();
-  for (let i = 2; i <= 25; i++) {
+  let lastJoin;
+  for (let i = 2; i <= 30; i++) {
     const response = await room.fetch(new Request("https://party.internal/internal/join", {
       method: "POST",
       body: JSON.stringify({
@@ -77,12 +78,32 @@ test("party has no member limit", async () => {
       }),
     }));
     assert.equal(response.status, 200, `join ${i}`);
+    lastJoin = await response.json();
   }
+  const overflow = await room.fetch(new Request("https://party.internal/internal/join", {
+    method: "POST",
+    body: JSON.stringify({
+      request: { userId: "u31", deviceId: "d31", displayName: "User 31" },
+      rejoinToken: "",
+    }),
+  }));
+  assert.equal(overflow.status, 409);
+  assert.equal((await overflow.json()).error, "party_full");
+
+  const rejoin = await room.fetch(new Request("https://party.internal/internal/join", {
+    method: "POST",
+    body: JSON.stringify({
+      request: { userId: "u30", deviceId: "d30", displayName: "User 30" },
+      rejoinToken: lastJoin.token,
+    }),
+  }));
+  assert.equal(rejoin.status, 200);
+
   const preview = await room.fetch(new Request("https://party.internal/internal/preview"));
   const body = await preview.json();
-  assert.equal(body.memberCount, 25);
-  assert.equal(body.maxMembers, 0);
-  assert.equal(body.isFull, false);
+  assert.equal(body.memberCount, 30);
+  assert.equal(body.maxMembers, 30);
+  assert.equal(body.isFull, true);
 });
 
 test("chat lifecycle with reply, reaction, mute, and host delete", async () => {

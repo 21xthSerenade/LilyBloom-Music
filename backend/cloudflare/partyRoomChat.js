@@ -232,7 +232,7 @@ export function activityFrame(room, member, action, frame) {
     case "pause": detail = "Paused playback"; break;
     case "seek": detail = "Changed the playback position"; break;
     case "kick": detail = "Removed a listener from the party"; break;
-    case "setMaxMembers": detail = "Kept the party unlimited"; break;
+    case "setMaxMembers": detail = "Party size stays at 30 people maximum"; break;
     case "setAutoplay": detail = "Changed AutoPlay"; break;
     case "shuffleQueue": detail = "Shuffled the upcoming queue"; break;
     case "setRepeat": detail = "Changed repeat"; break;
