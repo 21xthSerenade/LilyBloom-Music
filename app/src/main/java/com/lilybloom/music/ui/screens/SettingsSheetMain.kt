@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.lilybloom.music.ui.components.languageDisplayNameRes
 import com.lilybloom.music.ui.components.MessageState
 import com.lilybloom.music.ui.components.SearchField
+import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.data.model.Account
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.settings.AppSettings
@@ -136,6 +137,11 @@ internal fun SettingsSheetTopAndMain(
                 placeholder = stringResource(R.string.settings_search_hint),
                 modifier = Modifier.padding(start = GROUP_INSET, end = GROUP_INSET),
                 neutral = true,
+                neutralSurface = Modifier.lightweightLiquidGlass(
+                    shape = RoundedCornerShape(percent = 50),
+                    fallbackColor = MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 0.82f),
+                ),
             )
             Spacer(Modifier.height(12.dp))
             search.matches(
