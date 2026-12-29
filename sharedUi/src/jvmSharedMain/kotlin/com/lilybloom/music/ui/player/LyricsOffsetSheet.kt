@@ -87,8 +87,7 @@ internal fun LyricsOffsetSheet(
     val scope = rememberCoroutineScope()
     val velocityTracker = remember { VelocityTracker() }
     var settleJob by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(height, reduceAnimation) {
-        if (height <= 0) return@LaunchedEffect
+    LaunchedEffect(reduceAnimation) {
         if (reduceAnimation) entrance.snapTo(0f) else entrance.animateTo(0f, LilyMotion.sheet())
     }
     val sheetHeight = if (height > 0) height.toFloat() else 900f

@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +66,6 @@ internal val DRAWER_MAX_WIDTH = 640.dp
 internal val ROW_SHAPE = RoundedCornerShape(16.dp)
 internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.5f)
 
-/** How much of its own height the drawer has to be dragged before letting go dismisses it. */
 
 /** The bottom-edge drawer shell every player sheet in this package puts up. */
 @Composable
@@ -90,8 +90,7 @@ fun PlayerDrawer(
     val scope = rememberCoroutineScope()
     val velocityTracker = remember { VelocityTracker() }
     var settleJob by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(height, reduceAnimation) {
-        if (height <= 0) return@LaunchedEffect
+    LaunchedEffect(reduceAnimation) {
         if (reduceAnimation) entrance.snapTo(0f) else entrance.animateTo(0f, LilyMotion.sheet())
     }
     val sheetHeight = if (height > 0) height.toFloat() else 900f
@@ -136,6 +135,7 @@ fun PlayerDrawer(
             returnSheet(velocity)
         }
     }
+    val currentDismissOnRelease by rememberUpdatedState(::dismissOnRelease)
     val drawerScroll = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -158,7 +158,7 @@ fun PlayerDrawer(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (drag <= 0f) return Velocity.Zero
-                dismissOnRelease(available.y)
+                currentDismissOnRelease(available.y)
                 return available
             }
 
