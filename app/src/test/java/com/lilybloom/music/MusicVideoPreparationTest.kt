@@ -4,10 +4,7 @@ import com.lilybloom.music.ui.player.VideoPreparationSession
 import com.lilybloom.music.ui.player.fullPlayerCap
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
-import com.lilybloom.music.ui.player.canActivatePrepared
 import com.lilybloom.music.ui.player.reusableStreamCap
-import com.lilybloom.music.ui.player.firstUsablePicture
-import com.lilybloom.music.ui.player.resolveSettledStream
 import com.lilybloom.music.ui.player.sanitizeVideoDiagnostic
 import com.lilybloom.music.ui.player.shouldWarmVideoRange
 import com.lilybloom.music.ui.player.usableBufferProgress
@@ -20,8 +17,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlinx.coroutines.runBlocking
-import java.util.concurrent.atomic.AtomicInteger
 
 class MusicVideoPreparationTest {
     @Test
@@ -150,61 +145,6 @@ class MusicVideoResolverReuseTest {
         // A lone mini surface may reuse a higher cached rendition.
         org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(480, 720), 144, false))
         org.junit.Assert.assertEquals(144, reusableStreamCap(listOf(144, 480), 144, false))
-    }
-}
-
-class MusicVideoPreparedCapTest {
-    @Test
-    fun `prepared reuse requires exact cap`() {
-        assertFalse(canActivatePrepared(144, 480))
-        assertFalse(canActivatePrepared(480, 1080))
-        assertTrue(canActivatePrepared(480, 480))
-        assertFalse(canActivatePrepared(1080, 480))
-    }
-
-    @Test
-    fun `usable low stream settles without fallback and second ask reuses it`() = runBlocking {
-        val fallbackCalls = AtomicInteger(0)
-        val found = firstUsablePicture(144) {
-            fallbackCalls.incrementAndGet()
-            480
-        }
-        assertEquals(144, found)
-        assertEquals(0, fallbackCalls.get())
-
-        val cache = mutableMapOf<Int, Int>()
-        val resolveCalls = AtomicInteger(0)
-        val first = resolveSettledStream(
-            cached = cache[480],
-            store = { stream -> cache[480] = stream },
-        ) {
-            resolveCalls.incrementAndGet()
-            found
-        }
-        val second = resolveSettledStream(
-            cached = cache[480],
-            store = { stream -> cache[480] = stream },
-        ) {
-            resolveCalls.incrementAndGet()
-            found
-        }
-
-        assertEquals(144, first)
-        assertEquals(144, second)
-        assertEquals(1, resolveCalls.get())
-        assertEquals(mapOf(480 to 144), cache)
-    }
-
-    @Test
-    fun `held and mini caps keep exact prepared ownership`() {
-        // A warm 480p source does not silently satisfy a held 1080p ask.
-        assertFalse(canActivatePrepared(480, 1080))
-        assertEquals(null, reusableStreamCap(listOf(480), 1080, true))
-        // A mini 144p source does not rise to the full 480p surface.
-        assertFalse(canActivatePrepared(144, 480))
-        assertEquals(480, reusableStreamCap(listOf(480), 480, true))
-        // The lone mini ask may reuse the settled 480p cache entry.
-        assertEquals(480, reusableStreamCap(listOf(480), 144, false))
     }
 }
 

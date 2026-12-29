@@ -51,22 +51,6 @@ internal class SingleFlight<K, V>(private val scope: CoroutineScope) {
 
 private val videoResolverGate = Semaphore(2)
 
-/** A usable picture settles the ask; fallback runs only when none was found. */
-internal suspend inline fun <T> firstUsablePicture(
-    found: T?,
-    fallback: suspend () -> T?,
-): T? = found ?: fallback()
-
-/** A settled stream is reused for its ask instead of resolving again. */
-internal suspend inline fun <T> resolveSettledStream(
-    cached: T?,
-    store: (T) -> Unit,
-    fetch: suspend () -> T?,
-): T? {
-    if (cached != null) return cached
-    return fetch()?.also(store)
-}
-
 /**
  * [videoId]'s picture at [cap], fetched once however many askers arrive
  * while it is in flight: a prefetch started before the Video tap and the
@@ -91,16 +75,11 @@ internal fun MusicVideoEngine.resolveSingleFlight(
     }?.let { return it }
     val epoch = resolveEpoch
     return resolveInFlight.join(videoId to cap) {
-        resolveSettledStream(
-            cached = reusableCachedStream(videoId, cap),
-            store = { stream ->
-                if (epoch == resolveEpoch) {
-                    streams[videoId to cap] = stream to System.currentTimeMillis()
-                }
-            },
-        ) {
-            videoResolverGate.withPermit {
-                resolve(videoId, cap)
+        videoResolverGate.withPermit {
+            resolve(videoId, cap)
+        }?.also { stream ->
+            if (epoch == resolveEpoch) {
+                streams[videoId to cap] = stream to System.currentTimeMillis()
             }
         }
     }
@@ -133,28 +112,24 @@ internal suspend fun MusicVideoEngine.resolve(videoId: String, cap: Int): InnerT
                 officialVideoId = videoId,
                 cap = cap,
             )
+            return found
         }
-        return firstUsablePicture(found) {
-            if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) {
-                null
-            } else {
-                recordPreparation(
-                    VideoReadiness.RESOLVING_STREAM,
-                    "resolver-attempt-start",
-                    "path=newpipe cap=${cap}p",
-                    officialVideoId = videoId,
-                    cap = cap,
-                )
-                TrackLog.w(TAG, "video: InnerTubeX returned no picture; asking NewPipe", about = videoId)
-                try {
-                    StreamResolver.newPipeVideo(videoId, cap)
-                } catch (c: CancellationException) {
-                    throw c
-                } catch (n: Exception) {
-                    TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
-                    null
-                }
-            }
+        if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) return null
+        recordPreparation(
+            VideoReadiness.RESOLVING_STREAM,
+            "resolver-attempt-start",
+            "path=newpipe cap=${cap}p",
+            officialVideoId = videoId,
+            cap = cap,
+        )
+        TrackLog.w(TAG, "video: InnerTubeX returned no picture; asking NewPipe", about = videoId)
+        try {
+            StreamResolver.newPipeVideo(videoId, cap)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (n: Exception) {
+            TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+            null
         }
     } catch (e: StreamResolveException) {
         // Every client InnerTubeX may take a picture from was turned away.

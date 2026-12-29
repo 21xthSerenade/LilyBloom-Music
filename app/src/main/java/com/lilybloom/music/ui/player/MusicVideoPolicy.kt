@@ -164,10 +164,6 @@ internal fun reusableStreamCap(
     return cachedCaps.filter { it > requestedCap }.minOrNull()
 }
 
-/** A prepared source is reusable only at the exact cap it was loaded for. */
-internal fun canActivatePrepared(loadedCap: Int, requestedCap: Int): Boolean =
-    loadedCap == requestedCap
-
 /**
  * The height asked for. A lone mini surface asks 144p; [ignoreMiniSurface]
  * asks what the full player will ask, which is what preparation warms:

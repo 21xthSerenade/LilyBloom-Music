@@ -392,13 +392,10 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .pointerInput(song.videoId, song.queueEntryId, versionPending, showVideoQuality) {
+                                .pointerInput(song.videoId, song.queueEntryId) {
                                     detectTapGestures(
                                         onTap = {
-                                            videoControlsShown = versionPillTapShown(
-                                                videoControlsShown, versionPending,
-                                                showVideoQuality,
-                                            )
+                                            videoControlsShown = true
                                             videoControlTouches++
                                         },
                                         onLongPress = { onArtworkLongPress() },
@@ -478,13 +475,10 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .pointerInput(song.videoId, versionPending, queueOpen, lyricsOpen, showVideoQuality) {
+                                .pointerInput(song.videoId) {
                                     detectTapGestures(
                                         onTap = {
-                                            videoControlsShown = versionPillTapShown(
-                                                videoControlsShown, versionPending,
-                                                queueOpen || lyricsOpen || showVideoQuality,
-                                            )
+                                            videoControlsShown = true
                                             videoControlTouches++
                                         },
                                         onLongPress = { onArtworkLongPress() },

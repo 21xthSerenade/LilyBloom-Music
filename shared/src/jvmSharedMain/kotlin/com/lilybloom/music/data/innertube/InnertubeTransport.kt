@@ -199,8 +199,6 @@ internal suspend fun Innertube.postMusicAnonymous(
     clientId: String = WEB_REMIX_CLIENT_ID,
     clientName: String = "WEB_REMIX",
     clientVersion: String = webRemixVersion,
-    /** False strips the session visitor identity from header and context. */
-    includeVisitorData: Boolean = true,
     bodyExtras: JsonObjectBuilder.() -> Unit,
 ): JsonObject {
     return withRetry {
@@ -214,9 +212,7 @@ internal suspend fun Innertube.postMusicAnonymous(
             header("X-YouTube-Client-Version", clientVersion)
             header("Accept-Language", acceptLanguageHeader)
             parameter("hl", currentLanguage)
-            if (includeVisitorData) {
-                visitorData?.let { header("X-Goog-Visitor-Id", it) }
-            }
+            visitorData?.let { header("X-Goog-Visitor-Id", it) }
             setBody(
                 buildJsonObject {
                     putJsonObject("context") {
@@ -225,9 +221,7 @@ internal suspend fun Innertube.postMusicAnonymous(
                             put("clientVersion", clientVersion)
                             put("hl", currentLanguage)
                             region?.let { put("gl", it) }
-                            if (includeVisitorData) {
-                                visitorData?.let { put("visitorData", it) }
-                            }
+                            visitorData?.let { put("visitorData", it) }
                         }
                         putJsonObject("user") {
                             put("lockedSafetyMode", false)
