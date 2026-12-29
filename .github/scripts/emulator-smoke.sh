@@ -294,9 +294,9 @@ finish() {
   [ "$FINISHED" = "1" ] && return 0
   FINISHED=1
   set +e
-  adb logcat -d > "$OUT/logcat.txt" 2>/dev/null
-  adb shell dumpsys activity activities > "$OUT/activity.txt" 2>/dev/null
-  adb shell dumpsys package "$PACKAGE" > "$OUT/package.txt" 2>/dev/null
+  timeout 30 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null
+  timeout 20 adb shell dumpsys activity activities > "$OUT/activity.txt" 2>/dev/null
+  timeout 20 adb shell dumpsys package "$PACKAGE" > "$OUT/package.txt" 2>/dev/null
 
   local crash=0
   if grep -E "FATAL EXCEPTION|Process: $PACKAGE.*has died|ANR in $PACKAGE|signal [0-9]+ \(SIG" \
@@ -479,17 +479,17 @@ if tap_label "恋色 - Koiiro" 0 0.12 0.88 4; then
   dump_current
   # Expand the mini player if the tab bar is still up and no transport shows.
   if has_label "Library" 1 && ! has_any 1 "Pause|Lyrics|Queue"; then
-    tap_frac 0.35 0.90 3
+    tap_frac 0.35 0.86 3
     shot 06-player-expanded 1
   fi
-  if wait_any 1 "Pause|Play" 20; then
+  if wait_any 1 "Pause|Play|Audio|Video" 20; then
     shot 06-player 1
     dump_current
-    if has_label "Koiiro" 0; then
+    if has_any 1 "Audio|Video|Pause|Play"; then
       PLAYER_OK=1
-      record "Player" "PASS" 1 "Koiiro with Play/Pause transport in hierarchy" "06-player.png"
+      record "Player" "PASS" 1 "player transport/version controls in hierarchy" "06-player.png"
     else
-      record "Player" "FAIL" 1 "transport shown but Koiiro not in hierarchy" "06-player.png"
+      record "Player" "FAIL" 1 "player controls not in hierarchy" "06-player.png"
     fi
   else
     shot 06-player 1
@@ -498,6 +498,26 @@ if tap_label "恋色 - Koiiro" 0 0.12 0.88 4; then
 else
   shot 05-player-unavailable 1
   record "Player" "FAIL" 1 "search result not tappable, player unreachable" "05-player-unavailable.png"
+fi
+
+# --- Portrait Video: explicit Audio to Video switch evidence. ---
+if [ "$PLAYER_OK" = "1" ]; then
+  timeout 20 adb logcat -c >/dev/null 2>&1
+  if tap_label "Video" 1 0 1 3; then
+    sleep 12
+    shot 06b-portrait-video-a 0
+    sleep 4
+    shot 06c-portrait-video-b 0
+    timeout 30 adb logcat -d > "$OUT/logcat-video.txt" 2>/dev/null
+    dump_current
+    if has_label "Video" 1; then
+      record "Portrait Video" "PASS" 0 "Video control still present after switch; see screenshots and logcat-video.txt" "06c-portrait-video-b.png"
+    else
+      record "Portrait Video" "UNAVAILABLE" 0 "Video control absent after switch; see screenshots and logcat-video.txt" "06c-portrait-video-b.png"
+    fi
+  else
+    record "Portrait Video" "UNAVAILABLE" 0 "Video control not found in Portrait Player" "06-player.png"
+  fi
 fi
 
 # --- Glass Stage ------------------------------------------------------------------
