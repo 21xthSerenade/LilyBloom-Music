@@ -329,7 +329,6 @@ internal fun MusicVideoEngine.activatePreparedVideo(videoId: String): Boolean {
     if (loadedId != videoId || loadedStream == null || sourceGeneration != loadGeneration) {
         return false
     }
-    if (!canActivatePrepared(loadedCap, capFor(videoId))) return false
     if (exo.playbackState == androidx.media3.common.Player.STATE_IDLE ||
         exo.playbackState == androidx.media3.common.Player.STATE_ENDED
     ) {

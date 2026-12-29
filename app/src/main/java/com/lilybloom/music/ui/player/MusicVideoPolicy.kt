@@ -165,16 +165,6 @@ internal fun reusableStreamCap(
 }
 
 /**
- * Prepared reuse across a manual full-player cap change is refused so
- * the new height reloads. A lone mini ask and a low prepared stream
- * rising to the locked full ask keep reusing what is already warm.
- */
-internal fun canActivatePrepared(loadedCap: Int, requestedCap: Int): Boolean =
-    requestedCap < MusicVideoEngine.BASE_VIDEO_HEIGHT ||
-        loadedCap < MusicVideoEngine.BASE_VIDEO_HEIGHT ||
-        loadedCap == requestedCap
-
-/**
  * The height asked for. A lone mini surface asks 144p; [ignoreMiniSurface]
  * asks what the full player will ask, which is what preparation warms:
  * locked 480p, or the exact held height.

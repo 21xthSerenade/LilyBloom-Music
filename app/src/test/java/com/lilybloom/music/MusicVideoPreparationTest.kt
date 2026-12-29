@@ -1,7 +1,6 @@
 package com.lilybloom.music
 
 import com.lilybloom.music.ui.player.VideoPreparationSession
-import com.lilybloom.music.ui.player.canActivatePrepared
 import com.lilybloom.music.ui.player.fullPlayerCap
 import com.lilybloom.music.ui.player.VideoPreparationTimeline
 import com.lilybloom.music.ui.player.VideoReadiness
@@ -146,18 +145,6 @@ class MusicVideoResolverReuseTest {
         // A lone mini surface may reuse a higher cached rendition.
         org.junit.Assert.assertEquals(480, reusableStreamCap(listOf(480, 720), 144, false))
         org.junit.Assert.assertEquals(144, reusableStreamCap(listOf(144, 480), 144, false))
-    }
-}
-
-class MusicVideoManualQualityTest {
-    @Test
-    fun `manual full player cap change reloads prepared stream`() {
-        assertFalse(canActivatePrepared(480, 1080))
-        assertFalse(canActivatePrepared(1080, 480))
-        assertTrue(canActivatePrepared(480, 480))
-        // A lone mini ask and the accepted low-stream upscale reuse warm video.
-        assertTrue(canActivatePrepared(480, 144))
-        assertTrue(canActivatePrepared(144, 480))
     }
 }
 
