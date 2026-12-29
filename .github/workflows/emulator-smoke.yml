@@ -55,6 +55,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ZENITSU_IMAGE_URL: ${{ inputs.zenitsu_image_url }}
+          VIDEO_FOCUS: "1"
         with:
           api-level: 35
           target: google_apis

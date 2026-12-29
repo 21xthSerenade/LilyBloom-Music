@@ -193,10 +193,10 @@ wait_any() { # <exact> <labels> <timeout_s>
 shot() { # <name> [settle_s]
   local name="$1"
   sleep "${2:-1}"
-  adb exec-out screencap -p > "$OUT/screenshots/$name.png" 2>/dev/null
+  timeout 20 adb exec-out screencap -p > "$OUT/screenshots/$name.png" 2>>"$OUT/screencap.err"
   if [ ! -s "$OUT/screenshots/$name.png" ]; then
     sleep 2
-    adb exec-out screencap -p > "$OUT/screenshots/$name.png" 2>/dev/null
+    timeout 20 adb exec-out screencap -p > "$OUT/screenshots/$name.png" 2>>"$OUT/screencap.err"
   fi
   if dump_current; then
     cp "$OUT/hierarchy/current.xml" "$OUT/hierarchy/$name.xml" 2>/dev/null
@@ -294,6 +294,7 @@ finish() {
   [ "$FINISHED" = "1" ] && return 0
   FINISHED=1
   set +e
+  [ -n "${LOGCAT_PID:-}" ] && kill "$LOGCAT_PID" >/dev/null 2>&1
   timeout 30 adb logcat -d -t 3000 > "$OUT/logcat.txt" 2>/dev/null
   timeout 20 adb shell dumpsys activity activities > "$OUT/activity.txt" 2>/dev/null
   timeout 20 adb shell dumpsys package "$PACKAGE" > "$OUT/package.txt" 2>/dev/null
@@ -411,6 +412,8 @@ else
 fi
 
 adb logcat -c >/dev/null 2>&1
+adb logcat -v threadtime > "$OUT/logcat-stream.txt" 2> "$OUT/logcat-stream.err" &
+LOGCAT_PID=$!
 adb shell am start -W -n "$ACTIVITY" > "$OUT/launch.txt" 2>&1
 sleep 8
 shot 01-launch 1
@@ -519,6 +522,12 @@ if [ "$PLAYER_OK" = "1" ]; then
   else
     record "Portrait Video" "UNAVAILABLE" 0 "Video control not found in Portrait Player" "06-player.png"
   fi
+fi
+
+if [ "${VIDEO_FOCUS:-0}" = "1" ]; then
+  note "DONE focused portrait video route core_failures=$CORE_FAIL"
+  [ "$CORE_FAIL" -eq 0 ]
+  exit $?
 fi
 
 # --- Glass Stage ------------------------------------------------------------------
