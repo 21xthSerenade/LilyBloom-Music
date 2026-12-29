@@ -249,7 +249,14 @@ internal class SessionPlayer(
             cast.play()
             return
         }
+        prepareRestoredQueueIfIdle()
         super.play()
+    }
+
+    private fun prepareRestoredQueueIfIdle() {
+        if (shouldPrepareRestoredQueue(super.getPlaybackState(), super.getMediaItemCount())) {
+            super.prepare()
+        }
     }
 
     override fun pause() {
@@ -298,6 +305,7 @@ internal class SessionPlayer(
             if (playWhenReady) cast.play() else cast.pause()
             return
         }
+        if (playWhenReady) prepareRestoredQueueIfIdle()
         super.setPlayWhenReady(playWhenReady)
     }
 
@@ -477,3 +485,6 @@ internal class SessionPlayer(
         wrappedPlayer.seekToNext()
     }
 }
+
+internal fun shouldPrepareRestoredQueue(playbackState: Int, mediaItemCount: Int): Boolean =
+    playbackState == Player.STATE_IDLE && mediaItemCount > 0
