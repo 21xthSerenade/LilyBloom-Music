@@ -4,13 +4,12 @@ import com.lilybloom.music.sharedui.resources.*
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -52,6 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lilybloom.music.ui.components.LilyMotion
+import com.lilybloom.music.ui.components.iosPressScale
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.icons.LilyBloomIcons
@@ -103,10 +104,7 @@ private fun Pill(
             .height(BOTTOM_ACTION_SIZE)
             .playerGlassSurface(fallbackColor = Color.White.copy(alpha = 0.12f))
             .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
+                animationSpec = LilyMotion.sheet(),
             ),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
@@ -221,14 +219,25 @@ private fun PillSegment(
     val haptics = rememberHaptics()
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
     val chrome = LocalPlayerChrome.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     Box(
         modifier = Modifier
             .width(width)
             .height(BOTTOM_ACTION_SIZE)
             .additiveChrome(chrome && !vibrant)
-            .background(if (highlighted) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+            .background(
+                Color.White.copy(
+                    alpha = when {
+                        pressed -> 0.18f
+                        highlighted -> 0.14f
+                        else -> 0f
+                    },
+                ),
+            )
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 indication = null,
                 enabled = !loading,
             ) {
@@ -250,7 +259,7 @@ private fun PillSegment(
         }
         Crossfade(
             targetState = loading,
-            modifier = Modifier.vibrantChrome(chrome && vibrant),
+            modifier = Modifier.vibrantChrome(chrome && vibrant).iosPressScale(interaction, 0.92f, reduceAnimation),
             animationSpec = tween(durationMillis = 200),
             label = "pillSegmentLoading",
         ) { isLoading ->

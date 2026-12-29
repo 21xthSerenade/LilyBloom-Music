@@ -1,14 +1,13 @@
 package com.lilybloom.music.ui.components
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,7 +102,7 @@ fun PillSegmentedControl(
         val starts = widths.runningFold(inset) { start, width -> start + width }
         val contentWidth = if (scrolls) needed + inset * 2f else viewport
 
-        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
+        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else LilyMotion.snappy()
         val pillStart by animateFloatAsState(selected?.let(starts::get) ?: 0f, motion, label = "segmentStart")
         val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
 
@@ -156,13 +155,14 @@ fun PillSegmentedControl(
                     )
                 }
                 options.forEachIndexed { index, label ->
+                    val interaction = remember(index) { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .atX(starts[index])
                             .width(with(density) { widths[index].toDp() })
                             .clickable(
                                 enabled = enabled && index !in disabled,
-                                interactionSource = null,
+                                interactionSource = interaction,
                                 indication = null,
                             ) {
                                 if (index != selected) {
@@ -176,6 +176,7 @@ fun PillSegmentedControl(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
+                            modifier = Modifier.iosPressScale(interaction, 0.96f, reduceAnimation),
                             text = label,
                             style = style,
                             color = if (index in disabled) labelColor.copy(alpha = DISABLED_LABEL_ALPHA) else labelColor,
@@ -214,5 +215,4 @@ private val TRACK_PADDING = 4.dp
 private val LABEL_PADDING = 18.dp
 private val LABEL_VERTICAL_PADDING = 9.dp
 private val EDGE_FADE = 28.dp
-private const val PILL_DAMPING = 0.8f
 private const val DISABLED_LABEL_ALPHA = 0.3f
