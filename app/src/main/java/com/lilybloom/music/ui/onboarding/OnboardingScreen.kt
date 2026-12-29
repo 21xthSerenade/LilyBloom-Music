@@ -61,7 +61,6 @@ import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.components.SUPPORTED_LANGUAGES
 import com.lilybloom.music.ui.components.applyAppLanguageAndRestart
 import com.lilybloom.music.ui.components.applyFollowSystemAndRestart
-import com.lilybloom.music.ui.theme.lilyGradientBackground
 
 /** The two welcome pages: a name for Listen Together, then the YouTube sign-in. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -98,7 +97,7 @@ fun OnboardingScreen(
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .lilyGradientBackground(darkTheme = true)
+            .onboardingCloudBackground()
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
     ) {
 
