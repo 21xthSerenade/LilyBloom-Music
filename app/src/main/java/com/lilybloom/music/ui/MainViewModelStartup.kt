@@ -72,7 +72,7 @@ internal fun MainViewModel.startMainViewModelImpl() {
     }
     viewModelScope.launch {
         AppUpdateChecker.clearCache(getApplication())
-        AppUpdateChecker.check()
+        AppUpdateChecker.check(getApplication())
     }
 }
 

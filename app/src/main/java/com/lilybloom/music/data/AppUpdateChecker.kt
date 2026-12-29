@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import com.lilybloom.music.AppLocale
 import com.lilybloom.music.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,9 +25,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Call
 import okhttp3.Request
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 /** LilyBloom Music ships as a sideloaded APK off GitHub Releases rather than through a. */
 object AppUpdateChecker {
@@ -38,7 +41,7 @@ object AppUpdateChecker {
         /** SHA-256 GitHub published for the asset, without the `sha256:` prefix. */
         val apkSha256: String? = null,
         val apkSize: Long? = null,
-        /** The release's own Markdown body, shown as this update's "what's new". */
+        /** Localized Markdown "what's new" for this update, when the release carries it. */
         val notes: String?,
     )
 
@@ -52,6 +55,10 @@ object AppUpdateChecker {
     private const val CACHE_SUBDIR = "updates"
     private const val PROMPT_PREFS = "app_update"
     private const val KEY_PROMPTED_VERSION = "prompted_version"
+    private const val KEY_NOTES_VERSION = "notes_version"
+    private const val KEY_NOTES_ASSET = "notes_asset"
+    private const val KEY_NOTES_JSON = "notes_json"
+    private const val NOTES_FETCH_TIMEOUT_SECONDS = 5L
     private const val PARTIAL_SUFFIX = ".part"
     private const val MAX_RETRIES = 5
     private const val RETRY_BASE_DELAY_MS = 1_000L
@@ -87,7 +94,13 @@ object AppUpdateChecker {
     @Volatile
     private var downloadCancelled = false
 
-    suspend fun check() = withContext(Dispatchers.IO) {
+    /**
+     * Check GitHub for a newer release. The prompt is published from the
+     * release body first so a slow or missing localized-notes asset can
+     * never delay it; when the asset arrives, the notes swap to the app
+     * language, then the system language, then English.
+     */
+    suspend fun check(context: Context? = null) = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder().url(LATEST_RELEASE_URL).build()
             val body = Http.client.newCall(request).execute().use { response ->
@@ -97,19 +110,107 @@ object AppUpdateChecker {
             val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             val asset = selectUpdateApk(release, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX)
-            val notes = release["body"]?.jsonPrimitive?.contentOrNull
             val latest = tag.removePrefix("v")
-            if (isNewer(latest, BuildConfig.VERSION_NAME)) {
-                _available.value = UpdateInfo(
-                    version = latest,
-                    releaseUrl = url,
-                    apkUrl = asset?.url,
-                    apkSha256 = asset?.sha256,
-                    apkSize = asset?.size,
-                    notes = notes,
-                )
+            if (!isNewer(latest, BuildConfig.VERSION_NAME)) return@runCatching
+
+            val appTag = context?.let { AppLocale.storedTag(it) }
+            val systemTags = systemLanguageTags(context)
+            val releaseBody = release["body"]?.jsonPrimitive?.contentOrNull
+            val bodyNotes = UpdateReleaseNotes.select(
+                UpdateReleaseNotes.parseBodySections(releaseBody),
+                appTag,
+                systemTags,
+            ) ?: releaseBody
+
+            _available.value = UpdateInfo(
+                version = latest,
+                releaseUrl = url,
+                apkUrl = asset?.url,
+                apkSha256 = asset?.sha256,
+                apkSize = asset?.size,
+                notes = bodyNotes,
+            )
+
+            val localized = fetchLocalizedNotes(context, latest, release, appTag, systemTags)
+            val current = _available.value
+            if (!localized.isNullOrBlank() && current?.version == latest &&
+                current.notes != localized
+            ) {
+                _available.value = current.copy(notes = localized)
             }
         }
+    }
+
+    /** System languages in preference order, before any app-language wrap. */
+    private fun systemLanguageTags(context: Context?): List<String> {
+        val locales = context?.resources?.configuration?.locales
+        if (locales != null && !locales.isEmpty) {
+            return (0 until locales.size()).map { locales.get(it).toLanguageTag() }
+        }
+        return listOf(java.util.Locale.getDefault().toLanguageTag())
+    }
+
+    /**
+     * Localized notes from the release asset, cached per version. Any
+     * failure (missing asset, malformed JSON, network error) returns the
+     * cached copy for this version when there is one, else null so the
+     * release-body notes already shown stay in place.
+     */
+    private fun fetchLocalizedNotes(
+        context: Context?,
+        version: String,
+        release: JsonObject,
+        appTag: String?,
+        systemTags: List<String>,
+    ): String? {
+        val asset = UpdateReleaseNotes.findAsset(release) ?: return null
+        val prefs = context?.getSharedPreferences(PROMPT_PREFS, Context.MODE_PRIVATE)
+        fun cached(): String? {
+            if (prefs?.getString(KEY_NOTES_VERSION, null) != version) return null
+            val text = prefs.getString(KEY_NOTES_JSON, null) ?: return null
+            return UpdateReleaseNotes.select(
+                UpdateReleaseNotes.parseAsset(text),
+                appTag,
+                systemTags,
+            )
+        }
+        if (prefs?.getString(KEY_NOTES_VERSION, null) == version &&
+            prefs.getString(KEY_NOTES_ASSET, null) == asset.cacheKey
+        ) {
+            cached()?.let { return it }
+        }
+
+        val text = runCatching {
+            val request = Request.Builder().url(asset.url)
+                .header("Accept", "application/json")
+                .build()
+            val call = Http.client.newCall(request)
+            call.timeout().timeout(NOTES_FETCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            call.execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val stream = response.body?.byteStream() ?: return@use null
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val read = stream.read(buffer)
+                    if (read == -1) break
+                    if (out.size() + read > UpdateReleaseNotes.MAX_ASSET_BYTES) {
+                        return@use null
+                    }
+                    out.write(buffer, 0, read)
+                }
+                out.toString(Charsets.UTF_8.name())
+            }
+        }.getOrNull() ?: return cached()
+
+        val parsed = UpdateReleaseNotes.parseAsset(text)
+        if (parsed.isEmpty()) return cached()
+        prefs?.edit()
+            ?.putString(KEY_NOTES_VERSION, version)
+            ?.putString(KEY_NOTES_ASSET, asset.cacheKey)
+            ?.putString(KEY_NOTES_JSON, text)
+            ?.apply()
+        return UpdateReleaseNotes.select(parsed, appTag, systemTags) ?: cached()
     }
 
     /** One automatic prompt per release; manual update entry points stay available. */

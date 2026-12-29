@@ -83,7 +83,7 @@ There is no iOS or desktop version, and none is promised.
 
 ### Updating
 
-Use the built-in updater in the app, or download a newer APK from Releases and install it over your current version — as long as it uses the same package name, your data stays in place.
+Use the built-in updater in the app, or download a newer APK from Releases and install it over your current version — as long as it uses the same package name, your data stays in place. The updater's release notes follow the app language, then the system language; maintainers attach them as described in [Localized updater release notes](docs/UPDATER_RELEASE_NOTES.md).
 
 ### Building from source
 
