@@ -9,6 +9,9 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,11 +39,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.data.model.BrowseType
 import kotlinx.coroutines.Job
-import com.lilybloom.music.ui.components.LilyMotion
 import com.lilybloom.music.ui.components.LocalPlayingBarsMotion
 import com.lilybloom.music.ui.navigation.AppDestination
 import com.lilybloom.music.ui.navigation.AppRoute
@@ -59,6 +65,15 @@ import com.lilybloom.music.ui.theme.lilyGradientBackground
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
+private const val PAGE_BLUR_FADE_MS = 320
+private const val PAGE_BLUR_RADIUS_DP = 12f
+private const val PAGE_BLUR_SCALE_DROP = 0.008f
+
+private fun <T> pageBlurFadeSpec() = tween<T>(
+    durationMillis = PAGE_BLUR_FADE_MS,
+    easing = FastOutSlowInEasing,
+)
+
 /** The tab pages, detail and route content, with the top chrome over them. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,12 +86,23 @@ internal fun LilyBloomAppState.RootRow() {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val currentVisibleEntry = visibleEntry
                 val currentDetail = detail
+                val targetDestination = when {
+                    currentVisibleEntry != null -> AppDestination.Route(currentVisibleEntry)
+                    currentDetail != null -> AppDestination.Release(currentDetail.browseId)
+                    else -> AppDestination.Tab(selectedTab)
+                }
+                val lastDestination = remember { mutableStateOf<AppDestination?>(null) }
+                val previousDestination = remember(targetDestination.key) {
+                    lastDestination.value.also { lastDestination.value = targetDestination }
+                }
+                fun AppDestination.isLibraryShowAll() =
+                    (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
+                val libraryTab = AppDestination.Tab(TAB_LIBRARY)
+                val blurDisabled = reducePlayerMotion ||
+                    (previousDestination?.isLibraryShowAll() == true && targetDestination == libraryTab) ||
+                    (targetDestination.isLibraryShowAll() && previousDestination == libraryTab)
                 AnimatedContent(
-                    targetState = when {
-                        currentVisibleEntry != null -> AppDestination.Route(currentVisibleEntry)
-                        currentDetail != null -> AppDestination.Release(currentDetail.browseId)
-                        else -> AppDestination.Tab(selectedTab)
-                    },
+                    targetState = targetDestination,
                     contentKey = { it.key },
                     transitionSpec = {
                         val initial = initialState
@@ -97,14 +123,14 @@ internal fun LilyBloomAppState.RootRow() {
                         if (reducePlayerMotion || libraryShowAllSwap) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else if (direction == 0) {
-                            fadeIn(LilyMotion.smooth()) togetherWith fadeOut(LilyMotion.smooth())
+                            fadeIn(pageBlurFadeSpec()) togetherWith fadeOut(pageBlurFadeSpec())
                         } else {
-                            (fadeIn(LilyMotion.smooth()) + slideInHorizontally(
-                                animationSpec = LilyMotion.smooth(),
-                                initialOffsetX = { direction * it / 10 },
-                            )) togetherWith (fadeOut(LilyMotion.smooth()) + slideOutHorizontally(
-                                animationSpec = LilyMotion.smooth(),
-                                targetOffsetX = { -direction * it / 10 },
+                            (fadeIn(pageBlurFadeSpec()) + slideInHorizontally(
+                                animationSpec = pageBlurFadeSpec(),
+                                initialOffsetX = { direction * it / 16 },
+                            )) togetherWith (fadeOut(pageBlurFadeSpec()) + slideOutHorizontally(
+                                animationSpec = pageBlurFadeSpec(),
+                                targetOffsetX = { -direction * it / 16 },
                             ))
                         }
                     },
@@ -158,12 +184,37 @@ internal fun LilyBloomAppState.RootRow() {
                         PageContent(destination, pageRoute, page, pageDetailListState)
                     }
                     val barsMotion = artworkMotion && transition.targetState == EnterExitState.Visible
+                    val blurProgress by transition.animateFloat(
+                        transitionSpec = { pageBlurFadeSpec() },
+                        label = "pageBlurFade",
+                    ) { state ->
+                        if (state == EnterExitState.Visible) 0f else 1f
+                    }
+                    val maxBlurPx = with(LocalDensity.current) {
+                        PAGE_BLUR_RADIUS_DP.dp.toPx() * visualPolicy.fullscreenBlurScale
+                    }
                     CompositionLocalProvider(LocalPlayingBarsMotion provides barsMotion) {
-                        if (destination is AppDestination.Tab) {
-                            pageContent()
-                        } else {
-                            pageKeysSeen += key
-                            pageStates.SaveableStateProvider(key, pageContent)
+                        Box(
+                            Modifier.fillMaxSize().graphicsLayer {
+                                val progress = if (blurDisabled) 0f else blurProgress.coerceIn(0f, 1f)
+                                val radius = maxBlurPx * progress
+                                renderEffect = if (radius > 0.5f) {
+                                    BlurEffect(radius, radius, TileMode.Clamp)
+                                } else {
+                                    null
+                                }
+                                val scale = 1f - PAGE_BLUR_SCALE_DROP * progress
+                                scaleX = scale
+                                scaleY = scale
+                                clip = true
+                            },
+                        ) {
+                            if (destination is AppDestination.Tab) {
+                                pageContent()
+                            } else {
+                                pageKeysSeen += key
+                                pageStates.SaveableStateProvider(key, pageContent)
+                            }
                         }
                     }
                 }
