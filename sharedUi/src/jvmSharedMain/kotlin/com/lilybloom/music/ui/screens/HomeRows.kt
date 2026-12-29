@@ -93,6 +93,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.homeRows(
                             currentSong = currentSong,
                             isPlaying = isPlaying,
                             large = true,
+                            laminated = true,
                         )
                     } else if (section.key == speedDialKey) {
                         val title = stringResource(Res.string.speed_dial)

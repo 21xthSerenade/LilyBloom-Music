@@ -3,6 +3,13 @@ package com.lilybloom.music.ui.screens
 import com.lilybloom.music.ui.components.contextClick
 import com.lilybloom.music.sharedui.resources.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,6 +89,7 @@ internal fun PyramidCarouselShelf(
     currentSong: Song?,
     isPlaying: Boolean,
     large: Boolean,
+    laminated: Boolean = false,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(title, shelf.subtitle, large = large)
@@ -95,6 +103,7 @@ internal fun PyramidCarouselShelf(
             maxCardWidth = PYRAMID_MAX_CARD,
             artPx = PYRAMID_ART_PX,
             dropPerStep = PYRAMID_DROP,
+            laminated = laminated,
         )
     }
 }
@@ -112,6 +121,7 @@ internal fun PyramidCarousel(
     maxCardWidth: Dp,
     artPx: Int,
     dropPerStep: Dp,
+    laminated: Boolean = false,
 ) {
     if (items.isEmpty()) return
     val loops = items.size >= 5
@@ -183,6 +193,38 @@ internal fun PyramidCarousel(
                                 .fillMaxSize()
                                 .background(PyramidScrimBrush),
                         )
+                        if (laminated) {
+                            val transition = rememberInfiniteTransition(
+                                label = "continueListeningLaminatedShine",
+                            )
+                            val shine = transition.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 1f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = keyframes {
+                                        durationMillis = 3600
+                                        0f at 0 using LinearEasing
+                                        1f at 1368 using LinearEasing
+                                        1f at 3600
+                                    },
+                                    repeatMode = RepeatMode.Restart,
+                                    initialStartOffset = StartOffset(
+                                        ((page % items.size) * 450) % 1800,
+                                    ),
+                                ),
+                                label = "continueListeningLaminatedShineProgress",
+                            )
+                            LaminatedGlass(
+                                shine = shine,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        alpha = (1f - abs(offset()) * 0.28f).coerceIn(0.45f, 1f)
+                                    },
+                                outerCornerRadius = 23.dp,
+                                innerCornerRadius = 18.dp,
+                            )
+                        }
                         if (isCurrentItem(item) && isPlaying) {
                             SearchPlayingBars(Modifier.align(Alignment.Center))
                         }

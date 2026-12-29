@@ -133,7 +133,12 @@ private const val SHINE_SWEEP_MS = 950
  * caption sharing the card's layer beneath it.
  */
 @Composable
-internal fun LaminatedGlass(shine: State<Float>, modifier: Modifier = Modifier) {
+internal fun LaminatedGlass(
+    shine: State<Float>,
+    modifier: Modifier = Modifier,
+    outerCornerRadius: androidx.compose.ui.unit.Dp = 11.dp,
+    innerCornerRadius: androidx.compose.ui.unit.Dp = 7.dp,
+) {
     Box(modifier) {
         Box(
             Modifier
@@ -186,11 +191,11 @@ internal fun LaminatedGlass(shine: State<Float>, modifier: Modifier = Modifier) 
                     // part of a sweep frame, the full-card gradients are not.
                     val outerInset = 0.75.dp.toPx()
                     val outerSize = Size(w - 1.5.dp.toPx(), h - 1.5.dp.toPx())
-                    val outerCorner = CornerRadius(11.dp.toPx())
+                    val outerCorner = CornerRadius(outerCornerRadius.toPx())
                     val outerStroke = Stroke(width = 1.5.dp.toPx())
                     val innerInset = 6.dp.toPx()
                     val innerSize = Size(w - 12.dp.toPx(), h - 12.dp.toPx())
-                    val innerCorner = CornerRadius(7.dp.toPx())
+                    val innerCorner = CornerRadius(innerCornerRadius.toPx())
                     val innerStroke = Stroke(width = 1.dp.toPx())
                     onDrawBehind {
                         val progress = shine.value
