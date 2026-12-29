@@ -137,7 +137,6 @@ object InnerTubeXResolver {
     private val http = HttpClient(OkHttp) {
         engine {
             preconfigured = Http.client.newBuilder().addInterceptor(PlayabilityLog.interceptor).build()
-            config { dispatcher(Http.isolatedDispatcher("innertubex")) }
         }
         install(ContentNegotiation) {
             json(Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true })
@@ -202,21 +201,7 @@ object InnerTubeXResolver {
         requireM4a: Boolean = false,
         uploaded: Boolean = false,
         premium: Boolean = false,
-    ): Extracted? = withIpv4Fallback(videoId) {
-        extractOnce(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
-    }
-
-    /** One bounded retry over IPv4 when the resolve itself is refused at the connection. */
-    private suspend fun <T> withIpv4Fallback(videoId: String, ask: suspend () -> T): T =
-        try {
-            ask()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!Http.isConnectionRefused(e) || !Http.noteConnectionRefused()) throw e
-            TrackLog.w(TAG, "stream resolve refused for $videoId; retrying over IPv4", about = videoId)
-            ask()
-        }
+    ): Extracted? = extractOnce(videoId, maxKbps, skipClients, requireM4a, uploaded, premium)
 
     private suspend fun extractOnce(
         videoId: String,
@@ -284,9 +269,7 @@ object InnerTubeXResolver {
         skipClients: Set<String> = emptySet(),
         ageRestricted: Boolean = false,
         client: String? = null,
-    ): VideoStream? = withIpv4Fallback(videoId) {
-        extractVideoOnce(videoId, maxHeight, skipClients, ageRestricted, client)
-    }
+    ): VideoStream? = extractVideoOnce(videoId, maxHeight, skipClients, ageRestricted, client)
 
     private suspend fun extractVideoOnce(
         videoId: String,

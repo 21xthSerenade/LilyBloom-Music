@@ -3,7 +3,6 @@ package com.lilybloom.music.data
 import com.lilybloom.music.data.proxy.ProxyRouter
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
-import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import okio.Buffer
@@ -12,9 +11,10 @@ import okio.ForwardingSource
 import okio.Source
 import okio.buffer
 import java.net.ConnectException
-import java.net.Inet4Address
-import java.net.InetAddress
+import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
@@ -89,16 +89,36 @@ object Http {
         chain.proceed(request)
     }
 
-    /** The resolver every client derived from this transport shares. */
-    private val ipv4FallbackDns = Ipv4FallbackDns()
+    private val connectionEvictor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "LilyBloom-connection-evictor").apply { isDaemon = true }
+    }
+
+    /** Dispatcher pool that derived Ktor clients cannot shut down. */
+    private class ProcessLifetimeExecutor(
+        private val delegate: ExecutorService,
+    ) : AbstractExecutorService() {
+        override fun execute(command: Runnable) = delegate.execute(command)
+        override fun shutdown() = Unit
+        override fun shutdownNow(): MutableList<Runnable> = mutableListOf()
+        override fun isShutdown() = false
+        override fun isTerminated() = false
+        override fun awaitTermination(timeout: Long, unit: TimeUnit) = false
+    }
+
+    private val dispatcherExecutor: ExecutorService = ProcessLifetimeExecutor(
+        ThreadPoolExecutor(0, Int.MAX_VALUE, 60, TimeUnit.SECONDS, SynchronousQueue()) { task ->
+            Thread(task, "OkHttp Dispatcher").apply { isDaemon = false }
+        },
+    )
 
     private val baseClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
-        .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
+        .dispatcher(Dispatcher(dispatcherExecutor).apply { maxRequestsPerHost = 16 })
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
-        .dns(ipv4FallbackDns)
+        .dns(YouTubeAddressFamily.dns)
+        .addInterceptor(YouTubeAddressFamily.connectGuard)
         .proxySelector(ProxyRouter.selector)
         .proxyAuthenticator(ProxyRouter.proxyAuthenticator)
         .addInterceptor(ProxyRouter.failClosedInterceptor)
@@ -145,17 +165,6 @@ object Http {
         .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
         .build()
 
-    /** Whether the shared resolver is currently handing out IPv4 answers only. */
-    val isForcingIpv4: Boolean get() = ipv4FallbackDns.isForcing
-
-    /** A YouTube stream connection was refused: force IPv4 for the next. */
-    fun noteConnectionRefused(): Boolean {
-        if (!ipv4FallbackDns.arm(IPV4_FALLBACK_WINDOW_MS)) return false
-        evictConnections()
-        DebugLog.w(TAG, "connection refused; forcing IPv4 for ${IPV4_FALLBACK_WINDOW_MS / 60_000} minutes")
-        return true
-    }
-
     /** Whether [error] is a refused connection, however many layers wrapped it on the way up. */
     fun isConnectionRefused(error: Throwable): Boolean {
         var cause: Throwable? = error
@@ -167,41 +176,8 @@ object Http {
         return false
     }
 
-    private const val TAG = "LilyBloom Music"
-
-    /** How long IPv4 stays forced after a refusal. */
-    private const val IPV4_FALLBACK_WINDOW_MS = 10 * 60 * 1000L
-
     /** Drops pooled connections after a proxy change. */
     fun evictConnections() {
-        client.connectionPool.evictAll()
-    }
-}
-
-/** [Dns] that can be told to hand out IPv4 answers only, for a bounded window. */
-internal class Ipv4FallbackDns(
-    private val system: Dns = Dns.SYSTEM,
-    private val nowMs: () -> Long = { MonotonicClock.nowMs() },
-) : Dns {
-
-    @Volatile
-    private var forceUntilMs = Long.MIN_VALUE
-
-    val isForcing: Boolean get() = nowMs() < forceUntilMs
-
-    /** Force IPv4 for [windowMs] from now. */
-    fun arm(windowMs: Long): Boolean {
-        synchronized(this) {
-            if (isForcing) return false
-            forceUntilMs = nowMs() + windowMs
-            return true
-        }
-    }
-
-    override fun lookup(hostname: String): List<InetAddress> {
-        val addresses = system.lookup(hostname)
-        if (!isForcing) return addresses
-        val ipv4 = addresses.filterIsInstance<Inet4Address>()
-        return ipv4.ifEmpty { addresses }
+        connectionEvictor.execute { client.connectionPool.evictAll() }
     }
 }

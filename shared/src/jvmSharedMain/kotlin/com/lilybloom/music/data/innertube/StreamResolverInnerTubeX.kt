@@ -2,7 +2,7 @@ package com.lilybloom.music.data.innertube
 
 import com.lilybloom.music.data.MonotonicClock
 import com.lilybloom.music.data.TrackLog
-import com.lilybloom.music.data.Http
+import com.lilybloom.music.data.YouTubeAddressFamily
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
@@ -57,8 +57,9 @@ internal suspend fun StreamResolver.innerTubeXStream(
     playRefusedUpload: Boolean = false,
 ): StreamResolver.Stream? {
     val skip = mutableSetOf<String>()
-    var ipv4RetrySpent = false
+    var ipv4Trial: String? = null
     var attempt = 0
+    try {
     while (attempt < INNERTUBEX_ATTEMPTS) {
         attempt++
         val found = try {
@@ -70,17 +71,21 @@ internal suspend fun StreamResolver.innerTubeXStream(
             return null
         } ?: return null
         val verdict = timed("$videoId InnerTubeX ${found.profileId} probe") { probe(found.url) }
+        val trialEnded = ipv4Trial != null
+        ipv4Trial?.let { YouTubeAddressFamily.endTrial(it, played = verdict == Probe.OK) }
+        ipv4Trial = null
         if (verdict == Probe.OK) {
             TrackLog.d(TAG, "resolved $videoId via InnerTubeX ${found.profileId} @ ${found.kbps}kbps")
             return StreamResolver.Stream(found.url, found.kbps, found.mimeType, found.loudnessDb)
         }
         TrackLog.w(TAG, "InnerTubeX ${found.profileId} minted an unusable URL for $videoId: $verdict")
 
-        if (verdict == Probe.CONNECTION_REFUSED && !ipv4RetrySpent && Http.noteConnectionRefused()) {
-            ipv4RetrySpent = true
-            attempt--
-            TrackLog.w(TAG, "stream connection refused for $videoId; retrying resolve over IPv4")
-            continue
+        if ((verdict == Probe.REFUSED || verdict == Probe.CONNECTION_REFUSED) && !trialEnded) {
+            ipv4Trial = YouTubeAddressFamily.beginTrial()
+            if (ipv4Trial != null) {
+                attempt--
+                continue
+            }
         }
 
         if (playRefusedUpload && uploaded && verdict == Probe.REFUSED) {
@@ -94,6 +99,9 @@ internal suspend fun StreamResolver.innerTubeXStream(
         ) {
             askAsUpload(videoId, maxKbps, requireM4a)?.let { return it }
         }
+    }
+    } finally {
+        ipv4Trial?.let { YouTubeAddressFamily.endTrial(it, played = false) }
     }
     return null
 }

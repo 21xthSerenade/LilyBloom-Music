@@ -198,14 +198,6 @@ object StreamResolver {
     private var cachedSignatureTimestamp: Int? = null
 
 
-    /** The real media fetch was refused at the connection, mid-playback or on open. */
-    fun onPlaybackConnectionRefused(url: String) {
-        if (url.toHttpUrlOrNull()?.host?.endsWith("googlevideo.com") != true) return
-        if (!Http.noteConnectionRefused()) return
-        TrackLog.w(TAG, "media fetch connection refused; forcing IPv4 and re-resolving")
-        recent.entries.firstOrNull { it.value.url == url }?.let { recent.remove(it.key) }
-    }
-
     /** A URL that [probe] cleared has been refused while actually playing. */
     fun onPlaybackRefused(url: String, responseCode: Int) {
         if (responseCode !in REFUSAL_CODES) return
