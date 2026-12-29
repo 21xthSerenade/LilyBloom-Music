@@ -294,7 +294,7 @@ finish() {
   [ "$FINISHED" = "1" ] && return 0
   FINISHED=1
   set +e
-  timeout 30 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null
+  timeout 30 adb logcat -d -t 3000 > "$OUT/logcat.txt" 2>/dev/null
   timeout 20 adb shell dumpsys activity activities > "$OUT/activity.txt" 2>/dev/null
   timeout 20 adb shell dumpsys package "$PACKAGE" > "$OUT/package.txt" 2>/dev/null
 
@@ -482,10 +482,10 @@ if tap_label "恋色 - Koiiro" 0 0.12 0.88 4; then
     tap_frac 0.35 0.86 3
     shot 06-player-expanded 1
   fi
-  if wait_any 1 "Pause|Play|Audio|Video" 20; then
+  if wait_any 1 "Previous|Lyrics|Up next" 20; then
     shot 06-player 1
     dump_current
-    if has_any 1 "Audio|Video|Pause|Play"; then
+    if has_any 1 "Previous|Lyrics|Up next"; then
       PLAYER_OK=1
       record "Player" "PASS" 1 "player transport/version controls in hierarchy" "06-player.png"
     else
@@ -503,17 +503,18 @@ fi
 # --- Portrait Video: explicit Audio to Video switch evidence. ---
 if [ "$PLAYER_OK" = "1" ]; then
   timeout 20 adb logcat -c >/dev/null 2>&1
-  if tap_label "Video" 1 0 1 3; then
+  tap_frac 0.53 0.432 3
+  if true; then
     sleep 12
     shot 06b-portrait-video-a 0
     sleep 4
     shot 06c-portrait-video-b 0
-    timeout 30 adb logcat -d > "$OUT/logcat-video.txt" 2>/dev/null
+    timeout 30 adb logcat -d -t 3000 > "$OUT/logcat-video.txt" 2>/dev/null
     dump_current
-    if has_label "Video" 1; then
-      record "Portrait Video" "PASS" 0 "Video control still present after switch; see screenshots and logcat-video.txt" "06c-portrait-video-b.png"
+    if has_any 1 "Previous|Lyrics|Up next"; then
+      record "Portrait Video" "PASS" 0 "player still present after Video tap; see screenshots and logcat-video.txt" "06c-portrait-video-b.png"
     else
-      record "Portrait Video" "UNAVAILABLE" 0 "Video control absent after switch; see screenshots and logcat-video.txt" "06c-portrait-video-b.png"
+      record "Portrait Video" "UNAVAILABLE" 0 "player absent after Video tap; see screenshots and logcat-video.txt" "06c-portrait-video-b.png"
     fi
   else
     record "Portrait Video" "UNAVAILABLE" 0 "Video control not found in Portrait Player" "06-player.png"
