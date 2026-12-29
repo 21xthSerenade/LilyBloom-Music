@@ -447,7 +447,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
                 playbackState = player?.playbackState,
                 audioPlaying = audioIsPlaying(),
                 musicalHoldMs = musicalHoldMs(),
-                surfaceAvailable = top()?.isAvailable == true,
+                topSurfaceReady = top()?.isAvailable == true,
                 bufferingProgressing = progressing,
                 decoderInitialized = decoderName != null,
                 positionAdvancedMs = position - previousPosition,
@@ -466,7 +466,7 @@ internal fun MusicVideoEngine.startWatchdog(videoId: String, generation: Int) {
             recordPreparation(
                 VideoReadiness.BUFFERING,
                 "watchdog-timeout",
-                "action=$action liveness=$liveness state=${player?.playbackState} playWhenReady=${player?.playWhenReady} isPlaying=${player?.isPlaying} positionMs=$position positionDeltaMs=${position - previousPosition} audioPositionMs=${audioPositionMs()} audioPlaying=${audioIsPlaying()} holdMs=${musicalHoldMs()} surfaceGeneration=${topSurface()?.generation} surfaceAvailable=${top()?.isAvailable} surfaceSize=${top()?.width}x${top()?.height} frameOnTop=${_frameOn.value === top()} decoder=$decoderName videoSize=${player?.videoSize?.width}x${player?.videoSize?.height} bufferedMs=$buffered previousMs=$previousBuffered bufferedDurationMs=$bufferedDuration usable=$progressing extensions=$extensions retries=$retries",
+                "action=$action liveness=$liveness state=${player?.playbackState} playWhenReady=${player?.playWhenReady} isPlaying=${player?.isPlaying} positionMs=$position positionDeltaMs=${position - previousPosition} audioPositionMs=${audioPositionMs()} audioPlaying=${audioIsPlaying()} holdMs=${musicalHoldMs()} surfaceGeneration=${topSurface()?.generation} topSurfaceReady=${top()?.isAvailable} surfaceSize=${top()?.width}x${top()?.height} frameOnTop=${_frameOn.value === top()} decoder=$decoderName videoSize=${player?.videoSize?.width}x${player?.videoSize?.height} bufferedMs=$buffered previousMs=$previousBuffered bufferedDurationMs=$bufferedDuration usable=$progressing extensions=$extensions retries=$retries",
                 officialVideoId = videoId,
             )
             diag(

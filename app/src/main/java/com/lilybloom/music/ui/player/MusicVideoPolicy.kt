@@ -221,14 +221,14 @@ internal fun classifyVideoLiveness(
     playbackState: Int?,
     audioPlaying: Boolean,
     musicalHoldMs: Long,
-    surfaceAvailable: Boolean,
+    topSurfaceReady: Boolean,
     bufferingProgressing: Boolean,
     decoderInitialized: Boolean,
     positionAdvancedMs: Long,
     firstFrameConfirmed: Boolean,
 ): VideoLiveness = when {
     !audioPlaying || musicalHoldMs > 0L -> VideoLiveness.PausedOrHold
-    !surfaceAvailable -> VideoLiveness.SurfaceUnavailable
+    !topSurfaceReady -> VideoLiveness.SurfaceUnavailable
     playbackState == null ||
         playbackState == androidx.media3.common.Player.STATE_IDLE ||
         playbackState == androidx.media3.common.Player.STATE_ENDED ->
