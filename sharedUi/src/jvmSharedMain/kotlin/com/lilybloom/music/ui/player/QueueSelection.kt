@@ -1,5 +1,8 @@
 package com.lilybloom.music.ui.player
 
+import com.lilybloom.music.ui.components.iosPressScale
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -188,11 +191,19 @@ internal fun QueueSelectionBar(
 @Composable
 private fun RowScope.BulkActionButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     val labelStyle = MaterialTheme.typography.labelMedium
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = Modifier
             .weight(1f)
+            .iosPressScale(interactionSource, 0.94f)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
             .alpha(if (enabled) 1f else 0.38f)
             .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

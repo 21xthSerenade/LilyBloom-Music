@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.replay
 
+import com.lilybloom.music.ui.components.iosPressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.lilybloom.music.R
 
 import android.content.Intent
@@ -185,6 +187,7 @@ internal fun ShareAction(
         plainFill != null -> plainFill
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
+    val interactionSource = remember { MutableInteractionSource() }
     val foreground = when {
         accent -> MaterialTheme.colorScheme.onPrimary
         plainFill != null -> Color.White
@@ -192,6 +195,7 @@ internal fun ShareAction(
     }
     Row(
         modifier = modifier
+            .iosPressScale(interactionSource, 0.97f)
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (plainFill != null && !accent) {
@@ -200,7 +204,12 @@ internal fun ShareAction(
                     background.copy(alpha = if (enabled) 1f else 0.4f)
                 },
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            )
             .padding(horizontal = 18.dp, vertical = 15.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.player
 
+import com.lilybloom.music.ui.components.iosPressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.lilybloom.music.sharedui.resources.*
 
 import androidx.compose.animation.AnimatedVisibility
@@ -213,10 +215,18 @@ internal fun QueueSectionHeadingActions(
 
 @Composable
 private fun QueueSelectButton(locked: Boolean, onSelect: () -> Unit, interactive: Boolean = true) {
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier.widthIn(max = 88.dp).heightIn(min = 48.dp)
+            .iosPressScale(interactionSource, 0.94f)
             .clip(RoundedCornerShape(percent = 50))
-            .clickable(enabled = !locked && interactive, role = Role.Button, onClick = onSelect)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = !locked && interactive,
+                role = Role.Button,
+                onClick = onSelect,
+            )
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -280,13 +290,20 @@ internal fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: (
 
 @Composable
 private fun QueueClearButton(style: TextStyle, locked: Boolean, onClear: () -> Unit, modifier: Modifier, interactive: Boolean) {
+    val interactionSource = remember { MutableInteractionSource() }
     Text(
         text = stringResource(Res.string.clear),
         style = style,
         color = Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
         modifier = modifier
+            .iosPressScale(interactionSource, 0.94f)
             .clip(RoundedCornerShape(percent = 50))
-            .clickable(enabled = !locked && interactive, onClick = onClear)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = !locked && interactive,
+                onClick = onClear,
+            )
             .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }

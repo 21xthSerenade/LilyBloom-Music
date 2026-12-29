@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.screens
 
+import com.lilybloom.music.ui.components.iosPressScale
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.lilybloom.music.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -137,15 +139,21 @@ internal fun PlaylistActionButton(
     logo: DrawableResource? = null,
 ) {
     val shape = RoundedCornerShape(LIBRARY_CARD_CORNER)
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
+            .iosPressScale(interactionSource, 0.97f)
             .heightIn(min = 52.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f), shape)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), shape)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp),
     ) {
         if (logo != null) {

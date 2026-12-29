@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.components
 
+import com.lilybloom.music.ui.components.iosPressScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -251,6 +252,7 @@ internal fun AlertAction(
         contentAlignment = Alignment.Center,
     ) {
         Text(
+            modifier = Modifier.iosPressScale(interactionSource, 0.96f),
             text = label,
             style = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 17.sp,
