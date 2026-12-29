@@ -1,5 +1,6 @@
 package com.lilybloom.music.ui.player
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -97,17 +98,38 @@ internal fun PlaybackOriginCaption(
     parts: PlaybackOriginParts,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Relative luminance of the artwork's top band, where the caption
+     * sits. On light artwork white text (and the additive chrome blend,
+     * which only ever brightens) disappears, so the caption turns dark
+     * and drops the blend. Null keeps the original white.
+     */
+    artworkTopLuminance: Float? = null,
 ) {
     val chrome = LocalPlayerChrome.current
+    val lightArtwork = (artworkTopLuminance ?: 0f) > LIGHT_ARTWORK_LUMINANCE
+    val ink by animateColorAsState(
+        targetValue = if (lightArtwork) {
+            Color(0xFF141414)
+        } else {
+            Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f)
+        },
+        animationSpec = tween(durationMillis = 260),
+        label = "playbackOriginInk",
+    )
     val shadow = Shadow(
-        color = Color.Black.copy(alpha = 0.55f),
+        color = if (lightArtwork) {
+            Color.White.copy(alpha = 0.35f)
+        } else {
+            Color.Black.copy(alpha = 0.55f)
+        },
         offset = Offset(0f, 1f),
         blurRadius = 4f,
     )
     Column(
         modifier = modifier
             .widthIn(max = 190.dp)
-            .additiveChrome(chrome)
+            .additiveChrome(chrome && !lightArtwork)
             .clickable(onClick = onClick),
     ) {
         Text(
@@ -118,7 +140,7 @@ internal fun PlaybackOriginCaption(
                 fontWeight = FontWeight.Bold,
                 shadow = shadow,
             ),
-            color = Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA else 1f),
+            color = ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -130,7 +152,7 @@ internal fun PlaybackOriginCaption(
                 fontWeight = FontWeight.Normal,
                 shadow = shadow,
             ),
-            color = Color.White.copy(alpha = if (chrome) CHROME_FULL_ALPHA * 0.78f else 0.78f),
+            color = ink.copy(alpha = ink.alpha * 0.78f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -381,3 +403,6 @@ internal fun PlaybackOriginCaption(
             .clickable(onClick = onClick),
     )
 }
+
+/** Top-band relative luminance above which the origin caption reads as dark on light. */
+private const val LIGHT_ARTWORK_LUMINANCE = 0.35f

@@ -42,6 +42,7 @@ import com.lilybloom.music.ui.components.menuAnchor
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.data.model.LikeStatus
+import com.lilybloom.music.ui.theme.rememberArtworkTopBandLuminance
 import androidx.compose.foundation.layout.BoxScope
 
 
@@ -91,6 +92,7 @@ internal fun NowPlayingPortraitTopStrip(state: NowPlayingPortraitState, topScrim
                     PlaybackOriginCaption(
                         parts = playbackOriginParts(song, playedBy),
                         onClick = openPlaybackOrigin,
+                        artworkTopLuminance = rememberArtworkTopBandLuminance(remoteArt, ART_PX),
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(start = PLAYER_GUTTER - 8.dp)

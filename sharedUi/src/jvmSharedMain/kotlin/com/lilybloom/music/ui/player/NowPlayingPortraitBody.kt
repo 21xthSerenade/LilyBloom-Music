@@ -3,6 +3,13 @@ package com.lilybloom.music.ui.player
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -22,11 +29,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,19 +58,32 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.lilybloom.music.sharedui.resources.Res
+import com.lilybloom.music.sharedui.resources.mix_view_seconds
 import com.lilybloom.music.ui.haptics.Haptic
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.jetbrains.compose.resources.stringResource
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.ColumnScope
 
+
+/** One double-tap on a portrait video's side moves the playhead this far. */
+private const val VIDEO_SEEK_STEP_MS = 5_000L
+
+/** How long the portrait video seek cue stays up, gathering further double-taps. */
+private const val VIDEO_SEEK_CUE_MS = 700L
 
 /** The portrait player's artwork stage, with the title/panels and deck below it. */
 @Composable
@@ -83,6 +107,38 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
         var dismissBandSpace by dismissBandSpaceState
         var videoControlsShown by remember(song.videoId, song.queueEntryId, videoMode) { mutableStateOf(true) }
         var videoControlTouches by remember(song.videoId, song.queueEntryId, videoMode) { mutableIntStateOf(0) }
+        // The double-tap seek cue: which physical side, how many seconds
+        // gathered while it is up, and the target those taps have reached
+        // (the sampled playhead may not have caught up between taps).
+        var seekCueDirection by remember(song.videoId, song.queueEntryId, videoMode) { mutableIntStateOf(0) }
+        var seekCueSeconds by remember(song.videoId, song.queueEntryId, videoMode) { mutableIntStateOf(0) }
+        var seekCueVisible by remember(song.videoId, song.queueEntryId, videoMode) { mutableStateOf(false) }
+        var seekCueSerial by remember(song.videoId, song.queueEntryId, videoMode) { mutableIntStateOf(0) }
+        var seekCueTargetMs by remember(song.videoId, song.queueEntryId, videoMode) { mutableLongStateOf(-1L) }
+        LaunchedEffect(seekCueSerial) {
+            if (seekCueSerial > 0) {
+                delay(VIDEO_SEEK_CUE_MS)
+                seekCueVisible = false
+                seekCueTargetMs = -1L
+            }
+        }
+        fun seekVideoBy(direction: Int) {
+            val gathering = seekCueVisible && seekCueTargetMs >= 0L
+            val base = if (gathering) seekCueTargetMs else position.positionMs
+            val target = (base + direction * VIDEO_SEEK_STEP_MS).let {
+                if (durationMs > 0L) it.coerceIn(0L, durationMs) else it.coerceAtLeast(0L)
+            }
+            seekCueSeconds = if (gathering && seekCueDirection == direction) {
+                seekCueSeconds + (VIDEO_SEEK_STEP_MS / 1_000L).toInt()
+            } else {
+                (VIDEO_SEEK_STEP_MS / 1_000L).toInt()
+            }
+            seekCueDirection = direction
+            seekCueTargetMs = target
+            seekCueVisible = true
+            seekCueSerial++
+            onSeek(target)
+        }
         LaunchedEffect(
             videoMode, videoControlsShown, videoControlTouches,
             audioVersionSwitching, versionPending, queueOpen, lyricsOpen, showVideoQuality,
@@ -435,6 +491,13 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     val videoAspect by PlayerPlatform.host.musicVideoAspect
                         .collectAsStateWithLifecycle()
                     val aspect = videoAspect.coerceIn(1f, 2.4f)
+                    // The aspect-kept video bleeds to both player edges,
+                    // past the gutter and the max-width column the rest of
+                    // the portrait player keeps; its height follows the
+                    // aspect and it stays centred on the artwork square.
+                    // The square-thumbnail setting keeps its square sleeve.
+                    val fullBleedWidthPx = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
+                    val videoShape = RoundedCornerShape(10.dp)
                     Box(
                         modifier = Modifier
                             .offset {
@@ -445,13 +508,13 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                         artTop().roundToPx(),
                                     )
                                 }
-                                val height = (boxWidthPx / aspect).roundToInt()
+                                val height = (fullBleedWidthPx / aspect).roundToInt()
                                 val centre = (artTop() + artSize() / 2).roundToPx()
-                                IntOffset(0, centre - height / 2)
+                                IntOffset(-boxLeftPx, centre - height / 2)
                             }
                             .layout { measurable, _ ->
-                                val width = if (squareVideo) artSize().roundToPx() else boxWidthPx
-                                val height = if (squareVideo) width else (boxWidthPx / aspect).roundToInt()
+                                val width = if (squareVideo) artSize().roundToPx() else fullBleedWidthPx
+                                val height = if (squareVideo) width else (width / aspect).roundToInt()
                                 val placeable = measurable.measure(Constraints.fixed(width, height))
                                 layout(width, height) { placeable.placeRelative(0, 0) }
                             }
@@ -460,11 +523,14 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 translationX = swipeSettle.value * (1f - p())
                             },
                     ) {
+                        // Only the picture itself is clipped, to the same
+                        // rounded corners on all four sides; the controls
+                        // and seek cue drawn over it stay unclipped inside.
                         if (!videoRendered) {
                             VideoLoadingBackdrop(
                                 Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(10.dp)),
+                                    .clip(videoShape),
                             )
                         }
                         MusicVideoSurface(
@@ -473,12 +539,15 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                             onRenderedChanged = { videoRendered = it },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(RoundedCornerShape(10.dp)),
+                                .clip(videoShape),
                         )
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .pointerInput(song.videoId, versionPending, queueOpen, lyricsOpen, showVideoQuality) {
+                                .pointerInput(
+                                    song.videoId, song.queueEntryId, durationMs,
+                                    versionPending, queueOpen, lyricsOpen, showVideoQuality,
+                                ) {
                                     detectTapGestures(
                                         onTap = {
                                             videoControlsShown = versionPillTapShown(
@@ -487,10 +556,55 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                             )
                                             videoControlTouches++
                                         },
+                                        // Physical sides, whatever the layout
+                                        // direction: left back, right forward,
+                                        // the middle third does nothing.
+                                        onDoubleTap = { offset ->
+                                            if (!queueOpen && !lyricsOpen && !showVideoQuality) {
+                                                when {
+                                                    offset.x < size.width / 3f -> seekVideoBy(-1)
+                                                    offset.x > size.width * 2f / 3f -> seekVideoBy(1)
+                                                    else -> Unit
+                                                }
+                                            }
+                                        },
                                         onLongPress = { onArtworkLongPress() },
                                     )
                                 },
                         )
+                        AnimatedVisibility(
+                            visible = seekCueVisible,
+                            enter = fadeIn(tween(120)) + scaleIn(tween(120), initialScale = 0.85f),
+                            exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.9f),
+                            modifier = Modifier
+                                // The cue sits on the physical side that
+                                // was tapped; start/end flip under RTL.
+                                .align(
+                                    if ((seekCueDirection < 0) != rtl) {
+                                        Alignment.CenterStart
+                                    } else {
+                                        Alignment.CenterEnd
+                                    },
+                                )
+                                .padding(horizontal = 28.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(Color.Black.copy(alpha = 0.45f))
+                                    .semantics { liveRegion = LiveRegionMode.Polite }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = (if (seekCueDirection < 0) "−" else "+") +
+                                        stringResource(Res.string.mix_view_seconds, seekCueSeconds),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                         if (versionPillVisible(videoMode, videoControlsShown, versionPending)) {
                             VideoCornerControls(
                                 fullscreen = false,
