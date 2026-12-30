@@ -162,7 +162,21 @@ export function songIdentityKey(song) {
     text = text.replace(/\b(feat|ft|featuring)\b.*$/i, " ");
     return text.replace(/[^\p{L}\p{N}]/gu, "");
   };
-  return `${clean(song?.title, true)}|${clean(song?.artist, false)}`;
+  const artistKey = clean(song?.artist, false);
+  const segments = String(song?.title || "")
+    .split(/\s+[-–—|]\s+/)
+    .map((segment) => clean(segment, true))
+    .filter((segment) => segment && segment !== artistKey);
+  const nonLatin = segments.find((segment) =>
+    [...segment].some((char) => char.codePointAt(0) > 0x024f));
+  const titleKey = !segments.length
+    ? clean(song?.title, true)
+    : nonLatin && segments.some((segment) =>
+        segment !== nonLatin &&
+        [...segment].every((char) => char.codePointAt(0) <= 0x024f))
+      ? nonLatin
+      : segments.join("");
+  return `${titleKey}|${artistKey}`;
 }
 
 function dedupePool(pool) {

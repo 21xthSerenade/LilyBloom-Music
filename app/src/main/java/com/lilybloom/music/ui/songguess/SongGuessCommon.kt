@@ -73,6 +73,9 @@ import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.ui.components.LiquidGlassMaterialMode
+import com.lilybloom.music.ui.components.LiquidGlassReach
+import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.replay.LaminatedStoryOverlay
 import java.text.NumberFormat
 import kotlin.math.PI
@@ -378,14 +381,29 @@ internal fun GuessPanel(
     modifier: Modifier = Modifier,
     glare: Boolean = false,
     opaque: Boolean = false,
+    blurred: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = LocalGuessPalette.current
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (opaque) palette.panel.copy(alpha = 1f) else palette.panel)
-            .border(1.dp, palette.border, RoundedCornerShape(24.dp)),
+            .clip(shape)
+            .then(
+                if (blurred) {
+                    Modifier.liquidGlass(
+                        shape = shape,
+                        surfaceTint = palette.panel,
+                        mode = LiquidGlassMaterialMode.BLURRED,
+                        reach = LiquidGlassReach.BACKDROP_BLUR,
+                    )
+                } else {
+                    Modifier.background(
+                        if (opaque) palette.panel.copy(alpha = 1f) else palette.panel,
+                    )
+                },
+            )
+            .border(1.dp, palette.border, shape),
     ) {
         content()
         if (glare) {
@@ -701,6 +719,10 @@ internal fun GuessSnippetButton(
     }
 }
 
+/** Catalogue audio only; video uploads never enter a guess pool. */
+internal fun Song.isGuessMusic(): Boolean =
+    !isVideo && !isVideoOrigin && !isOfficialMusicVideo && !isPodcast
+
 /** Song identity for choices: packaging variants of one song are one answer. */
 internal fun guessSongIdentity(title: String, artist: String): String {
     val packaging = Regex(
@@ -720,7 +742,21 @@ internal fun guessSongIdentity(title: String, artist: String): String {
         text = text.replace(Regex("(?i)\\b(feat|ft|featuring)\\b.*$"), " ")
         return text.filter { it.isLetterOrDigit() }
     }
-    return clean(title, true) + "|" + clean(artist, false)
+    val artistKey = clean(artist, false)
+    val segments = title.split(Regex("\\s+[-–—|]\\s+"))
+        .map { clean(it, true) }
+        .filter { it.isNotBlank() && it != artistKey }
+    val nonLatin = segments.firstOrNull { segment ->
+        segment.any { it.code > 0x024F }
+    }
+    val titleKey = when {
+        segments.isEmpty() -> clean(title, true)
+        nonLatin != null && segments.any { segment ->
+            segment != nonLatin && segment.all { it.code <= 0x024F }
+        } -> nonLatin
+        else -> segments.joinToString("")
+    }
+    return titleKey + "|" + artistKey
 }
 
 @Composable

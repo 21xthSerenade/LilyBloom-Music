@@ -823,7 +823,7 @@ private suspend fun buildSoloQuestions(
     source: List<Song>,
 ): List<SoloQuestion>? {
     val pool = source
-        .filter { it.title.isNotBlank() && it.artist.isNotBlank() }
+        .filter { it.isGuessMusic() && it.title.isNotBlank() && it.artist.isNotBlank() }
         .distinctBy { guessSongIdentity(it.title, it.artist) }
     if (pool.size < 5) return null
     val total = min(10, pool.size)

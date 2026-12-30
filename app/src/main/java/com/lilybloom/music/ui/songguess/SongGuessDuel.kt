@@ -1298,7 +1298,7 @@ private fun DuelContribute(
                     is SearchResult.Browse -> null
                 }
             }
-            .filter { Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
+            .filter { it.isGuessMusic() && Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
         searching = false
     }
 
@@ -1355,12 +1355,12 @@ private fun DuelContribute(
             GuessChip(stringResource(R.string.song_guess_mixed)) {
                 showingPlaylists = false
                 sourceSongs = (recent + library).distinctBy { it.videoId }
-                    .filter { Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
+                    .filter { it.isGuessMusic() && Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
             }
             GuessChip(stringResource(R.string.history)) {
                 showingPlaylists = false
                 sourceSongs = recent.distinctBy { it.videoId }
-                    .filter { Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
+                    .filter { it.isGuessMusic() && Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
             }
             GuessChip(stringResource(R.string.playlists)) {
                 showingPlaylists = true
@@ -1389,7 +1389,7 @@ private fun DuelContribute(
                                 scope.launch {
                                     sourceSongs = YtMusicRepository.browseSongs(playlist.browseId)
                                         .getOrNull()?.songs.orEmpty()
-                                        .filter { Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
+                                        .filter { it.isGuessMusic() && Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
                                     showingPlaylists = false
                                 }
                             },
@@ -1399,7 +1399,7 @@ private fun DuelContribute(
             } else {
                 val shown = results ?: sourceSongs ?: (recent + library)
                     .distinctBy { it.videoId }
-                    .filter { Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
+                    .filter { it.isGuessMusic() && Regex("[A-Za-z0-9_-]{11}").matches(it.videoId) }
                 items(shown, key = { it.videoId }) { song ->
                     SongPickRow(song, song.videoId in selected) { toggle(song) }
                 }
@@ -2435,7 +2435,7 @@ private fun InviteQrDialog(link: String, onDismiss: () -> Unit) {
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        GuessPanel(Modifier.fillMaxWidth()) {
+        GuessPanel(Modifier.fillMaxWidth(), blurred = true) {
             Column(
                 Modifier.padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
