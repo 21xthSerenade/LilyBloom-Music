@@ -489,10 +489,11 @@ internal fun Modifier.glassStageSurface(
     return liquidGlass(
         shape,
         surfaceTint = tint,
-        material = if (light) GlassMaterial.FrostThin else GlassMaterial.Frost,
+        material = GlassMaterial.FrostThin,
         mode = LiquidGlassMaterialMode.BLURRED,
         reach = LiquidGlassReach.BACKDROP_BLUR,
         dispersionScale = 0f,
+        resolutionScaleFloor = 0.5f,
     ).border(1.dp, rim, shape)
 }
 
