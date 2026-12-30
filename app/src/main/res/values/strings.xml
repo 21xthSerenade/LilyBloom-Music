@@ -1739,6 +1739,7 @@
     <string name="about_tagline">A beautiful, lightweight, and modern music player</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_developer">Developer</string>
+    <string name="about_social_media">Social media</string>
     <string name="about_github_repositories">GitHub Repositories</string>
     <string name="about_license">License</string>
     <string name="about_credits">Credits</string>

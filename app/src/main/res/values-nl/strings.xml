@@ -1629,6 +1629,7 @@
     <string name="about_tagline">Een mooie, lichte en moderne muziekspeler</string>
     <string name="about_version">Versie %1$s</string>
     <string name="about_developer">Ontwikkelaar</string>
+    <string name="about_social_media">Sociale media</string>
     <string name="about_github_repositories">GitHub-repositories</string>
     <string name="about_license">Licentie</string>
     <string name="about_credits">Credits</string>

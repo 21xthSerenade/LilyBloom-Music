@@ -411,6 +411,89 @@ internal fun SettingsAboutCard(version: String) {
                 subtitle = stringResource(R.string.about_based_on),
                 onClick = { open("https://github.com/kushagrasinghx/BitChord") },
             )
+            RowDivider()
+            Column(
+                modifier = Modifier.padding(horizontal = ROW_INSET, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.about_social_media),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                val socials = listOf(
+                    Triple("GitHub", "https://github.com/21xthSerenade", SfIcons.Extension),
+                    Triple("Instagram", "https://www.instagram.com/takayuki_404", null),
+                    Triple("Threads", "https://www.threads.net/@takayuki_404", SfIcons.Translate),
+                    Triple("TikTok", "https://www.tiktok.com/@sixth.serenade", SfIcons.MusicNote),
+                    Triple("LinkedIn", "https://www.linkedin.com/in/0xyuki", SfIcons.Person),
+                    Triple("Discord", "https://discord.com/users/789863859330351124", null),
+                )
+                socials.chunked(3).forEach { rowItems ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowItems.forEach { (label, url, icon) ->
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.06f))
+                                    .clickable { open(url) }
+                                    .padding(horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                when (label) {
+                                    "Instagram" -> Icon(
+                                        painter = painterResource(R.drawable.ic_instagram),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    "Discord" -> Icon(
+                                        painter = painterResource(R.drawable.ic_discord),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    else -> Icon(
+                                        imageVector = icon!!,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.onBackground)
+                        .clickable { open("https://trakteer.id/21xthserenade") },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = SfIcons.HeartFill,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.background,
+                        modifier = Modifier.size(19.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Trakteer",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.background,
+                    )
+                }
+            }
             Text(
                 text = stringResource(R.string.about_copyright),
                 style = MaterialTheme.typography.bodyMedium,

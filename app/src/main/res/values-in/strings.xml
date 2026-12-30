@@ -1832,6 +1832,7 @@
     <string name="about_tagline">Pemutar musik yang indah, ringan, dan modern</string>
     <string name="about_version">Versi %1$s</string>
     <string name="about_developer">Pengembang</string>
+    <string name="about_social_media">Media sosial</string>
     <string name="about_github_repositories">Repositori GitHub</string>
     <string name="about_license">Lisensi</string>
     <string name="about_credits">Kredit</string>

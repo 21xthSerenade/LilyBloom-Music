@@ -1865,6 +1865,7 @@
     <string name="about_tagline">Um reprodutor de música bonito, leve e moderno</string>
     <string name="about_version">Versão %1$s</string>
     <string name="about_developer">Desenvolvedor</string>
+    <string name="about_social_media">Redes sociais</string>
     <string name="about_github_repositories">Repositórios do GitHub</string>
     <string name="about_license">Licença</string>
     <string name="about_credits">Créditos</string>

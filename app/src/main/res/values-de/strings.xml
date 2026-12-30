@@ -1832,6 +1832,7 @@
     <string name="about_tagline">Ein schöner, schlanker und moderner Musikplayer</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_developer">Entwickler</string>
+    <string name="about_social_media">Soziale Medien</string>
     <string name="about_github_repositories">GitHub-Repositories</string>
     <string name="about_license">Lizenz</string>
     <string name="about_credits">Mitwirkende</string>

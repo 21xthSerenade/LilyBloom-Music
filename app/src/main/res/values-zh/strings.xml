@@ -1803,6 +1803,7 @@
     <string name="about_tagline">一款美观、轻量、现代的音乐播放器</string>
     <string name="about_version">版本 %1$s</string>
     <string name="about_developer">开发者</string>
+    <string name="about_social_media">社交媒体</string>
     <string name="about_github_repositories">GitHub 仓库</string>
     <string name="about_license">许可证</string>
     <string name="about_credits">致谢</string>

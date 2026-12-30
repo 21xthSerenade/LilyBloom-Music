@@ -1745,6 +1745,7 @@
     <string name="about_tagline">مشغّل موسيقى جميل وخفيف وحديث</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="about_developer">المطور</string>
+    <string name="about_social_media">وسائل التواصل الاجتماعي</string>
     <string name="about_github_repositories">مستودعات GitHub</string>
     <string name="about_license">الترخيص</string>
     <string name="about_credits">الاعتمادات</string>

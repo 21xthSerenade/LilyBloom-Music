@@ -1809,6 +1809,7 @@
     <string name="about_tagline">เครื่องเล่นเพลงที่สวยงาม น้ำหนักเบา และทันสมัย</string>
     <string name="about_version">เวอร์ชัน %1$s</string>
     <string name="about_developer">นักพัฒนา</string>
+    <string name="about_social_media">โซเชียลมีเดีย</string>
     <string name="about_github_repositories">รีโพซิทอรี GitHub</string>
     <string name="about_license">สัญญาอนุญาต</string>
     <string name="about_credits">เครดิต</string>
