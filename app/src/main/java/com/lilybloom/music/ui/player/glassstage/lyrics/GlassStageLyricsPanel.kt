@@ -171,42 +171,45 @@ internal fun GlassStagePanel(
             }
         }
         Row(
-            Modifier.offset(x = (-10).dp).glassStageSurface(style, RoundedCornerShape(50), nested = true)
-                .padding(
-                    horizontal = 10.dp,
-                    vertical = if (buttonTouch > buttonSize) 2.dp else 6.dp,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassStageIconButton(
-                ink = ink,
-                size = buttonSize,
-                touchSize = buttonTouch,
-                active = lyricSubMode == "roman",
-                loading = lyricSubLoading && lyricSubMode == "roman",
-                description = stringResource(R.string.glass_stage_romanization),
-                onClick = { toggleSub("roman") },
-            ) { Icon(Icons.Rounded.Language, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
-            GlassStageIconButton(
-                ink = ink,
-                size = buttonSize,
-                touchSize = buttonTouch,
-                active = lyricSubMode == "translate",
-                loading = lyricSubLoading && lyricSubMode == "translate",
-                description = stringResource(R.string.glass_stage_translate),
-                onClick = { toggleSub("translate") },
-            ) { Icon(Icons.Rounded.Translate, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
-            LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, themeAware = true, showActiveState = false, surface = LyricMotionStylePickerSurface.GlassStage)
-            GlassStageIconButton(
-                ink = ink,
-                size = buttonSize,
-                touchSize = buttonTouch,
-                active = false,
-                loading = false,
-                description = stringResource(R.string.settings),
-                onClick = onSettings,
-            ) { Icon(Icons.Rounded.Settings, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                GlassStageIconButton(
+                    ink = ink,
+                    size = buttonSize,
+                    touchSize = buttonTouch,
+                    active = lyricSubMode == "roman",
+                    loading = lyricSubLoading && lyricSubMode == "roman",
+                    description = stringResource(R.string.glass_stage_romanization),
+                    onClick = { toggleSub("roman") },
+                ) { Icon(Icons.Rounded.Language, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                GlassStageIconButton(
+                    ink = ink,
+                    size = buttonSize,
+                    touchSize = buttonTouch,
+                    active = lyricSubMode == "translate",
+                    loading = lyricSubLoading && lyricSubMode == "translate",
+                    description = stringResource(R.string.glass_stage_translate),
+                    onClick = { toggleSub("translate") },
+                ) { Icon(Icons.Rounded.Translate, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                LyricMotionStyleButton(enabled = true, discSize = buttonSize, iconSize = buttonIcon, themeAware = true, showActiveState = false, surface = LyricMotionStylePickerSurface.GlassStage)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                GlassStageIconButton(
+                    ink = ink,
+                    size = buttonSize,
+                    touchSize = buttonTouch,
+                    active = false,
+                    loading = false,
+                    description = stringResource(R.string.settings),
+                    onClick = onSettings,
+                ) { Icon(Icons.Rounded.Settings, null, tint = ink, modifier = Modifier.size(buttonIcon)) }
+            }
         }
     }
     }
