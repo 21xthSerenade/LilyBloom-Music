@@ -168,7 +168,7 @@ internal fun MusicVideoDebugOverlay(modifier: Modifier = Modifier) {
                     },
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("VIDEO DEBUG  (geser di sini)", color = Color.White, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text("VIDEO DEBUG", color = Color.White, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                 TextButton(onClick = { minimized = !minimized }) {
                     Text(if (minimized) "Buka" else "Kecilkan", fontSize = 11.sp)
                 }
