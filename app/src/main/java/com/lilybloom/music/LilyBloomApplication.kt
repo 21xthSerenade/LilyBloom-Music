@@ -125,16 +125,15 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         BoundedContextPersistence.init(this)
         com.lilybloom.music.playback.PartyPersonalQueueStash.init(this)
         OriginalVersion.init(this)
-        val recordInit = thread(name = "startup-records") {
+        thread(name = "startup-records") {
             Downloads.init(this)
+            PlaylistSync.init(this)
         }
         ListeningStats.init(this)
         ArtistFacts.init(this)
         AudioCache.init(this)
         SpotifyToken.init(this)
         AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
-        recordInit.join()
-        PlaylistSync.init(this)
         com.lilybloom.music.data.backup.DriveBackup.init(this)
         initLastfm()
         com.lilybloom.music.data.presence.AndroidPresence.install(this)
