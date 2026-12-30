@@ -2455,7 +2455,7 @@ private fun InviteQrDialog(link: String, onDismiss: () -> Unit) {
                     fontWeight = FontWeight.Black,
                 )
                 Spacer(Modifier.height(16.dp))
-                QrCode(content = link, size = 230.dp)
+                QrCode(content = link, size = 230.dp, foreground = Color(0xFF17181C), background = Color(0xFFE3E0D8))
                 Spacer(Modifier.height(14.dp))
                 Text(
                     link,
