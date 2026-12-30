@@ -638,6 +638,22 @@ val httpClient = Http.client
                         if (error == null) "range-ok" else "range-fail",
                         "pos=$position len=$length status=${status ?: if (error == null) 206 else "-"} error=${error?.javaClass?.simpleName ?: "-"}",
                     )
+                    if (status in REFUSAL_CODES) {
+                        val profile = loadedProfile
+                        val id = loadedId
+                        if (profile != null && id != null) {
+                            val skip = refused.getOrPut(id) { HashSet() }
+                            if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
+                                scope.launch {
+                                    if (loadedId == id && loadedProfile == profile) {
+                                        MusicVideoDebug.update { it.copy(refreshCount = it.refreshCount + 1) }
+                                        MusicVideoDebug.event("refresh", "range refused profile=$profile")
+                                        load(id)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }, onBytes = { bytes ->
                     MusicVideoDebug.update { it.copy(downloadedBytes = it.downloadedBytes + bytes) }
                 }),
@@ -718,7 +734,7 @@ val httpClient = Http.client
             exo.playWhenReady = false
             setSpeed(exo, speed)
             // Paused: the exact frame, so a scrub shows where it lands.
-            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            if ((exo.bufferedPosition - exo.currentPosition) > 0L && abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
             return
         }
         exo.playWhenReady = true
