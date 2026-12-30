@@ -30,6 +30,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
@@ -90,7 +91,7 @@ object MusicVideoEngine {
     private const val SYNC_EVERY_MS = 250L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 1_500L
+    private const val SEEK_COOLDOWN_MS = 3_000L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 4_000L
@@ -122,7 +123,7 @@ object MusicVideoEngine {
     private var seekStartedAt = 0L
 
     /** How far ahead of the audio a seek is aimed: what the last one took to land. */
-    private var seekLeadMs = 250L
+    private var seekLeadMs = 500L
 
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
@@ -269,7 +270,7 @@ object MusicVideoEngine {
             MusicVideoDebug.event("state", name)
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
+                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(500L, 1_500L)
                 seekStartedAt = 0L
             }
         }
@@ -358,6 +359,13 @@ object MusicVideoEngine {
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(40_000, 90_000, 1_000, 2_000)
+                .setTargetBufferBytes(64 * 1024 * 1024)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build(),
+        )
         .setBandwidthMeter(DefaultBandwidthMeter.Builder(context).build().also { bandwidthMeter = it })
         .build()
         .apply {
@@ -719,7 +727,14 @@ object MusicVideoEngine {
         exo.playWhenReady = true
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
-        if (abs(drift) > SEEK_DRIFT_MS) {
+        val bufferedAhead = (exo.bufferedPosition - exo.currentPosition).coerceAtLeast(0L)
+        val seekThreshold = when {
+            bufferedAhead >= 40_000L -> SEEK_DRIFT_MS
+            bufferedAhead >= 20_000L -> 800L
+            bufferedAhead >= 10_000L -> 1_500L
+            else -> 3_000L
+        }
+        if (abs(drift) > seekThreshold) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
         }
@@ -749,7 +764,7 @@ object MusicVideoEngine {
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 1080
+    private const val AUTO_HEIGHT = 720
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 
