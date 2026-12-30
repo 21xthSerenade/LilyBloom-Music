@@ -2,6 +2,8 @@ package com.lilybloom.music.ui.songguess
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -29,6 +31,53 @@ internal class SongGuessAudio(private val context: Context) {
     val isPlaying: Boolean get() = _state.value == GuessAudioState.PLAYING
     private val _firstPlayingAtMs = MutableStateFlow<Long?>(null)
     val firstPlayingAtMs: StateFlow<Long?> = _firstPlayingAtMs.asStateFlow()
+    private var preparedKey: String? = null
+    private var limitMs: Long = Long.MAX_VALUE
+    private val handler = Handler(Looper.getMainLooper())
+    private val limitCheck = object : Runnable {
+        override fun run() {
+            val current = player ?: return
+            if (current.currentPosition >= limitMs) {
+                current.pause()
+                _state.value = GuessAudioState.ENDED
+                return
+            }
+            if (_state.value == GuessAudioState.PLAYING ||
+                _state.value == GuessAudioState.LOADING
+            ) {
+                handler.postDelayed(this, 100L)
+            }
+        }
+    }
+
+    /** Buffers one 20 second snippet, paused, for every hint level. */
+    fun prepare(song: Song, startMs: Long, reportError: Boolean = false): Boolean {
+        val key = "${song.videoId}:${song.localUri}:$startMs"
+        if (preparedKey == key && player != null) return true
+        val ready = start(song, MAX_SNIPPET_MS, startMs, autoplay = false)
+        if (ready) {
+            preparedKey = key
+        } else if (!reportError) {
+            _state.value = GuessAudioState.IDLE
+        }
+        return ready
+    }
+
+    fun playSnippet(song: Song, durationMs: Long, startMs: Long): Boolean {
+        if (!prepare(song, startMs, reportError = true)) return false
+        val current = player ?: return false
+        limitMs = durationMs.coerceIn(1L, MAX_SNIPPET_MS)
+        handler.removeCallbacks(limitCheck)
+        if (current.currentPosition >= limitMs ||
+            _state.value == GuessAudioState.ENDED
+        ) {
+            current.seekTo(0L)
+        }
+        _state.value = GuessAudioState.LOADING
+        current.play()
+        handler.post(limitCheck)
+        return true
+    }
 
     fun play(song: Song, durationMs: Long, startMs: Long = 0L): Boolean =
         start(song, durationMs, startMs)
@@ -52,6 +101,8 @@ internal class SongGuessAudio(private val context: Context) {
         if (_state.value == GuessAudioState.ENDED) return false
         _state.value = GuessAudioState.LOADING
         current.play()
+        handler.removeCallbacks(limitCheck)
+        handler.post(limitCheck)
         return true
     }
 
@@ -68,10 +119,16 @@ internal class SongGuessAudio(private val context: Context) {
         GuessAudioState.IDLE, GuessAudioState.ENDED, GuessAudioState.ERROR -> false
     }
 
-    private fun start(song: Song, durationMs: Long, startMs: Long): Boolean {
+    private fun start(
+        song: Song,
+        durationMs: Long,
+        startMs: Long,
+        autoplay: Boolean = true,
+    ): Boolean {
         stop()
         _firstPlayingAtMs.value = null
-        _state.value = GuessAudioState.LOADING
+        limitMs = durationMs
+        _state.value = if (autoplay) GuessAudioState.LOADING else GuessAudioState.IDLE
         val localUri = song.localUri
         val source = if (localUri != null) {
             null to Uri.parse(localUri)
@@ -150,13 +207,16 @@ internal class SongGuessAudio(private val context: Context) {
             })
             setMediaSource(mediaSource)
             prepare()
-            play()
+            if (autoplay) play()
         }
         player = next
         return true
     }
 
     fun stop() {
+        handler.removeCallbacks(limitCheck)
+        preparedKey = null
+        limitMs = Long.MAX_VALUE
         player?.let {
             runCatching {
                 it.pause()
@@ -169,3 +229,5 @@ internal class SongGuessAudio(private val context: Context) {
         _state.value = GuessAudioState.IDLE
     }
 }
+
+private const val MAX_SNIPPET_MS = 20_000L

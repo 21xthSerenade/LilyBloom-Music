@@ -357,7 +357,7 @@ private fun SoloGame(
 
     fun playSnippet(level: Int = hintLevel) {
         loadedAudioKey = "snippet:$index:$level"
-        audio.play(question.song, snippetDurations[level], question.snippetStartMs)
+        audio.playSnippet(question.song, snippetDurations[level], question.snippetStartMs)
     }
 
     LaunchedEffect(index) {
@@ -366,6 +366,9 @@ private fun SoloGame(
         startedAt = if (question.type == GuessType.INTRO) null else System.currentTimeMillis()
         loadedAudioKey = null
         audio.stop()
+        if (question.type != GuessType.LYRICS) {
+            audio.prepare(question.song, question.snippetStartMs)
+        }
     }
     LaunchedEffect(firstPlayingAt, index) {
         if (question.type == GuessType.INTRO && startedAt == null) {

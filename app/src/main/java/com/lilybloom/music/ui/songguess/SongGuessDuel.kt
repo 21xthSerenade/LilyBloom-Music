@@ -1510,7 +1510,7 @@ private fun DuelRace(
         val current = question ?: return
         val stage = prepared ?: return
         loadedAudioKey = "duel:${current.index}:$level"
-        audio.play(
+        audio.playSnippet(
             current.song.toSong(),
             GuessSnippetDurationsMs[level.coerceIn(0, 3)],
             stage.snippetStartMs,
@@ -1577,6 +1577,7 @@ private fun DuelRace(
         )
         // Listening stages stay paused after preparation; the score clock
         // starts only when audio first truly plays.
+        audio.prepare(song, snippetStartMs)
         onPrepared(current.index, effectiveType == "intro")
         prepared = stage
     }
