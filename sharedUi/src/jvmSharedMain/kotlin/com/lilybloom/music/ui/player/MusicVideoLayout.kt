@@ -187,10 +187,10 @@ internal fun FullscreenVideoPlayer(
     }
 }
 
-/** Spinner over artwork until the first frame lands. */
+/** Black video frame with a centred spinner until the first frame lands. */
 @Composable
 internal fun VideoLoadingBackdrop(modifier: Modifier = Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
             color = Color.White,
             strokeWidth = 3.dp,
