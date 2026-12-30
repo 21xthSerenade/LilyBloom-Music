@@ -691,7 +691,7 @@ export default {
           headers: { "content-type": "text/html; charset=utf-8" },
         });
       }
-      const match = path.match(/^\/api\/rooms\/([^/]+)(\/join|\/state|\/avatar(?:\/[^/]+)?|\/contribute|\/ready|\/start|\/question-ready|\/hint|\/answer|\/kick|\/leave|\/socket)?$/);
+      const match = path.match(/^\/api\/rooms\/([^/]+)(\/join|\/state|\/avatar(?:\/[^/]+)?|\/contribute|\/ready|\/start|\/question-ready|\/audio-started|\/rematch|\/hint|\/answer|\/kick|\/leave|\/socket)?$/);
       if (match) {
         const code = normaliseCode(decodeURIComponent(match[1]));
         if (!code) throw new GuessError(404, "room_not_found", "Room not found.");
