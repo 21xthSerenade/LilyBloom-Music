@@ -484,18 +484,25 @@ internal fun GuessButton(
 }
 
 @Composable
-internal fun GuessChip(text: String, selected: Boolean = false, onClick: (() -> Unit)? = null) {
+internal fun GuessChip(
+    text: String,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     val palette = LocalGuessPalette.current
     Box(
-        Modifier
+        modifier
             .clip(RoundedCornerShape(percent = 50))
             .background(if (selected) palette.button else palette.chip)
             .border(1.dp, palette.border, RoundedCornerShape(percent = 50))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             color = if (selected) palette.onButton else palette.ink,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.ExtraBold,

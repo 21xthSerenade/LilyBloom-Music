@@ -3001,4 +3001,6 @@
     <string name="ambient_template_harmonyos">HarmonyOS</string>
     <string name="ambient_template_bloom">LilyBloom Bloom</string>
     <string name="song_guess_audio_failed">Audio gagal diputar. Ketuk untuk coba lagi.</string>
+    <string name="song_guess_back_to_room">Kembali ke room</string>
+    <string name="song_guess_leave_room">Keluar room</string>
 </resources>

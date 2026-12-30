@@ -445,6 +445,26 @@ export class GuessRoom {
         this.broadcast();
         return json({ state: publicState(room), question });
       }
+      if (path === "/internal/rematch" && request.method === "POST") {
+        if (room.phase !== "finished") {
+          throw new GuessError(409, "not_finished", "The game has not finished.");
+        }
+        room.phase = "lobby";
+        room.assignments = {};
+        room.effectiveQuestionCount = room.questionCount;
+        room.finishedAtMs = 0;
+        for (const candidate of Object.values(room.players)) {
+          candidate.score = 0;
+          candidate.correct = 0;
+          candidate.answered = 0;
+          candidate.streak = 0;
+          candidate.finished = false;
+          candidate.ready = false;
+        }
+        await this.save();
+        this.broadcast();
+        return json({ state: publicState(room), question: null });
+      }
       if (path === "/internal/question-ready" && request.method === "POST") {
         if (room.phase !== "playing") {
           throw new GuessError(409, "not_playing", "The game is not playing.");

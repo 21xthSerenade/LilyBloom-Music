@@ -79,6 +79,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.UserPlaylist
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.data.songguess.DuelHistoryEntry
+import com.lilybloom.music.data.songguess.DuelHistoryPlayer
 import com.lilybloom.music.data.songguess.DuelOutcome
 import com.lilybloom.music.data.songguess.GuessException
 import com.lilybloom.music.data.songguess.GuessPlayer
@@ -91,6 +92,7 @@ import com.lilybloom.music.data.songguess.SongGuessClient
 import com.lilybloom.music.data.songguess.SongGuessDuelHistory
 import com.lilybloom.music.data.songguess.SongGuessInvite
 import com.lilybloom.music.ui.components.QrCode
+import com.lilybloom.music.ui.components.IosBottomSheetDialog
 import com.lilybloom.music.ui.components.QrScanner
 import com.lilybloom.music.ui.replay.LaminatedStoryOverlay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -201,6 +203,11 @@ internal fun SongGuessDuel(
                         }
                     }
                     if (next.phase == "finished") page = DuelPage.PODIUM
+                    if (next.phase == "lobby" && page == DuelPage.PODIUM) {
+                        question = null
+                        savedFinalEntry = null
+                        page = DuelPage.LOBBY
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -586,13 +593,31 @@ internal fun SongGuessDuel(
                         onFaq = onFaq,
                         onExit = ::exit,
                         onShare = { savedFinalEntry?.let(::shareEntry) },
-                        onBack = {
+                        onRematch = {
+                            val current = session
+                            if (current != null && !busy) {
+                                busy = true
+                                scope.launch {
+                                    runCatching { SongGuessClient.rematch(server, current) }
+                                        .onSuccess {
+                                            state = it.state
+                                            question = null
+                                            savedFinalEntry = null
+                                            page = DuelPage.LOBBY
+                                        }
+                                        .onFailure(::fail)
+                                    busy = false
+                                }
+                            }
+                        },
+                        onLeaveRoom = {
                             val current = session
                             scope.launch {
                                 if (current != null) SongGuessClient.leave(server, current)
                                 session = null
                                 state = null
                                 question = null
+                                savedFinalEntry = null
                                 page = DuelPage.HOME
                             }
                         },
@@ -1057,18 +1082,28 @@ private fun DuelLobby(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GuessChip(stringResource(R.string.song_guess_copy_code)) {
-                copyRoomCode(context, state.code)
-            }
-            GuessChip(stringResource(R.string.song_guess_invite_qr), onClick = onQr)
-            GuessChip(stringResource(R.string.song_guess_copy_link)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            GuessChip(
+                stringResource(R.string.song_guess_invite_qr),
+                modifier = Modifier.weight(1f),
+                onClick = onQr,
+            )
+            GuessChip(
+                stringResource(R.string.song_guess_copy_link),
+                modifier = Modifier.weight(1f),
+            ) {
                 val link = SongGuessInvite.inviteUrl(server, state.code)
                 val clipboard = context.getSystemService(ClipboardManager::class.java)
                 clipboard?.setPrimaryClip(ClipData.newPlainText("LilyBloom", link))
                 Toast.makeText(context, R.string.song_guess_copied, Toast.LENGTH_SHORT).show()
             }
-            GuessChip(stringResource(R.string.song_guess_share_invite)) {
+            GuessChip(
+                stringResource(R.string.song_guess_share_invite),
+                modifier = Modifier.weight(1f),
+            ) {
                 val link = SongGuessInvite.inviteUrl(server, state.code)
                 context.startActivity(
                     Intent.createChooser(
@@ -1568,7 +1603,7 @@ private fun DuelRace(
             }
             return@DuelScaffold
         }
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     stringResource(R.string.song_guess_score, formatGuessNumber(me?.score ?: 0)),
@@ -1801,11 +1836,15 @@ private fun DuelRace(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.players.filter { !it.left }
-                    .sortedWith(compareByDescending<GuessPlayer> { it.score }.thenBy { it.answered })
-                    .take(5)
-                    .forEach { player ->
+            LazyColumn(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(
+                    state.players.filter { !it.left }
+                        .sortedWith(compareByDescending<GuessPlayer> { it.score }.thenBy { it.answered }),
+                    key = { it.id },
+                ) { player ->
                         GuessPanel(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp)) {
                                 Row(
@@ -1854,8 +1893,10 @@ private fun DuelPodium(
     onFaq: () -> Unit,
     onExit: () -> Unit,
     onShare: () -> Unit,
-    onBack: () -> Unit,
+    onRematch: () -> Unit,
+    onLeaveRoom: () -> Unit,
 ) {
+    var showExitSheet by remember { mutableStateOf(false) }
     val ranked = DuelOutcome.rankedPlayers(state)
     val final = state.phase == "finished"
     val myRank = session?.let { DuelOutcome.rankOf(ranked, it.playerId) } ?: 1
@@ -1873,7 +1914,7 @@ private fun DuelPodium(
         onFaq = onFaq,
         onExit = onExit,
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize()) {
             GuessTitle(
                 kicker = stringResource(
                     if (final) R.string.song_guess_duel_finished
@@ -1904,8 +1945,11 @@ private fun DuelPodium(
                 }
             }
             Spacer(Modifier.height(18.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ranked.forEach { player ->
+            LazyColumn(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(ranked, key = { it.id }) { player ->
                     GuessPanel(Modifier.fillMaxWidth(), glare = true) {
                         Row(
                             Modifier.padding(14.dp),
@@ -1965,8 +2009,8 @@ private fun DuelPodium(
                 )
                 Spacer(Modifier.height(9.dp))
                 GuessButton(
-                    text = stringResource(R.string.song_guess_back_lobby),
-                    onClick = onBack,
+                    text = stringResource(R.string.song_guess_exit),
+                    onClick = { showExitSheet = true },
                     primary = false,
                 )
             } else {
@@ -1976,6 +2020,28 @@ private fun DuelPodium(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+        }
+    }
+    if (showExitSheet) {
+        IosBottomSheetDialog(
+            onDismiss = { showExitSheet = false },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { dismiss ->
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                GuessButton(
+                    text = stringResource(R.string.song_guess_back_to_room),
+                    onClick = { dismiss { onRematch() } },
+                )
+                GuessButton(
+                    text = stringResource(R.string.song_guess_leave_room),
+                    onClick = { dismiss { onLeaveRoom() } },
+                    primary = false,
+                )
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -2145,7 +2211,7 @@ private fun DuelHistoryDetail(
         onFaq = onFaq,
         onExit = onExit,
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize()) {
             GuessTitle(
                 kicker = stringResource(
                     when {
@@ -2171,8 +2237,28 @@ private fun DuelHistoryDetail(
                 ).joinToString(" · "),
             )
             Spacer(Modifier.height(18.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                entry.players.forEach { player ->
+            if (entry.players.isNotEmpty()) {
+                val ranked = entry.players.sortedWith(
+                    compareBy<DuelHistoryPlayer> { it.rank }
+                        .thenByDescending { it.score }
+                        .thenByDescending { it.correct },
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    HistoryPodiumBlock(ranked.getOrNull(1), 2, 96, Modifier.weight(1f))
+                    HistoryPodiumBlock(ranked.getOrNull(0), 1, 132, Modifier.weight(1f))
+                    HistoryPodiumBlock(ranked.getOrNull(2), 3, 74, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+            LazyColumn(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(entry.players, key = { it.playerId }) { player ->
                     GuessPanel(Modifier.fillMaxWidth(), glare = true) {
                         Row(
                             Modifier.padding(14.dp),
@@ -2221,6 +2307,64 @@ private fun DuelHistoryDetail(
                 text = stringResource(R.string.song_guess_share_poster),
                 onClick = onShare,
                 enabled = !sharing,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HistoryPodiumBlock(
+    player: DuelHistoryPlayer?,
+    rank: Int,
+    height: Int,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (player != null) {
+            GuessAvatar(
+                nickname = player.nickname,
+                model = SongGuessDuelHistory.avatarFile(context, player)
+                    ?.let { "file://${it.absolutePath}" },
+                sizeDp = 52,
+            )
+            Spacer(Modifier.height(7.dp))
+            Text(
+                player.nickname,
+                color = GuessInk,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                formatGuessNumber(player.score),
+                color = GuessMuted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(height.dp)
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
+                .background(
+                    if (rank == 1) GuessAccent.copy(alpha = 0.78f)
+                    else GuessChipColor,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            LaminatedStoryOverlay(
+                modifier = Modifier.matchParentSize(),
+                cornerRadius = 20.dp,
+                reduceMotion = LocalGuessReduceMotion.current,
+                phaseOffsetMillis = 900,
+            )
+            Text(
+                rank.toString(),
+                color = GuessInk,
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Black,
             )
         }
     }

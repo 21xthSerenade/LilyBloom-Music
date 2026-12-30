@@ -2876,4 +2876,6 @@
     <string name="sound_effects_active_short">On</string>
     <string name="sound_lyric_offset">Sound &amp; lyric offset</string>
     <string name="song_guess_audio_failed">Audio could not play. Tap to retry.</string>
+    <string name="song_guess_back_to_room">Back to room</string>
+    <string name="song_guess_leave_room">Leave room</string>
 </resources>

@@ -392,6 +392,10 @@ object SongGuessClient {
         http.post(roomUrl(server, session, "start")) { auth(session) },
     )
 
+    suspend fun rematch(server: String, session: GuessSession): GuessStateResponse = decode(
+        http.post(roomUrl(server, session, "rematch")) { auth(session) },
+    )
+
     suspend fun hint(server: String, session: GuessSession): GuessStateResponse {
         val response = http.post(roomUrl(server, session, "hint")) { auth(session) }
         ensureSuccess(response)
