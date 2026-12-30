@@ -135,8 +135,8 @@ internal fun PlaybackOriginCaption(
         Text(
             text = parts.label,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
+                fontSize = 14.sp,
+                lineHeight = 17.sp,
                 fontWeight = FontWeight.Bold,
                 shadow = shadow,
             ),
@@ -147,9 +147,9 @@ internal fun PlaybackOriginCaption(
         Text(
             text = parts.source,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 12.sp,
-                lineHeight = 15.sp,
-                fontWeight = FontWeight.Normal,
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
                 shadow = shadow,
             ),
             color = ink.copy(alpha = ink.alpha * 0.78f),
