@@ -153,7 +153,6 @@ fun Modifier.liquidGlass(
     reach: LiquidGlassReach = LiquidGlassReach.FULL_REFRACTION,
     paneParams: LiquidGlassPaneParams = LiquidGlassPaneParams(),
     dispersionScale: Float = 1f,
-    resolutionScaleFloor: Float = 0f,
 ): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     if (!isGlassSupported() && surfaceTint == null) return this
@@ -223,19 +222,16 @@ fun Modifier.liquidGlass(
         weakTier -> WEAK_RESOLUTION_SCALE
         else -> GLASS_RESOLUTION_SCALE
     }
-    val resolutionScale = maxOf(
-        when {
-            liveExport -> baseResolutionScale * 0.65f
-            staticCache -> (when {
-                glassPerformance && weakTier -> 0.14f
-                glassPerformance -> 0.18f
-                weakTier -> 0.20f
-                else -> 0.28f
-            } * GlassGovernor.scaleMultiplier()).coerceAtLeast(0.12f)
-            else -> baseResolutionScale * GlassGovernor.scaleMultiplier()
-        },
-        resolutionScaleFloor,
-    )
+    val resolutionScale = when {
+        liveExport -> baseResolutionScale * 0.65f
+        staticCache -> (when {
+            glassPerformance && weakTier -> 0.14f
+            glassPerformance -> 0.18f
+            weakTier -> 0.20f
+            else -> 0.28f
+        } * GlassGovernor.scaleMultiplier()).coerceAtLeast(0.12f)
+        else -> baseResolutionScale * GlassGovernor.scaleMultiplier()
+    }
     val blurRadiusDp = when {
         glassPerformance && weakTier -> WEAK_FROST_BLUR_RADIUS_DP
         glassPerformance -> FROST_BLUR_RADIUS_DP

@@ -164,15 +164,12 @@ import android.widget.Toast
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.ui.player.MotionLyricLine
-import com.lilybloom.music.ui.components.GlassMaterial
 import com.lilybloom.music.ui.components.IosSwitch
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.lilybloom.music.ui.components.liquidGlass
-import com.lilybloom.music.ui.components.LiquidGlassMaterialMode
-import com.lilybloom.music.ui.components.LiquidGlassReach
+import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
@@ -486,14 +483,12 @@ internal fun Modifier.glassStageSurface(
     } else {
         Color.Black.copy(alpha = if (nested) 0.62f else 0.46f)
     }
-    return liquidGlass(
-        shape,
-        surfaceTint = tint,
-        material = GlassMaterial.FrostThin,
-        mode = LiquidGlassMaterialMode.BLURRED,
-        reach = LiquidGlassReach.BACKDROP_BLUR,
-        dispersionScale = 0f,
-        resolutionScaleFloor = 0.5f,
+    // Static material like Settings sections: no backdrop sampling,
+    // so the photo behind the panels never turns low-resolution.
+    return lightweightLiquidGlass(
+        shape = shape,
+        fallbackColor = tint,
+        glassAlpha = tint.alpha,
     ).border(1.dp, rim, shape)
 }
 
