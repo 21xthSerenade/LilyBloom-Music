@@ -271,7 +271,8 @@ object InnerTubeXResolver {
         skipClients: Set<String> = emptySet(),
         ageRestricted: Boolean = false,
         client: String? = null,
-    ): VideoStream? = extractVideoOnce(videoId, maxHeight, skipClients, ageRestricted, client)
+        allowSabr: Boolean = true,
+    ): VideoStream? = extractVideoOnce(videoId, maxHeight, skipClients, ageRestricted, client, allowSabr)
 
     private suspend fun extractVideoOnce(
         videoId: String,
@@ -279,6 +280,7 @@ object InnerTubeXResolver {
         skipClients: Set<String>,
         ageRestricted: Boolean,
         client: String?,
+        allowSabr: Boolean,
     ): VideoStream? {
         innerTube.cookie = Innertube.cookie
         innerTube.visitorData = Innertube.ensureVisitorData()
@@ -290,7 +292,7 @@ object InnerTubeXResolver {
                 wantVideo = true,
                 maxVideoHeight = maxHeight,
                 playbackClientOverrideId = client,
-            ).withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true),
+            ).withStreamCapabilities(allowHls = false, allowSabr = allowSabr, allowBoundedRange = true),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),

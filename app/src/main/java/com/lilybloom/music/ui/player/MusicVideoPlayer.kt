@@ -466,10 +466,10 @@ object MusicVideoEngine {
      * [InnerTubeXResolver.extractVideo]. A video that needed it is asked that
      * way from the start next time.
      */
-    private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
+    private suspend fun resolve(videoId: String, cap: Int, allowSabr: Boolean = true): InnerTubeXResolver.VideoStream? {
         val refusedHere = refused[videoId].orEmpty()
         return try {
-            withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
+            withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE, allowSabr)
         } catch (e: StreamResolveException) {
             // Every client InnerTubeX may take a picture from was turned away.
             // NewPipe asks with clients of its own; a video with no picture at
@@ -505,8 +505,9 @@ object MusicVideoEngine {
         videoId: String,
         cap: Int,
         skip: Set<String>,
+        allowSabr: Boolean = true,
     ): InnerTubeXResolver.VideoStream? = coroutineScope {
-        val usual = async { attempt { innerTubeXPicture(videoId, cap, skip) } }
+        val usual = async { attempt { innerTubeXPicture(videoId, cap, skip, allowSabr) } }
         if (skip.any { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
             return@coroutineScope usual.await().getOrThrow()
         }
@@ -524,7 +525,7 @@ object MusicVideoEngine {
             attempt {
                 withContext(Dispatchers.IO) {
                     InnerTubeXResolver.extractVideo(
-                        videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT,
+                        videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT, allowSabr = allowSabr,
                     )
                 }
             }
@@ -565,10 +566,11 @@ object MusicVideoEngine {
         videoId: String,
         cap: Int,
         skip: Set<String>,
+        allowSabr: Boolean = true,
     ): InnerTubeXResolver.VideoStream? {
         if (videoId !in ageGated) {
             val plain = try {
-                withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip) }
+                withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip, allowSabr = allowSabr) }
             } catch (e: StreamResolveException) {
                 if (e.reason !in ESCALATED_REASONS) throw e
                 null
@@ -577,7 +579,7 @@ object MusicVideoEngine {
             TrackLog.d(TAG, "video: nothing asked plainly; asking as age-restricted", about = videoId)
         }
         return withContext(Dispatchers.IO) {
-            InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
+            InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true, allowSabr = allowSabr)
         }?.also { ageGated += videoId }
     }
 
@@ -593,8 +595,12 @@ object MusicVideoEngine {
         MusicVideoDebug.event("resolve-start", "videoId=$videoId cap=${cap}p")
         loadJob = scope.launch {
             val stream = try {
-                cachedStream(videoId, cap)
-                    ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+                if (transport == "SABR") {
+                    cachedStream(videoId, cap)
+                        ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+                } else {
+                    resolve(videoId, cap, allowSabr = false)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StreamResolveException) {
