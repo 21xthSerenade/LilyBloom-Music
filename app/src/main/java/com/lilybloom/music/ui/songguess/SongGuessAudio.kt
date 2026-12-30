@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal enum class GuessAudioState { IDLE, PLAYING, PAUSED, ENDED }
+internal enum class GuessAudioState { IDLE, LOADING, PLAYING, PAUSED, ENDED, ERROR }
 
 /** Short, isolated playback for Guess the Song. Never touches the main player. */
 @OptIn(UnstableApi::class)
@@ -26,6 +27,8 @@ internal class SongGuessAudio(private val context: Context) {
     private val _state = MutableStateFlow(GuessAudioState.IDLE)
     val state: StateFlow<GuessAudioState> = _state.asStateFlow()
     val isPlaying: Boolean get() = _state.value == GuessAudioState.PLAYING
+    private val _firstPlayingAtMs = MutableStateFlow<Long?>(null)
+    val firstPlayingAtMs: StateFlow<Long?> = _firstPlayingAtMs.asStateFlow()
 
     fun play(song: Song, durationMs: Long, startMs: Long = 0L): Boolean =
         start(song, durationMs, startMs)
@@ -37,14 +40,18 @@ internal class SongGuessAudio(private val context: Context) {
 
     fun pause() {
         player?.pause()
-        if (player != null) _state.value = GuessAudioState.PAUSED
+        if (player != null && _state.value != GuessAudioState.ENDED &&
+            _state.value != GuessAudioState.ERROR
+        ) {
+            _state.value = GuessAudioState.PAUSED
+        }
     }
 
     fun resume(): Boolean {
         val current = player ?: return false
         if (_state.value == GuessAudioState.ENDED) return false
+        _state.value = GuessAudioState.LOADING
         current.play()
-        _state.value = GuessAudioState.PLAYING
         return true
     }
 
@@ -54,17 +61,29 @@ internal class SongGuessAudio(private val context: Context) {
             true
         }
         GuessAudioState.PAUSED -> resume()
-        GuessAudioState.IDLE, GuessAudioState.ENDED -> false
+        GuessAudioState.LOADING -> {
+            pause()
+            true
+        }
+        GuessAudioState.IDLE, GuessAudioState.ENDED, GuessAudioState.ERROR -> false
     }
 
     private fun start(song: Song, durationMs: Long, startMs: Long): Boolean {
         stop()
+        _firstPlayingAtMs.value = null
+        _state.value = GuessAudioState.LOADING
         val localUri = song.localUri
         val source = if (localUri != null) {
             null to Uri.parse(localUri)
         } else {
-            if (!Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) return false
-            AudioCache.opusShareSource(song.videoId) ?: return false
+            if (!Regex("[A-Za-z0-9_-]{11}").matches(song.videoId)) {
+                _state.value = GuessAudioState.ERROR
+                return false
+            }
+            AudioCache.opusShareSource(song.videoId) ?: run {
+                _state.value = GuessAudioState.ERROR
+                return false
+            }
         }
         val start = startMs.coerceAtLeast(0L)
         val end = if (durationMs >= Long.MAX_VALUE / 8) {
@@ -97,19 +116,36 @@ internal class SongGuessAudio(private val context: Context) {
             addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (player !== this@apply) return
-                    _state.value = when {
-                        isPlaying -> GuessAudioState.PLAYING
-                        playbackState == Player.STATE_ENDED -> GuessAudioState.ENDED
-                        _state.value == GuessAudioState.ENDED -> GuessAudioState.ENDED
-                        else -> GuessAudioState.PAUSED
+                    if (isPlaying) {
+                        if (_firstPlayingAtMs.value == null) {
+                            _firstPlayingAtMs.value = System.currentTimeMillis()
+                        }
+                        _state.value = GuessAudioState.PLAYING
+                    } else if (playbackState == Player.STATE_ENDED) {
+                        _state.value = GuessAudioState.ENDED
+                    } else if (_state.value == GuessAudioState.PLAYING) {
+                        _state.value = GuessAudioState.PAUSED
                     }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (player !== this@apply) return
-                    if (playbackState == Player.STATE_ENDED) {
-                        _state.value = GuessAudioState.ENDED
+                    when (playbackState) {
+                        Player.STATE_ENDED -> _state.value = GuessAudioState.ENDED
+                        Player.STATE_BUFFERING -> {
+                            if (playWhenReady &&
+                                _state.value != GuessAudioState.PAUSED &&
+                                _state.value != GuessAudioState.ERROR
+                            ) {
+                                _state.value = GuessAudioState.LOADING
+                            }
+                        }
                     }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    if (player !== this@apply) return
+                    _state.value = GuessAudioState.ERROR
                 }
             })
             setMediaSource(mediaSource)
@@ -117,7 +153,6 @@ internal class SongGuessAudio(private val context: Context) {
             play()
         }
         player = next
-        _state.value = GuessAudioState.PLAYING
         return true
     }
 
@@ -130,6 +165,7 @@ internal class SongGuessAudio(private val context: Context) {
             }
         }
         player = null
+        _firstPlayingAtMs.value = null
         _state.value = GuessAudioState.IDLE
     }
 }

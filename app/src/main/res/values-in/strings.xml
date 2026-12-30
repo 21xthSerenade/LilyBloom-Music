@@ -3000,4 +3000,5 @@
     <string name="ambient_template_magicos">MagicOS</string>
     <string name="ambient_template_harmonyos">HarmonyOS</string>
     <string name="ambient_template_bloom">LilyBloom Bloom</string>
+    <string name="song_guess_audio_failed">Audio gagal diputar. Ketuk untuk coba lagi.</string>
 </resources>

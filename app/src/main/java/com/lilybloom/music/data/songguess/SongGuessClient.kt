@@ -173,7 +173,7 @@ private data class ReadyBody(val ready: Boolean)
 private data class AnswerBody(val questionIndex: Int, val choiceId: String)
 
 @Serializable
-private data class QuestionReadyBody(val questionIndex: Int)
+private data class QuestionReadyBody(val questionIndex: Int, val audioRequired: Boolean = false)
 
 @Serializable
 private data class KickBody(val playerId: String)
@@ -398,16 +398,29 @@ object SongGuessClient {
         return state(server, session)
     }
 
-    /** Starts the score clock after local stage preparation, capped server-side. */
+    /** Marks preparation done; listening clocks wait for [audioStarted]. */
     suspend fun questionReady(
         server: String,
         session: GuessSession,
         questionIndex: Int,
+        audioRequired: Boolean = false,
     ): GuessStateResponse = decode(
         http.post(roomUrl(server, session, "question-ready")) {
             auth(session)
             contentType(ContentType.Application.Json)
-            setBody(QuestionReadyBody(questionIndex))
+            setBody(QuestionReadyBody(questionIndex, audioRequired))
+        },
+    )
+
+    suspend fun audioStarted(
+        server: String,
+        session: GuessSession,
+        questionIndex: Int,
+    ): GuessStateResponse = decode(
+        http.post(roomUrl(server, session, "audio-started")) {
+            auth(session)
+            contentType(ContentType.Application.Json)
+            setBody(QuestionReadyBody(questionIndex, audioRequired = true))
         },
     )
 

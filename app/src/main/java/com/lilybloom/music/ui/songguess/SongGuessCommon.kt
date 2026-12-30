@@ -38,8 +38,11 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NightlightRound
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -373,6 +376,7 @@ internal fun GuessTitle(kicker: String, title: String, subtitle: String? = null)
 @Composable
 internal fun GuessPanel(
     modifier: Modifier = Modifier,
+    glare: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = LocalGuessPalette.current
@@ -383,12 +387,14 @@ internal fun GuessPanel(
             .border(1.dp, palette.border, RoundedCornerShape(24.dp)),
     ) {
         content()
-        LaminatedStoryOverlay(
-            modifier = Modifier.matchParentSize(),
-            cornerRadius = 24.dp,
-            reduceMotion = LocalGuessReduceMotion.current,
-            phaseOffsetMillis = 900,
-        )
+        if (glare) {
+            LaminatedStoryOverlay(
+                modifier = Modifier.matchParentSize(),
+                cornerRadius = 24.dp,
+                reduceMotion = LocalGuessReduceMotion.current,
+                phaseOffsetMillis = 900,
+            )
+        }
     }
 }
 
@@ -631,6 +637,80 @@ internal fun GuessArtwork(song: Song, modifier: Modifier = Modifier, blurDp: Int
             phaseOffsetMillis = 360,
         )
     }
+}
+
+@Composable
+internal fun GuessSnippetButton(
+    state: GuessAudioState,
+    loaded: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalGuessPalette.current
+    val playing = loaded && state == GuessAudioState.PLAYING
+    val loading = loaded && state == GuessAudioState.LOADING
+    val failed = loaded && state == GuessAudioState.ERROR
+    Box(
+        Modifier
+            .size(76.dp)
+            .clip(CircleShape)
+            .background(palette.chip)
+            .border(1.dp, palette.border, CircleShape)
+            .clickable(enabled = !loading, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            loading -> CircularProgressIndicator(
+                modifier = Modifier.size(34.dp),
+                color = palette.ink,
+                strokeWidth = 3.dp,
+            )
+            failed -> Icon(
+                Icons.Rounded.Refresh,
+                contentDescription = stringResource(R.string.retry),
+                tint = palette.ink,
+                modifier = Modifier.size(36.dp),
+            )
+            else -> Icon(
+                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                contentDescription = stringResource(
+                    if (playing) R.string.pause else R.string.song_guess_listen,
+                ),
+                tint = palette.ink,
+                modifier = Modifier.size(38.dp),
+            )
+        }
+    }
+    if (failed) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.song_guess_audio_failed),
+            color = palette.accent,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** Song identity for choices: packaging variants of one song are one answer. */
+internal fun guessSongIdentity(title: String, artist: String): String {
+    val packaging = Regex(
+        "(?i)\\b(official|music video|video|audio|lyric|lyrics|visualizer|mv|m/v|hd|4k)\\b",
+    )
+    fun clean(value: String, stripPackaging: Boolean): String {
+        var text = value.lowercase()
+        if (stripPackaging) {
+            text = text.replace(Regex("\\([^)]*\\)|\\[[^]]*]")) { match ->
+                if (packaging.containsMatchIn(match.value)) " " else match.value
+            }
+            text = text.replace(
+                Regex("(?i)\\s*[-–—|:]\\s*(official\\s+)?(music\\s+video|video|audio|lyric\\s+video|visualizer|mv)\\s*$"),
+                " ",
+            )
+        }
+        text = text.replace(Regex("(?i)\\b(feat|ft|featuring)\\b.*$"), " ")
+        return text.filter { it.isLetterOrDigit() }
+    }
+    return clean(title, true) + "|" + clean(artist, false)
 }
 
 @Composable

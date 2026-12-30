@@ -92,6 +92,7 @@ import com.lilybloom.music.data.songguess.SongGuessDuelHistory
 import com.lilybloom.music.data.songguess.SongGuessInvite
 import com.lilybloom.music.ui.components.QrCode
 import com.lilybloom.music.ui.components.QrScanner
+import com.lilybloom.music.ui.replay.LaminatedStoryOverlay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -518,13 +519,21 @@ internal fun SongGuessDuel(
                         audio = audio,
                         onFaq = onFaq,
                         onExit = ::exit,
-                        onPrepared = { index ->
+                        onPrepared = { index, audioRequired ->
                             // Older self-hosted Workers may not know this
                             // endpoint yet; preparation still improves the
                             // stage locally and must not trap the race.
                             withTimeoutOrNull(3_000L) {
                                 runCatching {
-                                    SongGuessClient.questionReady(server, currentSession, index)
+                                    SongGuessClient.questionReady(server, currentSession, index, audioRequired)
+                                }.onSuccess { state = it.state }
+                            }
+                            Unit
+                        },
+                        onAudioStarted = { index ->
+                            withTimeoutOrNull(3_000L) {
+                                runCatching {
+                                    SongGuessClient.audioStarted(server, currentSession, index)
                                 }.onSuccess { state = it.state }
                             }
                             Unit
@@ -1440,12 +1449,14 @@ private fun DuelRace(
     audio: SongGuessAudio,
     onFaq: () -> Unit,
     onExit: () -> Unit,
-    onPrepared: suspend (Int) -> Unit,
+    onPrepared: suspend (Int, Boolean) -> Unit,
+    onAudioStarted: suspend (Int) -> Unit,
     onHint: () -> Unit,
     onAnswer: (String, (Boolean, String, Int) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
     val audioState by audio.state.collectAsStateWithLifecycle()
+    val firstPlayingAt by audio.firstPlayingAtMs.collectAsStateWithLifecycle()
     var selected by remember(question?.index) { mutableStateOf<String?>(null) }
     var correctChoice by remember(question?.index) { mutableStateOf<String?>(null) }
     var points by remember(question?.index) { mutableIntStateOf(0) }
@@ -1453,6 +1464,7 @@ private fun DuelRace(
         mutableStateOf<PreparedDuelStage?>(null)
     }
     var loadedAudioKey by remember(question?.index) { mutableStateOf<String?>(null) }
+    var audioStartSent by remember(question?.index) { mutableStateOf(false) }
     val me = state.players.firstOrNull { it.id == session.playerId }
     val rank = state.players
         .filter { !it.left }
@@ -1528,17 +1540,17 @@ private fun DuelRace(
             lyricPromptRomanized = lyricPromptRomanized,
             choiceRomanized = choiceRomanized,
         )
-        // The loading screen stays up until the server starts the score
-        // clock (or the bounded old-server fallback in the caller returns).
-        onPrepared(current.index)
+        // Listening stages stay paused after preparation; the score clock
+        // starts only when audio first truly plays.
+        onPrepared(current.index, effectiveType == "intro")
         prepared = stage
-        if (effectiveType == "intro") {
-            loadedAudioKey = "duel:${current.index}:${current.hintLevel}"
-            audio.play(
-                song,
-                GuessSnippetDurationsMs[current.hintLevel.coerceIn(0, 3)],
-                snippetStartMs,
-            )
+    }
+
+    LaunchedEffect(firstPlayingAt, question?.index, prepared?.effectiveType) {
+        val current = question ?: return@LaunchedEffect
+        if (firstPlayingAt != null && prepared?.effectiveType == "intro" && !audioStartSent) {
+            audioStartSent = true
+            onAudioStarted(current.index)
         }
     }
 
@@ -1613,6 +1625,25 @@ private fun DuelRace(
                             selected = true,
                             onClick = null,
                         )
+                        if (question.hintLevel == 3 && selected == null) {
+                            Box(
+                                Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                            ) {
+                                GuessSnippetButton(
+                                    state = audioState,
+                                    loaded = loadedAudioKey == "duel:${question.index}:0",
+                                    onClick = {
+                                        when {
+                                            loadedAudioKey == "duel:${question.index}:0" &&
+                                                audioState == GuessAudioState.PLAYING -> audio.pause()
+                                            loadedAudioKey == "duel:${question.index}:0" &&
+                                                audioState == GuessAudioState.PAUSED -> audio.resume()
+                                            else -> playSnippet(0)
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
                     "lyrics" -> GuessPanel(Modifier.fillMaxWidth()) {
                         Column(
@@ -1658,32 +1689,19 @@ private fun DuelRace(
                             val audioKey = "duel:${question.index}:${question.hintLevel}"
                             val playing = audioState == GuessAudioState.PLAYING &&
                                 loadedAudioKey == audioKey
-                            Box(
-                                Modifier
-                                    .size(76.dp)
-                                    .clip(CircleShape)
-                                    .background(GuessChipColor)
-                                    .border(1.dp, GuessBorder, CircleShape)
-                                    .clickable {
-                                        when {
-                                            playing -> audio.pause()
-                                            loadedAudioKey == audioKey &&
-                                                audioState == GuessAudioState.PAUSED ->
-                                                audio.resume()
-                                            else -> playSnippet(question.hintLevel)
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = stringResource(
-                                        if (playing) R.string.pause else R.string.song_guess_listen,
-                                    ),
-                                    tint = GuessInk,
-                                    modifier = Modifier.size(38.dp),
-                                )
-                            }
+                            GuessSnippetButton(
+                                state = audioState,
+                                loaded = loadedAudioKey == audioKey,
+                                onClick = {
+                                    when {
+                                        playing -> audio.pause()
+                                        loadedAudioKey == audioKey &&
+                                            audioState == GuessAudioState.PAUSED ->
+                                            audio.resume()
+                                        else -> playSnippet(question.hintLevel)
+                                    }
+                                },
+                            )
                             GuessSpectrum(
                                 playing = playing,
                                 modifier = Modifier.fillMaxWidth(),
@@ -1757,10 +1775,8 @@ private fun DuelRace(
                         onClick = {
                             val next = minOf(3, question.hintLevel + 1)
                             onHint()
-                            when {
-                                stage.effectiveType == "intro" -> playSnippet(next)
-                                stage.effectiveType == "artwork" && next == 3 ->
-                                    playSnippet(0)
+                            if (stage.effectiveType == "intro" && audioStartSent) {
+                                playSnippet(next)
                             }
                         },
                         primary = false,
@@ -1890,7 +1906,7 @@ private fun DuelPodium(
             Spacer(Modifier.height(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ranked.forEach { player ->
-                    GuessPanel(Modifier.fillMaxWidth()) {
+                    GuessPanel(Modifier.fillMaxWidth(), glare = true) {
                         Row(
                             Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -2006,6 +2022,12 @@ private fun PodiumBlock(
                 ),
             contentAlignment = Alignment.Center,
         ) {
+            LaminatedStoryOverlay(
+                modifier = Modifier.matchParentSize(),
+                cornerRadius = 20.dp,
+                reduceMotion = LocalGuessReduceMotion.current,
+                phaseOffsetMillis = 900,
+            )
             Text(
                 rank.toString(),
                 color = GuessInk,
@@ -2151,7 +2173,7 @@ private fun DuelHistoryDetail(
             Spacer(Modifier.height(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 entry.players.forEach { player ->
-                    GuessPanel(Modifier.fillMaxWidth()) {
+                    GuessPanel(Modifier.fillMaxWidth(), glare = true) {
                         Row(
                             Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,

@@ -147,13 +147,58 @@ function scriptOf(text) {
   return "latin";
 }
 
+export function songIdentityKey(song) {
+  const packaging = /\b(official|music video|video|audio|lyric|lyrics|visualizer|mv|m\/v|hd|4k)\b/i;
+  const clean = (value, stripPackaging) => {
+    let text = String(value || "").toLowerCase();
+    if (stripPackaging) {
+      text = text.replace(/\([^)]*\)|\[[^\]]*\]/g, (match) =>
+        packaging.test(match) ? " " : match);
+      text = text.replace(
+        /\s*[-–—|:]\s*(official\s+)?(music\s+video|video|audio|lyric\s+video|visualizer|mv)\s*$/i,
+        " ",
+      );
+    }
+    text = text.replace(/\b(feat|ft|featuring)\b.*$/i, " ");
+    return text.replace(/[^\p{L}\p{N}]/gu, "");
+  };
+  return `${clean(song?.title, true)}|${clean(song?.artist, false)}`;
+}
+
+function dedupePool(pool) {
+  const byIdentity = new Map();
+  for (const song of pool) {
+    const key = songIdentityKey(song);
+    const existing = byIdentity.get(key);
+    if (!existing) {
+      byIdentity.set(key, { ...song, contributorIds: [...song.contributorIds] });
+    } else {
+      existing.contributorIds = [...new Set([
+        ...existing.contributorIds,
+        ...song.contributorIds,
+      ])];
+      existing.albumId ||= song.albumId;
+      existing.albumName ||= song.albumName;
+      existing.thumbnailUrl ||= song.thumbnailUrl;
+    }
+  }
+  return [...byIdentity.values()];
+}
+
 function albumKey(song) {
   const name = cleanText(song?.albumName, 200).toLowerCase();
   return name || null;
 }
 
 export function buildChoices(correct, pool, random = Math.random, type = "intro") {
-  let candidates = pool.filter((song) => song.videoId !== correct.videoId);
+  const correctIdentity = songIdentityKey(correct);
+  const seenIdentities = new Set([correctIdentity]);
+  let candidates = pool.filter((song) => {
+    const key = songIdentityKey(song);
+    if (seenIdentities.has(key)) return false;
+    seenIdentities.add(key);
+    return true;
+  });
   if (type === "artwork") {
     const correctAlbum = albumKey(correct);
     if (!correctAlbum) return null;
@@ -177,7 +222,8 @@ export function buildChoices(correct, pool, random = Math.random, type = "intro"
   return shuffle([correct, ...ranked.slice(0, 4)], random);
 }
 
-export function assignQuestions({ players, pool, questionCount, random = Math.random }) {
+export function assignQuestions({ players, pool: rawPool, questionCount, random = Math.random }) {
+  const pool = dedupePool(rawPool);
   const active = players.filter((player) => player.ready && !player.left);
   const eligibleCounts = active.map((player) =>
     pool.filter((song) => !song.contributorIds.includes(player.id)).length,
@@ -229,6 +275,8 @@ export function assignQuestions({ players, pool, questionCount, random = Math.ra
         choiceIds: choices.map((choice) => choice.videoId),
         correctChoiceId: song.videoId,
         availableAtMs: null,
+        preparedAtMs: null,
+        audioRequired: false,
         startedAtMs: null,
         hintLevel: 0,
         answered: false,

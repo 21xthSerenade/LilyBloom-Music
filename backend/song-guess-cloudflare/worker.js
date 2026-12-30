@@ -456,9 +456,25 @@ export class GuessRoom {
           throw new GuessError(409, "stale_question", "This question is no longer active.");
         }
         if (!question.availableAtMs) question.availableAtMs = Date.now();
-        if (!question.startedAtMs) {
+        question.preparedAtMs = Date.now();
+        question.audioRequired = body.audioRequired === true;
+        if (!question.startedAtMs && !question.audioRequired) {
           question.startedAtMs = questionStartedAt(question.availableAtMs, Date.now());
         }
+        await this.save();
+        return json({ state: publicState(room), question: this.questionPayload(player) });
+      }
+      if (path === "/internal/audio-started" && request.method === "POST") {
+        if (room.phase !== "playing") {
+          throw new GuessError(409, "not_playing", "The game is not playing.");
+        }
+        const body = await readJson(request);
+        const assignment = room.assignments[player.id] || [];
+        const question = assignment.find((candidate) => !candidate.answered);
+        if (!question || question.index !== body.questionIndex) {
+          throw new GuessError(409, "stale_question", "This question is no longer active.");
+        }
+        if (!question.startedAtMs) question.startedAtMs = Date.now();
         await this.save();
         return json({ state: publicState(room), question: this.questionPayload(player) });
       }
@@ -466,7 +482,7 @@ export class GuessRoom {
         const assignment = room.assignments[player.id] || [];
         const question = assignment.find((candidate) => !candidate.answered);
         if (!question) throw new GuessError(409, "no_question", "No active question.");
-        if (!question.startedAtMs) {
+        if (!question.startedAtMs && !question.audioRequired) {
           question.startedAtMs = questionStartedAt(question.availableAtMs, Date.now());
         }
         question.hintLevel = Math.min(3, question.hintLevel + 1);
@@ -486,10 +502,12 @@ export class GuessRoom {
           throw new GuessError(400, "invalid_choice", "Choice is not part of this question.");
         }
         const correct = choiceId === question.correctChoiceId;
-        if (!question.startedAtMs) {
+        if (!question.startedAtMs && !question.audioRequired) {
           question.startedAtMs = questionStartedAt(question.availableAtMs, Date.now());
         }
-        const elapsedMs = Math.max(0, Date.now() - question.startedAtMs);
+        const elapsedMs = question.startedAtMs
+          ? Math.max(0, Date.now() - question.startedAtMs)
+          : 0;
         const points = scoreAnswer({
           correct,
           hintLevel: question.hintLevel,

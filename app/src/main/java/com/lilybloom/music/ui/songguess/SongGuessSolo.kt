@@ -142,12 +142,12 @@ internal fun SongGuessSolo(
     }
     val mixed = remember(recent, library, downloads, local) {
         (recent + library + downloads.orEmpty() + local.orEmpty())
-            .distinctBy { it.videoId }
+            .distinctBy { guessSongIdentity(it.title, it.artist) }
     }
     val sourceSongs = when (source) {
         SoloSource.MOST_PLAYED -> mostPlayed
-        SoloSource.HISTORY -> recent.distinctBy { it.videoId }
-        SoloSource.LIKED -> liked.distinctBy { it.videoId }
+        SoloSource.HISTORY -> recent.distinctBy { guessSongIdentity(it.title, it.artist) }
+        SoloSource.LIKED -> liked.distinctBy { guessSongIdentity(it.title, it.artist) }
         SoloSource.DOWNLOADS -> downloads.orEmpty()
         SoloSource.PLAYLIST -> selectedPlaylist?.let { playlistSongs[it.browseId] }.orEmpty()
         SoloSource.LOCAL -> local.orEmpty()
@@ -348,9 +348,10 @@ private fun SoloGame(
     var hintLevel by remember(index) { mutableIntStateOf(0) }
     var selected by remember(index) { mutableStateOf<String?>(null) }
     var lastPoints by remember(index) { mutableIntStateOf(0) }
-    var startedAt by remember(index) { mutableLongStateOf(System.currentTimeMillis()) }
+    var startedAt by remember(index) { mutableStateOf<Long?>(null) }
     var loadedAudioKey by remember(index) { mutableStateOf<String?>(null) }
     val audioState by audio.state.collectAsStateWithLifecycle()
+    val firstPlayingAt by audio.firstPlayingAtMs.collectAsStateWithLifecycle()
     val question = questions[index]
     val snippetDurations = GuessSnippetDurationsMs
 
@@ -360,14 +361,15 @@ private fun SoloGame(
     }
 
     LaunchedEffect(index) {
-        // Questions are fully prepared before SoloGame exists, so the score
-        // timer starts only when the first ready stage is shown.
-        startedAt = System.currentTimeMillis()
-        if (question.type == GuessType.INTRO) {
-            playSnippet(0)
-        } else {
-            loadedAudioKey = null
-            audio.stop()
+        // Listening stages start paused; their score clock starts when
+        // audio first truly plays. Other stages start when shown.
+        startedAt = if (question.type == GuessType.INTRO) null else System.currentTimeMillis()
+        loadedAudioKey = null
+        audio.stop()
+    }
+    LaunchedEffect(firstPlayingAt, index) {
+        if (question.type == GuessType.INTRO && startedAt == null) {
+            startedAt = firstPlayingAt
         }
     }
     DisposableEffect(Unit) {
@@ -379,8 +381,8 @@ private fun SoloGame(
         hintLevel += 1
         hintsUsed += 1
         when (question.type) {
-            GuessType.INTRO -> playSnippet(hintLevel)
-            GuessType.ARTWORK -> if (hintLevel == 3) playSnippet(0)
+            GuessType.INTRO -> if (startedAt != null) playSnippet(hintLevel)
+            GuessType.ARTWORK -> Unit
             GuessType.LYRICS -> Unit
         }
     }
@@ -389,7 +391,7 @@ private fun SoloGame(
         if (selected != null) return
         selected = choice.id
         audio.stop()
-        val elapsed = System.currentTimeMillis() - startedAt
+        val elapsed = startedAt?.let { System.currentTimeMillis() - it } ?: 0L
         val correct = choice.id == question.correctChoiceId
         lastPoints = if (correct) {
             val base = listOf(1000, 700, 450, 250)[hintLevel]
@@ -446,7 +448,7 @@ private fun SoloGame(
             text = stringResource(
                 when (question.type) {
                     GuessType.INTRO -> R.string.song_guess_question_song
-                    GuessType.LYRICS -> R.string.song_guess_choose_lyric
+                    GuessType.LYRICS -> R.string.song_guess_question_lyric_song
                     GuessType.ARTWORK -> R.string.song_guess_question_album
                 },
             ),
@@ -462,42 +464,20 @@ private fun SoloGame(
                     Modifier.padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(
-                        Modifier
-                            .size(76.dp)
-                            .clip(CircleShape)
-                            .background(GuessPanelColor)
-                            .clickable {
-                                val key = "snippet:$index:$hintLevel"
-                                when {
-                                    loadedAudioKey == key && audioState == GuessAudioState.PLAYING ->
-                                        audio.pause()
-                                    loadedAudioKey == key && audioState == GuessAudioState.PAUSED ->
-                                        audio.resume()
-                                    else -> playSnippet(hintLevel)
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (audioState == GuessAudioState.PLAYING &&
-                                loadedAudioKey == "snippet:$index:$hintLevel"
-                            ) {
-                                Icons.Rounded.Pause
-                            } else {
-                                Icons.Rounded.PlayArrow
-                            },
-                            contentDescription = stringResource(
-                                if (audioState == GuessAudioState.PLAYING) {
-                                    R.string.pause
-                                } else {
-                                    R.string.song_guess_listen
-                                },
-                            ),
-                            tint = GuessInk,
-                            modifier = Modifier.size(38.dp),
-                        )
-                    }
+                    GuessSnippetButton(
+                        state = audioState,
+                        loaded = loadedAudioKey == "snippet:$index:$hintLevel",
+                        onClick = {
+                            val key = "snippet:$index:$hintLevel"
+                            when {
+                                loadedAudioKey == key && audioState == GuessAudioState.PLAYING ->
+                                    audio.pause()
+                                loadedAudioKey == key && audioState == GuessAudioState.PAUSED ->
+                                    audio.resume()
+                                else -> playSnippet(hintLevel)
+                            }
+                        },
+                    )
                     GuessSpectrum(
                         playing = audioState == GuessAudioState.PLAYING &&
                             loadedAudioKey == "snippet:$index:$hintLevel",
@@ -559,11 +539,6 @@ private fun SoloGame(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.song_guess_choose_lyric),
-                        color = GuessMuted,
-                    )
                 }
             }
             GuessType.ARTWORK -> Box(Modifier.fillMaxWidth()) {
@@ -577,6 +552,25 @@ private fun SoloGame(
                     selected = true,
                     onClick = null,
                 )
+                if (hintLevel == 3 && selected == null) {
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                    ) {
+                        GuessSnippetButton(
+                            state = audioState,
+                            loaded = loadedAudioKey == "snippet:$index:0",
+                            onClick = {
+                                when {
+                                    loadedAudioKey == "snippet:$index:0" &&
+                                        audioState == GuessAudioState.PLAYING -> audio.pause()
+                                    loadedAudioKey == "snippet:$index:0" &&
+                                        audioState == GuessAudioState.PAUSED -> audio.resume()
+                                    else -> playSnippet(0)
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
 
@@ -642,17 +636,20 @@ private fun SoloGame(
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 GuessButton(
                     text = stringResource(
-                        if (loadedAudioKey == "preview:$index" &&
-                            audioState == GuessAudioState.PLAYING
-                        ) {
-                            R.string.pause
-                        } else {
-                            R.string.song_guess_play_song
+                        when {
+                            loadedAudioKey == "preview:$index" &&
+                                audioState == GuessAudioState.PLAYING -> R.string.pause
+                            loadedAudioKey == "preview:$index" &&
+                                audioState == GuessAudioState.LOADING -> R.string.song_guess_loading_songs
+                            loadedAudioKey == "preview:$index" &&
+                                audioState == GuessAudioState.ERROR -> R.string.song_guess_audio_failed
+                            else -> R.string.song_guess_play_song
                         },
                     ),
                     onClick = {
                         val key = "preview:$index"
                         when {
+                            loadedAudioKey == key && audioState == GuessAudioState.LOADING -> Unit
                             loadedAudioKey == key && audioState == GuessAudioState.PLAYING ->
                                 audio.pause()
                             loadedAudioKey == key && audioState == GuessAudioState.PAUSED ->
@@ -824,7 +821,7 @@ private suspend fun buildSoloQuestions(
 ): List<SoloQuestion>? {
     val pool = source
         .filter { it.title.isNotBlank() && it.artist.isNotBlank() }
-        .distinctBy { it.videoId }
+        .distinctBy { guessSongIdentity(it.title, it.artist) }
     if (pool.size < 5) return null
     val total = min(10, pool.size)
     val songs = pool.shuffled().take(total)
@@ -939,8 +936,10 @@ private fun songQuestion(
     type: GuessType,
     snippetStartMs: Long = 0L,
 ): SoloQuestion {
+    val correctIdentity = guessSongIdentity(song.title, song.artist)
     val distractors = pool
-        .filter { it.videoId != song.videoId }
+        .filter { guessSongIdentity(it.title, it.artist) != correctIdentity }
+        .distinctBy { guessSongIdentity(it.title, it.artist) }
         .shuffled()
         .sortedByDescending {
             (if (it.artist.equals(song.artist, true)) 2 else 0) +

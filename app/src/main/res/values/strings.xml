@@ -2875,4 +2875,5 @@
     <string name="song_guess_waiting_players_finish">Waiting for the other players to finish</string>
     <string name="sound_effects_active_short">On</string>
     <string name="sound_lyric_offset">Sound &amp; lyric offset</string>
+    <string name="song_guess_audio_failed">Audio could not play. Tap to retry.</string>
 </resources>
