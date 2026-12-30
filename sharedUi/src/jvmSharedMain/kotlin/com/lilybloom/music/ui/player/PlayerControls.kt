@@ -180,6 +180,7 @@ internal const val BADGE_SIZE_BUMP = 0.5f
 internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
     val volume = rememberPlayerVolume()
     val level = volume.level.value.coerceIn(0f, 1f)
+    val ink = sliderInk()
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -202,7 +203,9 @@ internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
             idleHeight = 6.dp,
             activeHeight = 10.dp,
             activeColor = Color.White.copy(alpha = 0.92f),
-            inactiveColor = Color.White.copy(alpha = 0.26f),
+            inactiveColor = ink?.inactive?.copy(alpha = 0.30f)
+                ?: Color.White.copy(alpha = 0.26f),
+            vibrantInactiveOnly = ink != null,
             showThumb = false,
             modifier = Modifier.weight(1f),
         )

@@ -94,6 +94,8 @@ fun ThinSlider(
     markerColor: Color = Color.White.copy(alpha = 0.5f),
     /** Colour-dodges the bar into what is behind it, as the player's glyphs are. */
     vibrant: Boolean = false,
+    /** Colour-dodges only the empty track; the fill keeps its own colour. */
+    vibrantInactiveOnly: Boolean = false,
     /** The played stretch as a travelling sine wave, with no thumb. */
     wavy: Boolean = false,
     wavyPlaying: Boolean = false,
@@ -201,6 +203,17 @@ fun ThinSlider(
             },
         contentAlignment = Alignment.Center,
     ) {
+        if (vibrantInactiveOnly) {
+            Canvas(
+                Modifier.fillMaxWidth().height(idleHeight).vibrantChrome(true),
+            ) {
+                drawRoundRect(
+                    color = inactiveColor,
+                    size = size,
+                    cornerRadius = CornerRadius(size.height / 2f),
+                )
+            }
+        }
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -228,7 +241,7 @@ fun ThinSlider(
             // the sheen retracts it toward the track start, and at the
             // minimum there is no fill at all.
             val fillEnd = trackStart + (mapX(fraction) - trackStart) * fillFactor
-            if (wavy) {
+            if (wavy && !vibrantInactiveOnly) {
                 val track = 3.2.dp.toPx()
                 val centreY = size.height / 2f
                 val waveEnd = fillEnd.coerceIn(track / 2f, (size.width - track / 2f).coerceAtLeast(track / 2f))
@@ -244,7 +257,7 @@ fun ThinSlider(
                         cap = StrokeCap.Round,
                     )
                 }
-            } else {
+            } else if (!vibrantInactiveOnly) {
                 drawRoundRect(
                     color = inactiveColor,
                     topLeft = Offset(trackStart, 0f),
