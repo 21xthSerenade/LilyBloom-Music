@@ -27,6 +27,7 @@ type Member struct {
 	ChatMuted         bool    `json:"chatMuted"`
 	ChatBudget        float64 `json:"-"`
 	ChatBudgetAtMs    int64   `json:"-"`
+	LastChatAtMs      int64   `json:"-"`
 }
 
 func (m *Member) ToWire() map[string]interface{} {

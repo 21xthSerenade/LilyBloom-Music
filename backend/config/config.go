@@ -89,6 +89,7 @@ var (
 	ConnectionIdleMs     = int64(getInt("JAM_CONNECTION_IDLE_MS", 15*60*1000))
 	FrameRatePerSecond   = float64(getInt("JAM_FRAME_RATE_PER_SECOND", 30))
 	ChatRatePerSecond    = float64(getInt("JAM_CHAT_RATE_PER_SECOND", 5))
+	ChatCooldownMs       = int64(getInt("JAM_CHAT_COOLDOWN_MS", 5000))
 	ChatHistoryLimit     = getInt("JAM_CHAT_HISTORY_LIMIT", 300)
 	AllowedOrigins       = getCSV("JAM_ALLOWED_ORIGINS", "")
 	TrustProxy           = getBool("JAM_TRUST_PROXY", false)

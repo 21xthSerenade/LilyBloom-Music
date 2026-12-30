@@ -1,6 +1,7 @@
 package party
 
 import (
+	"fmt"
 	"strings"
 	"unicode/utf8"
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/clock"
@@ -65,6 +66,10 @@ func (p *Party) SendChat(member *Member, clientId, text string, replyToId *strin
 			replyToId = &reply
 		}
 	}
+	now := clock.NowMs()
+	if retryAfterMs := member.LastChatAtMs + config.ChatCooldownMs - now; retryAfterMs > 0 {
+		return nil, NewPartyError(429, "chat_cooldown", fmt.Sprintf("Wait %d seconds before sending another chat message.", (retryAfterMs+999)/1000))
+	}
 	if !p.SpendChatBudget(member) {
 		return nil, NewPartyError(429, "chat_rate_limited", "Too many chat messages at once.")
 	}
@@ -76,10 +81,11 @@ func (p *Party) SendChat(member *Member, clientId, text string, replyToId *strin
 		AvatarUrl:   member.AvatarUrl,
 		Text:        text,
 		Image:       image,
-		AtMs:        clock.NowMs(),
+		AtMs:        now,
 		ReplyToId:   replyToId,
 		Reactions:   make(map[string][]string),
 	}
+	member.LastChatAtMs = now
 	p.ChatMessages = append(p.ChatMessages, message)
 	if limit := config.ChatHistoryLimit; limit > 0 && len(p.ChatMessages) > limit {
 		p.ChatMessages = append([]*ChatMessage(nil), p.ChatMessages[len(p.ChatMessages)-limit:]...)
