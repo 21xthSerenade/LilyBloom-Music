@@ -2,6 +2,7 @@ package com.lilybloom.music.ui.lyricvideo
 
 import android.content.Context
 import com.lilybloom.music.data.ArtworkPrefetch
+import com.lilybloom.music.data.lyrics.LyricsRepository
 import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricWord
 import com.lilybloom.music.data.model.Song
@@ -78,6 +79,18 @@ internal suspend fun fetchAndCacheLyricVideoLyrics(
     onSource: (String?) -> Unit,
 ): List<LyricLine>? {
     val key = LyricVideoLyricsCache.key(song, title, artist)
+    // The player may already hold these exact lyrics from playback. Use
+    // that settled answer before the studio cache or any network source.
+    LyricsRepository.cached(
+        videoId = song.videoId,
+        sources = com.lilybloom.music.data.settings.AppSettings.lyricsSources.value,
+        order = com.lilybloom.music.data.settings.AppSettings.lyricsSourceOrder.value,
+        prioritizeSyllableSync =
+            com.lilybloom.music.data.settings.AppSettings.prioritizeSyllableSync.value,
+        title = title,
+        artist = artist,
+        durationMs = lengthMs,
+    )?.lines?.takeIf { lines -> lines.any { it.text.isNotBlank() } }?.let { return it }
     return LyricVideoLyricsCache.getOrFetch(context, key) {
         fetchLyricVideoLyrics(song, title, artist, lengthMs, onSource)
     }

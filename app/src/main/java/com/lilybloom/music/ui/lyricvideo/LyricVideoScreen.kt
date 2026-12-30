@@ -113,7 +113,8 @@ internal fun LyricVideoScreen(
             launch { cover = coverJob.await() }
             val result = loadJob.await()
             fetchingSource = null
-            cover = coverJob.await()
+            // Lyrics decide when the studio opens. A slow 1600px cover
+            // fills in through the launch above instead of holding it.
             load = result
         }
     }
