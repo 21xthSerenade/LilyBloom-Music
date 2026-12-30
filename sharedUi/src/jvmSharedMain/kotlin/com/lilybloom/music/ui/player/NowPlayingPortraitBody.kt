@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -314,10 +316,12 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     size = Size(side, side),
                 )
                 if (!videoMode || squareVideo) return@with square
-                val height = boxWidthPx / videoAspectState.value.coerceIn(1f, 2.4f)
+                val fullWidthPx = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
+                val height = fullWidthPx / videoAspectState.value.coerceIn(1f, 2.4f)
+                val screenCentrePx = ((playerBounds.width - boxWidthPx) / 2f) + boxWidthPx / 2f
                 val video = Rect(
-                    offset = Offset(0f, square.center.y - height / 2f),
-                    size = Size(boxWidthPx.toFloat(), height),
+                    offset = Offset(screenCentrePx - fullWidthPx / 2f, square.center.y - height / 2f),
+                    size = Size(fullWidthPx.toFloat(), height),
                 )
                 val thumbW = thumbWidth.roundToPx().toFloat()
                 val thumbH = THUMB_SIZE.roundToPx().toFloat()
@@ -496,6 +500,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     // aspect and it stays centred on the artwork square.
                     // The square-thumbnail setting keeps its square sleeve.
                     val fullBleedWidthPx = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
+                    val screenCentrePx = boxLeftPx + boxWidthPx / 2f
+                    val videoLeftPx = (screenCentrePx - fullBleedWidthPx / 2f).roundToInt()
                     val videoShape = RoundedCornerShape(10.dp)
                     Box(
                         modifier = Modifier
@@ -509,8 +515,18 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 }
                                 val height = (fullBleedWidthPx / aspect).roundToInt()
                                 val centre = (artTop() + artSize() / 2).roundToPx()
-                                IntOffset(-boxLeftPx, centre - height / 2)
+                                IntOffset(videoLeftPx, centre - height / 2)
                             }
+                            .requiredWidth(
+                                with(density) {
+                                    if (squareVideo) artSize() else fullBleedWidthPx.toDp()
+                                },
+                            )
+                            .requiredHeight(
+                                with(density) {
+                                    if (squareVideo) artSize() else (fullBleedWidthPx / aspect).toDp()
+                                },
+                            )
                             .layout { measurable, _ ->
                                 val width = if (squareVideo) artSize().roundToPx() else fullBleedWidthPx
                                 val height = if (squareVideo) width else (width / aspect).roundToInt()
