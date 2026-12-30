@@ -32,6 +32,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.TrackLog
@@ -104,6 +105,7 @@ object MusicVideoEngine {
 
     private var controller: Player? = null
     private var player: ExoPlayer? = null
+    private var bandwidthMeter: DefaultBandwidthMeter? = null
     private class Surface(val view: TextureView, val priority: Int)
 
     private val surfaces = ArrayList<Surface>()
@@ -215,6 +217,8 @@ object MusicVideoEngine {
 
     private fun diagnose(videoId: String, stage: String, detail: String) {
         _diagnostics.value = MusicVideoDiagnosticsUi(videoId, stage, detail)
+        MusicVideoDebug.event(stage, "videoId=$videoId $detail")
+        MusicVideoDebug.update { it.copy(videoId = videoId) }
     }
 
     private val controllerListener = object : Player.Listener {
@@ -240,6 +244,7 @@ object MusicVideoEngine {
             _frameOn.value = top()
             _shownVideoId.value = loadedId
             loadedId?.let { diagnose(it, "first-frame", "rendered") }
+            MusicVideoDebug.event("first-frame", "videoId=$loadedId")
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -247,10 +252,21 @@ object MusicVideoEngine {
             if (width > 0f && videoSize.height > 0) {
                 _aspect.value = width / videoSize.height
                 _quality.value = _quality.value.copy(activeHeight = videoSize.height)
+                MusicVideoDebug.update { it.copy(activeHeight = videoSize.height) }
+                MusicVideoDebug.event("video-size", "${videoSize.width}x${videoSize.height}")
             }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            val name = when (playbackState) {
+                Player.STATE_IDLE -> "idle"
+                Player.STATE_BUFFERING -> "buffering"
+                Player.STATE_READY -> "ready"
+                Player.STATE_ENDED -> "ended"
+                else -> playbackState.toString()
+            }
+            MusicVideoDebug.update { it.copy(state = name) }
+            MusicVideoDebug.event("state", name)
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
                 seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
@@ -261,6 +277,7 @@ object MusicVideoEngine {
         override fun onPlayerError(error: PlaybackException) {
             val id = loadedId ?: return
             TrackLog.w(TAG, "video: playback failed at ${loadedCap}p (${error.errorCodeName})", about = id)
+            MusicVideoDebug.event("player-error", "cap=${loadedCap}p code=${error.errorCodeName} profile=$loadedProfile")
             streams.remove(id)
             // googlevideo turned this client's URL away: the next client in
             // InnerTubeX's catalog gets a turn, as the audio's probe does.
@@ -270,6 +287,8 @@ object MusicVideoEngine {
                 if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
                     TrackLog.w(TAG, "video: $profile refused; asking the next client", about = id)
                     InnerTubeXResolver.onVideoRefused()
+                    MusicVideoDebug.update { it.copy(refreshCount = it.refreshCount + 1) }
+                    MusicVideoDebug.event("refresh", "refused profile=$profile")
                     load(id)
                     return
                 }
@@ -339,6 +358,7 @@ object MusicVideoEngine {
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
+        .setBandwidthMeter(DefaultBandwidthMeter.Builder(context).build().also { bandwidthMeter = it })
         .build()
         .apply {
             volume = 0f
@@ -542,10 +562,13 @@ object MusicVideoEngine {
 
     private fun load(videoId: String) {
         diagnose(videoId, "load", "surface-driven")
+        MusicVideoDebug.event("load", "videoId=$videoId")
         unload()
         loadedId = videoId
         val cap = capFor(videoId)
         loadedCap = cap
+        MusicVideoDebug.update { it.copy(videoId = videoId, cap = cap, state = "resolving") }
+        MusicVideoDebug.event("resolve-start", "videoId=$videoId cap=${cap}p")
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap)
@@ -589,7 +612,29 @@ object MusicVideoEngine {
             val exo = player ?: return@launch
             val upstream = OkHttpDataSource.Factory(Http.client)
                 .setDefaultRequestProperties(stream.headers)
-            val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
+            MusicVideoDebug.update {
+                it.copy(profile = stream.profileId, activeHeight = stream.height, state = "preparing")
+            }
+            MusicVideoDebug.event(
+                "stream-ready",
+                "profile=${stream.profileId} size=${stream.width}x${stream.height} mime=${stream.mimeType}",
+            )
+            val source = ProgressiveMediaSource.Factory(
+                ChunkedDataSource.Factory(upstream, CHUNK_BYTES) { position, length, error ->
+                    val status = (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+                    MusicVideoDebug.update {
+                        it.copy(
+                            lastHttpStatus = status ?: if (error == null) 206 else it.lastHttpStatus,
+                            rangeCount = it.rangeCount + 1,
+                            rangeFailures = it.rangeFailures + if (error == null) 0 else 1,
+                        )
+                    }
+                    MusicVideoDebug.event(
+                        if (error == null) "range-ok" else "range-fail",
+                        "pos=$position len=$length status=${status ?: if (error == null) 206 else "-"} error=${error?.javaClass?.simpleName ?: "-"}",
+                    )
+                },
+            )
                 .createMediaSource(MediaItem.fromUri(stream.url))
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
@@ -598,6 +643,7 @@ object MusicVideoEngine {
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
+            MusicVideoDebug.event("prepare", "start=${start + seekLeadMs}ms")
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
             startSync()
@@ -648,6 +694,19 @@ object MusicVideoEngine {
         val speed = audio.playbackParameters.speed
         val audioPos = audio.currentPosition
         val now = System.currentTimeMillis()
+        MusicVideoDebug.update {
+            it.copy(
+                videoId = loadedId,
+                profile = loadedProfile,
+                cap = loadedCap,
+                activeHeight = _quality.value.activeHeight,
+                audioPositionMs = audioPos,
+                videoPositionMs = exo.currentPosition,
+                bufferedAheadMs = (exo.bufferedPosition - exo.currentPosition).coerceAtLeast(0L),
+                driftMs = exo.currentPosition - audioPos,
+                bandwidthBps = bandwidthMeter?.bitrateEstimate ?: 0L,
+            )
+        }
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
@@ -668,6 +727,11 @@ object MusicVideoEngine {
     }
 
     private fun seek(exo: ExoPlayer, positionMs: Long) {
+        MusicVideoDebug.update { it.copy(seekCount = it.seekCount + 1) }
+        MusicVideoDebug.event(
+            "sync-seek",
+            "from=${exo.currentPosition}ms to=${positionMs}ms bufferedAhead=${(exo.bufferedPosition - exo.currentPosition).coerceAtLeast(0L)}ms",
+        )
         lastSeekAt = System.currentTimeMillis()
         seekStartedAt = lastSeekAt
         exo.seekTo(positionMs.coerceAtLeast(0L))
@@ -807,5 +871,8 @@ internal fun AndroidMusicVideo(
                 }
             },
         )
+        if (priority >= 1) {
+            MusicVideoDebugOverlay(Modifier.align(Alignment.TopStart))
+        }
     }
 }

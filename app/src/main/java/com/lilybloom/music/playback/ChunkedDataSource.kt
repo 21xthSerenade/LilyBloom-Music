@@ -45,6 +45,7 @@ import java.io.InterruptedIOException
 class ChunkedDataSource(
     private val upstream: DataSource,
     private val chunkBytes: Long,
+    private val onRange: ((position: Long, length: Long, error: Exception?) -> Unit)? = null,
 ) : DataSource {
 
     private var baseSpec: DataSpec? = null
@@ -131,8 +132,10 @@ class ChunkedDataSource(
                 // one piece of evidence that retiring the client rests on.
                 report(spec, e)
             }
+            onRange?.invoke(position, length, e)
             throw e
         }
+        onRange?.invoke(position, length, null)
         chunkRemaining = length
         chunkOpen = true
     }
@@ -204,8 +207,9 @@ class ChunkedDataSource(
     class Factory(
         private val upstream: DataSource.Factory,
         private val chunkBytes: Long,
+        private val onRange: ((position: Long, length: Long, error: Exception?) -> Unit)? = null,
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            ChunkedDataSource(upstream.createDataSource(), chunkBytes)
+            ChunkedDataSource(upstream.createDataSource(), chunkBytes, onRange)
     }
 }
