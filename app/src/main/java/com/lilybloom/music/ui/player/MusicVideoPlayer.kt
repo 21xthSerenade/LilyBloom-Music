@@ -137,6 +137,9 @@ object MusicVideoEngine {
     /** Clients whose picture googlevideo refused mid-playback, by video. */
     private val refused = HashMap<String, MutableSet<String>>()
 
+    /** Automatic retries after a slow or failed picture load, by video. */
+    private val loadAttempts = HashMap<String, Int>()
+
     /** The client that minted the loaded picture, for [refused]. */
     private var loadedProfile: String? = null
 
@@ -239,6 +242,7 @@ object MusicVideoEngine {
         override fun onRenderedFirstFrame() {
             _frameOn.value = top()
             _shownVideoId.value = loadedId
+            loadedId?.let { loadAttempts.remove(it) }
             loadedId?.let { diagnose(it, "first-frame", "rendered") }
         }
 
@@ -280,6 +284,7 @@ object MusicVideoEngine {
                 load(id)
                 return
             }
+            if (retryLoad(id)) return
             markNoPicture(id)
             diagnose(id, "playback-error", error.errorCodeName)
             unload()
@@ -398,6 +403,7 @@ object MusicVideoEngine {
 
     /** Explicit Video tap: forget this session's verdict and ask again. */
     fun retryExplicit(videoId: String) {
+        loadAttempts.remove(videoId)
         clearNoPicture(videoId)
         streams.remove(videoId)
         refused.remove(videoId)
@@ -540,6 +546,18 @@ object MusicVideoEngine {
         }?.also { ageGated += videoId }
     }
 
+    private fun retryLoad(videoId: String): Boolean {
+        val attempts = (loadAttempts[videoId] ?: 0) + 1
+        if (attempts > MAX_LOAD_RETRIES) return false
+        loadAttempts[videoId] = attempts
+        TrackLog.w(TAG, "video: retrying picture load $attempts/$MAX_LOAD_RETRIES", about = videoId)
+        scope.launch {
+            delay(RETRY_DELAY_MS * attempts)
+            if (wanted()?.videoId == videoId) load(videoId)
+        }
+        return true
+    }
+
     private fun load(videoId: String) {
         diagnose(videoId, "load", "surface-driven")
         unload()
@@ -566,16 +584,18 @@ object MusicVideoEngine {
                 }
                 if (loadedId != videoId) return@launch
                 loadedId = null
-                // Settled until something changes it: the age gate by a sign-in
-                // (which clears [noPicture]), the rest not at all. A network
-                // failure is asked again on the next surface or track change.
-                if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
+                // A slow resolve is not proof the video has no picture.
+                // Stay in Video and retry before falling back to artwork.
+                if (retryLoad(videoId)) return@launch
+                markNoPicture(videoId)
                 return@launch
             } catch (e: Exception) {
                 // Not remembered as pictureless: the next surface or track
                 // change asks again.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
                 if (loadedId == videoId) loadedId = null
+                if (retryLoad(videoId)) return@launch
+                markNoPicture(videoId)
                 return@launch
             }
             if (loadedId != videoId) return@launch
@@ -714,6 +734,8 @@ object MusicVideoEngine {
      * A working one answers in well under a second, PO token included.
      */
     private const val VISIONOS_DELAY_MS = 2_000L
+    private const val MAX_LOAD_RETRIES = 2
+    private const val RETRY_DELAY_MS = 2_000L
 
     private val NEWPIPE_REASONS = setOf(
         StreamResolveException.Reason.UNAVAILABLE,
