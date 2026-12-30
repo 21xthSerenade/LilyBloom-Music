@@ -42,6 +42,7 @@ import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.R
 import com.lilybloom.music.data.stats.Backup
+import com.lilybloom.music.playback.AudioCache
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -330,23 +331,32 @@ internal fun SettingsSystemDataSections(
         }
         val clearSongCacheTitle = stringResource(R.string.clear_song_cache)
         row(clearSongCacheTitle, "cache", "free space") {
+            val cacheChanged by AudioCache.contentsChanged.collectAsStateWithLifecycle()
+            val songCacheSize = remember(cacheChanged) { AudioCache.sizeBytes() }
             SettingsRow(
                 icon = SfIcons.DeleteSweep,
                 title = clearSongCacheTitle,
-                subtitle = stringResource(R.string.clear_song_cache_subtitle),
+                subtitle = stringResource(R.string.clear_song_cache_subtitle) +
+                    "\n" + formatCacheBytes(songCacheSize),
                 onClick = { onConfirmClearSongCacheChange(true) },
             )
         }
         val clearImageCacheTitle = stringResource(R.string.clear_image_cache)
         row(clearImageCacheTitle, "cache", "artwork", "free space") {
+            var imageCacheRefresh by remember { mutableIntStateOf(0) }
+            val imageCacheSize = remember(imageCacheRefresh) {
+                SingletonImageLoader.get(context).diskCache?.size ?: 0L
+            }
             SettingsRow(
                 icon = SfIcons.DeleteSweep,
                 title = clearImageCacheTitle,
-                subtitle = stringResource(R.string.clear_image_cache_subtitle),
+                subtitle = stringResource(R.string.clear_image_cache_subtitle) +
+                    "\n" + formatCacheBytes(imageCacheSize),
                 onClick = {
                     val loader = SingletonImageLoader.get(context)
                     loader.memoryCache?.clear()
                     loader.diskCache?.clear()
+                    imageCacheRefresh++
                     Toast.makeText(context, context.getString(R.string.image_cache_cleared), Toast.LENGTH_SHORT).show()
                 },
             )

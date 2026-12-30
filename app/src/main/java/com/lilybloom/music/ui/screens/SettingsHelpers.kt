@@ -352,3 +352,11 @@ internal fun formatCacheSize(mb: Int): String {
     val gb = mb / 1024f
     return if (gb == gb.toInt().toFloat()) "${gb.toInt()} GB" else "%.1f GB".format(Locale.ROOT, gb)
 }
+
+/** Exact cache usage, from bytes through GB. */
+internal fun formatCacheBytes(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> "%.1f KB".format(Locale.ROOT, bytes / 1024f)
+    bytes < 1024L * 1024L * 1024L -> "%.1f MB".format(Locale.ROOT, bytes / (1024f * 1024f))
+    else -> "%.2f GB".format(Locale.ROOT, bytes / (1024f * 1024f * 1024f))
+}

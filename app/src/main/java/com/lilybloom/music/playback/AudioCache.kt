@@ -123,6 +123,9 @@ object AudioCache {
     /** One pool for song audio and music-video bytes. */
     fun sharedCache(): SimpleCache? = if (::cache.isInitialized) cache else null
 
+    /** Bytes currently held in the shared song/video cache. */
+    fun sizeBytes(): Long = if (::cache.isInitialized) cache.cacheSpace else 0L
+
     /** Drops everything on disk. */
     fun clear(onComplete: () -> Unit = {}) {
         cancel()
