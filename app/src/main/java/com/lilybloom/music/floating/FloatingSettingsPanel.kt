@@ -118,9 +118,9 @@ internal fun FloatingLyricsEngine.rebuildFloatingSettingsPanel() {
         FloatingBackground.PRESET to R.string.floating_background_preset,
         FloatingBackground.CUSTOM to R.string.floating_background_custom,
     )
-    backgrounds.forEach { (background, titleRes) ->
+    backgrounds.forEach { (selectedBackground, titleRes) ->
         body.addView(TextView(context).apply {
-            text = (if (style.background == background) "✓ " else "○ ") +
+            text = (if (style.background == selectedBackground) "✓ " else "○ ") +
                 context.getString(titleRes)
             textSize = 15f
             setTextColor(palette.onBackground)
@@ -134,7 +134,7 @@ internal fun FloatingLyricsEngine.rebuildFloatingSettingsPanel() {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(44f),
             ).apply { topMargin = dp(6f) }
             setOnClickListener {
-                FloatingLyricsPreferences.updateStyle(context) { it.copy(background = background) }
+                FloatingLyricsPreferences.updateStyle(context) { it.copy(background = selectedBackground) }
                 rebuildFloatingSettingsPanel()
             }
         })
