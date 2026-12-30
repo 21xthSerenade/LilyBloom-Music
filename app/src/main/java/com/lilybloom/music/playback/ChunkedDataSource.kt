@@ -46,6 +46,7 @@ class ChunkedDataSource(
     private val upstream: DataSource,
     private val chunkBytes: Long,
     private val onRange: ((position: Long, length: Long, error: Exception?) -> Unit)? = null,
+    private val onBytes: ((Int) -> Unit)? = null,
 ) : DataSource {
 
     private var baseSpec: DataSpec? = null
@@ -154,7 +155,11 @@ class ChunkedDataSource(
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (passthrough) return upstream.read(buffer, offset, length)
+        if (passthrough) {
+            val read = upstream.read(buffer, offset, length)
+            if (read > 0) onBytes?.invoke(read)
+            return read
+        }
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
         // A range that ends early is re-opened for the part that didn't
@@ -171,6 +176,7 @@ class ChunkedDataSource(
                 position += read
                 chunkRemaining -= read
                 bytesRemaining -= read
+                onBytes?.invoke(read)
                 return read
             }
             chunkRemaining = 0L
@@ -208,8 +214,9 @@ class ChunkedDataSource(
         private val upstream: DataSource.Factory,
         private val chunkBytes: Long,
         private val onRange: ((position: Long, length: Long, error: Exception?) -> Unit)? = null,
+        private val onBytes: ((Int) -> Unit)? = null,
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            ChunkedDataSource(upstream.createDataSource(), chunkBytes, onRange)
+            ChunkedDataSource(upstream.createDataSource(), chunkBytes, onRange, onBytes)
     }
 }

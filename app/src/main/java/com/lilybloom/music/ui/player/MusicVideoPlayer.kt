@@ -620,7 +620,7 @@ object MusicVideoEngine {
                 "profile=${stream.profileId} size=${stream.width}x${stream.height} mime=${stream.mimeType}",
             )
             val source = ProgressiveMediaSource.Factory(
-                ChunkedDataSource.Factory(upstream, CHUNK_BYTES) { position, length, error ->
+                ChunkedDataSource.Factory(upstream, CHUNK_BYTES, onRange = { position, length, error ->
                     val status = (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode
                     MusicVideoDebug.update {
                         it.copy(
@@ -633,7 +633,9 @@ object MusicVideoEngine {
                         if (error == null) "range-ok" else "range-fail",
                         "pos=$position len=$length status=${status ?: if (error == null) 206 else "-"} error=${error?.javaClass?.simpleName ?: "-"}",
                     )
-                },
+                }, onBytes = { bytes ->
+                    MusicVideoDebug.update { it.copy(downloadedBytes = it.downloadedBytes + bytes) }
+                }),
             )
                 .createMediaSource(MediaItem.fromUri(stream.url))
             if (stream.aspect > 0f) _aspect.value = stream.aspect

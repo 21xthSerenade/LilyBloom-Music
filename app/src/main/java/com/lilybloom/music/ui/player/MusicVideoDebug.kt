@@ -55,6 +55,7 @@ internal data class MusicVideoDebugSnapshot(
     val bandwidthBps: Long = 0,
     val lastHttpStatus: Int? = null,
     val rangeCount: Int = 0,
+    val downloadedBytes: Long = 0,
     val rangeFailures: Int = 0,
     val seekCount: Int = 0,
     val refreshCount: Int = 0,
@@ -106,6 +107,7 @@ internal object MusicVideoDebug {
             appendLine("- Drift: ${s.driftMs}ms")
             appendLine("- Bandwidth estimate: ${s.bandwidthBps} bps")
             appendLine("- Last HTTP status: ${s.lastHttpStatus ?: "-"}")
+            appendLine("- Downloaded: ${s.downloadedBytes} bytes (${"%.2f".format(s.downloadedBytes / 1048576.0)} MiB)")
             appendLine("- Range requests: ${s.rangeCount}")
             appendLine("- Range failures: ${s.rangeFailures}")
             appendLine("- Sync seeks: ${s.seekCount}")
@@ -175,7 +177,7 @@ internal fun MusicVideoDebugOverlay(modifier: Modifier = Modifier) {
                     "cap=${snapshot.cap}p active=${snapshot.activeHeight ?: "-"}p",
                     "audio=${snapshot.audioPositionMs / 1000}s video=${snapshot.videoPositionMs / 1000}s drift=${snapshot.driftMs}ms",
                     "buffer=${snapshot.bufferedAheadMs / 1000}s bw=${snapshot.bandwidthBps / 1000}kbps",
-                    "http=${snapshot.lastHttpStatus ?: "-"} ranges=${snapshot.rangeCount} fail=${snapshot.rangeFailures}",
+                    "data=${"%.2f".format(snapshot.downloadedBytes / 1048576.0)}MiB http=${snapshot.lastHttpStatus ?: "-"} ranges=${snapshot.rangeCount} fail=${snapshot.rangeFailures}",
                     "seeks=${snapshot.seekCount} refresh=${snapshot.refreshCount}",
                 )
                 lines.forEach {
