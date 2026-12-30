@@ -90,6 +90,8 @@ internal class FloatingLyricsEngine(appContext: Context) {
     internal var romanizeButton: ImageButton? = null
     internal var settingsButton: ImageButton? = null
     internal var playerPanel: LinearLayout? = null
+    internal var floatingSettingsPanel: LinearLayout? = null
+    internal var floatingSettingsOpen = false
     internal var popupContent: LinearLayout? = null
     internal var resizeHandle: FloatingResizeHandleView? = null
 

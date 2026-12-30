@@ -7,8 +7,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import com.lilybloom.music.AppIcon
-import android.content.Intent
-import com.lilybloom.music.MainActivity
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -161,6 +159,10 @@ internal fun FloatingLyricsEngine.closePopup() {
     popupOpen = false
     popupClosing = true
     resetLyricScroll()
+    floatingSettingsOpen = false
+    playerPanel?.visibility = View.VISIBLE
+    floatingSettingsPanel?.visibility = View.GONE
+    resizeHandle?.visibility = View.VISIBLE
     scrubbing = false
     popupResizing = false
     resizeHandle?.dragging = false
@@ -181,21 +183,6 @@ internal fun FloatingLyricsEngine.finishPopupImmediately() {
     popupRoot?.setLayerType(View.LAYER_TYPE_NONE, null)
 }
 
-/** The gear: Floating lyrics settings live in the app's Settings page alone. */
-internal fun FloatingLyricsEngine.openFloatingSettings() {
-    FloatingSettingsRequest.request()
-    closePopup()
-    runCatching {
-        context.startActivity(
-            Intent(context, MainActivity::class.java)
-                .addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
-                )
-                .putExtra(FloatingSettingsRequest.EXTRA_OPEN_SETTINGS, true),
-        )
-    }
-}
 
 /** Touch-through lock rides the window flags, nothing else moves. */
 internal fun FloatingLyricsEngine.applyTouchThrough() {

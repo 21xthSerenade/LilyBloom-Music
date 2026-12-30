@@ -57,6 +57,9 @@ internal fun FloatingLyricsEngine.buildPopup() {
     val player = buildPlayerPanel(palette)
     playerPanel = player
     content.addView(player)
+    val settingsPanel = buildFloatingSettingsPanel(palette)
+    floatingSettingsPanel = settingsPanel
+    content.addView(settingsPanel)
 
     val handle = FloatingResizeHandleView(context).apply {
         contentDescription = context.getString(R.string.floating_resize)
@@ -271,7 +274,7 @@ internal fun FloatingLyricsEngine.buildPlayerPanel(palette: FloatingPalette): Li
     settingsButton = iconButton(
         R.drawable.ic_floating_settings, palette, 40f,
         R.string.floating_settings,
-    ) { openFloatingSettings() }
+    ) { toggleFloatingSettings() }
     corner.addView(translateButton)
     corner.addView(romanizeButton)
     corner.addView(settingsButton)
