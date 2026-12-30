@@ -43,6 +43,9 @@ fun Modifier.lilyGradientBackground(
     }
     val grain = remember { grainPoints() }
     val drift = remember { Animatable(0.5f) }
+    val shownDrift = remember(drift) {
+        derivedStateOf { (drift.value * DRIFT_STEPS).toInt() / DRIFT_STEPS }
+    }
     LaunchedEffect(animated) {
         if (!animated) {
             drift.snapTo(0.5f)
@@ -68,7 +71,7 @@ fun Modifier.lilyGradientBackground(
         onDrawBehind {
             drawRect(if (darkTheme) Color.Black else Color.White)
             val baseAlpha = if (darkTheme) 0.34f else 0.26f
-            val angle = drift.value * 6.28318f
+            val angle = shownDrift.value * 6.28318f
             CLOUD_ANCHORS.forEachIndexed { anchorIndex, anchor ->
                 val color = blobColors[anchorIndex % blobColors.size].value
                 CLOUD_PUFFS.forEach { puff ->
@@ -144,6 +147,7 @@ private fun grainPoints(): FloatArray {
 
 /** One balanced pass across the cloud field; it then drifts back. */
 private const val CLOUD_DRIFT_MS = 24_000
+private const val DRIFT_STEPS = 48f
 
 private data class CloudAnchor(
     val x: Float,

@@ -142,7 +142,7 @@ internal fun LilyBloomAppState.RootRow() {
                                             Modifier.layerBackdrop(
                                                 appBackdrop,
                                                 recordCadenceMs = visualPolicy.backdropRecordCadenceMs,
-                                                frozen = backdropFrozen,
+                                                frozen = backdropFrozen || showNowPlaying || studioFullScreen || roomFullScreen,
                                             )
                                         } else {
                                             Modifier

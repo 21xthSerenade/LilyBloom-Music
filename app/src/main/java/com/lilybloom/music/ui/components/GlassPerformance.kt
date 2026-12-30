@@ -87,13 +87,13 @@ internal fun visualPerformancePolicy(
     // it; recording the whole page faster than that is wasted work.
     return when (quality) {
         VisualQuality.High -> VisualPerformancePolicy(
-            quality, 1f, 1f, 1f, 64L, true, 16L,
+            quality, 1f, 1f, 1f, 160L, true, 16L,
         )
         VisualQuality.Balanced -> VisualPerformancePolicy(
-            quality, 0.7f, 0.6f, 1f, 128L, false, 16L,
+            quality, 0.7f, 0.6f, 1f, 256L, false, 16L,
         )
         VisualQuality.Performance -> VisualPerformancePolicy(
-            quality, 0.45f, 0.35f, 1f, 192L, false, 16L,
+            quality, 0.45f, 0.35f, 1f, 384L, false, 16L,
         )
     }
 }
@@ -105,7 +105,7 @@ internal fun visualPerformancePolicy(
  * penalties (weak + governor floor reached 768ms, weak frost 1024ms)
  * while the root kept recording at 192ms nobody consumed. The shared
  * copy is a small low-resolution crop, so matching the root cadence
- * costs no extra full-page capture and bounds glass lag at 192ms.
+ * costs no extra full-page capture and bounds glass lag at 384ms.
  */
 internal fun glassSharedBlurCadenceMs(
     glassPerformance: Boolean,

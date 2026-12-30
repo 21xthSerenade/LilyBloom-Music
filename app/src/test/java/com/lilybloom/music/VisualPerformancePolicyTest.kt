@@ -22,7 +22,7 @@ class VisualPerformancePolicyTest {
             reduceDynamicBlur = false,
         )
         assertEquals(VisualQuality.High, policy.quality)
-        assertEquals(64L, policy.backdropRecordCadenceMs)
+        assertEquals(160L, policy.backdropRecordCadenceMs)
     }
 
     @Test
@@ -119,7 +119,7 @@ class VisualPerformancePolicyTest {
     @Test
     fun `shared blur cadence matches root capture and never stacks penalties`() {
         // Weak tier, frost and governor floor used to multiply into
-        // 768-1024ms shared-blur lag while the root recorded at 192ms.
+        // 768-1024ms shared-blur lag while the root recorded at 384ms.
         for (glassPerformance in listOf(false, true)) {
             for (weakTier in listOf(false, true)) {
                 for (governorQuality in 0..2) {
@@ -132,13 +132,13 @@ class VisualPerformancePolicyTest {
                         ).backdropRecordCadenceMs,
                         cadence,
                     )
-                    assertTrue(cadence in 64L..192L)
+                    assertTrue(cadence in 160L..384L)
                 }
             }
         }
-        assertEquals(64L, glassSharedBlurCadenceMs(false, false, 2))
-        assertEquals(128L, glassSharedBlurCadenceMs(false, true, 2))
-        assertEquals(192L, glassSharedBlurCadenceMs(true, true, 0))
+        assertEquals(160L, glassSharedBlurCadenceMs(false, false, 2))
+        assertEquals(256L, glassSharedBlurCadenceMs(false, true, 2))
+        assertEquals(384L, glassSharedBlurCadenceMs(true, true, 0))
     }
 
     @Test
