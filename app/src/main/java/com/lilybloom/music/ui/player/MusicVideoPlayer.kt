@@ -651,7 +651,9 @@ object MusicVideoEngine {
 
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         val (stream, askedFor, at) = streams[videoId] ?: return null
-        if (askedFor != cap || System.currentTimeMillis() - at > STREAM_TTL_MS) {
+        // A stream resolved for a higher cap already satisfies this ask.
+        // Re-resolving only because the cap changed made Video load again.
+        if (askedFor < cap || System.currentTimeMillis() - at > STREAM_TTL_MS) {
             streams.remove(videoId)
             return null
         }
