@@ -289,8 +289,8 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
                     return if (kotlin.math.abs(value) < 0.012f) 0f else value
                 }
                 target = Offset(
-                    axis(roll - (baseRoll ?: roll)) * policyState.value.parallaxScale,
-                    axis(pitch - (basePitch ?: pitch)) * policyState.value.parallaxScale,
+                    axis(roll - (baseRoll ?: roll)) * policyState.value.parallaxScale * 0.98f,
+                    axis(pitch - (basePitch ?: pitch)) * policyState.value.parallaxScale * 0.98f,
                 )
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
