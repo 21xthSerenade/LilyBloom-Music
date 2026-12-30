@@ -465,7 +465,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 },
                         )
                     }
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = !videoMode && !queueOpen && !lyricsOpen &&
                             versionPillVisible(videoMode, videoControlsShown, versionPending),
                         enter = fadeIn(tween(220)),
@@ -623,7 +623,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 )
                             }
                         }
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = versionPillVisible(videoMode, videoControlsShown, versionPending),
                             enter = fadeIn(tween(220)),
                             exit = fadeOut(tween(320)),
@@ -642,7 +642,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 modifier = Modifier.padding(8.dp),
                             )
                         }
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = versionPillVisible(videoMode, videoControlsShown, versionPending),
                             enter = fadeIn(tween(220)),
                             exit = fadeOut(tween(320)),

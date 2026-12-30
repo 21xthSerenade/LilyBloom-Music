@@ -2,6 +2,7 @@ package com.lilybloom.music.ui.player
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -286,7 +287,7 @@ internal fun SweptLyricLine(
         modifier.lyricParticles(layout, translationProgress, glowRoom)
             .then(motionOverlay),
         contentAlignment = when {
-            centered -> AbsoluteAlignment.TopCenter
+            centered -> Alignment.TopCenter
             right -> AbsoluteAlignment.TopRight
             else -> AbsoluteAlignment.TopLeft
         },
