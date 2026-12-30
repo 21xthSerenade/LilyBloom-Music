@@ -656,45 +656,47 @@ internal fun GuessSnippetButton(
     val playing = loaded && state == GuessAudioState.PLAYING
     val loading = loaded && state == GuessAudioState.LOADING
     val failed = loaded && state == GuessAudioState.ERROR
-    Box(
-        Modifier
-            .size(76.dp)
-            .clip(CircleShape)
-            .background(palette.chip)
-            .border(1.dp, palette.border, CircleShape)
-            .clickable(enabled = !loading, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        when {
-            loading -> CircularProgressIndicator(
-                modifier = Modifier.size(34.dp),
-                color = palette.ink,
-                strokeWidth = 3.dp,
-            )
-            failed -> Icon(
-                Icons.Rounded.Refresh,
-                contentDescription = stringResource(R.string.retry),
-                tint = palette.ink,
-                modifier = Modifier.size(36.dp),
-            )
-            else -> Icon(
-                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = stringResource(
-                    if (playing) R.string.pause else R.string.song_guess_listen,
-                ),
-                tint = palette.ink,
-                modifier = Modifier.size(38.dp),
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(76.dp)
+                .clip(CircleShape)
+                .background(palette.chip)
+                .border(1.dp, palette.border, CircleShape)
+                .clickable(enabled = !loading, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                loading -> CircularProgressIndicator(
+                    modifier = Modifier.size(34.dp),
+                    color = palette.ink,
+                    strokeWidth = 3.dp,
+                )
+                failed -> Icon(
+                    Icons.Rounded.Refresh,
+                    contentDescription = stringResource(R.string.retry),
+                    tint = palette.ink,
+                    modifier = Modifier.size(36.dp),
+                )
+                else -> Icon(
+                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(
+                        if (playing) R.string.pause else R.string.song_guess_listen,
+                    ),
+                    tint = palette.ink,
+                    modifier = Modifier.size(38.dp),
+                )
+            }
+        }
+        if (failed) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.song_guess_audio_failed),
+                color = palette.accent,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
             )
         }
-    }
-    if (failed) {
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = stringResource(R.string.song_guess_audio_failed),
-            color = palette.accent,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-        )
     }
 }
 
