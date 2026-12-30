@@ -95,6 +95,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -202,6 +203,27 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
     val foreground = rememberIsForeground()
     val tiltState = remember { mutableStateOf(Offset.Zero) }
     var tilt by tiltState
+    val targetState = remember { mutableStateOf(Offset.Zero) }
+    var target by targetState
+    LaunchedEffect(enabled, foreground) {
+        if (!enabled || !foreground) return@LaunchedEffect
+        var lastMs = withFrameMillis { it }
+        while (true) {
+            val nowMs = withFrameMillis { it }
+            val dt = (nowMs - lastMs).coerceIn(1L, 50L) / 1000f
+            lastMs = nowMs
+            val alpha = 1f - kotlin.math.exp(-dt * 14f)
+            val next = Offset(
+                tilt.x + (target.x - tilt.x) * alpha,
+                tilt.y + (target.y - tilt.y) * alpha,
+            )
+            if (kotlin.math.abs(next.x - tilt.x) > 0.0005f ||
+                kotlin.math.abs(next.y - tilt.y) > 0.0005f
+            ) {
+                tilt = next
+            }
+        }
+    }
     // Calibration survives foreground and tier changes; only a new
     // calibrate request resets it.
     val calibration = remember {
@@ -214,7 +236,7 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
     }
     DisposableEffect(enabled, calibrateRequest, foreground) {
         if (!enabled || !foreground) {
-            if (!enabled) tilt = Offset.Zero
+            if (!enabled) { tilt = Offset.Zero; target = Offset.Zero }
             return@DisposableEffect onDispose { }
         }
         if (calibration.request != calibrateRequest) {
@@ -230,7 +252,6 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
         var baseRoll = calibration.baseRoll
         var basePitch = calibration.basePitch
         var calibrationSamples = calibration.samples
-        var lastWriteMs = 0L
         val rotationMatrix = FloatArray(9)
         val orientationAngles = FloatArray(3)
         val listener = object : SensorEventListener {
@@ -264,28 +285,15 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
                     val value = (delta / 0.22f).coerceIn(-1f, 1f)
                     return if (kotlin.math.abs(value) < 0.012f) 0f else value
                 }
-                val target = Offset(
+                target = Offset(
                     axis(roll - (baseRoll ?: roll)) * policyState.value.parallaxScale,
                     axis(pitch - (basePitch ?: pitch)) * policyState.value.parallaxScale,
                 )
-                // Low-pass smoothing: responsive, no jitter at rest.
-                val next = Offset(
-                    tilt.x + (target.x - tilt.x) * 0.38f,
-                    tilt.y + (target.y - tilt.y) * 0.38f,
-                )
-                val nowMs = android.os.SystemClock.uptimeMillis()
-                if ((kotlin.math.abs(next.x - tilt.x) > 0.002f ||
-                    kotlin.math.abs(next.y - tilt.y) > 0.002f) &&
-                    nowMs - lastWriteMs >= policyState.value.sensorMinIntervalMs
-                ) {
-                    lastWriteMs = nowMs
-                    tilt = next
-                }
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
         if (manager != null && sensor != null) {
-            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
         }
         onDispose {
             manager?.unregisterListener(listener)

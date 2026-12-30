@@ -380,11 +380,20 @@ internal fun GlassStageBase(
                 .requiredSize(with(dens) { base.width.toDp() }, with(dens) { base.height.toDp() })
                 .then(if (landscapeCover) Modifier else Modifier.featherEdges(0.08f))
                 .graphicsLayer {
-                    val zoom = effectiveScale * if (landscapeCover) 1.04f else 1.03f
+                    val reserve = if (landscapeCover) 1.12f else 1.10f
+                    val zoom = effectiveScale * reserve
                     scaleX = zoom
                     scaleY = zoom
-                    val gyroX = if (depthOn) -5.2f else -18f
-                    val gyroY = if (depthOn) -3.9f else -13f
+                    val reserveX = base.width * (zoom - effectiveScale) / 2f
+                    val reserveY = base.height * (zoom - effectiveScale) / 2f
+                    val gyroX = -minOf(
+                        if (depthOn) boxW * 0.015f else boxW * 0.045f,
+                        reserveX * 0.85f,
+                    )
+                    val gyroY = -minOf(
+                        if (depthOn) boxH * 0.012f else boxH * 0.040f,
+                        reserveY * 0.85f,
+                    )
                     translationX = rect.left + rect.width / 2f -
                         (base.left + base.width / 2f) + tilt.value.x * gyroX
                     translationY = rect.top + rect.height / 2f -
@@ -397,7 +406,7 @@ internal fun GlassStageBase(
             val b = cutout.bounds
             // Same scale about the photo centre as the background, so the
             // subject stays registered over its inpainted hole at rest.
-            val baseScale = if (landscapeCover) 1.04f else 1f
+            val baseScale = if (landscapeCover) 1.12f else 1.10f
             val personLeft = rect.left + rect.width / 2f +
                 (b.left * rect.width - rect.width / 2f) * baseScale
             val personTop = rect.top + rect.height / 2f +
