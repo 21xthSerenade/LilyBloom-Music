@@ -224,10 +224,10 @@ internal fun DynamicIslandEngine.applyProgress() {
     // Centre-anchored: both edges round from the same centre, so the
     // width grows symmetrically and never overshoots either state.
     val q = progress.coerceIn(0f, 1f)
-    val squash = kotlin.math.sin(q * Math.PI).toFloat()
+    val squash = smoothstep(4f * q * (1f - q))
     val widthFloat = lerp(
         geometry.capsuleWidthPx.toFloat(), geometry.expandedWidthPx.toFloat(), q,
-    ) * (1f + 0.07f * squash)
+    ) * (1f + 0.05f * squash)
     val centreX = lerp(
         geometry.capsuleLeft + geometry.capsuleWidthPx / 2f,
         geometry.expandedLeft + geometry.expandedWidthPx / 2f,
@@ -238,7 +238,7 @@ internal fun DynamicIslandEngine.applyProgress() {
         .coerceAtLeast(1)
     val heightFloat = lerp(
         geometry.capsuleHeightPx.toFloat(), geometry.expandedHeightPx.toFloat(), q,
-    ) * (1f - 0.05f * squash)
+    ) * (1f - 0.035f * squash)
     val topFloat = if (geometry.bottom) {
         lerp(
             (geometry.capsuleTop + geometry.capsuleHeightPx).toFloat(),
