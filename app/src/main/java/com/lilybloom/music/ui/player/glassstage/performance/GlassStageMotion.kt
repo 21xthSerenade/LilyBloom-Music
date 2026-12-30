@@ -210,7 +210,7 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
         // Strict 60 fps pacing: one tilt update per 16.67 ms deadline,
         // never a catch-up burst after a late frame.
         val frameNanos = 1_000_000_000L / 60L
-        val alpha = 1f - kotlin.math.exp(-(1f / 60f) * 14f)
+        val alpha = 1f - kotlin.math.exp(-(1f / 60f) * 7f)
         var deadline = withFrameNanos { it } + frameNanos
         while (true) {
             val now = withFrameNanos { it }
@@ -285,8 +285,10 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
                 baseRoll = (baseRoll ?: roll) + (roll - (baseRoll ?: roll)) * 0.0002f
                 basePitch = (basePitch ?: pitch) + (pitch - (basePitch ?: pitch)) * 0.0002f
                 fun axis(delta: Float): Float {
-                    val value = (delta / 0.22f).coerceIn(-1f, 1f)
-                    return if (kotlin.math.abs(value) < 0.012f) 0f else value
+                    val value = (delta / 0.38f).coerceIn(-1f, 1f)
+                    if (kotlin.math.abs(value) < 0.03f) return 0f
+                    return kotlin.math.sign(value) *
+                        Math.pow(kotlin.math.abs(value).toDouble(), 1.35).toFloat()
                 }
                 target = Offset(
                     axis(roll - (baseRoll ?: roll)) * policyState.value.parallaxScale * 0.98f,
