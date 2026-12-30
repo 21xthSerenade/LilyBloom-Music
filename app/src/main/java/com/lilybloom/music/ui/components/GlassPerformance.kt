@@ -303,12 +303,17 @@ internal object GlassGovernor {
 
 /** Recent page movement gets responsive glass; idle reuse saves heat. */
 internal object GlassBackdropActivity {
-    private var activeUntilMs by mutableLongStateOf(0L)
+    var activeUntilMs by mutableLongStateOf(0L)
+        private set
 
     fun mark(nowMs: Long = System.currentTimeMillis()) {
         activeUntilMs = nowMs + 700L
     }
 
+    fun expire(nowMs: Long = System.currentTimeMillis()) {
+        if (nowMs >= activeUntilMs) activeUntilMs = 0L
+    }
+
     fun cadenceMs(idleCadenceMs: Long): Long =
-        if (System.currentTimeMillis() < activeUntilMs) 100L else idleCadenceMs
+        if (System.currentTimeMillis() < activeUntilMs) 32L else idleCadenceMs
 }

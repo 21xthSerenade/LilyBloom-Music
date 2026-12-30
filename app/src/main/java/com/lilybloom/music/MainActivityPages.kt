@@ -115,6 +115,16 @@ internal fun LilyBloomAppState.RootRow() {
                     // responsive capture after the scroll settles.
                     GlassBackdropActivity.mark()
                 }
+                val glassActiveUntilMs = GlassBackdropActivity.activeUntilMs
+                LaunchedEffect(glassActiveUntilMs) {
+                    if (glassActiveUntilMs > 0L) {
+                        delay(
+                            (glassActiveUntilMs - System.currentTimeMillis())
+                                .coerceAtLeast(0L),
+                        )
+                        GlassBackdropActivity.expire()
+                    }
+                }
                 AnimatedContent(
                     targetState = targetDestination,
                     contentKey = { it.key },

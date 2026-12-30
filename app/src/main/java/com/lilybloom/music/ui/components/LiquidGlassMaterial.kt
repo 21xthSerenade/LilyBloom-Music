@@ -306,22 +306,24 @@ fun Modifier.liquidGlass(
         }
         }
     val latestEffects by rememberUpdatedState(effects)
+    val sharedCadenceMs = if (staticCache) {
+        60_000L
+    } else {
+        GlassBackdropActivity.cadenceMs(
+            glassSharedBlurCadenceMs(
+                glassPerformance, weakTier, governorQuality,
+            ),
+        )
+    }
     val sharedBlur = remember(
         blurPx, blurRadiusPx, resolutionScale, hasLens,
         glassPerformance, weakTier, sharedEffects, staticCache, material, governorQuality,
+        sharedCadenceMs,
     ) {
         SharedBlurSpec(
             key = listOf(blurPx, resolutionScale, hasLens, material),
             marginPx = blurRadiusPx,
-            cadenceMs = if (staticCache) {
-                60_000L
-            } else {
-                GlassBackdropActivity.cadenceMs(
-                    glassSharedBlurCadenceMs(
-                        glassPerformance, weakTier, governorQuality,
-                    ),
-                )
-            },
+            cadenceMs = sharedCadenceMs,
             directDraw = staticCache || !hasLens,
             effects = sharedEffects,
             fallbackEffects = { sharedEffects(this); latestEffects(this) },
