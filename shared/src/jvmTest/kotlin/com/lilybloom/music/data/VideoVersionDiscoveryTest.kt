@@ -104,6 +104,13 @@ class VideoVersionDiscoveryTest {
             "d3Eqz55SxlA",
             bestOfficialVideo(listOf(mv), TrackMatcher.targetOf(antiYou))?.videoId,
         )
+        assertEquals(
+            "d3Eqz55SxlA",
+            bestOfficialVideo(
+                listOf(mv.copy(isVideo = false, isOfficialSource = true)),
+                TrackMatcher.targetOf(antiYou),
+            )?.videoId,
+        )
     }
 
     @Test
