@@ -37,8 +37,13 @@ internal class SongGuessAudio(private val context: Context) {
     private val limitCheck = object : Runnable {
         override fun run() {
             val current = player ?: return
-            if (current.currentPosition >= limitMs) {
-                current.pause()
+            val position = runCatching { current.currentPosition }.getOrElse {
+                stop()
+                _state.value = GuessAudioState.ERROR
+                return
+            }
+            if (position >= limitMs) {
+                runCatching { current.pause() }
                 _state.value = GuessAudioState.ENDED
                 return
             }
@@ -68,13 +73,25 @@ internal class SongGuessAudio(private val context: Context) {
         val current = player ?: return false
         limitMs = durationMs.coerceIn(1L, MAX_SNIPPET_MS)
         handler.removeCallbacks(limitCheck)
-        if (current.currentPosition >= limitMs ||
-            _state.value == GuessAudioState.ENDED
-        ) {
-            current.seekTo(0L)
+        val position = runCatching { current.currentPosition }.getOrElse {
+            stop()
+            _state.value = GuessAudioState.ERROR
+            return false
+        }
+        if (position >= limitMs || _state.value == GuessAudioState.ENDED) {
+            if (runCatching { current.seekTo(0L) }.isFailure) {
+                stop()
+                _state.value = GuessAudioState.ERROR
+                return false
+            }
         }
         _state.value = GuessAudioState.LOADING
-        current.play()
+        val played = runCatching { current.play() }.isSuccess
+        if (!played) {
+            stop()
+            _state.value = GuessAudioState.ERROR
+            return false
+        }
         handler.post(limitCheck)
         return true
     }
@@ -88,7 +105,7 @@ internal class SongGuessAudio(private val context: Context) {
     }
 
     fun pause() {
-        player?.pause()
+        runCatching { player?.pause() }
         if (player != null && _state.value != GuessAudioState.ENDED &&
             _state.value != GuessAudioState.ERROR
         ) {
@@ -100,7 +117,11 @@ internal class SongGuessAudio(private val context: Context) {
         val current = player ?: return false
         if (_state.value == GuessAudioState.ENDED) return false
         _state.value = GuessAudioState.LOADING
-        current.play()
+        if (runCatching { current.play() }.isFailure) {
+            stop()
+            _state.value = GuessAudioState.ERROR
+            return false
+        }
         handler.removeCallbacks(limitCheck)
         handler.post(limitCheck)
         return true
@@ -126,6 +147,21 @@ internal class SongGuessAudio(private val context: Context) {
         autoplay: Boolean = true,
     ): Boolean {
         stop()
+        return runCatching {
+            startLocked(song, durationMs, startMs, autoplay)
+        }.getOrElse {
+            stop()
+            _state.value = GuessAudioState.ERROR
+            false
+        }
+    }
+
+    private fun startLocked(
+        song: Song,
+        durationMs: Long,
+        startMs: Long,
+        autoplay: Boolean,
+    ): Boolean {
         _firstPlayingAtMs.value = null
         limitMs = durationMs
         _state.value = if (autoplay) GuessAudioState.LOADING else GuessAudioState.IDLE
@@ -205,11 +241,11 @@ internal class SongGuessAudio(private val context: Context) {
                     _state.value = GuessAudioState.ERROR
                 }
             })
-            setMediaSource(mediaSource)
-            prepare()
-            if (autoplay) play()
         }
         player = next
+        next.setMediaSource(mediaSource)
+        next.prepare()
+        if (autoplay) next.play()
         return true
     }
 
