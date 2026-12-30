@@ -11,7 +11,6 @@ package com.lilybloom.music.ui.components.backdrop.backdrops
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.node.DrawModifierNode
@@ -30,25 +29,17 @@ fun Modifier.layerBackdrop(
     recordKey: Any? = null,
     recordCadenceMs: Long = 0L,
     frozen: Boolean = false,
-    recordTopPx: Float = Float.POSITIVE_INFINITY,
-    recordBottomPx: Float = Float.POSITIVE_INFINITY,
-): Modifier = this then LayerBackdropElement(
-    backdrop, recordKey, recordCadenceMs, frozen, recordTopPx, recordBottomPx,
-)
+): Modifier = this then LayerBackdropElement(backdrop, recordKey, recordCadenceMs, frozen)
 
 private class LayerBackdropElement(
     val backdrop: LayerBackdrop,
     val recordKey: Any?,
     val recordCadenceMs: Long,
     val frozen: Boolean,
-    val recordTopPx: Float,
-    val recordBottomPx: Float,
 ) : ModifierNodeElement<LayerBackdropNode>() {
 
     override fun create(): LayerBackdropNode {
-        return LayerBackdropNode(
-            backdrop, recordKey, recordCadenceMs, frozen, recordTopPx, recordBottomPx,
-        )
+        return LayerBackdropNode(backdrop, recordKey, recordCadenceMs, frozen)
     }
 
     override fun update(node: LayerBackdropNode) {
@@ -66,8 +57,6 @@ private class LayerBackdropElement(
             node.invalidateDraw()
         }
         node.recordCadenceMs = recordCadenceMs
-        node.recordTopPx = recordTopPx
-        node.recordBottomPx = recordBottomPx
         if (node.frozen != frozen) {
             node.frozen = frozen
             node.cancelTrailing()
@@ -88,8 +77,6 @@ private class LayerBackdropElement(
         if (recordKey != other.recordKey) return false
         if (recordCadenceMs != other.recordCadenceMs) return false
         if (frozen != other.frozen) return false
-        if (recordTopPx != other.recordTopPx) return false
-        if (recordBottomPx != other.recordBottomPx) return false
 
         return true
     }
@@ -99,8 +86,6 @@ private class LayerBackdropElement(
         result = 31 * result + (recordKey?.hashCode() ?: 0)
         result = 31 * result + recordCadenceMs.hashCode()
         result = 31 * result + frozen.hashCode()
-        result = 31 * result + recordTopPx.hashCode()
-        result = 31 * result + recordBottomPx.hashCode()
         return result
     }
 }
@@ -110,22 +95,7 @@ private class LayerBackdropNode(
     var recordKey: Any?,
     var recordCadenceMs: Long,
     var frozen: Boolean,
-    var recordTopPx: Float,
-    var recordBottomPx: Float,
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
-
-    private fun ContentDrawScope.recordBands() {
-        val top = recordTopPx.coerceIn(0f, size.height)
-        val bottomStart = (size.height - recordBottomPx).coerceIn(0f, size.height)
-        if (top >= bottomStart) {
-            backdrop.onDraw(this)
-            return
-        }
-        clipRect(top = 0f, bottom = top) { backdrop.onDraw(this@recordBands) }
-        clipRect(top = bottomStart, bottom = size.height) {
-            backdrop.onDraw(this@recordBands)
-        }
-    }
 
     private var ownCoordinates: LayoutCoordinates? = null
 
@@ -159,7 +129,7 @@ private class LayerBackdropNode(
                 trailingRecord?.cancel()
                 trailingRecord = null
                 recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) {
-                    recordBands()
+                    backdrop.onDraw(this@draw)
                 }
                 lastRecordMs = now
                 backdrop.bumpVersion()
@@ -182,7 +152,7 @@ private class LayerBackdropNode(
         }
         if (recordedKey != recordKey || recordedSize != size) {
             recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) {
-                recordBands()
+                backdrop.onDraw(this@draw)
             }
             recordedKey = recordKey
             recordedSize = size

@@ -37,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilybloom.music.data.model.BrowseType
@@ -145,8 +144,6 @@ internal fun LilyBloomAppState.RootRow() {
                                                 recordCadenceMs = visualPolicy.backdropRecordCadenceMs,
                                                 frozen = backdropFrozen || showNowPlaying || studioFullScreen || roomFullScreen ||
                                                     currentListState.isScrollInProgress,
-                                                recordTopPx = with(LocalDensity.current) { 180.dp.toPx() },
-                                                recordBottomPx = with(LocalDensity.current) { 220.dp.toPx() },
                                             )
                                         } else {
                                             Modifier

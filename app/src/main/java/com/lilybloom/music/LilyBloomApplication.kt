@@ -127,13 +127,13 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
         OriginalVersion.init(this)
         thread(name = "startup-records") {
             Downloads.init(this)
-            PlaylistSync.init(this)
         }
         ListeningStats.init(this)
         ArtistFacts.init(this)
         AudioCache.init(this)
         SpotifyToken.init(this)
         AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)
+        PlaylistSync.init(this)
         com.lilybloom.music.data.backup.DriveBackup.init(this)
         initLastfm()
         com.lilybloom.music.data.presence.AndroidPresence.install(this)
