@@ -137,9 +137,6 @@ object MusicVideoEngine {
     /** Clients whose picture googlevideo refused mid-playback, by video. */
     private val refused = HashMap<String, MutableSet<String>>()
 
-    /** Automatic retries after a slow or failed picture load, by video. */
-    private val loadAttempts = HashMap<String, Int>()
-
     /** The client that minted the loaded picture, for [refused]. */
     private var loadedProfile: String? = null
 
@@ -242,7 +239,6 @@ object MusicVideoEngine {
         override fun onRenderedFirstFrame() {
             _frameOn.value = top()
             _shownVideoId.value = loadedId
-            loadedId?.let { loadAttempts.remove(it) }
             loadedId?.let { diagnose(it, "first-frame", "rendered") }
         }
 
@@ -284,7 +280,6 @@ object MusicVideoEngine {
                 load(id)
                 return
             }
-            if (retryLoad(id)) return
             markNoPicture(id)
             diagnose(id, "playback-error", error.errorCodeName)
             unload()
@@ -403,7 +398,6 @@ object MusicVideoEngine {
 
     /** Explicit Video tap: forget this session's verdict and ask again. */
     fun retryExplicit(videoId: String) {
-        loadAttempts.remove(videoId)
         clearNoPicture(videoId)
         streams.remove(videoId)
         refused.remove(videoId)
@@ -431,53 +425,28 @@ object MusicVideoEngine {
      * [InnerTubeXResolver.extractVideo]. A video that needed it is asked that
      * way from the start next time.
      */
-    private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? =
-        coroutineScope {
-            val refusedHere = refused[videoId].orEmpty()
-            val inner = async {
-                attempt {
-                    withVisionOsFallback(
-                        videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE,
-                    )
-                }
+    private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
+        val refusedHere = refused[videoId].orEmpty()
+        return try {
+            withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
+        } catch (e: StreamResolveException) {
+            // Every client InnerTubeX may take a picture from was turned away.
+            // NewPipe asks with clients of its own; a video with no picture at
+            // all (NO_MUSIC_VIDEO), or one NewPipe's link was already refused
+            // for, keeps InnerTubeX's answer.
+            if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
+            TrackLog.w(TAG, "video: InnerTubeX found no picture (${e.reason}); asking NewPipe", about = videoId)
+            val fallback = try {
+                StreamResolver.newPipeVideo(videoId, cap)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (n: Exception) {
+                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
+                null
             }
-            if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) {
-                return@coroutineScope inner.await().getOrThrow()
-            }
-            // Do not wait for every InnerTubeX client to fail before asking
-            // NewPipe. A slow primary path gets a parallel second opinion.
-            val newPipe = async {
-                delay(NEWPIPE_DELAY_MS)
-                attempt { StreamResolver.newPipeVideo(videoId, cap) }
-            }
-            val innerFirst = select {
-                inner.onAwait { true }
-                newPipe.onAwait { false }
-            }
-            if (innerFirst) {
-                val result = inner.await()
-                if (result.isSuccess) {
-                    newPipe.cancel()
-                    return@coroutineScope result.getOrThrow()
-                }
-                val error = result.exceptionOrNull()
-                if (error is StreamResolveException && error.reason !in NEWPIPE_REASONS) {
-                    newPipe.cancel()
-                    throw error
-                }
-                TrackLog.w(TAG, "video: InnerTubeX found no picture; waiting for NewPipe", about = videoId)
-                val fallback = newPipe.await().getOrNull()
-                if (fallback != null) return@coroutineScope fallback
-                throw error ?: IllegalStateException("video resolve failed")
-            }
-            val fallback = newPipe.await().getOrNull()
-            if (fallback != null) {
-                inner.cancel()
-                TrackLog.d(TAG, "video: NewPipe found the picture first", about = videoId)
-                return@coroutineScope fallback
-            }
-            inner.await().getOrThrow()
+            fallback ?: throw e
         }
+    }
 
     /**
      * InnerTubeX's usual ask for the picture, with the visionOS client
@@ -571,18 +540,6 @@ object MusicVideoEngine {
         }?.also { ageGated += videoId }
     }
 
-    private fun retryLoad(videoId: String): Boolean {
-        val attempts = (loadAttempts[videoId] ?: 0) + 1
-        if (attempts > MAX_LOAD_RETRIES) return false
-        loadAttempts[videoId] = attempts
-        TrackLog.w(TAG, "video: retrying picture load $attempts/$MAX_LOAD_RETRIES", about = videoId)
-        scope.launch {
-            delay(RETRY_DELAY_MS * attempts)
-            if (wanted()?.videoId == videoId) load(videoId)
-        }
-        return true
-    }
-
     private fun load(videoId: String) {
         diagnose(videoId, "load", "surface-driven")
         unload()
@@ -609,18 +566,16 @@ object MusicVideoEngine {
                 }
                 if (loadedId != videoId) return@launch
                 loadedId = null
-                // A slow resolve is not proof the video has no picture.
-                // Stay in Video and retry before falling back to artwork.
-                if (retryLoad(videoId)) return@launch
-                markNoPicture(videoId)
+                // Settled until something changes it: the age gate by a sign-in
+                // (which clears [noPicture]), the rest not at all. A network
+                // failure is asked again on the next surface or track change.
+                if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
                 return@launch
             } catch (e: Exception) {
                 // Not remembered as pictureless: the next surface or track
                 // change asks again.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
                 if (loadedId == videoId) loadedId = null
-                if (retryLoad(videoId)) return@launch
-                markNoPicture(videoId)
                 return@launch
             }
             if (loadedId != videoId) return@launch
@@ -651,9 +606,7 @@ object MusicVideoEngine {
 
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         val (stream, askedFor, at) = streams[videoId] ?: return null
-        // A stream resolved for a higher cap already satisfies this ask.
-        // Re-resolving only because the cap changed made Video load again.
-        if (askedFor < cap || System.currentTimeMillis() - at > STREAM_TTL_MS) {
+        if (askedFor != cap || System.currentTimeMillis() - at > STREAM_TTL_MS) {
             streams.remove(videoId)
             return null
         }
@@ -760,10 +713,7 @@ object MusicVideoEngine {
      * How long the usual picture ask has before visionOS starts beside it.
      * A working one answers in well under a second, PO token included.
      */
-    private const val VISIONOS_DELAY_MS = 250L
-    private const val NEWPIPE_DELAY_MS = 4_000L
-    private const val MAX_LOAD_RETRIES = 2
-    private const val RETRY_DELAY_MS = 2_000L
+    private const val VISIONOS_DELAY_MS = 2_000L
 
     private val NEWPIPE_REASONS = setOf(
         StreamResolveException.Reason.UNAVAILABLE,
