@@ -207,8 +207,13 @@ internal fun FloatingLyricsEngine.updateLyricWindow(positionMs: Long, palette: F
     } else {
         -1f
     }
-    val subRevealed = if (sweep && sub != null) {
-        sub.revealedChars(sweepAtMs)
+    val subRevealed = if (motionSweep && sub != null) {
+        val fraction = if (sungEffective.text.isEmpty()) {
+            0f
+        } else {
+            (revealed / sungEffective.text.length).coerceIn(0f, 1f)
+        }
+        fraction * sub.text.length
     } else {
         -1f
     }
@@ -284,15 +289,15 @@ internal fun FloatingLyricsEngine.updateLyricWindow(positionMs: Long, palette: F
         }
         when {
             sub == null -> setPlainText("", subSpannable)
-            sweep -> setKaraokeText(
+            motionSweep -> setKaraokeText(
                 this, sub, subRevealed, palette, isSub = true,
                 positionMs = sungAtMs,
                 motionStyle = LyricMotionStyle.KaraokeSweep,
             )
             else -> setPlainText(sub.text, subSpannable)
         }
-        if (currentTextColor != palette.muted) {
-            setTextColor(palette.muted)
+        if (currentTextColor != palette.onBackground) {
+            setTextColor(palette.onBackground)
         }
     }
     val naturalStep = playing && !scrubbing && popupOpen &&
