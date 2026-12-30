@@ -465,8 +465,12 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 },
                         )
                     }
-                    if (!videoMode && !queueOpen && !lyricsOpen &&
-                        versionPillVisible(videoMode, videoControlsShown, versionPending)
+                    AnimatedVisibility(
+                        visible = !videoMode && !queueOpen && !lyricsOpen &&
+                            versionPillVisible(videoMode, videoControlsShown, versionPending),
+                        enter = fadeIn(tween(220)),
+                        exit = fadeOut(tween(320)),
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
                         PortraitVersionPill(
                             videoMode = false,
@@ -478,7 +482,6 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 onSelectVersion(toVideo)
                             },
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
                                 .padding(bottom = 8.dp)
                                 .graphicsLayer {
                                     alpha = ((1f - p() * 2f) * spotifyChromeAlpha)
@@ -620,7 +623,12 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 )
                             }
                         }
-                        if (versionPillVisible(videoMode, videoControlsShown, versionPending)) {
+                        AnimatedVisibility(
+                            visible = versionPillVisible(videoMode, videoControlsShown, versionPending),
+                            enter = fadeIn(tween(220)),
+                            exit = fadeOut(tween(320)),
+                            modifier = Modifier.align(Alignment.TopEnd),
+                        ) {
                             VideoCornerControls(
                                 fullscreen = false,
                                 onToggleFullscreen = {
@@ -631,10 +639,15 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                     videoControlTouches++
                                     showVideoQuality = true
                                 },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(8.dp),
+                                modifier = Modifier.padding(8.dp),
                             )
+                        }
+                        AnimatedVisibility(
+                            visible = versionPillVisible(videoMode, videoControlsShown, versionPending),
+                            enter = fadeIn(tween(220)),
+                            exit = fadeOut(tween(320)),
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        ) {
                             PortraitVersionPill(
                                 videoMode = true,
                                 pending = versionPending,
@@ -644,9 +657,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                     videoControlTouches++
                                     onSelectVersion(toVideo)
                                 },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 8.dp),
+                                modifier = Modifier.padding(bottom = 8.dp),
                             )
                         }
                     }

@@ -1,5 +1,10 @@
 package com.lilybloom.music.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+
 import androidx.compose.ui.unit.offset
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.sharedui.resources.*
@@ -348,8 +353,12 @@ internal fun NowPlayingLandscape(
                                     )
                                 }
                                 // Fullscreen rests and returns with the pill.
-                                if (!panelOpen &&
-                                    versionPillVisible(videoMode, versionPillShown, versionPending)
+                                AnimatedVisibility(
+                                    visible = !panelOpen &&
+                                        versionPillVisible(videoMode, versionPillShown, versionPending),
+                                    enter = fadeIn(tween(220)),
+                                    exit = fadeOut(tween(320)),
+                                    modifier = Modifier.align(Alignment.TopEnd),
                                 ) {
                                     VideoCornerControls(
                                         fullscreen = false,
@@ -361,9 +370,7 @@ internal fun NowPlayingLandscape(
                                             versionPillTouches++
                                             showVideoQuality = true
                                         },
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(8.dp),
+                                        modifier = Modifier.padding(8.dp),
                                     )
                                 }
                             }
@@ -387,8 +394,12 @@ internal fun NowPlayingLandscape(
                                 },
                         )
                     }
-                    if (!panelOpen &&
-                        versionPillVisible(videoMode, versionPillShown, versionPending)
+                    AnimatedVisibility(
+                        visible = !panelOpen &&
+                            versionPillVisible(videoMode, versionPillShown, versionPending),
+                        enter = fadeIn(tween(220)),
+                        exit = fadeOut(tween(320)),
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
                         PortraitVersionPill(
                             videoMode = videoMode,
@@ -400,7 +411,6 @@ internal fun NowPlayingLandscape(
                                 onSelectVersion(toVideo)
                             },
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
                                 .padding(bottom = 8.dp)
                                 .graphicsLayer { alpha = dockFade() },
                         )
