@@ -394,8 +394,8 @@ internal fun SettingsAboutCard(version: String) {
             SettingsRow(
                 icon = SfIcons.Language,
                 title = stringResource(R.string.about_website),
-                subtitle = "21xthserenade.github.io",
-                onClick = { open("https://21xthserenade.github.io/") },
+                subtitle = "lilybloom-music.vercel.app",
+                onClick = { open("https://lilybloom-music.vercel.app/") },
             )
             RowDivider()
             SettingsRow(
