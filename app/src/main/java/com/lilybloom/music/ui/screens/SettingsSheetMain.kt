@@ -369,31 +369,5 @@ internal fun SettingsSheetFooter(
 
         if (section == null && appearanceSubPage == null && searchQuery.isBlank()) {
         SettingsAboutCard(version)
-        Text(
-            text = buildAnnotatedString {
-                append("LilyBloom Music $version  ")
-                val linkStyles = TextLinkStyles(
-                    style = SpanStyle(
-                        color = MaterialTheme.colorScheme.primary,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-                )
-                withLink(LinkAnnotation.Url("https://github.com/21xthSerenade", linkStyles)) {
-                    append("GitHub")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://21xthserenade.github.io/", linkStyles)) {
-                    append("Developer")
-                }
-                append("  Discord  Website")
-                append("\nYour sound in bloom · Based on BitChord (GPL-3.0)")
-            },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 8.dp),
-        )
         }
 }

@@ -392,6 +392,13 @@ internal fun SettingsAboutCard(version: String) {
             )
             RowDivider()
             SettingsRow(
+                icon = SfIcons.Language,
+                title = stringResource(R.string.about_website),
+                subtitle = "21xthserenade.github.io",
+                onClick = { open("https://21xthserenade.github.io/") },
+            )
+            RowDivider()
+            SettingsRow(
                 icon = SfIcons.Extension,
                 title = stringResource(R.string.about_github_repositories),
                 subtitle = stringResource(R.string.welcome_app_name) + " • " + stringResource(R.string.welcome_slogan),

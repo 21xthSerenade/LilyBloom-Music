@@ -1804,6 +1804,7 @@
     <string name="about_version">版本 %1$s</string>
     <string name="about_developer">開發者</string>
     <string name="about_social_media">社群媒體</string>
+    <string name="about_website">網站</string>
     <string name="about_github_repositories">GitHub 儲存庫</string>
     <string name="about_license">授權條款</string>
     <string name="about_credits">致謝</string>

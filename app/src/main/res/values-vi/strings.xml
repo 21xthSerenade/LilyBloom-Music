@@ -1744,6 +1744,7 @@
     <string name="about_version">Phiên bản %1$s</string>
     <string name="about_developer">Nhà phát triển</string>
     <string name="about_social_media">Mạng xã hội</string>
+    <string name="about_website">Trang web</string>
     <string name="about_github_repositories">Kho lưu trữ GitHub</string>
     <string name="about_license">Giấy phép</string>
     <string name="about_credits">Ghi nhận đóng góp</string>

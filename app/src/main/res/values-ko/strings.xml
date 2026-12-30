@@ -1668,6 +1668,7 @@
     <string name="about_version">버전 %1$s</string>
     <string name="about_developer">개발자</string>
     <string name="about_social_media">소셜 미디어</string>
+    <string name="about_website">웹사이트</string>
     <string name="about_github_repositories">GitHub 저장소</string>
     <string name="about_license">라이선스</string>
     <string name="about_credits">크레딧</string>

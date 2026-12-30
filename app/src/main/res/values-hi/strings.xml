@@ -1833,6 +1833,7 @@
     <string name="about_version">संस्करण %1$s</string>
     <string name="about_developer">डेवलपर</string>
     <string name="about_social_media">सोशल मीडिया</string>
+    <string name="about_website">वेबसाइट</string>
     <string name="about_github_repositories">GitHub रिपॉज़िटरी</string>
     <string name="about_license">लाइसेंस</string>
     <string name="about_credits">श्रेय</string>

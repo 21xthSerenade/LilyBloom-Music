@@ -1676,6 +1676,7 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_developer">Utvecklare</string>
     <string name="about_social_media">Sociala medier</string>
+    <string name="about_website">Webbplats</string>
     <string name="about_github_repositories">GitHub-repositorier</string>
     <string name="about_license">Licens</string>
     <string name="about_credits">Medverkande</string>

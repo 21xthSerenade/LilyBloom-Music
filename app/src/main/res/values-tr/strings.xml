@@ -1790,6 +1790,7 @@
     <string name="about_version">Sürüm %1$s</string>
     <string name="about_developer">Geliştirici</string>
     <string name="about_social_media">Sosyal medya</string>
+    <string name="about_website">Web sitesi</string>
     <string name="about_github_repositories">GitHub Depoları</string>
     <string name="about_license">Lisans</string>
     <string name="about_credits">Katkıda Bulunanlar</string>

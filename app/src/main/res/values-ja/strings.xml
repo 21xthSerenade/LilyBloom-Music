@@ -1822,6 +1822,7 @@
     <string name="about_version">バージョン %1$s</string>
     <string name="about_developer">開発者</string>
     <string name="about_social_media">SNS</string>
+    <string name="about_website">ウェブサイト</string>
     <string name="about_github_repositories">GitHub リポジトリ</string>
     <string name="about_license">ライセンス</string>
     <string name="about_credits">クレジット</string>

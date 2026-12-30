@@ -1800,6 +1800,7 @@
     <string name="about_version">Versione %1$s</string>
     <string name="about_developer">Sviluppatore</string>
     <string name="about_social_media">Social media</string>
+    <string name="about_website">Sito web</string>
     <string name="about_github_repositories">Repository GitHub</string>
     <string name="about_license">Licenza</string>
     <string name="about_credits">Crediti</string>
