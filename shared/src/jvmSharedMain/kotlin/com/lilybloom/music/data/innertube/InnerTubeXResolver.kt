@@ -324,7 +324,7 @@ object InnerTubeXResolver {
     fun sabrHttpClient(): HttpClient = http
 
     suspend fun sabrPoToken(videoId: String): ByteArray? {
-        val visitor = Innertube.ensureVisitorData()
+        val visitor = Innertube.ensureVisitorData() ?: return null
         val token = poTokens?.getPoToken(videoId, visitor, Innertube.cookie)?.streamingDataToken
         return token?.let { runCatching { java.util.Base64.getUrlDecoder().decode(it) }.getOrNull() }
     }
