@@ -43,6 +43,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.ChunkedDataSource
 import com.lilybloom.music.playback.ModernRangeInterceptor
+import com.lilybloom.music.playback.SabrDataSource
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.data.innertube.newPipeVideo
@@ -143,7 +144,7 @@ object MusicVideoEngine {
 
     /** The client that minted the loaded picture, for [refused]. */
     private var loadedProfile: String? = null
-    private var loadedTransport = "modern-range"
+    private var loadedTransport = "SABR"
 
     init {
         // Signing in is what opens an age gate, so every "no picture" verdict
@@ -284,6 +285,11 @@ object MusicVideoEngine {
             streams.remove(id)
             // googlevideo turned this client's URL away: the next client in
             // InnerTubeX's catalog gets a turn, as the audio's probe does.
+            if (loadedTransport == "SABR") {
+                MusicVideoDebug.event("fallback", "SABR -> modern-range")
+                load(id, "modern-range")
+                return
+            }
             if (loadedTransport == "modern-range") {
                 MusicVideoDebug.event("fallback", "modern-range -> direct-range")
                 load(id, "direct-range")
@@ -575,7 +581,7 @@ object MusicVideoEngine {
         }?.also { ageGated += videoId }
     }
 
-    private fun load(videoId: String, transport: String = "modern-range") {
+    private fun load(videoId: String, transport: String = "SABR") {
         diagnose(videoId, "load", "surface-driven")
         MusicVideoDebug.event("load", "videoId=$videoId")
         unload()
@@ -640,7 +646,22 @@ object MusicVideoEngine {
                 "stream-ready",
                 "profile=${stream.profileId} size=${stream.width}x${stream.height} mime=${stream.mimeType}",
             )
-            val source = ProgressiveMediaSource.Factory(
+            val sabrBootstrap = stream.sabrBootstrap?.takeIf { it.selectedVideoFormat != null }
+            val effectiveTransport = if (transport == "SABR" && sabrBootstrap == null) "modern-range" else transport
+            loadedTransport = effectiveTransport
+            MusicVideoDebug.update { it.copy(transport = effectiveTransport) }
+            val source = if (effectiveTransport == "SABR" && sabrBootstrap != null) {
+                ProgressiveMediaSource.Factory(
+                    SabrDataSource.Factory(
+                        bootstrap = sabrBootstrap,
+                        playbackPositionMs = { controller?.currentPosition ?: 0L },
+                        onBytes = { bytes ->
+                            MusicVideoDebug.update { it.copy(downloadedBytes = it.downloadedBytes + bytes) }
+                        },
+                        onEvent = { detail -> MusicVideoDebug.event("sabr", detail) },
+                    ),
+                ).createMediaSource(MediaItem.fromUri("sabr://${stream.videoId}"))
+            } else ProgressiveMediaSource.Factory(
                 ChunkedDataSource.Factory(upstream, CHUNK_BYTES, onRange = { position, length, error ->
                     val status = (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode
                     MusicVideoDebug.update {

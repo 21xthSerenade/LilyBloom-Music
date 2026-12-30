@@ -19,6 +19,7 @@ import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.models.YouTubeLocale
+import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.lilybloom.music.data.Http
 import com.lilybloom.music.data.TrackLog
 import io.ktor.client.HttpClient
@@ -258,6 +259,7 @@ object InnerTubeXResolver {
         val heights: List<Int>,
         /** InnerTubeX's catalog id for the client that minted [url]; what a refusal skips. */
         val profileId: String,
+        val sabrBootstrap: SabrBootstrap? = null,
     ) {
         val aspect: Float get() = if (height > 0) width.toFloat() / height else 0f
     }
@@ -288,7 +290,7 @@ object InnerTubeXResolver {
                 wantVideo = true,
                 maxVideoHeight = maxHeight,
                 playbackClientOverrideId = client,
-            ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
+            ).withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true),
             excludedClients = excludedFor(videoId) + skipClients,
             audioQuality = AudioQuality.LOW,
             clientPlaybackNonce = generateClientPlaybackNonce(),
@@ -315,7 +317,16 @@ object InnerTubeXResolver {
                 .distinct()
                 .sortedDescending(),
             profileId = stream.profileId,
+            sabrBootstrap = stream.sabrVideoBootstrap ?: stream.sabrBootstrap,
         )
+    }
+
+    fun sabrHttpClient(): HttpClient = http
+
+    suspend fun sabrPoToken(videoId: String): ByteArray? {
+        val visitor = Innertube.ensureVisitorData()
+        val token = poTokens?.getPoToken(videoId, visitor, Innertube.cookie)?.streamingDataToken
+        return token?.let { runCatching { java.util.Base64.getUrlDecoder().decode(it) }.getOrNull() }
     }
 
     /** A picture's URL was refused mid-playback: the same signal [onRefused] acts on for. */
