@@ -42,6 +42,7 @@ import com.lilybloom.music.data.innertube.StreamResolver
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.ChunkedDataSource
+import com.lilybloom.music.playback.ModernRangeInterceptor
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.data.innertube.newPipeVideo
@@ -142,6 +143,7 @@ object MusicVideoEngine {
 
     /** The client that minted the loaded picture, for [refused]. */
     private var loadedProfile: String? = null
+    private var loadedTransport = "modern-range"
 
     init {
         // Signing in is what opens an age gate, so every "no picture" verdict
@@ -282,6 +284,11 @@ object MusicVideoEngine {
             streams.remove(id)
             // googlevideo turned this client's URL away: the next client in
             // InnerTubeX's catalog gets a turn, as the audio's probe does.
+            if (loadedTransport == "modern-range") {
+                MusicVideoDebug.event("fallback", "modern-range -> direct-range")
+                load(id, "direct-range")
+                return
+            }
             val profile = loadedProfile
             if (profile != null && isRefusal(error)) {
                 val skip = refused.getOrPut(id) { HashSet() }
@@ -568,14 +575,15 @@ object MusicVideoEngine {
         }?.also { ageGated += videoId }
     }
 
-    private fun load(videoId: String) {
+    private fun load(videoId: String, transport: String = "modern-range") {
         diagnose(videoId, "load", "surface-driven")
         MusicVideoDebug.event("load", "videoId=$videoId")
         unload()
         loadedId = videoId
+        loadedTransport = transport
         val cap = capFor(videoId)
         loadedCap = cap
-        MusicVideoDebug.update { it.copy(videoId = videoId, cap = cap, state = "resolving") }
+        MusicVideoDebug.update { it.copy(videoId = videoId, cap = cap, state = "resolving", transport = transport) }
         MusicVideoDebug.event("resolve-start", "videoId=$videoId cap=${cap}p")
         loadJob = scope.launch {
             val stream = try {
@@ -618,10 +626,15 @@ object MusicVideoEngine {
                 return@launch
             }
             val exo = player ?: return@launch
-            val upstream = OkHttpDataSource.Factory(Http.client)
+            val httpClient = if (transport == "modern-range") {
+                Http.client.newBuilder().addInterceptor(ModernRangeInterceptor()).build()
+            } else {
+                Http.client
+            }
+            val upstream = OkHttpDataSource.Factory(httpClient)
                 .setDefaultRequestProperties(stream.headers)
             MusicVideoDebug.update {
-                it.copy(profile = stream.profileId, activeHeight = stream.height, state = "preparing")
+                it.copy(profile = stream.profileId, activeHeight = stream.height, state = "preparing", transport = transport)
             }
             MusicVideoDebug.event(
                 "stream-ready",
