@@ -3,7 +3,6 @@ package com.lilybloom.music
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -48,7 +47,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.onSizeChanged
 import com.lilybloom.music.ui.player.LocalPlayerDock
-import com.lilybloom.music.ui.player.MusicVideoDebugOverlay
 import com.lilybloom.music.ui.utils.guardSheetFromContentTouches
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -295,6 +293,5 @@ internal fun LilyBloomAppState.RootBox() {
         )
 
         IdentifySongHost(identifySong, hazeState, viewModel::searchFor)
-        if (playerRaised) MusicVideoDebugOverlay(Modifier.align(Alignment.TopCenter).padding(top = 72.dp))
     }
 }
