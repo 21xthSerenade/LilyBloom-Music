@@ -431,28 +431,53 @@ object MusicVideoEngine {
      * [InnerTubeXResolver.extractVideo]. A video that needed it is asked that
      * way from the start next time.
      */
-    private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
-        val refusedHere = refused[videoId].orEmpty()
-        return try {
-            withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
-        } catch (e: StreamResolveException) {
-            // Every client InnerTubeX may take a picture from was turned away.
-            // NewPipe asks with clients of its own; a video with no picture at
-            // all (NO_MUSIC_VIDEO), or one NewPipe's link was already refused
-            // for, keeps InnerTubeX's answer.
-            if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
-            TrackLog.w(TAG, "video: InnerTubeX found no picture (${e.reason}); asking NewPipe", about = videoId)
-            val fallback = try {
-                StreamResolver.newPipeVideo(videoId, cap)
-            } catch (c: CancellationException) {
-                throw c
-            } catch (n: Exception) {
-                TrackLog.w(TAG, "video: NewPipe found none either: ${n.javaClass.simpleName}: ${n.message}", about = videoId)
-                null
+    private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? =
+        coroutineScope {
+            val refusedHere = refused[videoId].orEmpty()
+            val inner = async {
+                attempt {
+                    withVisionOsFallback(
+                        videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE,
+                    )
+                }
             }
-            fallback ?: throw e
+            if (StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) {
+                return@coroutineScope inner.await().getOrThrow()
+            }
+            // Do not wait for every InnerTubeX client to fail before asking
+            // NewPipe. A slow primary path gets a parallel second opinion.
+            val newPipe = async {
+                delay(NEWPIPE_DELAY_MS)
+                attempt { StreamResolver.newPipeVideo(videoId, cap) }
+            }
+            val innerFirst = select {
+                inner.onAwait { true }
+                newPipe.onAwait { false }
+            }
+            if (innerFirst) {
+                val result = inner.await()
+                if (result.isSuccess) {
+                    newPipe.cancel()
+                    return@coroutineScope result.getOrThrow()
+                }
+                val error = result.exceptionOrNull()
+                if (error is StreamResolveException && error.reason !in NEWPIPE_REASONS) {
+                    newPipe.cancel()
+                    throw error
+                }
+                TrackLog.w(TAG, "video: InnerTubeX found no picture; waiting for NewPipe", about = videoId)
+                val fallback = newPipe.await().getOrNull()
+                if (fallback != null) return@coroutineScope fallback
+                throw error ?: IllegalStateException("video resolve failed")
+            }
+            val fallback = newPipe.await().getOrNull()
+            if (fallback != null) {
+                inner.cancel()
+                TrackLog.d(TAG, "video: NewPipe found the picture first", about = videoId)
+                return@coroutineScope fallback
+            }
+            inner.await().getOrThrow()
         }
-    }
 
     /**
      * InnerTubeX's usual ask for the picture, with the visionOS client
@@ -733,7 +758,8 @@ object MusicVideoEngine {
      * How long the usual picture ask has before visionOS starts beside it.
      * A working one answers in well under a second, PO token included.
      */
-    private const val VISIONOS_DELAY_MS = 2_000L
+    private const val VISIONOS_DELAY_MS = 250L
+    private const val NEWPIPE_DELAY_MS = 4_000L
     private const val MAX_LOAD_RETRIES = 2
     private const val RETRY_DELAY_MS = 2_000L
 
