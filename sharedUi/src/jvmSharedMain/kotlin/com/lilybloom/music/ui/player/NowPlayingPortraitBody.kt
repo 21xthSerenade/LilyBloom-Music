@@ -318,7 +318,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                 if (!videoMode || squareVideo) return@with square
                 val fullWidthPx = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
                 val height = fullWidthPx / videoAspectState.value.coerceIn(1f, 2.4f)
-                val screenCentrePx = ((playerBounds.width - boxWidthPx) / 2f) + boxWidthPx / 2f
+                val screenCentrePx = boxWidthPx / 2f
                 val video = Rect(
                     offset = Offset(screenCentrePx - fullWidthPx / 2f, square.center.y - height / 2f),
                     size = Size(fullWidthPx.toFloat(), height),
