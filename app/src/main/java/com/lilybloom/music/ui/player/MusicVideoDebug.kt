@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 internal data class MusicVideoDebugSnapshot(
     val videoId: String? = null,
     val profile: String? = null,
+    val transport: String = "direct-range",
     val cap: Int = 0,
     val activeHeight: Int? = null,
     val state: String = "idle",
@@ -98,6 +99,7 @@ internal object MusicVideoDebug {
             appendLine("- Branch scope: feature only, remove before public release")
             appendLine("- Video ID: ${s.videoId ?: "-"}")
             appendLine("- Profile: ${s.profile ?: "-"}")
+            appendLine("- Transport: ${s.transport}")
             appendLine("- Cap: ${s.cap}p")
             appendLine("- Active height: ${s.activeHeight ?: "-"}")
             appendLine("- State: ${s.state}")
