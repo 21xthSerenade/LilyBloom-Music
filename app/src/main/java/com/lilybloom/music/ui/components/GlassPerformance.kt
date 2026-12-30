@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -298,4 +299,16 @@ internal object GlassGovernor {
     fun scaleMultiplier(): Float = when (quality) { 0 -> 0.40f; 1 -> 0.65f; else -> 1f }
     fun dispersion(): Float = when (quality) { 0 -> 0f; 1 -> 0.12f; else -> 0.32f }
     fun specMultiplier(): Float = when (quality) { 0 -> 0f; 1 -> 0.5f; else -> 1f }
+}
+
+/** Recent page movement gets responsive glass; idle reuse saves heat. */
+internal object GlassBackdropActivity {
+    private var activeUntilMs by mutableLongStateOf(0L)
+
+    fun mark(nowMs: Long = System.currentTimeMillis()) {
+        activeUntilMs = nowMs + 700L
+    }
+
+    fun cadenceMs(idleCadenceMs: Long): Long =
+        if (System.currentTimeMillis() < activeUntilMs) 100L else idleCadenceMs
 }

@@ -316,8 +316,10 @@ fun Modifier.liquidGlass(
             cadenceMs = if (staticCache) {
                 60_000L
             } else {
-                glassSharedBlurCadenceMs(
-                    glassPerformance, weakTier, governorQuality,
+                GlassBackdropActivity.cadenceMs(
+                    glassSharedBlurCadenceMs(
+                        glassPerformance, weakTier, governorQuality,
+                    ),
                 )
             },
             directDraw = staticCache || !hasLens,

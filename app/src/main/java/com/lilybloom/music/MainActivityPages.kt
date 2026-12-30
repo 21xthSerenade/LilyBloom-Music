@@ -49,6 +49,7 @@ import com.lilybloom.music.ui.components.BottomFadeScrim
 import com.lilybloom.music.ui.components.FloatingBarsTapGuard
 import com.lilybloom.music.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.lilybloom.music.ui.components.FloatingBottomBar
+import com.lilybloom.music.ui.components.GlassBackdropActivity
 import com.lilybloom.music.ui.components.GlassNavBar
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.MiniPlayer
@@ -102,9 +103,16 @@ internal fun LilyBloomAppState.RootRow() {
                 val backdropFrozen = freezeBackdrop &&
                     releasedBackdropKey != targetDestination.key
                 LaunchedEffect(targetDestination.key, freezeBackdrop) {
+                    GlassBackdropActivity.mark()
                     if (freezeBackdrop) {
                         delay(PAGE_TRANSITION_MS.toLong())
                         releasedBackdropKey = targetDestination.key
+                        GlassBackdropActivity.mark()
+                    }
+                }
+                LaunchedEffect(currentListState.isScrollInProgress) {
+                    if (currentListState.isScrollInProgress) {
+                        GlassBackdropActivity.mark()
                     }
                 }
                 AnimatedContent(
@@ -141,9 +149,8 @@ internal fun LilyBloomAppState.RootRow() {
                                         if (glassSamplesBackdrop) {
                                             Modifier.layerBackdrop(
                                                 appBackdrop,
-                                                recordCadenceMs = visualPolicy.backdropRecordCadenceMs,
-                                                frozen = backdropFrozen || showNowPlaying || studioFullScreen || roomFullScreen ||
-                                                    currentListState.isScrollInProgress,
+                                                recordCadenceMs = GlassBackdropActivity.cadenceMs(visualPolicy.backdropRecordCadenceMs),
+                                                frozen = backdropFrozen || showNowPlaying || studioFullScreen || roomFullScreen,
                                             )
                                         } else {
                                             Modifier
