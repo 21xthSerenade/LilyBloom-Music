@@ -301,6 +301,12 @@ private fun driftSecOf(candidate: Song, target: TrackMatcher.Target): Int? {
  */
 internal fun videoVersionQueries(target: TrackMatcher.Target): List<String> {
     val plain = TrackMatcher.queries(target.copy(artist = videoSearchArtist(target.artist)))
+    val core = TrackMatcher.parseTitle(target.title, target.artist).core
+    val artist = videoSearchArtist(target.artist)
+    val mv = listOf(
+        listOf(core, artist, "MV").filter { it.isNotBlank() }.joinToString(" "),
+        listOf(core, artist, "公式", "MV").filter { it.isNotBlank() }.joinToString(" "),
+    )
     val official = plain.map { "$it official music video" }
     // A label credit cannot be matched as the artist, but naming the
     // label still steers search to its roster's official channel.
@@ -309,7 +315,7 @@ internal fun videoVersionQueries(target: TrackMatcher.Target): List<String> {
     } else {
         emptyList()
     }
-    return (official + byLabel + plain).distinct()
+    return (mv + official + byLabel + plain).distinct()
 }
 
 /**
