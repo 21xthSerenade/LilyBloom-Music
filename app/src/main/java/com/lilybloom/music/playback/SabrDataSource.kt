@@ -72,8 +72,7 @@ class SabrDataSource(
                     bootstrap = bootstrap,
                     playbackPositionMs = playbackPositionMs,
                     initialPlayerTimeMs = initialMs,
-                    tokenSupplier = { InnerTubeXResolver.sabrPoToken(bootstrap.videoId) },
-                ).chunks(partialSegments = true).collect { chunk ->
+                ).chunks().collect { chunk ->
                     synchronized(chunks) {
                         chunks[chunk.startRange] = chunk.data
                         while (chunks.size > MAX_CHUNKS) chunks.remove(chunks.firstKey())
