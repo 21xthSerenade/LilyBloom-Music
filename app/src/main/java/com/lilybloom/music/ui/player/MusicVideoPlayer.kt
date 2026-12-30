@@ -43,7 +43,6 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.ChunkedDataSource
 import com.lilybloom.music.playback.ModernRangeInterceptor
-import com.lilybloom.music.playback.SabrDataSource
 import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.toSong
 import com.lilybloom.music.data.innertube.newPipeVideo
@@ -144,7 +143,7 @@ object MusicVideoEngine {
 
     /** The client that minted the loaded picture, for [refused]. */
     private var loadedProfile: String? = null
-    private var loadedTransport = "SABR"
+    private var loadedTransport = "modern-range"
 
     init {
         // Signing in is what opens an age gate, so every "no picture" verdict
@@ -285,11 +284,6 @@ object MusicVideoEngine {
             streams.remove(id)
             // googlevideo turned this client's URL away: the next client in
             // InnerTubeX's catalog gets a turn, as the audio's probe does.
-            if (loadedTransport == "SABR") {
-                MusicVideoDebug.event("fallback", "SABR -> modern-range")
-                load(id, "modern-range")
-                return
-            }
             if (loadedTransport == "modern-range") {
                 MusicVideoDebug.event("fallback", "modern-range -> direct-range")
                 load(id, "direct-range")
@@ -583,7 +577,7 @@ object MusicVideoEngine {
         }?.also { ageGated += videoId }
     }
 
-    private fun load(videoId: String, transport: String = "SABR") {
+    private fun load(videoId: String, transport: String = "modern-range") {
         diagnose(videoId, "load", "surface-driven")
         MusicVideoDebug.event("load", "videoId=$videoId")
         unload()
@@ -595,12 +589,7 @@ object MusicVideoEngine {
         MusicVideoDebug.event("resolve-start", "videoId=$videoId cap=${cap}p")
         loadJob = scope.launch {
             val stream = try {
-                if (transport == "SABR") {
-                    cachedStream(videoId, cap)
-                        ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
-                } else {
-                    resolve(videoId, cap, allowSabr = false)
-                }
+resolve(videoId, cap, allowSabr = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StreamResolveException) {
@@ -652,22 +641,8 @@ object MusicVideoEngine {
                 "stream-ready",
                 "profile=${stream.profileId} size=${stream.width}x${stream.height} mime=${stream.mimeType}",
             )
-            val sabrBootstrap = stream.sabrBootstrap?.takeIf { it.selectedVideoFormat != null }
-            val effectiveTransport = if (transport == "SABR" && sabrBootstrap == null) "modern-range" else transport
-            loadedTransport = effectiveTransport
-            MusicVideoDebug.update { it.copy(transport = effectiveTransport) }
-            val source = if (effectiveTransport == "SABR" && sabrBootstrap != null) {
-                ProgressiveMediaSource.Factory(
-                    SabrDataSource.Factory(
-                        bootstrap = sabrBootstrap,
-                        playbackPositionMs = { controller?.currentPosition ?: 0L },
-                        onBytes = { bytes ->
-                            MusicVideoDebug.update { it.copy(downloadedBytes = it.downloadedBytes + bytes) }
-                        },
-                        onEvent = { detail -> MusicVideoDebug.event("sabr", detail) },
-                    ),
-                ).createMediaSource(MediaItem.fromUri("sabr://${stream.videoId}"))
-            } else ProgressiveMediaSource.Factory(
+            loadedTransport = transport
+            val source = ProgressiveMediaSource.Factory(
                 ChunkedDataSource.Factory(upstream, CHUNK_BYTES, onRange = { position, length, error ->
                     val status = (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode
                     MusicVideoDebug.update {
@@ -774,7 +749,7 @@ object MusicVideoEngine {
             bufferedAhead >= 10_000L -> 1_500L
             else -> 3_000L
         }
-        if (abs(drift) > seekThreshold) {
+        if (bufferedAhead > 0L && abs(drift) > seekThreshold) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
         }
