@@ -2917,4 +2917,7 @@
     <string name="song_guess_waiting_players_finish">في انتظار انتهاء اللاعبين الآخرين</string>
     <string name="sound_effects_active_short">مفعّلة</string>
     <string name="sound_lyric_offset">إزاحة الصوت وكلمات الأغنية</string>
+    <string name="song_guess_audio_failed">تعذر تشغيل الصوت. اضغط للمحاولة مرة أخرى.</string>
+    <string name="song_guess_back_to_room">العودة إلى الغرفة</string>
+    <string name="song_guess_leave_room">مغادرة الغرفة</string>
 </resources>

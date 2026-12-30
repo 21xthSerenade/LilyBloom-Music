@@ -7,6 +7,7 @@ import {
   publicState,
   questionStartedAt,
   scoreAnswer,
+  songIdentityKey,
   validateAvatarDataUrl,
   validateExternalAvatarUrl,
   validateSong,
@@ -154,4 +155,18 @@ test("public state exposes room avatar path and finish time without token field"
   assert.equal(state.finishedAtMs, 1234);
   assert.equal(state.players[0].avatarUrl, "/api/rooms/ABC123/avatar/a?v=secret-token");
   assert.equal("avatarToken" in state.players[0], false);
+});
+
+test("song choices dedupe packaging variants by identity", () => {
+  const pool = [
+    { ...song(0, ["a"]), title: "The Reason", artist: "Hoobastank" },
+    { ...song(1, ["b"]), title: "The Reason (Official Music Video)", artist: "Hoobastank" },
+    { ...song(2, ["b"]), title: "Beggin'", artist: "Måneskin" },
+    { ...song(3, ["a"]), title: "Beggin' (Official Video)", artist: "Måneskin" },
+    ...Array.from({ length: 5 }, (_, index) => song(index + 4, ["b"])),
+  ];
+  const choices = buildChoices(pool[0], pool, () => 0.42, "intro");
+  assert.equal(choices.length, 5);
+  assert.equal(new Set(choices.map(songIdentityKey)).size, 5);
+  assert.equal(songIdentityKey(pool[0]), songIdentityKey(pool[1]));
 });

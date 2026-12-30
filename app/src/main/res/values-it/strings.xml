@@ -2997,4 +2997,7 @@
     <string name="song_guess_waiting_players_finish">In attesa che gli altri giocatori finiscano</string>
     <string name="sound_effects_active_short">Attivo</string>
     <string name="sound_lyric_offset">Offset di suono e testi</string>
+    <string name="song_guess_audio_failed">Impossibile riprodurre l’audio. Tocca per riprovare.</string>
+    <string name="song_guess_back_to_room">Torna alla stanza</string>
+    <string name="song_guess_leave_room">Lascia la stanza</string>
 </resources>

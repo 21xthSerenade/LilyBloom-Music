@@ -3030,4 +3030,7 @@
     <string name="song_guess_waiting_players_finish">Esperando a que los demás jugadores terminen</string>
     <string name="sound_effects_active_short">Activado</string>
     <string name="sound_lyric_offset">Desplazamiento de sonido y letra</string>
+    <string name="song_guess_audio_failed">No se pudo reproducir el audio. Toca para reintentar.</string>
+    <string name="song_guess_back_to_room">Volver a la sala</string>
+    <string name="song_guess_leave_room">Salir de la sala</string>
 </resources>

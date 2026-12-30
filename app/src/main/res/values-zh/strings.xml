@@ -3000,4 +3000,7 @@
     <string name="song_guess_waiting_players_finish">等待其他玩家完成</string>
     <string name="sound_effects_active_short">开</string>
     <string name="sound_lyric_offset">声音与歌词偏移</string>
+    <string name="song_guess_audio_failed">无法播放音频。点按重试。</string>
+    <string name="song_guess_back_to_room">返回房间</string>
+    <string name="song_guess_leave_room">离开房间</string>
 </resources>

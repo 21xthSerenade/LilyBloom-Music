@@ -2940,4 +2940,7 @@
     <string name="song_guess_waiting_players_finish">Đang chờ những người chơi khác hoàn thành</string>
     <string name="sound_effects_active_short">Bật</string>
     <string name="sound_lyric_offset">Âm thanh &amp; độ lệch lời</string>
+    <string name="song_guess_audio_failed">Không thể phát âm thanh. Chạm để thử lại.</string>
+    <string name="song_guess_back_to_room">Quay lại phòng</string>
+    <string name="song_guess_leave_room">Rời phòng</string>
 </resources>

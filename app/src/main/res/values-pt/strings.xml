@@ -3063,4 +3063,7 @@
     <string name="song_guess_waiting_players_finish">Aguardando os outros jogadores terminarem</string>
     <string name="sound_effects_active_short">Ligado</string>
     <string name="sound_lyric_offset">Deslocamento de som e letra</string>
+    <string name="song_guess_audio_failed">Não foi possível reproduzir o áudio. Toque para tentar novamente.</string>
+    <string name="song_guess_back_to_room">Voltar à sala</string>
+    <string name="song_guess_leave_room">Sair da sala</string>
 </resources>
