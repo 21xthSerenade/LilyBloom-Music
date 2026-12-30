@@ -2431,7 +2431,7 @@ private fun InviteQrDialog(link: String, onDismiss: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(GuessInk.copy(alpha = 0.78f))
+            .background(Color.Black.copy(alpha = 0.72f))
             .clickable(onClick = onDismiss)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
