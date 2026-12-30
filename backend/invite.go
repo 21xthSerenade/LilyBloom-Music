@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
-
 
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/codes"
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/config"
@@ -282,4 +280,3 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 		IsActive:          true,
 	})
 }
-

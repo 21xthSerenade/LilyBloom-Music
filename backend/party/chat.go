@@ -2,10 +2,10 @@ package party
 
 import (
 	"fmt"
-	"strings"
-	"unicode/utf8"
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/clock"
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/config"
+	"strings"
+	"unicode/utf8"
 )
 
 func (p *Party) SpendChatBudget(member *Member) bool {

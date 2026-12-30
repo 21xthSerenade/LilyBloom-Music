@@ -2,8 +2,8 @@ package party
 
 import (
 	"fmt"
-	"testing"
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/codes"
+	"testing"
 )
 
 func TestCodeNormalisation(t *testing.T) {
@@ -83,18 +83,18 @@ func TestPartyChatLifecycle(t *testing.T) {
 	listener, _ := p.Join("u2", "d2", "Listener", nil, "")
 	other, _ := p.Join("u3", "d3", "Other", nil, "")
 
-	message, err := p.SendChat(listener, "client-1", " hello room ", nil)
+	message, err := p.SendChat(listener, "client-1", " hello room ", nil, "")
 	if err != nil {
 		t.Fatalf("SendChat failed: %v", err)
 	}
 	if message.Text != "hello room" {
 		t.Fatalf("message was not trimmed: %q", message.Text)
 	}
-	again, err := p.SendChat(listener, "client-1", "hello room", nil)
+	again, err := p.SendChat(listener, "client-1", "hello room", nil, "")
 	if err != nil || again.Id != message.Id || len(p.ChatMessages) != 1 {
 		t.Fatalf("clientId dedupe failed: message=%+v err=%v history=%d", again, err, len(p.ChatMessages))
 	}
-	reply, err := p.SendChat(host, "client-2", "welcome", &message.Id)
+	reply, err := p.SendChat(host, "client-2", "welcome", &message.Id, "")
 	if err != nil || reply.ReplyToId == nil || *reply.ReplyToId != message.Id {
 		t.Fatalf("reply failed: %+v err=%v", reply, err)
 	}
@@ -130,7 +130,7 @@ func TestPartyChatLifecycle(t *testing.T) {
 	if err := p.SetChatMuted(host, listener.MemberId, true); err != nil {
 		t.Fatalf("host mute failed: %v", err)
 	}
-	if _, err := p.SendChat(listener, "client-3", "muted", nil); err == nil {
+	if _, err := p.SendChat(listener, "client-3", "muted", nil, ""); err == nil {
 		t.Fatalf("muted member could send chat")
 	} else if pe, ok := err.(*PartyError); !ok || pe.Code != "chat_muted" {
 		t.Fatalf("muted error = %v, want chat_muted", err)
@@ -138,10 +138,16 @@ func TestPartyChatLifecycle(t *testing.T) {
 	if err := p.SetChatMuted(host, listener.MemberId, false); err != nil {
 		t.Fatalf("host unmute failed: %v", err)
 	}
-	if _, err := p.SendChat(listener, "client-4", "back again", nil); err != nil {
+	if _, err := p.SendChat(listener, "client-4", "too soon", nil, ""); err == nil {
+		t.Fatalf("chat cooldown was not enforced")
+	} else if pe, ok := err.(*PartyError); !ok || pe.Code != "chat_cooldown" {
+		t.Fatalf("cooldown error = %v, want chat_cooldown", err)
+	}
+	listener.LastChatAtMs = 0
+	if _, err := p.SendChat(listener, "client-4", "back again", nil, ""); err != nil {
 		t.Fatalf("unmuted member could not send chat: %v", err)
 	}
-	if _, err := p.SendChat(listener, "client-5", "   ", nil); err == nil {
+	if _, err := p.SendChat(listener, "client-5", "   ", nil, ""); err == nil {
 		t.Fatalf("empty chat was accepted")
 	}
 }

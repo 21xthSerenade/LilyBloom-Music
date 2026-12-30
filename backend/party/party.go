@@ -2,10 +2,10 @@ package party
 
 import (
 	"crypto/subtle"
-	"sort"
-	"sync"
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/clock"
 	"github.com/KabirSinghBhatia/LilyBloomMusic/backend/config"
+	"sort"
+	"sync"
 )
 
 type Member struct {
