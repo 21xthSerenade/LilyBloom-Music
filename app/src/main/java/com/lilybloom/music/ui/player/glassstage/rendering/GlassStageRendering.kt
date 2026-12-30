@@ -479,9 +479,9 @@ internal fun Modifier.glassStageSurface(
         return background(fallback, shape).border(1.dp, rim, shape)
     }
     val tint = if (light) {
-        Color.White.copy(alpha = if (nested) 0.96f else 0.92f)
+        Color.White.copy(alpha = if (nested) 0.75f else 0.65f)
     } else {
-        Color.Black.copy(alpha = if (nested) 0.78f else 0.68f)
+        Color.Black.copy(alpha = if (nested) 0.60f else 0.50f)
     }
     // Static material like Settings sections: no backdrop sampling,
     // so the photo behind the panels never turns low-resolution.
