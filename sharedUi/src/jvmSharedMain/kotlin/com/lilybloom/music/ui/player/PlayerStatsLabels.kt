@@ -147,8 +147,8 @@ internal fun PlaybackOriginCaption(
         Text(
             text = parts.source,
             style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 15.sp,
-                lineHeight = 18.sp,
+                fontSize = 16.sp,
+                lineHeight = 19.sp,
                 fontWeight = FontWeight.ExtraBold,
                 shadow = shadow,
             ),
