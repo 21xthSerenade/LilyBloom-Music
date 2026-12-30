@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -185,6 +186,8 @@ private class QrCamera(
     private var session: CameraCaptureSession? = null
     private var reader: ImageReader? = null
     private var previewSurface: Surface? = null
+    private var previewSize: Size? = null
+    private var sensorOrientation = 0
     private var opening = false
 
     fun attach(view: TextureView) {
@@ -205,7 +208,9 @@ private class QrCamera(
                 surface: SurfaceTexture,
                 width: Int,
                 height: Int,
-            ) = Unit
+            ) {
+                configureTransform(width, height)
+            }
 
             override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                 close()
@@ -247,6 +252,13 @@ private class QrCamera(
             val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
             val readerSize = chooseSize(map, ImageReader::class.java)
             val previewSize = chooseSize(map, SurfaceTexture::class.java)
+            synchronized(lock) {
+                this.previewSize = previewSize
+                sensorOrientation = characteristics.get(
+                    CameraCharacteristics.SENSOR_ORIENTATION,
+                ) ?: 0
+            }
+            textureView?.let { configureTransform(it.width, it.height) }
             val imageReader = ImageReader.newInstance(
                 readerSize.width,
                 readerSize.height,
@@ -352,6 +364,29 @@ private class QrCamera(
             synchronized(lock) { opening = false }
             fail(error)
         }
+    }
+
+    /** Centre-crops the preview to the box without stretching the camera image. */
+    private fun configureTransform(viewWidth: Int, viewHeight: Int) {
+        val view = textureView ?: return
+        val size = previewSize ?: return
+        if (viewWidth <= 0 || viewHeight <= 0) return
+        val rotated = sensorOrientation == 90 || sensorOrientation == 270
+        val effectiveWidth = if (rotated) size.height else size.width
+        val effectiveHeight = if (rotated) size.width else size.height
+        val scale = maxOf(
+            viewWidth.toFloat() / effectiveWidth,
+            viewHeight.toFloat() / effectiveHeight,
+        )
+        val matrix = Matrix().apply {
+            setScale(
+                scale * effectiveWidth / viewWidth,
+                scale * effectiveHeight / viewHeight,
+                viewWidth / 2f,
+                viewHeight / 2f,
+            )
+        }
+        view.post { view.setTransform(matrix) }
     }
 
     private fun chooseSize(map: StreamConfigurationMap?, klass: Class<*>): Size {
