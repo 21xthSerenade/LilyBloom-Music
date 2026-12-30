@@ -49,11 +49,10 @@ internal object GlassLight : SensorEventListener {
         val sensor = sm.getDefaultSensor(Sensor.TYPE_GRAVITY)
             ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
         manager = sm
-        // Sample fast, publish slow: the filter throttles direction
-        // updates to ~30Hz (20Hz at the governor floor), so the sensor
-        // rate no longer sets the tilt lag and effect rebuilds stay
+        // UI-rate sampling is enough for a slow light direction; the
+        // filter publishes at most every 66ms and effect rebuilds stay
         // bounded while the phone moves.
-        sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+        sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
     }
     fun left() {
         if (--surfaces <= 0) {
@@ -81,9 +80,9 @@ internal object GlassLight : SensorEventListener {
         }
         val len = sqrt(tx * tx + ty * ty).coerceAtLeast(1e-4f)
         val publishIntervalMs = when (GlassGovernor.quality) {
-            0 -> 50L
-            1 -> 40L
-            else -> 33L
+            0 -> 100L
+            1 -> 80L
+            else -> 66L
         }
         tiltFilter.onSample(
             targetX = tx / len,

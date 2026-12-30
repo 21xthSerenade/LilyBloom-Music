@@ -61,7 +61,7 @@ internal fun rememberNowPlayingVinylMotion(
                     targetValue = 1f,
                     animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
                 )
-                delay(120)
+                delay(320)
             }
         } else {
             vinylPulse.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
@@ -73,7 +73,7 @@ internal fun rememberNowPlayingVinylMotion(
             while (true) {
                 vinylShineAngle.animateTo(
                     targetValue = vinylShineAngle.value + 360f,
-                    animationSpec = tween(durationMillis = 6_000, easing = LinearEasing),
+                    animationSpec = tween(durationMillis = 12_000, easing = LinearEasing),
                 )
             }
         }
@@ -85,7 +85,7 @@ internal fun rememberNowPlayingVinylMotion(
                 vinylRipplePhase.snapTo(0f)
                 vinylRipplePhase.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 2_400, easing = LinearEasing),
+                    animationSpec = tween(durationMillis = 4_800, easing = LinearEasing),
                 )
             }
         }
