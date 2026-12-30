@@ -2580,6 +2580,8 @@
     <string name="glass_stage_cover">封面</string>
     <string name="glass_stage_own_photo">相片</string>
     <string name="glass_stage_remove_photo">移除相片</string>
+    <string name="glass_stage_change_video">更換影片</string>
+    <string name="glass_stage_remove_video">移除影片</string>
     <string name="glass_stage_depth_effect">景深效果</string>
     <string name="glass_stage_motion_3d">3D 效果樣式</string>
     <string name="glass_stage_audio">音訊</string>
@@ -2604,6 +2606,7 @@
     <string name="glass_stage_depth_model_fallback">無法使用深度模型，因此照片保持靜態，沒有深度和 3D 效果。</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN 無法清理背景，因此改用模糊填補。深度和 3D 效果保持開啟。</string>
     <string name="glass_stage_photo_load_failed">無法載入該照片，之前的照片保持不變。</string>
+    <string name="glass_stage_video_load_failed">無法載入該影片，之前的背景保持不變。</string>
     <string name="glass_stage_depth_model_cancelled">下載已取消，因此照片保持靜態，沒有深度和 3D 效果。</string>
     <string name="lyric_motion_save">儲存</string>
     <string name="glass_stage_download_model">下載模型</string>

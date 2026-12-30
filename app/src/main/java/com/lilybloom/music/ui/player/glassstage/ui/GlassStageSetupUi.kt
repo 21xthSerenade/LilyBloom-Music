@@ -124,8 +124,10 @@ internal fun GlassStageSetup(
     depthModelReady: Boolean,
     onDownloadModel: () -> Unit,
     onPickPhoto: () -> Unit,
+    onPickVideo: () -> Unit,
     onEditFraming: () -> Unit,
     onRemovePhoto: () -> Unit,
+    onRemoveVideo: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val ink = glassStageSheetInk()
@@ -192,7 +194,7 @@ internal fun GlassStageSetup(
             }
             Row(
                 Modifier.align(Alignment.CenterHorizontally)
-                    .widthIn(max = 340.dp).fillMaxWidth()
+                    .widthIn(max = 430.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(50))
                     .background(ink.copy(alpha = 0.08f)).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -205,33 +207,58 @@ internal fun GlassStageSetup(
                     stringResource(R.string.glass_stage_own_photo),
                     pendingSource == GlassStageSource.Photo, ink, Modifier.weight(1f),
                 ) { pendingSource = GlassStageSource.Photo }
+                GlassStageSegment(
+                    stringResource(R.string.glass_stage_video),
+                    pendingSource == GlassStageSource.Video, ink, Modifier.weight(1f),
+                ) { pendingSource = GlassStageSource.Video }
             }
             Row(
                 Modifier.align(Alignment.CenterHorizontally)
                     .widthIn(max = 450.dp).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                GlassStageSetupButton(
-                    stringResource(R.string.glass_stage_change_photo),
-                    ink, filled = true, enabled = true,
-                    modifier = Modifier.weight(1.15f),
-                    onClick = {
-                        pendingSource = GlassStageSource.Photo
-                        onPickPhoto()
-                    },
-                )
-                GlassStageSetupButton(
-                    stringResource(R.string.glass_stage_remove_photo),
-                    ink, filled = false, enabled = photo.bitmap != null,
-                    modifier = Modifier.weight(1f),
-                    onClick = onRemovePhoto,
-                )
-                GlassStageSetupButton(
-                    stringResource(R.string.glass_stage_edit_framing),
-                    ink, filled = false, enabled = photo.bitmap != null,
-                    modifier = Modifier.weight(1.15f),
-                    onClick = onEditFraming,
-                )
+                if (pendingSource == GlassStageSource.Video) {
+                    GlassStageSetupButton(
+                        stringResource(R.string.glass_stage_change_video),
+                        ink, filled = true, enabled = true,
+                        modifier = Modifier.weight(1.15f),
+                        onClick = onPickVideo,
+                    )
+                    GlassStageSetupButton(
+                        stringResource(R.string.glass_stage_remove_video),
+                        ink, filled = false, enabled = photo.videoPath != null,
+                        modifier = Modifier.weight(1f),
+                        onClick = onRemoveVideo,
+                    )
+                    GlassStageSetupButton(
+                        stringResource(R.string.glass_stage_edit_framing),
+                        ink, filled = false, enabled = false,
+                        modifier = Modifier.weight(1.15f),
+                        onClick = {},
+                    )
+                } else {
+                    GlassStageSetupButton(
+                        stringResource(R.string.glass_stage_change_photo),
+                        ink, filled = true, enabled = true,
+                        modifier = Modifier.weight(1.15f),
+                        onClick = {
+                            pendingSource = GlassStageSource.Photo
+                            onPickPhoto()
+                        },
+                    )
+                    GlassStageSetupButton(
+                        stringResource(R.string.glass_stage_remove_photo),
+                        ink, filled = false, enabled = photo.bitmap != null,
+                        modifier = Modifier.weight(1f),
+                        onClick = onRemovePhoto,
+                    )
+                    GlassStageSetupButton(
+                        stringResource(R.string.glass_stage_edit_framing),
+                        ink, filled = false, enabled = photo.bitmap != null,
+                        modifier = Modifier.weight(1.15f),
+                        onClick = onEditFraming,
+                    )
+                }
             }
             if (photo.processing) {
                 Row(
@@ -265,7 +292,7 @@ internal fun GlassStageSetup(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(Modifier.weight(1f)) {
-                    GlassStageToggleRow(
+                    if (pendingSource != GlassStageSource.Video) GlassStageToggleRow(
                         stringResource(R.string.glass_stage_depth_effect),
                         pendingDepth, ink,
                     ) { pendingDepth = it }
@@ -286,7 +313,7 @@ internal fun GlassStageSetup(
                     ) { pendingMotion = it }
                 }
             }
-            if (!depthModelReady) {
+            if (!depthModelReady && pendingSource != GlassStageSource.Video) {
                 GlassStageSetupButton(
                     stringResource(R.string.glass_stage_download_model),
                     ink, filled = false, enabled = !photo.modelDownloading,

@@ -2609,6 +2609,8 @@
     <string name="glass_stage_cover">कवर</string>
     <string name="glass_stage_own_photo">फ़ोटो</string>
     <string name="glass_stage_remove_photo">फ़ोटो हटाएँ</string>
+    <string name="glass_stage_change_video">वीडियो बदलें</string>
+    <string name="glass_stage_remove_video">वीडियो हटाएँ</string>
     <string name="glass_stage_depth_effect">गहराई प्रभाव</string>
     <string name="glass_stage_motion_3d">3D प्रभाव शैली</string>
     <string name="glass_stage_audio">ऑडियो</string>
@@ -2633,6 +2635,7 @@
     <string name="glass_stage_depth_model_fallback">डेप्थ मॉडल इस्तेमाल नहीं हो सके, इसलिए फ़ोटो बिना डेप्थ और 3D इफ़ेक्ट के स्थिर रहेगी।</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN पृष्ठभूमि साफ़ नहीं कर सका, इसलिए ब्लर फ़िल इस्तेमाल हो रही है। डेप्थ और 3D इफ़ेक्ट चालू रहेंगे।</string>
     <string name="glass_stage_photo_load_failed">वह फ़ोटो लोड नहीं हो सकी। पिछली फ़ोटो वैसी ही रहेगी।</string>
+    <string name="glass_stage_video_load_failed">वह वीडियो लोड नहीं हो सका। पिछली पृष्ठभूमि वैसी ही रहेगी।</string>
     <string name="glass_stage_depth_model_cancelled">डाउनलोड रद्द कर दिया गया, इसलिए फ़ोटो बिना डेप्थ और 3D इफ़ेक्ट के स्थिर रहेगी।</string>
     <string name="lyric_motion_save">सहेजें</string>
     <string name="glass_stage_download_model">मॉडल डाउनलोड करें</string>

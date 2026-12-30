@@ -2683,6 +2683,8 @@
     <string name="glass_stage_cover">Обложка</string>
     <string name="glass_stage_own_photo">Фото</string>
     <string name="glass_stage_remove_photo">Удалить фото</string>
+    <string name="glass_stage_change_video">Изменить видео</string>
+    <string name="glass_stage_remove_video">Удалить видео</string>
     <string name="glass_stage_depth_effect">Эффект глубины</string>
     <string name="glass_stage_motion_3d">Стиль 3D-эффекта</string>
     <string name="glass_stage_audio">Аудио</string>
@@ -2707,6 +2709,7 @@
     <string name="glass_stage_depth_model_fallback">Модели глубины не удалось использовать, поэтому фото остаётся статичным без эффекта глубины и 3D.</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN не смог очистить фон, поэтому используется размытая заливка. Глубина и 3D-эффект остаются включёнными.</string>
     <string name="glass_stage_photo_load_failed">Не удалось загрузить это фото. Предыдущее фото осталось без изменений.</string>
+    <string name="glass_stage_video_load_failed">Не удалось загрузить это видео. Предыдущий фон не изменился.</string>
     <string name="glass_stage_depth_model_cancelled">Загрузка отменена, поэтому фото остаётся статичным без эффекта глубины и 3D.</string>
     <string name="lyric_motion_save">Сохранить</string>
     <string name="glass_stage_download_model">Скачать модели</string>

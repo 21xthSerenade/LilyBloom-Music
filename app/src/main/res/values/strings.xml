@@ -2498,6 +2498,8 @@
     <string name="glass_stage_cover">Cover</string>
     <string name="glass_stage_own_photo">Photo</string>
     <string name="glass_stage_remove_photo">Remove photo</string>
+    <string name="glass_stage_change_video">Change video</string>
+    <string name="glass_stage_remove_video">Remove video</string>
     <string name="glass_stage_depth_effect">Depth effect</string>
     <string name="glass_stage_motion_3d">3D effect style</string>
     <string name="glass_stage_audio">Audio</string>
@@ -2522,6 +2524,7 @@
     <string name="glass_stage_depth_model_fallback">The depth models could not be used, so the photo stays static without depth or 3D effect.</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN could not clean the background, so a blurred fill is used instead. Depth and 3D effect stay on.</string>
     <string name="glass_stage_photo_load_failed">That photo could not be loaded. The previous photo is unchanged.</string>
+    <string name="glass_stage_video_load_failed">That video could not be loaded. The previous background is unchanged.</string>
     <string name="glass_stage_depth_model_cancelled">Download cancelled, so the photo stays static without depth or 3D effect.</string>
     <string name="lyric_motion_save">Save</string>
     <string name="glass_stage_download_model">Download models</string>

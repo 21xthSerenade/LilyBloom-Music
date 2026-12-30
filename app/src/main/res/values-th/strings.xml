@@ -2586,6 +2586,8 @@
     <string name="glass_stage_cover">ปก</string>
     <string name="glass_stage_own_photo">รูปภาพ</string>
     <string name="glass_stage_remove_photo">ลบรูป</string>
+    <string name="glass_stage_change_video">เปลี่ยนวิดีโอ</string>
+    <string name="glass_stage_remove_video">ลบวิดีโอ</string>
     <string name="glass_stage_depth_effect">เอฟเฟกต์ความลึก</string>
     <string name="glass_stage_motion_3d">สไตล์เอฟเฟกต์ 3D</string>
     <string name="glass_stage_audio">เสียง</string>
@@ -2610,6 +2612,7 @@
     <string name="glass_stage_depth_model_fallback">ใช้โมเดลความลึกไม่ได้ ภาพจึงอยู่นิ่งไม่มีเอฟเฟกต์ความลึกและ 3D</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN ทำความสะอาดพื้นหลังไม่ได้ จึงใช้การเติมแบบเบลอแทน เอฟเฟกต์ความลึกและ 3D ยังเปิดอยู่</string>
     <string name="glass_stage_photo_load_failed">โหลดภาพนั้นไม่ได้ ภาพก่อนหน้ายังคงเดิม</string>
+    <string name="glass_stage_video_load_failed">โหลดวิดีโอนั้นไม่ได้ พื้นหลังเดิมยังคงเดิม</string>
     <string name="glass_stage_depth_model_cancelled">ยกเลิกการดาวน์โหลดแล้ว ภาพจึงอยู่นิ่งไม่มีเอฟเฟกต์ความลึกและ 3D</string>
     <string name="lyric_motion_save">บันทึก</string>
     <string name="glass_stage_download_model">ดาวน์โหลดโมเดล</string>

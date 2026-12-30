@@ -2643,6 +2643,8 @@
     <string name="glass_stage_cover">Capa</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Remover foto</string>
+    <string name="glass_stage_change_video">Alterar vídeo</string>
+    <string name="glass_stage_remove_video">Remover vídeo</string>
     <string name="glass_stage_depth_effect">Efeito de profundidade</string>
     <string name="glass_stage_motion_3d">Estilo de efeito 3D</string>
     <string name="glass_stage_audio">Áudio</string>
@@ -2667,6 +2669,7 @@
     <string name="glass_stage_depth_model_fallback">Não foi possível usar os modelos de profundidade, então a foto fica estática sem efeito de profundidade nem 3D.</string>
     <string name="glass_stage_depth_blur_fallback">O MI-GAN não conseguiu limpar o fundo, então é usado um preenchimento desfocado. A profundidade e o efeito 3D continuam ativos.</string>
     <string name="glass_stage_photo_load_failed">Não foi possível carregar essa foto. A foto anterior permanece inalterada.</string>
+    <string name="glass_stage_video_load_failed">Não foi possível carregar esse vídeo. O fundo anterior permanece inalterado.</string>
     <string name="glass_stage_depth_model_cancelled">Download cancelado, então a foto fica estática sem efeito de profundidade nem 3D.</string>
     <string name="lyric_motion_save">Salvar</string>
     <string name="glass_stage_download_model">Baixar modelos</string>

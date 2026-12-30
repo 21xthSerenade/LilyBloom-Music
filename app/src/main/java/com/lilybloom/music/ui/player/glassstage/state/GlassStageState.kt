@@ -275,7 +275,7 @@ internal enum class GlassStageStage { Display, Setup, Framing, Active }
  * brightness: dark theme is clear dark glass, light theme is frost.
  */
 internal enum class GlassStageStyle { DarkClear, LightFrost }
-internal enum class GlassStageSource { Cover, Photo }
+internal enum class GlassStageSource { Cover, Photo, Video }
 internal enum class GlassStageMode { Portrait, Classic, GlassStage }
 
 /**
@@ -414,6 +414,7 @@ internal class GlassStagePhoto {
     /** True only when the user tapped Cancel on the download itself;
      *  leaving Glass Stage mid-download is not a refusal. */
     var downloadCancelExplicit = false
+    var videoPath by mutableStateOf<String?>(null)
     var scale by mutableFloatStateOf(1f)
     var offsetX by mutableFloatStateOf(0f)
     var offsetY by mutableFloatStateOf(0f)

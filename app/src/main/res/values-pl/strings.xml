@@ -2675,6 +2675,8 @@
     <string name="glass_stage_cover">Okładka</string>
     <string name="glass_stage_own_photo">Zdjęcie</string>
     <string name="glass_stage_remove_photo">Usuń zdjęcie</string>
+    <string name="glass_stage_change_video">Zmień wideo</string>
+    <string name="glass_stage_remove_video">Usuń wideo</string>
     <string name="glass_stage_depth_effect">Efekt głębi</string>
     <string name="glass_stage_motion_3d">Styl efektu 3D</string>
     <string name="glass_stage_audio">Audio</string>
@@ -2699,6 +2701,7 @@
     <string name="glass_stage_depth_model_fallback">Nie udało się użyć modeli głębi, więc zdjęcie zostaje statyczne bez efektu głębi i 3D.</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN nie mógł oczyścić tła, więc użyto rozmytego wypełnienia. Efekt głębi i 3D pozostają włączone.</string>
     <string name="glass_stage_photo_load_failed">Nie udało się wczytać tego zdjęcia. Poprzednie zdjęcie pozostaje bez zmian.</string>
+    <string name="glass_stage_video_load_failed">Nie udało się wczytać tego wideo. Poprzednie tło pozostaje bez zmian.</string>
     <string name="glass_stage_depth_model_cancelled">Pobieranie anulowano, więc zdjęcie zostaje statyczne bez efektu głębi i 3D.</string>
     <string name="lyric_motion_save">Zapisz</string>
     <string name="glass_stage_download_model">Pobierz modele</string>

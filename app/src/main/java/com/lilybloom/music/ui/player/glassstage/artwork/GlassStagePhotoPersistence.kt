@@ -1,6 +1,7 @@
 package com.lilybloom.music.ui.player
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -99,5 +100,92 @@ internal fun pickGlassStagePhotoInto(
         // Persisted on Apply, not here: a cancelled pick must not
         // become the stored photo.
         setStage(GlassStageStage.Framing)
+    }
+}
+
+
+internal fun pickGlassStageVideoInto(
+    target: GlassStagePhoto,
+    uri: android.net.Uri?,
+    context: Context,
+    scope: CoroutineScope,
+    setSource: (GlassStageSource) -> Unit,
+) {
+    if (uri == null) return
+    val pick = ++target.pickGeneration
+    scope.launch(Dispatchers.IO) {
+        val pending = File(context.cacheDir, "glass-stage-video-pending-${UUID.randomUUID()}")
+        val copied = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                pending.outputStream().use { output -> input.copyTo(output) }
+            } ?: error("No video stream")
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(pending.absolutePath)
+                val hasVideo = retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO,
+                ) == "yes"
+                val duration = retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_DURATION,
+                )?.toLongOrNull() ?: 0L
+                check(hasVideo && duration > 0L)
+            } finally {
+                retriever.release()
+            }
+            pending
+        }.getOrElse {
+            pending.delete()
+            null
+        }
+        if (pick != target.pickGeneration) {
+            copied?.delete()
+            return@launch
+        }
+        if (copied == null) {
+            target.modelNotice = R.string.glass_stage_video_load_failed
+            return@launch
+        }
+        val previous = target.videoPath
+        target.videoPath = copied.absolutePath
+        if (previous != null && previous != copied.absolutePath &&
+            previous.startsWith(context.cacheDir.absolutePath)
+        ) {
+            File(previous).delete()
+        }
+        setSource(GlassStageSource.Video)
+    }
+}
+
+internal fun persistGlassStageVideo(
+    target: GlassStagePhoto,
+    context: Context,
+    prefs: SharedPreferences,
+    scope: CoroutineScope,
+    persistMutex: Mutex,
+) {
+    val path = target.videoPath
+    scope.launch(Dispatchers.IO) {
+        persistMutex.withLock {
+            runCatching {
+                val stored = File(context.filesDir, "glass-stage-video")
+                if (path == null) {
+                    stored.delete()
+                    prefs.edit().remove("video_path").apply()
+                } else if (path != stored.absolutePath) {
+                    val pending = File(path)
+                    val temp = File(context.filesDir, "glass-stage-video.tmp")
+                    pending.copyTo(temp, overwrite = true)
+                    if (!temp.renameTo(stored)) {
+                        temp.copyTo(stored, overwrite = true)
+                        temp.delete()
+                    }
+                    if (path.startsWith(context.cacheDir.absolutePath)) pending.delete()
+                    target.videoPath = stored.absolutePath
+                    prefs.edit().putString("video_path", stored.absolutePath).apply()
+                } else {
+                    prefs.edit().putString("video_path", stored.absolutePath).apply()
+                }
+            }
+        }
     }
 }

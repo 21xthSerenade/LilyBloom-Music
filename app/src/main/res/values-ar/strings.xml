@@ -2507,6 +2507,8 @@
     <string name="glass_stage_cover">غلاف</string>
     <string name="glass_stage_own_photo">صورة</string>
     <string name="glass_stage_remove_photo">إزالة الصورة</string>
+    <string name="glass_stage_change_video">تغيير الفيديو</string>
+    <string name="glass_stage_remove_video">إزالة الفيديو</string>
     <string name="glass_stage_depth_effect">تأثير العمق</string>
     <string name="glass_stage_motion_3d">نمط تأثير ثلاثي الأبعاد</string>
     <string name="glass_stage_audio">صوت</string>
@@ -2531,6 +2533,7 @@
     <string name="glass_stage_depth_model_fallback">تعذّر استخدام نماذج العمق، لذا تبقى الصورة ثابتة دون عمق أو تأثير ثلاثي الأبعاد.</string>
     <string name="glass_stage_depth_blur_fallback">تعذّر على MI-GAN تنظيف الخلفية، لذا تُستخدم تعبئة مموهة بدلًا من ذلك. يبقى العمق والتأثير ثلاثي الأبعاد مفعّلين.</string>
     <string name="glass_stage_photo_load_failed">تعذّر تحميل تلك الصورة. الصورة السابقة دون تغيير.</string>
+    <string name="glass_stage_video_load_failed">تعذّر تحميل ذلك الفيديو. الخلفية السابقة دون تغيير.</string>
     <string name="glass_stage_depth_model_cancelled">أُلغي التنزيل، لذا تبقى الصورة ثابتة دون عمق أو تأثير ثلاثي الأبعاد.</string>
     <string name="lyric_motion_save">حفظ</string>
     <string name="glass_stage_download_model">تنزيل النماذج</string>

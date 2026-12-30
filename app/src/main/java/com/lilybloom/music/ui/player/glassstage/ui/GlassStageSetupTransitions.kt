@@ -16,7 +16,7 @@ internal fun openGlassStageSetup(
 ) {
     setSetupSource(source); setSetupDepth(depth); setSetupMotion(motion3d)
     setSetupSnapshot(GlassStagePhoto().apply {
-        bitmap = photo.bitmap; cutout = photo.cutout; id = photo.id
+        bitmap = photo.bitmap; cutout = photo.cutout; id = photo.id; videoPath = photo.videoPath
         depthState = photo.depthState; progress = photo.progress
         scale = photo.scale; offsetX = photo.offsetX; offsetY = photo.offsetY
     })
@@ -50,8 +50,14 @@ internal fun cancelGlassStageSetup(
     val saved = setupSnapshot
     var restartDepth = false
     if (saved != null) {
+        val pendingVideo = photo.videoPath
         photo.bitmap = saved.bitmap; photo.cutout = saved.cutout
-        photo.id = saved.id
+        photo.id = saved.id; photo.videoPath = saved.videoPath
+        if (pendingVideo != null && pendingVideo != saved.videoPath &&
+            pendingVideo.contains("glass-stage-video-pending-")
+        ) {
+            java.io.File(pendingVideo).delete()
+        }
         // A snapshot taken mid-processing has no job anymore.
         val wasProcessing =
             saved.depthState == GlassStageDepthState.Loading &&

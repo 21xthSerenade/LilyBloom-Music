@@ -2598,6 +2598,8 @@
     <string name="glass_stage_cover">カバー</string>
     <string name="glass_stage_own_photo">写真</string>
     <string name="glass_stage_remove_photo">写真を削除</string>
+    <string name="glass_stage_change_video">ビデオを変更</string>
+    <string name="glass_stage_remove_video">ビデオを削除</string>
     <string name="glass_stage_depth_effect">奥行き効果</string>
     <string name="glass_stage_motion_3d">3Dエフェクトスタイル</string>
     <string name="glass_stage_audio">オーディオ</string>
@@ -2622,6 +2624,7 @@
     <string name="glass_stage_depth_model_fallback">深度モデルを使用できなかったため、写真は深度も3D効果もない静止表示になります。</string>
     <string name="glass_stage_depth_blur_fallback">MI-GANで背景をきれいにできなかったため、ぼかしで埋めています。深度と3D効果は有効なままです。</string>
     <string name="glass_stage_photo_load_failed">その写真を読み込めませんでした。前の写真はそのままです。</string>
+    <string name="glass_stage_video_load_failed">そのビデオを読み込めませんでした。前の背景はそのままです。</string>
     <string name="glass_stage_depth_model_cancelled">ダウンロードがキャンセルされたため、写真は深度も3D効果もない静止表示になります。</string>
     <string name="lyric_motion_save">保存</string>
     <string name="glass_stage_download_model">モデルをダウンロード</string>

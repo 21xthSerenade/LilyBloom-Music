@@ -2566,6 +2566,8 @@
     <string name="glass_stage_cover">Kapak</string>
     <string name="glass_stage_own_photo">Fotoğraf</string>
     <string name="glass_stage_remove_photo">Fotoğrafı kaldır</string>
+    <string name="glass_stage_change_video">Videoyu değiştir</string>
+    <string name="glass_stage_remove_video">Videoyu kaldır</string>
     <string name="glass_stage_depth_effect">Derinlik efekti</string>
     <string name="glass_stage_motion_3d">3D efekt stili</string>
     <string name="glass_stage_audio">Ses</string>
@@ -2590,6 +2592,7 @@
     <string name="glass_stage_depth_model_fallback">Derinlik modelleri kullanılamadı, bu yüzden fotoğraf derinlik ve 3D efekti olmadan statik kalıyor.</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN arka planı temizleyemedi, bu yüzden bulanık dolgu kullanılıyor. Derinlik ve 3D efekti açık kalıyor.</string>
     <string name="glass_stage_photo_load_failed">Bu fotoğraf yüklenemedi. Önceki fotoğraf değişmeden kalıyor.</string>
+    <string name="glass_stage_video_load_failed">Bu video yüklenemedi. Önceki arka plan değişmedi.</string>
     <string name="glass_stage_depth_model_cancelled">İndirme iptal edildi, bu yüzden fotoğraf derinlik ve 3D efekti olmadan statik kalıyor.</string>
     <string name="lyric_motion_save">Kaydet</string>
     <string name="glass_stage_download_model">Modelleri indir</string>

@@ -2444,6 +2444,8 @@
     <string name="glass_stage_cover">커버</string>
     <string name="glass_stage_own_photo">사진</string>
     <string name="glass_stage_remove_photo">사진 삭제</string>
+    <string name="glass_stage_change_video">동영상 변경</string>
+    <string name="glass_stage_remove_video">동영상 제거</string>
     <string name="glass_stage_depth_effect">깊이 효과</string>
     <string name="glass_stage_motion_3d">3D 효과 스타일</string>
     <string name="glass_stage_audio">오디오</string>
@@ -2468,6 +2470,7 @@
     <string name="glass_stage_depth_model_fallback">깊이 모델을 사용할 수 없어 사진은 깊이와 3D 효과 없이 정적으로 유지됩니다.</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN이 배경을 정리하지 못해 블러 채우기를 사용합니다. 깊이와 3D 효과는 켜진 상태로 유지됩니다.</string>
     <string name="glass_stage_photo_load_failed">그 사진을 불러올 수 없습니다. 이전 사진은 그대로 유지됩니다.</string>
+    <string name="glass_stage_video_load_failed">그 동영상을 불러오지 못했습니다. 이전 배경은 그대로입니다.</string>
     <string name="glass_stage_depth_model_cancelled">다운로드가 취소되어 사진은 깊이와 3D 효과 없이 정적으로 유지됩니다.</string>
     <string name="lyric_motion_save">저장</string>
     <string name="glass_stage_download_model">모델 다운로드</string>

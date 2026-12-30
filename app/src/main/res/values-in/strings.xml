@@ -2590,6 +2590,8 @@
     <string name="glass_stage_cover">Sampul</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Hapus foto</string>
+    <string name="glass_stage_change_video">Ganti video</string>
+    <string name="glass_stage_remove_video">Hapus video</string>
     <string name="glass_stage_depth_effect">Efek kedalaman</string>
     <string name="glass_stage_motion_3d">Gaya efek 3D</string>
     <string name="glass_stage_audio">Audio</string>
@@ -2614,6 +2616,7 @@
     <string name="glass_stage_depth_model_fallback">Model kedalaman tidak bisa dipakai, jadi foto tetap statis tanpa efek kedalaman dan 3D.</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN tidak bisa membersihkan latar, jadi dipakai isian blur. Efek kedalaman dan 3D tetap aktif.</string>
     <string name="glass_stage_photo_load_failed">Foto itu tidak bisa dimuat. Foto sebelumnya tidak berubah.</string>
+    <string name="glass_stage_video_load_failed">Video itu tidak bisa dimuat. Background sebelumnya tidak berubah.</string>
     <string name="glass_stage_depth_model_cancelled">Unduhan dibatalkan, jadi foto tetap statis tanpa efek kedalaman dan 3D.</string>
     <string name="lyric_motion_save">Simpan</string>
     <string name="glass_stage_download_model">Unduh model</string>

@@ -2452,6 +2452,8 @@
     <string name="glass_stage_cover">Omslag</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Ta bort foto</string>
+    <string name="glass_stage_change_video">Ändra video</string>
+    <string name="glass_stage_remove_video">Ta bort video</string>
     <string name="glass_stage_depth_effect">Djupeffekt</string>
     <string name="glass_stage_motion_3d">3D-effektstil</string>
     <string name="glass_stage_audio">Ljud</string>
@@ -2476,6 +2478,7 @@
     <string name="glass_stage_depth_model_fallback">Djupmodellerna kunde inte användas, så fotot förblir statiskt utan djup- eller 3D-effekt.</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN kunde inte rensa bakgrunden, så en suddig fyllning används i stället. Djup- och 3D-effekten förblir på.</string>
     <string name="glass_stage_photo_load_failed">Det fotot kunde inte laddas. Det förra fotot är oförändrat.</string>
+    <string name="glass_stage_video_load_failed">Det gick inte att läsa in videon. Den tidigare bakgrunden är oförändrad.</string>
     <string name="glass_stage_depth_model_cancelled">Nedladdningen avbröts, så fotot förblir statiskt utan djup- eller 3D-effekt.</string>
     <string name="lyric_motion_save">Spara</string>
     <string name="glass_stage_download_model">Ladda ned modeller</string>

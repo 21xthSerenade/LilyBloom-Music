@@ -130,6 +130,8 @@ fun GlassStageHost(
         scale = prefs.getFloat("photo_scale", 1f)
         offsetX = prefs.getFloat("photo_offset_x", 0f)
         offsetY = prefs.getFloat("photo_offset_y", 0f)
+        videoPath = prefs.getString("video_path", null)
+            ?.takeIf { java.io.File(it).isFile }
     } }
     val photoBitmap = photo.bitmap
     // Material follows the app theme, not the photo: a bright cover in
@@ -262,6 +264,9 @@ fun GlassStageHost(
     fun persistPhoto(target: GlassStagePhoto = photo) {
         persistGlassStagePhoto(target, context, prefs, scope, persistMutex)
     }
+    fun persistVideo() {
+        persistGlassStageVideo(photo, context, prefs, scope, persistMutex)
+    }
     fun deletePersistedPhoto() {
         deletePersistedGlassStagePhoto(context, prefs, scope, persistMutex)
     }
@@ -312,6 +317,14 @@ fun GlassStageHost(
     ) { pickInto(photo, it) }
     fun launchPicker() {
         pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    val pickVideo = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        pickGlassStageVideoInto(photo, uri, context, scope) { source = it }
+    }
+    fun launchVideoPicker() {
+        pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
     }
     LaunchedEffect(Unit) {
         if (photo.bitmap == null) {
@@ -406,6 +419,7 @@ fun GlassStageHost(
                 } else {
                     persistPhoto(photo)
                 }
+                persistVideo()
                 if (newDepth && newSource == GlassStageSource.Photo &&
                     photo.bitmap != null && photo.cutout == null
                 ) {
@@ -414,6 +428,7 @@ fun GlassStageHost(
                 stage = GlassStageStage.Active
             },
             onPickPhoto = { launchPicker() },
+            onPickVideo = { launchVideoPicker() },
             onEditFraming = { stage = GlassStageStage.Framing },
             onSkipDepth = { skipDepth(photo) },
             depthModelReady = depthModelReady,
@@ -426,6 +441,7 @@ fun GlassStageHost(
                 photo.fallbackNoticeShownFor = null
                 photo.depthStartedFor = null
             },
+            onRemoveVideo = { photo.videoPath = null },
             onCancelSetup = { cancelSetup() },
             onCancelFraming = { stage = GlassStageStage.Setup },
             onFramingDone = { scale, offsetX, offsetY ->

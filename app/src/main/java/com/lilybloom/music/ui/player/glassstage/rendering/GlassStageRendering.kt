@@ -283,11 +283,17 @@ internal fun GlassStageBase(
     usePhoto: Boolean,
     depthOn: Boolean,
     tilt: State<Offset>,
+    useVideo: Boolean = false,
     onCoverLoaded: () -> Unit = {},
 ) {
     val policy = rememberVisualPerformancePolicy()
     val coverRequest = rememberGlassCoverRequest(song)
     val bitmap = photo.bitmap
+    val videoPath = photo.videoPath
+    if (useVideo && videoPath != null) {
+        GlassStageVideoBackground(videoPath, tilt)
+        return
+    }
     if (!usePhoto || bitmap == null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             AsyncImage(

@@ -2387,6 +2387,8 @@
     <string name="glass_stage_cover">Hoes</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Foto verwijderen</string>
+    <string name="glass_stage_change_video">Video wijzigen</string>
+    <string name="glass_stage_remove_video">Video verwijderen</string>
     <string name="glass_stage_depth_effect">Diepte-effect</string>
     <string name="glass_stage_motion_3d">Stijl 3D-effect</string>
     <string name="glass_stage_audio">Audio</string>
@@ -2411,6 +2413,7 @@
     <string name="glass_stage_depth_model_fallback">De dieptemodellen konden niet worden gebruikt, dus blijft de foto statisch zonder diepte of 3D-effect.</string>
     <string name="glass_stage_depth_blur_fallback">MI-GAN kon de achtergrond niet opschonen, dus wordt in plaats daarvan een vervaagde vulling gebruikt. Diepte en 3D-effect blijven aan.</string>
     <string name="glass_stage_photo_load_failed">Die foto kon niet worden geladen. De vorige foto is ongewijzigd.</string>
+    <string name="glass_stage_video_load_failed">Die video kon niet worden geladen. De vorige achtergrond blijft ongewijzigd.</string>
     <string name="glass_stage_depth_model_cancelled">Download geannuleerd, dus blijft de foto statisch zonder diepte of 3D-effect.</string>
     <string name="lyric_motion_save">Opslaan</string>
     <string name="glass_stage_download_model">Modellen downloaden</string>
