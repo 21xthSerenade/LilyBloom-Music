@@ -453,7 +453,8 @@ internal fun bestOfficialVideoSelection(
                 !candidate.isOfficialSource &&
                 !hasNonMvPackaging(candidate, wanted) &&
                 (candidate.isOfficialMusicVideo ||
-                    isSameChannelMusicVideo(candidate, target, wanted))
+                    isSameChannelMusicVideo(candidate, target, wanted) ||
+                    titleNamesArtist(candidate, target.artist))
         }
     val (verified, unverified) = eligible.partition { it.isOfficialMusicVideo }
     fun isPlain(candidate: Song): Boolean =
