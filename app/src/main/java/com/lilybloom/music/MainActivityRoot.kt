@@ -294,6 +294,6 @@ internal fun LilyBloomAppState.RootBox() {
         )
 
         IdentifySongHost(identifySong, hazeState, viewModel::searchFor)
-        MusicVideoDebugOverlay(Modifier.align(Alignment.TopStart))
+        if (playerRaised) MusicVideoDebugOverlay(Modifier.align(Alignment.TopStart))
     }
 }
