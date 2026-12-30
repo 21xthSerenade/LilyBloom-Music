@@ -296,7 +296,7 @@ internal object GlassGovernor {
             displayManager = null
         }
     }
-    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.40f; 1 -> 0.65f; else -> 1f }
+    fun scaleMultiplier(): Float = when (quality) { 0 -> 0.70f; 1 -> 0.85f; else -> 1f }
     fun dispersion(): Float = when (quality) { 0 -> 0f; 1 -> 0.12f; else -> 0.32f }
     fun specMultiplier(): Float = when (quality) { 0 -> 0f; 1 -> 0.5f; else -> 1f }
 }

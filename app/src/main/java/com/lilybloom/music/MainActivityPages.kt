@@ -111,9 +111,9 @@ internal fun LilyBloomAppState.RootRow() {
                     }
                 }
                 LaunchedEffect(currentListState.isScrollInProgress) {
-                    if (currentListState.isScrollInProgress) {
-                        GlassBackdropActivity.mark()
-                    }
+                    // Mark both edges: the landing frame needs one final
+                    // responsive capture after the scroll settles.
+                    GlassBackdropActivity.mark()
                 }
                 AnimatedContent(
                     targetState = targetDestination,

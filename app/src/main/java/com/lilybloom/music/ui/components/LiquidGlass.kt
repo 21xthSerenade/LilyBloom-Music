@@ -37,14 +37,14 @@ internal const val LENS_MAX_DP = 48f
 internal const val SURFACE_OPACITY = 0.4f
 
 /** Resolution fraction the glass surface records and processes its backdrop at. */
-internal const val GLASS_RESOLUTION_SCALE = 0.12f
+internal const val GLASS_RESOLUTION_SCALE = 0.24f
 
 /** The blur and resolution under [AppSettings.glassPerformance]. */
 internal const val FROST_BLUR_RADIUS_DP = 16f
-internal const val FROST_RESOLUTION_SCALE = 0.10f
+internal const val FROST_RESOLUTION_SCALE = 0.20f
 
 /** The weak-phone tier: same glass, same choices. */
 internal const val WEAK_BLUR_RADIUS_DP = 6f
-internal const val WEAK_RESOLUTION_SCALE = 0.06f
+internal const val WEAK_RESOLUTION_SCALE = 0.15f
 internal const val WEAK_FROST_BLUR_RADIUS_DP = 12f
-internal const val WEAK_FROST_RESOLUTION_SCALE = 0.05f
+internal const val WEAK_FROST_RESOLUTION_SCALE = 0.13f
