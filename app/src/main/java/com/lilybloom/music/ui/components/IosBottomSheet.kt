@@ -40,6 +40,8 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import kotlin.math.abs
@@ -194,5 +196,27 @@ fun IosBottomSheet(
                 content { after -> dismissSheet(after = after) }
             }
         }
+    }
+}
+
+/** [IosBottomSheet] in its own window, above global chrome such as the mini player. */
+@Composable
+fun IosBottomSheetDialog(
+    onDismiss: () -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.background,
+    content: @Composable (dismiss: (after: () -> Unit) -> Unit) -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        IosBottomSheet(
+            onDismiss = onDismiss,
+            containerColor = containerColor,
+            content = content,
+        )
     }
 }

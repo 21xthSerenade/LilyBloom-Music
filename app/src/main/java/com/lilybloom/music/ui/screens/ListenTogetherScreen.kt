@@ -23,11 +23,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import com.lilybloom.music.ui.components.IosBottomSheet
+import com.lilybloom.music.ui.components.IosBottomSheetDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,25 +93,43 @@ fun ListenTogetherScreen(
     var nickname by remember { mutableStateOf(ListenTogether.nickname()) }
     var pendingServerSwitchInvite by remember { mutableStateOf<Pair<String, String>?>(null) }
     var sheet by remember { mutableStateOf<PartySheet?>(null) }
+    var overlayGeneration by remember { mutableIntStateOf(0) }
+
+    fun closeSheet() {
+        overlayGeneration++
+        sheet = null
+        failure = null
+        busy = false
+    }
 
     var sheetDismiss by remember { mutableStateOf<((() -> Unit) -> Unit)?>(null) }
 
     /** Hands the create sheet over to the invite sheet, with the party page visible in between. */
     val showInviteAfterCreate: () -> Unit = {
+        val createdCode = ListenTogether.state.value.code
+        val generation = overlayGeneration
         val dismiss = sheetDismiss
-        if (dismiss == null) {
-            sheet = null
+        val openInvite = {
             scope.launch {
                 delay(INVITE_SHEET_DELAY_MS)
-                if (sheet == null) sheet = PartySheet.Invite
-            }
-        } else {
-            dismiss {
-                scope.launch {
-                    delay(INVITE_SHEET_DELAY_MS)
-                    if (sheet == null) sheet = PartySheet.Invite
+                val current = ListenTogether.state.value
+                if (
+                    generation == overlayGeneration &&
+                    sheet == null &&
+                    pendingServerSwitchInvite == null &&
+                    current.inParty &&
+                    createdCode != null &&
+                    current.code.equals(createdCode, ignoreCase = true)
+                ) {
+                    sheet = PartySheet.Invite
                 }
             }
+        }
+        if (dismiss == null) {
+            sheet = null
+            openInvite()
+        } else {
+            dismiss { openInvite() }
         }
     }
 
@@ -137,13 +156,17 @@ fun ListenTogetherScreen(
 
     /** Looks a party up and puts its faces on screen, rather than joining it. */
     val openPartyPreview: (String, String?) -> Unit = { previewCode, previewServer ->
+        val generation = overlayGeneration
         busy = true
         failure = null
         scope.launch {
-            ListenTogether.previewParty(previewCode, previewServer)
-                .onSuccess { sheet = PartySheet.Confirm(it, previewServer) }
-                .onFailure { failure = it.message }
-            busy = false
+            val result = ListenTogether.previewParty(previewCode, previewServer)
+            if (generation == overlayGeneration && pendingServerSwitchInvite == null) {
+                result
+                    .onSuccess { sheet = PartySheet.Confirm(it, previewServer) }
+                    .onFailure { failure = it.message }
+                busy = false
+            }
         }
     }
 
@@ -183,6 +206,12 @@ fun ListenTogetherScreen(
         }
     }
 
+    LaunchedEffect(state.inParty, state.code) {
+        if (sheet == PartySheet.Invite && (!state.inParty || state.code.isNullOrBlank())) {
+            closeSheet()
+        }
+    }
+
     LaunchedEffect(inviteCode, inviteServer, signedIn) {
         val code = inviteCode ?: return@LaunchedEffect
         if (!signedIn || busy) return@LaunchedEffect
@@ -209,7 +238,7 @@ fun ListenTogetherScreen(
         onInviteHandled()
     }
 
-    pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
+    pendingServerSwitchInvite?.takeIf { sheet == null }?.let { (codeToJoin, serverToSet) ->
         val isSwitchToOfficial = serverToSet.isBlank()
         IosAlertDialog(
             onDismissRequest = {
@@ -274,12 +303,9 @@ fun ListenTogetherScreen(
     }
 
     sheet?.let { open ->
-        if (open == PartySheet.Invite) {
-            IosBottomSheet(
-                onDismiss = {
-                    sheet = null
-                    failure = null
-                },
+        if (open == PartySheet.Invite && state.inParty && !state.code.isNullOrBlank()) {
+            IosBottomSheetDialog(
+                onDismiss = { closeSheet() },
                 containerColor = MaterialTheme.colorScheme.background,
             ) { dismiss ->
                 SideEffect { sheetDismiss = dismiss }
@@ -297,17 +323,14 @@ fun ListenTogetherScreen(
                     },
                 )
             }
-        } else {
+        } else if (open != PartySheet.Invite) {
             // Create/join are centered popup windows, above the mini
             // player and bottom bar, on the opaque frosted popup card.
             // The custom-server editor is mounted elsewhere and is
             // deliberately not part of this change.
             SideEffect { sheetDismiss = null }
             IosAlertPopup(
-                onDismiss = {
-                    sheet = null
-                    failure = null
-                },
+                onDismiss = { closeSheet() },
                 widthFraction = 0.92f,
             ) {
                 Column(
@@ -328,13 +351,17 @@ fun ListenTogetherScreen(
                             enabled = signedIn && ListenTogether.hasServer,
                             error = failure,
                             onCreate = {
+                                val generation = overlayGeneration
                                 busy = true
                                 failure = null
                                 scope.launch {
-                                    failure = ListenTogether.createParty(nickname)
+                                    val problem = ListenTogether.createParty(nickname)
                                         .exceptionOrNull()?.message
-                                    busy = false
-                                    if (failure == null) showInviteAfterCreate()
+                                    if (generation == overlayGeneration && sheet == PartySheet.Create) {
+                                        failure = problem
+                                        busy = false
+                                        if (problem == null) showInviteAfterCreate()
+                                    }
                                 }
                             },
                         )
@@ -396,11 +423,9 @@ fun ListenTogetherScreen(
                             },
                             busy = busy,
                             error = failure,
-                            onDismiss = {
-                                sheet = null
-                                failure = null
-                            },
+                            onDismiss = { closeSheet() },
                             onJoin = {
+                                val generation = overlayGeneration
                                 busy = true
                                 failure = null
                                 scope.launch {
@@ -423,11 +448,13 @@ fun ListenTogetherScreen(
                                         ListenTogether.joinParty(open.preview.code, nickname)
                                             .exceptionOrNull()?.message
                                     }
-                                    failure = problem
-                                    busy = false
-                                    if (problem == null) {
-                                        codeInput = ""
-                                        sheet = null
+                                    if (generation == overlayGeneration && sheet is PartySheet.Confirm) {
+                                        failure = problem
+                                        busy = false
+                                        if (problem == null) {
+                                            codeInput = ""
+                                            sheet = null
+                                        }
                                     }
                                 }
                             },
@@ -449,7 +476,7 @@ fun ListenTogetherScreen(
             typingNames = typingNames,
             onBack = onBack,
             onShareInvite = { sheet = PartySheet.Invite },
-            onLeave = { scope.launch { ListenTogether.leaveParty() } },
+            onLeave = { closeSheet(); scope.launch { ListenTogether.leaveParty() } },
         )
         return
     }
