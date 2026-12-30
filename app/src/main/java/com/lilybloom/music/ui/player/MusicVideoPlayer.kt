@@ -57,8 +57,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
 import kotlin.math.abs
@@ -470,66 +468,31 @@ object MusicVideoEngine {
     }
 
     /**
-     * InnerTubeX's usual ask for the picture, with the visionOS client
-     * ([InnerTubeXResolver.VISIONOS_CLIENT]) as its fallback.
-     *
-     * A fallback that waits for the usual ask to give up starts late: when
-     * every video client is refused, InnerTubeX tries them signed in, then
-     * signed out, then embedded, and that took 16 seconds in a listener's log.
-     * So visionOS starts once the usual ask is [VISIONOS_DELAY_MS] in without a
-     * picture, or as soon as it fails, and the first picture either finds is
-     * shown. An answer that the video has no picture (a catalogue track's still
-     * cover) stands, and visionOS isn't asked again once its link was refused.
+     * VisionOS first: its direct URLs do not carry the PO-token wall that
+     * refuses the usual web/TV profiles after a few megabytes. The usual
+     * InnerTubeX ask remains the fallback when VisionOS finds nothing.
      */
     private suspend fun withVisionOsFallback(
         videoId: String,
         cap: Int,
         skip: Set<String>,
         allowSabr: Boolean = true,
-    ): InnerTubeXResolver.VideoStream? = coroutineScope {
-        val usual = async { attempt { innerTubeXPicture(videoId, cap, skip, allowSabr) } }
-        if (skip.any { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
-            return@coroutineScope usual.await().getOrThrow()
-        }
-        val early = withTimeoutOrNull(VISIONOS_DELAY_MS) { usual.await() }
-        // Found, or found there is none: either way the usual answer stands.
-        if (early?.isSuccess == true) return@coroutineScope early.getOrThrow()
-
-        TrackLog.d(
-            TAG,
-            if (early == null) "video: nothing after ${VISIONOS_DELAY_MS}ms; asking visionOS alongside"
-            else "video: usual clients failed; asking visionOS",
-            about = videoId,
-        )
-        val vision = async {
-            attempt {
+    ): InnerTubeXResolver.VideoStream? {
+        if (skip.none { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
+            val vision = attempt {
                 withContext(Dispatchers.IO) {
                     InnerTubeXResolver.extractVideo(
                         videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT, allowSabr = allowSabr,
                     )
                 }
+            }.getOrNull()
+            if (vision != null) {
+                TrackLog.d(TAG, "video: visionOS found the picture", about = videoId)
+                return vision
             }
+            TrackLog.d(TAG, "video: visionOS found nothing; asking usual clients", about = videoId)
         }
-        val usualFirst = early == null && select {
-            usual.onAwait { true }
-            vision.onAwait { false }
-        }
-        if (usualFirst) {
-            val result = usual.await()
-            if (result.isSuccess) {
-                vision.cancel()
-                return@coroutineScope result.getOrThrow()
-            }
-        }
-        // The usual ask failed, or visionOS answered first.
-        val found = vision.await().getOrNull()
-        if (found != null) {
-            usual.cancel()
-            TrackLog.d(TAG, "video: visionOS found the picture", about = videoId)
-            return@coroutineScope found
-        }
-        // visionOS had nothing: the usual ask's answer is the one to act on.
-        usual.await().getOrThrow()
+        return innerTubeXPicture(videoId, cap, skip, allowSabr)
     }
 
     /** [block]'s outcome, with cancellation still cancelling. */
@@ -800,7 +763,6 @@ val httpClient = Http.client
      * How long the usual picture ask has before visionOS starts beside it.
      * A working one answers in well under a second, PO token included.
      */
-    private const val VISIONOS_DELAY_MS = 2_000L
 
     private val NEWPIPE_REASONS = setOf(
         StreamResolveException.Reason.UNAVAILABLE,
