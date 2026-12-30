@@ -586,7 +586,7 @@ object MusicVideoEngine {
         val cap = capFor(videoId)
         loadedCap = cap
         MusicVideoDebug.update { it.copy(videoId = videoId, cap = cap, state = "resolving", transport = transport) }
-        MusicVideoDebug.event("resolve-start", "videoId=$videoId cap=${cap}p")
+        MusicVideoDebug.event("resolve-start", "videoId=$videoId cap=${cap}p held=${_quality.value.held} metered=${AppSettings.meteredConnection.value}")
         loadJob = scope.launch {
             val stream = try {
 resolve(videoId, cap, allowSabr = false)
