@@ -2431,12 +2431,12 @@ private fun InviteQrDialog(link: String, onDismiss: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(GuessInk.copy(alpha = 0.62f))
+            .background(GuessInk.copy(alpha = 0.78f))
             .clickable(onClick = onDismiss)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        GuessPanel(Modifier.fillMaxWidth()) {
+        GuessPanel(Modifier.fillMaxWidth(), opaque = true) {
             Column(
                 Modifier.padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

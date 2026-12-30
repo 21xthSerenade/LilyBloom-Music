@@ -377,13 +377,14 @@ internal fun GuessTitle(kicker: String, title: String, subtitle: String? = null)
 internal fun GuessPanel(
     modifier: Modifier = Modifier,
     glare: Boolean = false,
+    opaque: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = LocalGuessPalette.current
     Box(
         modifier
             .clip(RoundedCornerShape(24.dp))
-            .background(palette.panel)
+            .background(if (opaque) palette.panel.copy(alpha = 1f) else palette.panel)
             .border(1.dp, palette.border, RoundedCornerShape(24.dp)),
     ) {
         content()
