@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +68,12 @@ fun GlassNavBar(
     val standaloneIndex = tabs.lastIndex
 
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape, mode = LiquidGlassMaterialMode.BLURRED, reach = LiquidGlassReach.BACKDROP_BLUR) }
+    val maskSurface: @Composable () -> Modifier = {
+        Modifier.lightweightLiquidGlass(
+            shape = pillShape,
+            fallbackColor = MaterialTheme.colorScheme.surface,
+        )
+    }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,
@@ -118,7 +125,7 @@ fun GlassNavBar(
                     dock = dock,
                     pull = pull,
                     modifier = accessoryModifier.fillMaxWidth(),
-                    pillSurface = glassSurface,
+                    pillSurface = maskSurface,
                     autoMixArtwork = autoMixArtwork,
                 )
             }
