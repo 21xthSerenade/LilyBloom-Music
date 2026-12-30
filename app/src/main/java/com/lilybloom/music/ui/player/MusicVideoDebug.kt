@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,9 +30,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -145,13 +143,9 @@ internal fun MusicVideoDebugOverlay(modifier: Modifier = Modifier) {
         }
     }
 
-    Popup(
-        alignment = Alignment.TopStart,
-        offset = IntOffset(offsetX.roundToInt(), offsetY.roundToInt()),
-        properties = PopupProperties(focusable = false, dismissOnClickOutside = false),
-    ) {
     Box(
         modifier
+            .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
             .widthIn(max = 340.dp)
             .background(Color.Black.copy(alpha = 0.82f), RoundedCornerShape(14.dp))
             .padding(10.dp),
@@ -204,4 +198,3 @@ internal fun MusicVideoDebugOverlay(modifier: Modifier = Modifier) {
         }
     }
 }
-    }
