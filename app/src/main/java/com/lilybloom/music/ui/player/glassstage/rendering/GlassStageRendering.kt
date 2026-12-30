@@ -479,7 +479,7 @@ internal fun Modifier.glassStageSurface(
         return background(fallback, shape).border(1.dp, rim, shape)
     }
     val tint = if (light) {
-        Color.White.copy(alpha = if (nested) 0.75f else 0.65f)
+        Color.White.copy(alpha = if (nested) 0.80f else 0.70f)
     } else {
         Color.Black.copy(alpha = if (nested) 0.60f else 0.50f)
     }
