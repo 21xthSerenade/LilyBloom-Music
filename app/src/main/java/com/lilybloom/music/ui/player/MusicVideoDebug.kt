@@ -175,7 +175,8 @@ internal fun MusicVideoDebugOverlay(modifier: Modifier = Modifier) {
             }
             if (!minimized) {
                 val lines = listOf(
-                    "state=${snapshot.state} profile=${snapshot.profile ?: "-"}",
+                    "state=${snapshot.state} transport=${snapshot.transport}",
+                    "profile=${snapshot.profile ?: "-"}",
                     "cap=${snapshot.cap}p active=${snapshot.activeHeight ?: "-"}p",
                     "audio=${snapshot.audioPositionMs / 1000}s video=${snapshot.videoPositionMs / 1000}s drift=${snapshot.driftMs}ms",
                     "buffer=${snapshot.bufferedAheadMs / 1000}s bw=${snapshot.bandwidthBps / 1000}kbps",
