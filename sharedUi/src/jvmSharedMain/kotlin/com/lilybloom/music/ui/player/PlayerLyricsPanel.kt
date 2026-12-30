@@ -39,6 +39,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.sharedui.resources.*
@@ -82,6 +83,8 @@ internal fun LyricsPanel(
     /** Holds the sung line in the middle of the panel rather than at its top. */
     centerFocus: Boolean = false,
     focusFraction: Float = 0.5f,
+    /** Extra room above the sung line when it rests near the top. */
+    focusTopOffset: Dp = 0.dp,
     /** Room panel: smaller type, theme colours, no horizontal bleed. */
     compact: Boolean = false,
     /** Portrait/full and Classic opt in; Listen Together/TV stay identity. */
@@ -180,9 +183,10 @@ internal fun LyricsPanel(
     }
     var placed by remember(trackKey) { mutableStateOf(false) }
     val centered = centerFocus && isSynced
+    val density = LocalDensity.current
     val focusOffset: (Int) -> Int = { size ->
         if (!centered) {
-            0
+            with(density) { focusTopOffset.roundToPx() }
         } else {
             val info = listState.layoutInfo
             (info.viewportStartOffset + (info.viewportEndOffset - info.viewportStartOffset) * focusFraction).toInt() - size / 2
@@ -260,7 +264,7 @@ internal fun LyricsPanel(
             top = if (centered) {
                 with(LocalDensity.current) { viewportHeight.toDp() } * focusFraction
             } else {
-                40.dp - GLOW_ROOM
+                40.dp - GLOW_ROOM + focusTopOffset
             },
             bottom = with(LocalDensity.current) { viewportHeight.toDp() } * 0.8f,
             start = if (compact) 20.dp else PLAYER_GUTTER - GLOW_ROOM,
