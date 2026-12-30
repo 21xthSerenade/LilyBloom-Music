@@ -2580,6 +2580,8 @@
     <string name="glass_stage_cover">封面</string>
     <string name="glass_stage_own_photo">照片</string>
     <string name="glass_stage_remove_photo">移除照片</string>
+    <string name="glass_stage_video_background">Glass Stage 视频背景</string>
+    <string name="glass_stage_video_background_subtitle">在 Glass Stage 后方使用当前 MV，其次使用 Canvas</string>
     <string name="glass_stage_change_video">更换视频</string>
     <string name="glass_stage_remove_video">移除视频</string>
     <string name="glass_stage_depth_effect">景深效果</string>

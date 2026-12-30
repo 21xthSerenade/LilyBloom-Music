@@ -2639,6 +2639,8 @@
     <string name="glass_stage_cover">Pochette</string>
     <string name="glass_stage_own_photo">Photo</string>
     <string name="glass_stage_remove_photo">Retirer la photo</string>
+    <string name="glass_stage_video_background">Arrière-plan vidéo Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">Utiliser le clip actuel, puis Canvas, derrière Glass Stage</string>
     <string name="glass_stage_change_video">Changer de vidéo</string>
     <string name="glass_stage_remove_video">Retirer la vidéo</string>
     <string name="glass_stage_depth_effect">Effet de profondeur</string>

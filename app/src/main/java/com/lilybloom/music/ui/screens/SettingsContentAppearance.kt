@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -371,6 +372,25 @@ internal fun SettingsContentAppearanceSections(
                     )
                 },
                 onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
+            )
+        }
+        val glassStageVideoBackground by
+            AppSettings.glassStageVideoBackground.collectAsStateWithLifecycle()
+        val glassStageVideoTitle = stringResource(R.string.glass_stage_video_background)
+        row(glassStageVideoTitle, "glass stage", "video", "canvas", "background") {
+            SettingsRow(
+                icon = SfIcons.AutoAwesome,
+                title = glassStageVideoTitle,
+                subtitle = stringResource(R.string.glass_stage_video_background_subtitle),
+                trailing = {
+                    IosSwitch(
+                        checked = glassStageVideoBackground,
+                        onCheckedChange = AppSettings::setGlassStageVideoBackground,
+                    )
+                },
+                onClick = {
+                    AppSettings.setGlassStageVideoBackground(!glassStageVideoBackground)
+                },
             )
         }
         if (liquidGlass && liquidGlassSupported) {

@@ -60,6 +60,9 @@ internal object AppSettingsState {
     /** Frosts the glass instead of refracting it. */
     val glassPerformance = MutableStateFlow(false)
 
+    /** Glass Stage background from the current MV, then Canvas. */
+    val glassStageVideoBackground = MutableStateFlow(false)
+
     /** Blurs what scrolls under the status bar and the top controls. */
     val progressiveBlur = MutableStateFlow(false)
 

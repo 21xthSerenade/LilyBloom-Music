@@ -2520,6 +2520,8 @@
     <string name="glass_stage_cover">Bìa</string>
     <string name="glass_stage_own_photo">Ảnh</string>
     <string name="glass_stage_remove_photo">Xóa ảnh</string>
+    <string name="glass_stage_video_background">Hình nền video Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">Dùng MV hiện tại, rồi Canvas, phía sau Glass Stage</string>
     <string name="glass_stage_change_video">Đổi video</string>
     <string name="glass_stage_remove_video">Xóa video</string>
     <string name="glass_stage_depth_effect">Hiệu ứng chiều sâu</string>

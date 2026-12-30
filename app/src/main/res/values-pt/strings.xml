@@ -2643,6 +2643,8 @@
     <string name="glass_stage_cover">Capa</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Remover foto</string>
+    <string name="glass_stage_video_background">Fundo de vídeo do Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">Use o videoclipe atual e depois o Canvas atrás do Glass Stage</string>
     <string name="glass_stage_change_video">Alterar vídeo</string>
     <string name="glass_stage_remove_video">Remover vídeo</string>
     <string name="glass_stage_depth_effect">Efeito de profundidade</string>

@@ -2675,6 +2675,8 @@
     <string name="glass_stage_cover">Okładka</string>
     <string name="glass_stage_own_photo">Zdjęcie</string>
     <string name="glass_stage_remove_photo">Usuń zdjęcie</string>
+    <string name="glass_stage_video_background">Tło wideo Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">Użyj bieżącego teledysku, a potem Canvas za Glass Stage</string>
     <string name="glass_stage_change_video">Zmień wideo</string>
     <string name="glass_stage_remove_video">Usuń wideo</string>
     <string name="glass_stage_depth_effect">Efekt głębi</string>

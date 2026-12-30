@@ -42,6 +42,7 @@ import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import android.widget.Toast
 import com.lilybloom.music.playback.MusicOnlyPlayback
+import com.lilybloom.music.data.settings.AppSettings
 
 /** Glass Stage's own artwork cache namespace; never the player's key. */
 
@@ -100,7 +101,11 @@ internal fun GlassStageArtwork(
             // video shows artwork, never a loading spinner for a frame
             // that is not allowed to come.
             val pictureAllowed = !isVideo || MusicOnlyPlayback.showsPicture(videoId)
-            if (isVideo && pictureAllowed && videoId !in videoUnavailable) {
+            val backgroundOwnsVideo by
+                AppSettings.glassStageVideoBackground.collectAsStateWithLifecycle()
+            if (isVideo && pictureAllowed && videoId !in videoUnavailable &&
+                !backgroundOwnsVideo
+            ) {
                 AndroidMusicVideo(
                     videoId = videoId,
                     fit = false,
@@ -115,7 +120,7 @@ internal fun GlassStageArtwork(
                 )
             })
             val videoLoading = isVideo && pictureAllowed && !shownVideo &&
-                videoId !in videoUnavailable
+                videoId !in videoUnavailable && !backgroundOwnsVideo
             if (versionPending || videoLoading) {
                 Box(
                     Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)),

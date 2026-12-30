@@ -2683,6 +2683,8 @@
     <string name="glass_stage_cover">Обложка</string>
     <string name="glass_stage_own_photo">Фото</string>
     <string name="glass_stage_remove_photo">Удалить фото</string>
+    <string name="glass_stage_video_background">Видефон Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">Использовать текущий клип, затем Canvas, за Glass Stage</string>
     <string name="glass_stage_change_video">Изменить видео</string>
     <string name="glass_stage_remove_video">Удалить видео</string>
     <string name="glass_stage_depth_effect">Эффект глубины</string>

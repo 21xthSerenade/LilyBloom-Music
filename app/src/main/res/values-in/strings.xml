@@ -2590,6 +2590,8 @@
     <string name="glass_stage_cover">Sampul</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Hapus foto</string>
+    <string name="glass_stage_video_background">Background video Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">Pakai MV saat ini, lalu Canvas, di belakang Glass Stage</string>
     <string name="glass_stage_change_video">Ganti video</string>
     <string name="glass_stage_remove_video">Hapus video</string>
     <string name="glass_stage_depth_effect">Efek kedalaman</string>

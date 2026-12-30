@@ -2598,6 +2598,8 @@
     <string name="glass_stage_cover">カバー</string>
     <string name="glass_stage_own_photo">写真</string>
     <string name="glass_stage_remove_photo">写真を削除</string>
+    <string name="glass_stage_video_background">Glass Stage ビデオ背景</string>
+    <string name="glass_stage_video_background_subtitle">Glass Stage の背景に現在のMV、次にCanvasを使用</string>
     <string name="glass_stage_change_video">ビデオを変更</string>
     <string name="glass_stage_remove_video">ビデオを削除</string>
     <string name="glass_stage_depth_effect">奥行き効果</string>

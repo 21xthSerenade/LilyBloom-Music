@@ -2507,6 +2507,8 @@
     <string name="glass_stage_cover">غلاف</string>
     <string name="glass_stage_own_photo">صورة</string>
     <string name="glass_stage_remove_photo">إزالة الصورة</string>
+    <string name="glass_stage_video_background">خلفية فيديو Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">استخدم الفيديو الموسيقي الحالي، ثم Canvas، خلف Glass Stage</string>
     <string name="glass_stage_change_video">تغيير الفيديو</string>
     <string name="glass_stage_remove_video">إزالة الفيديو</string>
     <string name="glass_stage_depth_effect">تأثير العمق</string>

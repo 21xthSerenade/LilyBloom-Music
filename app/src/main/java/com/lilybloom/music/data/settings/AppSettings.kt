@@ -278,6 +278,7 @@ object AppSettings : AppSettingsActions {
     val disableBlendEffects get() = AppSettingsState.disableBlendEffects
     val liquidGlass get() = AppSettingsState.liquidGlass
     val glassPerformance get() = AppSettingsState.glassPerformance
+    val glassStageVideoBackground get() = AppSettingsState.glassStageVideoBackground
     val progressiveBlur get() = AppSettingsState.progressiveBlur
     val lyricsBlur get() = AppSettingsState.lyricsBlur
     val lyricsOffsetMs get() = AppSettingsState.lyricsOffsetMs

@@ -2586,6 +2586,8 @@
     <string name="glass_stage_cover">ปก</string>
     <string name="glass_stage_own_photo">รูปภาพ</string>
     <string name="glass_stage_remove_photo">ลบรูป</string>
+    <string name="glass_stage_video_background">พื้นหลังวิดีโอ Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">ใช้ MV ปัจจุบัน แล้วจึงใช้ Canvas ด้านหลัง Glass Stage</string>
     <string name="glass_stage_change_video">เปลี่ยนวิดีโอ</string>
     <string name="glass_stage_remove_video">ลบวิดีโอ</string>
     <string name="glass_stage_depth_effect">เอฟเฟกต์ความลึก</string>

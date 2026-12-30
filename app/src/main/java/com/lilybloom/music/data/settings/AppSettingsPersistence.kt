@@ -251,6 +251,8 @@ internal fun AppSettings.readAll() {
     disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
     liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
     glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
+    glassStageVideoBackground.value =
+        prefs.getBoolean(KEY_GLASS_STAGE_VIDEO_BACKGROUND, false)
     progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
     lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
     lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)

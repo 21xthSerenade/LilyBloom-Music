@@ -2609,6 +2609,8 @@
     <string name="glass_stage_cover">कवर</string>
     <string name="glass_stage_own_photo">फ़ोटो</string>
     <string name="glass_stage_remove_photo">फ़ोटो हटाएँ</string>
+    <string name="glass_stage_video_background">Glass Stage वीडियो पृष्ठभूमि</string>
+    <string name="glass_stage_video_background_subtitle">Glass Stage के पीछे वर्तमान म्यूज़िक वीडियो, फिर Canvas का उपयोग करें</string>
     <string name="glass_stage_change_video">वीडियो बदलें</string>
     <string name="glass_stage_remove_video">वीडियो हटाएँ</string>
     <string name="glass_stage_depth_effect">गहराई प्रभाव</string>

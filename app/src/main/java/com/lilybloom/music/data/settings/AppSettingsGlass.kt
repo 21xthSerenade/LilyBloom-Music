@@ -82,3 +82,9 @@ internal fun AppSettings.setPerformanceRefreshRateImpl(value: Int) {
     performanceRefreshRate.value = normalized
     prefs.edit().putInt(KEY_PERFORMANCE_REFRESH_RATE, normalized).apply()
 }
+
+
+internal fun AppSettings.setGlassStageVideoBackgroundImpl(value: Boolean) {
+    glassStageVideoBackground.value = value
+    prefs.edit().putBoolean(KEY_GLASS_STAGE_VIDEO_BACKGROUND, value).apply()
+}

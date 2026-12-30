@@ -2452,6 +2452,8 @@
     <string name="glass_stage_cover">Omslag</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Ta bort foto</string>
+    <string name="glass_stage_video_background">Glass Stage-videobakgrund</string>
+    <string name="glass_stage_video_background_subtitle">Använd den aktuella musikvideon och sedan Canvas bakom Glass Stage</string>
     <string name="glass_stage_change_video">Ändra video</string>
     <string name="glass_stage_remove_video">Ta bort video</string>
     <string name="glass_stage_depth_effect">Djupeffekt</string>

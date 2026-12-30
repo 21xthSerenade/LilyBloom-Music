@@ -2566,6 +2566,8 @@
     <string name="glass_stage_cover">Kapak</string>
     <string name="glass_stage_own_photo">Fotoğraf</string>
     <string name="glass_stage_remove_photo">Fotoğrafı kaldır</string>
+    <string name="glass_stage_video_background">Glass Stage video arka planı</string>
+    <string name="glass_stage_video_background_subtitle">Glass Stage arkasında önce geçerli müzik videosunu, sonra Canvas kullan</string>
     <string name="glass_stage_change_video">Videoyu değiştir</string>
     <string name="glass_stage_remove_video">Videoyu kaldır</string>
     <string name="glass_stage_depth_effect">Derinlik efekti</string>

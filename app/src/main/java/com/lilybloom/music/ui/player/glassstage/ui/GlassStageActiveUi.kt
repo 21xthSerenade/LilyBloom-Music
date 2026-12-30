@@ -126,6 +126,7 @@ internal fun GlassStageActive(
         ) {
             GlassStageBase(song, photo, usePhoto, depthOn, tilt, useVideo) { onCoverReady() }
         }
+        GlassStageDynamicBackground(song, isVideo, tilt)
         CompositionLocalProvider(LocalAppBackdrop provides backdrop, LocalLiquidGlassStaticCache provides true) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()

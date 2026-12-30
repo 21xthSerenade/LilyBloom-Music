@@ -2444,6 +2444,8 @@
     <string name="glass_stage_cover">커버</string>
     <string name="glass_stage_own_photo">사진</string>
     <string name="glass_stage_remove_photo">사진 삭제</string>
+    <string name="glass_stage_video_background">Glass Stage 동영상 배경</string>
+    <string name="glass_stage_video_background_subtitle">Glass Stage 뒤에 현재 뮤직비디오, 그다음 Canvas 사용</string>
     <string name="glass_stage_change_video">동영상 변경</string>
     <string name="glass_stage_remove_video">동영상 제거</string>
     <string name="glass_stage_depth_effect">깊이 효과</string>

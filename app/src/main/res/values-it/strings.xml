@@ -2577,6 +2577,8 @@
     <string name="glass_stage_cover">Copertina</string>
     <string name="glass_stage_own_photo">Foto</string>
     <string name="glass_stage_remove_photo">Rimuovi foto</string>
+    <string name="glass_stage_video_background">Sfondo video Glass Stage</string>
+    <string name="glass_stage_video_background_subtitle">Usa il video musicale corrente, poi Canvas, dietro Glass Stage</string>
     <string name="glass_stage_change_video">Cambia video</string>
     <string name="glass_stage_remove_video">Rimuovi video</string>
     <string name="glass_stage_depth_effect">Effetto profondità</string>
