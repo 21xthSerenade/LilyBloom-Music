@@ -81,6 +81,7 @@ fun MotionLyricLine(
     modifier: Modifier = Modifier,
     mapping: LyricTimelineMapping = LyricTimelineMapping.Identity,
     speed: Float = 1f,
+    centered: Boolean = false,
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     fun lyricPosition(rawMs: Long): Long = lyricWordPositionMs(
@@ -115,6 +116,7 @@ fun MotionLyricLine(
         maxLines = 3,
         overflow = TextOverflow.Visible,
         nextLineStartMs = nextLineStartMs,
+        centered = centered,
         completeSweepTail = true,
     )
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,7 @@ internal fun SweptLyricLine(
     feather: Boolean = false,
     rise: Boolean = true,
     alignEnd: Boolean = false,
+    centered: Boolean = false,
     laneLocked: Boolean = false,
     translationProgress: State<Float>? = null,
     /** What the words are set in — see [PanelVoice] for which lines differ. */
@@ -93,14 +95,15 @@ internal fun SweptLyricLine(
             line.copy(words = syntheticLyricWords(line.text, line.timeMs, end))
         }
     }
-    val effectiveStyle = remember(style, motionStyle) {
+    val alignedStyle = if (centered) style.copy(textAlign = TextAlign.Center) else style
+    val effectiveStyle = remember(alignedStyle, motionStyle) {
         if (motionStyle == LyricMotionStyle.CodeEditor) {
-            style.copy(
+            alignedStyle.copy(
                 fontFamily = FontFamily.Monospace,
-                fontSize = style.fontSize * 0.88f,
+                fontSize = alignedStyle.fontSize * 0.88f,
             )
         } else {
-            style
+            alignedStyle
         }
     }
     val displayText: AnnotatedString = remember(effectiveLine, motionStyle) {
@@ -282,7 +285,11 @@ internal fun SweptLyricLine(
     Box(
         modifier.lyricParticles(layout, translationProgress, glowRoom)
             .then(motionOverlay),
-        contentAlignment = if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft,
+        contentAlignment = when {
+            centered -> AbsoluteAlignment.TopCenter
+            right -> AbsoluteAlignment.TopRight
+            else -> AbsoluteAlignment.TopLeft
+        },
     ) {
         Text(
             text = displayText,

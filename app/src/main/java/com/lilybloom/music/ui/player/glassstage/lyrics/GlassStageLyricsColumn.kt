@@ -84,6 +84,7 @@ internal fun GlassStageCurrentLyricLine(
         modifier = Modifier.fillMaxWidth(),
         mapping = mapping,
         speed = speed,
+        centered = true,
     )
 }
 
