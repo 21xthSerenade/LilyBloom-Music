@@ -207,12 +207,15 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
     var target by targetState
     LaunchedEffect(enabled, foreground) {
         if (!enabled || !foreground) return@LaunchedEffect
-        var lastMs = withFrameMillis { it }
+        // Strict 60 fps pacing: one tilt update per 16.67 ms deadline,
+        // never a catch-up burst after a late frame.
+        val frameNanos = 1_000_000_000L / 60L
+        val alpha = 1f - kotlin.math.exp(-(1f / 60f) * 14f)
+        var deadline = withFrameNanos { it } + frameNanos
         while (true) {
-            val nowMs = withFrameMillis { it }
-            val dt = (nowMs - lastMs).coerceIn(1L, 50L) / 1000f
-            lastMs = nowMs
-            val alpha = 1f - kotlin.math.exp(-dt * 14f)
+            val now = withFrameNanos { it }
+            if (now < deadline) continue
+            deadline = if (now - deadline >= frameNanos) now + frameNanos else deadline + frameNanos
             val next = Offset(
                 tilt.x + (target.x - tilt.x) * alpha,
                 tilt.y + (target.y - tilt.y) * alpha,
@@ -293,7 +296,7 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
         if (manager != null && sensor != null) {
-            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+            manager.registerListener(listener, sensor, 1_000_000 / 60, 0)
         }
         onDispose {
             manager?.unregisterListener(listener)
