@@ -529,7 +529,15 @@ object MusicVideoEngine {
     private fun load(videoId: String, transport: String = "direct-range") {
         diagnose(videoId, "load", "surface-driven")
         MusicVideoDebug.event("load", "videoId=$videoId")
-        unload()
+        // Refreshing the same picture keeps its buffered frames playing
+        // while the replacement URL resolves; only a new picture unloads.
+        if (loadedId == videoId) {
+            loadJob?.cancel()
+            loadJob = null
+            startSync()
+        } else {
+            unload()
+        }
         loadedId = videoId
         loadedTransport = transport
         val cap = capFor(videoId)
@@ -554,7 +562,7 @@ resolve(videoId, cap, allowSabr = false)
                     }
                 }
                 if (loadedId != videoId) return@launch
-                loadedId = null
+                unload()
                 // Settled until something changes it: the age gate by a sign-in
                 // (which clears [noPicture]), the rest not at all. A network
                 // failure is asked again on the next surface or track change.
@@ -564,7 +572,7 @@ resolve(videoId, cap, allowSabr = false)
                 // Not remembered as pictureless: the next surface or track
                 // change asks again.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
-                if (loadedId == videoId) loadedId = null
+                if (loadedId == videoId) unload()
                 return@launch
             }
             if (loadedId != videoId) return@launch
@@ -572,7 +580,7 @@ resolve(videoId, cap, allowSabr = false)
             if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
                 markNoPicture(videoId)
                 diagnose(videoId, "no-picture", "stream=${stream != null} aspect=${stream?.aspect}")
-                loadedId = null
+                unload()
                 return@launch
             }
             val exo = player ?: return@launch
