@@ -83,6 +83,17 @@ internal fun PartyChat(
     var lastTypingAtMs by remember { mutableLongStateOf(0L) }
     var emojiOpen by remember { mutableStateOf(false) }
     var pendingImage by remember { mutableStateOf<String?>(null) }
+    var chatCooldownUntilMs by remember { mutableLongStateOf(0L) }
+    var chatCooldownNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val chatCooldownSeconds = ((chatCooldownUntilMs - chatCooldownNowMs + 999L) / 1000L)
+        .coerceIn(0L, 5L).toInt()
+    LaunchedEffect(chatCooldownUntilMs) {
+        while (System.currentTimeMillis() < chatCooldownUntilMs) {
+            chatCooldownNowMs = System.currentTimeMillis()
+            delay(100L)
+        }
+        chatCooldownNowMs = System.currentTimeMillis()
+    }
     // Popup windows (message menu, custom emoji dialog, image viewer) take
     // window focus and hand it back on dismiss; if the composer still holds
     // focus from an earlier tap, the IME resurrects with it, so reacting or
@@ -453,26 +464,38 @@ internal fun PartyChat(
                         draft = ""
                         replyTo = null
                         pendingImage = null
+                        chatCooldownUntilMs = System.currentTimeMillis() + 5_000L
                     },
-                    enabled = (draft.isNotBlank() || pendingImage != null) && !muted,
+                    enabled = (draft.isNotBlank() || pendingImage != null) && !muted &&
+                        chatCooldownSeconds == 0,
                     modifier = Modifier.size(44.dp).clip(CircleShape).background(
-                        if ((draft.isNotBlank() || pendingImage != null) && !muted) {
+                        if ((draft.isNotBlank() || pendingImage != null) && !muted &&
+                            chatCooldownSeconds == 0
+                        ) {
                             MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant
                         },
                     ),
                 ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = stringResource(R.string.listen_together_chat_send),
-                        tint = if ((draft.isNotBlank() || pendingImage != null) && !muted) {
-                            MaterialTheme.colorScheme.surface
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.size(20.dp),
-                    )
+                    if (chatCooldownSeconds > 0) {
+                        Text(
+                            text = chatCooldownSeconds.toString(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    } else {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = stringResource(R.string.listen_together_chat_send),
+                            tint = if ((draft.isNotBlank() || pendingImage != null) && !muted) {
+                                MaterialTheme.colorScheme.surface
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
             if (emojiOpen && !muted) {

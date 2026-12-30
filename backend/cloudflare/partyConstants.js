@@ -9,6 +9,7 @@ export const PARTY_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 export const CONTROL_RATE = 25;
 export const FRAME_RATE = 30;
 export const CHAT_RATE = 5;
+export const CHAT_COOLDOWN_MS = 5000;
 export const CHAT_HISTORY_LIMIT = 300;
 export const MAX_UPCOMING_QUEUE = 25;
 // Zero means no member limit. The official LilyBloom deployment sets

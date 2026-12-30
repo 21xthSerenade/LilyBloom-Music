@@ -2,6 +2,7 @@
 
 import {
   CHAT_RATE,
+  CHAT_COOLDOWN_MS,
   CHAT_HISTORY_LIMIT,
   nowMs,
   randomHex,
@@ -97,6 +98,15 @@ export function sendChat(room, member, frame) {
       throw new PartyError(404, "chat_not_found", "The message being replied to is no longer in this room.");
     }
   }
+  const now = nowMs();
+  const retryAfterMs = (member.lastChatAtMs || 0) + CHAT_COOLDOWN_MS - now;
+  if (retryAfterMs > 0) {
+    throw new PartyError(
+      429,
+      "chat_cooldown",
+      `Wait ${Math.ceil(retryAfterMs / 1000)} seconds before sending another chat message.`,
+    );
+  }
   if (!room.spendBudget(member.memberId, "chat", CHAT_RATE)) {
     throw new PartyError(429, "chat_rate_limited", "Too many chat messages at once.");
   }
@@ -106,7 +116,7 @@ export function sendChat(room, member, frame) {
     memberId: member.memberId,
     displayName: member.displayName,
     text,
-    atMs: nowMs(),
+    atMs: now,
     deleted: false,
     reactions: {},
   };
@@ -114,6 +124,7 @@ export function sendChat(room, member, frame) {
   if (avatarUrl) message.avatarUrl = avatarUrl;
   if (image) message.image = image;
   if (replyToId) message.replyToId = replyToId;
+  member.lastChatAtMs = now;
   room.state.chatMessages.push(message);
   if (room.state.chatMessages.length > CHAT_HISTORY_LIMIT) {
     room.state.chatMessages = room.state.chatMessages.slice(-CHAT_HISTORY_LIMIT);
