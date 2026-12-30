@@ -80,9 +80,9 @@ internal object GlassLight : SensorEventListener {
         }
         val len = sqrt(tx * tx + ty * ty).coerceAtLeast(1e-4f)
         val publishIntervalMs = when (GlassGovernor.quality) {
-            0 -> 100L
-            1 -> 80L
-            else -> 66L
+            0 -> 200L
+            1 -> 160L
+            else -> 132L
         }
         tiltFilter.onSample(
             targetX = tx / len,

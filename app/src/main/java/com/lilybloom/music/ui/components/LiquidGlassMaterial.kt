@@ -191,7 +191,7 @@ fun Modifier.liquidGlass(
         if (pressLensActive) LiquidGlassLensClaims.claim(lensOwner)
         onDispose { LiquidGlassLensClaims.release(lensOwner) }
     }
-    val effectiveMode = LiquidGlassMaterialPolicy.resolve(
+    val resolvedMode = LiquidGlassMaterialPolicy.resolve(
         requested = mode,
         reach = reach,
         glassEnabled = LocalLiquidGlassEnabled.current,
@@ -204,6 +204,14 @@ fun Modifier.liquidGlass(
         pressLensClaimedByOther = pressLensActive &&
             LiquidGlassLensClaims.claimedByOther(lensOwner),
     )
+    // Full lens is a touch effect; idle glass keeps the cheaper edge.
+    val effectiveMode = if (
+        resolvedMode == LiquidGlassMaterialMode.FULL_LENS && press <= 0.01f
+    ) {
+        LiquidGlassMaterialMode.LIGHT_LENS
+    } else {
+        resolvedMode
+    }
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val liveExport = LocalGlassLiveExport.current && exportedBackdrop != null

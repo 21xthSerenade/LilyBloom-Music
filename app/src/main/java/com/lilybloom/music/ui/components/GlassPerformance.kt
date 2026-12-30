@@ -87,13 +87,13 @@ internal fun visualPerformancePolicy(
     // it; recording the whole page faster than that is wasted work.
     return when (quality) {
         VisualQuality.High -> VisualPerformancePolicy(
-            quality, 1f, 1f, 1f, 160L, true, 16L,
+            quality, 1f, 1f, 1f, 320L, true, 32L,
         )
         VisualQuality.Balanced -> VisualPerformancePolicy(
-            quality, 0.7f, 0.6f, 1f, 256L, false, 16L,
+            quality, 0.7f, 0.6f, 1f, 512L, false, 48L,
         )
         VisualQuality.Performance -> VisualPerformancePolicy(
-            quality, 0.45f, 0.35f, 1f, 384L, false, 16L,
+            quality, 0.45f, 0.35f, 1f, 768L, false, 64L,
         )
     }
 }
