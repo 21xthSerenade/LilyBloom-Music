@@ -114,10 +114,6 @@ import com.lilybloom.music.ui.components.iosPressScale
 import com.lilybloom.music.ui.icons.SfIcons
 import com.lilybloom.music.ui.poster.loadPosterPhoto
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -138,7 +134,6 @@ private sealed interface AvatarDraft {
 }
 
 /** The local LilyBloom identity and account switcher, as a bottom sheet. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AccountProfileSelector(
     accounts: List<GoogleAccountSession>,
@@ -287,24 +282,6 @@ fun AccountProfileSelector(
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     val surface = MaterialTheme.colorScheme.surface
     val dark = surface.luminance() < 0.5f
-    val material = HazeMaterials.thin(surface)
-    val style = remember(material, dark, glassOn) {
-        val wash = when {
-            glassOn && dark -> 0.20f
-            glassOn -> 0.22f
-            dark -> 0.38f
-            else -> 0.40f
-        }
-        HazeStyle(
-            backgroundColor = material.backgroundColor,
-            tints = material.tints + HazeTint(
-                if (dark) Color.Black.copy(alpha = wash) else Color.White.copy(alpha = wash),
-            ),
-            blurRadius = material.blurRadius,
-            noiseFactor = material.noiseFactor,
-            fallbackTint = material.fallbackTint,
-        )
-    }
 
     Box(
         modifier = modifier
@@ -339,7 +316,7 @@ fun AccountProfileSelector(
                     if (reduceDynamicBlur) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(state = hazeState, style = style)
+                        Modifier.translucentMask(surface, alpha = if (glassOn) 0.84f else 0.92f)
                     },
                 )
                 .border(
@@ -873,7 +850,6 @@ private fun SelectorPill(
     }
 }
 
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun PhotoChoicePopup(
     hazeState: HazeState,
@@ -901,10 +877,7 @@ private fun PhotoChoicePopup(
                     if (reduceDynamicBlur) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(onClick = {}),

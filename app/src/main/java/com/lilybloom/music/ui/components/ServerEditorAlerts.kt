@@ -28,10 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 
 /** One free-text presence field — an activity name, a button label. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TextValueAlert(
     hazeState: HazeState,
@@ -101,7 +99,6 @@ data class EditorField(
 )
 
 /** The shape every server editor in this app shares: a centered title. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ServerEditorAlert(
     hazeState: HazeState,
@@ -206,7 +203,6 @@ data class FieldConfig(
 )
 
 /** A server editor that owns its own state: field values. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ServerEditorHost(
     hazeState: HazeState,

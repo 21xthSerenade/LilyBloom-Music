@@ -67,8 +67,7 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -119,7 +118,6 @@ internal const val STRETCH = 0.16f
 /** How much of the stretch is taken back out of the indicator's height. */
 internal const val SQUASH = 0.5f
 
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun FloatingBottomBar(
     tabs: List<BottomTab>,

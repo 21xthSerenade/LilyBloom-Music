@@ -16,13 +16,12 @@ import com.lilybloom.music.ui.LyricsProviderState
 import com.lilybloom.music.data.lyrics.LyricsSource
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import androidx.compose.runtime.MutableState
 
 
 /** Queue shuffle, repeat and autoplay controls; see [NowPlayingScreen]. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun NowPlayingQueuePlaybackControls(
     shuffleEnabled: Boolean,
     repeatMode: Int,
@@ -47,7 +46,7 @@ internal fun NowPlayingQueuePlaybackControls(
 
 /** The player's action row and output caption; see [NowPlayingScreen]. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun NowPlayingPlayerActions(
     lyricsOpen: Boolean,
     queueOpen: Boolean,
@@ -92,7 +91,7 @@ internal fun NowPlayingPlayerActions(
 
 /** Sheets and dialogs over the player; see [NowPlayingScreen]. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun NowPlayingPlayerOverlays(
     playerHaze: HazeState,
     showVideoQualityState: MutableState<Boolean>,
@@ -183,7 +182,7 @@ internal fun NowPlayingPlayerOverlays(
 
 /** Back presses over the player, innermost first; see [NowPlayingScreen]. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun NowPlayingBackHandlers(
     fullscreenInPlace: Boolean,
     videoFullscreen: Boolean,

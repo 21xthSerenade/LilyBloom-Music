@@ -55,14 +55,12 @@ import com.lilybloom.music.ui.components.ALERT_WIDTH
 import com.lilybloom.music.ui.components.AlertAction
 import com.lilybloom.music.ui.components.AlertRule
 import com.lilybloom.music.ui.components.SCRIM_COLOR
-import com.lilybloom.music.ui.components.optimizedHazeEffect
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import com.lilybloom.music.ui.player.LyricsShareRequest
 import com.lilybloom.music.ui.replay.loadBitmap
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -244,7 +242,6 @@ internal fun LyricVideoSheet(
 }
 
 /** The wait, in the updater's own shape: a centred frosted card over a flat scrim. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun LyricVideoLoadingPopup(
     hazeState: HazeState,
@@ -275,10 +272,7 @@ private fun LyricVideoLoadingPopup(
                     if (reduceDynamicBlur) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

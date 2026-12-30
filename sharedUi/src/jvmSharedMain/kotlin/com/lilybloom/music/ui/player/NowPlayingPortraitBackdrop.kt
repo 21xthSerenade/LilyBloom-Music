@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
@@ -36,13 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.canvas.CanvasSource
 import com.lilybloom.music.data.settings.PlayerTheme
-import dev.chrisbanes.haze.HazeInputScale
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import com.lilybloom.music.ui.components.optimizedHazeEffect
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.BoxScope
@@ -50,7 +43,7 @@ import androidx.compose.foundation.layout.BoxScope
 
 /** The mesh/blur backdrop and the full-window hero canvas behind the portrait player. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun BoxScope.NowPlayingPortraitBackdrop(state: NowPlayingPortraitState): Boolean {
     with(state) {
         var canvasAspect by canvasAspectState
@@ -78,7 +71,6 @@ internal fun BoxScope.NowPlayingPortraitBackdrop(state: NowPlayingPortraitState)
             Modifier
                 .fillMaxSize()
                 .recordBackdrop(backdropLayer)
-                .hazeSource(playerHaze, zIndex = -1f),
         ) {
             if (legacyMeshBackdrop) {
                 LegacyMeshBackdrop(
@@ -89,7 +81,6 @@ internal fun BoxScope.NowPlayingPortraitBackdrop(state: NowPlayingPortraitState)
                     canvasKey = ambientCanvasKey,
                     trackKey = song.videoId,
                     modifier = Modifier
-                        .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                         .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
                 )
             }
@@ -101,7 +92,7 @@ internal fun BoxScope.NowPlayingPortraitBackdrop(state: NowPlayingPortraitState)
                     imageUrl = remoteArt,
                     canvasFrame = { canvasFrame.takeIf { canvasOwnsAmbient } },
                     canvasKey = ambientCanvasKey,
-                    modifier = if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier,
+                    modifier = Modifier,
                     seamTarget = {
                         val stillBottom = stillBottomPx()
                         when {
@@ -118,7 +109,6 @@ internal fun BoxScope.NowPlayingPortraitBackdrop(state: NowPlayingPortraitState)
             }
             fullArtworkBlurContent(
                 Modifier
-                    .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                     .graphicsLayer { alpha = fullArtworkBackdropAlpha },
             )
         }
@@ -150,7 +140,6 @@ internal fun BoxScope.NowPlayingPortraitBackdrop(state: NowPlayingPortraitState)
                             }
                         }
                         .then(if (heroMode) Modifier.artworkBottomFade({ 1f }, { HERO_FADE_FRACTION }) else Modifier)
-                        .hazeSource(playerHaze),
                 )
             }
             CanvasPresentationHost(heroClipMounted, standbyClip) { clip, standby ->
@@ -258,7 +247,6 @@ internal fun BoxScope.NowPlayingPortraitBackdrop(state: NowPlayingPortraitState)
                             if (fullscreen || portrait) Modifier.fillMaxSize()
                             else Modifier.fillMaxWidth().height(heroHeight),
                         )
-                        .hazeSource(playerHaze),
                 )
             }
         }
@@ -268,7 +256,7 @@ internal fun BoxScope.NowPlayingPortraitBackdrop(state: NowPlayingPortraitState)
 
 /** The status-bar scrim gradient, portrait-clip scrim and Spotify Canvas dim. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun BoxScope.NowPlayingPortraitScrim(
     state: NowPlayingPortraitState,
     artworkMeshBackdrop: Boolean,
@@ -319,39 +307,15 @@ internal fun BoxScope.NowPlayingPortraitScrim(
             enter = fadeIn(tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideIn(),
             exit = fadeOut(tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS)) + playerDeckSlideOut(),
         ) {
-            val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (reduceDynamicBlur || !renderEffectBlurSupported || overlayOpen.value) {
-                            Modifier.background(
-                                Brush.verticalGradient(
-                                    0.00f to Color.Transparent,
-                                    SPOTIFY_DECK_TOP_FADE_FRACTION to Color.Black.copy(alpha = 0.40f),
-                                    1.00f to Color.Black.copy(alpha = 0.40f),
-                                ),
-                            )
-                        } else {
-                            Modifier.optimizedHazeEffect(
-                                state = playerHaze,
-                                style = HazeStyle(
-                                    backgroundColor = Color.Transparent,
-                                    tints = emptyList(),
-                                    blurRadius = 48.dp,
-                                    noiseFactor = 0f,
-                                    fallbackTint = HazeTint(Color.Transparent),
-                                ),
-                            ) {
-                                inputScale = HazeInputScale.Fixed(0.18f)
-                                canDrawArea = { true }
-                                mask = Brush.verticalGradient(
-                                    0.00f to Color.Transparent,
-                                    SPOTIFY_DECK_TOP_FADE_FRACTION to Color.Black,
-                                    1.00f to Color.Black,
-                                )
-                            }
-                        },
+                    .background(
+                        Brush.verticalGradient(
+                            0.00f to Color.Transparent,
+                            SPOTIFY_DECK_TOP_FADE_FRACTION to Color.Black.copy(alpha = 0.44f),
+                            1.00f to Color.Black.copy(alpha = 0.44f),
+                        ),
                     ),
             )
         }

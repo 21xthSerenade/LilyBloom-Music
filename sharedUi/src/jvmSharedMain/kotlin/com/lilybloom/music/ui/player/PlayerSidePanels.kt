@@ -18,7 +18,6 @@ import com.lilybloom.music.sharedui.resources.*
 import com.lilybloom.music.ui.LyricsProviderState
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.Alignment
@@ -65,7 +64,7 @@ fun LyricsSidePanel(
     var showLyricsProviders by remember { mutableStateOf(false) }
 
     Box(modifier) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+        Box(Modifier.fillMaxSize()) {
             LandscapeLyricsPane(
                 hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty(),
                 placeholder = if (lyricsUnavailable) {

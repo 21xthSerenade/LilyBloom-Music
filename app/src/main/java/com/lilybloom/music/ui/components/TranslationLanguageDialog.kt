@@ -48,16 +48,14 @@ import com.lilybloom.music.R
 import com.lilybloom.music.data.lyrics.TRANSLATION_LANGUAGES
 import com.lilybloom.music.data.lyrics.translationLanguageName
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import java.util.Locale
 
 /** How much of the screen the list may take before it scrolls inside the card. */
 private val LIST_MAX_HEIGHT = 340.dp
 
 /** Which language the lyrics translate button translates into. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TranslationLanguageDialog(
     hazeState: HazeState,
@@ -104,10 +102,7 @@ fun TranslationLanguageDialog(
                     if (reduceDynamicBlur) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

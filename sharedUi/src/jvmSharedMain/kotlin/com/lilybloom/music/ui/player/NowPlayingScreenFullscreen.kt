@@ -12,13 +12,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.model.Song
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import androidx.compose.runtime.MutableState
 
 
 /** Fullscreen video Now Playing; see [NowPlayingScreen]. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun NowPlayingVideoFullscreen(
     song: Song,
     isPlaying: Boolean,

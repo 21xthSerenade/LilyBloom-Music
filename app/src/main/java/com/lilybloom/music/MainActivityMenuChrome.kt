@@ -47,7 +47,6 @@ import com.lilybloom.music.playback.AudioCache
 import com.lilybloom.music.download.Downloads
 import androidx.media3.session.MediaController
 import com.lilybloom.music.playback.QualityUpgrade
-import com.lilybloom.music.ui.components.optimizedHazeEffect
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Outline
@@ -64,9 +63,8 @@ import com.lilybloom.music.data.OfflinePlaylists
 import com.lilybloom.music.data.settings.LibraryViewType
 import com.lilybloom.music.data.settings.LocalMusicSort
 import com.lilybloom.music.data.settings.SongSort
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -172,7 +170,6 @@ internal fun FrostedFolderMenu(
 }
 
 /** The scrim and frosted panel both top-bar menus are drawn on. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 internal fun FrostedMenuPanel(
     hazeState: HazeState,
@@ -200,10 +197,7 @@ internal fun FrostedMenuPanel(
                     if (reduceDynamicBlur) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(onClick = {}),

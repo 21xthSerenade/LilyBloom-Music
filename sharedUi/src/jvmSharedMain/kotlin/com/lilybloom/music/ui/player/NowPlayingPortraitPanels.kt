@@ -44,14 +44,12 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.lilybloom.music.ui.components.ExplicitBadge
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 
 
 /** The song title row and the lyrics/queue panels over the artwork stage. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
     state: NowPlayingPortraitState,
     queueHostHeight: Dp,
@@ -171,7 +169,6 @@ internal fun BoxWithConstraintsScope.NowPlayingPortraitTitleAndPanels(
                             if (lyricsPanelVisible) IntOffset.Zero else IntOffset(100_000, 0)
                         }
                         .graphicsLayer { alpha = if (lyricsPanelVisible) panelFade.value else 0f }
-                        .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = 1f) else Modifier),
                 ) { particleProgress ->
                     LyricsPanel(
                         lines = lyrics.orEmpty(),

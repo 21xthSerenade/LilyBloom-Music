@@ -54,15 +54,13 @@ import com.lilybloom.music.data.model.QueueEntryIdentity
 import com.lilybloom.music.data.model.Song
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import androidx.compose.runtime.MutableState
 import kotlinx.coroutines.delay
 
 
 /** Landscape Now Playing: artwork, deck and side panes; see [NowPlayingScreen]. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun NowPlayingLandscape(
     song: Song,
     playedBy: String?,
@@ -235,8 +233,6 @@ internal fun NowPlayingLandscape(
                 fullArtworkBlurContent(
                     backgroundModifier
                         .recordBackdrop(backdropLayer)
-                        .hazeSource(playerHaze)
-                        .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier),
                 )
             },
             artwork = { artworkModifier ->

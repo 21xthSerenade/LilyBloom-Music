@@ -46,7 +46,6 @@ import com.lilybloom.music.data.model.QueueEntryIdentity
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.AppUi
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -341,11 +340,6 @@ internal fun InlineQueue(
                                     .coerceAtMost(fullFade)
                             }
                         },
-                    )
-                    .then(
-                        if (!reduceDynamicBlur) {
-                            Modifier.hazeSource(hazeState, zIndex = 1f)
-                        } else Modifier,
                     )
                     .nestedScroll(keepScroll)
                     .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier),

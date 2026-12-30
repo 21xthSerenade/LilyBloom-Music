@@ -34,12 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.MixTransitionView
 import com.lilybloom.music.sharedui.resources.*
-import com.lilybloom.music.ui.components.optimizedHazeEffect
+import com.lilybloom.music.ui.components.translucentMask
 import com.lilybloom.music.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.delay
 
@@ -79,7 +77,7 @@ internal const val BoxEnd = 1f - BoxStart
 internal const val SilentAlpha = 0.32f
 
 /** The Automix mix view: both tracks' waveforms, lows in blue. */
-@OptIn(ExperimentalHazeMaterialsApi::class, ExperimentalHazeApi::class)
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 internal fun MixViewPopup(
     view: MixTransitionView?,
@@ -130,14 +128,7 @@ internal fun MixViewPopup(
                         if (reduceDynamicBlur) {
                             Modifier.background(PopupColor)
                         } else {
-                            Modifier
-                                .optimizedHazeEffect(
-                                    state = hazeState,
-                                    style = HazeMaterials.regular(PopupColor),
-                                ) {
-                                    canDrawArea = { true }
-                                }
-                                .background(PopupColor.copy(alpha = 0.94f))
+                            Modifier.translucentMask(PopupColor, alpha = 0.94f)
                         },
                     )
                     .clickable(

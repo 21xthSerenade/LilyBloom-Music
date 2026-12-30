@@ -42,7 +42,6 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.playback.BACK_RESTARTS_AFTER_MS
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 
 internal class NowPlayingScreenStage(
     val portraitState: NowPlayingPortraitState,
@@ -55,7 +54,7 @@ internal class NowPlayingScreenStage(
 )
 
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun rememberNowPlayingScreenStage(
     song: Song, playedBy: String?, isPlaying: Boolean,
     isLoading: Boolean, position: ReadOnlyPlaybackPosition, durationMs: Long,

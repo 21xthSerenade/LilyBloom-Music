@@ -57,12 +57,10 @@ import com.lilybloom.music.data.model.HomeSectionPref
 import com.lilybloom.music.data.model.editableSections
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.player.edgeScrollSpeed
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /** The listener's Home order and visibility, in one card: tick a row to keep it on Home. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun HomeLayoutDialog(
     sections: List<HomeSectionPref>,
@@ -96,10 +94,7 @@ fun HomeLayoutDialog(
                     if (reduceDynamicBlur) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

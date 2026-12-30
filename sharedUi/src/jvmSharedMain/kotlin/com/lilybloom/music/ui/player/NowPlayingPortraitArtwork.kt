@@ -40,13 +40,11 @@ import androidx.compose.ui.unit.lerp
 import com.lilybloom.music.ui.icons.LilyBloomIcons
 import com.lilybloom.music.data.canvas.CanvasSource
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.roundToInt
 
 /** The portrait artwork stage: vinyl glow and the sleeve box. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun NowPlayingPortraitArtwork(
     state: NowPlayingPortraitState,
     artSize: () -> Dp,
@@ -145,7 +143,6 @@ internal fun NowPlayingPortraitArtwork(
                         0f
                     }
                 }
-                .hazeSource(playerHaze)
                 .graphicsLayer {
                     alpha = (
                         if (gesturePair != null || stillTakesOver()) 1f

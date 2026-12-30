@@ -73,7 +73,6 @@ import com.lilybloom.music.ui.haptics.Haptic
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.stringResource
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.ColumnScope
@@ -87,7 +86,7 @@ private const val VIDEO_SEEK_CUE_MS = 700L
 
 /** The portrait player's artwork stage, with the title/panels and deck below it. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) {
     with(state) {
         var showVideoQuality by showVideoQualityState

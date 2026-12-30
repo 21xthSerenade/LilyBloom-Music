@@ -16,12 +16,11 @@ import com.lilybloom.music.data.model.QueueEntryIdentity
 import com.lilybloom.music.data.model.Song
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 
 
 /** Apple Music's Now Playing, closely: artwork that shrinks when paused. */
 @Composable
-@OptIn(ExperimentalHazeApi::class, ExperimentalHazeMaterialsApi::class)
+@OptIn(ExperimentalHazeApi::class)
 fun NowPlayingScreen(
     song: Song,
     /** Who selected this track in the active Listen Together session. */

@@ -55,9 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.audio.bitperfect.DacVolume
 import com.lilybloom.music.ui.haptics.HapticsSettings
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -69,7 +68,6 @@ private val EXPANDED_WIDTH = 50.dp
 private val EDGE_GAP = 10.dp
 
 /** The DAC's volume, the way iOS shows its own. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun DacVolumeHud(hazeState: HazeState) {
     val level by DacVolume.level.collectAsStateWithLifecycle()
@@ -165,10 +163,7 @@ fun DacVolumeHud(hazeState: HazeState) {
                         if (reduceBlur) {
                             Modifier.background(Color(0xFF1C1C1E).copy(alpha = 0.82f))
                         } else {
-                            Modifier.optimizedHazeEffect(
-                                state = hazeState,
-                                style = HazeMaterials.ultraThin(Color(0xFF1C1C1E)),
-                            )
+                            Modifier.translucentMask(Color(0xFF1C1C1E), alpha = 0.82f)
                         },
                     )
                     .border(0.5.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(percent = 50))

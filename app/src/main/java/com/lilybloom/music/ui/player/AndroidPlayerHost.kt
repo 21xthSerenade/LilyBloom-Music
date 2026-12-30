@@ -28,8 +28,6 @@ import com.lilybloom.music.playback.AudioRouting
 import com.lilybloom.music.playback.AutoMixVisualFeed
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
 import com.lilybloom.music.playback.cast.CastController
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
-import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.fonts.ImportedFonts
 import com.lilybloom.music.ui.fonts.globalFontFamily
@@ -317,11 +315,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     )
 
     @Composable
-    override fun rememberPlayerFrost(): PlayerFrost? {
-        if (!isGlassSupported()) return null
-        val backdrop = rememberSnapshotBackdrop()
-        return remember(backdrop) { BackdropPlayerFrost(backdrop) }
-    }
+    override fun rememberPlayerFrost(): PlayerFrost? = null
 
     override val lyricsShareAvailable: Boolean get() = true
 

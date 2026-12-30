@@ -51,7 +51,6 @@ import com.lilybloom.music.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.lilybloom.music.ui.components.FloatingBottomBar
 import com.lilybloom.music.ui.components.GlassNavBar
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
 import com.lilybloom.music.ui.components.MiniPlayer
 import com.lilybloom.music.ui.components.QueueActionNoticeHost
 import com.lilybloom.music.ui.player.rememberMiniAutoMixArtwork
@@ -76,9 +75,7 @@ private fun <T> pageTransitionSpec() = tween<T>(
 @Composable
 internal fun LilyBloomAppState.RootRow() {
         Row(
-            Modifier
-                .fillMaxSize()
-                .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
+            Modifier.fillMaxSize(),
         ) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 val currentVisibleEntry = visibleEntry
@@ -130,7 +127,13 @@ internal fun LilyBloomAppState.RootRow() {
                     },
                     modifier = Modifier
                         .fillMaxSize()
-                        .hazeSource(hazeState)
+                        .then(
+                            if (!reduceDynamicBlur && (!glassActive || songActions != null)) {
+                                Modifier.hazeSource(hazeState)
+                            } else {
+                                Modifier
+                            },
+                        )
                         .then(
                             if (glassActive) {
                                 Modifier

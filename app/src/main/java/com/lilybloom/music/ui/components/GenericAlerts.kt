@@ -44,12 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /** Add or edit a source that has an address — the addon editor. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AddonEditorAlert(
     hazeState: HazeState,
@@ -97,7 +95,6 @@ fun AddonEditorAlert(
 }
 
 /** A name clash mid-upload: the server already holds a file under the name a track would. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun WebDavConflictAlert(
     hazeState: HazeState,
@@ -162,7 +159,6 @@ fun WebDavConflictAlert(
 }
 
 /** A two-action confirmation using the same frosted UIAlertController shell as the addon. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ConfirmationAlert(
     hazeState: HazeState,
@@ -201,7 +197,6 @@ fun ConfirmationAlert(
 }
 
 /** [ConfirmationAlert] with nothing to confirm: a title, an explanation and one OK. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun InfoAlert(
     hazeState: HazeState,
@@ -260,7 +255,6 @@ private fun InfoAlertFrame(
 }
 
 /** Single-select list, ticked like [LyricsSourcesDialog] rather than with radio buttons. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun <T> ChoiceAlert(
     hazeState: HazeState,
@@ -361,7 +355,6 @@ private fun ChoiceRow(
 }
 
 /** The scrim + frosted card frame shared by every UIAlertController-style dialog. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 internal fun AlertScaffold(
     hazeState: HazeState,
@@ -394,10 +387,7 @@ internal fun AlertScaffold(
                     if (reduceDynamicBlur || !frosted) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

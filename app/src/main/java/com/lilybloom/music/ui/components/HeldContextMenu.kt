@@ -53,12 +53,10 @@ import com.lilybloom.music.ui.player.PlayerBackHandler
 import com.lilybloom.music.ui.player.additiveChrome
 import com.lilybloom.music.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import kotlin.math.roundToInt
 
 /** The menu a *held* item lifts into, in the shape Apple Music uses. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun <T : Any> HeldContextMenu(
     item: T?,
@@ -158,9 +156,7 @@ fun <T : Any> HeldContextMenu(
                             Modifier.optimizedHazeEffect(
                                 state = hazeState,
                                 style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
-                            ) {
-                                alpha = backdropAlpha()
-                            }
+                            )
                         },
                     )
                     .graphicsLayer { alpha = backdropAlpha() }

@@ -162,8 +162,6 @@ import com.lilybloom.music.data.canvas.ArtistSignature
 import com.lilybloom.music.data.canvas.ArtistSignatureRepository
 import com.lilybloom.music.data.canvas.SignatureInkTransformation
 import com.lilybloom.music.data.canvas.keyColors
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import com.lilybloom.music.data.canvas.CanvasArtwork
 import com.lilybloom.music.data.canvas.CanvasSource
 import com.lilybloom.music.data.canvas.CanvasRepository

@@ -324,6 +324,7 @@ internal fun rememberAutoMixFrostHold(): () -> Boolean {
 }
 
 /** Glass's body: the ⋯ menu's frost, blurring the player live under a thin charcoal slab. */
+@Composable
 internal fun Modifier.glassFrost(hazeState: HazeState?, flat: Boolean): Modifier =
     if (flat || hazeState == null) {
         background(MenuFrostDark.copy(alpha = GLASS_FLAT_ALPHA))

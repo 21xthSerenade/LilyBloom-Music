@@ -31,10 +31,8 @@ import androidx.compose.ui.unit.sp
 import com.lilybloom.music.data.settings.AppSettings
 import kotlinx.coroutines.launch
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 
 /** Same UIAlertController shape as [UpdateAvailableDialog]. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ListenBrainzTokenAlert(
     hazeState: HazeState,
@@ -79,7 +77,6 @@ fun ListenBrainzTokenAlert(
 }
 
 /** Resonance credentials: the server address, username and per-account API key. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun ResonanceLoginAlert(
     hazeState: HazeState,
@@ -214,7 +211,6 @@ fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
 }
 
 /** Last.fm sign-in through Last.fm's own page. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun LastfmLoginAlert(
     hazeState: HazeState,
@@ -262,7 +258,6 @@ fun LastfmLoginAlert(
 }
 
 /** Manual token entry, for when the in-app login can't run. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun DiscordTokenAlert(
     hazeState: HazeState,

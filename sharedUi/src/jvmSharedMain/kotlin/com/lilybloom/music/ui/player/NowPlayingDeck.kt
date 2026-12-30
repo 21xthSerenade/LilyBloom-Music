@@ -186,13 +186,6 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.playback.BACK_RESTARTS_AFTER_MS
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeInputScale
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import com.lilybloom.music.ui.components.optimizedHazeEffect
-import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.pow
 import kotlin.math.roundToInt
 

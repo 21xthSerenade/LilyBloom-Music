@@ -168,7 +168,6 @@ internal fun BoxScope.TopChromeHost(
         )
     } else if (topFadeAlpha > 0f) {
         TopFadeBlur(
-            hazeState = hazeState,
             pageColor = chromePageColor,
             modifier = Modifier
                 .align(Alignment.TopCenter)

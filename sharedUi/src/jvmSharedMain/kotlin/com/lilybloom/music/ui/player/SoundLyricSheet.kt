@@ -70,9 +70,8 @@ import com.lilybloom.music.playback.clampSoundSpeed
 import com.lilybloom.music.playback.soundEffectsActive
 import com.lilybloom.music.sharedui.resources.*
 import com.lilybloom.music.ui.utils.containSheetGestures
-import com.lilybloom.music.ui.components.MENU_FROST_ALPHA
 import com.lilybloom.music.ui.components.MenuFrostDark
-import com.lilybloom.music.ui.components.liveMenuFrost
+import com.lilybloom.music.ui.components.translucentMask
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
@@ -191,7 +190,6 @@ internal fun SoundLyricSheet(
         }
     }
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val frost = LocalPlayerFrost.current
 
     Box(
         modifier = modifier
@@ -214,12 +212,10 @@ internal fun SoundLyricSheet(
                 .offset { IntOffset(0, drawerOffset.roundToInt()) }
                 .clip(DrawerShape)
                 .then(
-                    when {
-                        reduceDynamicBlur -> Modifier.background(MenuFrostDark)
-                        frost != null -> with(frost) {
-                            Modifier.frostPanel(DrawerShape, MenuFrostDark.copy(alpha = MENU_FROST_ALPHA))
-                        }
-                        else -> Modifier.liveMenuFrost(hazeState, MenuFrostDark)
+                    if (reduceDynamicBlur) {
+                        Modifier.background(MenuFrostDark)
+                    } else {
+                        Modifier.translucentMask(MenuFrostDark, alpha = 0.88f)
                     },
                 )
                 .clickable(

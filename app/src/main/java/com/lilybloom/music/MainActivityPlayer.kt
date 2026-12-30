@@ -370,7 +370,6 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
             songMenuOrigin = LongPressOrigin.consume()
             songMenuAnchor = MenuAnchor.consume()
             songActions = queueSong
-            if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
         },
         onOpenMenu = {
             menuFromQueue = false
@@ -378,7 +377,6 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
             songMenuOrigin = null
             songMenuAnchor = MenuAnchor.consume()
             songActions = song
-            if (!AppSettings.reduceDynamicBlur.value && !playerLiveCanvas) playerBackdrop.capture()
         },
         onOpenAlbum = { id ->
             dismissPlayer()

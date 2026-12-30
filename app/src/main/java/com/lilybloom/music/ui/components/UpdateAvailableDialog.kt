@@ -39,9 +39,8 @@ import com.halilibo.richtext.ui.material3.RichText
 import com.lilybloom.music.R
 import com.lilybloom.music.data.AppUpdateChecker
 import com.lilybloom.music.data.settings.AppSettings
+import com.lilybloom.music.ui.components.translucentMask
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 /** UIAlertController's own metrics: fixed narrow width, 14pt corner, 44pt rows. */
 internal val ALERT_WIDTH = 270.dp
@@ -57,7 +56,6 @@ private val DOWNLOAD_ROW_HEIGHT = 4.dp
 private val NOTES_MAX_HEIGHT = 220.dp
 
 /** Once-per-launch nudge that a newer build is on GitHub Releases. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun UpdateAvailableDialog(
     version: String,
@@ -93,10 +91,7 @@ fun UpdateAvailableDialog(
                     if (reduceDynamicBlur) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(

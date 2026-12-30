@@ -26,11 +26,9 @@ import com.lilybloom.music.data.sources.SourceConfig
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.ui.screens.localizedDisplayName
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlinx.coroutines.launch
 
 /** The app-wide proxy editor, opened from Settings > Network. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun GlobalProxyEditorAlert(
     hazeState: HazeState,
@@ -134,7 +132,6 @@ fun GlobalProxyEditorAlert(
 }
 
 /** One addon's proxy editor, opened from its row on Sources. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun SourceProxyEditorAlert(
     hazeState: HazeState,

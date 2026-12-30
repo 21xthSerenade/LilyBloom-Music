@@ -32,9 +32,6 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.DacVolumeKeys
 import com.lilybloom.music.ui.components.IosMenuPopover
 import com.lilybloom.music.ui.components.HeldContextMenu
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
-import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.ui.components.IdentifySongHost
 import androidx.compose.ui.geometry.Offset
@@ -53,7 +50,6 @@ import com.lilybloom.music.ui.player.LocalPlayerDock
 import com.lilybloom.music.ui.utils.guardSheetFromContentTouches
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import kotlinx.coroutines.delay
 
 /** The root window: pages under the player sheet, menus and overlays. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,19 +83,6 @@ internal fun LilyBloomAppState.RootBox() {
         val currentPlayerSong = playerSong
         val playerRaised = showNowPlaying && currentPlayerSong != null
 
-        Isolated {
-            val pageMenuUp =
-                (songActions != null && songMenuOrigin == null && !(menuFromPlayer && playerRaised)) ||
-                    (browseActions != null && browseMenuOrigin == null && !browseRenameInSheet)
-            LaunchedEffect(pageMenuUp, reduceDynamicBlur) {
-                if (pageMenuUp && !reduceDynamicBlur && isGlassSupported()) {
-                    pageBackdrop.capture()
-                } else {
-                    delay(SNAPSHOT_RELEASE_DELAY_MS)
-                    pageBackdrop.release()
-                }
-            }
-        }
 
         // ---- Now Playing ----
         if (playerRaised) {
@@ -180,21 +163,12 @@ internal fun LilyBloomAppState.RootBox() {
                             playerSheetMotion.laidOut = true
                         },
                 ) {
-                    val playerMenuUp = songActions != null && songMenuOrigin == null && menuFromPlayer
-                    LaunchedEffect(playerMenuUp, reduceDynamicBlur) {
-                        if (!playerMenuUp || reduceDynamicBlur) {
-                            delay(SNAPSHOT_RELEASE_DELAY_MS)
-                            playerBackdrop.release()
-                        }
-                    }
                     Box(
-                        when {
-                            reduceDynamicBlur -> Modifier
-                            playerLiveCanvas -> Modifier.layerBackdrop(livePlayerBackdrop)
-                            else -> Modifier.snapshotBackdropSource(playerBackdrop)
-                        }.then(
-                            if (reduceDynamicBlur) Modifier else Modifier.hazeSource(playerMenuHaze),
-                        ),
+                        if (!reduceDynamicBlur && songActions != null && menuFromPlayer && songMenuOrigin != null) {
+                            Modifier.hazeSource(playerMenuHaze)
+                        } else {
+                            Modifier
+                        },
                     ) {
                         CompositionLocalProvider(LocalPlayerDock provides activeDock) {
                             NowPlayingContent(currentPlayerSong)
@@ -204,7 +178,7 @@ internal fun LilyBloomAppState.RootBox() {
                         item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },
                         anchor = songMenuAnchor,
                         onDismiss = { songActions = null },
-                        backdrop = if (playerLiveCanvas) livePlayerBackdrop else playerBackdrop,
+                        backdrop = null,
                     ) { song ->
                         SongMenuBody(song)
                     }

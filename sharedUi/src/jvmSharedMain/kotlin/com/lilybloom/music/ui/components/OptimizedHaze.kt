@@ -1,56 +1,60 @@
 package com.lilybloom.music.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.ExperimentalHazeApi
-import dev.chrisbanes.haze.HazeEffectScope
-import dev.chrisbanes.haze.HazeInputScale
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 
-/** Default sampling fraction: already under a quarter, so 1/20th the pixels. */
-const val HAZE_INPUT_SCALE = 0.22f
-
-/** The weak-phone tier's fraction; same frost, fewer pixels through it. */
-const val WEAK_HAZE_INPUT_SCALE = 0.15f
-
-/** Keeps Haze's visual style while allowing it to reduce its sampling resolution. */
-@OptIn(ExperimentalHazeApi::class)
+/** Live Haze for persistent touch surfaces, at the balanced profile. */
 fun Modifier.optimizedHazeEffect(
     state: HazeState,
-    style: HazeStyle = HazeStyle.Unspecified,
-    inputScale: Float = HAZE_INPUT_SCALE,
-    block: (HazeEffectScope.() -> Unit)? = null,
-): Modifier = hazeEffect(state, style) {
-    this.inputScale = HazeInputScale.Fixed(inputScale)
-    block?.invoke(this)
+    style: HazeBlurStyle = HazeBlurStyle {},
+    performanceMode: HazePerformanceMode = HazePerformanceMode.Balanced,
+): Modifier = hazeBlur(
+    input = HazeInput.Sources(state),
+    style = style,
+    performanceMode = performanceMode,
+)
+
+/** Static translucent panel material: no captured source and no blur pass. */
+fun Modifier.translucentMask(fill: Color, alpha: Float = 0.90f): Modifier {
+    val top = fill.copy(alpha = (fill.alpha * alpha).coerceIn(0f, 1f))
+    val bottom = fill.copy(alpha = (fill.alpha * alpha * 0.94f).coerceIn(0f, 1f))
+    return background(Brush.verticalGradient(listOf(top, bottom)))
 }
 
 /** The frost of the iOS menu panel: what is behind blurred well past legibility. */
-fun menuFrost(fill: Color, alpha: Float = MENU_FROST_ALPHA): HazeStyle = HazeStyle(
-    backgroundColor = fill,
-    tints = listOf(HazeTint(fill.copy(alpha = alpha))),
-    blurRadius = 24.dp,
-    noiseFactor = 0f,
-    fallbackTint = HazeTint(fill),
-)
+fun menuFrost(fill: Color, alpha: Float = MENU_FROST_ALPHA): HazeBlurStyle = HazeBlurStyle {
+    backgroundColor(fill)
+    colorEffects(listOf(HazeColorEffect.tint(fill.copy(alpha = alpha))))
+    blurRadius(24.dp)
+    noiseFactor(0f)
+    fallbackColorEffect(HazeColorEffect.tint(fill))
+}
 
 /** [menuFrost] blurred live off [state] rather than off a still. */
-@OptIn(ExperimentalHazeApi::class)
+@Composable
 fun Modifier.liveMenuFrost(
     state: HazeState,
     fill: Color,
     alpha: Float = MENU_FROST_ALPHA,
-): Modifier =
-    optimizedHazeEffect(state = state, style = menuFrost(fill, alpha)) {
-        inputScale = HazeInputScale.Fixed(LIVE_FROST_INPUT_SCALE)
-        canDrawArea = { true }
-    }
-
-private const val LIVE_FROST_INPUT_SCALE = 0.10f
+): Modifier {
+    val style = remember(fill, alpha) { menuFrost(fill, alpha) }
+    return optimizedHazeEffect(
+        state = state,
+        style = style,
+        performanceMode = HazePerformanceMode.Performance,
+    )
+}
 
 /** How much of the slab covers the frost on the player's drawers and popups. */
 const val MENU_FROST_ALPHA = 0.80f
