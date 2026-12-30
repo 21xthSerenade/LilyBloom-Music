@@ -109,7 +109,7 @@ android {
     }
 
     sourceSets {
-        getByName("main") { java.srcDir("../wearos/protocol") }
+        getByName("main") { kotlin.srcDir("../wearos/protocol") }
     }
 
     externalNativeBuild {

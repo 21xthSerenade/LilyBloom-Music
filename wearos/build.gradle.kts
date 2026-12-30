@@ -29,7 +29,7 @@ android {
     }
 
     sourceSets {
-        getByName("main") { java.srcDir("protocol") }
+        getByName("main") { kotlin.srcDir("protocol") }
     }
 
     flavorDimensions += "env"
