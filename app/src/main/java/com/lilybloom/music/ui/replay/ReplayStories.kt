@@ -63,6 +63,8 @@ import com.lilybloom.music.ui.replay.year.BestPart
 import com.lilybloom.music.ui.replay.year.BestPartStart
 import com.lilybloom.music.ui.replay.year.BestParts
 import com.lilybloom.music.ui.replay.year.YearClipPlayer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,6 +97,9 @@ fun ReplayStories(
     )
     val scope = rememberCoroutineScope()
     var held by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val hidden = !lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val progress = remember { Animatable(0f) }
     val current by remember { derivedStateOf { pagerState.settledPage } }
 
@@ -117,8 +122,8 @@ fun ReplayStories(
     }
 
     LaunchedEffect(current) { progress.snapTo(0f) }
-    LaunchedEffect(current, held, paused) {
-        if (held || paused) return@LaunchedEffect
+    LaunchedEffect(current, held, paused, hidden) {
+        if (held || paused || hidden) return@LaunchedEffect
         if (current == pages.lastIndex) {
             progress.animateTo(1f, tween(PAGE_MILLIS.toInt(), easing = LinearEasing))
             scope.launch { onClose() }
@@ -140,7 +145,7 @@ fun ReplayStories(
     val clipPlayer = remember { YearClipPlayer(context.applicationContext, scope) }
     DisposableEffect(clipPlayer) { onDispose { clipPlayer.release() } }
     LaunchedEffect(muted) { clipPlayer.muted = muted }
-    LaunchedEffect(held, paused) { clipPlayer.hold(held || paused) }
+    LaunchedEffect(held, paused, hidden) { clipPlayer.hold(held || paused || hidden) }
     val clipStarts = remember { mutableStateMapOf<String, BestPartStart>() }
     LaunchedEffect(summary) {
         val songs = pages.mapNotNull { summary.storySong(it) }.distinctBy { it.videoId }
@@ -156,13 +161,15 @@ fun ReplayStories(
             }
         }
     }
-    LaunchedEffect(current, summary) {
+    LaunchedEffect(current, summary, hidden) {
+        if (hidden) return@LaunchedEffect
         val song = summary.storySong(page)
         val start = song?.let { clipStarts[it.videoId] ?: BestParts.known(it.videoId) }
             ?: BestPartStart(BestPart.fallbackMs(0), BestPartStart.Source.FALLBACK)
         clipPlayer.play(song?.let { clipPlayer.clipFor(it, start.startMs) })
         pages.getOrNull(current + 1)?.let { nextPage ->
             delay(1_200L)
+            if (hidden) return@LaunchedEffect
             val nextSong = summary.storySong(nextPage)
             val nextStart = nextSong?.let { clipStarts[it.videoId] ?: BestParts.known(it.videoId) }
                 ?: BestPartStart(BestPart.fallbackMs(0), BestPartStart.Source.FALLBACK)

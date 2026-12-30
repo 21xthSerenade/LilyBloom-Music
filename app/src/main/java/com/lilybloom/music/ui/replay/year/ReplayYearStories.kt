@@ -137,19 +137,19 @@ fun ReplayYearStories(
         withTimeoutOrNull(BUILD_MAX_MS) {
             while (first != null && first.videoId !in starts) delay(50)
         }
-        clipOf(player, first, starts, slides.first())?.let(player::prime)
+        if (!hidden) clipOf(player, first, starts, slides.first())?.let(player::prime)
         delay((BUILD_MIN_MS - (System.currentTimeMillis() - began)).coerceAtLeast(0))
         ready = true
     }
 
     val slide = slides[index.coerceIn(0, slides.lastIndex)]
 
-    LaunchedEffect(index, ready) {
-        if (!ready) return@LaunchedEffect
+    LaunchedEffect(index, ready, hidden) {
+        if (!ready || hidden) return@LaunchedEffect
         player.play(clipOf(player, year.clips[slide], starts, slide))
         slides.getOrNull(index + 1)?.let { next ->
             delay(PRIME_AFTER_MS)
-            player.prime(clipOf(player, year.clips[next], starts, next))
+            if (!hidden) player.prime(clipOf(player, year.clips[next], starts, next))
         }
     }
     LaunchedEffect(held, paused, hidden) { player.hold(held || paused || hidden) }

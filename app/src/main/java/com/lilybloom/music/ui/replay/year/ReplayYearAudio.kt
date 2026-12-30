@@ -76,7 +76,7 @@ class YearClipPlayer(private val context: Context, private val scope: CoroutineS
 
     /** Loads [clip] on the waiting deck, so [play] can start it without a gap. */
     fun prime(clip: Clip?) {
-        if (clip == null || decks[live].key == clip.key) return
+        if (held || clip == null || decks[live].key == clip.key) return
         val deck = decks[1 - live]
         if (deck.key == clip.key) return
         val fading = deck.fade
