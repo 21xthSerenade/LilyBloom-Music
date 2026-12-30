@@ -138,14 +138,17 @@ private fun drawStoryDecor(canvas: Canvas, context: Context, index: Int, height:
         -0.08f to 0.72f, 0.78f to 0.14f, -0.10f to 0.12f, 0.80f to 0.74f,
         0.82f to 0.70f, -0.08f to 0.20f, 0.80f to 0.12f, -0.10f to 0.16f,
     )
-    val (ix, iy) = iconSpots[index % iconSpots.size]
-    drawSupportingIcon(canvas, index, POSTER_W * ix, height * iy, 520f)
+    if (index != 7) {
+        val (ix, iy) = iconSpots[index % iconSpots.size]
+        drawSupportingIcon(canvas, index, POSTER_W * ix, height * iy, 520f)
+    }
 
     val confetti = listOf(posterAccent, Color.WHITE, 0xFFFF9DE2.toInt(), 0xFF7DE8FF.toInt())
     val points = listOf(
         0.16f to 0.20f, 0.84f to 0.34f, 0.10f to 0.72f,
         0.90f to 0.78f, 0.24f to 0.88f, 0.72f to 0.14f,
     )
+    if (index == 7) return
     points.forEachIndexed { i, (fx, fy) ->
         val x = POSTER_W * fx
         val y = height * fy
@@ -324,12 +327,14 @@ internal fun drawHeader(
     } else {
         "Replay · $label"
     }
-    canvas.drawText(title, MARGIN, 132f, type.heading(46f, 0xFFFFFFFF.toInt()))
-    val brand = type.heading(46f, 0xE6FFFFFF.toInt()).apply {
+    val brand = type.heading(42f, 0xE6FFFFFF.toInt()).apply {
         textAlign = Paint.Align.RIGHT
     }
-    canvas.drawText("LilyBloom Music", POSTER_W - MARGIN, 132f, brand)
     val wordWidth = brand.measureText("LilyBloom Music")
+    val titlePaint = type.heading(46f, 0xFFFFFFFF.toInt())
+    val titleWidth = POSTER_W - MARGIN * 2 - wordWidth - LOGO_GAP - 72f
+    canvas.drawText(ellipsised(title, titlePaint, titleWidth), MARGIN, 132f, titlePaint)
+    canvas.drawText("LilyBloom Music", POSTER_W - MARGIN, 132f, brand)
     drawLogo(canvas, context, POSTER_W - MARGIN - wordWidth - LOGO_GAP, 132f)
 
     val credit = listOfNotNull(
@@ -384,6 +389,8 @@ internal fun drawColumns(
     val right = MARGIN + columnWidth + COLUMN_GAP
 
     val locale = context.resources.configuration.locales[0]
+    val rows = maxOf(songs.size, artists.size)
+    drawGlassPanel(canvas, MARGIN - 24f, top - 44f, POSTER_W - MARGIN + 24f, top + 54f + rows * ROW_HEIGHT + 20f)
     canvas.drawText(
         context.getString(R.string.top_songs).uppercase(locale),
         MARGIN,
@@ -396,9 +403,6 @@ internal fun drawColumns(
         top,
         type.label(28f, 0xB3FFFFFF.toInt(), tracking = 0.16f),
     )
-
-    val rows = maxOf(songs.size, artists.size)
-    drawGlassPanel(canvas, MARGIN - 24f, top - 44f, POSTER_W - MARGIN + 24f, top + 54f + rows * ROW_HEIGHT + 20f)
     var y = top + 54f
     repeat(rows) { index ->
         songs.getOrNull(index)?.let {
@@ -451,13 +455,13 @@ internal fun drawAlbums(
     top: Float,
 ): Float {
     if (albums.isEmpty()) return top
+    drawGlassPanel(canvas, MARGIN - 24f, top - 44f, POSTER_W - MARGIN + 24f, top + 430f)
     canvas.drawText(
         context.getString(R.string.top_albums).uppercase(context.resources.configuration.locales[0]),
         MARGIN,
         top,
         type.label(28f, 0xB3FFFFFF.toInt(), tracking = 0.16f),
     )
-    drawGlassPanel(canvas, MARGIN - 24f, top - 44f, POSTER_W - MARGIN + 24f, top + 430f)
     val size = 200f
     val gap = (POSTER_W - MARGIN * 2 - size * POSTER_ALBUMS) / (POSTER_ALBUMS - 1)
     val y = top + 40f
@@ -474,7 +478,7 @@ internal fun drawAlbums(
             sub,
         )
     }
-    return y + size + 130f
+    return top + 470f
 }
 
 internal fun drawGenres(canvas: Canvas, context: Context, type: Fonts, summary: ReplaySummary, top: Float) {

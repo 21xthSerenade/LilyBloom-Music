@@ -236,18 +236,41 @@ data class ReplayRow(
     val plays: Int,
 )
 
-fun ReplaySummary.songRows(limit: Int): List<ReplayRow> =
-    songs.take(limit).mapIndexed { index, entry ->
-        ReplayRow(
-            key = entry.song.videoId,
-            rank = index + 1,
-            title = entry.song.title,
-            subtitle = entry.song.artist.takeIf { it.isNotBlank() },
-            artworkUrl = entry.song.thumbnailUrl,
-            ms = entry.ms,
-            plays = entry.plays,
-        )
+fun ReplaySummary.songRows(limit: Int): List<ReplayRow> {
+    fun identity(title: String, artist: String): String {
+        val cleanTitle = title.lowercase(Locale.ROOT)
+            .replace(Regex("\\b(official|music|video|audio|lyric|visualizer|mv)\\b"), " ")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+        val cleanArtist = artist.lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+        return "$cleanTitle|$cleanArtist"
     }
+    return songs
+        .groupBy { identity(it.song.title, it.song.artist) }
+        .values
+        .map { entries ->
+            val first = entries.first()
+            first.copy(
+                ms = entries.sumOf { it.ms },
+                plays = entries.sumOf { it.plays },
+            )
+        }
+        .sortedByDescending { it.ms }
+        .take(limit)
+        .mapIndexed { index, entry ->
+            ReplayRow(
+                key = entry.song.videoId,
+                rank = index + 1,
+                title = entry.song.title,
+                subtitle = entry.song.artist.takeIf { it.isNotBlank() },
+                artworkUrl = entry.song.thumbnailUrl,
+                ms = entry.ms,
+                plays = entry.plays,
+            )
+        }
+}
 
 fun ReplaySummary.artistRows(limit: Int): List<ReplayRow> =
     artists.take(limit).mapIndexed { index, entry ->
