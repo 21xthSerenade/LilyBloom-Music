@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.onSizeChanged
 import com.lilybloom.music.ui.player.LocalPlayerDock
+import com.lilybloom.music.ui.player.MusicVideoDebugOverlay
 import com.lilybloom.music.ui.utils.guardSheetFromContentTouches
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -293,5 +294,6 @@ internal fun LilyBloomAppState.RootBox() {
         )
 
         IdentifySongHost(identifySong, hazeState, viewModel::searchFor)
+        MusicVideoDebugOverlay(Modifier.align(Alignment.TopStart))
     }
 }

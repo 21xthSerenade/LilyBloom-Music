@@ -894,8 +894,5 @@ internal fun AndroidMusicVideo(
                 }
             },
         )
-        if (priority >= 1) {
-            MusicVideoDebugOverlay(Modifier.align(Alignment.TopStart))
-        }
     }
 }
