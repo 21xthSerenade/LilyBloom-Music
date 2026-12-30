@@ -20,9 +20,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -129,9 +131,16 @@ fun LiquidBubbleSlider(
         label = "sliderThumbFraction",
     )
     var trackWidthPx by remember { mutableIntStateOf(0) }
+    val sliderState = remember(valueRange, steps) {
+        SliderState(value = value, steps = steps, trackRange = valueRange)
+    }
+    SideEffect {
+        if (!held && sliderState.value != value) sliderState.value = value
+    }
     Slider(
-        value = value,
+        state = sliderState,
         onValueChange = { next ->
+            sliderState.value = next
             val fraction = SliderGeometry.fraction(
                 next,
                 valueRange.start,
@@ -149,8 +158,6 @@ fun LiquidBubbleSlider(
             dragDirection = 0f
             onValueChangeFinished?.invoke()
         },
-        valueRange = valueRange,
-        steps = steps,
         enabled = enabled,
         interactionSource = interactionSource,
         modifier = modifier,

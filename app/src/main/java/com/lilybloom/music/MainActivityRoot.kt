@@ -98,15 +98,16 @@ internal fun LilyBloomAppState.RootBox() {
             }
             val nowPlayingSheetState = rememberSaveable(
                 saver = SheetState.Saver(
-                    skipPartiallyExpanded = true,
+                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+                    positionalThreshold = { 56f * sheetDensity.density },
+                    velocityThreshold = { 125f * sheetDensity.density },
                     confirmValueChange = confirmSheetValue,
-                    density = sheetDensity,
-                    skipHiddenState = false,
                 ),
             ) {
                 SheetState(
-                    skipPartiallyExpanded = true,
-                    density = sheetDensity,
+                    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+                    positionalThreshold = { 56f * sheetDensity.density },
+                    velocityThreshold = { 125f * sheetDensity.density },
                     initialValue = if (playerSheetMotion.holding) SheetValue.Expanded else SheetValue.Hidden,
                     confirmValueChange = confirmSheetValue,
                 )

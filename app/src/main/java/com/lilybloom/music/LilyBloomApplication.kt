@@ -3,7 +3,6 @@ package com.lilybloom.music
 import android.app.Application
 import android.content.Context
 import androidx.annotation.OptIn
-import androidx.compose.ui.ComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.media3.common.util.UnstableApi
 import coil3.ImageLoader
@@ -92,7 +91,6 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
             java.util.logging.LogManager.getLogManager().reset()
             java.util.logging.Logger.getLogger("").level = java.util.logging.Level.OFF
         }
-        ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
         SpotifyLibrary.auth = SpotifyLibrary.Auth {
             SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
         }
