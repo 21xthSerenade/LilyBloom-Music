@@ -84,36 +84,6 @@ class VideoVersionDiscoveryTest {
     }
 
     @Test
-    fun franchiseChannelMvNamingUnitMatches() {
-        val antiYou = Song(
-            videoId = "oAfeKjOkzqo",
-            title = "アンチユー (feat. 花里みのり&桐谷遥&桃井愛莉&日野森雫&巡音ルカ)",
-            artist = "MORE MORE JUMP!",
-            thumbnailUrl = null,
-            durationText = "3:28",
-        )
-        val mv = candidate(
-            "d3Eqz55SxlA",
-            "アンチユー / MORE MORE JUMP！ × 巡音ルカ",
-            artist = "プロジェクトセカイ カラフルステージ！ feat. 初音ミク",
-            duration = "3:28",
-            official = false,
-        )
-
-        assertEquals(
-            "d3Eqz55SxlA",
-            bestOfficialVideo(listOf(mv), TrackMatcher.targetOf(antiYou))?.videoId,
-        )
-        assertEquals(
-            "d3Eqz55SxlA",
-            bestOfficialVideo(
-                listOf(mv.copy(isVideo = false, isOfficialSource = true)),
-                TrackMatcher.targetOf(antiYou),
-            )?.videoId,
-        )
-    }
-
-    @Test
     fun officialSourceOnlyIsNotAVideoVersion() {
         val officialSource = candidate("osm1", "What is Love?", duration = "3:29", official = false)
 

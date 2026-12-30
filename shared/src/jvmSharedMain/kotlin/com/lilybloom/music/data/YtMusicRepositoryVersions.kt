@@ -301,12 +301,6 @@ private fun driftSecOf(candidate: Song, target: TrackMatcher.Target): Int? {
  */
 internal fun videoVersionQueries(target: TrackMatcher.Target): List<String> {
     val plain = TrackMatcher.queries(target.copy(artist = videoSearchArtist(target.artist)))
-    val core = TrackMatcher.parseTitle(target.title, target.artist).core
-    val artist = videoSearchArtist(target.artist)
-    val mv = listOf(
-        listOf(core, artist, "MV").filter { it.isNotBlank() }.joinToString(" "),
-        listOf(core, artist, "公式", "MV").filter { it.isNotBlank() }.joinToString(" "),
-    )
     val official = plain.map { "$it official music video" }
     // A label credit cannot be matched as the artist, but naming the
     // label still steers search to its roster's official channel.
@@ -315,7 +309,7 @@ internal fun videoVersionQueries(target: TrackMatcher.Target): List<String> {
     } else {
         emptyList()
     }
-    return (mv + official + byLabel + plain).distinct()
+    return (official + byLabel + plain).distinct()
 }
 
 /**
@@ -459,8 +453,7 @@ internal fun bestOfficialVideoSelection(
                 !candidate.isOfficialSource &&
                 !hasNonMvPackaging(candidate, wanted) &&
                 (candidate.isOfficialMusicVideo ||
-                    isSameChannelMusicVideo(candidate, target, wanted) ||
-                    titleNamesArtist(candidate, target.artist))
+                    isSameChannelMusicVideo(candidate, target, wanted))
         }
     val (verified, unverified) = eligible.partition { it.isOfficialMusicVideo }
     fun isPlain(candidate: Song): Boolean =
@@ -508,48 +501,11 @@ internal fun bestOfficialVideoSelection(
     officialChannelMatch(unverifiedPlain, target, wanted)?.let {
         return selection(it, "fallback")
     }
-    franchiseVideoMatch(merged.filterNot { it.videoId in liveIds }, target, wanted)?.let {
-        return selection(it, "franchise")
-    }
     strict(verifiedMarked)?.let { return selection(it, "marked") }
     officialChannelMatch(verifiedMarked, target, wanted)?.let {
         return selection(it, "marked")
     }
     return null
-}
-
-
-/**
- * Franchise MVs live on the franchise channel, while the audio is
- * credited to its unit. The title carries both identities:
- * "アンチユー / MORE MORE JUMP！ × 巡音ルカ". Exact core before the
- * slash, the credited unit named in the title, and a close runtime
- * are enough; live, lyric, cover and teaser packaging stay out.
- */
-private fun franchiseVideoMatch(
-    candidates: List<Song>,
-    target: TrackMatcher.Target,
-    wanted: TrackMatcher.TitleParts,
-): Song? {
-    fun compact(text: String): String =
-        TrackMatcher.normalize(text).filter { it.isLetterOrDigit() }
-    val wantedCore = compact(wanted.core)
-    val wantedArtist = compact(target.artist)
-    if (wantedCore.isBlank() || wantedArtist.length < 3) return null
-    return candidates
-        .filter { candidate ->
-            val title = TrackMatcher.normalize(candidate.title)
-            val head = compact(candidate.title.substringBefore('/').substringBefore('／'))
-            head == wantedCore &&
-                wantedArtist in compact(candidate.title) &&
-                !hasNonMvPackaging(candidate, wanted) &&
-                NON_MV_MARKERS.none { marker -> title.contains(marker) } &&
-                (driftSecOf(candidate, target) ?: Int.MAX_VALUE) <= VIDEO_DRIFT_LIMIT_SEC
-        }
-        .minWithOrNull(
-            compareBy<Song> { driftSecOf(it, target) ?: Int.MAX_VALUE }
-                .thenByDescending { it.viewCount ?: 0L },
-        )
 }
 
 /**
