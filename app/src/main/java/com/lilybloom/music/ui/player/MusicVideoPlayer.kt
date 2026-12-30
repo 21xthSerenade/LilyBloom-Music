@@ -91,7 +91,7 @@ object MusicVideoEngine {
     private const val SYNC_EVERY_MS = 250L
 
     /** No second seek inside this, while the first is still landing. */
-    private const val SEEK_COOLDOWN_MS = 3_000L
+    private const val SEEK_COOLDOWN_MS = 1_500L
 
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 4_000L
@@ -123,7 +123,7 @@ object MusicVideoEngine {
     private var seekStartedAt = 0L
 
     /** How far ahead of the audio a seek is aimed: what the last one took to land. */
-    private var seekLeadMs = 500L
+    private var seekLeadMs = 250L
 
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
@@ -271,7 +271,7 @@ object MusicVideoEngine {
             MusicVideoDebug.event("state", name)
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(500L, 1_500L)
+                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
                 seekStartedAt = 0L
             }
         }
@@ -360,13 +360,6 @@ object MusicVideoEngine {
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
-        .setLoadControl(
-            DefaultLoadControl.Builder()
-                .setBufferDurationsMs(40_000, 90_000, 1_000, 2_000)
-                .setTargetBufferBytes(64 * 1024 * 1024)
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .build(),
-        )
         .setBandwidthMeter(DefaultBandwidthMeter.Builder(context).build().also { bandwidthMeter = it })
         .build()
         .apply {
@@ -646,22 +639,6 @@ val httpClient = Http.client
                         if (error == null) "range-ok" else "range-fail",
                         "pos=$position len=$length status=${status ?: if (error == null) 206 else "-"} error=${error?.javaClass?.simpleName ?: "-"}",
                     )
-                    if (status in REFUSAL_CODES) {
-                        val profile = loadedProfile
-                        val id = loadedId
-                        if (profile != null && id != null) {
-                            val skip = refused.getOrPut(id) { HashSet() }
-                            if (skip.add(profile) && skip.size <= MAX_REFUSED_CLIENTS) {
-                                scope.launch {
-                                    if (loadedId == id && loadedProfile == profile) {
-                                        MusicVideoDebug.update { it.copy(refreshCount = it.refreshCount + 1) }
-                                        MusicVideoDebug.event("refresh", "range refused profile=$profile")
-                                        load(id)
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }, onBytes = { bytes ->
                     MusicVideoDebug.update { it.copy(downloadedBytes = it.downloadedBytes + bytes) }
                 }),
@@ -742,20 +719,13 @@ val httpClient = Http.client
             exo.playWhenReady = false
             setSpeed(exo, speed)
             // Paused: the exact frame, so a scrub shows where it lands.
-            if ((exo.bufferedPosition - exo.currentPosition) > 0L && abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
             return
         }
         exo.playWhenReady = true
         if (exo.playbackState == Player.STATE_BUFFERING) return
         val drift = exo.currentPosition - audioPos
-        val bufferedAhead = (exo.bufferedPosition - exo.currentPosition).coerceAtLeast(0L)
-        val seekThreshold = when {
-            bufferedAhead >= 40_000L -> SEEK_DRIFT_MS
-            bufferedAhead >= 20_000L -> 800L
-            bufferedAhead >= 10_000L -> 1_500L
-            else -> 3_000L
-        }
-        if (bufferedAhead > 0L && abs(drift) > seekThreshold) {
+        if (abs(drift) > SEEK_DRIFT_MS) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
         }
@@ -785,7 +755,7 @@ val httpClient = Http.client
     private const val MIN_VIDEO_ASPECT = 1.2f
 
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
-    private const val AUTO_HEIGHT = 720
+    private const val AUTO_HEIGHT = 1080
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
 
