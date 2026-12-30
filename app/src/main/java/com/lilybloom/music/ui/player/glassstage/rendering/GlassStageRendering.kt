@@ -380,13 +380,15 @@ internal fun GlassStageBase(
                 .requiredSize(with(dens) { base.width.toDp() }, with(dens) { base.height.toDp() })
                 .then(if (landscapeCover) Modifier else Modifier.featherEdges(0.08f))
                 .graphicsLayer {
-                    val zoom = effectiveScale * if (landscapeCover) 1.04f else 1f
+                    val zoom = effectiveScale * if (landscapeCover) 1.04f else 1.03f
                     scaleX = zoom
                     scaleY = zoom
+                    val gyroX = if (depthOn) -5.2f else -18f
+                    val gyroY = if (depthOn) -3.9f else -13f
                     translationX = rect.left + rect.width / 2f -
-                        (base.left + base.width / 2f) + tilt.value.x * -5.2f
+                        (base.left + base.width / 2f) + tilt.value.x * gyroX
                     translationY = rect.top + rect.height / 2f -
-                        (base.top + base.height / 2f) + tilt.value.y * -3.9f
+                        (base.top + base.height / 2f) + tilt.value.y * gyroY
                 },
         )
         val cutout = photo.cutout

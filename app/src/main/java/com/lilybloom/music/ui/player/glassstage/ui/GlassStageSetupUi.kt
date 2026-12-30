@@ -271,9 +271,8 @@ internal fun GlassStageSetup(
                     ) { pendingDepth = it }
                 }
                 Box(Modifier.weight(1f)) {
-                    // No models and no cached cutout: a photo has no
-                    // depth layers to move, so the toggle is held.
-                    // The stored preference is not overwritten.
+                    // Without models the photo still moves as one
+                    // gyro window, so 3D stays available.
                     GlassStageToggleRow(
                         stringResource(R.string.glass_stage_motion_3d),
                         pendingMotion, ink,

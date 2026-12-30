@@ -98,9 +98,7 @@ internal fun GlassStageActive(
     onDeclineDownload: () -> Unit,
     onCancelDownload: () -> Unit,
 ) {
-    // Photo without depth layers stays static even if the motion
-    // preference is on; the preference itself is kept for the cover
-    // source and for when the models arrive.
+    // Photo without depth layers uses single-plane gyro motion.
     val tilt = rememberGlassStageTilt(
         glassStageMotionEnabled(
             motion3d = motion3d,

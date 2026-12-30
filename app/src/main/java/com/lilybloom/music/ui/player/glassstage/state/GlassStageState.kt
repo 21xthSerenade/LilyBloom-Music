@@ -346,16 +346,15 @@ internal tailrec fun Context.findGlassStageActivity(): Activity? = when (this) {
 }
 
 /**
- * 3D motion needs depth layers for a photo: without the models (and
- * without a cached cutout) the photo stays static. Cover never needs
- * the models, so declining the download must not kill its motion.
+ * 3D motion always has a job: AI depth when layers exist, otherwise a
+ * single-plane gyro window over the photo.
  */
 internal fun glassStageMotionEnabled(
     motion3d: Boolean,
     photoSource: Boolean,
     modelReady: Boolean,
     hasCutout: Boolean,
-): Boolean = motion3d && (!photoSource || modelReady || hasCutout)
+): Boolean = motion3d
 
 /**
  * Keeps the newest [maxSets] cutout cache sets in [dir] (always
