@@ -56,7 +56,7 @@ kotlin {
             api("org.jetbrains.compose.material3:material3:1.13.0")
             api("org.jetbrains.compose.material:material-icons-extended:1.7.3")
             api("org.jetbrains.compose.components:components-resources:$cmp")
-            api("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+            api("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
             api("io.coil-kt.coil3:coil-compose:3.7.0")
             api("dev.chrisbanes.haze:haze:2.3.0")
             api("dev.chrisbanes.haze:haze-blur:2.3.0")
