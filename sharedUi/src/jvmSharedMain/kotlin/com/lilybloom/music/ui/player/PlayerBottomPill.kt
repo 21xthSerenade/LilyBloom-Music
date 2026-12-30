@@ -161,6 +161,7 @@ internal fun OutputPartyPill(
             },
             onClick = if (badge.inParty) onOpenMembers else onParty,
             highlighted = badge.inParty,
+            vibrant = true,
             trailingLabel = when {
                 !badge.inParty -> null
                 badge.unreadChatCount > 0 -> badge.unreadChatCount.toString()
