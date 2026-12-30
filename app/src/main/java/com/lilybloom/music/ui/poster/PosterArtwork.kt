@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.ui.replay.loadBitmap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.async
@@ -21,7 +23,7 @@ internal suspend fun loadPosterArtwork(
 ): Map<String, Bitmap> = coroutineScope {
     songs.map { song ->
         async {
-            val url = song.thumbnailUrl ?: return@async null
+            val url = song.audioArtworkAt(px) ?: song.artworkAt(px) ?: return@async null
             loadBitmap(context, url, px)?.let { song.videoId to it }
         }
     }.awaitAll().filterNotNull().toMap()

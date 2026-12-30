@@ -6,6 +6,7 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.LyricWord
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.data.model.durationMillis
 import java.io.File
 import java.security.MessageDigest
@@ -35,13 +36,15 @@ internal fun prefetchLyricVideo(
     val appContext = context.applicationContext
     ArtworkPrefetch.enqueue(
         appContext,
-        rest.map { it.thumbnailUrl?.artworkAt(COVER_PX) },
+        rest.map { it.audioArtworkAt(COVER_PX) ?: it.artworkAt(COVER_PX) },
         COVER_PX,
     )
     LyricVideoLyricsCache.scope.launch {
         val staged = lyricVideoSongWithMetadata(selected, selected.durationMillis())
         val artwork = async {
-            staged.thumbnailUrl?.let { loadLyricVideoCover(appContext, it) }
+            (staged.audioArtworkAt(COVER_PX) ?: staged.artworkAt(COVER_PX))?.let {
+                loadLyricVideoCover(appContext, it)
+            }
         }
         val lyrics = async { warmLyricVideoLyrics(appContext, staged) }
         artwork.await()

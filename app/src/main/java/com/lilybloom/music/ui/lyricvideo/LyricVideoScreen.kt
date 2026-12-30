@@ -49,6 +49,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.CARD_ART_PX
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.model.artworkAt
+import com.lilybloom.music.data.model.audioArtworkAt
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.ALERT_CORNER
 import com.lilybloom.music.ui.components.ALERT_WIDTH
@@ -93,7 +95,9 @@ internal fun LyricVideoScreen(
         placeholderCover = null
         coroutineScope {
             val coverJob = async {
-                song.thumbnailUrl?.let { loadLyricVideoCover(context, it) }
+                (song.audioArtworkAt(COVER_PX) ?: song.artworkAt(COVER_PX))?.let {
+                    loadLyricVideoCover(context, it)
+                }
             }
             val loadJob = async {
                 loadLyricVideo(
@@ -102,7 +106,7 @@ internal fun LyricVideoScreen(
                 )
             }
             launch {
-                placeholderCover = song.thumbnailUrl?.let {
+                placeholderCover = (song.audioArtworkAt(CARD_ART_PX) ?: song.artworkAt(CARD_ART_PX))?.let {
                     loadBitmap(context, it, CARD_ART_PX)
                 }
             }
