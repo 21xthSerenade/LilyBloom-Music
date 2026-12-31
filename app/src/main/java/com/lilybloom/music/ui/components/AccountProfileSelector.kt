@@ -313,10 +313,12 @@ fun AccountProfileSelector(
                 .shadow(elevation = 18.dp, shape = shape, clip = false)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    // Glass blur only with liquid glass on and dynamic
+                    // blur allowed; every other combination is static.
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape)
                     } else {
-                        Modifier.translucentMask(surface, alpha = if (glassOn) 0.84f else 0.92f)
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .border(
@@ -860,6 +862,7 @@ private fun PhotoChoicePopup(
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val glassOn = LocalLiquidGlassEnabled.current && isGlassSupported()
     val shape = RoundedCornerShape(ALERT_CORNER)
     Box(
         modifier = Modifier
@@ -874,10 +877,10 @@ private fun PhotoChoicePopup(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                    if (glassOn && !reduceDynamicBlur) {
+                        Modifier.liquidGlass(shape)
                     } else {
-                        Modifier.translucentMask(MaterialTheme.colorScheme.surface)
+                        Modifier.background(MaterialTheme.colorScheme.surface)
                     },
                 )
                 .clickable(onClick = {}),
