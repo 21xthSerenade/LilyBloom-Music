@@ -342,9 +342,8 @@ internal fun GlassStageFramingSlider(
             label, color = ink, style = MaterialTheme.typography.labelLarge,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        val prismalBackdrop =
-            com.lilybloom.music.ui.components.LocalPrismalBackdrop.current
-        if (prismalBackdrop != null) {
+        if (true) {
+            val prismalBackdrop = com.styropyr0.prismal.sources.emptyGlassSource()
             var localValue by androidx.compose.runtime.remember(value) {
                 androidx.compose.runtime.mutableFloatStateOf(value)
             }

@@ -82,8 +82,13 @@ fun LiquidBubbleSlider(
     /** Prismal glass slider; only surfaces outside the player opt in. */
     prismal: Boolean = false,
 ) {
-    val prismalBackdrop = LocalPrismalBackdrop.current
-    if (prismal && steps == 0 && onValueChangeFinished == null && LocalLiquidGlassEnabled.current && isGlassSupported() && prismalBackdrop != null && enabled) {
+    if (prismal && steps == 0 && onValueChangeFinished == null && LocalLiquidGlassEnabled.current && isGlassSupported() && enabled) {
+        // The page backdrop records this slider, so sampling it cycles. The thumb
+        // refracts its own track over a flat surface colour instead.
+        val surface = surfaceColor
+        val prismalBackdrop = com.styropyr0.prismal.sources.rememberPrismalCanvasSource {
+            drawRect(surface)
+        }
         var localValue by remember(value) { mutableFloatStateOf(value) }
         com.styropyr0.prismal.components.PrismalGlassSlider(
             value = { localValue },

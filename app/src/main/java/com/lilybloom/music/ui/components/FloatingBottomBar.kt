@@ -214,6 +214,11 @@ fun FloatingBottomBar(
                 backdrop = prismalBackdrop,
                 tabsCount = tabs.size,
                 tintDropletContent = false,
+                refractionHeight = 24.dp,
+                refractionAmount = 44.dp,
+                dropletRefractionHeight = 20.dp,
+                dropletRefractionAmount = 24.dp,
+                dropletChromaticAberration = 0.9f,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 val highlighted =
