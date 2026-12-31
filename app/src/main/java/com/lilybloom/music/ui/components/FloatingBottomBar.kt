@@ -216,8 +216,8 @@ fun FloatingBottomBar(
                 tintDropletContent = false,
                 refractionHeight = 32.dp,
                 refractionAmount = 64.dp,
-                dropletRefractionHeight = 28.dp,
-                dropletRefractionAmount = 40.dp,
+                dropletRefractionHeight = 36.dp,
+                dropletRefractionAmount = 64.dp,
                 dropletChromaticAberration = 2.0f,
                 modifier = Modifier.fillMaxWidth(),
             ) {
