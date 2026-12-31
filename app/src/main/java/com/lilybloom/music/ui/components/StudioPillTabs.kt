@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.components
 
+import com.styropyr0.prismal.sources.prismalGlassLayer
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
@@ -51,9 +53,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.backdrop.backdrops.emptyBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.floatingtabbar.FlatSelectionPill
 import com.lilybloom.music.ui.components.floatingtabbar.GlassPillMotion
 import com.lilybloom.music.ui.components.floatingtabbar.GlassSelectionPill
@@ -97,8 +96,8 @@ fun <T> StudioPillTabs(
     val pill = remember { GlassPillMotion(coroutineScope, selectedIndex) }
     pill.reduceMotion = reduceAnimation
     val glassPill = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
-    val barGlass = rememberLayerBackdrop()
-    val tabRow = rememberLayerBackdrop()
+    val barGlass = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
+    val tabRow = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     val gapPx = with(density) { 6.dp.toPx() }
@@ -159,7 +158,7 @@ fun <T> StudioPillTabs(
             },
     ) {
         CompositionLocalProvider(
-            LocalGlassExport provides
+            com.styropyr0.prismal.components.LocalPrismalParentGlassLayer provides
                 if (glassPill && showPill && !pill.isFlat) barGlass else null,
         ) {
             Box(
@@ -174,7 +173,7 @@ fun <T> StudioPillTabs(
                     }
                     .then(
                         if (glassPill && showPill && !pill.isFlat) {
-                            Modifier.layerBackdrop(barGlass)
+                            Modifier.prismalGlassLayer(barGlass)
                         } else {
                             Modifier
                         },
@@ -294,7 +293,7 @@ fun <T> StudioPillTabs(
                         modifier = Modifier
                             .matchParentSize()
                             .alpha(0f)
-                            .layerBackdrop(tabRow),
+                            .then(Modifier.prismalGlassLayer(tabRow)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         tabs.forEach { tab ->
@@ -335,7 +334,7 @@ fun <T> StudioPillTabs(
                 fillColor = indicatorColor,
                 barGlass = barGlass,
                 tabRow = tabRow,
-                pageBackdrop = emptyBackdrop(),
+                pageBackdrop = com.styropyr0.prismal.sources.emptyGlassSource(),
                 recordingLens = true,
                 modifier = Modifier
                     .matchParentSize()

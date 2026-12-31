@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.components.floatingtabbar
 
+import com.styropyr0.prismal.sources.prismalGlassLayer
+
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +23,6 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -43,7 +43,7 @@ internal val BAR_PRESS_GROW = 16.dp
 internal fun FilledTabRow(
     tabs: List<FloatingTabBarTab>,
     sizes: FloatingTabBarSizes,
-    backdrop: LayerBackdrop,
+    backdrop: com.styropyr0.prismal.sources.PrismalGlassLayer,
     motion: GlassPillMotion,
     modifier: Modifier,
 ) {
@@ -52,7 +52,7 @@ internal fun FilledTabRow(
         modifier = modifier
             .clearAndSetSemantics {}
             .alpha(0f)
-            .layerBackdrop(backdrop),
+            .then(Modifier.prismalGlassLayer(backdrop)),
     ) {
         CompositionLocalProvider(LocalTabFilled provides true) {
             tabs.forEach { tab ->

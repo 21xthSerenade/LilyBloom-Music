@@ -54,9 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.GlassSpring
-import com.lilybloom.music.ui.components.LocalAppBackdrop
-import com.lilybloom.music.ui.components.LocalGlassExport
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import com.lilybloom.music.ui.components.LocalPrismalBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
@@ -94,8 +92,8 @@ internal fun SharedTransitionScope.ExpandedTabs(
     val pill = remember { GlassPillMotion(coroutineScope, selectedTabIndex.coerceAtLeast(0)) }
     pill.reduceMotion = reduceAnimation
     val glassPill = isGlassSupported() && !reduceDynamicBlur
-    val barGlass = rememberLayerBackdrop()
-    val tabRow = rememberLayerBackdrop()
+    val barGlass = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
+    val tabRow = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     var lastHapticTab by remember { mutableIntStateOf(selectedTabIndex) }
@@ -166,7 +164,7 @@ internal fun SharedTransitionScope.ExpandedTabs(
         CompositionLocalProvider(
             // Capture/export only while the glass pill is actually lifted;
             // flat rest pays no recording cost.
-            LocalGlassExport provides
+            com.styropyr0.prismal.components.LocalPrismalParentGlassLayer provides
                 if (glassPill && showPill && !pill.isFlat) barGlass else null,
         ) {
             Box(
@@ -317,7 +315,7 @@ internal fun SharedTransitionScope.ExpandedTabs(
                 tabRow = tabRow,
                 // Safe: the navbar is a sibling outside the page
                 // recording that produces the app backdrop.
-                pageBackdrop = LocalAppBackdrop.current,
+                pageBackdrop = LocalPrismalBackdrop.current ?: com.styropyr0.prismal.sources.emptyGlassSource(),
                 recordingLens = true,
                 modifier = Modifier
                     .matchParentSize()
