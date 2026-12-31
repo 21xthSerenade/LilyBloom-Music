@@ -104,7 +104,7 @@ internal fun GlassStagePanel(
             .glassStageSurface(style, RoundedCornerShape(28.dp))
             .padding(top = 8.dp, start = 10.dp, end = 10.dp, bottom = 8.dp),
     ) {
-        val segmentWidth = ((maxWidth - 150.dp) / 2).coerceIn(44.dp, 96.dp)
+        val segmentWidth = ((maxWidth - 132.dp) / 2).coerceIn(48.dp, 108.dp)
         val buttonSize = if (maxWidth < 210.dp) 34.dp else 40.dp
         // 48 dp touch around the same disc when the panel is wide enough.
         val buttonTouch = if (maxWidth >= 240.dp) 48.dp else buttonSize
