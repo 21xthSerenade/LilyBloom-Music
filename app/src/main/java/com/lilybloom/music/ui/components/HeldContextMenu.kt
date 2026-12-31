@@ -150,16 +150,6 @@ fun <T : Any> HeldContextMenu(
             Spacer(
                 Modifier
                     .fillMaxSize()
-                    .then(
-                        if (reduceDynamicBlur) {
-                            Modifier
-                        } else {
-                            Modifier.optimizedHazeEffect(
-                                state = hazeState,
-                                style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
-                            )
-                        },
-                    )
                     .graphicsLayer { alpha = backdropAlpha() }
                     .background(scrimColor)
                     .clickable(
@@ -174,6 +164,16 @@ fun <T : Any> HeldContextMenu(
                     .then(if (reduceMotion) Modifier else Modifier.shadow(20.dp, cardShape, clip = false))
                     .pointerInput(Unit) {}
                     .clip(cardShape)
+                    .then(
+                        if (reduceDynamicBlur) {
+                            Modifier
+                        } else {
+                            Modifier.optimizedHazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
+                            )
+                        },
+                    )
                     .background(plate)
                     .border(0.5.dp, hairline, cardShape)
                     .then(
@@ -200,6 +200,17 @@ fun <T : Any> HeldContextMenu(
             Column(
                 Modifier
                     .pointerInput(Unit) {}
+                    .clip(cardShape)
+                    .then(
+                        if (reduceDynamicBlur) {
+                            Modifier
+                        } else {
+                            Modifier.optimizedHazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
+                            )
+                        },
+                    )
                     .iosMenuPanel(fillOverride = plate, rimOverride = hairline)
                     .padding(vertical = 8.dp),
             ) {
