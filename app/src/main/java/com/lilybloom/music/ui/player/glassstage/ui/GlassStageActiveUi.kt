@@ -200,6 +200,9 @@ internal fun GlassStageActive(
                     )
                 }
             }
+            if (minimized) {
+                Box(Modifier.fillMaxSize().clickable { minimized = false })
+            }
             AnimatedVisibility(
                 visible = kamui > 0.5f,
                 enter = fadeIn(animTween(320)),
