@@ -551,6 +551,7 @@ private fun SwipeReplyBubble(
         state = swipeState,
         enableDismissFromEndToStart = false,
         backgroundContent = {
+            if (swipeState.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
             Box(
                 Modifier.fillMaxSize().padding(start = 8.dp),
                 contentAlignment = Alignment.CenterStart,
