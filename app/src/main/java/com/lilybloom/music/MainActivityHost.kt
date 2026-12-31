@@ -40,12 +40,10 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.handleDacVolumeKey
 import com.lilybloom.music.playback.MusicLink
 import com.lilybloom.music.playback.PlayerDeepLink
-import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.player.LocalLiquidGlassSliderEnabled
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.splash.SplashAnimation
 import com.lilybloom.music.ui.theme.LilyBloomTheme
 import com.lilybloom.music.ui.theme.lilyBackdropColors
@@ -132,24 +130,11 @@ class MainActivity : AppCompatActivity() {
             SystemBarIcons(dark = !effectiveDarkTheme)
             LilyBloomTheme(darkTheme = effectiveDarkTheme, font = appFont) {
                 val windowBackground = MaterialTheme.colorScheme.background
-                val paintBackdrop: ContentDrawScope.() -> Unit =
-                    remember(windowBackground, effectiveDarkTheme) {
-                        {
-                            drawRect(
-                                androidx.compose.ui.graphics.Brush.linearGradient(
-                                    lilyBackdropColors(effectiveDarkTheme),
-                                ),
-                            )
-                            drawContent()
-                        }
-                    }
-                val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 val prismalBackdrop = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalLiquidGlassSliderEnabled provides (liquidGlassEnabled && isGlassSupported()),
-                    LocalAppBackdrop provides appBackdrop,
                     com.lilybloom.music.ui.components.LocalPrismalBackdrop provides prismalBackdrop,
                 ) {
                 BoxWithConstraints(
@@ -164,7 +149,6 @@ class MainActivity : AppCompatActivity() {
                             darkTheme = effectiveDarkTheme,
                             windowWidth = maxWidth,
                             windowHeight = maxHeight,
-                            appBackdrop = appBackdrop,
                         )
                     }
                     val reduceAnimation by AppSettings.reduceAnimation

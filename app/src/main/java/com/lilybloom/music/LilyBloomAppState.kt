@@ -53,7 +53,6 @@ import com.lilybloom.music.ui.MainViewModel
 import com.lilybloom.music.ui.navigation.AppNavigator
 import com.lilybloom.music.ui.SearchSource
 import com.lilybloom.music.ui.components.BottomTab
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.data.sources.SourceConfig
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.ui.components.QueueActionNotice
@@ -93,7 +92,6 @@ internal class LilyBloomAppState(
     val darkTheme: Boolean get() = shell.darkTheme
     val windowWidth: Dp get() = shell.windowWidth
     val windowHeight: Dp get() = shell.windowHeight
-    val appBackdrop: LayerBackdrop get() = shell.appBackdrop
     val viewModel: MainViewModel get() = shell.viewModel
     val context: android.content.Context get() = shell.context
     val clipboard: androidx.compose.ui.platform.ClipboardManager get() = shell.clipboard
@@ -101,7 +99,6 @@ internal class LilyBloomAppState(
     val glassActive: Boolean get() = shell.glassActive
     val reduceDynamicBlur: Boolean get() = shell.reduceDynamicBlur
     val progressiveBlur: Boolean get() = shell.progressiveBlur
-    val glassSamplesBackdrop: Boolean get() = shell.glassSamplesBackdrop
     val visualPolicy: com.lilybloom.music.ui.components.VisualPerformancePolicy get() = shell.visualPolicy
     val navBarScroll: com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBarScrollConnection get() = shell.navBarScroll
     var selectedTab: Int get() = shell.selectedTab; set(value) { shell.selectedTab = value }
@@ -155,10 +152,7 @@ internal class LilyBloomAppState(
     var menuFromHistory: Boolean get() = menus.menuFromHistory; set(value) { menus.menuFromHistory = value }
     var songMenuOrigin: HeldItem? get() = menus.songMenuOrigin; set(value) { menus.songMenuOrigin = value }
     var songMenuAnchor: Rect? get() = menus.songMenuAnchor; set(value) { menus.songMenuAnchor = value }
-    val playerBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop get() = menus.playerBackdrop
-    val livePlayerBackdrop: LayerBackdrop get() = menus.livePlayerBackdrop
     var playerLiveCanvas: Boolean get() = menus.playerLiveCanvas; set(value) { menus.playerLiveCanvas = value }
-    val pageBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop get() = menus.pageBackdrop
     val openSongMenu: (Song) -> Unit get() = menus.openSongMenu
     var linksLoading: Boolean get() = menus.linksLoading; set(value) { menus.linksLoading = value }
     var playlistTarget: Song? get() = menus.playlistTarget; set(value) { menus.playlistTarget = value }

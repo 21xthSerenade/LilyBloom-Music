@@ -26,8 +26,6 @@ import com.lilybloom.music.data.model.withoutVideos
 import com.lilybloom.music.data.settings.AppSettings
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 
 @Composable
 internal fun rememberMenuDialogStates(): MenuDialogStates {
@@ -73,13 +71,7 @@ internal fun rememberMenuDialogStates(): MenuDialogStates {
     val songMenuOriginState = remember { mutableStateOf<HeldItem?>(null) }
     /** The ⋮ or ⋯ the track menu was opened from, for [IosMenuPopover] to hang off. */
     val songMenuAnchorState = remember { mutableStateOf<Rect?>(null) }
-    /** A still of the player for its ⋯ menu to blur — see the player's sheet below. */
-    val playerBackdrop = rememberSnapshotBackdrop()
-    /** The player live instead, while it is a full-screen Spotify Canvas. */
-    val livePlayerBackdrop = rememberLayerBackdrop()
     val playerLiveCanvasState = remember { mutableStateOf(false) }
-    /** The same for a ⋮ or ⋯ menu over a page: a still of everything under it. */
-    val pageBackdrop = rememberSnapshotBackdrop()
     val linksLoadingState = remember { mutableStateOf(false) }
     val playlistTargetState = remember { mutableStateOf<Song?>(null) }
     val artistPickerTargetState = remember { mutableStateOf<Song?>(null) }
@@ -114,8 +106,8 @@ internal fun rememberMenuDialogStates(): MenuDialogStates {
         showResonanceLoginState, showWebDavEditorState, showSmbEditorState, showDiscordLoginState,
         showSpotifyLoginState, discordDialogState, songActionsState, showLyricsOffsetState,
         menuFromPlayerState, menuFromQueueState, menuFromHistoryState, songMenuOriginState,
-        songMenuAnchorState, playerBackdrop, livePlayerBackdrop, playerLiveCanvasState,
-        pageBackdrop, linksLoadingState, playlistTargetState, artistPickerTargetState,
+        songMenuAnchorState, playerLiveCanvasState,
+        linksLoadingState, playlistTargetState, artistPickerTargetState,
         albumPlaylistTargetState, queuePlaylistSongsState, queuePlaylistCompletionState, creatingPlaylistState,
         offlinePlaylistTargetState, creatingOfflinePlaylistState, showSpotifyImportDialogState, browseActionsState,
         browseMenuOriginState, browseMenuAnchorState, browseRenameInSheetState, coverTargetState,

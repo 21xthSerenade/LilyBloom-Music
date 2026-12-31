@@ -3,7 +3,6 @@ package com.lilybloom.music
 import com.lilybloom.music.data.model.HomeShelf
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.ThemeMode
-import com.lilybloom.music.ui.components.backdrop.backdropForceDue
 import com.lilybloom.music.ui.navigation.AppRoute
 import com.lilybloom.music.ui.navigation.decodeSavedStack
 import com.lilybloom.music.ui.navigation.encodeSavedStack
@@ -74,41 +73,4 @@ class AuditUiPerfTest {
         assertTrue(decodeSavedStack(emptyList()).isEmpty())
     }
 
-    @Test
-    fun `forced backdrop records coalesce unless immediate`() {
-        // Repeated spec-change forces inside the cadence wait.
-        assertFalse(
-            backdropForceDue(
-                elapsedMs = 10L,
-                minIntervalMs = 96L,
-                hasRecord = true,
-                immediate = false,
-            ),
-        )
-        assertTrue(
-            backdropForceDue(
-                elapsedMs = 96L,
-                minIntervalMs = 96L,
-                hasRecord = true,
-                immediate = false,
-            ),
-        )
-        // Source identity changes and first captures never wait.
-        assertTrue(
-            backdropForceDue(
-                elapsedMs = 0L,
-                minIntervalMs = 96L,
-                hasRecord = true,
-                immediate = true,
-            ),
-        )
-        assertTrue(
-            backdropForceDue(
-                elapsedMs = 0L,
-                minIntervalMs = 96L,
-                hasRecord = false,
-                immediate = false,
-            ),
-        )
-    }
 }

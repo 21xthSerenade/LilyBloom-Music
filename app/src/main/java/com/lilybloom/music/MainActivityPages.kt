@@ -50,7 +50,6 @@ import com.lilybloom.music.ui.components.FloatingBarsTapGuard
 import com.lilybloom.music.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.lilybloom.music.ui.components.FloatingBottomBar
 import com.lilybloom.music.ui.components.GlassNavBar
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.styropyr0.prismal.sources.prismalGlassLayer
 import com.lilybloom.music.ui.components.MiniPlayer
 import com.lilybloom.music.ui.components.QueueActionNoticeHost
@@ -93,18 +92,6 @@ internal fun LilyBloomAppState.RootRow() {
                 val instantSwap = reducePlayerMotion ||
                     (previousDestination?.isLibraryShowAll() == true && targetDestination == libraryTab) ||
                     (targetDestination.isLibraryShowAll() && previousDestination == libraryTab)
-                val freezeBackdrop = remember(targetDestination.key) {
-                    previousDestination != null && !instantSwap
-                }
-                var releasedBackdropKey by remember { mutableStateOf<String?>(null) }
-                val backdropFrozen = freezeBackdrop &&
-                    releasedBackdropKey != targetDestination.key
-                LaunchedEffect(targetDestination.key, freezeBackdrop) {
-                    if (freezeBackdrop) {
-                        delay(PAGE_TRANSITION_MS.toLong())
-                        releasedBackdropKey = targetDestination.key
-                    }
-                }
                 AnimatedContent(
                     targetState = targetDestination,
                     contentKey = { it.key },
@@ -135,15 +122,6 @@ internal fun LilyBloomAppState.RootRow() {
                         .then(
                             if (glassActive) {
                                 Modifier
-                                    .then(
-                                        if (glassSamplesBackdrop && !backdropFrozen &&
-                                            !showNowPlaying && !studioFullScreen && !roomFullScreen
-                                        ) {
-                                            Modifier.layerBackdrop(appBackdrop)
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
                                     .then(
                                         // Prismal surfaces live on fullscreen screens too
                                         // (studio, framing), so its layer records always.

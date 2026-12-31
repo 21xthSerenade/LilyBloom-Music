@@ -34,7 +34,6 @@ import com.lilybloom.music.ui.MainViewModel
 import com.lilybloom.music.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.player.PlayerSheetMotion
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -51,7 +50,6 @@ internal fun LilyBloomApp(
     windowWidth: Dp,
     /** The window's height, measured the same way and for the same reason as [windowWidth]. */
     windowHeight: Dp,
-    appBackdrop: LayerBackdrop,
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -62,7 +60,6 @@ internal fun LilyBloomApp(
     val reduceDynamicBlur by reduceDynamicBlurState
     val progressiveBlurState = AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val progressiveBlur by progressiveBlurState
-    val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
     // Root capture and ambient follow the same governor as every surface.
     val visualPolicy = rememberVisualPerformancePolicy()
     val navBarScroll = rememberFloatingTabBarScrollConnection()
@@ -334,9 +331,9 @@ internal fun LilyBloomApp(
 
     val appState = LilyBloomAppState(
         shell = ShellPart(
-            darkTheme, windowWidth, windowHeight, appBackdrop,
+            darkTheme, windowWidth, windowHeight,
             viewModel, context, clipboard, hazeState,
-            glassActive, reduceDynamicBlurState, progressiveBlurState, glassSamplesBackdrop,
+            glassActive, reduceDynamicBlurState, progressiveBlurState,
             visualPolicy, navBarScroll, selectedTabState, showNowPlayingState,
             identifySong, appForeground, artworkMotion, playerDock,
             playerSheetMotion, coveredByPlayerState, reducePlayerMotionState, activeDock,

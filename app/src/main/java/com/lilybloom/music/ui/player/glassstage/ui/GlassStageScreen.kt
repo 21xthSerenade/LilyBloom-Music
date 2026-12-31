@@ -28,7 +28,6 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.lyrics.translationLanguageName
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.data.model.PLAYER_ART_PX
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
 import com.lilybloom.music.ui.poster.OrmbgSegmenter

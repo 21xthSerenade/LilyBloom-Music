@@ -3,7 +3,6 @@ package com.lilybloom.music.refactor
 import androidx.compose.ui.geometry.Offset
 import com.lilybloom.music.data.stats.ReplayPeriod
 import com.lilybloom.music.data.stats.ReplaySummary
-import com.lilybloom.music.ui.components.backdrop.backdropForceDue
 import com.lilybloom.music.ui.components.calculateStageActivation
 import com.lilybloom.music.ui.components.formatUsbCapability
 import com.lilybloom.music.ui.replay.paletteOf
@@ -88,13 +87,6 @@ class LaneFRefactorTest {
         assertEquals(0f, calculateStageActivation(0, 0f, 0f, centers, 50f), 0f)
     }
 
-    @Test
-    fun `forced backdrop records still coalesce`() {
-        assertTrue(backdropForceDue(elapsedMs = 0L, minIntervalMs = 32L, hasRecord = true, immediate = true))
-        assertTrue(backdropForceDue(elapsedMs = 0L, minIntervalMs = 32L, hasRecord = false, immediate = false))
-        assertTrue(backdropForceDue(elapsedMs = 32L, minIntervalMs = 32L, hasRecord = true, immediate = false))
-        assertFalse(backdropForceDue(elapsedMs = 31L, minIntervalMs = 32L, hasRecord = true, immediate = false))
-    }
 
     @Test
     fun `poster palette falls back without artwork`() {

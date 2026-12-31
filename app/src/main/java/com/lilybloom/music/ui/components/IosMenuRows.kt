@@ -4,7 +4,6 @@ import android.provider.Settings
 import com.lilybloom.music.ui.player.PlayerBackHandler
 import com.lilybloom.music.ui.player.additiveChrome
 import com.lilybloom.music.ui.utils.containSheetGestures
-import com.lilybloom.music.ui.components.backdrop.Backdrop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -68,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -256,7 +254,6 @@ fun <T : Any> IosMenuPopover(
     item: T?,
     anchor: Rect?,
     onDismiss: () -> Unit,
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
     content: @Composable (T) -> Unit,
 ) {
@@ -306,11 +303,6 @@ fun <T : Any> IosMenuPopover(
             if (progress.value == 0f) {
                 withFrameNanos { }
                 withFrameNanos { }
-                (backdrop as? SnapshotBackdrop)?.takeIf {
-                    isGlassSupported() && !AppSettings.reduceDynamicBlur.value
-                }?.let { still ->
-                    withTimeoutOrNull(STILL_WAIT_MS) { snapshotFlow { still.hasStill }.first { it } }
-                }
             }
             progress.animateTo(
                 1f,
@@ -359,7 +351,6 @@ fun <T : Any> IosMenuPopover(
                     .pointerInput(Unit) {}
                     .iosMenuPanel(
                         translucent = true,
-                        backdrop = backdrop,
                         hazeState = hazeState,
                         castsShadow = false,
                     ),

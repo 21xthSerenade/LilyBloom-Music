@@ -40,7 +40,6 @@ import com.lilybloom.music.ui.components.HeldItem
 import com.lilybloom.music.ui.MainViewModel
 import com.lilybloom.music.ui.navigation.AppNavigator
 import com.lilybloom.music.ui.SearchSource
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.data.sources.SourceConfig
 import com.lilybloom.music.data.sources.SourceRegistry
 import com.lilybloom.music.data.model.TopPick
@@ -66,7 +65,6 @@ internal class ShellPart(
     val darkTheme: Boolean,
     val windowWidth: Dp,
     val windowHeight: Dp,
-    val appBackdrop: LayerBackdrop,
     val viewModel: MainViewModel,
     val context: android.content.Context,
     val clipboard: androidx.compose.ui.platform.ClipboardManager,
@@ -74,7 +72,6 @@ internal class ShellPart(
     val glassActive: Boolean,
     private val reduceDynamicBlurState: androidx.compose.runtime.State<Boolean>,
     private val progressiveBlurState: androidx.compose.runtime.State<Boolean>,
-    val glassSamplesBackdrop: Boolean,
     val visualPolicy: com.lilybloom.music.ui.components.VisualPerformancePolicy,
     val navBarScroll: com.lilybloom.music.ui.components.floatingtabbar.FloatingTabBarScrollConnection,
     private val selectedTabState: androidx.compose.runtime.MutableIntState,
@@ -146,10 +143,7 @@ internal class MenuDialogStates(
     private val menuFromHistoryState: androidx.compose.runtime.MutableState<Boolean>,
     private val songMenuOriginState: androidx.compose.runtime.MutableState<HeldItem?>,
     private val songMenuAnchorState: androidx.compose.runtime.MutableState<Rect?>,
-    val playerBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop,
-    val livePlayerBackdrop: LayerBackdrop,
     private val playerLiveCanvasState: androidx.compose.runtime.MutableState<Boolean>,
-    val pageBackdrop: com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop,
     private val linksLoadingState: androidx.compose.runtime.MutableState<Boolean>,
     private val playlistTargetState: androidx.compose.runtime.MutableState<Song?>,
     private val artistPickerTargetState: androidx.compose.runtime.MutableState<Song?>,

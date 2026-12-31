@@ -115,7 +115,6 @@ Isolated {
         item = songActions?.takeIf { songMenuOrigin == null && !(menuFromPlayer && playerRaised) },
         anchor = songMenuAnchor,
         onDismiss = { songActions = null },
-        backdrop = null,
         hazeState = hazeState,
     ) { song ->
         SongMenuBody(song)
@@ -343,7 +342,6 @@ Isolated {
         item = browseActions?.takeIf { browseMenuOrigin == null && !browseRenameInSheet },
         anchor = browseMenuAnchor,
         onDismiss = { browseActions = null },
-        backdrop = null,
         hazeState = hazeState,
     ) { target ->
         BrowseMenuBody(target)

@@ -17,9 +17,6 @@ import com.lilybloom.music.playback.AudioOutputStatus
 import com.lilybloom.music.playback.audio.bitperfect.BitPerfectOutput
 import com.lilybloom.music.playback.audio.bitperfect.DacVolume
 import com.lilybloom.music.playback.cast.CastController
-import com.lilybloom.music.ui.components.backdrop.backdrops.SnapshotBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.snapshotBackdropSource
-import com.lilybloom.music.ui.components.menuBackdropFrost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -118,15 +115,4 @@ internal class MusicStreamVolume(private val context: Context) : SystemVolume {
     override fun refresh() {
         _level.value = read()
     }
-}
-
-internal class BackdropPlayerFrost(private val backdrop: SnapshotBackdrop) : PlayerFrost {
-    @Composable
-    override fun Modifier.frostSource(): Modifier = snapshotBackdropSource(backdrop)
-
-    override fun capture() = backdrop.capture()
-
-    override fun release() = backdrop.release()
-
-    override fun Modifier.frostPanel(shape: Shape, fill: Color): Modifier = menuBackdropFrost(backdrop, shape, fill)
 }

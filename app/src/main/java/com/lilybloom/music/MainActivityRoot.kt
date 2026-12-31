@@ -179,7 +179,6 @@ internal fun LilyBloomAppState.RootBox() {
                         item = songActions?.takeIf { songMenuOrigin == null && menuFromPlayer },
                         anchor = songMenuAnchor,
                         onDismiss = { songActions = null },
-                        backdrop = null,
                     ) { song ->
                         SongMenuBody(song)
                     }

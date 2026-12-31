@@ -17,10 +17,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.lilybloom.music.data.model.Song
-import com.lilybloom.music.ui.components.LocalAppBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.VisualPerformancePolicy
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 
 @Composable
 internal fun GlassStageSheet(

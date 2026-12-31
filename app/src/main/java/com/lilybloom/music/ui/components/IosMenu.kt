@@ -1,9 +1,5 @@
 package com.lilybloom.music.ui.components
 
-import com.lilybloom.music.ui.components.backdrop.Backdrop
-import com.lilybloom.music.ui.components.backdrop.drawBackdrop
-import com.lilybloom.music.ui.components.backdrop.effects.blur
-import com.lilybloom.music.ui.components.backdrop.effects.colorControls
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -94,7 +90,6 @@ val IosMenuWidth = 256.dp
 fun Modifier.iosMenuPanel(
     colors: IosMenuColors = iosMenuColors(),
     translucent: Boolean = false,
-    backdrop: Backdrop? = null,
     hazeState: HazeState? = null,
     /** Paints the slab in this instead, as the held-item menu does to match its item's plate. */
     fillOverride: Color? = null,
@@ -128,23 +123,6 @@ fun Modifier.iosMenuShadow(shape: Shape = IosMenuShape): Modifier = shadow(
     ambientColor = Color.Black.copy(alpha = 0.30f),
     spotColor = Color.Black.copy(alpha = 0.30f),
 )
-
-/** The menu panel's frost drawn from a recorded [backdrop], in [shape] under [fill]. */
-fun Modifier.menuBackdropFrost(backdrop: Backdrop, shape: Shape, fill: Color): Modifier = drawBackdrop(
-    backdrop = backdrop,
-    shape = { shape },
-    effects = {
-        colorControls(saturation = 1.8f)
-        blur(MENU_BLUR.toPx() * MENU_BACKDROP_SCALE)
-    },
-    highlight = null,
-    shadow = null,
-    onDrawSurface = { drawRect(fill) },
-    backdropScale = MENU_BACKDROP_SCALE,
-)
-
-private val MENU_BLUR = 24.dp
-private const val MENU_BACKDROP_SCALE = 0.16f
 
 /** The longest a menu waits for its frost's still before growing without it. */
 internal const val STILL_WAIT_MS = 150L

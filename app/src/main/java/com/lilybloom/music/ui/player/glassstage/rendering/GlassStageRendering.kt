@@ -165,10 +165,7 @@ import com.lilybloom.music.playback.MusicOnlyPlayback
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.ui.player.MotionLyricLine
 import com.lilybloom.music.ui.components.IosSwitch
-import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy

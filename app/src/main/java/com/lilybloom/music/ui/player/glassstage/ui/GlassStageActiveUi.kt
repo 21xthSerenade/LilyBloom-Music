@@ -72,9 +72,6 @@ import com.lilybloom.music.data.lyrics.LyricLine
 import com.lilybloom.music.data.model.PLAYER_ART_PX
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
-import com.lilybloom.music.ui.components.LocalAppBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.VisualPerformancePolicy
 
 @Composable
