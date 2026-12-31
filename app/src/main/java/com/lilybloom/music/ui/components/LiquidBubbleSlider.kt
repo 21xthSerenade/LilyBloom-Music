@@ -62,6 +62,27 @@ fun LiquidBubbleSlider(
 ) {
     val fraction = SliderGeometry.fraction(value, valueRange.start, valueRange.endInclusive)
     Box(modifier.fillMaxWidth()) {
+        // The zero tick sits under the slider: drawn after it, its
+        // full-width canvas would eat every drag on the track.
+        if (zeroValue != null) {
+            val zeroFraction = SliderGeometry.fraction(
+                zeroValue, valueRange.start, valueRange.endInclusive,
+            )
+            Canvas(
+                Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .offset(y = 6.dp),
+            ) {
+                val x = size.width * zeroFraction
+                drawRoundRect(
+                    color = Color.Gray.copy(alpha = 0.7f),
+                    topLeft = Offset(x - 1.dp.toPx(), size.height / 2f - 5.dp.toPx()),
+                    size = Size(2.dp.toPx(), 10.dp.toPx()),
+                    cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                )
+            }
+        }
         if (prismal && LocalLiquidGlassEnabled.current && isGlassSupported() && enabled) {
             // The page backdrop records this slider, so sampling it cycles. The thumb
             // refracts its own track over a flat surface colour instead.
