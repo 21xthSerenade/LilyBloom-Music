@@ -302,9 +302,9 @@ internal fun SettingsContentAppearanceSections(
         }
     }
 
-    if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(
+    if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(
         search, header = stringResource(R.string.settings_group_motion_glass),
-        category = stringResource(R.string.appearance), subgroup = true,
+        category = stringResource(R.string.performance), subgroup = true,
     ) {
         val reduceAnimationTitle = stringResource(R.string.reduce_animation)
         row(reduceAnimationTitle, "motion") {
