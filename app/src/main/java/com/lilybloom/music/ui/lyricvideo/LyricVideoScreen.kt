@@ -278,7 +278,12 @@ private fun LyricVideoLoadingPopup(
                 .clip(shape)
                 .then(
                     if (glassOn && !reduceDynamicBlur) {
-                        Modifier.liquidGlass(shape)
+                        // Own empty source: the popup sits inside the recorded
+                        // page, so sampling the page layer would cycle.
+                        Modifier.liquidGlass(
+                            shape,
+                            backdropOverride = com.styropyr0.prismal.sources.emptyGlassSource(),
+                        )
                     } else {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     },
