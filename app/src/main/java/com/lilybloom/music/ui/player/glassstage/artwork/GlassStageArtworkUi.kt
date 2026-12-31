@@ -11,11 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.window.Popup
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -187,16 +188,35 @@ internal fun GlassStageArtwork(
                                 Text(label, color = ink, style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            DropdownMenu(expanded = qualityOpen, onDismissRequest = { qualityOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Auto") },
-                                    onClick = { MusicVideoEngine.setQuality(null); qualityOpen = false },
-                                )
-                                quality.heights.forEach { height ->
-                                    DropdownMenuItem(
-                                        text = { Text("${height}p") },
-                                        onClick = { MusicVideoEngine.setQuality(height); qualityOpen = false },
-                                    )
+                            if (qualityOpen) {
+                                Popup(onDismissRequest = { qualityOpen = false }) {
+                                    Column(
+                                        Modifier.width(150.dp)
+                                            .glassStageSurface(style, RoundedCornerShape(16.dp), nested = true)
+                                            .padding(6.dp),
+                                    ) {
+                                        val rows = listOf<Int?>(null) + quality.heights
+                                        rows.forEach { height ->
+                                            val active = quality.held == height
+                                            Box(
+                                                Modifier.fillMaxWidth()
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (active) ink.copy(alpha = 0.16f) else Color.Transparent)
+                                                    .clickable {
+                                                        MusicVideoEngine.setQuality(height)
+                                                        qualityOpen = false
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            ) {
+                                                Text(
+                                                    if (height == null) "Auto" else "${height}p",
+                                                    color = ink,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
