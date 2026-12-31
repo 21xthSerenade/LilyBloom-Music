@@ -31,6 +31,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -382,7 +384,12 @@ internal fun GlassStageSegment(
             .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = ink, style = MaterialTheme.typography.titleSmall)
+        Text(
+            label, color = ink, style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp)
+                .basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = 1600),
+        )
     }
 }
 
