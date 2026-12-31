@@ -318,16 +318,27 @@ internal fun PartyChat(
                 )
             }
             if (typingNames.isNotEmpty()) {
-                Text(
-                    text = if (typingNames.size == 1) {
-                        stringResource(R.string.listen_together_chat_typing, typingNames.first())
-                    } else {
-                        stringResource(R.string.listen_together_chat_typing_many)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = ROW_INSET, vertical = 4.dp),
-                )
+                Row(
+                    Modifier.padding(horizontal = ROW_INSET, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PartyAvatar(
+                        state.members.firstOrNull { it.displayName == typingNames.first() }?.avatarUrl,
+                        size = 32.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TypingDotsBubble()
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (typingNames.size == 1) {
+                            stringResource(R.string.listen_together_chat_typing, typingNames.first())
+                        } else {
+                            stringResource(R.string.listen_together_chat_typing_many)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             replyTo?.let { target ->
                 Row(
@@ -553,5 +564,37 @@ private fun SwipeReplyBubble(
         backgroundContent = {},
     ) {
         content()
+    }
+}
+
+@Composable
+private fun TypingDotsBubble() {
+    var tick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(350L)
+            tick++
+        }
+    }
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(3) { index ->
+            val active = (tick % 3L).toInt() == index
+            Box(
+                Modifier
+                    .size(if (active) 9.dp else 7.dp)
+                    .clip(CircleShape)
+                    .background(
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                            .copy(alpha = if (active) 1f else 0.45f),
+                    ),
+            )
+        }
     }
 }
