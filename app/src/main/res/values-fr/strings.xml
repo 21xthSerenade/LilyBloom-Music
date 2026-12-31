@@ -785,7 +785,7 @@
     <string name="listen_together_party_size">Taille de la session</string>
     <string name="listen_together_party_size_subtitle">Choisissez de 2 à 10 auditeurs</string>
     <string name="listen_together_host_controls">Vous seul pouvez modifier la capacité ou retirer des auditeurs</string>
-    <string name="listen_together_remove">Retirer</string>
+    <string name="listen_together_remove">Retirer et bannir</string>
     <string name="listen_together_activity">Activité récente</string>
     <string name="listen_together_activity_footer">Cette session uniquement · plus récentes d\'abord · jusqu\'à 100 actions</string>
     <string name="listen_together_activity_played">A lancé la lecture</string>

@@ -789,7 +789,7 @@
     <string name="listen_together_party_size">Tamanho da festa</string>
     <string name="listen_together_party_size_subtitle">Escolha de 2 a 10 ouvintes</string>
     <string name="listen_together_host_controls">Só você pode mudar a capacidade ou remover ouvintes</string>
-    <string name="listen_together_remove">Remover</string>
+    <string name="listen_together_remove">Remover e banir</string>
     <string name="listen_together_activity">Atividade recente</string>
     <string name="listen_together_activity_footer">Só esta sessão · mais recentes primeiro · até 100 ações</string>
     <string name="listen_together_activity_played">Iniciou a reprodução</string>

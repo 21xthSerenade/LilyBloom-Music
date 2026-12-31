@@ -1117,7 +1117,7 @@
     <string name="listen_together_party_size">Party size</string>
     <string name="listen_together_party_size_subtitle">Choose 2–10 listeners</string>
     <string name="listen_together_host_controls">Only you can change capacity or remove listeners</string>
-    <string name="listen_together_remove">Remove</string>
+    <string name="listen_together_remove">Remove and ban</string>
     <string name="listen_together_activity">Recent activity</string>
     <string name="listen_together_activity_footer">This session only · latest first · up to 100 actions</string>
     <string name="listen_together_activity_played">Started playback</string>

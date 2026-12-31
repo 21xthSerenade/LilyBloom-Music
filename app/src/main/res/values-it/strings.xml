@@ -850,7 +850,7 @@
     <string name="listen_together_party_size">Dimensione del party</string>
     <string name="listen_together_party_size_subtitle">Scegli da 2 a 10 ascoltatori</string>
     <string name="listen_together_host_controls">Solo tu puoi cambiare la capienza o rimuovere ascoltatori</string>
-    <string name="listen_together_remove">Rimuovi</string>
+    <string name="listen_together_remove">Rimuovi e banna</string>
     <string name="listen_together_activity">Attività recenti</string>
     <string name="listen_together_activity_footer">Solo questa sessione · prima le più recenti · fino a 100 azioni</string>
     <string name="listen_together_activity_played">Ha avviato la riproduzione</string>

@@ -1083,7 +1083,7 @@
     <string name="listen_together_party_size">Partygrootte</string>
     <string name="listen_together_party_size_subtitle">Kies 2–10 luisteraars</string>
     <string name="listen_together_host_controls">Alleen jij kunt capaciteit wijzigen of luisteraars verwijderen</string>
-    <string name="listen_together_remove">Verwijderen</string>
+    <string name="listen_together_remove">Verwijderen en bannen</string>
     <string name="listen_together_activity">Recente activiteit</string>
     <string name="listen_together_activity_footer">Alleen deze sessie · nieuwste eerst · tot 100 acties</string>
     <string name="listen_together_activity_played">Afspelen gestart</string>

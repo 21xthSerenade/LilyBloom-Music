@@ -970,7 +970,7 @@
     <string name="listen_together_party_size">Feststorlek</string>
     <string name="listen_together_party_size_subtitle">Välj 2–10 lyssnare</string>
     <string name="listen_together_host_controls">Bara du kan ändra kapacitet eller ta bort lyssnare</string>
-    <string name="listen_together_remove">Ta bort</string>
+    <string name="listen_together_remove">Ta bort och banna</string>
     <string name="listen_together_activity">Senaste aktivitet</string>
     <string name="listen_together_activity_footer">Endast den här sessionen · senaste först · upp till 100 åtgärder</string>
     <string name="listen_together_activity_played">Startade uppspelning</string>

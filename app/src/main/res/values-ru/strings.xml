@@ -819,7 +819,7 @@
     <string name="listen_together_party_size">Размер вечеринки</string>
     <string name="listen_together_party_size_subtitle">Выберите от 2 до 10 слушателей</string>
     <string name="listen_together_host_controls">Только вы можете менять вместимость или удалять слушателей</string>
-    <string name="listen_together_remove">Удалить</string>
+    <string name="listen_together_remove">Удалить и забанить</string>
     <string name="listen_together_activity">Недавние действия</string>
     <string name="listen_together_activity_footer">Только этот сеанс · сначала новые · до 100 действий</string>
     <string name="listen_together_activity_played">Запустил воспроизведение</string>

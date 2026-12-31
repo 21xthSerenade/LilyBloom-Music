@@ -1179,7 +1179,7 @@
     <string name="listen_together_party_size">حجم الحفلة</string>
     <string name="listen_together_party_size_subtitle">اختر 2–10 مستمعين</string>
     <string name="listen_together_host_controls">يمكنك وحدك تغيير السعة أو إزالة المستمعين</string>
-    <string name="listen_together_remove">إزالة</string>
+    <string name="listen_together_remove">إزالة وحظر</string>
     <string name="listen_together_activity">النشاط الأخير</string>
     <string name="listen_together_activity_footer">هذه الجلسة فقط · الأحدث أولًا · حتى 100 إجراء</string>
     <string name="listen_together_activity_played">بدأ التشغيل</string>

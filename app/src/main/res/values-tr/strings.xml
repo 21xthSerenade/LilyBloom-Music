@@ -816,7 +816,7 @@
     <string name="listen_together_party_size">Parti boyutu</string>
     <string name="listen_together_party_size_subtitle">2–10 dinleyici seç</string>
     <string name="listen_together_host_controls">Kapasiteyi değiştirmek veya dinleyici çıkarmak yalnızca sende</string>
-    <string name="listen_together_remove">Çıkar</string>
+    <string name="listen_together_remove">Çıkar ve yasakla</string>
     <string name="listen_together_activity">Son etkinlikler</string>
     <string name="listen_together_activity_footer">Yalnızca bu oturum · en yeni önce · en fazla 100 işlem</string>
     <string name="listen_together_activity_played">Çalmayı başlattı</string>

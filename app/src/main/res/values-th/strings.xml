@@ -795,7 +795,7 @@
     <string name="listen_together_party_size">ขนาดปาร์ตี้</string>
     <string name="listen_together_party_size_subtitle">เลือกผู้ฟัง 2–10 คน</string>
     <string name="listen_together_host_controls">มีเพียงคุณที่เปลี่ยนจำนวนหรือนำผู้ฟังออกได้</string>
-    <string name="listen_together_remove">นำออก</string>
+    <string name="listen_together_remove">นำออกและแบน</string>
     <string name="listen_together_activity">กิจกรรมล่าสุด</string>
     <string name="listen_together_activity_footer">เฉพาะเซสชันนี้ · ล่าสุดก่อน · สูงสุด 100 รายการ</string>
     <string name="listen_together_activity_played">เริ่มเล่น</string>

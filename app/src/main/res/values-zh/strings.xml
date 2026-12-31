@@ -745,7 +745,7 @@
     <string name="listen_together_party_size">派对人数</string>
     <string name="listen_together_party_size_subtitle">选择 2–10 位听众</string>
     <string name="listen_together_host_controls">只有你可以更改人数上限或移除听众</string>
-    <string name="listen_together_remove">移除</string>
+    <string name="listen_together_remove">移出并封禁</string>
     <string name="listen_together_activity">最近活动</string>
     <string name="listen_together_activity_footer">仅本次会话 · 最新在前 · 最多 100 条</string>
     <string name="listen_together_activity_played">开始播放</string>

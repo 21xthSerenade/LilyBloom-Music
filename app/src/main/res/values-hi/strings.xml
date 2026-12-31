@@ -765,7 +765,7 @@
     <string name="listen_together_party_size">पार्टी का आकार</string>
     <string name="listen_together_party_size_subtitle">2–10 श्रोता चुनें</string>
     <string name="listen_together_host_controls">सिर्फ़ आप क्षमता बदल सकते हैं या श्रोताओं को हटा सकते हैं</string>
-    <string name="listen_together_remove">हटाएँ</string>
+    <string name="listen_together_remove">हटाएं और प्रतिबंधित करें</string>
     <string name="listen_together_activity">हाल की गतिविधि</string>
     <string name="listen_together_activity_footer">सिर्फ़ यह सेशन · नया पहले · अधिकतम 100 गतिविधियाँ</string>
     <string name="listen_together_activity_played">प्लेबैक शुरू किया</string>

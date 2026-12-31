@@ -765,7 +765,7 @@
     <string name="listen_together_party_size">Partygröße</string>
     <string name="listen_together_party_size_subtitle">2–10 Zuhörer auswählen</string>
     <string name="listen_together_host_controls">Nur du kannst die Größe ändern oder Zuhörer entfernen</string>
-    <string name="listen_together_remove">Entfernen</string>
+    <string name="listen_together_remove">Entfernen und bannen</string>
     <string name="listen_together_activity">Letzte Aktivitäten</string>
     <string name="listen_together_activity_footer">Nur diese Sitzung · neueste zuerst · bis zu 100 Aktionen</string>
     <string name="listen_together_activity_played">Wiedergabe gestartet</string>

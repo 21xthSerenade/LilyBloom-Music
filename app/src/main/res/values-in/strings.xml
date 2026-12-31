@@ -756,7 +756,7 @@
     <string name="listen_together_party_size">Ukuran pesta</string>
     <string name="listen_together_party_size_subtitle">Pilih 2–10 pendengar</string>
     <string name="listen_together_host_controls">Hanya kamu yang bisa mengubah kapasitas atau mengeluarkan pendengar</string>
-    <string name="listen_together_remove">Keluarkan</string>
+    <string name="listen_together_remove">Keluarkan dan blokir</string>
     <string name="listen_together_activity">Aktivitas terbaru</string>
     <string name="listen_together_activity_footer">Hanya sesi ini · terbaru dulu · hingga 100 aksi</string>
     <string name="listen_together_activity_played">Memulai pemutaran</string>

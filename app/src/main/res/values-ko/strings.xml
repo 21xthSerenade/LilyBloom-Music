@@ -1015,7 +1015,7 @@
     <string name="listen_together_party_size">파티 크기</string>
     <string name="listen_together_party_size_subtitle">감상자 2–10명 선택</string>
     <string name="listen_together_host_controls">나만 최대 참여 인원을 변경하거나 참여자를 내보낼 수 있습니다</string>
-    <string name="listen_together_remove">제거</string>
+    <string name="listen_together_remove">내보내고 차단</string>
     <string name="listen_together_activity">최근 활동</string>
     <string name="listen_together_activity_footer">이 세션만 · 최신순 · 최대 100개 동작</string>
     <string name="listen_together_activity_played">재생 시작함</string>

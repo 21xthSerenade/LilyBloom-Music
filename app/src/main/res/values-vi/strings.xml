@@ -1221,7 +1221,7 @@
     <string name="listen_together_party_size">Quy mô buổi nghe chung</string>
     <string name="listen_together_party_size_subtitle">Chọn 2–10 người nghe</string>
     <string name="listen_together_host_controls">Chỉ bạn mới có thể thay đổi sức chứa hoặc xóa người nghe</string>
-    <string name="listen_together_remove">Xóa</string>
+    <string name="listen_together_remove">Đuổi và cấm</string>
     <string name="listen_together_activity">Hoạt động gần đây</string>
     <string name="listen_together_activity_footer">Chỉ phiên này · mới nhất trước · tối đa 100 hành động</string>
     <string name="listen_together_activity_played">Đã bắt đầu phát</string>

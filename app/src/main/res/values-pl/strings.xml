@@ -809,7 +809,7 @@
     <string name="listen_together_party_size">Rozmiar imprezy</string>
     <string name="listen_together_party_size_subtitle">Wybierz od 2 do 10 słuchaczy</string>
     <string name="listen_together_host_controls">Tylko ty możesz zmienić limit lub usunąć słuchaczy</string>
-    <string name="listen_together_remove">Usuń</string>
+    <string name="listen_together_remove">Usuń i zbanuj</string>
     <string name="listen_together_activity">Ostatnia aktywność</string>
     <string name="listen_together_activity_footer">Tylko ta sesja · najnowsze na górze · do 100 działań</string>
     <string name="listen_together_activity_played">Rozpoczęto odtwarzanie</string>

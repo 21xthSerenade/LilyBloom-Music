@@ -745,7 +745,7 @@
     <string name="listen_together_party_size">パーティーの人数</string>
     <string name="listen_together_party_size_subtitle">2〜10人から選択</string>
     <string name="listen_together_host_controls">人数の変更やリスナーの削除はあなただけが行えます</string>
-    <string name="listen_together_remove">削除</string>
+    <string name="listen_together_remove">退出させてブロック</string>
     <string name="listen_together_activity">最近のアクティビティ</string>
     <string name="listen_together_activity_footer">このセッションのみ · 新しい順 · 最大100件</string>
     <string name="listen_together_activity_played">再生を開始</string>
