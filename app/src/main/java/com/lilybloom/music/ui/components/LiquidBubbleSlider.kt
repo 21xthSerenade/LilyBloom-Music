@@ -79,9 +79,11 @@ fun LiquidBubbleSlider(
     surfaceColor: Color = MaterialTheme.colorScheme.surface,
     fillColor: Color = MaterialTheme.colorScheme.onSurface,
     showValueBubble: Boolean = false,
+    /** Prismal glass slider; only surfaces outside the player opt in. */
+    prismal: Boolean = false,
 ) {
     val prismalBackdrop = LocalPrismalBackdrop.current
-    if (LocalLiquidGlassEnabled.current && isGlassSupported() && prismalBackdrop != null && enabled) {
+    if (prismal && LocalLiquidGlassEnabled.current && isGlassSupported() && prismalBackdrop != null && enabled) {
         var localValue by remember(value) { mutableFloatStateOf(value) }
         com.styropyr0.prismal.components.PrismalGlassSlider(
             value = { localValue },

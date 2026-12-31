@@ -260,6 +260,7 @@ internal fun PosterIosSlider(
     bubbleLabel: String? = null,
 ) {
     LiquidBubbleSlider(
+        prismal = true,
         value = value,
         onValueChange = onValueChange,
         valueRange = valueRange,

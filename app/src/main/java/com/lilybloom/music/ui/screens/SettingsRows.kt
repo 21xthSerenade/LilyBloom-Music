@@ -196,6 +196,7 @@ internal fun SliderRow(
         }
         if (neutral == null) {
             LiquidBubbleSlider(
+        prismal = true,
                 value = sliderValue,
                 onValueChange = onSliderValue,
                 valueRange = valueRange,
@@ -227,6 +228,7 @@ internal fun SliderRow(
                 return snapped.coerceIn(valueRange.start, valueRange.endInclusive)
             }
             LiquidBubbleSlider(
+        prismal = true,
                 value = toNormalised(sliderValue.coerceIn(valueRange.start, valueRange.endInclusive)),
                 onValueChange = { normalised ->
                     val caught = if (abs(normalised) < 0.02f) 0f else normalised

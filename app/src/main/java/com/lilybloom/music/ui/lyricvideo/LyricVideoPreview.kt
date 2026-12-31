@@ -436,6 +436,7 @@ private fun PreviewTransport(
                 )
             }
             LiquidBubbleSlider(
+        prismal = true,
                 value = shownMs.toFloat(),
                 onValueChange = { raw ->
                     dragState.value = raw.roundToInt().toLong()

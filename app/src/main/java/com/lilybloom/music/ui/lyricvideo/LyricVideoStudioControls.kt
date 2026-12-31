@@ -245,6 +245,7 @@ internal fun SignedPercentSliderRow(
             )
         }
         LiquidBubbleSlider(
+        prismal = true,
             value = local,
             onValueChange = {
                 local = it
