@@ -231,7 +231,7 @@ internal fun glassStageLayout(availableWidth: Float): GlassStageLayout {
     val available = availableWidth.coerceAtLeast(0f)
     if (available >= 560f) {
         val gap = 16f
-        val panel = (available * 0.34f).coerceIn(220f, 372f)
+        val panel = (available * 0.30f).coerceIn(210f, 330f)
         val card = (available * 0.255f).coerceIn(188f, 248f)
             .coerceAtMost((available - gap * 2 - panel).coerceAtLeast(0f))
         return GlassStageLayout(card, panel, gap, compact = false)
