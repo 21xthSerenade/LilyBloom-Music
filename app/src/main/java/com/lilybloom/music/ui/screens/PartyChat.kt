@@ -165,6 +165,24 @@ internal fun PartyChat(
     }
     val pinnedMessage = messages.firstOrNull { it.id == pinnedMessageId && !it.deleted }
     val scope = rememberCoroutineScope()
+    var highlightedMessageId by remember { mutableStateOf<String?>(null) }
+    fun jumpToMessage(messageId: String) {
+        val index = entries.indexOfFirst {
+            it is PartyChatEntry.Message && it.message.id == messageId
+        }
+        if (index < 0) return
+        highlightedMessageId = messageId
+        scope.launch {
+            val revIndex = entries.lastIndex - index
+            val distance = revIndex - listState.firstVisibleItemIndex
+            if (distance > 8 || distance < -8) {
+                listState.scrollToItem((revIndex - 4).coerceAtLeast(0))
+            }
+            listState.animateScrollToItem(revIndex)
+            delay(1600L)
+            if (highlightedMessageId == messageId) highlightedMessageId = null
+        }
+    }
     val context = LocalContext.current
     val imagePicker = rememberPartyChatImagePicker { pendingImage = it }
 
@@ -182,23 +200,13 @@ internal fun PartyChat(
                         .padding(horizontal = ROW_INSET, vertical = 8.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.onSurface)
-                        .combinedClickable(onClick = {
-                            val index = entries.indexOfFirst {
-                                it is PartyChatEntry.Message && it.message.id == pinned.id
-                            }
-                            if (index >= 0) scope.launch {
-                                val revIndex = entries.lastIndex - index
-                                val distance = revIndex - listState.firstVisibleItemIndex
-                                if (distance > 8 || distance < -8) {
-                                    listState.scrollToItem((revIndex - 4).coerceAtLeast(0))
-                                }
-                                listState.animateScrollToItem(revIndex)
-                            }
-                        })
+                        .combinedClickable(onClick = { jumpToMessage(pinned.id) })
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(
+                        Modifier.weight(1f).combinedClickable(onClick = { jumpToMessage(target.id) }),
+                    ) {
                         Text(
                             text = stringResource(R.string.listen_together_chat_pinned),
                             style = MaterialTheme.typography.labelLarge,
@@ -267,6 +275,10 @@ internal fun PartyChat(
                                     replyTo = entry.message
                                     if (!muted) focusComposer()
                                 },
+                                highlighted = entry.message.id == highlightedMessageId,
+                                onRepliedClick = {
+                                    entry.message.replyToId?.let(::jumpToMessage)
+                                },
                                 onPopupAction = { dismissComposerKeyboard() },
                             )
                         }
@@ -320,7 +332,9 @@ internal fun PartyChat(
                     Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
+                    Column(
+                        Modifier.weight(1f).combinedClickable(onClick = { jumpToMessage(target.id) }),
+                    ) {
                         Text(
                             text = stringResource(R.string.listen_together_chat_replying_to, target.displayName),
                             style = MaterialTheme.typography.bodySmall,

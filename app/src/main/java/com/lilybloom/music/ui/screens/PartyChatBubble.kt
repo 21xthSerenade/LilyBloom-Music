@@ -134,6 +134,8 @@ internal fun PartyChatBubble(
     replied: PartyChatMessage?,
     youMemberId: String?,
     onReply: () -> Unit,
+    highlighted: Boolean = false,
+    onRepliedClick: () -> Unit = {},
     onPopupAction: () -> Unit,
 ) {
     var menuOpen by remember(message.id) { mutableStateOf(false) }
@@ -183,6 +185,22 @@ internal fun PartyChatBubble(
                             if (own) MaterialTheme.colorScheme.onSurface
                             else MaterialTheme.colorScheme.surfaceVariant,
                         )
+                        .then(
+                            if (highlighted) {
+                                Modifier.border(
+                                    2.dp,
+                                    MaterialTheme.colorScheme.primary,
+                                    RoundedCornerShape(
+                                        topStart = 18.dp,
+                                        topEnd = 18.dp,
+                                        bottomStart = if (own) 18.dp else 6.dp,
+                                        bottomEnd = if (own) 6.dp else 18.dp,
+                                    ),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
                         .combinedClickable(
                             onClick = {},
                             onLongClick = {
@@ -201,6 +219,7 @@ internal fun PartyChatBubble(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable { onRepliedClick() },
                         )
                         Spacer(Modifier.height(6.dp))
                     }
