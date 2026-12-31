@@ -106,7 +106,7 @@ fun Modifier.liquidGlass(
     /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
     /** Samples this layer instead of the page layer, for fullscreen surfaces. */
-    backdropOverride: com.styropyr0.prismal.sources.PrismalGlassLayer? = null,
+    backdropOverride: com.styropyr0.prismal.PrismalBackdrop? = null,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()

@@ -451,11 +451,11 @@ internal fun GlassStageBase(
 }
 
 /** One material family for every Glass Stage panel and the pills nested in it, whichever photo is behind: dark theme clear dark glass. */
-@Composable
 /** Glass Stage's own recorded background; panels sample this, never the page. */
 internal val LocalGlassStageBackdrop =
     androidx.compose.runtime.staticCompositionLocalOf<com.styropyr0.prismal.sources.PrismalGlassLayer?> { null }
 
+@Composable
 internal fun Modifier.glassStageSurface(
     style: GlassStageStyle,
     shape: RoundedCornerShape,
