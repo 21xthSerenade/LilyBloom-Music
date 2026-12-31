@@ -196,19 +196,31 @@ internal fun PlayerVolumeBar(modifier: Modifier = Modifier) {
             modifier = Modifier.size(19.dp),
         )
         Spacer(Modifier.width(10.dp))
-        ThinSlider(
-            value = level,
-            onValueChange = volume::drag,
-            onValueChangeFinished = volume::release,
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
-            activeColor = Color.White.copy(alpha = 0.92f),
-            inactiveColor = ink?.inactive?.copy(alpha = 0.30f)
-                ?: Color.White.copy(alpha = 0.26f),
-            vibrantInactiveOnly = ink != null,
-            showThumb = false,
-            modifier = Modifier.weight(1f),
-        )
+        val volumeRenderer = LocalVolumeGlassSliderRenderer.current
+        if (volumeRenderer != null) {
+            volumeRenderer(
+                level,
+                volume::drag,
+                volume::release,
+                Color.White,
+                ink?.inactive?.copy(alpha = 0.30f) ?: Color.White.copy(alpha = 0.26f),
+                Modifier.weight(1f),
+            )
+        } else {
+            ThinSlider(
+                value = level,
+                onValueChange = volume::drag,
+                onValueChangeFinished = volume::release,
+                idleHeight = 6.dp,
+                activeHeight = 10.dp,
+                activeColor = Color.White.copy(alpha = 0.92f),
+                inactiveColor = ink?.inactive?.copy(alpha = 0.30f)
+                    ?: Color.White.copy(alpha = 0.26f),
+                vibrantInactiveOnly = ink != null,
+                showThumb = false,
+                modifier = Modifier.weight(1f),
+            )
+        }
         Spacer(Modifier.width(10.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.VolumeUp,

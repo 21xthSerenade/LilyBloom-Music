@@ -1,0 +1,19 @@
+package com.lilybloom.music.ui.player
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+
+/** Host-provided Prismal volume slider; null keeps the plain thin slider. */
+typealias VolumeGlassSliderRenderer = @Composable (
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: (() -> Unit)?,
+    accentColor: Color,
+    trackColor: Color,
+    modifier: Modifier,
+) -> Unit
+
+val LocalVolumeGlassSliderRenderer =
+    staticCompositionLocalOf<VolumeGlassSliderRenderer?> { null }

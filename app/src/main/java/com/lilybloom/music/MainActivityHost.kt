@@ -135,6 +135,12 @@ class MainActivity : AppCompatActivity() {
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalLiquidGlassSliderEnabled provides (liquidGlassEnabled && isGlassSupported()),
+                    com.lilybloom.music.ui.player.LocalVolumeGlassSliderRenderer provides
+                        if (liquidGlassEnabled && isGlassSupported()) {
+                            com.lilybloom.music.ui.components.prismalVolumeSliderRenderer
+                        } else {
+                            null
+                        },
                     com.lilybloom.music.ui.components.LocalPrismalBackdrop provides prismalBackdrop,
                 ) {
                 BoxWithConstraints(

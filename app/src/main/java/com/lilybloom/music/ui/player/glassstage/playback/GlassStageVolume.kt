@@ -63,7 +63,26 @@ internal fun GlassStageVolume(ink: Color) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(Icons.Rounded.VolumeDown, null, tint = ink, modifier = Modifier.size(18.dp))
-        ThinSlider(
+        com.lilybloom.music.ui.components.prismalVolumeSliderRenderer(
+            level,
+            { value ->
+                dragging = true
+                level = value
+                audio?.let {
+                    val max = it.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                    it.setStreamVolume(
+                        AudioManager.STREAM_MUSIC,
+                        (value * max).roundToInt().coerceIn(0, max),
+                        0,
+                    )
+                }
+            },
+            { dragging = false },
+            ink,
+            ink.copy(alpha = 0.30f),
+            Modifier.weight(1f),
+        )
+        if (false) ThinSlider(
             value = level,
             onValueChange = { value ->
                 dragging = true
