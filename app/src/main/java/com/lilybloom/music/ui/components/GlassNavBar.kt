@@ -66,7 +66,7 @@ fun GlassNavBar(
 
     val standaloneIndex = tabs.lastIndex
 
-    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape, mode = LiquidGlassMaterialMode.BLURRED, reach = LiquidGlassReach.BACKDROP_BLUR) }
+    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,

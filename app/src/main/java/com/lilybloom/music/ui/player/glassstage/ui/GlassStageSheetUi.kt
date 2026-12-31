@@ -19,7 +19,6 @@ import coil3.request.ImageRequest
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
 import com.lilybloom.music.ui.components.VisualPerformancePolicy
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 
@@ -29,7 +28,6 @@ internal fun GlassStageSheet(
     source: GlassStageSource,
     song: Song,
     photo: GlassStagePhoto,
-    sheetBackdrop: LayerBackdrop,
     coverRequest: ImageRequest,
     coverReady: String?,
     visualPolicy: VisualPerformancePolicy,
@@ -59,13 +57,7 @@ internal fun GlassStageSheet(
     onCancelDownload: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(
-            Modifier.fillMaxSize().layerBackdrop(
-                sheetBackdrop,
-                listOf(stage, source, song.videoId, photo.bitmap,
-                    visualPolicy.fullscreenBlurScale, coverReady),
-            ),
-        ) {
+        Box(Modifier.fillMaxSize()) {
             val sheetBitmap = if (source == GlassStageSource.Photo) photo.bitmap else null
             if (sheetBitmap != null) {
                 Image(sheetBitmap.asImageBitmap(), null,
@@ -78,7 +70,7 @@ internal fun GlassStageSheet(
             }
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
         }
-        CompositionLocalProvider(LocalAppBackdrop provides sheetBackdrop, LocalLiquidGlassStaticCache provides true) {
+        Box(Modifier.fillMaxSize()) {
         when (stage) {
             GlassStageStage.Display -> {
                 GlassStageDisplaySheet(

@@ -64,7 +64,6 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val weakTier = rememberWeakGlassTier()
     // The lens needs AGSL (API 33+). Without it the thumb stays white, so it never vanishes when held.
     val lensAvailable = glassEnabled && interaction.enabled && !reduceDynamicBlur &&
         !glassPerformance && isRuntimeShaderSupported()
@@ -98,19 +97,6 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
             lastNanos = now
         }
         velocity = 0f
-    }
-
-    val context = LocalContext.current
-    val foreground = rememberIsForeground()
-    val showGlass by remember(lensAvailable) {
-        derivedStateOf { lensAvailable && press.value > 0.01f }
-    }
-    val lensActive = showGlass && foreground
-    DisposableEffect(context, lensActive) {
-        if (lensActive) GlassGovernor.surfaceEntered(context)
-        onDispose {
-            if (lensActive) GlassGovernor.surfaceLeft()
-        }
     }
 
     val (width, height) = when (interaction.style) {
@@ -161,7 +147,7 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
                             lens(
                                 refractionHeight = 10.dp.toPx() * p,
                                 refractionAmount = 14.dp.toPx() * p,
-                                chromaticAberration = !weakTier,
+                                chromaticAberration = true,
                             )
                         },
                         highlight = {
@@ -181,7 +167,6 @@ internal fun LiquidBubbleGlassSliderThumbRenderer(
                         onDrawSurface = {
                             drawRect(Color.White.copy(alpha = 1f - press.value.coerceIn(0f, 1f)))
                         },
-                        recordEveryDraw = true,
                     ),
             )
         } else {

@@ -22,8 +22,6 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.ObserverModifierNode
-import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
@@ -50,7 +48,6 @@ internal class HighlightElement(
     override fun update(node: HighlightNode) {
         node.shapeProvider = shapeProvider
         node.highlight = highlight
-        node.observeHighlight()
         node.invalidateDraw()
     }
 
@@ -80,21 +77,9 @@ internal class HighlightElement(
 internal class HighlightNode(
     var shapeProvider: ShapeProvider,
     var highlight: () -> Highlight?
-) : DrawModifierNode, ObserverModifierNode, Modifier.Node() {
+) : DrawModifierNode, Modifier.Node() {
 
     override val shouldAutoInvalidate: Boolean = false
-
-    private var currentHighlight: Highlight? = null
-
-    /** State read by the lambda invalidates draw only, not composition. */
-    fun observeHighlight() {
-        observeReads { currentHighlight = highlight() }
-    }
-
-    override fun onObservedReadsChanged() {
-        observeHighlight()
-        invalidateDraw()
-    }
 
     private var highlightLayer: GraphicsLayer? = null
 
@@ -108,12 +93,8 @@ internal class HighlightNode(
 
     private var prevStyle: HighlightStyle? = null
 
-    private var recordedSize: IntSize? = null
-    private var recordedHighlight: Highlight? = null
-    private var recordedShape: Any? = null
-
     override fun ContentDrawScope.draw() {
-        val highlight = currentHighlight
+        val highlight = highlight()
         if (highlight == null || highlight.width.value <= 0f) {
             return drawContent()
         }
@@ -126,12 +107,10 @@ internal class HighlightNode(
             val density: Density = this
             val layoutDirection = layoutDirection
 
-            val pad = ceil(highlight.blurRadius.toPx() +
-                highlight.width.toPx() * 2f).toInt() + 2
             val safeSize =
                 IntSize(
-                    ceil(size.width).toInt() + pad * 2,
-                    ceil(size.height).toInt() + pad * 2
+                    ceil(size.width).toInt() + 2,
+                    ceil(size.height).toInt() + 2
                 )
 
             val outline = shapeProvider.shape.createOutline(size, layoutDirection, density)
@@ -142,27 +121,21 @@ internal class HighlightNode(
                     null
                 }
 
+            configurePaint(highlight)
+
             highlightLayer.alpha = highlight.alpha
             highlightLayer.blendMode = highlight.style.blendMode
-            if (recordedSize != safeSize || recordedHighlight != highlight ||
-                recordedShape !== shapeProvider.shapeBlock
-            ) {
-                recordedSize = safeSize
-                recordedHighlight = highlight
-                recordedShape = shapeProvider.shapeBlock
-                configurePaint(highlight)
-                highlightLayer.record(safeSize) {
-                translate(pad.toFloat(), pad.toFloat()) {
+            highlightLayer.record(safeSize) {
+                translate(1f, 1f) {
                     val canvas = drawContext.canvas
                     canvas.save()
                     canvas.clipOutline(outline, clipPath)
                     canvas.drawOutline(outline, paint)
                     canvas.restore()
                 }
-                }
             }
 
-            translate(-pad.toFloat(), -pad.toFloat()) {
+            translate(-1f, -1f) {
                 drawLayer(highlightLayer)
             }
         }
@@ -171,7 +144,6 @@ internal class HighlightNode(
     override fun onAttach() {
         val graphicsContext = requireGraphicsContext()
         highlightLayer = graphicsContext.createGraphicsLayer()
-        observeHighlight()
     }
 
     override fun onDetach() {
@@ -183,9 +155,6 @@ internal class HighlightNode(
         clipPath = null
         runtimeShaderCache.clear()
         prevStyle = null
-        recordedSize = null
-        recordedHighlight = null
-        recordedShape = null
     }
 
     private fun DrawScope.configurePaint(highlight: Highlight) {

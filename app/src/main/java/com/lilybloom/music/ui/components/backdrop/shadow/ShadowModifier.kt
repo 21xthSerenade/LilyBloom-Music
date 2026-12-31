@@ -21,8 +21,6 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.ObserverModifierNode
-import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
@@ -44,7 +42,6 @@ internal class ShadowElement(
     override fun update(node: ShadowNode) {
         node.shapeProvider = shapeProvider
         node.shadow = shadow
-        node.observeShadow()
         node.invalidateDraw()
     }
 
@@ -74,32 +71,16 @@ internal class ShadowElement(
 internal class ShadowNode(
     var shapeProvider: ShapeProvider,
     var shadow: () -> Shadow?
-) : DrawModifierNode, ObserverModifierNode, Modifier.Node() {
+) : DrawModifierNode, Modifier.Node() {
 
     override val shouldAutoInvalidate: Boolean = false
-
-    private var currentShadow: Shadow? = null
-
-    /** State read by the lambda invalidates draw only, not composition. */
-    fun observeShadow() {
-        observeReads { currentShadow = shadow() }
-    }
-
-    override fun onObservedReadsChanged() {
-        observeShadow()
-        invalidateDraw()
-    }
 
     private var shadowLayer: GraphicsLayer? = null
 
     private val paint = Paint()
 
-    private var recordedSize: IntSize? = null
-    private var recordedShadow: Shadow? = null
-    private var recordedShape: Any? = null
-
     override fun ContentDrawScope.draw() {
-        val shadow = currentShadow ?: return drawContent()
+        val shadow = shadow() ?: return drawContent()
 
         val shadowLayer = shadowLayer
         if (shadowLayer != null) {
@@ -110,35 +91,27 @@ internal class ShadowNode(
             val radius = shadow.radius.toPx()
             val offsetX = shadow.offset.x.toPx()
             val offsetY = shadow.offset.y.toPx()
-            val padX = radius * 3f + kotlin.math.abs(offsetX)
-            val padY = radius * 3f + kotlin.math.abs(offsetY)
             val shadowSize = IntSize(
-                ceil(size.width + padX * 2f).toInt(),
-                ceil(size.height + padY * 2f).toInt()
+                ceil(size.width + radius * 4f + offsetX).toInt(),
+                ceil(size.height + radius * 4f + offsetY).toInt()
             )
             val outline = shapeProvider.shape.createOutline(size, layoutDirection, density)
 
+            configurePaint(shadow)
+
             shadowLayer.alpha = shadow.alpha
             shadowLayer.blendMode = shadow.blendMode
-            if (recordedSize != shadowSize || recordedShadow != shadow ||
-                recordedShape !== shapeProvider.shapeBlock
-            ) {
-                recordedSize = shadowSize
-                recordedShadow = shadow
-                recordedShape = shapeProvider.shapeBlock
-                configurePaint(shadow)
-                shadowLayer.record(shadowSize) {
-                translate(padX + offsetX, padY + offsetY) {
+            shadowLayer.record(shadowSize) {
+                translate(radius * 2f + offsetX, radius * 2f + offsetY) {
                     val canvas = drawContext.canvas
                     canvas.drawOutline(outline, paint)
                     canvas.translate(-offsetX, -offsetY)
                     canvas.drawOutline(outline, ShadowMaskPaint)
                     canvas.translate(offsetX, offsetY)
                 }
-                }
             }
 
-            translate(-padX, -padY) {
+            translate(-radius * 2f, -radius * 2f) {
                 drawLayer(shadowLayer)
             }
         }
@@ -152,7 +125,6 @@ internal class ShadowNode(
             graphicsContext.createGraphicsLayer().apply {
                 compositingStrategy = CompositingStrategy.Offscreen
             }
-        observeShadow()
     }
 
     override fun onDetach() {
@@ -161,9 +133,6 @@ internal class ShadowNode(
             graphicsContext.releaseGraphicsLayer(layer)
             shadowLayer = null
         }
-        recordedSize = null
-        recordedShadow = null
-        recordedShape = null
     }
 
     private fun DrawScope.configurePaint(shadow: Shadow) {

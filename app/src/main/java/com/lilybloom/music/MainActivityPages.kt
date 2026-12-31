@@ -49,7 +49,6 @@ import com.lilybloom.music.ui.components.BottomFadeScrim
 import com.lilybloom.music.ui.components.FloatingBarsTapGuard
 import com.lilybloom.music.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.lilybloom.music.ui.components.FloatingBottomBar
-import com.lilybloom.music.ui.components.GlassBackdropActivity
 import com.lilybloom.music.ui.components.GlassNavBar
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.MiniPlayer
@@ -103,26 +102,9 @@ internal fun LilyBloomAppState.RootRow() {
                 val backdropFrozen = freezeBackdrop &&
                     releasedBackdropKey != targetDestination.key
                 LaunchedEffect(targetDestination.key, freezeBackdrop) {
-                    GlassBackdropActivity.mark()
                     if (freezeBackdrop) {
                         delay(PAGE_TRANSITION_MS.toLong())
                         releasedBackdropKey = targetDestination.key
-                        GlassBackdropActivity.mark()
-                    }
-                }
-                LaunchedEffect(currentListState.isScrollInProgress) {
-                    // Mark both edges: the landing frame needs one final
-                    // responsive capture after the scroll settles.
-                    GlassBackdropActivity.mark()
-                }
-                val glassActiveUntilMs = GlassBackdropActivity.activeUntilMs
-                LaunchedEffect(glassActiveUntilMs) {
-                    if (glassActiveUntilMs > 0L) {
-                        delay(
-                            (glassActiveUntilMs - System.currentTimeMillis())
-                                .coerceAtLeast(0L),
-                        )
-                        GlassBackdropActivity.expire()
                     }
                 }
                 AnimatedContent(
@@ -156,12 +138,10 @@ internal fun LilyBloomAppState.RootRow() {
                             if (glassActive) {
                                 Modifier
                                     .then(
-                                        if (glassSamplesBackdrop) {
-                                            Modifier.layerBackdrop(
-                                                appBackdrop,
-                                                recordCadenceMs = GlassBackdropActivity.cadenceMs(visualPolicy.backdropRecordCadenceMs),
-                                                frozen = backdropFrozen || showNowPlaying || studioFullScreen || roomFullScreen,
-                                            )
+                                        if (glassSamplesBackdrop && !backdropFrozen &&
+                                            !showNowPlaying && !studioFullScreen && !roomFullScreen
+                                        ) {
+                                            Modifier.layerBackdrop(appBackdrop)
                                         } else {
                                             Modifier
                                         },

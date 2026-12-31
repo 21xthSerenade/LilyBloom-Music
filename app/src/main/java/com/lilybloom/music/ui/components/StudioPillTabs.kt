@@ -166,7 +166,6 @@ fun <T> StudioPillTabs(
         CompositionLocalProvider(
             LocalGlassExport provides
                 if (glassPill && showPill && !pill.isFlat) barGlass else null,
-            LocalGlassLiveExport provides (glassPill && showPill && !pill.isFlat),
         ) {
             Box(
                 modifier = Modifier

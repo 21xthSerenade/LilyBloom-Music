@@ -42,7 +42,6 @@ import com.lilybloom.music.playback.ReadOnlyPlaybackPosition
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
 import com.lilybloom.music.ui.components.VisualPerformancePolicy
 
 @Composable
@@ -108,26 +107,16 @@ internal fun GlassStageActive(
         ),
         calibrateRequest,
     )
-    val backdrop = rememberLayerBackdrop()
     val usePhoto = source == GlassStageSource.Photo && photo.bitmap != null
     val useVideo = source == GlassStageSource.Video && photo.videoPath != null
     val depthOn = usePhoto && depth && photo.cutout?.background != null
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(
-            Modifier.fillMaxSize().layerBackdrop(
-                backdrop,
-                listOf(
-                    GlassStageArtworkPolicy.coverUrl(song, PLAYER_ART_PX), usePhoto, depthOn, photo.bitmap,
-                    photo.cutout?.background, photo.scale, photo.offsetX, photo.offsetY, useVideo, photo.videoPath,
-                    visualPolicy.fullscreenBlurScale, coverReady,
-                ),
-            ),
-        ) {
+        Box(Modifier.fillMaxSize()) {
             GlassStageBase(song, photo, usePhoto, depthOn, tilt, useVideo) { onCoverReady() }
         }
         GlassStageDynamicBackground(song, isVideo, tilt)
-        CompositionLocalProvider(LocalAppBackdrop provides backdrop, LocalLiquidGlassStaticCache provides true) {
+        Box(Modifier.fillMaxSize()) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .padding(start = 54.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),

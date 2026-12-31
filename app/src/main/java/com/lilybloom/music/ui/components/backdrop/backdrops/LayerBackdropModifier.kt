@@ -18,50 +18,25 @@ import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
-import android.os.SystemClock
 import com.lilybloom.music.ui.components.backdrop.internal.recordLayer
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-fun Modifier.layerBackdrop(
-    backdrop: LayerBackdrop,
-    recordKey: Any? = null,
-    recordCadenceMs: Long = 0L,
-    frozen: Boolean = false,
-): Modifier = this then LayerBackdropElement(backdrop, recordKey, recordCadenceMs, frozen)
+fun Modifier.layerBackdrop(backdrop: LayerBackdrop): Modifier =
+    this then LayerBackdropElement(backdrop)
 
 private class LayerBackdropElement(
-    val backdrop: LayerBackdrop,
-    val recordKey: Any?,
-    val recordCadenceMs: Long,
-    val frozen: Boolean,
+    val backdrop: LayerBackdrop
 ) : ModifierNodeElement<LayerBackdropNode>() {
 
     override fun create(): LayerBackdropNode {
-        return LayerBackdropNode(backdrop, recordKey, recordCadenceMs, frozen)
+        return LayerBackdropNode(backdrop)
     }
 
     override fun update(node: LayerBackdropNode) {
         if (node.backdrop != backdrop) {
-            node.clearOwnCoordinates()
-            node.cancelTrailing()
+            node.backdrop.layerCoordinates = null
             node.backdrop = backdrop
-            node.recordedKey = null
-            node.recordedSize = null
-            node.lastRecordMs = 0L
         }
-        if (node.recordKey != recordKey) {
-            node.recordKey = recordKey
-            node.cancelTrailing()
-            node.invalidateDraw()
-        }
-        node.recordCadenceMs = recordCadenceMs
-        if (node.frozen != frozen) {
-            node.frozen = frozen
-            node.cancelTrailing()
-            if (!frozen) node.invalidateDraw()
-        }
+        node.invalidateDraw()
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -74,108 +49,51 @@ private class LayerBackdropElement(
         if (other !is LayerBackdropElement) return false
 
         if (backdrop != other.backdrop) return false
-        if (recordKey != other.recordKey) return false
-        if (recordCadenceMs != other.recordCadenceMs) return false
-        if (frozen != other.frozen) return false
 
         return true
     }
 
     override fun hashCode(): Int {
-        var result = backdrop.hashCode()
-        result = 31 * result + (recordKey?.hashCode() ?: 0)
-        result = 31 * result + recordCadenceMs.hashCode()
-        result = 31 * result + frozen.hashCode()
-        return result
+        return backdrop.hashCode()
     }
 }
 
 private class LayerBackdropNode(
-    var backdrop: LayerBackdrop,
-    var recordKey: Any?,
-    var recordCadenceMs: Long,
-    var frozen: Boolean,
+    var backdrop: LayerBackdrop
 ) : DrawModifierNode, GlobalPositionAwareModifierNode, Modifier.Node() {
 
-    private var ownCoordinates: LayoutCoordinates? = null
-
-    /** Clear only coordinates this node published, never a newer node's. */
-    fun clearOwnCoordinates() {
-        if (backdrop.layerCoordinates === ownCoordinates) {
-            backdrop.layerCoordinates = null
-        }
-        ownCoordinates = null
-    }
-
-    fun cancelTrailing() {
-        trailingRecord?.cancel()
-        trailingRecord = null
-    }
-
-    var recordedKey: Any? = null
-    var recordedSize: androidx.compose.ui.geometry.Size? = null
-    var lastRecordMs: Long = 0L
-    private var trailingRecord: Job? = null
-
     override fun ContentDrawScope.draw() {
-        if (size.width < 1f || size.height < 1f || frozen) {
+        // Vendored change: record once and composite, rather than upstream's
+        // draw-then-record.
+        //
+        // Upstream draws the content to the screen and then draws all of it a
+        // second time into the layer, which puts the entire app through the draw
+        // pass twice on every frame the glass is switched on — and this node
+        // wraps the whole page, so "the entire app" is what that is. Recording
+        // first and then blitting the finished layer to the screen produces the
+        // same pixels off one pass.
+        //
+        // The layer is the node's own size, so this does clip anything a child
+        // paints outside its bounds. Nothing here does — the pages are lists
+        // inside a full-screen container — but a child that grew a shadow past
+        // the edge would lose it, which upstream would not.
+        // A degenerate size would record an empty layer, and unlike upstream there
+        // is no direct draw left to fall back on — the page would simply vanish.
+        if (size.width < 1f || size.height < 1f) {
             drawContent()
             return
         }
-        if (recordKey == null) {
-            val now = SystemClock.uptimeMillis()
-            val elapsed = now - lastRecordMs
-            if (recordCadenceMs <= 0L || lastRecordMs == 0L || elapsed >= recordCadenceMs) {
-                trailingRecord?.cancel()
-                trailingRecord = null
-                recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) {
-                    backdrop.onDraw(this@draw)
-                }
-                lastRecordMs = now
-                backdrop.bumpVersion()
-                drawLayer(backdrop.graphicsLayer)
-            } else {
-                // Live content stays correct; consumers catch up on the
-                // trailing record instead of a full capture every frame.
-                drawContent()
-                if (trailingRecord?.isActive != true) {
-                    val generation = attachGeneration
-                    trailingRecord = coroutineScope.launch {
-                        delay(recordCadenceMs - elapsed)
-                        if (isAttached && generation == attachGeneration) {
-                            invalidateDraw()
-                        }
-                    }
-                }
-            }
-            return
-        }
-        if (recordedKey != recordKey || recordedSize != size) {
-            recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) {
-                backdrop.onDraw(this@draw)
-            }
-            recordedKey = recordKey
-            recordedSize = size
-            backdrop.bumpVersion()
-        }
-        drawContent()
+        recordLayer(this@LayerBackdropNode, backdrop.graphicsLayer) { backdrop.onDraw(this@draw) }
+        drawLayer(backdrop.graphicsLayer)
     }
 
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         if (coordinates.isAttached) {
-            ownCoordinates = coordinates
             backdrop.layerCoordinates = coordinates
         }
     }
 
-    private var attachGeneration = 0L
-
-    override fun onAttach() {
-        attachGeneration++
-    }
-
     override fun onDetach() {
-        cancelTrailing()
-        clearOwnCoordinates()
+        backdrop.layerCoordinates = null
     }
 }

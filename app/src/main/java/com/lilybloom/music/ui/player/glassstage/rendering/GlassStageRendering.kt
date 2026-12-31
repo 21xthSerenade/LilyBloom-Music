@@ -170,7 +170,6 @@ import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
-import com.lilybloom.music.ui.components.LocalLiquidGlassStaticCache
 import com.lilybloom.music.ui.components.rememberVisualPerformancePolicy
 import com.lilybloom.music.ui.poster.MiGanInpainter
 import com.lilybloom.music.ui.poster.OrmbgSegmenter

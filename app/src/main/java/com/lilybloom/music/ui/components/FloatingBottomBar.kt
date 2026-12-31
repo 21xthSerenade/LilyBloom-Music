@@ -210,21 +210,7 @@ fun FloatingBottomBar(
                 if (reduceDynamicBlur) {
                     Modifier.background(container)
                 } else if (useGlass) {
-                    Modifier.liquidGlass(
-                        shape = pillShape,
-                        press = if (bubblePressed) 1f else 0f,
-                        mergeCenter = Offset(
-                            x = (if (isRtl) {
-                                rowSize.width - (previewIndex * tabStepPx + tabWidthPx / 2f)
-                            } else {
-                                previewIndex * tabStepPx + tabWidthPx / 2f
-                            }) - rowSize.width / 2f,
-                            y = 0f),
-                        mergeSize = Size(tabWidthPx, rowSize.height.toFloat()),
-                        mode = LiquidGlassMaterialMode.FULL_LENS,
-                        reach = LiquidGlassReach.PRESS_LENS,
-                        dispersionScale = 0f,
-                    )
+                    Modifier.liquidGlass(shape = pillShape)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,

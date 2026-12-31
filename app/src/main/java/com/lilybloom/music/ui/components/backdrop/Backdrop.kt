@@ -18,9 +18,6 @@ interface Backdrop {
 
     val isCoordinatesDependent: Boolean
 
-    /** Bumped whenever the recorded content changes. */
-    val contentVersion: Long get() = -1L
-
     fun DrawScope.drawBackdrop(
         density: Density,
         coordinates: LayoutCoordinates?,

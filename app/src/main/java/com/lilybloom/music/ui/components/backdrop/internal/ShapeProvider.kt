@@ -19,11 +19,6 @@ import androidx.compose.ui.unit.LayoutDirection
 @Immutable
 internal class ShapeProvider(val shapeBlock: () -> Shape) {
 
-    override fun equals(other: Any?): Boolean =
-        this === other || (other is ShapeProvider && shapeBlock === other.shapeBlock)
-
-    override fun hashCode(): Int = System.identityHashCode(shapeBlock)
-
     private var _shape: Shape? = null
     private var _outline: Outline? = null
     private var _size: Size = Size.Unspecified

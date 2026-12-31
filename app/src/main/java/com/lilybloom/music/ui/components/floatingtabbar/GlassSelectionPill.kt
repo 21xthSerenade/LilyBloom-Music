@@ -38,15 +38,11 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.GlassGovernor
-import com.lilybloom.music.ui.components.GlassLight
-import com.lilybloom.music.ui.components.rememberWeakGlassTier
 import com.lilybloom.music.ui.components.backdrop.Backdrop
 import com.lilybloom.music.ui.components.backdrop.BackdropEffectScope
 import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
 import com.lilybloom.music.ui.components.backdrop.drawBackdrop
 import com.lilybloom.music.ui.components.backdrop.effects.lens
-import com.lilybloom.music.ui.components.backdrop.effects.qwea0Lens
 import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
 import com.lilybloom.music.ui.components.backdrop.shadow.InnerShadow
 import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
@@ -97,7 +93,6 @@ internal fun GlassSelectionPill(
     val page = pageBackdrop
     val shape = remember { RoundedCornerShape(percent = 50) }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val weakTier = rememberWeakGlassTier()
     val backdrop = remember(page, barGlass, tabRow, fillColor, glassPerformance) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
             if (glassPerformance) fillColor
@@ -106,7 +101,7 @@ internal fun GlassSelectionPill(
     }
     val shapeLambda = remember(shape) { { shape } }
     val effects: BackdropEffectScope.() -> Unit =
-        remember(glassPerformance, weakTier, recordingLens) {
+        remember(glassPerformance, recordingLens) {
             {
                 if (!glassPerformance &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -115,24 +110,12 @@ internal fun GlassSelectionPill(
                         lens(
                             refractionHeight = 14.dp.toPx() * motion.material,
                             refractionAmount = 19.5f.dp.toPx() * motion.material,
-                            chromaticAberration = !weakTier,
+                            chromaticAberration = true,
                         )
-                    } else qwea0Lens(
-                        bevel = LENS_HEIGHT.toPx(),
-                        refract = LENS_AMOUNT.toPx() * motion.material,
-                        // Use the same governor-controlled dispersion as the app's
-                        // other QWEA0 glass surfaces; zero here removed the spectral rim.
-                        dispersion = GlassGovernor.dispersion() * (if (weakTier) 0.5f else 1f) * motion.material,
-                        lightDir = GlassLight.dir,
-                        specStrength = 1.2f * motion.material,
-                        adaptiveTint = false,
-                        dimAmount = 0f,
-                        press = motion.material,
-                        touch = Offset.Zero,
-                        mergeCenter = Offset.Zero,
-                        mergeSize = Size.Zero,
-                        mergeRadius = 0f,
-                        blendK = 0f,
+                    } else lens(
+                        refractionHeight = LENS_HEIGHT.toPx() * motion.glassPresence,
+                        refractionAmount = 14.dp.toPx() * motion.material,
+                        chromaticAberration = true,
                     )
                 }
             }
@@ -165,7 +148,6 @@ internal fun GlassSelectionPill(
             shadow = shadow,
             innerShadow = if (recordingLens) innerShadow else null,
             backdropScale = 1f,
-            recordEveryDraw = !motion.isFlat,
         ),
     ) {
         Canvas(Modifier.fillMaxSize()) {

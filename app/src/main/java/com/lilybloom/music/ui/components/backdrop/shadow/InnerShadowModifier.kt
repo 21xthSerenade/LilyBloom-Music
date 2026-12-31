@@ -24,8 +24,6 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.ObserverModifierNode
-import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
@@ -46,7 +44,6 @@ internal class InnerShadowElement(
     override fun update(node: InnerShadowNode) {
         node.shapeProvider = shapeProvider
         node.shadow = shadow
-        node.observeShadow()
         node.invalidateDraw()
     }
 
@@ -76,21 +73,9 @@ internal class InnerShadowElement(
 internal class InnerShadowNode(
     var shapeProvider: ShapeProvider,
     var shadow: () -> InnerShadow?
-) : DrawModifierNode, ObserverModifierNode, Modifier.Node() {
+) : DrawModifierNode, Modifier.Node() {
 
     override val shouldAutoInvalidate: Boolean = false
-
-    private var currentShadow: InnerShadow? = null
-
-    /** State read by the lambda invalidates draw only, not composition. */
-    fun observeShadow() {
-        observeReads { currentShadow = shadow() }
-    }
-
-    override fun onObservedReadsChanged() {
-        observeShadow()
-        invalidateDraw()
-    }
 
     private var shadowLayer: GraphicsLayer? = null
 
@@ -104,7 +89,7 @@ internal class InnerShadowNode(
 
         if (!isRenderEffectSupported()) return
 
-        val shadow = currentShadow ?: return
+        val shadow = shadow() ?: return
 
         val shadowLayer = shadowLayer
         if (shadowLayer != null) {
@@ -162,7 +147,6 @@ internal class InnerShadowNode(
             graphicsContext.createGraphicsLayer().apply {
                 compositingStrategy = CompositingStrategy.Offscreen
             }
-        observeShadow()
     }
 
     override fun onDetach() {

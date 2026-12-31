@@ -56,7 +56,6 @@ import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.ui.components.GlassSpring
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalGlassExport
-import com.lilybloom.music.ui.components.LocalGlassLiveExport
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.haptics.Haptic
@@ -169,7 +168,6 @@ internal fun SharedTransitionScope.ExpandedTabs(
             // flat rest pays no recording cost.
             LocalGlassExport provides
                 if (glassPill && showPill && !pill.isFlat) barGlass else null,
-            LocalGlassLiveExport provides (glassPill && showPill && !pill.isFlat),
         ) {
             Box(
                 modifier = Modifier

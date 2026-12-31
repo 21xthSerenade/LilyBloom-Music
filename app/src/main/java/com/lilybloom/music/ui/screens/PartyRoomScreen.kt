@@ -34,8 +34,6 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.liquidGlass
-import com.lilybloom.music.ui.components.LiquidGlassMaterialMode
-import com.lilybloom.music.ui.components.LiquidGlassReach
 import com.lilybloom.music.ui.components.lightweightLiquidGlass
 import com.lilybloom.music.data.listentogether.ListenTogether
 import com.lilybloom.music.data.listentogether.PartyActivity
@@ -69,10 +67,7 @@ internal fun PartyRoomScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (glassOn) {
             Box(
-                Modifier.fillMaxSize().layerBackdrop(
-                    roomBackdrop,
-                    recordKey = MaterialTheme.colorScheme.background,
-                )
+Modifier.fillMaxSize().layerBackdrop(roomBackdrop)
                     .background(MaterialTheme.colorScheme.background),
             ) {
                 // Uniform backdrop: a blurred artwork layer broke into a
@@ -138,7 +133,7 @@ internal fun Modifier.roomGlass(
 ): Modifier {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     return if (LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur) {
-        this.liquidGlass(shape, mode = LiquidGlassMaterialMode.BLURRED, reach = LiquidGlassReach.BACKDROP_BLUR)
+        this.liquidGlass(shape)
     } else {
         this.lightweightLiquidGlass(shape, fallbackColor, glassAlpha)
     }

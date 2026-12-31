@@ -377,7 +377,6 @@ fun GlassStageHost(
     val stableLike = remember { { likeState.value() } }
     val stableSelectAudio = remember { { selectAudioState.value() } }
     val stableSelectVideo = remember { { selectVideoState.value() } }
-    val sheetBackdrop = rememberLayerBackdrop()
     val coverRequest = rememberGlassCoverRequest(song)
     var coverReadyUrl by uiState.coverReadyUrlState
     val coverReady = coverReadyUrl?.takeIf {
@@ -390,7 +389,6 @@ fun GlassStageHost(
             source = source,
             song = song,
             photo = photo,
-            sheetBackdrop = sheetBackdrop,
             coverRequest = coverRequest,
             coverReady = coverReady,
             visualPolicy = visualPolicy,
