@@ -297,13 +297,28 @@ export class GuessRoom {
     if (!question) return null;
     if (!question.availableAtMs) question.availableAtMs = Date.now();
     const song = room.pool[question.videoId];
-    const publicSong = (value) => value ? { ...value, contributorIds: [] } : value;
+    // Opaque choice tokens: the payload must not name the correct song.
+    question.choiceTokens ||= {};
+    for (const id of question.choiceIds) {
+      question.choiceTokens[id] ||= randomToken().slice(0, 24);
+    }
+    const publicChoice = (id) => {
+      const value = room.pool[id];
+      return value ? { ...value, videoId: question.choiceTokens[id], contributorIds: [] } : value;
+    };
     return {
       index: question.index,
       total: assignment.length,
       type: question.type,
-      song: publicSong(song),
-      choices: question.choiceIds.map((id) => publicSong(room.pool[id])).filter(Boolean),
+      song: song ? {
+        videoId: song.videoId,
+        title: "",
+        artist: question.type === "lyrics" && question.hintLevel > 0 ? song.artist : "",
+        thumbnailUrl: question.type === "artwork" ? song.thumbnailUrl : null,
+        durationMs: song.durationMs,
+        contributorIds: [],
+      } : song,
+      choices: question.choiceIds.map(publicChoice).filter(Boolean),
       hintLevel: question.hintLevel,
       startedAtMs: question.startedAtMs || 0,
       serverMs: Date.now(),
@@ -499,6 +514,7 @@ export class GuessRoom {
         return json({ state: publicState(room), question: this.questionPayload(player) });
       }
       if (path === "/internal/hint" && request.method === "POST") {
+        if (room.phase !== "playing") throw new GuessError(409, "not_playing", "The game is not playing.");
         const assignment = room.assignments[player.id] || [];
         const question = assignment.find((candidate) => !candidate.answered);
         if (!question) throw new GuessError(409, "no_question", "No active question.");
@@ -507,7 +523,7 @@ export class GuessRoom {
         }
         question.hintLevel = Math.min(3, question.hintLevel + 1);
         await this.save();
-        return json({ hintLevel: question.hintLevel, state: publicState(room) });
+        return json({ hintLevel: question.hintLevel, state: publicState(room), question: this.questionPayload(player) });
       }
       if (path === "/internal/answer" && request.method === "POST") {
         if (room.phase !== "playing") throw new GuessError(409, "not_playing", "The game is not playing.");
@@ -518,11 +534,15 @@ export class GuessRoom {
           throw new GuessError(409, "stale_question", "This question is no longer active.");
         }
         const choiceId = cleanText(body.choiceId, 32);
-        if (!question.choiceIds.includes(choiceId)) {
+        const tokenMap = question.choiceTokens || {};
+        const resolvedChoiceId = question.choiceIds.find(
+          (id) => id === choiceId || tokenMap[id] === choiceId,
+        );
+        if (!resolvedChoiceId) {
           throw new GuessError(400, "invalid_choice", "Choice is not part of this question.");
         }
-        const correct = choiceId === question.correctChoiceId;
-        if (!question.startedAtMs && !question.audioRequired) {
+        const correct = resolvedChoiceId === question.correctChoiceId;
+        if (!question.startedAtMs) {
           question.startedAtMs = questionStartedAt(question.availableAtMs, Date.now());
         }
         const elapsedMs = question.startedAtMs
@@ -558,7 +578,8 @@ export class GuessRoom {
         this.broadcast();
         return json({
           correct,
-          correctChoiceId: question.correctChoiceId,
+          correctChoiceId: (question.choiceTokens || {})[question.correctChoiceId] ||
+            question.correctChoiceId,
           points,
           state: publicState(room),
           question: nextQuestion,
