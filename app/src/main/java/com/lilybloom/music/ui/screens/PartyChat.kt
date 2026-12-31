@@ -34,7 +34,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -261,7 +266,13 @@ internal fun PartyChat(
                             ) {
                                 dismissedActivity = dismissedActivity + entry.key
                             }
-                            is PartyChatEntry.Message -> PartyChatBubble(
+                            is PartyChatEntry.Message -> SwipeReplyBubble(
+                                onSwipeReply = {
+                                    replyTo = entry.message
+                                    if (!muted) focusComposer()
+                                },
+                            ) {
+                            PartyChatBubble(
                                 message = entry.message,
                                 own = entry.message.memberId == state.you?.memberId,
                                 canDelete = entry.message.memberId == state.you?.memberId || state.you?.isHost == true || state.you?.isCoHost == true,
@@ -279,6 +290,7 @@ internal fun PartyChat(
                                 },
                                 onPopupAction = { dismissComposerKeyboard() },
                             )
+                            }
                         }
                     }
                 }
@@ -527,5 +539,40 @@ internal fun PartyChat(
                     onEmoji = { emoji -> draft = (draft + emoji).take(1000) },
                 )
             }
+    }
+}
+
+/** Swipe right on a chat bubble to reply, like other chat apps. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeReplyBubble(
+    onSwipeReply: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val swipeState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.StartToEnd) onSwipeReply()
+            false
+        },
+        positionalThreshold = { distance -> distance * 0.25f },
+    )
+    SwipeToDismissBox(
+        state = swipeState,
+        enableDismissFromEndToStart = false,
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().padding(start = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.Reply,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        },
+    ) {
+        content()
     }
 }
