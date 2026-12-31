@@ -204,9 +204,7 @@ internal fun PartyChat(
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(
-                        Modifier.weight(1f).combinedClickable(onClick = { jumpToMessage(target.id) }),
-                    ) {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.listen_together_chat_pinned),
                             style = MaterialTheme.typography.labelLarge,
