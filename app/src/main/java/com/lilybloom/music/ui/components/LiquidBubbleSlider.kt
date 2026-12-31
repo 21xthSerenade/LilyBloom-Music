@@ -255,7 +255,8 @@ fun LiquidBubbleSlider(
                     .fillMaxWidth()
                     .height(28.dp)
                     .onSizeChanged { trackWidthPx = it.width }
-                    .layerBackdrop(trackBackdrop),
+                    // Capture only while the thumb lens is actually held.
+                    .then(if (held) Modifier.layerBackdrop(trackBackdrop) else Modifier),
             ) {
                 val trackHeight = when (style) {
                     LiquidGlassSliderStyle.BAR -> 8.dp
