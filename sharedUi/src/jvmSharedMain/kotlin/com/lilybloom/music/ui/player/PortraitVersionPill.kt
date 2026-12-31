@@ -94,7 +94,7 @@ fun VersionPill(
     pendingIsVideo: Boolean?,
     onSelectVersion: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    ink: Color = Color.White,
+    ink: Color = MaterialTheme.colorScheme.onSurface,
     labelStyle: TextStyle = MaterialTheme.typography.labelLarge,
 ) {
     Row(
@@ -224,5 +224,6 @@ internal fun PortraitVersionPill(
         pendingIsVideo = pendingIsVideo,
         onSelectVersion = onSelectVersion,
         modifier = modifier.playerGlassSurface(),
+        ink = MaterialTheme.colorScheme.onSurface,
     )
 }
