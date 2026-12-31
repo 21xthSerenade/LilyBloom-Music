@@ -352,6 +352,7 @@ internal fun GlassStageFramingSlider(
                 onValueChange = { localValue = it; onValueChange(it) },
                 valueRange = range,
                 visibilityThreshold = 0.001f,
+            chromaticAberration = 1.5f,
                 backdrop = prismalBackdrop,
                 accentColor = Color.White,
                 modifier = Modifier.fillMaxWidth(),
