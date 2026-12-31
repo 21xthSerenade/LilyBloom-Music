@@ -353,7 +353,7 @@ internal fun GlassStageFramingSlider(
                 valueRange = range,
                 visibilityThreshold = 0.001f,
                 backdrop = prismalBackdrop,
-                accentColor = Color(0xFF34C759),
+                accentColor = Color.White,
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {

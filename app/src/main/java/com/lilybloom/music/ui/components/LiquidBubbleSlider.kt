@@ -96,7 +96,7 @@ fun LiquidBubbleSlider(
             valueRange = valueRange,
             visibilityThreshold = 0.001f,
             backdrop = prismalBackdrop,
-            accentColor = Color(0xFF34C759),
+            accentColor = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White,
             modifier = modifier.fillMaxWidth(),
         )
         return
