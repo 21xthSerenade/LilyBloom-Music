@@ -142,7 +142,9 @@ internal fun GlassStageActive(
     )
     var minimized by remember { mutableStateOf(false) }
     val kamui by animateFloatAsState(
-        if (minimized) 1f else 0f, tween(480), label = "kamui",
+        if (minimized) 1f else 0f,
+        tween(520, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "kamui",
     )
     val usePhoto = source == GlassStageSource.Photo && photo.bitmap != null
     val useVideo = source == GlassStageSource.Video && photo.videoPath != null
@@ -179,9 +181,8 @@ internal fun GlassStageActive(
                             val k = kamui
                             rotationY = 11f + tilt.value.x * 4.16f
                             rotationX = -tilt.value.y * 3.64f
-                            rotationZ = k * 540f
-                            scaleX = 1f - k * 0.98f
-                            scaleY = 1f - k * 0.98f
+                            scaleX = 1f - k * 0.96f
+                            scaleY = 1f - k * 0.96f
                             translationX = tilt.value.x * 16.9f + k * size.width * 2.2f
                             translationY = tilt.value.y * 13f - k * size.height * 0.42f
                             alpha = 1f - k
@@ -202,9 +203,8 @@ internal fun GlassStageActive(
                             val k = kamui
                             rotationY = -11f + tilt.value.x * 4.68f
                             rotationX = -tilt.value.y * 3.9f
-                            rotationZ = -k * 540f
-                            scaleX = 1f - k * 0.98f
-                            scaleY = 1f - k * 0.98f
+                            scaleX = 1f - k * 0.96f
+                            scaleY = 1f - k * 0.96f
                             translationX = tilt.value.x * 18.2f + k * size.width * 0.28f
                             translationY = tilt.value.y * 13.65f - k * size.height * 0.42f
                             alpha = 1f - k
