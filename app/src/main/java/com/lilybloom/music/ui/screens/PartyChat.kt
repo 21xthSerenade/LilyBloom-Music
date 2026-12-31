@@ -550,20 +550,7 @@ private fun SwipeReplyBubble(
     SwipeToDismissBox(
         state = swipeState,
         enableDismissFromEndToStart = false,
-        backgroundContent = {
-            if (swipeState.dismissDirection == SwipeToDismissBoxValue.Settled) return@SwipeToDismissBox
-            Box(
-                Modifier.fillMaxSize().padding(start = 8.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.Reply,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        },
+        backgroundContent = {},
     ) {
         content()
     }
