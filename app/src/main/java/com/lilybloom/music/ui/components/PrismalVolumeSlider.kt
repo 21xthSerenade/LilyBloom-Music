@@ -22,7 +22,10 @@ import com.lilybloom.music.ui.player.vibrantChrome
 val prismalVolumeSliderRenderer: VolumeGlassSliderRenderer =
     { value, onValueChange, onValueChangeFinished, accentColor, trackColor, vibrantTrack, modifier ->
         val backdrop = com.styropyr0.prismal.sources.emptyGlassSource()
-        var localValue by remember(value) { mutableFloatStateOf(value) }
+        var localValue by remember { mutableFloatStateOf(value) }
+        androidx.compose.runtime.LaunchedEffect(value) {
+            if (localValue != value) localValue = value
+        }
         Box(modifier, contentAlignment = Alignment.Center) {
             if (vibrantTrack) {
                 Canvas(Modifier.fillMaxWidth().height(6.dp).vibrantChrome(true)) {
@@ -52,7 +55,10 @@ val prismalVolumeSliderRenderer: VolumeGlassSliderRenderer =
 val prismalSheetSliderRenderer: SheetGlassSliderRenderer =
     { value, onValueChange, accentColor, modifier ->
         val backdrop = com.styropyr0.prismal.sources.emptyGlassSource()
-        var localValue by remember(value) { mutableFloatStateOf(value) }
+        var localValue by remember { mutableFloatStateOf(value) }
+        androidx.compose.runtime.LaunchedEffect(value) {
+            if (localValue != value) localValue = value
+        }
         com.styropyr0.prismal.components.PrismalGlassSlider(
             value = { localValue },
             onValueChange = { localValue = it; onValueChange(it) },
