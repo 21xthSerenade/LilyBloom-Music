@@ -46,6 +46,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -75,6 +76,9 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
 import com.lilybloom.music.ui.components.LiquidGlassMaterialMode
 import com.lilybloom.music.ui.components.LiquidGlassReach
+import com.lilybloom.music.ui.components.LocalAppBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
+import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.replay.LaminatedStoryOverlay
 import java.text.NumberFormat
@@ -172,11 +176,14 @@ internal fun formatGuessNumber(value: Int): String =
 @Composable
 internal fun SongGuessBackdrop(index: Int, content: @Composable () -> Unit) {
     val palette = LocalGuessPalette.current
-    Box(
+    val backdrop = rememberLayerBackdrop()
+    Box(Modifier.fillMaxSize()) {
+      Box(
         Modifier
             .fillMaxSize()
+            .layerBackdrop(backdrop, recordKey = index to palette.dark)
             .background(Brush.linearGradient(palette.base)),
-    ) {
+      ) {
         Canvas(Modifier.fillMaxSize()) {
             val centers = listOf(
                 Offset(0f, 0f),
@@ -202,7 +209,10 @@ internal fun SongGuessBackdrop(index: Int, content: @Composable () -> Unit) {
             }
         }
         GuessDecor(index)
+      }
+      CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
         content()
+      }
     }
 }
 
