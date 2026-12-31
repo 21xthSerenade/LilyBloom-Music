@@ -104,7 +104,7 @@ internal fun GlassSelectionPill(
                                 (if (recordingLens) 24.dp else LENS_AMOUNT).toPx()
                             } * motion.material,
                             depthEffect = true,
-                            chromaticAberration = 2f,
+                            chromaticAberration = 1.2f,
                         )
                     },
                     specular = {
