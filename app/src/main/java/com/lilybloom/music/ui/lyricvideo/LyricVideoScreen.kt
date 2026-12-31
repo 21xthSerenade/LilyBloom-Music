@@ -64,6 +64,8 @@ import com.lilybloom.music.ui.replay.loadBitmap
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.components.liquidGlass
+import com.lilybloom.music.ui.theme.lilyGradientBackground
+import androidx.compose.foundation.isSystemInDarkTheme
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -122,10 +124,14 @@ internal fun LyricVideoScreen(
         }
     }
 
+    val reduceBlurAurora by AppSettings.reduceBlurAurora.collectAsStateWithLifecycle()
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .lilyGradientBackground(
+                darkTheme = isSystemInDarkTheme(),
+                animated = !reduceBlurAurora,
+            ),
     ) {
         val loaded = load as? LyricVideoLoad.Loaded
         val placeholder = cover ?: placeholderCover
