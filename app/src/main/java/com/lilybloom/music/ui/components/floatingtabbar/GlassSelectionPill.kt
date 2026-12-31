@@ -98,10 +98,10 @@ internal fun GlassSelectionPill(
                     effects = {
                         prismalLens(
                             refractionHeight = with(density) {
-                                (if (recordingLens) 36.dp else LENS_HEIGHT).toPx()
+                                (if (recordingLens) 20.dp else LENS_HEIGHT).toPx()
                             } * motion.material,
                             refractionAmount = with(density) {
-                                (if (recordingLens) 64.dp else LENS_AMOUNT).toPx()
+                                (if (recordingLens) 24.dp else LENS_AMOUNT).toPx()
                             } * motion.material,
                             depthEffect = true,
                             chromaticAberration = 2f,

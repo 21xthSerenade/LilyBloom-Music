@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.player
 
+import com.styropyr0.prismal.sources.prismalGlassLayer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -147,11 +149,13 @@ internal fun GlassStageActive(
     val useVideo = source == GlassStageSource.Video && photo.videoPath != null
     val depthOn = usePhoto && depth && photo.cutout?.background != null
 
+    val stageBackdrop = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
+    androidx.compose.runtime.CompositionLocalProvider(LocalGlassStageBackdrop provides stageBackdrop) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().prismalGlassLayer(stageBackdrop)) {
             GlassStageBase(song, photo, usePhoto, depthOn, tilt, useVideo) { onCoverReady() }
+            GlassStageDynamicBackground(song, isVideo, tilt)
         }
-        GlassStageDynamicBackground(song, isVideo, tilt)
         Box(Modifier.fillMaxSize()) {
             BoxWithConstraints(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
@@ -390,5 +394,6 @@ internal fun GlassStageActive(
                 onCancelDownload,
             )
         }
+    }
     }
 }

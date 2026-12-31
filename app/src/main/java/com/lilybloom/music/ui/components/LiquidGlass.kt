@@ -38,8 +38,8 @@ fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= B
 /** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
 private const val VIBRANCY = 1f
 private const val BLUR_RADIUS_DP = 8f
-private const val LENS_HEIGHT = 0.75f
-private const val LENS_AMOUNT = 1.0f
+private const val LENS_HEIGHT = 0.5f
+private const val LENS_AMOUNT = 0.5f
 private const val LENS_MAX_DP = 48f
 private const val SURFACE_OPACITY = 0.4f
 
@@ -105,10 +105,12 @@ fun Modifier.liquidGlass(
     shape: CornerBasedShape,
     /** Drawn over the glass in place of the theme's default tint, when set. */
     surfaceTint: Color? = null,
+    /** Samples this layer instead of the page layer, for fullscreen surfaces. */
+    backdropOverride: com.styropyr0.prismal.sources.PrismalGlassLayer? = null,
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val backdrop = LocalPrismalBackdrop.current
+    val backdrop = backdropOverride ?: LocalPrismalBackdrop.current
     if (reduceDynamicBlur || backdrop == null) {
         return background(MaterialTheme.colorScheme.surface, shape)
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)

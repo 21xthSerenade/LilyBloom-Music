@@ -1,5 +1,7 @@
 package com.lilybloom.music.ui.player
 
+import com.styropyr0.prismal.sources.prismalGlassLayer
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -53,8 +55,10 @@ internal fun GlassStageSheet(
     onDeclineDownload: () -> Unit,
     onCancelDownload: () -> Unit,
 ) {
+    val stageBackdrop = com.styropyr0.prismal.sources.rememberPrismalGlassLayer()
+    CompositionLocalProvider(LocalGlassStageBackdrop provides stageBackdrop) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().prismalGlassLayer(stageBackdrop)) {
             val sheetBitmap = if (source == GlassStageSource.Photo) photo.bitmap else null
             if (sheetBitmap != null) {
                 Image(sheetBitmap.asImageBitmap(), null,
@@ -112,5 +116,6 @@ internal fun GlassStageSheet(
             onCancelDownload,
         )
         }
+    }
     }
 }

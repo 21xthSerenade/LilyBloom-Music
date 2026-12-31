@@ -452,6 +452,10 @@ internal fun GlassStageBase(
 
 /** One material family for every Glass Stage panel and the pills nested in it, whichever photo is behind: dark theme clear dark glass. */
 @Composable
+/** Glass Stage's own recorded background; panels sample this, never the page. */
+internal val LocalGlassStageBackdrop =
+    androidx.compose.runtime.staticCompositionLocalOf<com.styropyr0.prismal.sources.PrismalGlassLayer?> { null }
+
 internal fun Modifier.glassStageSurface(
     style: GlassStageStyle,
     shape: RoundedCornerShape,
@@ -480,7 +484,7 @@ internal fun Modifier.glassStageSurface(
     }
     val liquidPanels by AppSettings.glassStageLiquidPanels.collectAsStateWithLifecycle()
     if (liquidPanels && !nested) {
-        return liquidGlass(shape = shape, surfaceTint = tint).border(1.dp, rim, shape)
+        return liquidGlass(shape = shape, surfaceTint = tint, backdropOverride = LocalGlassStageBackdrop.current).border(1.dp, rim, shape)
     }
     // Static material like Settings sections: no backdrop sampling,
     // so the photo behind the panels never turns low-resolution.
