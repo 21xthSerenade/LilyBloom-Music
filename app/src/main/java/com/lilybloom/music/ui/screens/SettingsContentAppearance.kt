@@ -374,25 +374,6 @@ internal fun SettingsContentAppearanceSections(
                 onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
             )
         }
-        val glassStageVideoBackground by
-            AppSettings.glassStageVideoBackground.collectAsStateWithLifecycle()
-        val glassStageVideoTitle = stringResource(R.string.glass_stage_video_background)
-        row(glassStageVideoTitle, "glass stage", "video", "canvas", "background") {
-            SettingsRow(
-                icon = SfIcons.AutoAwesome,
-                title = glassStageVideoTitle,
-                subtitle = stringResource(R.string.glass_stage_video_background_subtitle),
-                trailing = {
-                    IosSwitch(
-                        checked = glassStageVideoBackground,
-                        onCheckedChange = AppSettings::setGlassStageVideoBackground,
-                    )
-                },
-                onClick = {
-                    AppSettings.setGlassStageVideoBackground(!glassStageVideoBackground)
-                },
-            )
-        }
         if (liquidGlass && liquidGlassSupported) {
             val glassPerformanceTitle = stringResource(R.string.glass_performance)
             row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {

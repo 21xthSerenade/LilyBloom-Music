@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
+import com.lilybloom.music.data.settings.AppSettings
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.roundToInt
 
 /** Glass Stage's own artwork cache namespace; never the player's key. */
@@ -329,6 +331,12 @@ internal fun GlassStageSetup(
                     onClick = onDownloadModel,
                 )
             }
+            val videoBackground by
+                AppSettings.glassStageVideoBackground.collectAsStateWithLifecycle()
+            GlassStageToggleRow(
+                stringResource(R.string.glass_stage_video_background),
+                videoBackground, ink,
+            ) { AppSettings.setGlassStageVideoBackground(it) }
             GlassStageSetupButton(
                 stringResource(
                     if (pendingCalibrate) R.string.glass_stage_gyro_calibrated
