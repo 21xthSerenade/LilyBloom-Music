@@ -1,11 +1,7 @@
 /*
- * The glass rendering itself is Kyant0/backdrop (Apache-2.0), vendored at
- * [com.lilybloom.music.ui.components.backdrop] — see that package for the
- * upstream attribution. This file is the integration glue, adapted from
- * EchoMusicApp/Echo-Music's GlassEffectConfig/Modifier.liquidGlass
- * (GPL-3.0), cut down from Echo's full per-component/vibrancy-slider config
- * to the single on/off switch BitChord exposes in Settings. It is used by the
- * floating nav bar and, while enabled, the app-wide floating top controls.
+ * The glass rendering is PrismalAGSL (MIT), from the 21xthSerenade fork.
+ * This file is the integration glue: one modifier every glass surface uses,
+ * sampling the Prismal backdrop layer that records the page content.
  */
 package com.lilybloom.music.ui.components
 
@@ -15,9 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,29 +20,17 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
-import com.lilybloom.music.ui.components.backdrop.Backdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.LayerBackdrop
-import com.lilybloom.music.ui.components.backdrop.drawBackdrop
-import com.lilybloom.music.ui.components.backdrop.effects.blur
-import com.lilybloom.music.ui.components.backdrop.effects.colorControls
-import com.lilybloom.music.ui.components.backdrop.effects.lens
-import com.lilybloom.music.ui.components.backdrop.highlight.Highlight
-import com.lilybloom.music.ui.components.backdrop.highlight.HighlightElement
-import com.lilybloom.music.ui.components.backdrop.internal.ShapeProvider
-import com.lilybloom.music.ui.components.backdrop.shadow.Shadow
+import com.styropyr0.prismal.drawPrismalGlass
+import com.styropyr0.prismal.effects.colorControls
+import com.styropyr0.prismal.effects.prismalBlur
+import com.styropyr0.prismal.effects.prismalLens
 import androidx.compose.ui.unit.dp
 
 /** Whether the liquid glass nav bar is turned on — see [AppSettings.liquidGlass]. */
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 
-/** The backdrop content (app UI) that a liquid glass surface samples from. */
-val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
-
-/** The Prismal backdrop layer recording the same page content, for Prismal glass surfaces. */
+/** The Prismal backdrop layer recording the page content glass surfaces sample. */
 val LocalPrismalBackdrop = staticCompositionLocalOf<com.styropyr0.prismal.sources.PrismalGlassLayer?> { null }
-
-/** Where a [liquidGlass] surface composed under it also records the glass it draws — the sampled, blurred and tinted backdrop. */
-internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 
 /** The backdrop blur pipeline requires [android.graphics.RenderEffect] on a [android.graphics.RenderNode], available from Android 12 (API 31). */
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
@@ -102,40 +84,22 @@ fun Modifier.lightweightLiquidGlass(
     } else {
         Color(0xFF121212)
     }
-    val shapeProvider = ShapeProvider { shape }
-
     return clip(shape)
         .background(
             color = if (useGlass) glassTint.copy(alpha = glassAlpha.coerceIn(0f, 1f)) else fallbackColor,
             shape = shape,
         )
-        .then(
-            if (useGlass) {
-                HighlightElement(
-                    shapeProvider = shapeProvider,
-                    highlight = { Highlight.Default },
-                )
-            } else {
-                Modifier
-            },
-        )
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 }
 
-/** Just the rim of liquid glass — the directional [Highlight] that catches the light along a glass edge — for a control that keeps its own fill. */
+/** Just the rim of liquid glass for a control that keeps its own fill. */
 @Composable
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
-    val shapeProvider = remember(shape) { ShapeProvider { shape } }
-    return then(
-        HighlightElement(
-            shapeProvider = shapeProvider,
-            highlight = { Highlight.Default },
-        ),
-    )
+    return border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 }
 
-/** Renders this composable as a liquid glass surface sampling [LocalAppBackdrop]: vibrancy, blur and lens refraction. */
+/** Renders this composable as a Prismal liquid glass surface sampling [LocalPrismalBackdrop]. */
 @Composable
 fun Modifier.liquidGlass(
     shape: CornerBasedShape,
@@ -144,19 +108,17 @@ fun Modifier.liquidGlass(
 ): Modifier {
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    if (reduceDynamicBlur) {
+    val backdrop = LocalPrismalBackdrop.current
+    if (reduceDynamicBlur || backdrop == null) {
         return background(MaterialTheme.colorScheme.surface, shape)
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val backdrop = LocalAppBackdrop.current
-    val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
-    val resolutionScale = if (glassPerformance) FROST_RESOLUTION_SCALE else GLASS_RESOLUTION_SCALE
     val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP
-    val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
-    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
+    val blurPx = with(density) { blurRadiusDp.dp.toPx() }
+    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() }
+    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() }
     val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
@@ -164,27 +126,23 @@ fun Modifier.liquidGlass(
     }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
 
-    return drawBackdrop(
+    return drawPrismalGlass(
         backdrop = backdrop,
         shape = { shape },
         effects = {
             colorControls(saturation = 1f + 0.5f * VIBRANCY)
-            blur(blurPx)
-            if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(
+            prismalBlur(blurPx)
+            if (!glassPerformance) {
+                prismalLens(
                     refractionHeight = lensHeightPx,
                     refractionAmount = lensAmountPx,
                     depthEffect = true,
-                    chromaticAberration = true,
+                    chromaticAberration = 1f,
                 )
             }
         },
-        highlight = { Highlight.Default },
-        shadow = { Shadow.Default },
         onDrawSurface = {
             drawRect(color = surfaceTintColor, size = size)
         },
-        exportedBackdrop = exportedBackdrop,
-        backdropScale = resolutionScale,
     )
 }
