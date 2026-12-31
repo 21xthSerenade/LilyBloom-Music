@@ -6,6 +6,14 @@ import com.lilybloom.music.ui.components.QrScanner
 import com.lilybloom.music.ui.icons.SfIcons
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -336,10 +344,21 @@ fun ListenTogetherScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 320f),
+                        )
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = 24.dp),
                 ) {
-                    when (open) {
+                    AnimatedContent(
+                        targetState = open,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + scaleIn(initialScale = 0.97f, animationSpec = tween(220)))
+                                .togetherWith(fadeOut(tween(160)))
+                        },
+                        label = "partyPopupSheet",
+                    ) { current ->
+                    when (current) {
                         PartySheet.Create -> CreatePartySheet(
                             avatarUrl = ListenTogether.myAvatarUrl(),
                             nickname = nickname,
@@ -414,7 +433,7 @@ fun ListenTogetherScreen(
                         }
 
                         is PartySheet.Confirm -> JoinConfirmSheet(
-                            preview = open.preview,
+                            preview = current.preview,
                             avatarUrl = ListenTogether.myAvatarUrl(),
                             nickname = nickname,
                             onNicknameChange = {
@@ -429,12 +448,12 @@ fun ListenTogetherScreen(
                                 busy = true
                                 failure = null
                                 scope.launch {
-                                    val problem = if (open.server != null || state.inParty) {
-                                        val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
+                                    val problem = if (current.server != null || state.inParty) {
+                                        val target = ListenTogether.resolveSwitchTarget(current.server, customServer)
                                         when (
                                             val switched = ListenTogether.switchPartyWithRecovery(
                                                 target,
-                                                open.preview.code,
+                                                current.preview.code,
                                                 nickname,
                                             )
                                         ) {
@@ -445,7 +464,7 @@ fun ListenTogetherScreen(
                                                 switched.targetError
                                         }
                                     } else {
-                                        ListenTogether.joinParty(open.preview.code, nickname)
+                                        ListenTogether.joinParty(current.preview.code, nickname)
                                             .exceptionOrNull()?.message
                                     }
                                     if (generation == overlayGeneration && sheet is PartySheet.Confirm) {
@@ -461,6 +480,7 @@ fun ListenTogetherScreen(
                         )
 
                         PartySheet.Invite -> Unit
+                    }
                     }
                 }
             }
