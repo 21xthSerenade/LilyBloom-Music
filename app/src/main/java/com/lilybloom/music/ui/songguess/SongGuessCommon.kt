@@ -46,7 +46,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -74,12 +73,6 @@ import coil3.compose.AsyncImage
 import com.lilybloom.music.R
 import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.artworkAt
-import com.lilybloom.music.ui.components.LiquidGlassMaterialMode
-import com.lilybloom.music.ui.components.LiquidGlassReach
-import com.lilybloom.music.ui.components.LocalAppBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.layerBackdrop
-import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
-import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.replay.LaminatedStoryOverlay
 import java.text.NumberFormat
 import kotlin.math.PI
@@ -176,14 +169,11 @@ internal fun formatGuessNumber(value: Int): String =
 @Composable
 internal fun SongGuessBackdrop(index: Int, content: @Composable () -> Unit) {
     val palette = LocalGuessPalette.current
-    val backdrop = rememberLayerBackdrop()
-    Box(Modifier.fillMaxSize()) {
-      Box(
+    Box(
         Modifier
             .fillMaxSize()
-            .layerBackdrop(backdrop, recordKey = index to palette.dark)
             .background(Brush.linearGradient(palette.base)),
-      ) {
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val centers = listOf(
                 Offset(0f, 0f),
@@ -209,10 +199,7 @@ internal fun SongGuessBackdrop(index: Int, content: @Composable () -> Unit) {
             }
         }
         GuessDecor(index)
-      }
-      CompositionLocalProvider(LocalAppBackdrop provides backdrop) {
         content()
-      }
     }
 }
 
@@ -401,12 +388,7 @@ internal fun GuessPanel(
             .clip(shape)
             .then(
                 if (blurred) {
-                    Modifier.liquidGlass(
-                        shape = shape,
-                        surfaceTint = palette.panel,
-                        mode = LiquidGlassMaterialMode.BLURRED,
-                        reach = LiquidGlassReach.BACKDROP_BLUR,
-                    )
+                    Modifier.background(palette.panel.copy(alpha = 0.34f))
                 } else {
                     Modifier.background(
                         if (opaque) palette.panel.copy(alpha = 1f) else palette.panel,
@@ -415,6 +397,43 @@ internal fun GuessPanel(
             )
             .border(1.dp, palette.border, shape),
     ) {
+        if (blurred) {
+            // Static frosted copy of the guess palette: no extra backdrop
+            // capture for one dialog panel.
+            Canvas(
+                Modifier
+                    .matchParentSize()
+                    .blur(28.dp),
+            ) {
+                drawRect(Brush.linearGradient(palette.base))
+                val centers = listOf(
+                    Offset(0f, 0f),
+                    Offset(size.width, 0f),
+                    Offset(0f, size.height),
+                    Offset(size.width, size.height),
+                )
+                centers.forEachIndexed { corner, center ->
+                    val radius = size.minDimension * 0.9f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                palette.clouds[corner].copy(alpha = 0.5f),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = radius,
+                        ),
+                        radius = radius,
+                        center = center,
+                    )
+                }
+            }
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(palette.panel.copy(alpha = 0.42f)),
+            )
+        }
         content()
         if (glare) {
             LaminatedStoryOverlay(
