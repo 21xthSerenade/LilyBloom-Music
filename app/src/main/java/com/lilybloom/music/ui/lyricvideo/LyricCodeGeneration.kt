@@ -94,6 +94,7 @@ internal fun codeScaffoldBefore(
     val punct = CodeTokenKind.PUNCTUATION
     val selector = CodeTokenKind.SELECTOR
     val type = CodeTokenKind.TYPE
+    val property = CodeTokenKind.PROPERTY
     val ident = codeIdentifier(firstWord, codeName("verse", lineIndex))
     val block = codeBlockIndex(lineIndex)
     return when (codeBlockPosition(lineIndex)) {
