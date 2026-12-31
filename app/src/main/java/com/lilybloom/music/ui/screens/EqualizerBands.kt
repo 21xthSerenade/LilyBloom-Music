@@ -19,8 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -95,31 +93,83 @@ private fun BandFader(
     onChange: (Float) -> Unit,
 ) {
     val haptics = rememberHaptics()
+    val trackColor = MaterialTheme.colorScheme.outline
+    val fillColor = Color(0xFF34C759).copy(alpha = if (enabled) 1f else 0.35f)
+    val knobColor = MaterialTheme.colorScheme.onSurface
     val range = EqLayout.MANUAL_RANGE_DB
     val latest by rememberUpdatedState(value)
-    // Prismal has no vertical slider; the horizontal one is rotated into the
-    // fader slot, so the thumb is glass and drag runs bottom to top.
-    Box(
-        modifier = Modifier.width(FADER_WIDTH).height(FADER_HEIGHT),
-        contentAlignment = Alignment.Center,
-    ) {
-        com.lilybloom.music.ui.components.LiquidBubbleSlider(
-            value = value,
-            onValueChange = { raw ->
-                val snapped = snapGain(raw, range)
-                if (abs(snapped - latest) > 0.001f) {
-                    haptics.play(Haptic.Tick)
-                    onChange(snapped)
+    val currentOnChange by rememberUpdatedState(onChange)
+
+    Canvas(
+        modifier = Modifier
+            .width(FADER_WIDTH)
+            .height(FADER_HEIGHT)
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    var last = latest
+                    fun report(offset: Offset) {
+                        val inset = KNOB_RADIUS.toPx()
+                        val usable = (size.height - inset * 2).coerceAtLeast(1f)
+                        val fraction = ((offset.y - inset) / usable).coerceIn(0f, 1f)
+                        val raw = (1f - fraction * 2f) * range
+                        val snapped = snapGain(raw, range)
+                        if (abs(snapped - last) > 0.001f) {
+                            haptics.play(Haptic.Tick)
+                            last = snapped
+                            currentOnChange(snapped)
+                        }
+                    }
+                    report(down.position)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            change.consume()
+                            break
+                        }
+                        if (change.positionChanged()) {
+                            change.consume()
+                            report(change.position)
+                        }
+                    }
                 }
             },
-            valueRange = -range..range,
-            zeroValue = 0f,
+    ) {
+        val inset = KNOB_RADIUS.toPx()
+        val usable = size.height - inset * 2
+        val centreY = inset + usable / 2
+        val trackWidth = TRACK_WIDTH.toPx()
+        val centreX = size.width / 2
+        val knobY = inset + usable * (1f - (value / range + 1f) / 2f)
+
+        drawRoundRect(
+            color = trackColor,
+            topLeft = Offset(centreX - trackWidth / 2, inset),
+            size = Size(trackWidth, usable),
+            cornerRadius = CornerRadius(trackWidth / 2),
+        )
+        if (abs(value) > 0.05f) {
+            drawRoundRect(
+                color = fillColor,
+                topLeft = Offset(centreX - trackWidth / 2, minOf(centreY, knobY)),
+                size = Size(trackWidth, abs(centreY - knobY)),
+                cornerRadius = CornerRadius(trackWidth / 2),
+            )
+        }
+        drawLine(
+            color = trackColor.copy(alpha = 0.9f),
+            start = Offset(centreX - trackWidth, centreY),
+            end = Offset(centreX + trackWidth, centreY),
+            strokeWidth = 1.dp.toPx(),
+        )
+        drawPlainSliderKnob(
+            center = Offset(centreX, knobY),
+            radius = KNOB_RADIUS.toPx(),
+            lightTheme = knobColor.luminance() < 0.5f,
             enabled = enabled,
-            fillColor = Color(0xFF34C759),
-            prismal = true,
-            modifier = Modifier
-                .width(FADER_HEIGHT)
-                .graphicsLayer { rotationZ = -90f },
         )
     }
 }
