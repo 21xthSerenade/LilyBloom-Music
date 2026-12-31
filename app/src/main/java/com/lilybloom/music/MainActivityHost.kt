@@ -42,11 +42,9 @@ import com.lilybloom.music.playback.MusicLink
 import com.lilybloom.music.playback.PlayerDeepLink
 import com.lilybloom.music.ui.components.LocalAppBackdrop
 import com.lilybloom.music.ui.components.LocalLiquidGlassEnabled
-import com.lilybloom.music.ui.components.LiquidBubbleGlassSliderThumbRenderer
 import com.lilybloom.music.ui.components.liquidGlass
 import com.lilybloom.music.ui.components.isGlassSupported
 import com.lilybloom.music.ui.player.LocalLiquidGlassSliderEnabled
-import com.lilybloom.music.ui.player.LocalLiquidBubbleGlassSliderRenderer
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.lilybloom.music.ui.splash.SplashAnimation
 import com.lilybloom.music.ui.theme.LilyBloomTheme
@@ -151,9 +149,6 @@ class MainActivity : AppCompatActivity() {
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalLiquidGlassSliderEnabled provides (liquidGlassEnabled && isGlassSupported()),
-                    LocalLiquidBubbleGlassSliderRenderer provides { thumbModifier, interaction ->
-                        LiquidBubbleGlassSliderThumbRenderer(thumbModifier, interaction)
-                    },
                     LocalAppBackdrop provides appBackdrop,
                     com.lilybloom.music.ui.components.LocalPrismalBackdrop provides prismalBackdrop,
                 ) {
