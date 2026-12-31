@@ -2997,4 +2997,8 @@
     <string name="song_guess_audio_failed">Ses oynatılamadı. Yeniden denemek için dokunun.</string>
     <string name="song_guess_back_to_room">Odaya dön</string>
     <string name="song_guess_leave_room">Odadan ayrıl</string>
+    <string name="listen_together_members_tab">Üyeler</string>
+    <string name="listen_together_banned_tab">Yasaklılar</string>
+    <string name="listen_together_unban">Yasağı kaldır</string>
+    <string name="listen_together_no_banned">Yasaklı üye yok</string>
 </resources>

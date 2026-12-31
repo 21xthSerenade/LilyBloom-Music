@@ -3011,4 +3011,8 @@
     <string name="song_guess_audio_failed">Audio gagal diputar. Ketuk untuk coba lagi.</string>
     <string name="song_guess_back_to_room">Kembali ke room</string>
     <string name="song_guess_leave_room">Keluar room</string>
+    <string name="listen_together_members_tab">Anggota</string>
+    <string name="listen_together_banned_tab">Diblokir</string>
+    <string name="listen_together_unban">Izinkan masuk</string>
+    <string name="listen_together_no_banned">Tidak ada anggota yang diblokir</string>
 </resources>

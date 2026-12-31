@@ -3040,4 +3040,8 @@
     <string name="song_guess_audio_failed">Audio konnte nicht abgespielt werden. Zum erneuten Versuch tippen.</string>
     <string name="song_guess_back_to_room">Zurück zum Raum</string>
     <string name="song_guess_leave_room">Raum verlassen</string>
+    <string name="listen_together_members_tab">Mitglieder</string>
+    <string name="listen_together_banned_tab">Gebannt</string>
+    <string name="listen_together_unban">Entbannen</string>
+    <string name="listen_together_no_banned">Keine gebannten Mitglieder</string>
 </resources>

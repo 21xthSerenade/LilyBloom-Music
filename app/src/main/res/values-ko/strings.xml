@@ -2873,4 +2873,8 @@
     <string name="song_guess_audio_failed">오디오를 재생할 수 없습니다. 다시 시도하려면 탭하세요.</string>
     <string name="song_guess_back_to_room">방으로 돌아가기</string>
     <string name="song_guess_leave_room">방 나가기</string>
+    <string name="listen_together_members_tab">멤버</string>
+    <string name="listen_together_banned_tab">차단됨</string>
+    <string name="listen_together_unban">차단 해제</string>
+    <string name="listen_together_no_banned">차단된 멤버가 없습니다</string>
 </resources>

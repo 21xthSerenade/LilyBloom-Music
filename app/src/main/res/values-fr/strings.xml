@@ -3070,4 +3070,8 @@
     <string name="song_guess_audio_failed">Impossible de lire l’audio. Touchez pour réessayer.</string>
     <string name="song_guess_back_to_room">Retour à la salle</string>
     <string name="song_guess_leave_room">Quitter la salle</string>
+    <string name="listen_together_members_tab">Membres</string>
+    <string name="listen_together_banned_tab">Bannis</string>
+    <string name="listen_together_unban">Débannir</string>
+    <string name="listen_together_no_banned">Aucun membre banni</string>
 </resources>

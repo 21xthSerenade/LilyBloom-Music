@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -50,8 +52,10 @@ import com.lilybloom.music.ui.components.IosSwitch
 @Composable
 internal fun RoomMembers(state: ListenTogether.State, onLeave: () -> Unit) {
     val you = state.you
+    var showBanned by remember { mutableStateOf(false) }
+    val canModerateRoom = you?.isHost == true || you?.isCoHost == true
     Column(Modifier.fillMaxSize()) {
-        if (you?.isHost == true) {
+        if (canModerateRoom) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -71,15 +75,86 @@ internal fun RoomMembers(state: ListenTogether.State, onLeave: () -> Unit) {
                 IosSwitch(
                     checked = state.hostOnlyControl,
                     onCheckedChange = { ListenTogether.setHostOnlyControl(it) },
+                    enabled = you?.isHost == true,
                 )
+            }
+        }
+        if (canModerateRoom) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                MemberTabPill(
+                    label = stringResource(R.string.listen_together_members_tab),
+                    selected = !showBanned,
+                    modifier = Modifier.weight(1f),
+                ) { showBanned = false }
+                MemberTabPill(
+                    label = stringResource(R.string.listen_together_banned_tab),
+                    selected = showBanned,
+                    modifier = Modifier.weight(1f),
+                ) { showBanned = true }
             }
         }
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            itemsIndexed(state.members, key = { _, member -> member.memberId }) { _, member ->
-                RoomMemberRow(state, member)
+            if (showBanned && canModerateRoom) {
+                if (state.bannedMembers.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.listen_together_no_banned),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
+                        )
+                    }
+                }
+                itemsIndexed(state.bannedMembers, key = { _, member -> member.memberId }) { _, member ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (member.avatarUrl != null) {
+                            AsyncImage(
+                                model = member.avatarUrl.artworkAt(128),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(42.dp).clip(CircleShape),
+                            )
+                        } else {
+                            Box(
+                                Modifier.size(42.dp).clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = member.displayName.take(1)
+                                        .uppercase(java.util.Locale.getDefault()),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = member.displayName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { ListenTogether.unban(member.memberId) }) {
+                            Text(stringResource(R.string.listen_together_unban))
+                        }
+                    }
+                }
+            } else {
+                itemsIndexed(state.members, key = { _, member -> member.memberId }) { _, member ->
+                    RoomMemberRow(state, member)
+                }
             }
         }
         TextButton(
@@ -228,5 +303,38 @@ private fun RoomMemberRow(state: ListenTogether.State, member: PartyMember) {
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun MemberTabPill(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier.height(36.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(
+                if (selected) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.surface.copy(alpha = 0.14f),
+            )
+            .border(
+                0.5.dp,
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                RoundedCornerShape(percent = 50),
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.surface
+            else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
     }
 }

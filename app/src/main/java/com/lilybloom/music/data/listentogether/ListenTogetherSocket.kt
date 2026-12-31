@@ -148,9 +148,18 @@ internal fun ListenTogether.onFrame(text: String) {
             val maxMembers = frame["maxMembers"]?.jsonPrimitive?.content?.toIntOrNull() ?: _state.value.maxMembers
             val hostOnly = frame["hostOnlyControl"]?.jsonPrimitive?.content?.toBooleanStrictOrNull()
                 ?: _state.value.hostOnlyControl
+            val banned = frame["bannedMembers"]?.let {
+                runCatching {
+                    json.decodeFromJsonElement(
+                        kotlinx.serialization.builtins.ListSerializer(PartyBannedMember.serializer()),
+                        it,
+                    )
+                }.getOrNull()
+            } ?: _state.value.bannedMembers
             _state.update { current ->
                 current.copy(
                     members = members,
+                    bannedMembers = banned,
                     maxMembers = maxMembers,
                     hostOnlyControl = hostOnly,
                     you = current.you

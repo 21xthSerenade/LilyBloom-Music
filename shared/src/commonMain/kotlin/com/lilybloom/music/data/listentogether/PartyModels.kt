@@ -81,11 +81,19 @@ data class PartySnapshot(
     /** Whether only the host may drive the music here. */
     val hostOnlyControl: Boolean = false,
     val members: List<PartyMember> = emptyList(),
+    val bannedMembers: List<PartyBannedMember> = emptyList(),
     val playback: PartyPlayback = PartyPlayback(),
     val queue: PartyQueue = PartyQueue(),
     val chatMessages: List<PartyChatMessage> = emptyList(),
     val pinnedMessageId: String? = null,
     val serverMs: Long = 0,
+)
+
+@Serializable
+data class PartyBannedMember(
+    val memberId: String,
+    val displayName: String = "",
+    val avatarUrl: String? = null,
 )
 
 /** Who is in a party, to somebody who has not joined it. */

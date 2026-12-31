@@ -2808,4 +2808,8 @@
     <string name="song_guess_audio_failed">Audio kon niet worden afgespeeld. Tik om het opnieuw te proberen.</string>
     <string name="song_guess_back_to_room">Terug naar kamer</string>
     <string name="song_guess_leave_room">Kamer verlaten</string>
+    <string name="listen_together_members_tab">Leden</string>
+    <string name="listen_together_banned_tab">Geband</string>
+    <string name="listen_together_unban">Ban opheffen</string>
+    <string name="listen_together_no_banned">Geen gebande leden</string>
 </resources>

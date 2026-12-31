@@ -2879,4 +2879,8 @@
     <string name="song_guess_audio_failed">Ljudet kunde inte spelas upp. Tryck för att försöka igen.</string>
     <string name="song_guess_back_to_room">Tillbaka till rummet</string>
     <string name="song_guess_leave_room">Lämna rummet</string>
+    <string name="listen_together_members_tab">Medlemmar</string>
+    <string name="listen_together_banned_tab">Bannade</string>
+    <string name="listen_together_unban">Häv bann</string>
+    <string name="listen_together_no_banned">Inga bannade medlemmar</string>
 </resources>

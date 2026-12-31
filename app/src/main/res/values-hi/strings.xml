@@ -3040,4 +3040,8 @@
     <string name="song_guess_audio_failed">ऑडियो नहीं चल सका। फिर से कोशिश करने के लिए टैप करें।</string>
     <string name="song_guess_back_to_room">रूम में वापस जाएँ</string>
     <string name="song_guess_leave_room">रूम छोड़ें</string>
+    <string name="listen_together_members_tab">सदस्य</string>
+    <string name="listen_together_banned_tab">प्रतिबंधित</string>
+    <string name="listen_together_unban">प्रतिबंध हटाएं</string>
+    <string name="listen_together_no_banned">कोई प्रतिबंधित सदस्य नहीं</string>
 </resources>

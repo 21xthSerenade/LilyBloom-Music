@@ -3017,4 +3017,8 @@
     <string name="song_guess_audio_failed">เล่นเสียงไม่ได้ แตะเพื่อลองอีกครั้ง</string>
     <string name="song_guess_back_to_room">กลับไปที่ห้อง</string>
     <string name="song_guess_leave_room">ออกจากห้อง</string>
+    <string name="listen_together_members_tab">สมาชิก</string>
+    <string name="listen_together_banned_tab">ถูกแบน</string>
+    <string name="listen_together_unban">ยกเลิกแบน</string>
+    <string name="listen_together_no_banned">ไม่มีสมาชิกที่ถูกแบน</string>
 </resources>

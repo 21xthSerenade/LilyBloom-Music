@@ -54,6 +54,9 @@ export function partyWire(room) {
     maxMembers: room.maxMembers(),
     hostOnlyControl: room.state.hostOnlyControl,
     members: room.sortedMembers().map((m) => room.memberWire(m, connectedIds)),
+    bannedMembers: (room.state.bannedMembers || []).map((e) => ({
+      memberId: e.memberId, displayName: e.displayName, avatarUrl: e.avatarUrl || null,
+    })),
     playback: playbackWire(room.state.playback, now),
     queue: queueWire(room.state.playback),
     chatMessages: room.state.chatMessages,
@@ -77,6 +80,9 @@ export function membersFrame(room) {
   return {
     type: "members",
     members: room.sortedMembers().map((m) => room.memberWire(m, connectedIds)),
+    bannedMembers: (room.state.bannedMembers || []).map((e) => ({
+      memberId: e.memberId, displayName: e.displayName, avatarUrl: e.avatarUrl || null,
+    })),
     maxMembers: room.maxMembers(),
     hostOnlyControl: room.state.hostOnlyControl,
     serverMs: nowMs(),

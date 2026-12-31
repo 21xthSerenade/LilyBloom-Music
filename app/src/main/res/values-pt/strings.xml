@@ -3074,4 +3074,8 @@
     <string name="song_guess_audio_failed">Não foi possível reproduzir o áudio. Toque para tentar novamente.</string>
     <string name="song_guess_back_to_room">Voltar à sala</string>
     <string name="song_guess_leave_room">Sair da sala</string>
+    <string name="listen_together_members_tab">Membros</string>
+    <string name="listen_together_banned_tab">Banidos</string>
+    <string name="listen_together_unban">Desbanir</string>
+    <string name="listen_together_no_banned">Nenhum membro banido</string>
 </resources>

@@ -3106,4 +3106,8 @@
     <string name="song_guess_audio_failed">Nie udało się odtworzyć dźwięku. Dotknij, aby spróbować ponownie.</string>
     <string name="song_guess_back_to_room">Wróć do pokoju</string>
     <string name="song_guess_leave_room">Opuść pokój</string>
+    <string name="listen_together_members_tab">Członkowie</string>
+    <string name="listen_together_banned_tab">Zbanowani</string>
+    <string name="listen_together_unban">Odbanuj</string>
+    <string name="listen_together_no_banned">Brak zbanowanych członków</string>
 </resources>

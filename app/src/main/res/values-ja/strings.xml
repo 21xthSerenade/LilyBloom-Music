@@ -3012,4 +3012,8 @@
     <string name="song_guess_audio_failed">音声を再生できませんでした。タップして再試行してください。</string>
     <string name="song_guess_back_to_room">ルームに戻る</string>
     <string name="song_guess_leave_room">ルームを退出</string>
+    <string name="listen_together_members_tab">メンバー</string>
+    <string name="listen_together_banned_tab">ブロック済み</string>
+    <string name="listen_together_unban">ブロック解除</string>
+    <string name="listen_together_no_banned">ブロックされたメンバーはいません</string>
 </resources>

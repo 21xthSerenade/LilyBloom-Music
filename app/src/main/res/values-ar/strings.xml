@@ -2928,4 +2928,8 @@
     <string name="song_guess_audio_failed">تعذر تشغيل الصوت. اضغط للمحاولة مرة أخرى.</string>
     <string name="song_guess_back_to_room">العودة إلى الغرفة</string>
     <string name="song_guess_leave_room">مغادرة الغرفة</string>
+    <string name="listen_together_members_tab">الأعضاء</string>
+    <string name="listen_together_banned_tab">المحظورون</string>
+    <string name="listen_together_unban">إلغاء الحظر</string>
+    <string name="listen_together_no_banned">لا يوجد أعضاء محظورون</string>
 </resources>

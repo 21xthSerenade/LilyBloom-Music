@@ -156,6 +156,8 @@ internal fun ListenTogether.setChatMutedImpl(memberId: String, muted: Boolean) =
 
 internal fun ListenTogether.kickImpl(memberId: String) = control("kick") { put("memberId", memberId) }
 
+internal fun ListenTogether.unbanImpl(memberId: String) = control("unban") { put("memberId", memberId) }
+
 /** Host only: appoints the room's single co-host, replacing any previous one. */
 internal fun ListenTogether.setCoHostImpl(memberId: String, enabled: Boolean) = control("setCoHost") {
     put("memberId", memberId)

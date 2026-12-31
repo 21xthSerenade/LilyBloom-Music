@@ -2886,4 +2886,8 @@
     <string name="song_guess_audio_failed">Audio could not play. Tap to retry.</string>
     <string name="song_guess_back_to_room">Back to room</string>
     <string name="song_guess_leave_room">Leave room</string>
+    <string name="listen_together_members_tab">Members</string>
+    <string name="listen_together_banned_tab">Banned</string>
+    <string name="listen_together_unban">Unban</string>
+    <string name="listen_together_no_banned">No banned members</string>
 </resources>

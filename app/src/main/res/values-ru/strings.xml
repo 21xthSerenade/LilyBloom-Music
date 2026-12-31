@@ -3114,4 +3114,8 @@
     <string name="song_guess_audio_failed">Не удалось воспроизвести аудио. Нажмите, чтобы повторить.</string>
     <string name="song_guess_back_to_room">Вернуться в комнату</string>
     <string name="song_guess_leave_room">Покинуть комнату</string>
+    <string name="listen_together_members_tab">Участники</string>
+    <string name="listen_together_banned_tab">Забаненные</string>
+    <string name="listen_together_unban">Разбанить</string>
+    <string name="listen_together_no_banned">Нет забаненных участников</string>
 </resources>

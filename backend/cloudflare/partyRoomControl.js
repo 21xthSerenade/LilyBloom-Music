@@ -265,6 +265,15 @@ export function applyControl(room, member, action, frame) {
       room.state.banned ||= [];
       if (target.deviceId) room.state.banned.push(`d:${target.deviceId}`);
       if (target.userId) room.state.banned.push(`u:${target.userId}`);
+      room.state.bannedMembers ||= [];
+      room.state.bannedMembers = room.state.bannedMembers.filter((e) => e.memberId !== targetId);
+      room.state.bannedMembers.push({
+        memberId: targetId,
+        displayName: target.displayName,
+        avatarUrl: target.avatarUrl || null,
+        deviceId: target.deviceId || "",
+        userId: target.userId || "",
+      });
       if (!room.removeMember(targetId)) {
         return [false, "not_found", "That listener is no longer in this party."];
       }
@@ -274,6 +283,17 @@ export function applyControl(room, member, action, frame) {
         message: "The host removed you from this party.",
       });
       room.closeMemberSockets(targetId);
+      return [true];
+    }
+    case "unban": {
+      if (!member.isHost && !member.isCoHost) return [false, "host_only", "Only the host or co-host can unban listeners."];
+      const targetId = String(frame.memberId || "");
+      const entry = (room.state.bannedMembers || []).find((e) => e.memberId === targetId);
+      if (!entry) return [false, "not_found", "That listener is not banned."];
+      room.state.bannedMembers = room.state.bannedMembers.filter((e) => e.memberId !== targetId);
+      room.state.banned = (room.state.banned || []).filter(
+        (k) => k !== `d:${entry.deviceId}` && k !== `u:${entry.userId}`,
+      );
       return [true];
     }
     default:

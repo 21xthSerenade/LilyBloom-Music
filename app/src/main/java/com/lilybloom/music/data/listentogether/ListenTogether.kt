@@ -42,6 +42,7 @@ object ListenTogether {
         val code: String? = null,
         val you: PartyMember? = null,
         val members: List<PartyMember> = emptyList(),
+        val bannedMembers: List<PartyBannedMember> = emptyList(),
         /** Zero means the room has no member limit. */
         val maxMembers: Int = 30,
         /** @see controlsLocked */
@@ -354,6 +355,8 @@ object ListenTogether {
     fun setChatMuted(memberId: String, muted: Boolean) = setChatMutedImpl(memberId, muted)
 
     fun kick(memberId: String) = kickImpl(memberId)
+
+    fun unban(memberId: String) = unbanImpl(memberId)
 
     fun setCoHost(memberId: String, enabled: Boolean) = setCoHostImpl(memberId, enabled)
 

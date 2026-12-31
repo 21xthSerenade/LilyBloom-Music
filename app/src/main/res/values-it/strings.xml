@@ -3008,4 +3008,8 @@
     <string name="song_guess_audio_failed">Impossibile riprodurre l’audio. Tocca per riprovare.</string>
     <string name="song_guess_back_to_room">Torna alla stanza</string>
     <string name="song_guess_leave_room">Lascia la stanza</string>
+    <string name="listen_together_members_tab">Membri</string>
+    <string name="listen_together_banned_tab">Bannati</string>
+    <string name="listen_together_unban">Rimuovi ban</string>
+    <string name="listen_together_no_banned">Nessun membro bannato</string>
 </resources>

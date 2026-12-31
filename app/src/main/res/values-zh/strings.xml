@@ -3011,4 +3011,8 @@
     <string name="song_guess_audio_failed">无法播放音频。点按重试。</string>
     <string name="song_guess_back_to_room">返回房间</string>
     <string name="song_guess_leave_room">离开房间</string>
+    <string name="listen_together_members_tab">成员</string>
+    <string name="listen_together_banned_tab">已封禁</string>
+    <string name="listen_together_unban">解除封禁</string>
+    <string name="listen_together_no_banned">没有被封禁的成员</string>
 </resources>

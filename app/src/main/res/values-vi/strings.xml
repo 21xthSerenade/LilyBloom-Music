@@ -2951,4 +2951,8 @@
     <string name="song_guess_audio_failed">Không thể phát âm thanh. Chạm để thử lại.</string>
     <string name="song_guess_back_to_room">Quay lại phòng</string>
     <string name="song_guess_leave_room">Rời phòng</string>
+    <string name="listen_together_members_tab">Thành viên</string>
+    <string name="listen_together_banned_tab">Đã cấm</string>
+    <string name="listen_together_unban">Bỏ cấm</string>
+    <string name="listen_together_no_banned">Không có thành viên bị cấm</string>
 </resources>

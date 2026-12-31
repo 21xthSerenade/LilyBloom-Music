@@ -3041,4 +3041,8 @@
     <string name="song_guess_audio_failed">No se pudo reproducir el audio. Toca para reintentar.</string>
     <string name="song_guess_back_to_room">Volver a la sala</string>
     <string name="song_guess_leave_room">Salir de la sala</string>
+    <string name="listen_together_members_tab">Miembros</string>
+    <string name="listen_together_banned_tab">Bloqueados</string>
+    <string name="listen_together_unban">Desbloquear</string>
+    <string name="listen_together_no_banned">Sin miembros bloqueados</string>
 </resources>
