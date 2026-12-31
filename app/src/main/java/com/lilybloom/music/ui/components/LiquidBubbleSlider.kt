@@ -80,6 +80,19 @@ fun LiquidBubbleSlider(
     fillColor: Color = MaterialTheme.colorScheme.onSurface,
     showValueBubble: Boolean = false,
 ) {
+    val prismalBackdrop = LocalPrismalBackdrop.current
+    if (LocalLiquidGlassEnabled.current && isGlassSupported() && prismalBackdrop != null && enabled) {
+        var localValue by remember(value) { mutableFloatStateOf(value) }
+        com.styropyr0.prismal.components.PrismalGlassSlider(
+            value = { localValue },
+            onValueChange = { localValue = it; onValueChange(it) },
+            valueRange = valueRange,
+            visibilityThreshold = 0.001f,
+            backdrop = prismalBackdrop,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
     val filled = fillColor
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
     val mark = MaterialTheme.colorScheme.onSurfaceVariant
