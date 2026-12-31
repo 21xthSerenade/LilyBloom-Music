@@ -75,9 +75,7 @@ class PartySync(
     internal fun claimEndAdvance(seq: Long): Boolean {
         val now = SystemClock.elapsedRealtime()
         if (endedSeq == seq && now - endedAttemptAtMs < END_ADVANCE_RETRY_MS) return false
-        // Cascade breaker: genuine tracks do not end seconds apart. A second
-        // automatic advance inside the window waits instead of skipping
-        // through the queue; the retry window lets it through afterwards.
+        // Cascade breaker: genuine tracks do not end seconds apart.
         if (endedSeq != seq && now - lastEndAdvanceAtMs < END_ADVANCE_MIN_GAP_MS) return false
         endedSeq = seq
         endedAttemptAtMs = now
@@ -154,11 +152,7 @@ class PartySync(
     internal var lastPublishedTrackId: String? = null
     internal var lastPublishedTrackAtMs = 0L
 
-    /**
-     * Something did something to playback on this device. Automatic media
-     * transitions pass [userInitiated] false so a reconcile/publish loop
-     * cannot impersonate the user tapping through the queue.
-     */
+    /** Something did something to playback on this device. */
     fun onLocalIntent(userInitiated: Boolean = true) {
         lastIntentUserInitiated = userInitiated
         val party = ListenTogether.state.value

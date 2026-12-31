@@ -151,11 +151,7 @@ private fun Modifier.lyricStripScroll(
         }
 }
 
-/**
- * The strip line's fade-out alpha. The active sung line keeps a floor while
- * it is still inside its own interval, so a clock correction near the end
- * cannot blank it early; once it leaves the interval it may fade to zero.
- */
+/** The strip line's fade-out alpha. */
 internal fun stripLineAlpha(
     clockMs: Long,
     startMs: Long,

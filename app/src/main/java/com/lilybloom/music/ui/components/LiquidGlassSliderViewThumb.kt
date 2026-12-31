@@ -10,11 +10,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import com.lilybloom.music.ui.player.SliderGeometry
 
-/**
- * Android View twin of the Compose plain knob: a white circle in dark mode,
- * the same over a smooth grey radial falloff in light mode. No edge stroke,
- * no shadow, static in every state.
- */
+/** Android View twin of the Compose plain knob: a white circle in dark mode, the same over a smooth grey radial falloff in light mode. */
 internal fun drawPlainSliderKnobView(
     canvas: Canvas,
     paint: Paint,
@@ -55,12 +51,7 @@ internal fun drawPlainSliderKnobView(
     paint.alpha = 255
 }
 
-/**
- * SeekBar thumb on the shared contract: exactly the 18 dp knob wide, so
- * AbsSeekBar insets its travel and track by the 9 dp radius and the centre
- * lands at 9 + fraction * (width - 18). Height stays 36 dp for the row's
- * touch target; the knob draws centred in the bounds.
- */
+/** SeekBar thumb on the shared contract: exactly the 18 dp knob wide. */
 internal class PlainSeekBarThumbDrawable(
     private val density: Float,
     private val lightTheme: Boolean = false,
@@ -88,13 +79,7 @@ internal class PlainSeekBarThumbDrawable(
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
-/**
- * SeekBar track on the shared contract. AbsSeekBar gives this drawable the
- * bounds between the knob-radius insets, so the flat grey track spans
- * 9..width-9 and the green fill ends at the knob centre: none at the
- * minimum, full at the maximum. With an explicit [zeroFraction] the fill
- * runs between the zero position and the centre, ticked at zero.
- */
+/** SeekBar track on the shared contract. */
 internal class PlainSeekBarTrackDrawable(
     private val density: Float,
     private val zeroFraction: Float? = null,

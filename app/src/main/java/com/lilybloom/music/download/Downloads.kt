@@ -276,19 +276,12 @@ object Downloads {
         return null
     }
 
-    /**
-     * Delete the file saved for [videoId] and forget it.
-     *
-     * The record is only dropped once the file is actually gone. Forgetting
-     * it after a failed delete — a card that is out, a revoked grant — left
-     * the file on the card with nothing pointing at it.
-     */
+    /** Delete the file saved for [videoId] and forget it. */
     suspend fun delete(context: Context, videoId: String): Boolean = withContext(Dispatchers.IO) {
         val recorded = _saved.value[videoId] ?: return@withContext false
         val uri = recorded.toUri()
-        // Attempt the delete even when the file will not open: a row that is
-        // present but unreadable can still be removed, and only a delete
-        // that fails on unavailable storage keeps the record.
+        // Attempt the delete even when the file will not open: a row that is present
+        // but unreadable can still be removed.
         val deleted = DownloadStore.delete(context, uri)
         if (deleted || (!DownloadStore.exists(context, uri) &&
                 !DownloadStoreSaf.isUnavailable(context, uri))
@@ -301,14 +294,7 @@ object Downloads {
         }
     }
 
-    /**
-     * Drop the record for [videoId] because a read of the file it names failed.
-     *
-     * Playback recovery calls this on a file-not-found error, which a removed
-     * SD card produces just as surely as a deletion does. The record only
-     * goes when the storage is reachable and the file is not on it; the track
-     * still restreams for this play either way.
-     */
+    /** Drop the record for [videoId] because a read of the file it names failed. */
     fun forgetMissing(videoId: String, uri: Uri? = null) {
         val recorded = _saved.value[videoId] ?: return
         val target = uri ?: recorded.toUri()

@@ -22,9 +22,7 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 
 internal fun glassStagePhotoCacheKey(target: GlassStagePhoto): String {
-    // Legacy photos predate the stored id; mint one once. The id is
-    // persisted with the photo, so the key survives the JPEG
-    // re-encode and the cutout cache hits after a restart.
+    // Legacy photos predate the stored id; mint one once.
     val existing = target.id
     if (existing != null) return existing
     val minted = UUID.randomUUID().toString().replace("-", "")
@@ -118,9 +116,7 @@ internal fun startGlassStageDepth(
                 target.depthState = GlassStageDepthState.Success
                 return@launch
             }
-            // No download without the confirmation popup. Until the
-            // bundle is on device the photo stays static: no depth,
-            // no 3D layers.
+            // No download without the confirmation popup.
             val bundleReady = OrmbgSegmenter.isModelReady(context) &&
                 MiGanInpainter.isModelReady(context)
             setDepthModelReady(bundleReady)
@@ -130,11 +126,8 @@ internal fun startGlassStageDepth(
             if (!bundleReady || MiGanInpainter.isSessionDisabled() ||
                 fallbackAcknowledged
             ) {
-                // A blur-fill background from an earlier fallback is
-                // still a working depth layer; read it instead of
-                // writing it every time and never using it. When the
-                // models are ready this is skipped so MI-GAN can
-                // replace the blur fill.
+                // A blur-fill background from an earlier fallback is still a working
+                // depth layer; read it instead of writing it every time and never using
                 val cachedBlur = readCached(blurBackgroundFile)
                 if (cachedBlur != null) {
                     if (generation != target.generation || !isActive) {
@@ -164,9 +157,7 @@ internal fun startGlassStageDepth(
                 null
             }
             if (generation != target.generation || !isActive) return@launch
-            // MI-GAN only ever sees ORMBG alpha. A missing or
-            // implausible subject keeps the blur fill and notice;
-            // ML Kit / flood-fill alpha is never inpainted.
+            // MI-GAN only ever sees ORMBG alpha.
             val ormbgUsable = subject != null &&
                 subject.width == bitmap.width &&
                 subject.height == bitmap.height && hasSubject(subject)

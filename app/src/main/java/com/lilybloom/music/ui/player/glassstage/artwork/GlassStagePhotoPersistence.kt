@@ -72,9 +72,8 @@ internal fun pickGlassStagePhotoInto(
     setStage: (GlassStageStage) -> Unit,
 ) {
     if (uri == null) return
-    // Load first, disturb nothing yet: cancelling the old job and
-    // bumping the generation before the new photo was known to
-    // decode left the spinner stuck when loading failed.
+    // Load first, disturb nothing yet: cancelling the old job and bumping the
+    // generation before the new photo was known to decode left the spinner stuck.
     val pick = ++target.pickGeneration
     scope.launch {
         val bitmap = loadPosterPhoto(context, uri, 2048)

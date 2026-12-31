@@ -121,10 +121,7 @@ private fun rememberStripRtl(
     return isRtl(activeText)
 }
 
-/**
- * Identity and Unknown read the position the same way, so swapping between
- * them is not a jump; Offset and Segments move the timeline and are.
- */
+/** Identity and Unknown read the position the same way, so swapping between them is not a jump; Offset and Segments move the timeline and are. */
 internal fun lyricMappingDiscontinuityKey(mapping: LyricTimelineMapping): Long =
     when (mapping) {
         LyricTimelineMapping.Identity, LyricTimelineMapping.Unknown -> 0L

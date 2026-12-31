@@ -182,9 +182,8 @@ internal fun CrossfadeController.driveArming() {
 
     val atFadePoint = fadeEndMs <= 0L || fadeEndMs - out.currentPosition <= fadeMs
     if (!atFadePoint || !ready) return
-    // Ready late: run the fade that still fits before the planned end,
-    // from zero, or bail when too little is left. Starting the planned
-    // length here jumped progress to the end-driven value in one tick.
+    // Ready late: run the fade that still fits before the planned end, from zero, or
+    // bail when too little is left.
     val remainingMs = if (fadeEndMs > 0L) fadeEndMs - out.currentPosition else fadeMs
     val rebased = rebasedFadeMs(fadeMs, remainingMs) ?: return bail()
     if (rebased != fadeMs) {
@@ -304,10 +303,8 @@ internal fun CrossfadeController.driveFade() {
     } ?: 0f
     if (!handedOff && player.playbackState == Player.STATE_IDLE) return bail()
 
-    // While either side buffers, progress holds: the end-driven term used
-    // to keep advancing over a stalled incoming track, so it resumed at
-    // full gain with the outgoing track already gone, mid-word. When the
-    // outgoing track has actually ended there is nothing left to hold for.
+    // While either side buffers, progress holds: the end-driven term used to keep
+    // advancing over a stalled incoming track.
     val buffering = player.playbackState == Player.STATE_BUFFERING ||
         out.playbackState == Player.STATE_BUFFERING
     val frozen = fadeProgressFrozen(buffering, outRemaining != null && outRemaining <= 0L)
@@ -356,9 +353,7 @@ internal fun CrossfadeController.driveFade() {
         smartFadeActive -> !AppSettings.smartFadeEnabled.value
         else -> configuredFadeMs() <= 0L
     }
-    // Switching the setting off mid-fade bails like any other interrupt:
-    // both gains ramp instead of the session snapping to full and the
-    // other track cutting out in the same tick.
+    // Switching the setting off mid-fade bails like any other interrupt.
     if (settingSwitchedOff) return bail()
     val tailDone = !render.echo || elapsed / wallSpan >= render.echoAt + render.echoTailMs / wallSpan
     if (!frozen && progress >= 1f && tailDone) {

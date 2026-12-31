@@ -290,11 +290,8 @@ fun SettingsChoicePage(
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
-                    // The tree must be a writable folder that is reachable
-                    // now, checked before the grant is persisted so a
-                    // rejected pick never replaces a working folder. The
-                    // persist call below is the proof of the grant itself;
-                    // some pickers do not repeat its flags in the result.
+                    // The tree must be a writable folder that is reachable now, checked
+                    // before the grant is persisted so a rejected pick never replaces a
                     val label = DownloadStoreSaf.validateTree(context, folder)
                     if (label == null) {
                         unavailable()
@@ -336,9 +333,8 @@ fun SettingsChoicePage(
                                 if (customFolderUri.isBlank()) {
                                     stringResource(R.string.download_location_custom_detail)
                                 } else {
-                                    // Named from the tree itself, so a folder
-                                    // chosen before labels were honest is
-                                    // corrected without picking it again.
+                                    // Named from the tree itself, so a folder chosen
+                                    // before labels were honest is corrected without
                                     DownloadStoreSaf.displayName(
                                         Uri.parse(customFolderUri),
                                         customFolderName,

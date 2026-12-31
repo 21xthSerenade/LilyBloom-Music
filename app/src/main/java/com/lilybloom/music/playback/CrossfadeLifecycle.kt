@@ -195,14 +195,7 @@ internal fun CrossfadeController.onSkipRequested() {
     if (phase != Phase.IDLE) bail()
 }
 
-/**
- * A skip to the next track. Mid-fade before handoff the incoming track is
- * already playing that next track, so the transition completes (handoff,
- * then the outgoing side ramps away) and the caller must not also seek
- * the outgoing player onto it: that played the same track twice at once,
- * once from each player, until the bail retired one of them. Returns
- * whether the skip was handled here.
- */
+/** A skip to the next track. */
 internal fun CrossfadeController.onSkipToNextRequested(): Boolean {
     val out = outgoing
     val into = incoming

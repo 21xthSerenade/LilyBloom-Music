@@ -835,9 +835,8 @@ private suspend fun buildSoloQuestions(
             else -> GuessType.ARTWORK
         }
     }.shuffled()
-    // Prepare every stage, including romanization and snippet starts, before
-    // SoloGame is composed. The loading screen covers this work and the score
-    // timer cannot start early.
+    // Prepare every stage, including romanization and snippet starts, before SoloGame
+    // is composed.
     return coroutineScope {
         songs.mapIndexed { index, song ->
             async {

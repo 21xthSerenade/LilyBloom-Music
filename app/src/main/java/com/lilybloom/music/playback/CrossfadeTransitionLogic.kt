@@ -89,14 +89,7 @@ internal const val GAIN_SLEW_PER_TICK = 0.08f
 /** A fade frozen on a stall longer than this bails instead of holding forever. */
 internal const val MAX_FROZEN_FADE_MS = 4_000L
 
-/**
- * The fade length to actually run when the incoming track became ready
- * [remainingMs] before the fade was meant to end, or null when it is too
- * late to fade at all. Starting the planned fade late used to jump the
- * progress straight to where the outgoing track's end said it should be,
- * snapping both gains mid-word; rebasing runs a shorter fade from zero,
- * and a remainder too short to fade over bails instead.
- */
+/** The fade length to actually run when the incoming track became ready [remainingMs] before the fade was meant to end. */
 internal fun rebasedFadeMs(plannedMs: Long, remainingMs: Long): Long? = when {
     plannedMs <= 0L -> null
     remainingMs >= plannedMs -> plannedMs
@@ -110,11 +103,7 @@ internal fun slewGain(current: Float, target: Float, maxDelta: Float): Float {
     return (current + delta).coerceIn(0f, 1f)
 }
 
-/**
- * Fade progress that only ever advances, and only so fast: at most three
- * ticks' worth per tick, so a clock correction or a stall ending cannot
- * teleport the blend forward in one step.
- */
+/** Fade progress that only ever advances, and only so fast: at most three ticks' worth per tick. */
 internal fun cappedFadeProgress(
     last: Float,
     target: Float,

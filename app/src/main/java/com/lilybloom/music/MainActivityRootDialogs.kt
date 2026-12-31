@@ -46,10 +46,7 @@ import com.lilybloom.music.ui.replay.ReplayShareSheet
 import com.lilybloom.music.ui.replay.ReplayStories
 import kotlinx.coroutines.launch
 
-/**
- * Replay, menus and picker dialogs over the root window. Split out of
- * [RootBox] verbatim; [playerRaised] is the only local it read.
- */
+/** Replay, menus and picker dialogs over the root window. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LilyBloomAppState.RootDialogs(playerRaised: Boolean) {

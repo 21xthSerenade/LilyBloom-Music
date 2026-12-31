@@ -264,10 +264,8 @@ private suspend fun encodeWithEncoder(
     } catch (e: PosterEncoderConfigException) {
         throw e
     } catch (e: MediaCodec.CodecException) {
-        // The encoder accepted the format and then refused it once
-        // frames ran, which is the same refusal arriving late: the
-        // next rung changes the configuration instead of the export
-        // dying here with the codec exception as its whole story.
+        // The encoder accepted the format and then refused it once frames ran, which is
+        // the same refusal arriving late.
         throw PosterEncoderConfigException("$encoderName encode: ${e.message}", e)
     } catch (e: PosterEncodeException) {
         throw e

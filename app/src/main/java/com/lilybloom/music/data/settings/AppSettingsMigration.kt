@@ -83,10 +83,7 @@ internal fun AppSettings.importPrefsImpl(values: Map<String, Any?>) {
     reload()
 }
 
-/**
- * Preferences an export must not carry — credentials, not configuration.
- * See [exportPrefs].
- */
+/** Preferences an export must not carry — credentials, not configuration. */
 
 internal val SECRETS = setOf(
     KEY_LASTFM_SESSION_KEY,

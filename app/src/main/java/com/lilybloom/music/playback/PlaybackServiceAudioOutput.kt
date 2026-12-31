@@ -256,8 +256,6 @@ internal fun PlaybackService.observeSettings() {
         AppSettings.soundRoom.collect { applySoundRoom() }
     }
     // Joining a party suspends every sheet effect; leaving resumes them.
-    // Speed and pitch re-apply through the same call the collectors use,
-    // style and room through their own.
     scope.launch {
         ListenTogether.state.map { it.inParty }.distinctUntilChanged().drop(1).collect {
             if (crossfade?.isTransitioning() != true) {
@@ -268,9 +266,8 @@ internal fun PlaybackService.observeSettings() {
             applySoundRoom()
         }
     }
-    // Effects pause bit-perfect output without touching its setting:
-    // crossing the boundary rebuilds the players so the routing sink
-    // re-decides, and returning to original rebuilds them back.
+    // Effects pause bit-perfect output without touching its setting: crossing the
+    // boundary rebuilds the players so the routing sink re-decides.
     scope.launch {
         combine<Any, Boolean>(
             AppSettings.playbackSpeed,

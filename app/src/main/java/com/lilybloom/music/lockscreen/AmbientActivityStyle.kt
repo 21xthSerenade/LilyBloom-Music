@@ -167,11 +167,7 @@ internal fun AmbientActivity.applyStyle() {
     tick()
 }
 
-/**
- * Progress and its times: flanking the wavy bar on iOS (elapsed,
- * bar, remaining), stacked under the bar elsewhere. Reparenting is
- * idempotent so style reapplies never duplicate a view.
- */
+/** Progress and its times: flanking the wavy bar on iOS (elapsed, bar, remaining), stacked under the bar elsewhere. */
 internal fun AmbientActivity.arrangeProgressRow(ios: Boolean, shown: Boolean) {
     listOf(elapsed, duration, progress).forEach { view ->
         (view.parent as? ViewGroup)?.removeView(view)

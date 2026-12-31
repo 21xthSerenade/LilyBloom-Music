@@ -3,17 +3,7 @@ package com.lilybloom.music.download
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 
-/**
- * One physical file, however Android chose to name it.
- *
- * A download written through the Storage Access Framework is recorded under a
- * `com.android.externalstorage.documents` uri, while the media scanner indexes
- * the very same bytes under a `content://media/...` uri. Comparing uri strings
- * therefore shows the track twice. These keys reduce a SAF document id, a
- * MediaStore row and a plain path to the volume plus the path on it, which is
- * the part all three spellings agree on. Pure string work, so it is testable
- * without a device.
- */
+/** One physical file, however Android chose to name it. */
 internal object DownloadFileIdentity {
 
     private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
@@ -74,14 +64,7 @@ internal object DownloadFileIdentity {
         }
     }
 
-    /**
-     * Whether a MediaStore `RELATIVE_PATH` is the downloads folder itself.
-     *
-     * The scanner query can only pre-filter with `LIKE`, which also matches
-     * `Music/LilyBloom Music Backup` and the nested folder an older build
-     * could create. The last two segments decide, and a path that contains
-     * the pair twice is that nested copy, not another download.
-     */
+    /** Whether a MediaStore `RELATIVE_PATH` is the downloads folder itself. */
     fun isDownloadFolder(relativePath: String?): Boolean {
         val segments = relativePath.orEmpty()
             .split('/')

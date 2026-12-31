@@ -81,9 +81,8 @@ fun GlassStageHost(
     var lastMode by remember { mutableStateOf(
         runCatching { GlassStageMode.valueOf(prefs.getString("last_mode", null) ?: "") }
             .getOrDefault(GlassStageMode.Portrait)) }
-    // Where this sheet was opened from, captured once: dismissal and
-    // the sheet's selected option answer to the origin, not to the
-    // remembered mode, which the player may not currently be in.
+    // Where this sheet was opened from, captured once: dismissal and the sheet's
+    // selected option answer to the origin, not to the remembered mode.
     val configuration = LocalConfiguration.current
     val sheetOrigin = remember {
         playerSheetOrigin(
@@ -175,9 +174,8 @@ fun GlassStageHost(
         SharedRes.string.lyrics_romanization_unavailable,
     )
     var lyricSubGeneration by uiState.lyricSubGenerationState
-    // Document identity only: swapping Audio/Video keeps the same lyrics,
-    // so romanization/translation must not reset with it. Computed during
-    // composition so the render gate below never waits on an effect pass.
+    // Document identity only: swapping Audio/Video keeps the same lyrics, so
+    // romanization/translation must not reset with it.
     val lyricIdentity = lyricsIdentity
     LaunchedEffect(lyricIdentity) {
         if (lyricSubFor != null && lyricSubFor != lyricIdentity) {
@@ -402,9 +400,8 @@ fun GlassStageHost(
                 prefs.edit().putString("last_mode", outcome.mode.name).apply()
                 stage = GlassStageStage.Active
             },
-            // Cancelling the sheet stays in the mode it was opened
-            // from and leaves the remembered mode untouched; only an
-            // explicit choice changes either.
+            // Cancelling the sheet stays in the mode it was opened from and leaves the
+            // remembered mode untouched; only an explicit choice changes either.
             onDismiss = { windowActions.dismissSheet() },
             depth = depth,
             motion3d = motion3d,

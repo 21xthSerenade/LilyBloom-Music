@@ -65,10 +65,8 @@ internal object DownloadStoreSaf {
         val volume = storage?.storageVolumes.orEmpty().firstOrNull {
             it.isRemovable && it.state == Environment.MEDIA_MOUNTED
         }
-        // StorageVolume.createOpenDocumentTreeIntent arrived in API 29 and
-        // this app still runs on API 26, where calling it crashes the picker.
-        // The generic tree picker plus an initial uri roots those versions at
-        // the same Music folder.
+        // StorageVolume.createOpenDocumentTreeIntent arrived in API 29 and this app
+        // still runs on API 26, where calling it crashes the picker.
         val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             volume?.createOpenDocumentTreeIntent()
                 ?: Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
@@ -180,9 +178,8 @@ internal object DownloadStoreSaf {
         }.onFailure {
             Log.w(TAG, "could not rename SAF download $name: ${it.message}")
         }.getOrNull()
-        // A non-null rename moved the file, whatever the provider decided to
-        // call it ("Name (1).m4a" when a same-named file appeared meanwhile).
-        // Copying it again under the wanted name would leave two of them.
+        // A non-null rename moved the file, whatever the provider decided to call it
+        // ("Name (1).m4a" when a same-named file appeared meanwhile).
         if (renamed != null && acceptRenamed(queryName(context, renamed), name)) return renamed
 
         val target = DocumentsContract.createDocument(
@@ -251,9 +248,8 @@ internal object DownloadStoreSaf {
     internal fun rootMatches(treeDocumentId: String, rootId: String?, rootDocumentId: String?): Boolean {
         if (!rootDocumentId.isNullOrBlank()) {
             if (treeDocumentId == rootDocumentId) return true
-            // A volume root id ends at the colon ("XXXX:"); anything under it
-            // starts with it. A plain prefix test would also match a sibling
-            // volume whose id merely begins with the same characters.
+            // A volume root id ends at the colon ("XXXX:"); anything under it starts
+            // with it.
             if (rootDocumentId.endsWith(':') && treeDocumentId.startsWith(rootDocumentId)) return true
             if (treeDocumentId.startsWith("$rootDocumentId/")) return true
         }
@@ -295,11 +291,7 @@ internal object DownloadStoreSaf {
         }
     }
 
-    /**
-     * A MediaStore row carries no volume in its uri, and the scanner drops a
-     * card's rows while the card is out. A missing row therefore only proves
-     * deletion when no removable volume is sitting unmounted.
-     */
+    /** A MediaStore row carries no volume in its uri, and the scanner drops a card's rows while the card is out. */
     private fun mediaStoreUnavailable(context: Context, uri: Uri): Boolean {
         val rowExists = runCatching {
             context.contentResolver.query(

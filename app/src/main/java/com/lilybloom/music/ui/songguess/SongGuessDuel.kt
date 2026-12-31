@@ -527,9 +527,8 @@ internal fun SongGuessDuel(
                         onFaq = onFaq,
                         onExit = ::exit,
                         onPrepared = { index, audioRequired ->
-                            // Older self-hosted Workers may not know this
-                            // endpoint yet; preparation still improves the
-                            // stage locally and must not trap the race.
+                            // Older self-hosted Workers may not know this endpoint yet;
+                            // preparation still improves the stage locally and must not
                             withTimeoutOrNull(3_000L) {
                                 runCatching {
                                     SongGuessClient.questionReady(server, currentSession, index, audioRequired)

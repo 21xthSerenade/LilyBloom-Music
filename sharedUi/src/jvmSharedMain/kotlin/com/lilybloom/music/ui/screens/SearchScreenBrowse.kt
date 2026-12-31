@@ -102,11 +102,7 @@ internal fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() -
     }
 }
 
-/**
- * The result filters as tabs: plain labels in a scrolling row, the chosen
- * one bold with a white underline (black on the light theme, where white
- * would vanish), a hairline under the whole row.
- */
+/** The result filters as tabs: plain labels in a scrolling row, the chosen one bold with a white underline (black on the light theme. */
 @Composable
 internal fun SearchFilterTabs(
     options: List<String>,

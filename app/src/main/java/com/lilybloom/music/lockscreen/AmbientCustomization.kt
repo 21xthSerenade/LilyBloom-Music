@@ -79,10 +79,7 @@ private enum class AmbientTab {
     TEMPLATES, CLOCK, BACKGROUND, EFFECTS, FONT, COLOR, MOTION, LAYOUT
 }
 
-/**
- * The ambient player's own style, under its switch: a live preview over
- * the same tabs the lock-screen customizer offers.
- */
+/** The ambient player's own style, under its switch: a live preview over the same tabs the lock-screen customizer offers. */
 @Composable
 internal fun AmbientCustomization() {
     val context = LocalContext.current

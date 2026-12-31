@@ -77,12 +77,7 @@ fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<H
     )
 }
 
-/**
- * The intro sentence with "Replay" said once. Some locales already
- * carry the word in the opening fragment ("Replay Anda sudah siap",
- * "Replay ของคุณ พร้อมแล้ว"); the emphasised run supplies it, so the
- * fragment's own copy is dropped rather than doubled.
- */
+/** The intro sentence with "Replay" said once. */
 private fun introRuns(context: Context): List<HeadlineRun> {
     val start = context.getString(R.string.replay_intro_start)
     val end = context.getString(R.string.replay_intro_end)

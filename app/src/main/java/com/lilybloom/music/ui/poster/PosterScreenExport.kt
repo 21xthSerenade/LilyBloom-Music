@@ -330,9 +330,8 @@ internal fun runPosterExport(
         if (exportKindState.value == PosterExportKind.VIDEO ||
             exportKindState.value == PosterExportKind.MOTION
         ) {
-            // The encoder refused the requested settings and the
-            // export stepped down the ladder; say what the file
-            // really carries instead of hiding the step.
+            // The encoder refused the requested settings and the export stepped down
+            // the ladder; say what the file really carries instead of hiding the step.
             val requestedWidth = ratioState.value.size(shortSideState.intValue).first
             if (result.frameRateUsed in 1 until frameRateState.intValue ||
                 result.widthUsed in 1 until requestedWidth

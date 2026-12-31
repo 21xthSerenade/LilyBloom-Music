@@ -112,9 +112,8 @@ internal fun PosterRenderer.drawCards(
         if (transform.tilt3d == 0f) {
             castShadow(0f, frame.height * 0.014f, 1f)
         }
-        // The card's own 3D turn, projected for real: the near edge stands taller, the far
-        // edge falls away, and the whole card narrows as it turns. The focal length rides on
-        // the card width, so the preview and the export project identically.
+        // The card's own 3D turn, projected for real: the near edge stands taller, the
+        // far edge falls away, and the whole card narrows as it turns.
         if (transform.tilt3d != 0f) {
             canvas.concat(perspectiveMatrix(frame.width, frame.height, transform.tilt3d))
             val turnStrength = (kotlin.math.abs(transform.tilt3d) / 45f)
@@ -378,10 +377,8 @@ internal fun PosterRenderer.drawCard(canvas: Canvas, cardW: Float, cardH: Float,
     val artistLine = song.artist.takeIf { it.isNotBlank() } ?: "LilyBloom Music"
     canvas.drawText(ellipsised(artistLine, artistPaint, textW), pad, y, artistPaint)
 
-    // Progress stands still on the card, in the preview and in every
-    // export alike: a poster is a moment in the song, not a player
-    // counting through it. Each card rests at its own point, with the
-    // song's own length beside it.
+    // Progress stands still on the card, in the preview and in every export alike: a
+    // poster is a moment in the song, not a player counting through it.
     y += cardW * 0.062f
     val duration = parseClock(song.durationText)
     val fraction = 0.22f + (index * 0.17f) % 0.5f

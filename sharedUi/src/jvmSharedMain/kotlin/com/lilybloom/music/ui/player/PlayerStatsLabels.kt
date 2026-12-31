@@ -98,12 +98,7 @@ internal fun PlaybackOriginCaption(
     parts: PlaybackOriginParts,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /**
-     * Relative luminance of the artwork's top band, where the caption
-     * sits. On light artwork white text (and the additive chrome blend,
-     * which only ever brightens) disappears, so the caption turns dark
-     * and drops the blend. Null keeps the original white.
-     */
+    /** Relative luminance of the artwork's top band, where the caption sits. */
     artworkTopLuminance: Float? = null,
 ) {
     val chrome = LocalPlayerChrome.current

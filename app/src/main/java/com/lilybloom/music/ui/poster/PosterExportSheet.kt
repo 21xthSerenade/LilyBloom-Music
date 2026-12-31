@@ -59,9 +59,8 @@ internal fun PosterExportSheet(
     var previewPositionSeconds by previewPositionState
     fun runExport(action: ExportAction) = runExportAction(action)
     if (exportSheetOpen) {
-        // The elegant sheet: rounded top, the app's own surface, every
-        // export choice (format, quality, duration, sound) and the save
-        // and share actions, wired to the same export as before.
+        // The elegant sheet: rounded top, the app's own surface, every export choice
+        // (format, quality, duration, sound) and the save and share actions.
         IosBottomSheet(
             onDismiss = { exportSheetOpen = false },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

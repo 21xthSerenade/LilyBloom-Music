@@ -60,19 +60,7 @@ import com.lilybloom.music.data.model.MoodGenreSection
 import com.lilybloom.music.ui.components.LongPressOrigin
 import com.lilybloom.music.ui.components.MenuAnchor
 
-/**
- * The app composition's UI state, handed to the root, page, menu and player
- * hosts as one receiver instead of hundreds of parameters. Playback truth
- * stays with the media controller and player state flow; this holder only
- * reads and writes the composition's own state.
- *
- * The state is grouped into parts, each built separately: a single holder
- * constructor took 354 getter/setter lambdas, which pushed LilyBloomApp
- * past the method size limit. Mutable UI state is handed over as its
- * MutableState and collected flows as their State, so reads and writes
- * through the holder stay live exactly as the lambdas made them; plain
- * values are rebuilt with the holder each recomposition, as before.
- */
+/** The app composition's UI state, handed to the root, page, menu and player hosts as one receiver instead of hundreds of parameters. */
 @OptIn(ExperimentalMaterial3Api::class)
 internal class ShellPart(
     val darkTheme: Boolean,
@@ -414,9 +402,4 @@ internal class LibraryPart(
 }
 
 
-/**
- * The dialog and menu state, declared in the same order it always was in
- * the app composition. Holding a row anywhere but the player opens the
- * track menu without the player's rows; holding an album or playlist card
- * opens its menu the same way.
- */
+/** The dialog and menu state, declared in the same order it always was in the app composition. */

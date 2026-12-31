@@ -41,11 +41,7 @@ internal fun initialCoverTransform(
     )
 }
 
-/**
- * One gesture step: zoom about [centroid] (the photo point under the fingers
- * stays under them), then [pan], then clamp so no edge enters the frame.
- * Zoom is held between the cover fit and [COVER_MAX_ZOOM] times it.
- */
+/** One gesture step: zoom about [centroid] (the photo point under the fingers stays under them), then [pan], then clamp so no edge enters the frame. */
 internal fun transformCover(
     current: CoverCropTransform,
     framePx: Float,

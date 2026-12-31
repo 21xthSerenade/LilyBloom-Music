@@ -39,12 +39,7 @@ import com.lilybloom.music.ui.screens.CACHE_FOLDER_BROWSE_ID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 
-/**
- * Effect clusters and action builders lifted out of LilyBloomApp so the
- * composition itself stays under the method size limit. Each is called at
- * the point its code always ran, with the same keys and the same state;
- * nothing here owns new state.
- */
+/** Effect clusters and action builders lifted out of LilyBloomApp so the composition itself stays under the method size limit. */
 
 /** Reloads an open local page when the files behind it change. */
 @Composable
@@ -158,9 +153,8 @@ internal fun LyricsLoadEffect(
             lyricsOwnerIdState.value = song.videoId
             return@LaunchedEffect
         }
-        // Claim ownership only once the load is accepted; a durationless
-        // ask leaves the old owner in place so stale lines are never
-        // mistaken for this track's, and the duration tick retries.
+        // Claim ownership only once the load is accepted; a durationless ask leaves the
+        // old owner in place so stale lines are never mistaken for this track's.
         val accepted = viewModel.loadLyrics(
             song.videoId,
             song.title,
@@ -243,13 +237,8 @@ internal fun PendingVersionEffects(
         val actualId = player.song?.videoId
         val actualIsVideo = player.song?.isVideo
         val actualEntryId = player.song?.queueEntryId
-        // A landed swap refreshes the picture engine from here, not only
-        // from onMediaItemTransition: if that callback was missed, the
-        // player state reporting the target row is still the landing, and
-        // without this the new version never asks for its picture (or the
-        // old picture never unloads on the way back to Audio). Landing is
-        // rendition- and queue-aware: a same-id row in the old rendition
-        // or a duplicate entry never settles the pending swap.
+        // A landed swap refreshes the picture engine from here, not only from
+        // onMediaItemTransition: if that callback was missed.
         val pendingTargetId = pendingVersionTargetIdState.value
         val pendingSourceId = pendingVersionSourceIdState.value
         val pendingIsVideo = pendingVersionIsVideoState.value
@@ -259,11 +248,8 @@ internal fun PendingVersionEffects(
             pendingTargetId, pendingIsVideo, actualId, actualIsVideo,
             pendingEntryId, actualEntryId,
         )
-        // Track change: the pending swap or the resolve owner belongs to
-        // a queue entry playback has left, or playback moved to a track
-        // that is neither the pending source nor its target. Cleanup is
-        // explicit here and identity-safe; it never relies on the stale
-        // job's finally, and never touches state the new entry owns.
+        // Track change: the pending swap or the resolve owner belongs to a queue entry
+        // playback has left.
         val ownerRequest = versionResolveOwner.activeRequest()
         val ownerJobActive = versionResolveOwner.hasActiveJob()
         val pendingStale = hasPending && !swapLanded && (
@@ -305,9 +291,8 @@ internal fun PendingVersionEffects(
                     optimisticVersionSongState.value = null
                 }
             }
-            // Busy flags belong to the cancelled resolve only while its
-            // job was active or the stale pending still held them; a
-            // dispatched service swap keeps its own alignment flag.
+            // Busy flags belong to the cancelled resolve only while its job was active
+            // or the stale pending still held them.
             if ((cancelled != null && ownerJobActive) ||
                 (pendingStale && switchingAudioVersionState.value)
             ) {
@@ -323,9 +308,8 @@ internal fun PendingVersionEffects(
             optimistic.videoId, optimistic.isVideo, actualId, actualIsVideo,
             optimistic.queueEntryId, actualEntryId,
         )
-        // Same id in the opposite rendition, or a duplicate entry with
-        // the same id and rendition, never clears the optimistic row as
-        // landed; only a proven other track does.
+        // Same id in the opposite rendition, or a duplicate entry with the same id and
+        // rendition, never clears the optimistic row as landed.
         val optimisticOtherTrack = optimistic != null && actualId != null &&
             optimistic.videoId != actualId &&
             actualId != convertedAudioIdState.value &&
@@ -365,11 +349,7 @@ internal fun PendingVersionEffects(
     }
 }
 
-/**
- * Builds the one [PlaybackActions] every surface presses, wired to the
- * composition's version-switch state. Rebuilt each recomposition, as it
- * always was, so it captures the current controller, player and party.
- */
+/** Builds the one [PlaybackActions] every surface presses, wired to the composition's version-switch state. */
 internal fun buildPlaybackActions(
     context: Context,
     versionContext: Context,
@@ -439,11 +419,7 @@ internal fun buildPlaybackActions(
     setVersionOrigin = { versionOriginState.value = it },
 )
 
-/**
- * Holding a card on a feed, and handing a collection's tracks to an
- * action. Rebuilt each recomposition with the current menu openers and
- * download lookup, as the lambdas it replaces were.
- */
+/** Holding a card on a feed, and handing a collection's tracks to an action. */
 internal class BrowseMenuActions(
     private val viewModel: MainViewModel,
     private val context: Context,

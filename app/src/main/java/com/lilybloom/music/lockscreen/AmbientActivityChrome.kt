@@ -101,12 +101,7 @@ internal fun AmbientActivity.closeCleanly() {
 
 internal fun AmbientActivity.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-/**
- * Ambient is the whole display: the status bar's clock and battery
- * duplicated the ambient clock and battery readout and collided
- * with the date and close button. Bars hide; a swipe reveals them
- * transiently, and the insets listener keeps content clear then.
- */
+/** Ambient is the whole display: the status bar's clock and battery duplicated the ambient clock and battery readout and collided with the date and. */
 internal fun AmbientActivity.hideSystemBars() {
     WindowCompat.getInsetsController(window, window.decorView).apply {
         systemBarsBehavior =
@@ -139,13 +134,7 @@ internal fun AmbientActivity.applyColumnPadding() {
     }
 }
 
-/**
- * Sizes the transport row to the screen: seven fixed buttons at
- * design size plus the 6dp gaps between visible neighbours total
- * more than a phone width, so buttons shrink together while the
- * gaps stay 6dp. The budget is what the column and the song card
- * leave inside the screen.
- */
+/** Sizes the transport row to the screen: seven fixed buttons at design size plus the 6dp gaps between visible neighbours total more than a phone width. */
 internal fun AmbientActivity.fitTransport() {
     if (!transportPanelInitialized) return
     // Visual order, so the first visible button carries no left gap.

@@ -63,21 +63,7 @@ import kotlinx.coroutines.async
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * A music video's picture, the way the web player's videoDeck plays one: a
- * second ExoPlayer, video only and silent, held to the main player's clock.
- *
- * The audio is untouched — it stays in [com.lilybloom.music.playback.PlaybackService]
- * with everything that runs on it (the cache, the EQ, crossfade, Listen
- * Together) — and stays the clock. The picture follows it: its rate nudged a
- * few percent for small drift, a seek for a large one. It streams only while a
- * surface wants it, so a music video playing with the screen off or the player
- * shut costs no more data than the song.
- *
- * Surfaces take turns holding the one decoder, the last one mounted in front —
- * the full player over the mini player, the landscape player over either — as
- * only one of them is ever on screen at a time.
- */
+/** A music video's picture, the way the web player's videoDeck plays one: a second ExoPlayer, video only and silent, held to the main player's clock. */
 @OptIn(UnstableApi::class)
 object MusicVideoEngine {
 
@@ -125,10 +111,7 @@ object MusicVideoEngine {
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
 
-    /**
-     * Tracks with no picture to show, so a track change back to one doesn't ask
-     * again — until the session changes, which can open an age gate.
-     */
+    /** Tracks with no picture to show, so a track change back to one doesn't ask again — until the session changes, which can open an age gate. */
     private val noPicture = HashSet<String>()
 
     /** Videos the age gate stopped, asked as age-restricted from the start. */
@@ -296,11 +279,7 @@ object MusicVideoEngine {
         refresh()
     }
 
-    /**
-     * Puts the picture on [view] until the returned release is called, unless
-     * a surface of higher [priority] holds it — the full player's outranks the
-     * mini player's, whichever was mounted last. Main thread.
-     */
+    /** Puts the picture on [view] until the returned release is called. */
     internal fun claim(view: TextureView, priority: Int): () -> Unit {
         releaseJob?.cancel()
         surfaces.removeAll { it.view === view }
@@ -380,11 +359,7 @@ object MusicVideoEngine {
         load(song.videoId)
     }
 
-    /**
-     * Holds the picture at [height] from now on, or lets it choose with null —
-     * the web player's quality box. The playing video reloads at once, at the
-     * moment the audio is at.
-     */
+    /** Holds the picture at [height] from now on, or lets it choose with null — the web player's quality box. */
     fun setQuality(height: Int?) {
         prefs?.edit()?.apply {
             if (height == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, height)
@@ -419,21 +394,13 @@ object MusicVideoEngine {
             .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
             .any { it.responseCode in REFUSAL_CODES }
 
-    /**
-     * [videoId]'s picture, asked plainly and then — when that found nothing —
-     * as age-restricted, which InnerTubeX needs told: see
-     * [InnerTubeXResolver.extractVideo]. A video that needed it is asked that
-     * way from the start next time.
-     */
+    /** [videoId]'s picture, asked plainly and then — when that found nothing — as age-restricted, which InnerTubeX needs told. */
     private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         val refusedHere = refused[videoId].orEmpty()
         return try {
             withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
         } catch (e: StreamResolveException) {
             // Every client InnerTubeX may take a picture from was turned away.
-            // NewPipe asks with clients of its own; a video with no picture at
-            // all (NO_MUSIC_VIDEO), or one NewPipe's link was already refused
-            // for, keeps InnerTubeX's answer.
             if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
             TrackLog.w(TAG, "video: InnerTubeX found no picture (${e.reason}); asking NewPipe", about = videoId)
             val fallback = try {
@@ -448,18 +415,7 @@ object MusicVideoEngine {
         }
     }
 
-    /**
-     * InnerTubeX's usual ask for the picture, with the visionOS client
-     * ([InnerTubeXResolver.VISIONOS_CLIENT]) as its fallback.
-     *
-     * A fallback that waits for the usual ask to give up starts late: when
-     * every video client is refused, InnerTubeX tries them signed in, then
-     * signed out, then embedded, and that took 16 seconds in a listener's log.
-     * So visionOS starts once the usual ask is [VISIONOS_DELAY_MS] in without a
-     * picture, or as soon as it fails, and the first picture either finds is
-     * shown. An answer that the video has no picture (a catalogue track's still
-     * cover) stands, and visionOS isn't asked again once its link was refused.
-     */
+    /** InnerTubeX's usual ask for the picture, with the visionOS client ([InnerTubeXResolver.VISIONOS_CLIENT]) as its fallback. */
     private suspend fun withVisionOsFallback(
         videoId: String,
         cap: Int,
@@ -566,9 +522,8 @@ object MusicVideoEngine {
                 }
                 if (loadedId != videoId) return@launch
                 loadedId = null
-                // Settled until something changes it: the age gate by a sign-in
-                // (which clears [noPicture]), the rest not at all. A network
-                // failure is asked again on the next surface or track change.
+                // Settled until something changes it: the age gate by a sign-in (which
+                // clears [noPicture]), the rest not at all.
                 if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
                 return@launch
             } catch (e: Exception) {
@@ -693,26 +648,14 @@ object MusicVideoEngine {
     /** How many refused clients a picture is worth before it's given up — the audio's three. */
     private const val MAX_REFUSED_CLIENTS = 3
 
-    /**
-     * What the plain ask fails with when the age gate is why: InnerTubeX names
-     * the gate only when no client answered at all, and otherwise reports the
-     * clients that answered without a picture as no playable stream.
-     */
+    /** What the plain ask fails with when the age gate is why: InnerTubeX names the gate only when no client answered at all. */
     private val ESCALATED_REASONS = setOf(
         StreamResolveException.Reason.AGE_RESTRICTED,
         StreamResolveException.Reason.NO_PLAYABLE_STREAM,
     )
 
-    /**
-     * What InnerTubeX fails with when its video clients were turned away rather
-     * than the video having no picture: worth NewPipe's second opinion. Not the
-     * age gate, which NewPipe can't pass signed out, nor a network failure,
-     * which would fail NewPipe the same way.
-     */
-    /**
-     * How long the usual picture ask has before visionOS starts beside it.
-     * A working one answers in well under a second, PO token included.
-     */
+    /** What InnerTubeX fails with when its video clients were turned away rather than the video having no picture: worth NewPipe's second opinion. */
+    /** How long the usual picture ask has before visionOS starts beside it. */
     private const val VISIONOS_DELAY_MS = 2_000L
 
     private val NEWPIPE_REASONS = setOf(
@@ -723,12 +666,7 @@ object MusicVideoEngine {
     )
 }
 
-/**
- * Where the playing music video shows: [videoId]'s picture, fitted into or
- * cropped to these bounds. Shows nothing until a frame of that video has
- * landed here, so a caller keeps its still artwork underneath and the picture
- * fades in over it. Holds the picture only while the app is on screen.
- */
+/** Where the playing music video shows: [videoId]'s picture, fitted into or cropped to these bounds. */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun AndroidMusicVideo(

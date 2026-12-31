@@ -11,20 +11,7 @@ import com.lilybloom.music.data.ArtworkRetrySignal
 import com.lilybloom.music.data.YouTubeAddressFamily
 import java.security.MessageDigest
 
-/**
- * The phone's answer to [YouTubeAddressFamily.networkKey]: which network
- * YouTube is being reached over, stable enough that a network found to need
- * IPv4 is recognised the next time it is joined.
- *
- * A mobile network is its carrier: the serving operator's MCC and MNC, readable
- * without any permission. Any other network is its default gateways, DNS
- * servers and search domains, all from [LinkProperties]. A Wi-Fi name would
- * read better, but it needs location access. The key is hashed, so what is
- * kept on disk says nothing of the network it came from.
- *
- * Kept current by a default-network callback rather than worked out when
- * asked, since it is asked on every YouTube DNS lookup.
- */
+/** The phone's answer to [YouTubeAddressFamily.networkKey]: which network YouTube is being reached over. */
 internal object AndroidNetworkKey {
 
     @Volatile

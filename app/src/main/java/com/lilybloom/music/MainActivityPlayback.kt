@@ -38,13 +38,7 @@ import com.lilybloom.music.data.model.TopPickMood
 import com.lilybloom.music.ui.player.PlayerSurface
 import kotlinx.coroutines.launch
 
-/**
- * Every action that drives playback: play, queue, radio, stations and the
- * audio/video version switch. The media controller and player state flow
- * remain the single source of playback truth; this class only issues
- * commands to them and mirrors the version-switch UI state it is handed
- * through getter/setter lambdas, rebuilt each recomposition.
- */
+/** Every action that drives playback: play, queue, radio, stations and the audio/video version switch. */
 internal class PlaybackActions(
     private val context: android.content.Context,
     internal val versionContext: android.content.Context,

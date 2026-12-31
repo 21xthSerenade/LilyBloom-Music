@@ -39,13 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal enum class VersionPillOptionState { Unselected, Selected, Pending }
 
-/**
- * The pending target wins over the settled selection so a switch in
- * flight never reads as already landed, whichever row is shown. The
- * opposite option stays an ordinary tappable choice: that tap is the
- * one-tap reversal, and repeating the pending direction is left to
- * the version machine to block.
- */
+/** The pending target wins over the settled selection so a switch in flight never reads as already landed, whichever row is shown. */
 internal fun versionPillOptionState(
     optionIsVideo: Boolean,
     selectedIsVideo: Boolean,
@@ -79,12 +73,7 @@ internal fun versionPillAutoHides(
     panelOpen: Boolean,
 ): Boolean = controlsShown && !pending && !panelOpen
 
-/**
- * The one Audio/Video pill every full-player surface draws. The caller
- * owns the surface material and labels; pressed and pending feedback
- * are identical everywhere. Neither option is ever disabled here, so
- * reversing a pending switch is always one tap on the other side.
- */
+/** The one Audio/Video pill every full-player surface draws. */
 @Composable
 fun VersionPill(
     audioLabel: String,

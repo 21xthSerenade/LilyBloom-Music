@@ -61,11 +61,7 @@ internal fun representativeGuessSnippetStart(song: Song, lines: List<LyricLine>)
     }
 }
 
-/**
- * Romanizes/transliterates only the prompt and visible choices through the
- * existing memory/disk cache. Null means a non-Latin stage could not be made
- * reliably readable and should be replaced before it is shown.
- */
+/** Romanizes/transliterates only the prompt and visible choices through the existing memory/disk cache. */
 internal suspend fun romanizeGuessStage(
     song: Song,
     prompt: String,

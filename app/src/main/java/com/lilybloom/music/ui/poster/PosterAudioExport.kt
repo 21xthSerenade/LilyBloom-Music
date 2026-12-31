@@ -49,9 +49,8 @@ internal class PosterOverlay(
     private val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private var drawnAtUs = Long.MIN_VALUE
 
-    // Redrawn once per encoded frame at the chosen rate, so a 90 or 120 fps
-    // export really moves at that rate; the overlay uploads on generation
-    // change, so an unchanged bitmap costs nothing.
+    // Redrawn once per encoded frame at the chosen rate, so a 90 or 120 fps export
+    // really moves at that rate; the overlay uploads on generation change.
     private val redrawIntervalUs = (900_000L / frameRate.coerceAtLeast(1)).coerceAtLeast(1L)
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {

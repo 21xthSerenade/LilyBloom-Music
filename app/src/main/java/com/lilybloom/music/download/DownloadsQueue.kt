@@ -51,9 +51,8 @@ internal fun Downloads.scheduleRecovery(context: Context) {
 internal fun Downloads.enqueueNow(app: Context, song: Song, from: String?) {
     val id = song.videoId
     if (alreadyDownloaded(_saved.value, id) { DownloadStore.exists(app, it.toUri()) }) return
-    // Already downloaded onto storage that is not reachable right now:
-    // fetching a second copy elsewhere would orphan the first when the card
-    // comes back, so say why instead.
+    // Already downloaded onto storage that is not reachable right now: fetching a
+    // second copy elsewhere would orphan the first when the card comes back.
     val recorded = _saved.value[id]
     if (recorded != null && DownloadStoreSaf.isUnavailable(app, recorded.toUri())) {
         if (_active.value[id] !is DownloadState.Running) {

@@ -59,10 +59,8 @@ internal fun rememberSettingsSheetLaunchers(
     section: SettingsCategory?,
     searchQuery: String,
 ): SettingsSheetLaunchers {
-    // What the last export or import did, shown on the row that did it rather
-    // than as a toast: a backup is the one action here whose outcome nobody can
-    // check by looking at the app afterwards. Held per direction, or an import's
-    // result reports itself under the word "Export".
+    // What the last export or import did, shown on the row that did it rather than as a
+    // toast.
     val exportStatusState = remember { mutableStateOf<String?>(null) }
     var exportStatus by exportStatusState
     val importStatusState = remember { mutableStateOf<String?>(null) }

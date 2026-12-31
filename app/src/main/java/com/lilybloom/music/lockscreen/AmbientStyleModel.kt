@@ -171,9 +171,8 @@ data class AmbientStyle(
             ?: AmbientTemplates.CUSTOM_ID
         return copy(
             templateId = resolvedTemplateId,
-            // A named template owns its layout (this also migrates a
-            // saved iOS look from before the field existed); a custom
-            // look keeps whichever layout it was edited from.
+            // A named template owns its layout (this also migrates a saved iOS look
+            // from before the field existed).
             layoutStyle = when (resolvedTemplateId) {
                 "ios" -> AmbientLayoutStyle.IOS
                 AmbientTemplates.CUSTOM_ID -> layoutStyle

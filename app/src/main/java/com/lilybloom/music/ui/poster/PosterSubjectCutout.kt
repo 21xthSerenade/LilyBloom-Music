@@ -275,9 +275,8 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
         val row = y * width
         val gridRow = (y / cell) * gridW
         for (x in 0 until width) {
-            // Alpha at or below the noise floor is background, not
-            // subject: excluding it starved the fill grid and the
-            // push-pull average then greyed the whole sky.
+            // Alpha at or below the noise floor is background, not subject: excluding
+            // it starved the fill grid and the push-pull average then greyed the whole
             if (alpha[row + x] > 32 || dilated[row + x] > 32) continue
             val g = gridRow + x / cell
             val colour = pixels[row + x]
@@ -326,9 +325,8 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
         )
     }
     coarse.setPixels(coarsePixels, 0, gridW, 0, 0, gridW, gridH)
-    // Smooth the coarse fill through a downscale round trip: bilinear
-    // straight from the 8px grid left a kink at every cell edge, which
-    // read as tile texture across flat sky.
+    // Smooth the coarse fill through a downscale round trip: bilinear straight from the
+    // 8px grid left a kink at every cell edge.
     val softened = Bitmap.createScaledBitmap(
         coarse,
         (gridW / 4).coerceAtLeast(1),
@@ -342,12 +340,8 @@ private fun cleanBackground(photo: Bitmap, subject: Bitmap): Bitmap? {
     fill.getPixels(fillPixels, 0, width, 0, 0, width, height)
 
     for (i in pixels.indices) {
-        // Dilated mask fully replaces subject pixels; only a thin outer
-        // band blends, so no residual subject colour survives. The
-        // blend starts above the alpha noise floor: starting at zero
-        // let faint background noise tint the fill across clean sky,
-        // which is the grey texture the phone showed and the VM (clean
-        // alpha, MI-GAN succeeding) never did.
+        // Dilated mask fully replaces subject pixels; only a thin outer band blends, so
+        // no residual subject colour survives.
         val raw = ((dilated[i] - 32) / 48f).coerceIn(0f, 1f)
         val t = raw * raw * (3f - 2f * raw)
         if (t <= 0f) continue

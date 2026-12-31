@@ -22,11 +22,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.settings.AppSettings
 import com.lilybloom.music.playback.MusicOnlyPlayback
 
-/**
- * Optional Glass Stage motion background. A currently selected music
- * video wins; otherwise Canvas is tried. The selected cover/photo/video
- * remains underneath until a frame actually renders.
- */
+/** Optional Glass Stage motion background. */
 @Composable
 internal fun GlassStageDynamicBackground(
     song: Song,

@@ -22,10 +22,7 @@ data class PlaylistCoverTarget(
     val heading: String? = null,
 )
 
-/**
- * The image model for the playlist [rawId] names, recomposing whenever any
- * cover changes so a save or reset shows on this surface immediately.
- */
+/** The image model for the playlist [rawId] names, recomposing whenever any cover changes so a save or reset shows on this surface immediately. */
 @Composable
 fun rememberPlaylistCoverModel(rawId: String?, fallback: String?): String? {
     val context = LocalContext.current

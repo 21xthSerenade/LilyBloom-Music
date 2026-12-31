@@ -26,13 +26,7 @@ object ArtworkRetrySignal {
     }
 }
 
-/**
- * Retries failed artwork quickly while its request is still alive.
- *
- * Visible artwork keeps receiving chances every five seconds until it loads,
- * leaves composition, or fails permanently. Prefetch and ambient work stay
- * bounded so background warming cannot retry forever.
- */
+/** Retries failed artwork quickly while its request is still alive. */
 class ThumbnailRetry : Interceptor {
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {

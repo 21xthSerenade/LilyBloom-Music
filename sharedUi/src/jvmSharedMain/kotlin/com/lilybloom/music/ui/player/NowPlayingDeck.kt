@@ -242,11 +242,7 @@ private val IN_PLACE_VIDEO_FULLSCREEN_MIN_SIDE = 600.dp
 internal fun videoFullscreenInPlace(windowWidth: Dp, windowHeight: Dp): Boolean =
     minOf(windowWidth, windowHeight) >= IN_PLACE_VIDEO_FULLSCREEN_MIN_SIDE
 
-/**
- * Full screen is an explicit request, never a side effect of Classic's
- * landscape shape: entering Classic while Video plays keeps the picture in
- * the artwork until its corner button asks for full screen.
- */
+/** Full screen is an explicit request, never a side effect of Classic's landscape shape. */
 internal fun videoFullscreenActive(
     videoMode: Boolean,
     fullscreenInPlace: Boolean,
@@ -259,11 +255,7 @@ internal fun videoFullscreenActive(
     fullscreenRequested && sideways
 }
 
-/**
- * A fullscreen request bound to the window size class it was made in.
- * Crossing that class (fold, unfold, split-screen resize) retires the
- * request instead of letting it pop back when the window returns.
- */
+/** A fullscreen request bound to the window size class it was made in. */
 internal class VideoFullscreenRequest(val fullscreenInPlace: Boolean)
 
 internal fun VideoFullscreenRequest?.isCurrent(fullscreenInPlace: Boolean): Boolean =

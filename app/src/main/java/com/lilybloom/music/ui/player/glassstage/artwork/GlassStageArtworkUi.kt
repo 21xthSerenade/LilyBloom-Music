@@ -106,9 +106,8 @@ internal fun GlassStageArtwork(
                     )
                 }
             }
-            // The picture rule every other surface follows: a held music
-            // video shows artwork, never a loading spinner for a frame
-            // that is not allowed to come.
+            // The picture rule every other surface follows: a held music video shows
+            // artwork, never a loading spinner for a frame that is not allowed to come.
             val pictureAllowed = !isVideo || MusicOnlyPlayback.showsPicture(videoId)
             if (isVideo && pictureAllowed && videoId !in videoUnavailable &&
                 !backgroundOwnsVideo

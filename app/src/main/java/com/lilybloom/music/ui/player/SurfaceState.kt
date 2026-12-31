@@ -20,10 +20,7 @@ data class VersionPresentation(
     val bufferedPercentage: Int = -1,
 )
 
-/**
- * One surface's read-only view of playback. The song is that surface's
- * displayed row; every other field is the shared playback truth.
- */
+/** One surface's read-only view of playback. */
 data class SurfacePlaybackSnapshot(
     val surface: PlayerSurface,
     val song: Song,
@@ -47,11 +44,7 @@ class PlaybackCommands(
     val selectVersion: (PlayerSurface, Song, Boolean) -> Unit,
 )
 
-/**
- * The row [surface] displays: an optimistic Audio/Video target belongs
- * to its origin surface only; the other surface keeps the playing row
- * until the swap actually lands in playback.
- */
+/** The row [surface] displays: an optimistic Audio/Video target belongs to its origin surface only. */
 fun surfaceDisplayedSong(
     surface: PlayerSurface,
     origin: PlayerSurface?,
@@ -72,14 +65,7 @@ fun surfaceDisplayedSong(
     } ?: fallback
 }
 
-/**
- * A surface's row when the playing video counterpart cannot show its
- * picture: the original declared Audio cover returns, bound to the
- * same queue entry and counterpart id, so the paired MV thumbnail
- * never stands in for it. Playback identity is untouched, so the
- * video still still wins whenever the picture is available again; a
- * duplicate row elsewhere never inherits the cover.
- */
+/** A surface's row when the playing video counterpart cannot show its picture: the original declared Audio cover returns. */
 fun portraitSongWithOriginalAudioArtwork(
     displayed: Song,
     originalAudio: Song?,
@@ -103,12 +89,7 @@ fun portraitSongWithOriginalAudioArtwork(
     )
 }
 
-/**
- * Pending/checking state for [surface]; empty for the other surface.
- * Pending settles only on the target rendition of the same queue
- * entry, matching the settlement identity: a same-id row in the old
- * rendition or a duplicate entry still reads as pending.
- */
+/** Pending/checking state for [surface]; empty for the other surface. */
 fun versionPresentationFor(
     surface: PlayerSurface,
     origin: PlayerSurface?,
@@ -135,10 +116,7 @@ fun versionPresentationFor(
     )
 }
 
-/**
- * Lyrics as one identity-bound snapshot: lines, source, checked flag,
- * and provider states can never tear across tracks or surfaces.
- */
+/** Lyrics as one identity-bound snapshot: lines, source, checked flag, and provider states can never tear across tracks or surfaces. */
 data class LyricsSnapshot(
     val documentId: String? = null,
     val queueEntryId: String? = null,
@@ -148,11 +126,7 @@ data class LyricsSnapshot(
     val providerStates: Map<LyricsSource, LyricsProviderState> =
         LyricsSource.entries.associateWith { LyricsProviderState.NOT_FETCHED },
 ) {
-    /**
-     * This snapshot if it belongs to the playing row, else an empty one.
-     * An Audio/Video pair shares its document on the same queue entry;
-     * a duplicate row elsewhere never inherits it.
-     */
+    /** This snapshot if it belongs to the playing row, else an empty one. */
     fun forPlaying(
         playingId: String?,
         playingEntryId: String?,

@@ -1,8 +1,4 @@
 // LilyBloom Listen Together on Cloudflare Workers + Durable Objects.
-// One PartyRoom object per party code; one Registry object for create
-// rate limits, the party ceiling, and presence counts. Wire protocol is
-// identical to the Go backend in ../ so the Android client needs no changes
-// beyond the default server address.
 
 import {
   CODE_ALPHABET,
@@ -228,11 +224,7 @@ function validateAvatarUrl(value) {
   return avatar;
 }
 
-/**
- * Custom room avatar first, external profile URL as fallback. Both may ride
- * in one request so an older server that ignores avatarDataUrl still shows
- * the Google/YouTube picture instead of an initial.
- */
+/** Custom room avatar first, external profile URL as fallback. */
 export function avatarFromBody(body) {
   const uploaded = validateAvatarDataUrl(body?.avatarDataUrl);
   const url = validateAvatarUrl(body?.avatarUrl);

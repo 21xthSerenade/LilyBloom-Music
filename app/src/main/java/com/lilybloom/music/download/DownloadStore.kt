@@ -162,9 +162,7 @@ internal fun nextAvailableName(name: String, taken: (String) -> Boolean): String
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun mediaStoreEntry(context: Context, name: String): Uri? = runCatching {
-        // Exactly this folder on internal storage. A LIKE match also found
-        // the SD card's copy and "LilyBloom Music Backup", and adopting one
-        // of those as the internal download duplicated the track.
+        // Exactly this folder on internal storage.
         context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             arrayOf(MediaStore.MediaColumns._ID),

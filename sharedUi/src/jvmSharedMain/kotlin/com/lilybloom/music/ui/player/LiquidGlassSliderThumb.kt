@@ -12,13 +12,7 @@ val LocalLiquidGlassSliderEnabled = staticCompositionLocalOf { false }
 
 enum class LiquidGlassSliderStyle { BAR, THIN, HANDLE }
 
-/**
- * The one plain knob every knob slider wears, static in every state: a white
- * circle in dark mode, and in light mode the same white circle over a smooth
- * grey radial falloff so it stays visible on a light surface. No edge stroke,
- * no shadow, no press or glass variation. Geometry lives in [SliderGeometry];
- * callers pass the centre and radius it prescribes.
- */
+/** The one plain knob every knob slider wears, static in every state: a white circle in dark mode. */
 fun DrawScope.drawPlainSliderKnob(
     center: Offset,
     radius: Float,

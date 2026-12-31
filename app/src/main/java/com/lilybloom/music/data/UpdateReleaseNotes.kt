@@ -10,31 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.Locale
 
-/**
- * Localized "what's new" text for the built-in updater.
- *
- * A release may carry a small [ASSET_NAME] asset so the GitHub release body
- * stays readable instead of holding every translation:
- *
- * ```json
- * {
- *   "version": 1,
- *   "notes": {
- *     "en": "- Faster startup",
- *     "id": "- Startup lebih cepat",
- *     "zh-TW": "- 啟動更快"
- *   }
- * }
- * ```
- *
- * A bare locale map at the top level is accepted too, and each value may be a
- * Markdown string, an object with a `notes`/`body`/`markdown` string, or an
- * array of lines. When the asset is absent, the release body may carry
- * language sections instead, either with invisible markers
- * (`<!-- lilybloom-notes:id -->` … `<!-- /lilybloom-notes -->`) or with a
- * tagged heading (`## [id]`). Anything unparsable yields no localized notes
- * and the caller falls back to the plain release body.
- */
+/** Localized "what's new" text for the built-in updater. */
 internal object UpdateReleaseNotes {
 
     const val ASSET_NAME = "LilyBloom-Music-update-notes.json"
@@ -106,10 +82,7 @@ internal object UpdateReleaseNotes {
         RegexOption.IGNORE_CASE,
     )
 
-    /**
-     * Locale map from language sections in the release body; empty when the
-     * body is a plain single-language note.
-     */
+    /** Locale map from language sections in the release body; empty when the body is a plain single-language note. */
     fun parseBodySections(body: String?): Map<String, String> {
         if (body.isNullOrBlank()) return emptyMap()
         val marked = parseMarkedSections(body)
@@ -162,11 +135,7 @@ internal object UpdateReleaseNotes {
         return out
     }
 
-    /**
-     * Pick notes for the app language first, then the system languages in
-     * order, then English. [appTag] is the stored app-language choice; null
-     * or "system" means the app itself follows the system.
-     */
+    /** Pick notes for the app language first, then the system languages in order, then English. */
     fun select(
         notesByLocale: Map<String, String>,
         appTag: String?,
@@ -189,12 +158,7 @@ internal object UpdateReleaseNotes {
         return null
     }
 
-    /**
-     * Canonical notes key for a language tag, or null when the tag names no
-     * usable language. Regional variants collapse to their language, Chinese
-     * keeps Hong Kong / Taiwan / mainland distinct, and the legacy Indonesian
-     * code `in` resolves to `id`.
-     */
+    /** Canonical notes key for a language tag, or null when the tag names no usable language. */
     fun normalizeTag(raw: String?): String? {
         val tag = raw?.trim()?.replace('_', '-')?.takeIf { it.isNotBlank() } ?: return null
         val language = tag.substringBefore('-').lowercase(Locale.ROOT)

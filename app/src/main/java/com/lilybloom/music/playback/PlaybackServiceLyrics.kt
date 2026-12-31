@@ -272,9 +272,8 @@ internal fun PlaybackService.loadLyricsForCurrentTrack() {
         startLyricsTicker()
         return
     }
-    // Already checked and nothing was found: stay quiet while a retry
-    // is scheduled, ask again once the empty verdict is old. A null
-    // can be a network miss, so it never sticks for the whole song.
+    // Already checked and nothing was found: stay quiet while a retry is scheduled, ask
+    // again once the empty verdict is old.
     if (serviceLyricsFor == currentSong.videoId && serviceLyrics == null &&
         serviceLyricsKey == settingsKey && serviceLyricsPairFrom == null &&
         !serviceLyricsRecheckDue(
@@ -286,9 +285,8 @@ internal fun PlaybackService.loadLyricsForCurrentTrack() {
     val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 }
         ?: currentSong.durationMillis()
     if (trackDurationMs <= 0L && currentSong.localUri == null) {
-        // No duration to match against yet: drop the previous track's
-        // lines and retry when the player reports READY, rather than
-        // fetching a wrong-duration match that then sticks.
+        // No duration to match against yet: drop the previous track's lines and retry
+        // when the player reports READY.
         if (serviceLyricsFor != currentSong.videoId) {
             serviceLyricsJob?.cancel()
             serviceLyricsJob = null

@@ -11,12 +11,7 @@ import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * The custom LilyBloom profile picture, compressed for a room server.
- *
- * Center-cropped to a small JPEG on-device so the original local file never
- * leaves the phone. Room servers independently validate size and dimensions.
- */
+/** The custom LilyBloom profile picture, compressed for a room server. */
 object LocalProfileAvatarPayload {
     private const val SIZE = 192
     private const val MAX_BYTES = 24 * 1024

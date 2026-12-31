@@ -10,16 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
-/**
- * Custom playlist covers, kept on this device only.
- *
- * One square JPEG per playlist under `filesDir/playlist_covers/`, named by the
- * SHA-256 of the playlist's normalised id plus a version stamp
- * (`<hash>-<version>.jpg`). The version in the name is what busts Coil's cache
- * when a cover is replaced: the model string changes, so every surface redraws.
- * Nothing here is uploaded, synced, or backed up — the folder is excluded in
- * `backup_rules.xml` and `data_extraction_rules.xml`.
- */
+/** Custom playlist covers, kept on this device only. */
 object PlaylistCoverStore {
 
     /** The folder under `filesDir` the covers live in. */
@@ -34,22 +25,7 @@ object PlaylistCoverStore {
     private val _versions = MutableStateFlow<Map<String, Long>>(emptyMap())
     val versions: StateFlow<Map<String, Long>> = _versions.asStateFlow()
 
-    /**
-     * The stable identity a cover is keyed by, from any of the ids a playlist
-     * surface carries, or null when [rawId] does not name a playlist that can
-     * hold a cover:
-     *
-     * - account playlists: `VL<playlistId>` becomes `yt:<playlistId>`, so the
-     *   library shelf, the detail page, the picker, and the room queue source
-     *   all agree, and a downloaded copy (`local:playlist:VL<playlistId>`)
-     *   lands on the same cover;
-     * - device playlists: `local:offline:<id>` becomes `offline:<id>` — the
-     *   built-in Liked playlist is the app's, not the user's, and gets none,
-     *   matching rename and delete;
-     * - imported playlists: `local:playlist:sp_local_<id>` becomes
-     *   `import:sp_local_<id>`. The `sp_local_` guard matters: the same
-     *   `local:playlist:` prefix also names downloaded albums.
-     */
+    /** The stable identity a cover is keyed by, from any of the ids a playlist surface carries. */
     fun normalizedKey(rawId: String?): String? {
         val id = rawId?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return when {
@@ -106,13 +82,7 @@ object PlaylistCoverStore {
         return hash in _versions.value
     }
 
-    /**
-     * The image model a surface should draw for the playlist [rawId] names:
-     * its custom cover as a `file://` string when one exists, else [fallback]
-     * untouched. A [fallback] that is itself one of this store's files (a
-     * shelf captured before a reset) resolves to null rather than a deleted
-     * file once the cover is gone.
-     */
+    /** The image model a surface should draw for the playlist [rawId] names: its custom cover as a `file://` string when one exists. */
     fun modelFor(rawId: String?, fallback: String?): String? {
         val hash = normalizedKey(rawId)?.let(::hashOf) ?: return fallback
         val version = _versions.value[hash]
@@ -124,12 +94,7 @@ object PlaylistCoverStore {
         return fallback?.takeUnless { "/$DIR_NAME/" in it }
     }
 
-    /**
-     * Saves [bitmap] (already cropped square by the editor) as the cover of
-     * the playlist [rawId] names, replacing and deleting any previous cover.
-     * Returns false when [rawId] names no coverable playlist or the write
-     * fails; the previous cover is left in place on failure.
-     */
+    /** Saves [bitmap] (already cropped square by the editor) as the cover of the playlist [rawId] names, replacing and deleting any previous cover. */
     suspend fun save(context: Context, rawId: String?, bitmap: Bitmap): Boolean {
         val hash = normalizedKey(rawId)?.let(::hashOf) ?: return false
         init(context)
@@ -161,11 +126,7 @@ object PlaylistCoverStore {
         }
     }
 
-    /**
-     * Takes the custom cover off the playlist [rawId] names and deletes its
-     * file, so the surface falls back to the default artwork. Returns whether
-     * a cover was there.
-     */
+    /** Takes the custom cover off the playlist [rawId] names and deletes its file, so the surface falls back to the default artwork. */
     suspend fun reset(context: Context, rawId: String?): Boolean {
         val hash = normalizedKey(rawId)?.let(::hashOf) ?: return false
         init(context)

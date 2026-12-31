@@ -12,11 +12,7 @@ import com.lilybloom.music.data.model.Song
 import com.lilybloom.music.data.model.UiState
 import com.lilybloom.music.ui.components.rememberPlaylistCoverModel
 
-/**
- * Listening history, laid out like Downloads, Local Music and Cached
- * Songs: big artwork header with the three-dot custom image pill in
- * its top-right corner.
- */
+/** Listening history, laid out like Downloads, Local Music and Cached Songs. */
 @Composable
 fun HistoryScreen(
     state: UiState<List<Song>>,

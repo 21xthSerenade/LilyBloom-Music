@@ -28,10 +28,7 @@ internal fun declineGlassStageModelConfirm(
 ) {
     setShowModelConfirm(false)
     prefs.edit().putBoolean("depth_models_declined", true).apply()
-    // Cancel means static photo only: no depth effect. Motion 3D
-    // stays as set: it needs no models for the cover source, and
-    // glassStageMotionEnabled already holds it for a photo
-    // without depth layers.
+    // Cancel means static photo only: no depth effect.
     setDepth(false)
     skipGlassStageDepth(photo)
 }
@@ -88,9 +85,7 @@ internal fun confirmGlassStageModelDownload(
                 startDepth(photo)
             }
         } else if (cancelled && photo.downloadCancelExplicit) {
-            // Only the Cancel button is a refusal. Leaving Glass
-            // Stage cancels this scope too, and that used to be
-            // stored as declining the download forever.
+            // Only the Cancel button is a refusal.
             prefs.edit().putBoolean("depth_models_declined", true).apply()
             setDepth(false)
             skipGlassStageDepth(photo)

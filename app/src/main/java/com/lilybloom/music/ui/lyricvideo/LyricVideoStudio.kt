@@ -116,9 +116,8 @@ internal fun LyricVideoStudio(
     var options by optionsState
     val tabState = remember(request) { mutableStateOf(LyricVideoTab.LYRICS) }
     var tab by tabState
-    // The export choices and Save/Share live in a bottom sheet opened
-    // from the Export pill, so the setup below the preview is only
-    // editing and Save/Share can never end up stuck under the pill bar.
+    // The export choices and Save/Share live in a bottom sheet opened from the Export
+    // pill.
     val exportSheetOpenState = remember(request) { mutableStateOf(false) }
     var exportSheetOpen by exportSheetOpenState
     val timeline = remember(chosenLines, options.duration, options.customDurationSeconds) {
@@ -138,9 +137,8 @@ internal fun LyricVideoStudio(
         coverLoaded = true
     }
 
-    // Preview at 720p whatever the export quality: the same painter, fewer pixels to redraw sixty
-    // times a second on the studio's clock. Built on a background dispatcher, so entering the
-    // studio and changing an option never block the interface.
+    // Preview at 720p whatever the export quality: the same painter, fewer pixels to
+    // redraw sixty times a second on the studio's clock.
     val previewOptions = remember(options) {
         options.copy(
             quality = LyricVideoQuality.P720,

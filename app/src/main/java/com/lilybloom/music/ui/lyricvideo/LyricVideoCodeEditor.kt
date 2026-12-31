@@ -257,9 +257,8 @@ internal fun LyricVideoPainter.drawCodeEditor(
             }
         }
         Layer.DYNAMIC -> {
-            // The flexible shot's effect channels for this frame,
-            // read once here; staging and camera read the same
-            // deterministic shot, so preview and export agree.
+            // The flexible shot's effect channels for this frame, read once here;
+            // staging and camera read the same deterministic shot, so preview and
             val shot = if (
                 options.codeCamera == LyricCodeCamera.FLEXIBLE &&
                 positionMs != null
@@ -345,10 +344,8 @@ internal fun LyricVideoPainter.drawCodeEditor(
                     val flipY = lyricRowTop + lyricRowH + codeSize * 0.16f
                     val reflectBottom =
                         min(codeAreaBottom, flipY + lyricRowH * 0.5f)
-                    // The reflection is a faint alpha-0.13 echo;
-                    // in the preview it cost a second full
-                    // active-line draw every frame, so the preview
-                    // skips it and the export keeps it.
+                    // The reflection is a faint alpha-0.13 echo; in the preview it cost
+                    // a second full active-line draw every frame.
                     if (!preview && reflectBottom > flipY + codeSize * 0.2f) {
                         canvas.save()
                         canvas.clipRect(

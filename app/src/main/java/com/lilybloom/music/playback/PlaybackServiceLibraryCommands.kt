@@ -89,9 +89,8 @@ internal fun PlaybackService.libraryCustomCommand(
             }
         }
         ACTION_CANCEL_VERSION_SWAP -> {
-            // Listener reversed a pending swap: cancel it without a
-            // refusal rollback, and restore the picture verdict for
-            // the version that stays playing.
+            // Listener reversed a pending swap: cancel it without a refusal rollback,
+            // and restore the picture verdict for the version that stays playing.
             versionSwapSuppressedRejectionGeneration = versionSwapGeneration
             versionSwapJob?.cancel()
             args.getBundle(EXTRA_SWAP_MEDIA_ITEM)?.let { bundle ->

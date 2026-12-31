@@ -44,11 +44,7 @@ import com.lilybloom.music.ui.rememberIsForeground
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
-/**
- * Sibling-safe slider context provided by LiquidBubbleSlider. The thumb
- * must never sample LocalAppBackdrop: the page recording that backdrop is
- * an ancestor of every slider, so sampling it closes a RenderNode cycle.
- */
+/** Sibling-safe slider context provided by LiquidBubbleSlider. */
 internal val LocalSliderTrackBackdrop = compositionLocalOf<Backdrop?> { null }
 
 /** 40x24 dp grows to 60x36 dp while held. */

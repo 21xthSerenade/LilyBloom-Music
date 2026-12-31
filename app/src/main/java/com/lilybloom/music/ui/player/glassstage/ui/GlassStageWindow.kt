@@ -92,9 +92,7 @@ internal fun rememberGlassStageWindow(
         onClassic()
     }
     fun dismissSheet() {
-        // Cancelling returns to the mode the sheet was opened from
-        // and writes nothing: the remembered mode and the forced
-        // orientation are exactly what they were before it opened.
+        // Cancelling returns to the mode the sheet was opened from and writes nothing.
         exiting = true
         when (playerModeSheetDismiss(sheetOrigin).mode) {
             GlassStageMode.Classic -> onClassic()

@@ -198,11 +198,7 @@ internal const val GLASS_ART_CACHE_EXTRA = "lilybloom_glass_stage_art"
 
 internal fun glassArtCacheKeyExtra(px: Int): String = "glass_stage:$px"
 
-/**
- * A Glass Stage artwork request at [px], cached under Glass Stage's own
- * key. The player's entry may stand in as a read-only placeholder, so
- * entering never blurs, but neither surface writes the other's entry.
- */
+/** A Glass Stage artwork request at [px], cached under Glass Stage's own key. */
 @Composable
 internal fun rememberGlassArtRequest(
     url: String?,

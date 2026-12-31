@@ -83,11 +83,7 @@ val AMBIENT_BACKGROUND_PRESETS = listOf(
     0xFFFFFFFF.toInt(),
 )
 
-/**
- * One lock-screen look, in the spirit of the phone makers' own.
- * Applying one rewrites the style's look fields and keeps the listener's
- * switches, gestures, brightness and performance mode.
- */
+/** One lock-screen look, in the spirit of the phone makers' own. */
 data class AmbientTemplate(
     val id: String,
     val labelRes: Int,

@@ -332,10 +332,8 @@ fun ListenTogetherScreen(
                 )
             }
         } else if (open != PartySheet.Invite) {
-            // Create/join are centered popup windows, above the mini
-            // player and bottom bar, on the opaque frosted popup card.
-            // The custom-server editor is mounted elsewhere and is
-            // deliberately not part of this change.
+            // Create/join are centered popup windows, above the mini player and bottom
+            // bar, on the opaque frosted popup card.
             SideEffect { sheetDismiss = null }
             IosAlertPopup(
                 onDismiss = { closeSheet() },

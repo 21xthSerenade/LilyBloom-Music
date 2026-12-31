@@ -59,10 +59,7 @@ import com.lilybloom.music.ui.theme.lilyGradientBackground
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
-/**
- * Tab, menu and page switching: an ordinary short fade. No full-page blur,
- * scale or slide, which cost a render effect over both pages per switch.
- */
+/** Tab, menu and page switching: an ordinary short fade. */
 private const val PAGE_TRANSITION_MS = 160
 
 private fun <T> pageTransitionSpec() = tween<T>(

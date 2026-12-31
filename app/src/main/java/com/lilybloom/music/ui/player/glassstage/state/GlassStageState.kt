@@ -268,20 +268,12 @@ internal fun glassStageBackAction(
 
 
 internal enum class GlassStageStage { Display, Setup, Framing, Active }
-/**
- * Glass Stage material follows the app theme, never the photo's
- * brightness: dark theme is clear dark glass, light theme is frost.
- */
+/** Glass Stage material follows the app theme, never the photo's brightness: dark theme is clear dark glass, light theme is frost. */
 internal enum class GlassStageStyle { DarkClear, LightFrost }
 internal enum class GlassStageSource { Cover, Photo, Video }
 internal enum class GlassStageMode { Portrait, Classic, GlassStage }
 
-/**
- * Where a player-mode choice lands: [mode] is what `last_mode`
- * remembers, [landscape] is the orientation the activity is forced
- * to, and [glassStageActive] says the Glass Stage surface itself
- * stays up instead of closing back to the player.
- */
+/** Where a player-mode choice lands: [mode] is what `last_mode` remembers, [landscape] is the orientation the activity is forced to. */
 internal data class PlayerModeOutcome(
     val mode: GlassStageMode,
     val landscape: Boolean,
@@ -299,23 +291,11 @@ internal fun playerModeSelection(selected: GlassStageMode): PlayerModeOutcome =
             PlayerModeOutcome(GlassStageMode.GlassStage, landscape = true, glassStageActive = true)
     }
 
-/**
- * Dismissing the mode sheet without choosing (outside tap or Back)
- * changes nothing: the player stays in [origin], the mode the sheet
- * was opened from. That is not the remembered mode: the two differ
- * whenever the player was rotated by hand, or expanded before the
- * remembered mode was reapplied, and cancelling must neither throw
- * the player into the remembered mode nor overwrite it.
- */
+/** Dismissing the mode sheet without choosing (outside tap or Back) changes nothing: the player stays in [origin], the mode the sheet was opened from. */
 internal fun playerModeSheetDismiss(origin: GlassStageMode): PlayerModeOutcome =
     playerModeSelection(origin)
 
-/**
- * The mode the mode sheet is being opened from, captured when it
- * opens. [sideways] is the player already in its landscape shape;
- * a forced landscape request counts too, because Classic chosen a
- * moment ago may still be rotating when the sheet opens.
- */
+/** The mode the mode sheet is being opened from, captured when it opens. */
 internal fun playerSheetOrigin(sideways: Boolean, requestedOrientation: Int): GlassStageMode =
     if (sideways || requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
         requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ||
@@ -326,11 +306,7 @@ internal fun playerSheetOrigin(sideways: Boolean, requestedOrientation: Int): Gl
         GlassStageMode.Portrait
     }
 
-/**
- * The remembered player mode to reapply when the player expands, or
- * null when none was ever chosen: an untouched player keeps following
- * the sensor instead of being locked to the default Portrait.
- */
+/** The remembered player mode to reapply when the player expands, or null when none was ever chosen. */
 internal fun storedPlayerMode(raw: String?): GlassStageMode? =
     GlassStageMode.entries.firstOrNull { it.name == raw }
 
@@ -343,10 +319,7 @@ internal tailrec fun Context.findGlassStageActivity(): Activity? = when (this) {
     else -> null
 }
 
-/**
- * 3D motion always has a job: AI depth when layers exist, otherwise a
- * single-plane gyro window over the photo.
- */
+/** 3D motion always has a job: AI depth when layers exist, otherwise a single-plane gyro window over the photo. */
 internal fun glassStageMotionEnabled(
     motion3d: Boolean,
     photoSource: Boolean,
@@ -354,12 +327,7 @@ internal fun glassStageMotionEnabled(
     hasCutout: Boolean,
 ): Boolean = motion3d
 
-/**
- * Keeps the newest [maxSets] cutout cache sets in [dir] (always
- * including [keepKey]) and deletes the rest, stale temp files
- * included. Old cache versions otherwise accumulated forever, and a
- * bad background from an older pipeline could outlive its fix.
- */
+/** Keeps the newest [maxSets] cutout cache sets in [dir] (always including [keepKey]) and deletes the rest, stale temp files included. */
 internal fun pruneGlassStageCache(dir: File, keepKey: String, maxSets: Int = 3) {
     val files = dir.listFiles()?.filter { it.isFile } ?: return
     val pattern = Regex("""^(.+)-v\d+-.*$""")

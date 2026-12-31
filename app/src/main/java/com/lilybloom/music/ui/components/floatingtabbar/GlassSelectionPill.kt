@@ -82,10 +82,7 @@ internal fun GlassSelectionPill(
     barGlass: LayerBackdrop,
     tabRow: LayerBackdrop,
     modifier: Modifier,
-    // Required: consumers inside the recorded page pass emptyBackdrop();
-    // the navbar passes the app backdrop explicitly because it is a
-    // sibling outside that recording. Sampling an ancestor recording
-    // from inside itself closes a RenderNode cycle.
+    // Required: consumers inside the recorded page pass emptyBackdrop().
     pageBackdrop: Backdrop,
     /** Stronger lens with colour fringing and an inner shadow, matched to the recording. */
     recordingLens: Boolean = false,

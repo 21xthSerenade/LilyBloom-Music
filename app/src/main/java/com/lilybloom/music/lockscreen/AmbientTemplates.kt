@@ -370,11 +370,8 @@ object AmbientTemplates {
                 layoutStyle = AmbientLayoutStyle.STANDARD,
                 fontChoice = "mono",
                 clockFontChoice = "mono",
-                // Centred, full date, neutral accent: the shipped
-                // left clock, ISO date, red progress and square
-                // transport read as a broken layout on the phone,
-                // not as a maker look. Outline mono type on black
-                // keeps the template's character.
+                // Centred, full date, neutral accent: the shipped left clock, ISO date,
+                // red progress and square transport read as a broken layout on the
                 lineCount = 5,
                 lyricAlign = AmbientAlign.CENTER,
                 lyricBold = false,

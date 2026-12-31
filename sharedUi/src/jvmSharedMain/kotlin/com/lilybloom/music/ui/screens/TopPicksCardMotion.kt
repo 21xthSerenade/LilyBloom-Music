@@ -58,10 +58,8 @@ internal fun CardMotion(
     val slot = LocalClipSlot.current
     val reportFound by rememberUpdatedState(slot?.onClipFound)
     val found = clip != null
-    // Keyed on the slot too: refreshed picks hand the card a new
-    // slot over a fresh has-clip map, and reporting only on a found
-    // change left that map empty, so no card could ever own the
-    // row's clip again.
+    // Keyed on the slot too: refreshed picks hand the card a new slot over a fresh has-
+    // clip map, and reporting only on a found change left that map empty.
     DisposableEffect(found, slot) {
         reportFound?.invoke(found)
         onDispose { reportFound?.invoke(false) }
@@ -123,19 +121,10 @@ internal fun PausedWhileScrolling(state: ScrollableState, content: @Composable (
     CompositionLocalProvider(LocalArtworkScrolling provides scrolling, content = content)
 }
 
-/**
- * One card's share of its row's clip: whether it [mayPlay], asked rather than
- * handed over as a value, so a new owner does not recompose every card in
- * the row or replace the slot each card already holds.
- */
+/** One card's share of its row's clip: whether it [mayPlay], asked rather than handed over as a value. */
 internal class ClipSlot(val mayPlay: () -> Boolean, val onClipFound: (Boolean) -> Unit)
 
-/**
- * Where a card stands in the window, as two thresholds rather than a
- * fraction: written from layout on every scroll frame, read only by the
- * card's motion, so scrolling itself recomposes nothing and a threshold
- * crossing recomposes only what starts or stops.
- */
+/** Where a card stands in the window, as two thresholds rather than a fraction: written from layout on every scroll frame. */
 internal class CardVisibility {
     val anyVisible = mutableStateOf(false)
     val mostlyVisible = mutableStateOf(false)

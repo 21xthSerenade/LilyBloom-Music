@@ -8,13 +8,7 @@ import kotlin.math.roundToInt
 private const val MIN_PERFORMANCE_REFRESH_RATE = 50
 private const val MAX_REASONABLE_REFRESH_RATE = 240
 
-/**
- * One display mode as reported by the panel, kept Android-free so the
- * resolution logic below is unit-testable. [alternativeRefreshRatesHz]
- * are the seamless rates the same mode can switch to (API 31+); on
- * LTPO panels 60 Hz often exists only as an alternative of the 120 Hz
- * mode, with no separate 60 Hz mode to request.
- */
+/** One display mode as reported by the panel, kept Android-free so the resolution logic below is unit-testable. */
 internal data class PerformanceDisplayMode(
     val modeId: Int,
     val physicalWidth: Int,
@@ -29,13 +23,7 @@ internal data class PerformanceDisplayMode(
             .distinctBy { it.roundToInt() }
 }
 
-/**
- * A concrete mode plus the exact rate to request inside it.
- * [alternativeRate] marks a seamless rate of the mode rather than
- * its primary rate: the two are requested through different window
- * fields, and asking for the mode alone leaves the panel at its
- * primary rate.
- */
+/** A concrete mode plus the exact rate to request inside it. */
 internal data class ResolvedPerformanceDisplayMode(
     val modeId: Int,
     val refreshRateHz: Float,
@@ -49,13 +37,7 @@ private data class RateCandidate(
     val rateHz: Float,
 )
 
-/**
- * Modes the refresh-rate setting may pick from. When the current mode
- * is known, only modes at the current resolution qualify: a refresh
- * rate choice must never silently change resolution, so a rate the
- * panel only offers at another resolution is not offered and not
- * requested. Without a known current mode every mode qualifies.
- */
+/** Modes the refresh-rate setting may pick from. */
 private fun candidateModes(
     modes: List<PerformanceDisplayMode>,
     currentModeId: Int?,
@@ -77,18 +59,7 @@ internal fun supportedPerformanceRefreshRates(
     .distinct()
     .sorted()
 
-/**
- * Maps a saved preference to a concrete display mode. Exact rate wins;
- * otherwise the nearest rate at the current resolution, preferring the
- * lower rate on a tie so a restored preference never costs more battery
- * than asked. Ties between modes prefer the current mode (a seamless
- * alternative rate needs no mode switch), then the larger resolution,
- * then the lowest mode id so the result is deterministic.
- *
- * Returns null when no mode at the current resolution can run a sane
- * rate; the caller then falls back to a plain refresh-rate hint and
- * leaves the display mode to Android instead of switching resolution.
- */
+/** Maps a saved preference to a concrete display mode. */
 internal fun resolvePerformanceDisplayMode(
     modes: List<PerformanceDisplayMode>,
     currentModeId: Int?,
@@ -138,10 +109,7 @@ fun Display?.supportedPerformanceRefreshRates(): List<Int> {
     return listOf(fallback)
 }
 
-/**
- * The display mode to request for [preferred], or null when this
- * display reports no usable mode at its current resolution.
- */
+/** The display mode to request for [preferred], or null when this display reports no usable mode at its current resolution. */
 internal fun Display?.resolvePerformanceDisplayMode(
     preferred: Int,
 ): ResolvedPerformanceDisplayMode? = resolvePerformanceDisplayMode(

@@ -281,9 +281,8 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                     prepareVersionAlignment(sourceSong, targetSong, startPosition)
                 else -> Unit
             }
-            // Musical position in the target cut, extrapolated outside
-            // shared stretches; negative while the target has no
-            // content for the source position yet.
+            // Musical position in the target cut, extrapolated outside shared
+            // stretches; negative while the target has no content for the source
             fun musicalPosition(pos: Long): Long =
                 officialMap?.mapMusical(pos)
                     ?: pos + alignmentCorrection.effectiveOffsetMs
@@ -299,12 +298,7 @@ internal fun PlaybackService.smoothSwapCurrentTrackVersion(
                         alignmentCorrection.effectiveOffsetMs,
                     )
 
-            /**
-             * Holds the swap on the Audio master clock until the target
-             * content begins (instrumental intro or exhausted gap), so
-             * the shared stretch never starts early. False when the
-             * queue moved on while holding.
-             */
+            /** Holds the swap on the Audio master clock until the target content begins (instrumental intro or exhausted gap). */
             suspend fun awaitMusicalBoundary(): Boolean {
                 var recorded = false
                 while (isActive) {

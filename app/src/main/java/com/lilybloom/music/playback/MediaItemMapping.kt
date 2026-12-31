@@ -32,9 +32,8 @@ fun MediaItem.toSong() = Song(
     videoId = mediaId,
     title = mediaMetadata.title?.toString().orEmpty(),
     artist = mediaMetadata.artist?.toString().orEmpty(),
-    // The stated thumbnail travels in extras: artworkUri is the
-    // notification picture (a video still for video rows), and reading
-    // it back would overwrite declared Audio artwork with that still.
+    // The stated thumbnail travels in extras: artworkUri is the notification picture (a
+    // video still for video rows).
     thumbnailUrl = mediaMetadata.extras?.getString(EXTRA_THUMBNAIL_URL)
         ?: mediaMetadata.artworkUri?.toString()?.let(CarArtwork::original),
     durationText = mediaMetadata.extras?.getString(EXTRA_DURATION),

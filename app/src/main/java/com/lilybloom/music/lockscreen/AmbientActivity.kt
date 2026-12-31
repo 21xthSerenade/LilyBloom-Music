@@ -219,11 +219,7 @@ class AmbientActivity : Activity() {
         }
     }
 
-    /**
-     * Empty-area gestures: long-press opens the full-screen customizer,
-     * double tap hands the phone back to the keyguard. Buttons consume
-     * their own touches, so neither gesture fires from a control.
-     */
+    /** Empty-area gestures: long-press opens the full-screen customizer, double tap hands the phone back to the keyguard. */
     internal val gestureDetector by lazy {
         GestureDetector(
             this,

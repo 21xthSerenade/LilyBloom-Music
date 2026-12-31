@@ -269,9 +269,8 @@ internal fun PosterScreen(
     var frameRate by frameRateState
     val exportingState = remember { mutableStateOf(false) }
     var exporting by exportingState
-    // The honest note when this device's encoder could not use the
-    // chosen settings and the export stepped down; shown in the
-    // app's own elegant popup, never a stock dialog.
+    // The honest note when this device's encoder could not use the chosen settings and
+    // the export stepped down; shown in the app's own elegant popup.
     val exportFallbackNoteState = remember { mutableStateOf<String?>(null) }
     var exportFallbackNote by exportFallbackNoteState
     val exportProgressState = remember { mutableIntStateOf(0) }

@@ -190,9 +190,7 @@ export function applyControl(room, member, action, frame) {
     }
     case "voteSkip": {
       if (!playback.track) return [false, "no_track", "Nothing is playing."];
-      // A vote cast on the previous song can arrive after the skip it
-      // helped cause. Counting it on the new song revives the vote UI
-      // there, so a vote bound to another track is dropped quietly.
+      // A vote cast on the previous song can arrive after the skip it helped cause.
       if (frame.videoId !== playback.track.videoId) {
         return [true, null, null, true];
       }

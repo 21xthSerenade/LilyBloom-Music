@@ -87,8 +87,7 @@ internal fun LyricVideoCardStyleTab(
                 saved = false
             },
         )
-        // How the code camera travels, under the
-        // language: persisted, and the one value
+        // How the code camera travels, under the language: persisted, and the one value
         // preview and export both read.
         SectionLabel(
             stringResource(R.string.lyric_video_code_camera),

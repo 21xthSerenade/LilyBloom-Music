@@ -61,11 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Changing one playlist's cover: pick from the gallery, move and zoom inside
- * a square frame, save to this device only — or take the custom cover off and
- * go back to the default artwork.
- */
+/** Changing one playlist's cover: pick from the gallery, move and zoom inside a square frame. */
 @Composable
 fun PlaylistCoverFlow(
     target: PlaylistCoverTarget,

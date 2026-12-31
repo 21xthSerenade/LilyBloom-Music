@@ -1,12 +1,7 @@
 package com.lilybloom.music.download
 
 internal object DownloadSafPath {
-    /** The folders to create under the chosen tree to reach the downloads folder.
-     *
-     * Choosing the SD root, its Music folder or the LilyBloom Music folder
-     * itself all land in the same place; appending Music/LilyBloom Music
-     * blindly nested a second copy inside the last two.
-     */
+    /** The folders to create under the chosen tree to reach the downloads folder. */
     internal fun targetSegments(documentId: String?, displayName: String?): List<String> {
         val path = pathSegments(documentId, displayName)
         return when {

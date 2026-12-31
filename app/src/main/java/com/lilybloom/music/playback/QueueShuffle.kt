@@ -96,11 +96,7 @@ object QueueShuffle {
         return currentCtx.byMediaId[item.mediaId]
     }
 
-    /**
-     * Stamps queue identity as one transaction. A null field clears the
-     * target row's own value instead of letting it leak into the source
-     * entry's identity; defaults keep the item's current values.
-     */
+    /** Stamps queue identity as one transaction. */
     fun withQueueMetadata(
         item: MediaItem,
         newEntryId: String? = item.queueEntryId,

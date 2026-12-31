@@ -55,16 +55,7 @@ import com.lilybloom.music.ui.components.rememberBlurredBackdrop
 import kotlin.math.PI
 import kotlin.math.sin
 
-/**
- * One shine sweep across the laminated skin: 0 at the card's left edge.
- *
- * A sweep belongs to an epoch: the shelf first showing, then each time
- * the row comes to rest: and a card spends each epoch once. The spent
- * epoch is saveable, so a card disposed down the feed and composed again
- * on the way back does not sweep again for the same rest; nor does one
- * composed in the feed's prefetch sweep while it is still out of the
- * window, or while either list is still moving.
- */
+/** One shine sweep across the laminated skin: 0 at the card's left edge. */
 @Composable
 internal fun rememberLaminatedShine(
     index: Int,
@@ -76,9 +67,8 @@ internal fun rememberLaminatedShine(
     val motion = LocalArtworkMotion.current
     val scrolling = LocalArtworkScrolling.current
     var shoneEpoch by rememberSaveable { mutableIntStateOf(-1) }
-    // Every captured input is a key: a card reused at a new index, or
-    // a row/visibility/scrolling source swapped under it, must not
-    // keep judging eligibility by the stale one.
+    // Every captured input is a key: a card reused at a new index, or a
+    // row/visibility/scrolling source swapped under it.
     LaunchedEffect(motion, index, rowState, shineEpoch, visibility, scrolling) {
         if (!motion) {
             shine.snapTo(1f)
@@ -102,9 +92,8 @@ internal fun rememberLaminatedShine(
                 shine.snapTo(0f)
                 shine.animateTo(1f, tween(SHINE_SWEEP_MS, easing = FastOutSlowInEasing))
             } finally {
-                // A new epoch (or motion switching off) cancels the
-                // sweep mid-band; without this the band froze on the
-                // card until some later epoch happened to sweep it.
+                // A new epoch (or motion switching off) cancels the sweep mid-band;
+                // without this the band froze on the card until some later epoch
                 if (shine.value < 1f) {
                     withContext(kotlinx.coroutines.NonCancellable) { shine.snapTo(1f) }
                 }
@@ -125,13 +114,7 @@ private fun rowMostlyVisible(rowState: LazyListState, index: Int): Boolean {
 
 private const val SHINE_SWEEP_MS = 950
 
-/**
- * The laminated skin itself: a clear frame and a faint diagonal reflection,
- * kept as a finished picture, with the shine sweeping in a layer of its
- * own above it. The sweep therefore redraws only its own band: not the
- * reflection and the iridescence beneath it, and not the artwork and
- * caption sharing the card's layer beneath it.
- */
+/** The laminated skin itself: a clear frame and a faint diagonal reflection, kept as a finished picture. */
 @Composable
 internal fun LaminatedGlass(
     shine: State<Float>,
@@ -174,9 +157,8 @@ internal fun LaminatedGlass(
                 .drawWithCache {
                     val w = size.width
                     val h = size.height
-                    // Built once at the card's own origin and carried across
-                    // by translation, rather than rebuilt around the band's
-                    // centre on every frame of the sweep.
+                    // Built once at the card's own origin and carried across by
+                    // translation, rather than rebuilt around the band's centre on
                     val band = Brush.linearGradient(
                         0f to Color.Transparent,
                         0.38f to Color.White.copy(alpha = 0.05f),
@@ -186,9 +168,8 @@ internal fun LaminatedGlass(
                         start = Offset(-0.5f * w, h),
                         end = Offset(0.5f * w, 0f),
                     )
-                    // The frames ride in this layer, above the band as they
-                    // were drawn before; two stroked outlines are the cheap
-                    // part of a sweep frame, the full-card gradients are not.
+                    // The frames ride in this layer, above the band as they were drawn
+                    // before; two stroked outlines are the cheap part of a sweep frame.
                     val outerInset = 0.75.dp.toPx()
                     val outerSize = Size(w - 1.5.dp.toPx(), h - 1.5.dp.toPx())
                     val outerCorner = CornerRadius(outerCornerRadius.toPx())
@@ -253,9 +234,8 @@ internal fun ReleaseArt(url: String?, modifier: Modifier, motion: CardMotionSour
     // recomposition of the card around them.
     val backdropUrl = remember(url) { url.croppedAt(BACKDROP_SOURCE_PX) }
     val coverUrl = remember(url) { url.croppedAt(HEADER_ART_PX) }
-    // Once the clip covers the still outright, the still and its offscreen
-    // fade mask leave the tree instead of compositing at alpha zero under
-    // every video frame; they return, from the image cache, as it leaves.
+    // Once the clip covers the still outright, the still and its offscreen fade mask
+    // leave the tree instead of compositing at alpha zero under every video.
     val stillCovered by remember { derivedStateOf { covered >= 0.999f } }
     Box(modifier.background(Color.Black)) {
         AsyncImage(

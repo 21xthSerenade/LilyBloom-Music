@@ -7,10 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 
-/**
- * Interaction state for the settings/studio LiquidBubbleSlider renderer.
- * This bridge is deliberately separate from ThinSlider and player seek.
- */
+/** Interaction state for the settings/studio LiquidBubbleSlider renderer. */
 @Immutable
 data class LiquidBubbleGlassSliderInteraction(
     val isPressed: Boolean,
@@ -27,10 +24,7 @@ typealias LiquidBubbleGlassSliderRenderer =
 val LocalLiquidBubbleGlassSliderRenderer =
     staticCompositionLocalOf<LiquidBubbleGlassSliderRenderer?> { null }
 
-/**
- * Glass thumb entry point used only by LiquidBubbleSlider.
- * ThinSlider continues to draw its original plain knob directly.
- */
+/** Glass thumb entry point used only by LiquidBubbleSlider. */
 @Composable
 fun LiquidBubbleGlassSliderThumb(
     modifier: Modifier,

@@ -75,12 +75,7 @@ data class StudioPillTab<T>(
     val icon: ImageVector,
 )
 
-/**
- * The editor studios' bottom bar, with the Home bar's full glass:
- * the same [GlassPillMotion] physics, [GlassSelectionPill] lens over
- * page, bar and tab-row backdrops, and flat indicator fallback when
- * glass is off, unsupported, or reduced.
- */
+/** The editor studios' bottom bar, with the Home bar's full glass: the same [GlassPillMotion] physics, [GlassSelectionPill] lens over page. */
 @Composable
 fun <T> StudioPillTabs(
     tabs: List<StudioPillTab<T>>,

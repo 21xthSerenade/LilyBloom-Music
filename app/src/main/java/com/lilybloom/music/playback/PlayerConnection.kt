@@ -18,11 +18,7 @@ import androidx.media3.session.SessionToken
 import com.lilybloom.music.data.model.QueueTier
 import com.lilybloom.music.data.model.Song
 
-/**
- * Duration reads: every tick until this song's own duration has settled,
- * then once a second. A positive value left by the previous song is not
- * settled, so a track change never waits out the slow cadence.
- */
+/** Duration reads: every tick until this song's own duration has settled, then once a second. */
 internal fun shouldReadDuration(tick: Int, durationMs: Long, settledForSong: Boolean): Boolean =
     durationMs <= 0L || !settledForSong || tick % 10 == 0
 

@@ -94,12 +94,7 @@ object AppUpdateChecker {
     @Volatile
     private var downloadCancelled = false
 
-    /**
-     * Check GitHub for a newer release. The prompt is published from the
-     * release body first so a slow or missing localized-notes asset can
-     * never delay it; when the asset arrives, the notes swap to the app
-     * language, then the system language, then English.
-     */
+    /** Check GitHub for a newer release. */
     suspend fun check(context: Context? = null) = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder().url(LATEST_RELEASE_URL).build()
@@ -150,12 +145,7 @@ object AppUpdateChecker {
         return listOf(java.util.Locale.getDefault().toLanguageTag())
     }
 
-    /**
-     * Localized notes from the release asset, cached per version. Any
-     * failure (missing asset, malformed JSON, network error) returns the
-     * cached copy for this version when there is one, else null so the
-     * release-body notes already shown stay in place.
-     */
+    /** Localized notes from the release asset, cached per version. */
     private fun fetchLocalizedNotes(
         context: Context?,
         version: String,

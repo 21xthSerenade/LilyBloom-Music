@@ -33,18 +33,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.concurrent.TimeUnit
 
-/**
- * Listen together: one party room with a server-set member limit with shared playback and chat.
- *
- * Chat and activity state lives in [PartyChatStore], identity and kick-block
- * state in [PartyIdentityStore], and the pure server and health rules in
- * ListenTogetherServerState.kt, party lifecycle in
- * ListenTogetherParty.kt, playback and chat controls in
- * ListenTogetherControls.kt, and the socket loop and frame handling in
- * ListenTogetherSocket.kt, as extensions over the session state held
- * here. The nested public types stay nested because callers name
- * them as ListenTogether.State and friends.
- */
+/** Listen together: one party room with a server-set member limit with shared playback and chat. */
 object ListenTogether {
 
     enum class Connection { OFFLINE, CONNECTING, LIVE }

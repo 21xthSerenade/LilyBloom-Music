@@ -339,8 +339,6 @@ internal fun GlassStageBase(
         val landscapeCover = isLandscapePhoto(bitmap)
         if (!landscapeCover) {
             // Portrait only: blurred fill covers the leftover sides.
-            // Cleaned background when depth is on: the original here
-            // leaves a blurred subject ghost around the sharp photo.
             Image(
                 bitmap = (if (depthOn) photo.cutout?.background ?: bitmap else bitmap)
                     .asImageBitmap(),
@@ -454,13 +452,7 @@ internal fun GlassStageBase(
     }
 }
 
-/**
- * One material family for every Glass Stage panel and the pills nested
- * in it, whichever photo is behind: dark theme clear dark glass, light
- * theme white frost, same blur, no dispersion. A nested pill takes a
- * stronger tint of the same family so it separates without inverting.
- * Without blur the tint goes near-opaque so ink stays readable.
- */
+/** One material family for every Glass Stage panel and the pills nested in it, whichever photo is behind: dark theme clear dark glass. */
 @Composable
 internal fun Modifier.glassStageSurface(
     style: GlassStageStyle,
@@ -524,8 +516,5 @@ internal fun glassStageSheetInk(): Color = when {
     else -> Color.White
 }
 
-/**
- * Isolated artwork media: Audio/Video fetching, loading and rendering live
- * here only. Timer, lyrics, progress, volume and playback state stay outside.
- */
+/** Isolated artwork media: Audio/Video fetching, loading and rendering live here only. */
 /** Audio/Video choice: 48 dp touch, compact visual label. */

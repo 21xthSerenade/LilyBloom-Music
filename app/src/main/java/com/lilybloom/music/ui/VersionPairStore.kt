@@ -8,10 +8,7 @@ import com.lilybloom.music.data.model.VersionTimeMap
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-/**
- * Durable logical identity of one Audio/Video pair. Only plain row data is
- * kept, never a player, surface, or other transient resource.
- */
+/** Durable logical identity of one Audio/Video pair. */
 data class VersionPairState(
     val original: Song,
     val counterpartId: String,
@@ -39,9 +36,8 @@ private fun decodeField(value: String): String? =
 fun encodeVersionPair(state: VersionPairState): String {
     val song = state.original
     val fields = linkedMapOf(
-        // Pair identity is bound to the matcher version: older
-        // persisted pairs revalidate instead of resurrecting a pick
-        // made under stale rules.
+        // Pair identity is bound to the matcher version: older persisted pairs
+        // revalidate instead of resurrecting a pick made under stale rules.
         "v" to VIDEO_MATCHER_VERSION.toString(),
         "generation" to state.generation.toString(),
         "counterpartId" to state.counterpartId,
@@ -115,10 +111,7 @@ fun decodeVersionPair(text: String?): VersionPairState? {
     )
 }
 
-/**
- * Timeline mapping for lyrics fetched for [lyricDocumentId] while
- * [playingId] plays. Pair identity alone never proves alignment.
- */
+/** Timeline mapping for lyrics fetched for [lyricDocumentId] while [playingId] plays. */
 fun lyricTimelineMapping(
     playingId: String,
     lyricDocumentId: String,

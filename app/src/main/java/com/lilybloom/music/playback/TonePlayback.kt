@@ -45,28 +45,13 @@ fun soundEffectsActiveNow(): Boolean = soundEffectsActive(
     room = AppSettings.soundRoom.value,
 )
 
-/**
- * Whether sheet effects are holding bit-perfect output paused.
- *
- * The listener's bit-perfect setting itself is never touched: effects
- * route around the exclusive output while they are on, and the moment
- * they return to original the exclusive output is eligible again. In a
- * Listen Together party the effects do not apply at all, so they do not
- * pause bit-perfect there either.
- */
+/** Whether sheet effects are holding bit-perfect output paused. */
 fun bitPerfectPausedBySoundEffects(): Boolean =
     AppSettings.bitPerfectMode.value != BitPerfectMode.OFF &&
         !ListenTogether.state.value.inParty &&
         soundEffectsActiveNow()
 
-/**
- * Sets this player's speed to [baseSpeed] with the Tone tab stacked on top.
- *
- * The sheet's pitch stacks on the Tone tab's pitch. In a Listen Together
- * party neither the sheet's speed (which [baseSpeed] carries) nor its
- * pitch applies: the party clock is the host's, and a local rate would
- * drift away from it. The Tone tab keeps its existing behaviour there.
- */
+/** Sets this player's speed to [baseSpeed] with the Tone tab stacked on top. */
 @UnstableApi
 fun ExoPlayer.setToneAwareSpeed(baseSpeed: Float) {
     val (speedFactor, tonePitch) = currentToneFactors()

@@ -21,11 +21,7 @@ data class QueueFingerprint(
 /** True while the live queue is still the one the swap was prepared against. */
 fun QueueFingerprint.matches(current: QueueFingerprint): Boolean = this == current
 
-/**
- * O(1) anchor for poll loops: count, position, repeat, and the current row.
- * A queue edit elsewhere is still caught by the full [matches] check at
- * every commit point, without rebuilding an O(queue) fingerprint per tick.
- */
+/** O(1) anchor for poll loops: count, position, repeat, and the current row. */
 fun QueueFingerprint.matchesAnchor(
     mediaItemCount: Int,
     currentIndex: Int,
@@ -63,11 +59,7 @@ fun shouldClearVersionSwapUiState(generation: Int, currentGeneration: Int): Bool
 fun shouldPublishSwapRejection(generation: Int, currentGeneration: Int): Boolean =
     generation == currentGeneration
 
-/**
- * Whether alignment may hold a swap. A first Video swap with no measured
- * offset and no official map never waits: it lands at once and the
- * measurement runs in the background for the next swap.
- */
+/** Whether alignment may hold a swap. */
 fun versionAlignmentBlocksSwap(
     toVideo: Boolean,
     smartAlignment: Boolean,
@@ -76,13 +68,7 @@ fun versionAlignmentBlocksSwap(
 ): Boolean =
     smartAlignment && !hasOfficialMap && !(toVideo && !hasCachedOffset)
 
-/**
- * One swap's alignment bookkeeping, confined to the main thread: the
- * offset the swap landed with, and the measured offset whenever the
- * eager/background measurement finishes. A measurement that lands
- * before commit is read through [effectiveOffsetMs] by the pending
- * swap; one that lands after commit corrects the active deck.
- */
+/** One swap's alignment bookkeeping, confined to the main thread: the offset the swap landed with. */
 class AlignmentCorrectionState {
     var measuredOffsetMs: Long? = null
     var appliedOffsetMs: Long? = null
@@ -95,12 +81,7 @@ class AlignmentCorrectionState {
 /** Below this, a late measurement is not worth an audible seek. */
 const val ALIGNMENT_CORRECTION_MIN_MS = 120L
 
-/**
- * Where the active deck must seek when a measurement lands after the
- * swap committed at [appliedOffsetMs], or null when the correction is
- * too small to seek for. A negative result means the target content
- * for the musical position has not begun yet and must be held.
- */
+/** Where the active deck must seek when a measurement lands after the swap committed at [appliedOffsetMs]. */
 fun alignmentCorrectionTargetMs(
     currentPositionMs: Long,
     appliedOffsetMs: Long,
@@ -124,10 +105,7 @@ fun shouldApplyAlignmentCorrection(
         activeMediaId == targetMediaId &&
         !queueEntriesProveMismatch(activeQueueEntryId, targetQueueEntryId)
 
-/**
- * How far the source must advance before a target shifted by
- * [offsetMs] has content for [positionMs]; zero when it can play now.
- */
+/** How far the source must advance before a target shifted by [offsetMs] has content for [positionMs]; zero when it can play now. */
 fun alignmentHoldMs(positionMs: Long, offsetMs: Long): Long =
     (-(positionMs + offsetMs)).coerceAtLeast(0L)
 
@@ -135,14 +113,7 @@ fun alignmentHoldMs(positionMs: Long, offsetMs: Long): Long =
 fun queueEntriesProveMismatch(first: String?, second: String?): Boolean =
     first != null && second != null && first != second
 
-/**
- * The pending swap has landed in playback: the playing row is the target
- * rendition on the same queue entry. Identity is videoId + isVideo +
- * queueEntryId, so a same-id row still in the old rendition, or a
- * duplicate queue entry with the same id and rendition, never settles
- * the pending swap. A null entry on either side proves no mismatch and
- * keeps legacy rows settling on id + rendition.
- */
+/** The pending swap has landed in playback: the playing row is the target rendition on the same queue entry. */
 fun pendingSwapLanded(
     pendingTargetId: String?,
     pendingIsVideo: Boolean?,
@@ -155,10 +126,7 @@ fun pendingSwapLanded(
         pendingIsVideo != null && pendingIsVideo == playingIsVideo &&
         !queueEntriesProveMismatch(pendingQueueEntryId, playingQueueEntryId)
 
-/**
- * A stored original may be returned to only when its rendition is the
- * tapped direction and it belongs to the current queue entry.
- */
+/** A stored original may be returned to only when its rendition is the tapped direction and it belongs to the current queue entry. */
 fun canReturnToOriginal(
     originalIsVideo: Boolean,
     toVideo: Boolean,
@@ -174,17 +142,7 @@ enum class VersionTapAction {
     ClearStalePendingAndProceed,
 }
 
-/**
- * A tap is only "already there" when the playing row and the shown row
- * agree: an optimistic label left by a failed swap must not swallow the
- * retry. A pending target that already landed is cleared, not a block.
- * A pending swap from another queue entry is stale: it is cleared
- * identity-safely and the tap on the playing entry proceeds in the same
- * action, never as a reversal of the old entry. A pending rendition in
- * the opposite direction reverses in one tap even while the resolve is
- * still switching or checking; repeating the pending direction stays
- * blocked so no duplicate request is launched.
- */
+/** A tap is only "already there" when the playing row and the shown row agree: an optimistic label left by a failed swap must not swallow the retry. */
 fun versionTapAction(
     toVideo: Boolean,
     shownIsVideo: Boolean,
@@ -207,10 +165,7 @@ fun versionTapAction(
             pendingTargetId, pendingIsVideo, playingId, playingIsVideo,
             pendingQueueEntryId, playingQueueEntryId,
         ) -> VersionTapAction.ClearLandedAndProceed
-        // The optimistic row can show the pending version before playback
-        // lands it. Tapping back is a reversal, not a blocked repeat:
-        // the first tap cancels the pending swap instead of being
-        // swallowed by the switching/checking guard.
+        // The optimistic row can show the pending version before playback lands it.
         hasPending && pendingIsVideo != null && pendingIsVideo != toVideo ->
             VersionTapAction.ReversePendingAndProceed
         hasPending -> VersionTapAction.Blocked

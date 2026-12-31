@@ -59,17 +59,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
- * The player's bar, on the shared geometry contract ([SliderGeometry]).
- * A non-wavy bar with a thumb wears the plain 18 dp knob: centre travelling
- * 9..width-9, track spanning the same, fill ending at the centre, touch
- * mapping through the same inset. The wavy seek bar and the volume bar have
- * no thumb at all: a full-width track whose fill ends at width * fraction.
- * The wavy bar keeps its slim vertical divider at the fill end, the
- * separator between the wavy played stretch and the flat remainder.
- * Dragging is static either way: track thickness never changes and nothing
- * springs or lags behind the finger.
- */
+/** The player's bar, on the shared geometry contract ([SliderGeometry]). */
 @Composable
 fun ThinSlider(
     value: Float,
@@ -237,9 +227,8 @@ fun ThinSlider(
             } else {
                 size.width * f.coerceIn(0f, 1f)
             }
-            // Fill ends at the centre (knob) or width * fraction (no thumb);
-            // the sheen retracts it toward the track start, and at the
-            // minimum there is no fill at all.
+            // Fill ends at the centre (knob) or width * fraction (no thumb); the sheen
+            // retracts it toward the track start.
             val fillEnd = trackStart + (mapX(fraction) - trackStart) * fillFactor
             if (wavy && !vibrantInactiveOnly) {
                 val track = 3.2.dp.toPx()

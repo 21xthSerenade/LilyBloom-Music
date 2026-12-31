@@ -52,11 +52,7 @@ internal val TopPickShape = RoundedCornerShape(12.dp)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
-/**
- * What the row is showing, card by card: a refresh that swaps any
- * card's identity is a new showing, while the same picks in a new
- * list instance are not.
- */
+/** What the row is showing, card by card: a refresh that swaps any card's identity is a new showing, while the same picks in a new list instance are not. */
 internal fun topPicksContentKey(picks: List<TopPick>): String =
     picks.joinToString(separator = "|") { pick ->
         "${pick.kind}:${pick.title}:${pick.browseId}:${pick.artistBrowseId}:${pick.mood}"
@@ -73,20 +69,16 @@ internal fun TopPicksShelf(
 ) {
     val rowState = rememberLazyListState()
     val hasClip = remember(picks) { mutableStateMapOf<Int, Boolean>() }
-    // Held as state objects and handed to the cards un-read, so the owner
-    // changing or the row coming to rest recomposes no card: each card's
-    // clip and shine ask for themselves. The epoch is saveable, so leaving
-    // the shelf down the feed and coming back is not a new rest.
+    // Held as state objects and handed to the cards un-read, so the owner changing or
+    // the row coming to rest recomposes no card.
     val owner = remember(picks) { mutableIntStateOf(-1) }
     LaunchedEffect(rowState, hasClip) {
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner.intValue = next }
     }
     val shineEpoch = rememberSaveable { mutableIntStateOf(0) }
-    // Refreshed picks are a new showing: without a new epoch, a card
-    // whose index/kind/title survived the refresh kept its spent
-    // epoch and never swept. Keyed on content, so a recomposition or
-    // a return down the feed with the same picks does not re-sweep.
+    // Refreshed picks are a new showing: without a new epoch, a card whose
+    // index/kind/title survived the refresh kept its spent epoch and never swept.
     val picksKey = remember(picks) { topPicksContentKey(picks) }
     var shownPicksKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(picksKey) {

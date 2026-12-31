@@ -80,11 +80,7 @@ object DuelOutcome {
     }
 }
 
-/**
- * Local-only duel history. Other players' nicknames and small avatar copies are
- * captured from the final room state, so history and share posters keep working
- * after the Cloudflare room expires.
- */
+/** Local-only duel history. */
 object SongGuessDuelHistory {
     private const val MAX_ENTRIES = 50
     private val mutex = Mutex()

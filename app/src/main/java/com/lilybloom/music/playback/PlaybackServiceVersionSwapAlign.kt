@@ -14,11 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Joins the shared single-flight measurement: eager preparation may
- * already be running it, and a tap promotes that same work instead of
- * decoding the heads a second time.
- */
+/** Joins the shared single-flight measurement: eager preparation may already be running it. */
 internal fun PlaybackService.measureVersionAlignmentAsync(
     sourceSong: Song,
     targetSong: Song,
@@ -66,13 +62,7 @@ internal suspend fun PlaybackService.prepareVersionAlignment(
     }
 }
 
-/**
- * Applies a background measurement to the swap that joined it. Before
- * commit the pending swap reads the offset through [state]; after
- * commit the active deck is seeked by the correction, or held paused
- * when the musical target has not begun yet. Failure keeps the best
- * estimate silently: diagnostics only, never a toast.
- */
+/** Applies a background measurement to the swap that joined it. */
 internal fun PlaybackService.watchAlignmentCorrection(
     deferred: Deferred<Long?>,
     state: AlignmentCorrectionState,
@@ -141,9 +131,8 @@ internal fun PlaybackService.watchAlignmentCorrection(
             return@launch
         }
         if (target < -1_000L) {
-            // The swap landed before the target content begins: hold it
-            // at its first frame until the musical boundary, instead of
-            // playing the shared stretch early.
+            // The swap landed before the target content begins: hold it at its first
+            // frame until the musical boundary, instead of playing the shared stretch
             val holdMs = -target
             val wasPlaying = active.playWhenReady
             active.seekTo(active.currentMediaItemIndex, 0L)

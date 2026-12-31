@@ -60,11 +60,7 @@ import com.lilybloom.music.data.listentogether.PartyActivity
 import com.lilybloom.music.data.listentogether.PartyChatMessage
 import kotlinx.coroutines.delay
 
-/**
- * Activity line that bursts into particles and disappears once stale.
- * [holdUntilMs] keeps a vote notice up until the vote timer ends; other
- * activity bursts after 3 seconds.
- */
+/** Activity line that bursts into particles and disappears once stale. */
 @Composable
 internal fun PartyActivityLine(
     activity: PartyActivity,
@@ -77,9 +73,8 @@ internal fun PartyActivityLine(
         val goneAtMs = maxOf(activity.atMs + 3_000L, holdUntilMs)
         val wait = (goneAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
         if (wait > 0L) {
-            // The vote end can land after the line first composed; a hold
-            // that arrives mid-burst calls the burst off instead of
-            // letting the notice die before the timer does.
+            // The vote end can land after the line first composed; a hold that arrives
+            // mid-burst calls the burst off instead of letting the notice die before
             visible = true
             bursting = false
             kotlinx.coroutines.delay(wait)

@@ -291,10 +291,8 @@ internal fun LyricVideoPainter.drawLineRows(
             val wordAlpha = (motionAlpha * alphaScale * 255).roundToInt()
                 .coerceIn(0, 255)
             val inkColour = sample.colorArgb ?: colour
-            // The blur style's unsung tail, blurred in the paint
-            // itself; the radius is capped, because a mask filter
-            // over a whole line at export size is the one motion
-            // cost that is not a handful of multiplies.
+            // The blur style's unsung tail, blurred in the paint itself; the radius is
+            // capped.
             wordPaint.maskFilter = when {
                 sample.blurEm > 0.001f -> blurFilterFor(
                     (drawSize * sample.blurEm).coerceIn(
@@ -450,9 +448,8 @@ internal fun LyricVideoPainter.drawLineRows(
                 )
             }
             if (!scaffold && motion == LyricMotionStyle.Particles && singing) {
-                // Capped, deterministic sparks off the sung word:
-                // the same field in the preview, the export and a
-                // seek back to this moment.
+                // Capped, deterministic sparks off the sung word: the same field in the
+                // preview, the export and a seek back to this moment.
                 val seed = (lineStart / 1000L).toInt() + wordIndex * 131
                 shapePaint.style = Paint.Style.FILL
                 for (particle in lyricMotionParticles(seed, motionPosition - word.startMs, count = if (previewLite) 6 else 18)) {

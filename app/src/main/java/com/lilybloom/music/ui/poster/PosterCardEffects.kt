@@ -205,10 +205,7 @@ internal fun PosterRenderer.drawMatte(
     cardH: Float,
     intensity: Float,
 ) {
-    // The matte finish never moves: only its intensity speaks, and
-    // that in fortieths. Held as an overlay per card size bucket
-    // and blitted, instead of a full-card gradient and two stroked
-    // rims re-rasterised on every preview and export frame.
+    // The matte finish never moves: only its intensity speaks, and that in fortieths.
     val bucketW = ((cardW / 8f).roundToInt() * 8).coerceAtLeast(8)
     val bucketH = ((cardH / 8f).roundToInt() * 8).coerceAtLeast(8)
     val key = listOf<Any?>(bucketW, bucketH, (intensity * 40f).roundToInt())

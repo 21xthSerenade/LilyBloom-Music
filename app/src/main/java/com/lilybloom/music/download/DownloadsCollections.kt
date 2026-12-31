@@ -12,13 +12,7 @@ internal fun Downloads.forget(videoId: String) {
     record(saved = { it - videoId }, meta = { it - videoId })
 }
 
-/**
- * Drop every record naming [uri].
- *
- * One file is recorded under both the id that was asked for and the id that
- * was fetched, so forgetting a single id left the other pointing at a file
- * that no longer exists.
- */
+/** Drop every record naming [uri]. */
 internal fun Downloads.forgetUri(uri: String) {
     record(
         saved = { current -> current.filterValues { it != uri } },

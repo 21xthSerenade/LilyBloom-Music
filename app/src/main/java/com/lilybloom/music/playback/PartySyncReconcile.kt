@@ -51,10 +51,7 @@ internal fun PartySync.reconcile() {
     val track = target.track ?: return
     val exo = player() ?: return
 
-    // The party is the only repeat authority. The local player's persisted
-    // repeat mode must never loop or wrap a party track on its own: party
-    // repeat one/all are performed by advancing the party at the end, so
-    // every member moves together and repeat off really means off.
+    // The party is the only repeat authority.
     if (exo.repeatMode != Player.REPEAT_MODE_OFF) {
         exo.repeatMode = Player.REPEAT_MODE_OFF
     }
@@ -66,9 +63,8 @@ internal fun PartySync.reconcile() {
     if (exo.currentMediaItem?.toSong()?.isDeviceFile() == true) return
 
     if (exo.currentMediaItem?.mediaId != track.videoId) {
-        // Local player already rolled into the next queue track at the end
-        // of the party track: publish that instead of reloading the old
-        // track at its end, which looped the ending.
+        // Local player already rolled into the next queue track at the end of the party
+        // track: publish that instead of reloading the old track at its end.
         val localId = exo.currentMediaItem?.mediaId
         val partyIndex = partyQueueIndexOf(party.queue, party.playback, track.videoId)
         val nextTrack = party.queue.items.getOrNull(partyIndex + 1)
@@ -76,10 +72,7 @@ internal fun PartySync.reconcile() {
         val partyPos = ListenTogether.partyPositionMs() ?: 0L
         val atEnd = duration > 0L && partyPos >= duration - 2_000L
         if (nextTrack != null && localId == nextTrack.videoId && atEnd) {
-            // Rolled into the next track at the end. A locked member keeps
-            // playing it locally and waits for the host to advance the
-            // party; reloading the finished track at its clamped end is
-            // what replayed the ending. The driver publishes the advance.
+            // Rolled into the next track at the end.
             if (!party.controlsLocked && claimEndAdvance(target.seq)) {
                 ListenTogether.setTrack(nextTrack, exo.currentPosition.coerceAtLeast(0L), true)
             }
@@ -88,11 +81,7 @@ internal fun PartySync.reconcile() {
         load(party)
         return
     }
-    // End of track with nowhere local to roll to. The driver advances the
-    // party (next, repeat-all wrap, or repeat-one restart performed as a
-    // party setTrack so members restart together); repeat off at the last
-    // track pauses the party. A locked member just stops locally and
-    // waits for the host instead of seeking back to the clamped end.
+    // End of track with nowhere local to roll to.
     val localDuration = exo.duration.takeIf { it > 0L } ?: track.durationMs ?: 0L
     val atLocalEnd = exo.playbackState == Player.STATE_ENDED ||
         (localDuration > 0L && exo.currentPosition >= localDuration - END_EPSILON_MS &&
@@ -343,9 +332,8 @@ internal fun PartySync.publish() {
                 lastPublishedTrackId == track.videoId &&
                 nowMs - lastPublishedTrackAtMs < FLIP_FLOP_WINDOW_MS
             if (flipFlop) {
-                // Automatic transition bouncing back to a track this
-                // device just published: a loop, not a user skip. Drop
-                // the publish and let reconcile pull us to the party.
+                // Automatic transition bouncing back to a track this device just
+                // published: a loop, not a user skip.
                 Log.w(TAG, "suppressing automatic setTrack flip-flop to ${track.videoId}")
                 reconcileQuietUntilMs = 0L
             } else {

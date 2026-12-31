@@ -4,13 +4,7 @@ import android.content.Context
 import com.lilybloom.music.LilyBloomApplication
 import com.lilybloom.music.data.LocalProfileAvatarPayload
 
-/**
- * Builds the room avatar payload from the main LilyBloom identity.
- *
- * A custom local picture is center-cropped and compressed on-device before it
- * leaves the phone. Without one, the active YouTube/Google profile URL is the
- * fallback; the Worker independently allowlists that host.
- */
+/** Builds the room avatar payload from the main LilyBloom identity. */
 object SongGuessAvatar {
     suspend fun payload(context: Context): GuessAvatarPayload? =
         LocalProfileAvatarPayload.customDataUrl(context)

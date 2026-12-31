@@ -115,10 +115,8 @@ internal fun PosterRenderer.drawPersonLayer(
     blendAmount: Float,
 ) {
     val centerX = frame.centerX()
-    // The blend walks pixels, so it runs at the height on screen,
-    // never at the cut-out's full held resolution: the preview copy
-    // is small and quick, the export copy is made at export height
-    // on a background thread and keeps its detail.
+    // The blend walks pixels, so it runs at the height on screen, never at the cut-
+    // out's full held resolution: the preview copy is small and quick.
     val targetHeight = ((frame.height() / 64f).roundToInt() * 64)
         .coerceIn(64, person.height)
     val source = if (blendAmount > 0f) {

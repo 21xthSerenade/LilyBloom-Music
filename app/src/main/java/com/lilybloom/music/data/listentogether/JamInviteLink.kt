@@ -65,9 +65,8 @@ object JamInviteLink {
         if (scheme == "https") {
             val match = INVITE_PATH.matchEntire(uri.path.orEmpty()) ?: return null
             val code = match.groupValues[1].uppercase(java.util.Locale.ROOT)
-            // Invite QR codes for a self-hosted party point at that
-            // server's own /invite/<CODE> page. The caller still asks
-            // before switching servers, exactly as for a tapped link.
+            // Invite QR codes for a self-hosted party point at that server's own
+            // /invite/<CODE> page.
             val inviteServer = server ?: if (host == HOST) {
                 null
             } else {

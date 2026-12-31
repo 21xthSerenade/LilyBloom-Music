@@ -148,9 +148,7 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
     /** Coil's own transport, separate from [Http][com.lilybloom.music.data.Http]'s. */
     private val coilHttpClient: OkHttpClient by lazy {
         Http.transportClient.newBuilder()
-            // A cover that cannot land in 15s on a weak signal is not
-            // coming; fail it so the retry budget and the slot move on
-            // instead of one stalled thumbnail holding the gate.
+            // A cover that cannot land in 15s on a weak signal is not coming.
             .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
             .dispatcher(
                 okhttp3.Dispatcher().apply {
@@ -175,9 +173,8 @@ class LilyBloomApplication : Application(), SingletonImageLoader.Factory, Config
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components {
-                // Fallback and retry sit outside the gate: their waits and
-                // second attempts must not hold a load permit, or a few
-                // failing covers stall every other thumbnail behind them.
+                // Fallback and retry sit outside the gate: their waits and second
+                // attempts must not hold a load permit.
                 add(com.lilybloom.music.data.ArtworkTelemetryInterceptor())
                 add(YouTubeThumbnailFallback())
                 add(ThumbnailRetry())

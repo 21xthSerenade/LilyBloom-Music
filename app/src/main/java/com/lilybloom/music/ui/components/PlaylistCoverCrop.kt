@@ -34,12 +34,7 @@ internal const val COVER_DECODE_MAX_SIDE = 2048
 /** The square a cover is saved at, at most. */
 internal const val COVER_SAVE_MAX_SIDE = 1024
 
-/**
- * The square crop frame: the photo fills it (cover fit), one finger moves it,
- * two fingers zoom about their centroid, and the photo's edges never enter
- * the frame. [transform] is hoisted so the save button reads the same value
- * the frame draws; null means "centred, unzoomed" until the frame is sized.
- */
+/** The square crop frame: the photo fills it (cover fit), one finger moves it, two fingers zoom about their centroid. */
 @Composable
 internal fun CoverCropFrame(
     bitmap: Bitmap,

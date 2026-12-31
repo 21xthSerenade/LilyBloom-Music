@@ -47,13 +47,7 @@ internal fun MainViewModel.lyricTimelineMappingForImpl(playingId: String): Lyric
     )
 }
 
-/**
- * Called as the playing track changes; cheap no-op when already loaded.
- * True only when this ask owns the held lyrics now (loaded, in flight, or
- * kept across an Audio/Video pair), so the caller claims ownership after
- * acceptance, never before. A durationless ask for a new track clears the
- * previous track's lines instead of leaving them under the new title.
- */
+/** Called as the playing track changes; cheap no-op when already loaded. */
 internal fun MainViewModel.loadLyricsImpl(
     videoId: String,
     title: String,
@@ -243,9 +237,8 @@ internal fun MainViewModel.providerFinished(
         when {
             selected == source ->
                 found.copy(lines = result.lines, source = result.source, checked = true)
-            // Show a synced fit as soon as it lands instead of leaving the
-            // strip and panel empty until the whole race settles. Checked
-            // stays false: the settled pick may replace it with a better one.
+            // Show a synced fit as soon as it lands instead of leaving the strip and
+            // panel empty until the whole race settles.
             shouldPublishEarlyLyrics(
                 found.lines, selected, result, currentLyricsRequest?.durationMs ?: 0L,
             ) -> found.copy(lines = result.lines, source = result.source, checked = false)

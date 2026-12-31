@@ -89,8 +89,6 @@ internal fun CrossfadeController.planAutoTransition(player: ExoPlayer) {
 
     if (AppSettings.mixEnabled.value) {
         // Mix wins over Automix and plain crossfade for this transition.
-        // Video on either side is excluded, like Automix; party and karaoke
-        // are already held above.
         val nextIndex = player.nextMediaItemIndex
         if (nextIndex == C.INDEX_UNSET) return
         val currentItem = player.currentMediaItem ?: return

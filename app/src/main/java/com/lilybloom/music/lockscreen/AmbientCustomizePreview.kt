@@ -141,9 +141,8 @@ internal fun AmbientCustomizeView.renderPreview() {
             ViewGroup.LayoutParams.WRAP_CONTENT,
         )
     }
-    // One sample language in every slot: alternating the font
-    // sample with the preview lyric mixed Japanese and English
-    // lines in the same window.
+    // One sample language in every slot: alternating the font sample with the preview
+    // lyric mixed Japanese and English lines in the same window.
     val previewLine =
         context.getString(R.string.dynamic_island_preview_lyric)
     val sample = List(7) { previewLine }
@@ -408,9 +407,8 @@ internal fun AmbientCustomizeView.softened(bitmap: Bitmap, percent: Int): Bitmap
 }
 
 internal fun AmbientCustomizeView.previewTransport(s: AmbientStyle): LinearLayout {
-    // Shrink the row to the preview width instead of letting the
-    // fixed button sizes overlap on narrow phones. The 6dp gaps
-    // between visible buttons are budgeted, never shrunk.
+    // Shrink the row to the preview width instead of letting the fixed button sizes
+    // overlap on narrow phones.
     val ios = AmbientStyleRender.isIos(s)
     val entries = mutableListOf<Pair<Int, Int>?>()
     if (s.showTranslateButton) entries += R.drawable.ic_widget_translate to 32

@@ -304,9 +304,8 @@ internal suspend fun ListenTogether.postImpl(
         setBody(requestBody)
     }
     var response = attempt(body)
-    // Older self-hosted servers cap bodies below a compressed avatar and do
-    // not know avatarDataUrl. Retry once on the same server with only the
-    // Google fallback instead of failing the create/join or switching server.
+    // Older self-hosted servers cap bodies below a compressed avatar and do not know
+    // avatarDataUrl.
     if (!response.status.isSuccess() && body.avatarDataUrl != null &&
         response.status.value in setOf(413, 422)
     ) {

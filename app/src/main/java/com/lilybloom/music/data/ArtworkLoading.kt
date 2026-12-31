@@ -40,18 +40,7 @@ internal object ArtworkPriority {
 internal fun quantizedArtworkPx(drawnPx: Int): Int =
     if (drawnPx <= 0) 0 else ((drawnPx + 31) / 32) * 32
 
-/**
- * The same cover at the size actually drawn, or null to keep [url] as asked.
- *
- * Surfaces ask by fixed rung (a row asks 320px for a 144px slot), so on a
- * weak signal every thumbnail paid for pixels nobody sees, and the same
- * cover was fetched again at each rung it appeared on. The rewrite only
- * ever shrinks a stated size toward the drawn size, quantized so nearby
- * slots share one cache entry; it never upsizes a stated size, so a
- * fallback that already stepped down is left alone. A raw Google URL with
- * no size stated gets the drawn size stated, since the server default
- * there is smaller than the slot and would draw blurred.
- */
+/** The same cover at the size actually drawn, or null to keep [url] as asked. */
 internal fun downsizedArtworkUrl(url: String, drawnPx: Int): String? {
     if (!url.startsWith("http://") && !url.startsWith("https://")) return null
     val quantized = quantizedArtworkPx(drawnPx)
@@ -126,14 +115,7 @@ class ArtworkTelemetryInterceptor : Interceptor {
     }
 }
 
-/**
- * Shrinks a cover request to the pixels its surface draws.
- *
- * Skipped when the size is original or unstated, when the model is local,
- * and when the asked-for copy is already in memory or on disk: refetching
- * a smaller copy of a cover already on the phone would cost the very
- * signal this saves, and Coil decodes the cached copy down to the slot.
- */
+/** Shrinks a cover request to the pixels its surface draws. */
 class ArtworkSizingInterceptor : Interceptor {
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {

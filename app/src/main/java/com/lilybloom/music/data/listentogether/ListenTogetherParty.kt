@@ -346,11 +346,7 @@ internal fun ListenTogether.scheduleProfileSyncImpl() {
     }
 }
 
-/**
- * Reconnect/profile-change sync. Older servers without the avatar endpoint
- * answer 404; that party is remembered so reconnects do not retry forever,
- * and the Google avatar sent at join remains the fallback there.
- */
+/** Reconnect/profile-change sync. */
 internal suspend fun ListenTogether.syncProfileIfChangedImpl() {
     val code = _state.value.code ?: return
     val held = token ?: return

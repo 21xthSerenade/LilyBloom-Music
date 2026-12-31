@@ -103,12 +103,7 @@ object VersionAudioAligner {
     fun isMeasuring(sourceVideoId: String, targetVideoId: String): Boolean =
         measurements[sourceVideoId to targetVideoId]?.isActive == true
 
-    /**
-     * The one measurement for a pair, shared by eager preparation and by
-     * a tap that joins it: callers never start a second decode of the
-     * same heads. Cancelling a caller's wait never cancels the work.
-     * Null means no trustworthy offset; callers keep their best estimate.
-     */
+    /** The one measurement for a pair, shared by eager preparation and by a tap that joins it: callers never start a second decode of the same heads. */
     fun measureAsync(context: Context, sourceSong: Song, targetSong: Song): Deferred<Long?> {
         val sourceId = sourceSong.videoId
         val targetId = targetSong.videoId

@@ -100,12 +100,8 @@ internal fun PartyChat(
         }
         chatCooldownNowMs = System.currentTimeMillis()
     }
-    // Popup windows (message menu, custom emoji dialog, image viewer) take
-    // window focus and hand it back on dismiss; if the composer still holds
-    // focus from an earlier tap, the IME resurrects with it, so reacting or
-    // deleting popped the keyboard up. Every chat action except reply
-    // clears composer focus and hides the keyboard first; reply is the one
-    // action that is typing, so it focuses the composer on purpose.
+    // Popup windows (message menu, custom emoji dialog, image viewer) take window focus
+    // and hand it back on dismiss.
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val composerFocus = remember { FocusRequester() }
@@ -130,11 +126,7 @@ internal fun PartyChat(
         ListenTogether.setChatVisible(true)
         onDispose { ListenTogether.setChatVisible(false) }
     }
-    // A vote notice stays for the whole 30 second vote, not the usual
-    // 3 seconds. The end is remembered past the state resetting it (track
-    // skipped, vote expired) so the line can burst out at expiry instead of
-    // vanishing mid-frame; the dismissed set then keeps it from reviving,
-    // and returning to the tab after expiry finds no live vote to revive.
+    // A vote notice stays for the whole 30 second vote, not the usual 3 seconds.
     val voteEndsAtMs = state.playback.skipVoteEndsAtMs
     var lastVoteEndsAtMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(voteEndsAtMs) {
@@ -475,9 +467,8 @@ internal fun PartyChat(
                         enabled = !muted,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                        // Enter is a newline, never send: the send button is
-                        // the only way out. The field grows to five lines,
-                        // then scrolls inside its own cap.
+                        // Enter is a newline, never send: the send button is the only
+                        // way out.
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Sentences,
                             imeAction = ImeAction.Default,

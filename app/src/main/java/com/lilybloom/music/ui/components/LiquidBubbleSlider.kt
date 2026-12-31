@@ -60,12 +60,7 @@ import com.lilybloom.music.ui.components.backdrop.backdrops.rememberCanvasBackdr
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberCombinedBackdrop
 import com.lilybloom.music.ui.components.backdrop.backdrops.rememberLayerBackdrop
 
-/**
- * The studios' one slider, on the shared geometry contract ([SliderGeometry]):
- * an 18 dp thumb whose centre travels 9..width-9. The measured thumb slot and
- * Material3's own touch mapping remain unchanged; only its drawing changes
- * while pressed, through the shared Liquid Glass thumb renderer.
- */
+/** The studios' one slider, on the shared geometry contract ([SliderGeometry]): an 18 dp thumb whose centre travels 9..width-9. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiquidBubbleSlider(
@@ -107,9 +102,8 @@ fun LiquidBubbleSlider(
     val label = bubbleLabel ?: derivedLabel
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val trackBackdrop = rememberLayerBackdrop()
-    // Sibling-safe context floor under the recorded track: the lens
-    // refracts a surface, not transparent void, without sampling the
-    // ancestor page recording.
+    // Sibling-safe context floor under the recorded track: the lens refracts a surface,
+    // not transparent void, without sampling the ancestor page recording.
     val surfaceFloor = surfaceColor
     val floorDraw: DrawScope.() -> Unit = remember(surfaceFloor) {
         { drawRect(surfaceFloor) }

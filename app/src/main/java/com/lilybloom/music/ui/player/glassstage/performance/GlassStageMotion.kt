@@ -257,9 +257,7 @@ internal fun rememberGlassStageTilt(enabled: Boolean, calibrateRequest: Int = 0)
         val orientationAngles = FloatArray(3)
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                // Roll drives horizontal parallax, pitch vertical. In
-                // landscape the device axes swap, so map pitch and roll
-                // onto the screen axes of the current orientation.
+                // Roll drives horizontal parallax, pitch vertical.
                 val (roll, pitch) = if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
                     SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     SensorManager.getOrientation(rotationMatrix, orientationAngles)

@@ -133,17 +133,11 @@ internal fun SettingsSystemDataSections(
                 },
             )
         }
-        // Always visible: hiding the rate until the toggle is on made
-        // the dependency invisible. Disabled with its reason stated
-        // while high performance is off, so the battery choice stays
-        // the toggle and the rate is never a silent no-op.
+        // Always visible: hiding the rate until the toggle is on made the dependency
+        // invisible.
         val refreshRateTitle = stringResource(R.string.refresh_rate)
-        // Requested and actual are different numbers: the panel can
-        // already sit at its native rate while the app renders slower,
-        // or Android can cap the request below what was selected.
-        // Read the live display mode so the row shows both, plus the
-        // panel maximum at this resolution, instead of implying the
-        // selected number is what the screen is doing.
+        // Requested and actual are different numbers: the panel can already sit at its
+        // native rate while the app renders slower.
         val settingsView = LocalView.current
         var actualRefreshRate by remember(settingsView) {
             mutableIntStateOf(
@@ -175,9 +169,8 @@ internal fun SettingsSystemDataSections(
                 override fun onDisplayAdded(displayId: Int) = Unit
                 override fun onDisplayRemoved(displayId: Int) = Unit
                 override fun onDisplayChanged(displayId: Int) {
-                    // Any change: the view may have moved displays, in
-                    // which case filtering on its old display id would
-                    // leave the row showing that display's rate.
+                    // Any change: the view may have moved displays, in which case
+                    // filtering on its old display id would leave the row showing that
                     refreshActual()
                 }
             }

@@ -66,12 +66,7 @@ object AmbientStyleRender {
             (28 * style.scale(style.edgePaddingPercent)).toInt()
         }
 
-    /**
-     * Bottom padding from the navigation-bar inset read ignoring
-     * visibility, so hiding the bars never moves the card: button
-     * navigation clears its bar by 10dp, gesture navigation keeps
-     * at least 16dp under the iOS card.
-     */
+    /** Bottom padding from the navigation-bar inset read ignoring visibility, so hiding the bars never moves the card. */
     fun bottomPaddingDp(style: AmbientStyle, navInsetDp: Int): Int =
         if (isIos(style)) {
             if (navInsetDp >= BUTTON_NAV_MIN_DP) {
@@ -247,9 +242,8 @@ object AmbientStyleRender {
             AmbientTextEffect.NONE -> view.setShadowLayer(0f, 0f, 0f, 0)
             AmbientTextEffect.SHADOW ->
                 view.setShadowLayer(radius, 0f, 2f, 0x59000000)
-            // A 1.8x radius at 85% accent turned white lyrics into an
-            // unreadable halo over bright artwork; keep the glow a
-            // tint around the glyphs, not a fog over them.
+            // A 1.8x radius at 85% accent turned white lyrics into an unreadable halo
+            // over bright artwork; keep the glow a tint around the glyphs.
             AmbientTextEffect.GLOW -> view.setShadowLayer(
                 radius * 1.15f, 0f, 0f, withAlpha(style.accentColorArgb, 0.5f),
             )
@@ -273,13 +267,7 @@ object AmbientStyleRender {
             AmbientStyle.MIN_PERCENT, AmbientStyle.MAX_PERCENT,
         ) * 0.12f).toInt().coerceIn(3, 15)
 
-    /**
-     * The cover blurred smooth. Downscale alone is not blur: the
-     * old path shrank the cover and scaled it back up, so the
-     * bilinear facets of the tiny grid showed as pixel blocks.
-     * Three box passes at working size approximate a Gaussian;
-     * the filtered upscale then has no grid left to reveal.
-     */
+    /** The cover blurred smooth. */
     fun softenedArtwork(bitmap: Bitmap, percent: Int): Bitmap {
         return runCatching {
             val source = if (bitmap.config == Bitmap.Config.HARDWARE) {
@@ -384,11 +372,7 @@ object AmbientStyleRender {
     private const val BLUR_TARGET_PX = 768
     private const val BLUR_PASSES = 3
 
-    /**
-     * Transport button scale so the row fits [availablePx] without
-     * overlap. The fixed gaps between visible buttons are budgeted
-     * first; only the buttons themselves shrink.
-     */
+    /** Transport button scale so the row fits [availablePx] without overlap. */
     fun fittedTransportScale(
         availablePx: Int,
         designPx: Int,
@@ -438,11 +422,7 @@ object AmbientStyleRender {
             gradient.colors.toIntArray(),
         )
 
-    /**
-     * Liquid glass for the song card: a translucent white-to-clear
-     * gradient with a soft dark foot and a bright hairline edge, so
-     * the artwork shows through instead of a dark bordered box.
-     */
+    /** Liquid glass for the song card: a translucent white-to-clear gradient with a soft dark foot and a bright hairline edge. */
     fun glassDrawable(
         context: Context,
         style: AmbientStyle,

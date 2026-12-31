@@ -10,9 +10,7 @@ export const CHAT_RATE = 5;
 export const CHAT_COOLDOWN_MS = 5000;
 export const CHAT_HISTORY_LIMIT = 300;
 export const MAX_UPCOMING_QUEUE = 25;
-// Zero means no member limit. The official LilyBloom deployment sets
-// PARTY_MAX_MEMBERS=30 in wrangler.jsonc; a self-hosted copy that leaves it
-// unset is unlimited, and its operator may set any positive cap instead.
+// Zero means no member limit.
 export function partyMaxMembers(env) {
   const raw = env?.PARTY_MAX_MEMBERS;
   if (raw == null || raw === "") return 0;

@@ -61,13 +61,7 @@ import com.lilybloom.music.ui.components.trackColumnWidth
 import com.lilybloom.music.ui.player.PlayerSettings
 import kotlin.math.abs
 
-/**
- * The three Home sections with an identity of their own, distinct from the
- * hero carousel and the laminated Continue Listening pyramid: Find Your Mood
- * as aurora tiles, New albums & singles as a vinyl shelf, and Listen again
- * as compact memory rows. Everything here is static or scroll-driven only:
- * no infinite animation, so reduce-motion and a still feed cost nothing.
- */
+/** The three Home sections with an identity of their own, distinct from the hero carousel and the laminated Continue Listening pyramid. */
 
 /** Aurora wash behind a mood emblem: the mood's own colours, blurred into ribbons. */
 @Composable
@@ -203,9 +197,7 @@ private fun VinylShelfItem(
             .contextClick(onLongPress),
     ) {
         Box(Modifier.width(VINYL_ITEM_WIDTH).height(VINYL_COVER)) {
-            // The disc, tucked behind the cover with its edge showing. Scroll
-            // turns it and slides the peek; read in the layer phase only, so
-            // scrolling recomposes nothing.
+            // The disc, tucked behind the cover with its edge showing.
             Canvas(
                 Modifier
                     .align(Alignment.CenterStart)

@@ -11,14 +11,7 @@ import android.view.animation.LinearInterpolator
 import android.widget.ProgressBar
 import com.lilybloom.music.ui.player.SliderGeometry
 
-/**
- * The ambient progress bar. On the iOS layout the played stretch is
- * a travelling sine wave and the remainder a straight line, with no
- * thumb and the same slim vertical divider at the fill end as every
- * wavy surface; elsewhere it draws the ordinary progress drawable. The
- * phase advances only while [waveActive] and the view is on screen,
- * so a paused song, saver mode or a covered screen holds it still.
- */
+/** The ambient progress bar. */
 internal class AmbientWavyProgress(context: Context) :
     ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal) {
 

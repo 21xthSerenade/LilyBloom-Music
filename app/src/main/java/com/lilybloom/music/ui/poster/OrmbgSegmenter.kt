@@ -24,10 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
-/**
- * ormbg (ISNet) dynamic int8, Apache-2.0. Downloaded once with MI-GAN
- * after user confirmation; verified by size and SHA-256 before use.
- */
+/** ormbg (ISNet) dynamic int8, Apache-2.0. */
 internal object OrmbgSegmenter {
     const val MODEL_BYTES = 44_445_312L
     private const val MODEL_SHA256 =
@@ -171,11 +168,7 @@ internal object OrmbgSegmenter {
         }
     }
 
-    /**
-     * Subject bitmap at photo size: original colours, ormbg alpha.
-     * Preprocess matches the VM proof: reflect-pad square, pixels / 255,
-     * min-max normalized alpha.
-     */
+    /** Subject bitmap at photo size: original colours, ormbg alpha. */
     suspend fun segment(context: Context, photo: Bitmap): Bitmap? =
         workMutex.withLock {
             if (sessionDisabled) return@withLock null
@@ -272,12 +265,7 @@ internal object OrmbgSegmenter {
         }
     }
 
-    /**
-     * Min-max normalization stretches background noise up from zero; on
-     * device that noise read as a faint subject over the whole sky and
-     * the background fill bled across it. Subtract the noise floor,
-     * keep the top of the scale so strong alpha still means strong.
-     */
+    /** Min-max normalization stretches background noise up from zero. */
     internal fun sanitizedAlpha(normalized: Float): Int =
         ((normalized - 12f / 255f) * 255f / 243f).coerceIn(0f, 1f)
             .let { (it * 255f).roundToInt() }

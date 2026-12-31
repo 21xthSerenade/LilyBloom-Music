@@ -169,9 +169,8 @@ internal fun TopPickCard(
             .aspectRatio(TOP_PICK_RATIO)
             .onSizeChanged { cardSize = it }
             .onGloballyPositioned { coordinates ->
-                // Thresholds only, written when they cross: the card's
-                // motion reads them, composition does not, so a scroll
-                // frame that crosses nothing recomposes nothing.
+                // Thresholds only, written when they cross: the card's motion reads
+                // them, composition does not.
                 val bounds = coordinates.boundsInWindow()
                 val root = coordinates.findRootCoordinates().size
                 val overlapWidth = minOf(bounds.right, root.width.toFloat()) -

@@ -61,13 +61,7 @@ import com.lilybloom.music.R
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
-/**
- * Shared QR scanner for Duel and Listen Together.
- *
- * Camera2 failures are reported through [onError] and shown in place;
- * they must never take the app down. Permission is requested only
- * while this composable is on screen.
- */
+/** Shared QR scanner for Duel and Listen Together. */
 @Composable
 fun QrScanner(
     onScanned: (String) -> Unit,

@@ -234,10 +234,7 @@ internal fun glassLyricSubOutcome(
     }
 }
 
-/**
- * Glass Stage's local UI state, retained by the host while Portrait is
- * up. Nothing here is shared with the portrait player.
- */
+/** Glass Stage's local UI state, retained by the host while Portrait is up. */
 /** Word-clock activation of the next line, or null on the last line. */
 internal fun glassNextLyricActivationMs(
     startTimesMs: List<Long>,
@@ -318,11 +315,7 @@ internal data class LyricMeasureKey(
     val subStyle: TextStyle,
 )
 
-/**
- * Original lines with their romanized/translated subline. Equal counts pair
- * by index (duplicate timestamps stay distinct); unequal counts pair by
- * timestamp only, so another document's lines never land by position.
- */
+/** Original lines with their romanized/translated subline. */
 internal fun glassLyricPairs(
     lyrics: List<LyricLine>?,
     subLines: List<LyricLine>?,

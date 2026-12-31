@@ -147,9 +147,8 @@ internal fun StudioRoutesPage(
             seeds = pageRoute.seeds,
             recent = recent,
             library = library,
-            // The studio is full-screen: no room is reserved under it for the tab bar and mini
-            // player, which are not drawn while it is up — that reserved band was the empty block
-            // cutting the export and share buttons off.
+            // The studio is full-screen: no room is reserved under it for the tab bar
+            // and mini player.
             contentPadding = PaddingValues(
                 top = topBarHeight() + 4.dp,
                 bottom = WindowInsets.navigationBars

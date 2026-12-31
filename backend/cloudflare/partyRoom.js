@@ -140,12 +140,7 @@ export class PartyRoom {
     }
   }
 
-  /**
-   * Stores a custom avatar beside, never inside, the room state snapshot.
-   * Re-sending identical bytes is a no-op so reconnect sync does not rotate
-   * the URL or burn the upload budget. A changed upload over budget keeps
-   * the current picture on join/rejoin, and is refused on profile update.
-   */
+  /** Stores a custom avatar beside, never inside, the room state snapshot. */
   async applyAvatar(member, avatar, { initial = false, refuseOverBudget = false } = {}) {
     const now = nowMs();
     if (avatar.kind === "room") {

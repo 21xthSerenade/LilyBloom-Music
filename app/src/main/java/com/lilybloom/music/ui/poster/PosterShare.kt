@@ -43,9 +43,7 @@ internal suspend fun savePosterToGallery(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         }
         val resolver = context.contentResolver
-        // Dated now, explicitly, and the MP4 header boxes restamped to match: the muxer stamps its
-        // file with a fixed old date and the gallery believes the file over the row, filing a
-        // fresh poster export under that old month.
+        // Dated now, explicitly, and the MP4 header boxes restamped to match.
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, name)
             put(MediaStore.Images.Media.MIME_TYPE, result.mimeType)

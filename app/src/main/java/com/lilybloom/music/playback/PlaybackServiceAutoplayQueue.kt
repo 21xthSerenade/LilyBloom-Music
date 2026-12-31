@@ -145,9 +145,8 @@ internal fun PlaybackService.loadAutoplayForCurrentTrack() {
                 return@launch
             }
 
-            // Empty and failed responses used to leave [autoplaySeed] latched to this track,
-            // suppressing every later callback and leaving AutoPlay visibly on with no queue.
-            // While the current item is genuinely the end of the queue, make a delayed fresh
+            // Empty and failed responses used to leave [autoplaySeed] latched to this
+            // track.
             val at = latestPlayer.currentMediaItemIndex
             if (at < 0 || at != latestPlayer.mediaItemCount - 1) return@launch
             if (emptyRefreshesRemaining-- > 0) {

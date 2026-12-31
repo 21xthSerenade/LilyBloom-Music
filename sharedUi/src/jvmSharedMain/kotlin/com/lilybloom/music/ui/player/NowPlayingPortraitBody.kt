@@ -108,9 +108,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
         var dismissBandSpace by dismissBandSpaceState
         var videoControlsShown by remember(song.videoId, song.queueEntryId, videoMode) { mutableStateOf(true) }
         var videoControlTouches by remember(song.videoId, song.queueEntryId, videoMode) { mutableIntStateOf(0) }
-        // The double-tap seek cue: which physical side, how many seconds
-        // gathered while it is up, and the target those taps have reached
-        // (the sampled playhead may not have caught up between taps).
+        // The double-tap seek cue: which physical side, how many seconds gathered while
+        // it is up.
         var seekCueDirection by remember(song.videoId, song.queueEntryId, videoMode) { mutableIntStateOf(0) }
         var seekCueSeconds by remember(song.videoId, song.queueEntryId, videoMode) { mutableIntStateOf(0) }
         var seekCueVisible by remember(song.videoId, song.queueEntryId, videoMode) { mutableStateOf(false) }
@@ -497,11 +496,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                     val videoAspect by PlayerPlatform.host.musicVideoAspect
                         .collectAsStateWithLifecycle()
                     val aspect = videoAspect.coerceIn(1f, 2.4f)
-                    // The aspect-kept video bleeds to both player edges,
-                    // past the gutter and the max-width column the rest of
-                    // the portrait player keeps; its height follows the
-                    // aspect and it stays centred on the artwork square.
-                    // The square-thumbnail setting keeps its square sleeve.
+                    // The aspect-kept video bleeds to both player edges, past the
+                    // gutter and the max-width column the rest of the portrait player
                     val fullBleedWidthPx = playerBounds.width.takeIf { it > 0 } ?: boxWidthPx
                     val screenCentrePx = boxLeftPx + boxWidthPx / 2f
                     val videoLeftPx = (screenCentrePx - fullBleedWidthPx / 2f).roundToInt()
@@ -541,9 +537,8 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                 translationX = swipeSettle.value * (1f - p())
                             },
                     ) {
-                        // Only the picture itself is clipped, to the same
-                        // rounded corners on all four sides; the controls
-                        // and seek cue drawn over it stay unclipped inside.
+                        // Only the picture itself is clipped, to the same rounded
+                        // corners on all four sides; the controls and seek cue drawn
                         if (!videoRendered) {
                             VideoLoadingBackdrop(
                                 Modifier
@@ -575,8 +570,7 @@ internal fun ColumnScope.NowPlayingPortraitBody(state: NowPlayingPortraitState) 
                                             videoControlTouches++
                                         },
                                         // Physical sides, whatever the layout
-                                        // direction: left back, right forward,
-                                        // the middle third does nothing.
+                                        // direction: left back, right forward, the
                                         onDoubleTap = { offset ->
                                             if (!queueOpen && !lyricsOpen && !showVideoQuality) {
                                                 when {

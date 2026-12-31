@@ -170,12 +170,8 @@ fun SettingsScreen(
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
     val highPerformanceMode by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
     val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
-    // The display object outlives its mode: keying on it alone kept
-    // the rates of whatever resolution was current at first
-    // composition, and a view not yet attached has no display at
-    // all, which froze the row at a lone 60 Hz. Recompute on attach
-    // and on every display change, falling back to the default
-    // display until this window has one of its own.
+    // The display object outlives its mode: keying on it alone kept the rates of
+    // whatever resolution was current at first composition.
     val settingsView = LocalView.current
     var displayTick by remember { mutableStateOf(0) }
     DisposableEffect(settingsView) {
@@ -218,9 +214,8 @@ fun SettingsScreen(
             currentDisplay.resolvePerformanceRefreshRate(performanceRefreshRate)
         }
 
-    // The saved rate is not rewritten to the resolved one: opening
-    // Settings on a display that cannot run it (another resolution or
-    // phone) must not erase the user's choice for when it can.
+    // The saved rate is not rewritten to the resolved one: opening Settings on a
+    // display that cannot run it (another resolution or phone) must not erase.
 
     // Scrobbling states
     val lastfmEnabled by AppSettings.lastfmEnabled.collectAsStateWithLifecycle()

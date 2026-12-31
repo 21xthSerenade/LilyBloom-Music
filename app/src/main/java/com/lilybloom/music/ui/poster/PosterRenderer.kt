@@ -98,9 +98,8 @@ internal class PosterRenderer(
     internal var blurredSplitPhotoFor: Bitmap? = null
     internal var blurredSplitPhotoAmount: Float = -1f
     internal var grainTile: Bitmap? = null
-    // The chosen face, resolved once per choice: building a typeface from
-    // an imported file on every frame would stall the preview, and the
-    // export must set type in exactly the face the preview showed.
+    // The chosen face, resolved once per choice: building a typeface from an imported
+    // file on every frame would stall the preview.
     internal var faceKey: Pair<PosterFont, String?>? = null
     internal var faceRegular: Typeface? = null
     internal var faceBold: Typeface? = null

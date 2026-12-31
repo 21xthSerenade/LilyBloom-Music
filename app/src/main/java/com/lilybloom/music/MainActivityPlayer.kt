@@ -69,10 +69,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
-    // Glass Stage and the landscape Classic player are the picture; the
-    // island steps aside on this explicit signal, not the foreground
-    // flag that races rotation and the Glass Stage dialog. Portrait
-    // never suppresses, and leaving the player clears it.
+    // Glass Stage and the landscape Classic player are the picture; the island steps
+    // aside on this explicit signal.
     val islandSuppressed = islandPlayerSuppressed(
         showGlassStage = showGlassStage,
         playerLandscape = windowWidth > windowHeight,
@@ -117,9 +115,7 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
             ?: effective
     }
     val portraitSong = displayedFor(PlayerSurface.Portrait)
-    // Leaving Glass Stage on an unavailable video counterpart lands
-    // here: Portrait restores the original audio cover for that same
-    // queue entry instead of the dark placeholder.
+    // Leaving Glass Stage on an unavailable video counterpart lands here.
     val videoUnavailable by MusicVideoEngine.unavailable.collectAsStateWithLifecycle()
     val displayedSong = portraitSongWithOriginalAudioArtwork(
         displayed = portraitSong,
@@ -265,9 +261,8 @@ internal fun LilyBloomAppState.NowPlayingContent(song: Song) {
         onCycleRepeat = {
             val party = ListenTogether.state.value
             if (party.inParty) {
-                // In a party the repeat button drives the party repeat,
-                // never the persisted local mode, which PartySync holds
-                // off so a track cannot loop behind the room's back.
+                // In a party the repeat button drives the party repeat, never the
+                // persisted local mode.
                 if (!refusedByHost()) {
                     ListenTogether.setRepeat(
                         when (party.playback.repeatMode) {

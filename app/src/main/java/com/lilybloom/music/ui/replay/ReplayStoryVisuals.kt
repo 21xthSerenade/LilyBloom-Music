@@ -167,10 +167,7 @@ internal fun Modifier.storyFloat(
     return graphicsLayer { translationY = drift * amount.toPx() }
 }
 
-/**
- * The living backdrop furniture: the iconic lily and one large supporting
- * icon move to a different corner on every card, with sparkles and confetti.
- */
+/** The living backdrop furniture: the iconic lily and one large supporting icon move to a different corner on every card, with sparkles and confetti. */
 @Composable
 internal fun StoryDecor(index: Int, accent: Color, reduceMotion: Boolean) {
     val lily = LilySpots[index % LilySpots.size]

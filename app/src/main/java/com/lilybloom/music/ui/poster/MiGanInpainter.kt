@@ -25,10 +25,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
-/**
- * MI-GAN 512 Places2 LiteRT fp16, Picsart AI Research, MIT.
- * Model is downloaded once and verified before use.
- */
+/** MI-GAN 512 Places2 LiteRT fp16, Picsart AI Research, MIT. */
 internal object MiGanInpainter {
     const val MODEL_BYTES = 16_312_640L
     private const val MODEL_SHA256 =
@@ -217,9 +214,8 @@ internal object MiGanInpainter {
                     prepared.unionWidth, prepared.unionHeight,
                 )
                 val buffers = TileBuffers(prepared.side)
-                // Overlap blend state over the tile union only: the packed
-                // running average of generated colours and its weight sum.
-                // First-tile-wins left a hard seam where tiles overlapped.
+                // Overlap blend state over the tile union only: the packed running
+                // average of generated colours and its weight sum.
                 val blend = BlendState(prepared)
                 for (tile in prepared.tiles) {
                     currentCoroutineContext().ensureActive()
@@ -344,12 +340,7 @@ internal object MiGanInpainter {
         val unionHeight: Int,
     )
 
-    /**
-     * Running weighted average of generated colours over the tile union.
-     * The weight sum rides in the average's alpha byte (quantized by
-     * [WEIGHT_SCALE], rounded up so a covered pixel never reads as
-     * uncovered): 4 bytes per union pixel instead of 8.
-     */
+    /** Running weighted average of generated colours over the tile union. */
     private class BlendState(prepared: Prepared) {
         val average = IntArray(prepared.unionWidth * prepared.unionHeight)
     }
@@ -369,10 +360,8 @@ internal object MiGanInpainter {
     private fun prepare(photo: Bitmap, subject: Bitmap, alphaSource: String): Prepared? {
         val width = photo.width
         val height = photo.height
-        // Alpha plane as bytes, read in strips: the IntArray version of
-        // this plus its scratch copies held ~38 MB on a 2048x1152 photo
-        // before the model even ran, and an OOM here silently disabled
-        // MI-GAN for the session and left the blur fill in charge.
+        // Alpha plane as bytes, read in strips: the IntArray version of this plus its
+        // scratch copies held ~38 MB on a 2048x1152 photo before the model even ran.
         val alpha = ByteArray(width * height)
         val strip = IntArray(width * minOf(256, height))
         var stripTop = 0
@@ -384,10 +373,7 @@ internal object MiGanInpainter {
             }
             stripTop += rows
         }
-        // Tile placement follows the strong subject only. The hole keeps
-        // the low threshold below, but stray low alpha (petals, cloud
-        // wisps, min-max noise) must not stretch the tile grid over the
-        // whole frame: that tiled generated patches across clean sky.
+        // Tile placement follows the strong subject only.
         var left = width
         var right = -1
         var top = height
@@ -418,20 +404,12 @@ internal object MiGanInpainter {
             left = faintLeft; right = faintRight; top = faintTop; bottom = faintBottom
         }
         if (right < left || bottom < top) return null
-        // Square tiles must cover the whole subject: one centred crop left
-        // subject parts outside it in the background as residue. The side
-        // is capped near the model's 512 input: a full-height tile is
-        // generated at 512 and stretched back, which reads as smeared
-        // tile texture. 896 keeps context and sharpness (VM contact
-        // sheet on the Zenitsu sample: 1152 smeared, 640 ghosted).
+        // Square tiles must cover the whole subject: one centred crop left subject
+        // parts outside it in the background as residue.
         val side = minOf(width, height, MAX_TILE_SIDE)
         val radius = (minOf(width, height) / 48).coerceIn(12, 36)
-        // Hole seed: the strong subject, plus faint alpha near it (thin
-        // hair, petals touching the subject). Faint alpha far from the
-        // subject is sky, cloud and distant petals: seeding the hole
-        // from it dilated into squares across the whole sky (42% of the
-        // Zenitsu sky region in the VM proof) and MI-GAN repainted them
-        // as tile texture. Near-strong keeps the thin edge, drops sky.
+        // Hole seed: the strong subject, plus faint alpha near it (thin hair, petals
+        // touching the subject).
         val strong = ByteArray(alpha.size)
         for (i in alpha.indices) {
             val a = alpha[i].toInt() and 0xFF
@@ -561,12 +539,7 @@ internal object MiGanInpainter {
         }
     }
 
-    /**
-     * Folds one tile's generated colours into the blend average. Weight
-     * ramps down toward tile edges that fall inside the photo, so
-     * overlaps cross-fade instead of switching texture at a seam; edges
-     * on the photo border keep full weight.
-     */
+    /** Folds one tile's generated colours into the blend average. */
     private fun accumulateTile(
         photo: Bitmap,
         prepared: Prepared,
@@ -644,11 +617,7 @@ internal object MiGanInpainter {
         }
     }
 
-    /**
-     * Writes the blended generation over the hole. Full replace inside
-     * the dilated hole, feather only outside it: blending the original
-     * back in at the rim left visible subject residue.
-     */
+    /** Writes the blended generation over the hole. */
     private fun compositeBlend(
         photo: Bitmap,
         prepared: Prepared,
@@ -715,12 +684,7 @@ internal object MiGanInpainter {
         }
     }
 
-    /**
-     * Separable dilation of a byte mask. Sliding-window maximum with a
-     * monotone deque, O(width*height) at any radius: the naive version
-     * rescanned 2*radius+1 taps per pixel per pass, which at radius 48
-     * on a 2048x1152 photo was hundreds of millions of operations.
-     */
+    /** Separable dilation of a byte mask. */
     internal fun dilateMask(
         alpha: ByteArray,
         horizontal: ByteArray,

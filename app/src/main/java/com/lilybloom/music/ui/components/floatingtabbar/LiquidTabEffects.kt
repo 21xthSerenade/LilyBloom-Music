@@ -38,10 +38,7 @@ private const val LENS_CONTENT_SCALE = 1.2f
 /** How much wider the whole bar gets while held. */
 internal val BAR_PRESS_GROW = 16.dp
 
-/**
- * The layer only the lens can see: every tab in its filled state. Invisible on
- * screen (alpha 0) but recorded into [backdrop], which the pill samples.
- */
+/** The layer only the lens can see: every tab in its filled state. */
 @Composable
 internal fun FilledTabRow(
     tabs: List<FloatingTabBarTab>,
@@ -94,11 +91,7 @@ internal fun Modifier.pressGlow(strength: () -> Float, centerX: () -> Float): Mo
         )
     }
 
-/**
- * Press on the selected tab lifts the pill at once; a horizontal drag anywhere
- * in the row lifts and carries it. Events are watched on the Initial pass, so a
- * drag or a long hold can take the release away from the tab's own click.
- */
+/** Press on the selected tab lifts the pill at once; a horizontal drag anywhere in the row lifts and carries it. */
 internal suspend fun PointerInputScope.liquidPillGestures(
     step: () -> Float,
     selected: () -> Int,

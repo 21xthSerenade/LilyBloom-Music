@@ -136,9 +136,8 @@ internal fun LyricVideoExportSheet(
     var saving by savingState
     var exportJob by exportJobState
     if (exportSheetOpen) {
-        // The elegant sheet, the poster studio's own: rounded top, the
-        // app's surface, every export choice (quality, duration, frame
-        // rate) and Save and Share with their progress and cancel.
+        // The elegant sheet, the poster studio's own: rounded top, the app's surface,
+        // every export choice (quality, duration.
         IosBottomSheet(
             onDismiss = { exportSheetOpen = false },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

@@ -113,9 +113,7 @@ internal fun ListenTogether.onFrame(text: String) {
             } ?: return
             if (playback.seq < _state.value.playback.seq) return
             _state.update { current ->
-                // A vote belongs to the song it was cast on. If the
-                // track moved on, any vote fields still riding along
-                // are stale and must not keep the vote UI alive.
+                // A vote belongs to the song it was cast on.
                 val movedOn = playback.track?.videoId != current.playback.track?.videoId
                 val expired = playback.skipVoteEndsAtMs in 1..System.currentTimeMillis()
                 val cleaned = if (movedOn || expired) {

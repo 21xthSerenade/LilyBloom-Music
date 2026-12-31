@@ -4,20 +4,7 @@ import com.lilybloom.music.playback.audio.AudioBlock
 import com.lilybloom.music.playback.audio.FloatAudioProcessor
 import kotlin.math.abs
 
-/**
- * The player sheet's "Ruang": a small Schroeder-style room.
- *
- * Four damped feedback combs into two series allpasses per channel, the
- * classic cheap reverb. It is deliberately modest: wet levels stay low,
- * feedback stays below the point where the tail builds up, and the wet
- * mix glides between rooms instead of stepping, so switching rooms mid
- * track does not click. [SoundRoom.HENING] is a true bypass once the
- * glide settles, and the tail is flushed on seek like every other stage.
- *
- * Mono and multichannel blocks run the same network per channel; the
- * comb lengths are staggered per channel so stereo does not collapse
- * into a single correlated wash.
- */
+/** The player sheet's "Ruang": a small Schroeder-style room. */
 class RoomReverbProcessor : FloatAudioProcessor {
 
     @Volatile

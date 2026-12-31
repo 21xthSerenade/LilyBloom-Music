@@ -5,11 +5,7 @@ import com.lilybloom.music.data.lyrics.LyricsSource
 import com.lilybloom.music.data.model.HomeLayout
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/**
- * The appearance, lyrics, library, account and Automix flows behind
- * [AppSettings], which re-exposes each one as a getter so callers keep
- * naming AppSettings. The flows themselves are the same instances.
- */
+/** The appearance, lyrics, library, account and Automix flows behind [AppSettings]. */
 internal object AppSettingsState {
 
     /** Swiping a song row plays it next instead of adding it to the end of the queue. */

@@ -38,10 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 internal enum class RoomTab { Chat, Lyrics, Queue, Members }
 
-/**
- * The room as one full screen: song card, info pill, and four tabs whose panels
- * scroll their own contents. The page itself never scrolls.
- */
+/** The room as one full screen: song card, info pill, and four tabs whose panels scroll their own contents. */
 @Composable
 internal fun PartyRoomScreen(
     state: ListenTogether.State,

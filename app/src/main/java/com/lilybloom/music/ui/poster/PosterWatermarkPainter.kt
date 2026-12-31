@@ -35,10 +35,7 @@ internal fun PosterRenderer.drawWatermark(canvas: Canvas, w: Float, h: Float) {
     val padY = textSize * 0.48f
     val pillW = padX * 2f + logoW + gap + textW
     val pillH = logoH + padY * 2f
-    // The shared placement: bottom centre keeps this poster's own
-    // settled bottom, every other template hugs the frame with the
-    // same safe margin in every ratio. Preview and every export
-    // run this renderer, so they place the pill identically.
+    // The shared placement: bottom centre keeps this poster's own settled bottom.
     val (left, top) = watermarkPillOrigin(
         frameWidth = w,
         frameHeight = h,

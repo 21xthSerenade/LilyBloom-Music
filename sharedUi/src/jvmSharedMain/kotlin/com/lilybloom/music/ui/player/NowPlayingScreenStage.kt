@@ -180,9 +180,8 @@ internal fun rememberNowPlayingScreenStage(
         wasSideways = sideways
     }
     val fullscreenInPlace = videoFullscreenInPlace(windowWidth, windowHeight)
-    // A request from another size class never activates, and the effect
-    // retires that exact request so returning cannot revive it. A newer
-    // request made in the current class is kept untouched.
+    // A request from another size class never activates, and the effect retires that
+    // exact request so returning cannot revive it.
     val fullscreenRequested = fullscreenRequest.isCurrent(fullscreenInPlace)
     LaunchedEffect(fullscreenInPlace) {
         val request = fullscreenRequest
@@ -212,9 +211,8 @@ internal fun rememberNowPlayingScreenStage(
         if (fullscreenInPlace) {
             inPlaceFullscreen = true
         } else {
-            // Classic is already landscape: the corner button only flips
-            // the explicit request, and exit stays in Classic. Portrait
-            // asks for landscape and remembers to return upright.
+            // Classic is already landscape: the corner button only flips the explicit
+            // request, and exit stays in Classic.
             fullscreenReturnsPortrait = !sideways
             fullscreenRequest = VideoFullscreenRequest(fullscreenInPlace)
             if (!sideways) screenOrientation.landscape()

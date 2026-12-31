@@ -36,12 +36,7 @@ internal fun PlaybackActions.clearPendingVersion() {
     versionOrigin = null
 }
 
-/**
- * Launches a resolve under the stable owner: the token is taken before
- * launch and the job is attached right after, so a reversal, a newer
- * request, or a track change cancels the coroutine for real. Portrait,
- * Glass Stage, and Song Menu all resolve through here.
- */
+/** Launches a resolve under the stable owner: the token is taken before launch and the job is attached right after, so a reversal, a newer request. */
 internal fun PlaybackActions.launchVersionResolve(
     song: Song,
     toVideo: Boolean,
@@ -60,13 +55,7 @@ internal fun PlaybackActions.launchVersionResolve(
     versionResolveOwner.attach(token, job)
 }
 
-/**
- * Cancels the pending resolve/swap identity-safely: the owner job of
- * the pending entry is cancelled, pending and its optimistic row are
- * cleared, and busy state the resolve held is reset. State owned by a
- * different queue entry is never touched. [keepSong], when given, also
- * cancels a dispatched service swap, keeping that row playing.
- */
+/** Cancels the pending resolve/swap identity-safely: the owner job of the pending entry is cancelled, pending and its optimistic row are cleared. */
 internal fun PlaybackActions.cancelPendingVersionResolve(keepSong: Song? = null) {
     val pendingEntryId = pendingVersionQueueEntryId
     val active = versionResolveOwner.activeRequest()
@@ -385,9 +374,8 @@ internal fun PlaybackActions.selectGlassVersion(
         }
         VersionTapAction.ClearLandedAndProceed -> clearPendingVersion()
         VersionTapAction.ClearStalePendingAndProceed -> {
-            // Pending belongs to the queue entry playback left: cancel
-            // and clear only that entry's state, then evaluate this tap
-            // against the playing entry in the same action.
+            // Pending belongs to the queue entry playback left: cancel and clear only
+            // that entry's state.
             cancelPendingVersionResolve()
         }
         VersionTapAction.ReversePendingAndProceed -> {
@@ -445,9 +433,8 @@ internal fun PlaybackActions.selectGlassVersion(
         optimisticVersionSong = original
         c.swapToVersion(original)
     }
-    // Stored originals are direction-checked: convertedFromVideo holds
-    // the original Video row, convertedFromAudio the original Audio
-    // row. A wrong-direction or other-entry original is never used.
+    // Stored originals are direction-checked: convertedFromVideo holds the original
+    // Video row, convertedFromAudio the original Audio row.
     val videoOriginal = convertedFromVideo?.takeIf { original ->
         toVideo &&
             (convertedAudioId == displayed.videoId ||

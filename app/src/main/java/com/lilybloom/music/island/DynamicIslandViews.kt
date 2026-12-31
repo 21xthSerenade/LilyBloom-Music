@@ -189,9 +189,8 @@ internal class SeekView(context: Context) : View(context) {
         val centreY = height / 2f
         when (style) {
             IslandProgressStyle.THIN, IslandProgressStyle.THICK -> {
-                // Wavy progress wears no thumb: the wave ends at
-                // width * fraction, the flat remainder runs to the end,
-                // and the slim vertical divider separates the two.
+                // Wavy progress wears no thumb: the wave ends at width * fraction, the
+                // flat remainder runs to the end, and the slim vertical divider
                 val stroke = (if (style == IslandProgressStyle.THICK) 4f else 3f) * density
                 val left = stroke / 2f
                 val right = width - stroke / 2f

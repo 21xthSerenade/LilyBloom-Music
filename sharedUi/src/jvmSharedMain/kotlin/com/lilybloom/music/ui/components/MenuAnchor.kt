@@ -73,13 +73,7 @@ object MenuAnchor {
     private const val FRESH_NANOS = 3_000_000_000L
 }
 
-/**
- * Marks this — a ⋮ or ⋯ button — as what a menu hangs off. With [onHold],
- * holding the button opens the menu under the finger (the upstream
- * long-press opening), the drag highlights rows through [MenuAnchor], and
- * releasing picks the highlighted row; the button's own click is swallowed
- * so it cannot reopen the menu after a held pick.
- */
+/** Marks this — a ⋮ or ⋯ button — as what a menu hangs off. */
 @Composable
 fun Modifier.menuAnchor(onHold: (() -> Unit)? = null): Modifier {
     val anchor = remember { AnchorCoordinates() }

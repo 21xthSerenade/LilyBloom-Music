@@ -86,15 +86,7 @@ private val DrawerMaxWidth = 640.dp
 private val AccentGreen = Color(0xFF34C759)
 private const val LyricStepMs = 100
 
-/**
- * The player's "Offset suara & lirik" drawer: sound style, speed, pitch,
- * lyric offset, octave and room, with the equaliser one tap away.
- *
- * Effects never apply inside a Listen Together party; the values stay
- * stored and resume on leaving. The first effect switched on while
- * bit-perfect output is enabled asks first, because bit-perfect pauses
- * (its setting untouched) until every effect is back to original.
- */
+/** The player's "Offset suara & lirik" drawer: sound style, speed, pitch, lyric offset, octave and room, with the equaliser one tap away. */
 @Composable
 internal fun SoundLyricSheet(
     hazeState: HazeState,

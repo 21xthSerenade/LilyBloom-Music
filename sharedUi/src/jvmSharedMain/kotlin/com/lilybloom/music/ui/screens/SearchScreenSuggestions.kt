@@ -119,18 +119,12 @@ private fun SuggestionRow(
             }
         } else {
             // Match the arrow button's full touch target, not only its width.
-            // A width-only spacer made the first row shorter than the ones
-            // below, so its vertical rhythm looked visibly uneven.
             Spacer(Modifier.size(40.dp))
         }
     }
 }
 
-/**
- * Hybrid dropdown shown beneath text suggestions while typing: a horizontal
- * divider, then live media rows (cover art + title + subtitle) that play on
- * tap and open the song menu on long-press.
- */
+/** Hybrid dropdown shown beneath text suggestions while typing: a horizontal divider. */
 internal fun LazyListScope.searchTypeaheadDropdown(
     typeaheadResults: List<SearchResult>,
     onSongClick: (Song) -> Unit,
@@ -183,10 +177,7 @@ internal fun LazyListScope.searchTypeaheadDropdown(
     }
 }
 
-/**
- * A single media row inside the typeahead dropdown: 52dp cover art, title,
- * and artist/album subtitle. Tap plays the track; long-press opens the menu.
- */
+/** A single media row inside the typeahead dropdown: 52dp cover art, title, and artist/album subtitle. */
 @Composable
 private fun TypeaheadSongRow(
     song: Song,

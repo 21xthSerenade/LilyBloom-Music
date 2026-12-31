@@ -49,9 +49,8 @@ internal suspend fun exportPosterMotionPhoto(
         }.getOrNull()
     } ?: return null
     onProgress(8)
-    // The video through the plain video export whole: user clip behind the cards, song or silence,
-    // hardware encoder and all, budgeted from the still's exact size so the whole file lands
-    // inside [MOTION_PHOTO_BUDGET_BYTES].
+    // The video through the plain video export whole: user clip behind the cards, song
+    // or silence, hardware encoder and all.
     var bitrateOverride: Int? = null
     var attempt = 0
     while (true) {

@@ -42,10 +42,7 @@ internal class LyricsTranslationUi(
     val toggleRomanization: () -> Unit,
 )
 
-/**
- * Portrait's local sub-lyrics state, retained by the host while Glass
- * Stage is up. Bound to one lyric document identity and language.
- */
+/** Portrait's local sub-lyrics state, retained by the host while Glass Stage is up. */
 class LyricsTranslationStateHolder {
     // Snapshot state: a bind must recompose readers, never leave a stale
     // unbound capture behind for the toggles to die on.
@@ -97,12 +94,7 @@ class LyricsTranslationStateHolder {
     }
 }
 
-/**
- * What the strip and panel read: the displayed (translated or romanized)
- * lines, falling back to the raw lines when that version is empty, so a
- * ready-but-empty version never blanks lyrics that are already in hand.
- * Raw lines keep their own timestamps; nothing is shifted.
- */
+/** What the strip and panel read: the displayed (translated or romanized) lines, falling back to the raw lines when that version is empty. */
 internal fun displayedLyricsOrRaw(
     displayed: List<LyricLine>,
     raw: List<LyricLine>?,

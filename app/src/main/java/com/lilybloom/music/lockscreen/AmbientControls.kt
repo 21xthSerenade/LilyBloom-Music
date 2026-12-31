@@ -115,11 +115,7 @@ internal fun AmbientPercentSliderRow(
     )
 }
 
-/**
- * An amount slider (blur, dark overlay) shown as an absolute percent:
- * the signed style value -50..50 reads 0..100, so the thumb position
- * and the label agree.
- */
+/** An amount slider (blur, dark overlay) shown as an absolute percent: the signed style value -50..50 reads 0..100. */
 @Composable
 internal fun AmbientAbsolutePercentSliderRow(
     title: String,

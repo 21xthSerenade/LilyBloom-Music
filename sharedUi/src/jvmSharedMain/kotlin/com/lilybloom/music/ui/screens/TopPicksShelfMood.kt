@@ -97,10 +97,7 @@ fun MoodGridPage(
 private val AURORA_MOOD_TILE_WIDTH = 172.dp
 private val AuroraMoodShape = RoundedCornerShape(24.dp)
 
-/**
- * A mood tile. On Home ([aurora]) it is a wide aurora card with its name and
- * line inside; in the Show all grid it stays a square tile, name under it.
- */
+/** A mood tile. On Home ([aurora]) it is a wide aurora card with its name and line inside; in the Show all grid it stays a square tile, name under it. */
 @Composable
 private fun MoodTile(
     mood: TopPickMood,

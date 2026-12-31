@@ -85,9 +85,8 @@ internal class LyricVideoPainter(
             chromeStill = null
         }
 
-    // The blur style's mask filter, kept for the radius it was built
-    // at: rebuilding one per word per frame is allocation the export
-    // does not owe, and neighbouring words share a radius bucket.
+    // The blur style's mask filter, kept for the radius it was built at: rebuilding one
+    // per word per frame is allocation the export does not owe.
     internal var blurFilter: BlurMaskFilter? = null
     internal var blurFilterRadius = -1f
 
@@ -202,10 +201,8 @@ internal class LyricVideoPainter(
     internal var codeCaretY = 0f
     internal var codeCaretRowIndex = -1
 
-    // The watermark's type and mark sizes, settled once: the mark is
-    // pre-rendered for exactly this painter's frame (the 720p preview
-    // painter and the export painter each build their own), so the
-    // geometry below and the bitmap can never disagree.
+    // The watermark's type and mark sizes, settled once: the mark is pre-rendered for
+    // exactly this painter's frame (the 720p preview painter and the export.
     internal val footerTextSize = unit * 0.037f
     internal val footerLogoH = footerTextSize * 1.28f
     internal val footerLogoW = footerLogoH * FOOTER_LOGO_ASPECT

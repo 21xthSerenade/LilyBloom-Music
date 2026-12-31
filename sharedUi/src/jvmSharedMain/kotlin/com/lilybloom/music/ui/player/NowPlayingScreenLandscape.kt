@@ -199,9 +199,8 @@ internal fun NowPlayingLandscape(
     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
     val panelOpen = lyricsOpen || queueOpen
     val panelCloseInteraction = remember { MutableInteractionSource() }
-    // Classic carries the same bottom-center pill as Glass Stage:
-    // resting hidden in Audio and Video until the artwork is tapped,
-    // and held up while a switch is pending so reversal stays one tap.
+    // Classic carries the same bottom-center pill as Glass Stage: resting hidden in
+    // Audio and Video until the artwork is tapped.
     var versionPillShown by remember(song.videoId, song.queueEntryId, videoMode) {
         mutableStateOf(true)
     }
@@ -292,11 +291,8 @@ internal fun NowPlayingLandscape(
                             scaleY = scale
                             translationX = if (t >= 1f) swipeSettle.value else swipeSettle.value * t
                         }
-                        // Panel-close tap only exists while a panel is open,
-                        // as in Portrait: a disabled clickable still consumes
-                        // the down event, which starves the long-press
-                        // detector (it requires an unconsumed down). The
-                        // overlay below is the one tap/long-press owner.
+                        // Panel-close tap only exists while a panel is open, as in
+                        // Portrait: a disabled clickable still consumes the down event.
                         .then(
                             if (panelOpen) {
                                 Modifier.clickable(
@@ -332,9 +328,8 @@ internal fun NowPlayingLandscape(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 if (!panelOpen) {
-                                    // One detector owns tap and long-press:
-                                    // tap toggles the pill, long-press opens
-                                    // the mode sheet.
+                                    // One detector owns tap and long-press: tap toggles
+                                    // the pill, long-press opens the mode sheet.
                                     Box(
                                         Modifier
                                             .fillMaxSize()

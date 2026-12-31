@@ -202,10 +202,8 @@ internal fun rememberSurfaceTailState(
     var showGlassStage by showGlassStageState
     val glassStageDirectState = remember { mutableStateOf(false) }
     var glassStageDirect by glassStageDirectState
-    // The forced player orientation belongs to the player alone:
-    // expanding reapplies the remembered mode, and closing the player
-    // (with Glass Stage not up) hands orientation back to the sensor,
-    // so Classic or Portrait never leaks into the rest of the app.
+    // The forced player orientation belongs to the player alone: expanding reapplies
+    // the remembered mode.
     LaunchedEffect(showNowPlaying) {
         val activity = context.findGlassStageActivity()
         if (showNowPlaying) {

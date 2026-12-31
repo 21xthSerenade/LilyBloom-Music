@@ -27,11 +27,7 @@ import com.lilybloom.music.ui.components.PlainSeekBarThumbDrawable
 import com.lilybloom.music.ui.components.PlainSeekBarTrackDrawable
 import com.lilybloom.music.ui.player.SliderGeometry
 
-/**
- * Ambient's own full-screen customizer: a live preview over tabbed controls.
- * Opened by long-pressing empty space on the ambient screen; every edit
- * persists at once and redraws the preview and the screen behind it.
- */
+/** Ambient's own full-screen customizer: a live preview over tabbed controls. */
 class AmbientCustomizeView(context: Context) : LinearLayout(context) {
 
     /** Fired after every persisted edit so the ambient screen redraws live. */
@@ -119,9 +115,8 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         }
         addView(HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
-            // End padding lives on the scroller, not the row, so the
-            // first and last tabs are never clipped by the screen edge;
-            // the fading edge shows there is more to scroll.
+            // End padding lives on the scroller, not the row, so the first and last
+            // tabs are never clipped by the screen edge.
             clipToPadding = false
             setPadding(dp(16), 0, dp(16), 0)
             isHorizontalFadingEdgeEnabled = true
@@ -141,9 +136,8 @@ class AmbientCustomizeView(context: Context) : LinearLayout(context) {
         }
         addView(contentScroll)
 
-        // Edge-to-edge window: the header and Done button sit below
-        // the status bar (and clear it again when a swipe reveals it
-        // transiently), and the controls clear the navigation bar.
+        // Edge-to-edge window: the header and Done button sit below the status bar (and
+        // clear it again when a swipe reveals it transiently).
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or

@@ -26,9 +26,8 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                 return@toggle
             }
             controller ?: return@toggle
-            // Stored originals are direction-checked: convertedFromVideo
-            // holds the original Video row, convertedFromAudio the
-            // original Audio row, each bound to this queue entry.
+            // Stored originals are direction-checked: convertedFromVideo holds the
+            // original Video row, convertedFromAudio the original Audio row.
             val videoOriginal = convertedFromVideo?.takeIf { original ->
                 (convertedAudioId == song.videoId ||
                     convertedAudioId == versionEffectiveSong.videoId ||
@@ -64,10 +63,8 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
                 // clear only that entry's state, then process this tap.
                 playbackActions.cancelPendingVersionResolve()
             } else if (switchingAudioVersion || hasPending) {
-                // One reversal action is allowed: pending in the opposite
-                // direction with a valid stored original for the way
-                // back. Same-direction pending stays blocked so no
-                // duplicate resolve is launched.
+                // One reversal action is allowed: pending in the opposite direction
+                // with a valid stored original for the way back.
                 val reversalOriginal = if (toVideo) videoOriginal else audioOriginal
                 val canReverse = pendingVersionIsVideo != null &&
                     pendingVersionIsVideo != toVideo && reversalOriginal != null
@@ -134,10 +131,7 @@ internal fun LilyBloomAppState.songMenuToggleVersion(
     }
 }
 
-/**
- * Returns to a stored original from Song Menu: its row and artwork show
- * at once, while the service still aligns the playback swap itself.
- */
+/** Returns to a stored original from Song Menu: its row and artwork show at once, while the service still aligns the playback swap itself. */
 private fun LilyBloomAppState.returnToStoredOriginal(original: Song, song: Song) {
     val c = controller ?: return
     val active = playbackActions.versionResolveOwner.activeRequest()

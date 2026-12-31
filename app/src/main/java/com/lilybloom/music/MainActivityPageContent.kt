@@ -16,10 +16,7 @@ import com.lilybloom.music.data.model.DetailPage
 import com.lilybloom.music.data.model.PlaybackSourceType
 import com.lilybloom.music.playback.QueueSource
 
-/**
- * Route and release-detail pages for one destination. Split out of
- * [RootRow]'s page content verbatim; the tab pages are [TabPageContent].
- */
+/** Route and release-detail pages for one destination. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LilyBloomAppState.PageContent(

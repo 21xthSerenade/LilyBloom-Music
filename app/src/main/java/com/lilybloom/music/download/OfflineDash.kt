@@ -101,9 +101,8 @@ internal object OfflineDash {
         val timescale = attr("timescale")?.toDoubleOrNull()?.takeIf { it > 0 } ?: 1.0
         val startNumber = attr("startNumber")?.toIntOrNull() ?: 1
 
-        // A SegmentTimeline states each segment's real length, including the
-        // short final one, which is what makes the EXTINF values below exact
-        // rather than a division that leaves the last segment overstated.
+        // A SegmentTimeline states each segment's real length, including the short
+        // final one.
         val ticks = mutableListOf<Long>()
         // From the chosen rendition's own template: each one ends on a
         // different final segment length.
@@ -115,9 +114,8 @@ internal object OfflineDash {
                     fun of(name: String) =
                         Regex("""\b$name\s*=\s*"([^"]*)"""").find(body)?.groupValues?.get(1)
                     val d = of("d")?.toLongOrNull() ?: return@forEach
-                    // `r` is how many times the entry *repeats*, so r="56" is
-                    // 57 segments. Reading it as a count drops one segment and
-                    // truncates every download by a few seconds.
+                    // `r` is how many times the entry *repeats*, so r="56" is 57
+                    // segments.
                     repeat((of("r")?.toIntOrNull() ?: 0) + 1) { ticks += d }
                 }
             }
@@ -141,11 +139,7 @@ internal object OfflineDash {
 
     private class Rendition(val bandwidth: Long, val codecs: String, val body: String)
 
-    /**
-     * The rendition to keep: lossless if there is one, else the highest
-     * bandwidth. Null for a manifest with no `Representation` at all, which
-     * leaves the template wherever the manifest put it.
-     */
+    /** The rendition to keep: lossless if there is one, else the highest bandwidth. */
     private fun best(manifest: String): Rendition? {
         val renditions = Regex(
             """<Representation\b([^>]*?)(?:/>|>(.*?)</Representation>)""",

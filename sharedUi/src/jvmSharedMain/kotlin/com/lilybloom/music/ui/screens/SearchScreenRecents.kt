@@ -45,11 +45,7 @@ import com.lilybloom.music.data.model.SearchHistoryEntity
 import com.lilybloom.music.ui.components.PAGE_GUTTER
 import com.lilybloom.music.data.model.AVATAR_ART_PX
 
-/**
- * What was searched for before, as chips above Trending while the field is
- * empty: tap a chip to open or play it again, its cross to forget it, Clear
- * to forget the lot. Holding a track chip still opens its menu.
- */
+/** What was searched for before, as chips above Trending while the field is empty: tap a chip to open or play it again, its cross to forget it. */
 internal fun LazyListScope.recentSearches(
     history: List<SearchHistoryEntity>,
     onClick: (SearchHistoryEntity) -> Unit,

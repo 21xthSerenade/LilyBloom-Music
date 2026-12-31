@@ -279,9 +279,7 @@ export function assignQuestions({ players, pool: rawPool, questionCount, random 
       const choicePool = eligible.length >= 5 ? eligible : pool;
       let choices = buildChoices(song, choicePool, random, type);
       if (!choices) {
-        // Artwork is an album question only when five distinct albums exist;
-        // otherwise it becomes a listening stage rather than guessing a song
-        // from shared album art.
+        // Artwork is an album question only when five distinct albums exist.
         type = "intro";
         choices = buildChoices(song, choicePool, random, type);
       }

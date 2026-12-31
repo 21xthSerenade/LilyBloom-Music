@@ -89,11 +89,8 @@ class MainActivity : AppCompatActivity() {
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
             DisposableEffect(highPerformance, performanceRefreshRate, composeView) {
-                // Apply now, again once the view attaches (its display can
-                // still be null during the first composition), and again
-                // when the display itself changes. The signature guard
-                // keeps a mode switch we asked for from re-applying in a
-                // loop, while a new display still gets the request.
+                // Apply now, again once the view attaches (its display can still be
+                // null during the first composition), and again when the display itself
                 var appliedSignature: String? = null
                 fun applyIfChanged() {
                     val signature = performanceModeSignature(
@@ -196,10 +193,7 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
 
-    /**
-     * What [applyPerformanceMode] would request right now, so display
-     * changes that do not alter the request do not re-apply it.
-     */
+    /** What [applyPerformanceMode] would request right now, so display changes that do not alter the request do not re-apply it. */
     private fun performanceModeSignature(
         enabled: Boolean,
         refreshRate: Int,
@@ -216,21 +210,7 @@ class MainActivity : AppCompatActivity() {
         ).joinToString(":")
     }
 
-    /**
-     * Requests the selected refresh rate at the current resolution.
-     * A mode's primary rate is requested by mode id; a seamless
-     * alternative rate of a mode (60/90 Hz on an LTPO panel whose
-     * only mode is 120 Hz) is requested as the window's preferred
-     * refresh rate instead, because preferredRefreshRate is ignored
-     * whenever preferredDisplayModeId is set, so naming the 120 Hz
-     * mode left the panel at 120 Hz below API 35, where the per-view
-     * frame-rate request does not exist. Android can still cap the
-     * result (battery saver, heat, a non-seamless transition), and
-     * even a granted 120 Hz mode only feels like 120 when frames fit
-     * its budget, which the Settings row shows as requested versus
-     * actual. Disabling clears every request so the battery choice
-     * is exactly the system default again.
-     */
+    /** Requests the selected refresh rate at the current resolution. */
     private fun applyPerformanceMode(enabled: Boolean, refreshRate: Int, composeView: View) {
         val display = composeView.display
         val resolved = display.resolvePerformanceDisplayMode(refreshRate)

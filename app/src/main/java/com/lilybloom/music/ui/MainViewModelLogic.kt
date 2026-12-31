@@ -55,23 +55,14 @@ internal fun lyricsLookupKey(
     prioritizeSyllableSync,
 )
 
-/**
- * Whether two full lookup keys name the same ask apart from the duration
- * bucket at index 3. A duration tick crossing a bucket while that ask is
- * still in flight is the same lookup, not a reason to restart the race.
- */
+/** Whether two full lookup keys name the same ask apart from the duration bucket at index 3. */
 internal fun lyricsLookupKeysSameExceptDurationBucket(
     first: List<Any>,
     second: List<Any>,
 ): Boolean = first.size == 7 && second.size == 7 &&
     first.indices.all { index -> index == 3 || first[index] == second[index] }
 
-/**
- * Whether a provider result may be shown before the race settles: only a
- * synced result that fits the track, only into an empty snapshot (embedded
- * lines already there are never displaced early), and never over a manual
- * provider choice. The settled pick may still replace it with a better one.
- */
+/** Whether a provider result may be shown before the race settles: only a synced result that fits the track. */
 internal fun shouldPublishEarlyLyrics(
     currentLines: List<LyricLine>?,
     selectedSource: LyricsSource?,
