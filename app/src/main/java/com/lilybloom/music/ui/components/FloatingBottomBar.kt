@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lilybloom.music.data.settings.AppSettings
+import com.styropyr0.prismal.components.PrismalGlassBottomTab
 import com.lilybloom.music.ui.haptics.Haptic
 import com.lilybloom.music.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
@@ -219,7 +220,7 @@ fun FloatingBottomBar(
                     com.styropyr0.prismal.components.LocalPrismalBottomTabHighlightedIndex.current()
                 tabs.forEachIndexed { index, tab ->
                     val selected = highlighted == index
-                    com.styropyr0.prismal.components.PrismalGlassBottomTab(
+                    PrismalGlassBottomTab(
                         onClick = {
                             if (index == selectedIndex) onActiveTabTap() else onTabSelected(index)
                         },
